@@ -1,0 +1,6 @@
+{
+  "_comment": "The caption of the application sent in Telegram, with the resume file, by the language of the vacancy (ISO 639-1; others: en). {position} is the title as in the vacancy, a link to it. Copy to telegram-message.local.json to change.",
+  "ru": "Добрый день,\nВижу, что ищете {position}.\nОтправляю своё резюме.",
+  "en": "Hello,\nI see you are looking for a {position}.\nPlease find my resume attached.",
+  "pt": "Bom dia,\nVejo que procuram {position}.\nEnvio o meu currículo em anexo."
+}

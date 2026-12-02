@@ -1,3 +1,4 @@
+import type { TelegramSent } from '../../shared/telegram.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { CvTemplate } from '../../shared/analysis.ts';
@@ -35,6 +36,8 @@ export interface Application extends Markable {
   notes?: Note[];
   /** Added by hand (sent without JobPanic): this id. It is in `sessionIds` too when there was no analysis, but is never one. */
   manual?: string;
+  /** The application sent in Telegram, to each contact once (telegram-send.ts). */
+  telegram?: { sent?: TelegramSent[] };
 }
 
 export interface ApplicationRef {

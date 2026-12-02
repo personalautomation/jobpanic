@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { type Lang, setLang, tr } from '../../shared/i18n.ts';
 import { HIRIFY_MCP, checkHirify } from './hirify.ts';
 import { type Settings, loadSettings, saveSettings } from './settings.ts';
+import { TelegramSettings } from './TelegramSettings.tsx';
 
 const models = (): [id: string, label: string][] => [
   ['claude-haiku-5-5', `Haiku 5.5 — $0.10 / $0.50 ${tr('за 1M токенов', 'per 1M tokens')}`],
@@ -69,8 +70,8 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
       {standalone && <h2>JobPanic: {tr('настройки', 'settings')}</h2>}
       <p className="hint">
         {tr(
-          'JobPanic ничего не собирает: нет аналитики, счётчиков и своих серверов. Всё хранится на вашем компьютере: в браузере и в папке ниже. Текст вакансии уходит только в Claude (по вашему ключу API или подписке), ключ Hirify только в Hirify, письма Gmail читает ваш Claude. Поиск первоисточника (ниже) спрашивает открытые списки вакансий сайтов подбора по названию компании и открывает страницы-кандидаты в фоновых вкладках.',
-          'JobPanic collects nothing: no analytics, no counters, no servers of its own. Everything is stored on your computer: in the browser and in the folder below. The vacancy text goes only to Claude (with your API key or subscription), the Hirify key only to Hirify, and Gmail letters are read by your own Claude. The original posting search (below) asks the public job lists of job sites by the company’s name and opens candidate pages in background tabs.',
+          'JobPanic ничего не собирает: нет аналитики, счётчиков и своих серверов. Всё хранится на вашем компьютере: в браузере и в папке ниже. Текст вакансии уходит только в Claude (по вашему ключу API или подписке), ключ Hirify только в Hirify, письма Gmail читает ваш Claude, отклик в Telegram уходит только по вашей кнопке. Поиск первоисточника (ниже) спрашивает открытые списки вакансий сайтов подбора по названию компании и открывает страницы-кандидаты в фоновых вкладках.',
+          'JobPanic collects nothing: no analytics, no counters, no servers of its own. Everything is stored on your computer: in the browser and in the folder below. The vacancy text goes only to Claude (with your API key or subscription), the Hirify key only to Hirify, Gmail letters are read by your own Claude, and an application in Telegram goes only on your click. The original posting search (below) asks the public job lists of job sites by the company’s name and opens candidate pages in background tabs.',
         )}
       </p>
       <form
@@ -212,6 +213,7 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
         </div>
         {status && <p className="muted">{status}</p>}
       </form>
+      <TelegramSettings />
     </div>
   );
 }

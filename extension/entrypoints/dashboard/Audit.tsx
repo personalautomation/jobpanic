@@ -11,7 +11,8 @@ import { loadSettings } from '../../lib/settings.ts';
 type Tab = 'journal' | 'letters' | 'emails' | 'unlinked';
 
 const actionLabel = (e: AuditEntry): string =>
-  e.action === 'trash' ? `🗑 ${tr('в корзину', 'to the trash')}`
+  e.action === 'send' ? `✈ ${tr('отклик в Telegram', 'application in Telegram')}`
+  : e.action === 'trash' ? `🗑 ${tr('в корзину', 'to the trash')}`
   : e.action === 'label' ? `🏷 ${tr('ярлык', 'label')} «${e.label}»`
   : `➕ ${tr('создан ярлык', 'label created')} «${e.label}»`;
 
@@ -62,7 +63,7 @@ export function Audit() {
   if (!data) return <p className="muted">{tr('Загружаю…', 'Loading…')}</p>;
 
   const tabs: [Tab, string, number][] = [
-    ['journal', tr('Изменения в Gmail', 'Changes in Gmail'), data.events.length],
+    ['journal', tr('Изменения в Gmail и Telegram', 'Changes in Gmail and Telegram'), data.events.length],
     ['letters', tr('Привязанные письма', 'Linked letters'), data.letters.length],
     ['emails', tr('Адреса вакансий', 'Vacancy addresses'), data.emails.reduce((n, v) => n + v.emails.length, 0)],
     ['unlinked', tr('Отвязанные и «нет»', 'Unlinked and “no”'), data.unlinked.length + data.refused.length],
@@ -89,7 +90,7 @@ export function Audit() {
 function Journal({ data, query }: { data: AuditData; query: string }) {
   const [only, setOnly] = useState<'all' | AuditEntry['action'] | 'failed'>('all');
   const shown = useMemo(
-    () => data.events.filter((e) => (only === 'all' || (only === 'failed' ? !e.ok : e.action === only)) && fits(query, e.letter?.subject, e.letter?.from, e.vacancy?.company, e.vacancy?.title, e.label)),
+    () => data.events.filter((e) => (only === 'all' || (only === 'failed' ? !e.ok : e.action === only)) && fits(query, e.letter?.subject, e.letter?.from, e.vacancy?.company, e.vacancy?.title, e.label, e.to, e.chat)),
     [data, only, query],
   );
   const count = (f: typeof only) => data.events.filter((e) => (f === 'all' ? true : f === 'failed' ? !e.ok : e.action === f)).length;
@@ -98,17 +99,17 @@ function Journal({ data, query }: { data: AuditData; query: string }) {
     <>
       <p className="muted small">
         {tr(
-          'Плагин меняет в Gmail только это: убирает в корзину автоответы «резюме получено» (если письмо одно в переписке) и отказы, уже сохранённые в папке вакансии, и ставит ярлык «B Work» на письма о работе. Письма он не удаляет навсегда, не отправляет и не читает те, что не о работе.',
-          'The extension changes only this in Gmail: it moves to the trash automatic “application received” letters (when alone in their thread) and refusals already saved in the vacancy folder, and gives letters about work the label “B Work”. It never deletes letters for good, never sends any, and never reads those not about work.',
+          'Плагин меняет в Gmail только это: убирает в корзину автоответы «резюме получено» (если письмо одно в переписке) и отказы, уже сохранённые в папке вакансии, и ставит ярлык «B Work» на письма о работе. Письма он не удаляет навсегда, не отправляет и не читает те, что не о работе. В Telegram он отправляет только отклик с резюме контакту вакансии, по вашей кнопке; сообщения он не меняет и не удаляет (мост к Telegram этого не умеет), здесь и каждая неудачная попытка.',
+          'The extension changes only this in Gmail: it moves to the trash automatic “application received” letters (when alone in their thread) and refusals already saved in the vacancy folder, and gives letters about work the label “B Work”. It never deletes letters for good, never sends any, and never reads those not about work. In Telegram it sends only the application with the resume to the vacancy’s contact, on your click; it never edits or deletes messages (the Telegram bridge cannot), and every failed attempt is here too.',
         )}{' '}
         {data.since
           ? tr(`Журнал ведётся с ${fmtDate(data.since, 'numeric')}; более ранние записи (↺) восстановлены по сохранённым данным: корзина — по времени в application.json, ярлыки — только из последней проверки.`, `The journal is kept since ${fmtDate(data.since, 'numeric')}; earlier entries (↺) are restored from what was saved: the trash by its time in application.json, labels only from the last check.`)
           : tr('Журнал начнётся со следующей проверки почты; записи с ↺ восстановлены по сохранённым данным: корзина — по времени в application.json, ярлыки — только из последней проверки.', 'The journal starts with the next mail check; entries with ↺ are restored from what was saved: the trash by its time in application.json, labels only from the last check.')}
       </p>
       <div className="row chips">
-        {(['all', 'trash', 'label', 'failed'] as const).map((f) => (
+        {(['all', 'trash', 'label', 'send', 'failed'] as const).filter((f) => f !== 'send' || count('send')).map((f) => (
           <button key={f} className={`chip ${only === f ? 'active' : ''}`} aria-pressed={only === f} onClick={() => setOnly(f)}>
-            {{ all: tr('Все', 'All'), trash: `🗑 ${tr('Корзина', 'Trash')}`, label: `🏷 ${tr('Ярлыки', 'Labels')}`, failed: `⚠ ${tr('Не удалось', 'Failed')}` }[f]} {count(f)}
+            {{ all: tr('Все', 'All'), trash: `🗑 ${tr('Корзина', 'Trash')}`, label: `🏷 ${tr('Ярлыки', 'Labels')}`, send: `✈ Telegram`, failed: `⚠ ${tr('Не удалось', 'Failed')}` }[f]} {count(f)}
           </button>
         ))}
       </div>
@@ -120,13 +121,13 @@ function Journal({ data, query }: { data: AuditData; query: string }) {
         </details>
       )}
       <table className="small audit">
-        <thead><tr><th>{tr('Когда', 'When')}</th><th>{tr('Что', 'What')}</th><th>{tr('Письмо', 'Letter')}</th><th>{tr('Вакансия', 'Vacancy')}</th></tr></thead>
+        <thead><tr><th>{tr('Когда', 'When')}</th><th>{tr('Что', 'What')}</th><th>{tr('Письмо или чат', 'Letter or chat')}</th><th>{tr('Вакансия', 'Vacancy')}</th></tr></thead>
         <tbody>
           {shown.map((e, i) => (
             <tr key={i} className={e.ok ? undefined : 'failed'}>
               <td title={e.restored ? tr('Восстановлено по сохранённым данным', 'Restored from what was saved') : undefined}>{fmtDate(e.at, 'numeric')}{e.restored && ' ↺'}</td>
               <td>{actionLabel(e)}{!e.ok && <div className="no">⚠ {tr('не удалось', 'failed')}{e.error && `: ${e.error}`}</div>}</td>
-              <td>{e.letter ? <><Letter m={e.letter} />{e.letter.date && <div className="muted">{fmtDate(e.letter.date, 'numeric')} · {mailKindLabel(e.letter.kind)}</div>}</> : '—'}</td>
+              <td>{e.to ? <><a href={`https://t.me/${e.to.replace(/^@/, '')}`} target="_blank" rel="noreferrer">{e.to}</a>{e.chat && <span className="muted"> · {e.chat}</span>}{e.file && <div className="muted">📎 {e.file}</div>}</> : e.letter ? <><Letter m={e.letter} />{e.letter.date && <div className="muted">{fmtDate(e.letter.date, 'numeric')} · {mailKindLabel(e.letter.kind)}</div>}</> : '—'}</td>
               <td>{e.action === 'create-label' ? '—' : <Vacancy v={e.vacancy} />}</td>
             </tr>
           ))}

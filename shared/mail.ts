@@ -181,8 +181,11 @@ export function addReported(old: Pick<MailReport, 'sentMarked' | 'newEmails'>, m
   return { sentMarked, newEmails };
 }
 
-/** What the extension did in Gmail itself (the only changes it makes there): in the audit journal, one line each. */
-export type AuditAction = 'trash' | 'label' | 'create-label';
+/**
+ * What the extension did in an outside service (the only changes it makes there): in the audit journal, one line each.
+ * Gmail: trash, label, create-label. Telegram: send (the application, a message with the resume file).
+ */
+export type AuditAction = 'trash' | 'label' | 'create-label' | 'send';
 
 /** The outside service a change was made in (lines written before there was a channel are Gmail's). */
 export type AuditChannel = 'gmail' | 'telegram';
@@ -200,6 +203,11 @@ export interface AuditEntry {
   vacancy?: ReportedApplication;
   /** The label's name. */
   label?: string;
+  /** Telegram: to whom (@username), the chat's name, the message, the file sent. */
+  to?: string;
+  chat?: string;
+  messageId?: number;
+  file?: string;
   /** Made from what was saved before the journal existed (a trash time in application.json, the last check's report). */
   restored?: boolean;
 }

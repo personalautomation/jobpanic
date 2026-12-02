@@ -422,3 +422,20 @@ in Word (never overwrites). q9 red flags: shown only when a filter failed. q10 u
 when the role is mine and the model found something beyond q4-q7. No "Шаблон:" line on top. Text B starts with
 "The company is looking for a", plain text, no dashes, quotes, brackets, links. Keywords come only from
 role and requirement sections, never from perks, hiring process, culture or about-us sections.
+
+## Telegram (plan: `~/.claude/plans/jobpanic-telegram.md`; the user's decisions, 2026-12-02)
+Only official code or our own: Telegram's TDLib, built from its sources at a pinned commit (`companion/tg-bridge/build.sh`,
+into `~/.local/lib/jobpanic/`), and our `companion/tg-bridge/tg-bridge.c`: JSON lines in and out, and the allowlist of
+TDLib requests (login, reading, `sendMessage` with `inputMessageDocument` only). Never a third-party Telegram library or
+wrapper, never the Bot API: the recruiter must see the user, not a bot (no Premium either). Never `viewMessages` or
+`openChat` (no "read" marks). The companion (`companion/src/telegram.ts`, the only user of the bridge; it writes each
+request as `{"@type", "@extra", ...}` in that order) starts it for a login or a job and closes it after 5 minutes idle.
+The session (`~/.local/share/jobpanic/tdlib`) and api_id/api_hash (`~/.config/jobpanic/telegram.json`) never go to the browser.
+Login in the settings (`lib/TelegramSettings.tsx`, `/telegram/status|login|logout`).
+The one write (`companion/src/telegram-send.ts`, `/sessions/:id/telegram/send`): after "Принять все правки", "✈ Send in
+Telegram" (`lib/TelegramSend.tsx`) sends ONE message, the resume file with the caption of `rules/telegram-message.json`
+(by `vacancy.language`; `{position}` = the title as in the vacancy, a link to the main link), to each ticked contact once
+(`telegram.sent` in application.json), from the user's account; one that went out marks the application sent (as its button).
+Contacts come from the analysis (`contacts`, step C in `rules/ats-text.md`: `apply` or `other`) and count only when in the
+folder's vacancy.md; invite links are none. Every sending, done, failed or refused, is an audit line (channel telegram).
+Next (the plan): a Gmail DRAFT, never a sent letter, to e-mail contacts for applying; reading chats and linking them.

@@ -248,3 +248,9 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .dashboard table.audit td:first-child { white-space: nowrap; }
 .dashboard table.audit tr.failed { background: var(--card); }
 .dashboard .spent { margin-top: 8px; }
+.settings .telegram { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 8px; }
+.settings .telegram input { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--fg); flex: 1; min-width: 0; }
+.settings .telegram .row { margin: 8px 0; gap: 8px; }
+.accept-row .telegram-send { flex-basis: 100%; }
+.telegram-send label { display: block; margin: 2px 0; }
+.telegram-send .caption { white-space: pre-wrap; margin: 4px 0; padding: 6px 8px; border-left: 3px solid var(--line); color: var(--muted); font: inherit; }

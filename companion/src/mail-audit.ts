@@ -14,7 +14,7 @@ const isTime = (t?: string) => !!t && t !== 'wanted';
 export function mailAudit(rootDir: string): MailAudit {
   const { apps } = scanApplications(rootDir);
   const state = readState(rootDir);
-  const journal = readAudit(rootDir).filter((e) => e.channel === 'gmail');
+  const journal = readAudit(rootDir); // every channel: Telegram's sendings are shown with Gmail's changes
   const done = (action: AuditEntry['action'], id: string) => journal.some((e) => e.ok && e.action === action && e.letter?.id === id);
 
   const letters: AuditLetter[] = apps.flatMap((ref) => (ref.app.mail ?? []).map((letter) => ({ ...vacancyOf(ref), status: ref.app.status, letter })));

@@ -1,6 +1,7 @@
 import type { CvTemplate, PostProcessed } from '../../shared/analysis.ts';
 import type { CvDiff, SentBefore } from '../../shared/company.ts';
 import { LANG_HEADER, type Lang, getLang, tr } from '../../shared/i18n.ts';
+import type { TelegramContact, TelegramLogin, TelegramSent, TelegramStatus } from '../../shared/telegram.ts';
 import type { MailAnswer, MailAudit, MailCheck, MailProgress, MailQuestion, MailQuestions, MailRef, MailSearch, SavedLetter, VacancyEmail } from '../../shared/mail.ts';
 import type { ManualAdded, ManualApplication, ManualChoice } from '../../shared/manual.ts';
 import type { ApplicationStatus, Mark, Markable } from '../../shared/marks.ts';
@@ -49,6 +50,8 @@ export interface Application extends Markable {
   notes?: Note[];
   /** Added by hand: its own id, which is no analysis's. */
   manual?: string;
+  /** The application sent in Telegram. */
+  telegram?: { sent?: TelegramSent[] };
 }
 
 export interface Previous {
@@ -278,3 +281,14 @@ export interface SavedVacancy {
 
 export const savedVacancy = (s: Settings, id: string) =>
   inSession<SavedVacancy>(s, id, 'vacancy');
+
+/** Telegram's login, kept by the companion (never in the browser): its state, one step of it, the end of the session. */
+export const telegramStatus = (s: Settings) => request<TelegramStatus>(s, '/telegram/status', {}, getLang(), 60_000);
+export const telegramLogin = (s: Settings, login: TelegramLogin) => request<TelegramStatus>(s, '/telegram/login', { login }, getLang(), 60_000);
+export const telegramLogout = (s: Settings) => request<TelegramStatus>(s, '/telegram/logout', {}, getLang(), 60_000);
+
+/** The vacancy's Telegram contacts (those in its text), and those already sent to. */
+export const telegramContacts = (s: Settings, id: string) => inSession<{ contacts: TelegramContact[]; sent: TelegramSent[]; caption: string }>(s, id, 'telegram', {});
+/** Sends the application (the resume and its caption) to the ticked contacts; marks it sent when one went out. */
+export const telegramSend = (s: Settings, id: string, to: string[]) =>
+  inSession<{ sent: TelegramSent[]; failed: { to: string; error: string }[]; application: Application }>(s, id, 'telegram/send', { to });

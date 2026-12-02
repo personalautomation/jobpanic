@@ -29,3 +29,17 @@ Do not include links or URLs.
 Do not reference LinkedIn, websites, articles, or external materials.
 No markdown, no bullets, no headings, no quotation marks, no brackets.
 No abstracts.
+
+# Step C: language and contacts (internal, used to send the application)
+
+language: the ISO 639-1 code of the language the vacancy text is written in (en, pt, ru, ...): the
+language of its body, not of the site around it.
+
+contacts: every Telegram contact and e-mail address written in the vacancy text, each once, exactly as
+written (an address, @username, t.me/... link). Leave out those of the job site itself and anything
+not in the text. For each say its purpose:
+- apply: the vacancy asks to send the resume or the application there, or names it as the recruiter's
+  or hiring manager's contact for candidates ("send your CV to", "write to @...", "contact: ...").
+- other: given for something else: questions about the company, privacy and data requests, support,
+  press, accessibility, a general info@ address, a Telegram channel or chat of the company's news.
+When unsure, other. Quote the sentence that names it.

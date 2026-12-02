@@ -11,9 +11,19 @@ export interface Answer {
   quotes: string[];
 }
 
+/** A Telegram contact or an e-mail address in the vacancy text; `apply`: to send the application to. */
+export interface VacancyContact {
+  kind: 'telegram' | 'email';
+  value: string;
+  purpose: 'apply' | 'other';
+  quote: string;
+}
+
 export interface AnalysisResult {
-  /** position: clean job title for the resume header (older sessions may lack it). */
-  vacancy: { title: string; company: string; location: string; position?: string };
+  /** position: clean job title for the resume header; language: ISO 639-1 of the vacancy text (older sessions may lack them). */
+  vacancy: { title: string; company: string; location: string; position?: string; language?: string };
+  /** Older sessions have none. */
+  contacts?: VacancyContact[];
   /** q7 is the combination of the model's two answers in q7parts (see answersFromList). */
   answers: Record<QuestionId, Answer>;
   /** The model answers crypto and banking separately; the panel shows them as one line, q7. */
@@ -210,9 +220,25 @@ export const RESULT_JSON_SCHEMA = {
           description:
             'Clean position name for the resume header: the job title without codes, IDs, requisition numbers, gender markers like (m/w/d), locations, work format or company name',
         },
+        language: { type: 'string', description: 'Step C: ISO 639-1 code of the language of the vacancy text' },
       },
-      required: ['title', 'company', 'location', 'position'],
+      required: ['title', 'company', 'location', 'position', 'language'],
       additionalProperties: false,
+    },
+    contacts: {
+      type: 'array',
+      description: 'Step C: every Telegram contact and e-mail address in the vacancy text',
+      items: {
+        type: 'object',
+        properties: {
+          kind: { type: 'string', enum: ['telegram', 'email'] },
+          value: { type: 'string', description: 'Exactly as written in the vacancy text' },
+          purpose: { type: 'string', enum: ['apply', 'other'] },
+          quote: { type: 'string', description: 'The sentence of the vacancy text that names it' },
+        },
+        required: ['kind', 'value', 'purpose', 'quote'],
+        additionalProperties: false,
+      },
     },
     answers: {
       type: 'array',
@@ -222,7 +248,7 @@ export const RESULT_JSON_SCHEMA = {
     keywords: { type: 'array', items: { type: 'string' }, description: 'Step A: ATS keywords from the vacancy text' },
     looking_for: { type: 'string', description: 'Step B: plain English text starting with "The company is looking for a"' },
   },
-  required: ['vacancy', 'answers', 'keywords', 'looking_for'],
+  required: ['vacancy', 'answers', 'contacts', 'keywords', 'looking_for'],
   additionalProperties: false,
 };
 

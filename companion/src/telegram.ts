@@ -1,0 +1,266 @@
+// Telegram, through tg-bridge (companion/tg-bridge: our own pipe to Telegram's TDLib, which lets through only login,
+// reading and the application message). This module is the only one that runs it. The account is the user's own:
+// what is sent comes from the user, never from a bot. The one message sent is the application (telegram-send.ts).
+//
+// The bridge runs only while needed: for a login (kept between its steps) or one job, then closed after IDLE_MS.
+// Its TDLib database (the session) is in ~/.local/share/jobpanic/tdlib (700), the app's api_id and api_hash in
+// ~/.config/jobpanic/telegram.json (600): never in the browser.
+import { type ChildProcess, spawn } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import readline from 'node:readline';
+import { tr } from '../../shared/i18n.ts';
+import type { TelegramLogin, TelegramStatus } from '../../shared/telegram.ts';
+import type { TelegramSender } from './telegram-send.ts';
+
+export const BRIDGE = process.env.TG_BRIDGE || path.join(os.homedir(), '.local', 'lib', 'jobpanic', 'tg-bridge');
+const CONFIG = path.join(os.homedir(), '.config', 'jobpanic', 'telegram.json');
+const DATABASE = path.join(os.homedir(), '.local', 'share', 'jobpanic', 'tdlib');
+const IDLE_MS = 5 * 60_000;
+const ANSWER_MS = 30_000;
+
+interface Config { apiId: number; apiHash: string }
+
+export type Td = { '@type': string; [k: string]: unknown };
+
+function readConfig(): Config | null {
+  try {
+    const c = JSON.parse(fs.readFileSync(CONFIG, 'utf8')) as Config;
+    return Number.isInteger(c.apiId) && typeof c.apiHash === 'string' ? c : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeConfig(c: Config): void {
+  fs.mkdirSync(path.dirname(CONFIG), { recursive: true });
+  fs.writeFileSync(CONFIG, JSON.stringify(c), { mode: 0o600 });
+  fs.chmodSync(CONFIG, 0o600);
+}
+
+/** One running bridge: requests by id, the authorization state from its updates. */
+class Bridge {
+  private proc: ChildProcess;
+  private waiting = new Map<string, { ok: (v: Td) => void; fail: (e: Error) => void }>();
+  private next = 0;
+  private listeners = new Set<(u: Td) => void>();
+  auth: Td | null = null;
+  closed = false;
+  private idle?: NodeJS.Timeout;
+
+  constructor(config: Config) {
+    fs.mkdirSync(DATABASE, { recursive: true, mode: 0o700 });
+    this.proc = spawn(BRIDGE, [], { stdio: ['pipe', 'pipe', 'inherit'] });
+    this.proc.on('error', (e) => this.end(e));
+    this.proc.on('exit', () => this.end(new Error(tr('Мост Telegram закрылся.', 'The Telegram bridge closed.'))));
+    readline.createInterface({ input: this.proc.stdout! }).on('line', (line) => {
+      let m: Td;
+      try {
+        m = JSON.parse(line) as Td;
+      } catch {
+        return;
+      }
+      const id = typeof m['@extra'] === 'string' ? m['@extra'] : '';
+      const w = id && this.waiting.get(id);
+      if (w) {
+        this.waiting.delete(id);
+        if (m['@type'] === 'error') w.fail(new TelegramError(String(m.message ?? ''), Number(m.code)));
+        else w.ok(m);
+        return;
+      }
+      if (m['@type'] === 'updateAuthorizationState') {
+        this.auth = m.authorization_state as Td;
+        if (this.auth['@type'] === 'authorizationStateWaitTdlibParameters') void this.parameters(config);
+      }
+      for (const l of this.listeners) l(m);
+    });
+    this.touch();
+  }
+
+  private parameters(c: Config) {
+    return this.call({
+      '@type': 'setTdlibParameters',
+      use_test_dc: false,
+      database_directory: DATABASE,
+      files_directory: path.join(DATABASE, 'files'),
+      database_encryption_key: '',
+      use_file_database: false,
+      use_chat_info_database: true,
+      use_message_database: false,
+      use_secret_chats: false,
+      api_id: c.apiId,
+      api_hash: c.apiHash,
+      system_language_code: 'en',
+      // Seen only by the user, in Telegram's Settings -> Devices.
+      device_model: 'JobPanic',
+      system_version: 'Linux',
+      application_version: '1.0',
+    }).catch(() => {}); // the state that follows says what went wrong
+  }
+
+  /** Keeps the bridge for IDLE_MS after its last use. */
+  touch() {
+    clearTimeout(this.idle);
+    this.idle = setTimeout(() => this.close(), IDLE_MS);
+  }
+
+  call(req: Td, ms = ANSWER_MS): Promise<Td> {
+    if (this.closed) return Promise.reject(new Error(tr('Мост Telegram закрыт.', 'The Telegram bridge is closed.')));
+    this.touch();
+    const id = `r${++this.next}`;
+    const { '@type': type, ...rest } = req;
+    return new Promise<Td>((ok, fail) => {
+      const timer = setTimeout(() => {
+        this.waiting.delete(id);
+        fail(new Error(tr(`Telegram не ответил на ${type}.`, `Telegram did not answer ${type}.`)));
+      }, ms);
+      this.waiting.set(id, { ok: (v) => (clearTimeout(timer), ok(v)), fail: (e) => (clearTimeout(timer), fail(e)) });
+      // The bridge reads the method from the start of the line, then the id: this order, always.
+      this.proc.stdin!.write(`${JSON.stringify({ '@type': type, '@extra': id, ...rest })}\n`);
+    });
+  }
+
+  /** Waits for an update that `fits` (or the time). */
+  waitFor(fits: (u: Td) => boolean, ms = ANSWER_MS): Promise<Td> {
+    return new Promise((ok, fail) => {
+      const l = (u: Td) => {
+        if (!fits(u)) return;
+        this.listeners.delete(l);
+        clearTimeout(timer);
+        ok(u);
+      };
+      const timer = setTimeout(() => (this.listeners.delete(l), fail(new Error(tr('Telegram не ответил.', 'Telegram did not answer.')))), ms);
+      this.listeners.add(l);
+    });
+  }
+
+  /** The authorization state once TDLib has its parameters. */
+  async settled(): Promise<Td> {
+    const done = (s: Td | null) => !!s && s['@type'] !== 'authorizationStateWaitTdlibParameters';
+    if (done(this.auth)) return this.auth!;
+    return (await this.waitFor((u) => u['@type'] === 'updateAuthorizationState' && done(u.authorization_state as Td))).authorization_state as Td;
+  }
+
+  close() {
+    clearTimeout(this.idle);
+    if (!this.closed) this.proc.stdin!.end(); // the bridge closes TDLib and exits
+  }
+
+  private end(e: Error) {
+    this.closed = true;
+    clearTimeout(this.idle);
+    for (const w of this.waiting.values()) w.fail(e);
+    this.waiting.clear();
+    if (bridge === this) bridge = null;
+  }
+}
+
+export class TelegramError extends Error {
+  readonly code: number;
+  constructor(message: string, code: number) {
+    super(message);
+    this.code = code;
+  }
+}
+
+let bridge: Bridge | null = null;
+
+function open(): Bridge {
+  const config = readConfig();
+  if (!config) throw new Error(tr('Telegram не настроен: введите api_id и api_hash.', 'Telegram is not set up: enter api_id and api_hash.'));
+  if (!bridge || bridge.closed) bridge = new Bridge(config);
+  return bridge;
+}
+
+const built = () => {
+  try {
+    fs.accessSync(BRIDGE, fs.constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** Where the login is; signed in: as whom. */
+export async function telegramStatus(): Promise<TelegramStatus> {
+  if (!built()) return { state: 'no-bridge', bridge: BRIDGE };
+  if (!readConfig()) return { state: 'no-setup' };
+  const b = open();
+  const s = await b.settled();
+  switch (s['@type']) {
+    case 'authorizationStateReady': {
+      const me = await b.call({ '@type': 'getMe' });
+      const names = me.usernames as { active_usernames?: string[] } | undefined;
+      return { state: 'ready', name: [me.first_name, me.last_name].filter(Boolean).join(' '), username: names?.active_usernames?.[0] };
+    }
+    case 'authorizationStateWaitPhoneNumber': return { state: 'phone' };
+    case 'authorizationStateWaitCode': return { state: 'code' };
+    case 'authorizationStateWaitPassword': return { state: 'password', hint: String(s.password_hint ?? '') };
+    default: return { state: 'other', what: s['@type'] };
+  }
+}
+
+/** One step of the login; the answer is the state after it. */
+export async function telegramLogin(l: TelegramLogin): Promise<TelegramStatus> {
+  if (l.step === 'setup') {
+    if (!Number.isInteger(l.apiId) || l.apiId <= 0 || !/^[0-9a-f]{32}$/i.test(l.apiHash)) throw new Error(tr('api_id — число, api_hash — 32 символа с my.telegram.org.', 'api_id is a number, api_hash 32 characters, from my.telegram.org.'));
+    writeConfig({ apiId: l.apiId, apiHash: l.apiHash.toLowerCase() });
+    bridge?.close();
+    bridge = null;
+    return telegramStatus();
+  }
+  const b = open();
+  await b.settled();
+  const changed = b.waitFor((u) => u['@type'] === 'updateAuthorizationState').catch(() => null);
+  if (l.step === 'phone') await b.call({ '@type': 'setAuthenticationPhoneNumber', phone_number: l.phone.replace(/[^\d+]/g, '') });
+  if (l.step === 'code') await b.call({ '@type': 'checkAuthenticationCode', code: l.code.trim() });
+  if (l.step === 'password') await b.call({ '@type': 'checkAuthenticationPassword', password: l.password });
+  await changed;
+  return telegramStatus();
+}
+
+/** Ends the session (it also leaves Telegram's list of devices). */
+export async function telegramLogout(): Promise<TelegramStatus> {
+  if (!built() || !readConfig()) return telegramStatus();
+  const b = open();
+  if ((await b.settled())['@type'] === 'authorizationStateReady') await b.call({ '@type': 'logOut' });
+  await b.waitFor((u) => u['@type'] === 'updateAuthorizationState' && (u.authorization_state as Td)['@type'] === 'authorizationStateClosed').catch(() => null);
+  return telegramStatus();
+}
+
+const SEND_MS = 180_000; // the upload of the resume
+
+/** The signed-in account's sender: refuses when there is no login. */
+export async function telegramSender(): Promise<TelegramSender> {
+  if (!built()) throw new Error(tr('Мост к Telegram не собран.', 'The Telegram bridge is not built.'));
+  const b = open();
+  if ((await b.settled())['@type'] !== 'authorizationStateReady') throw new Error(tr('Войдите в Telegram в настройках.', 'Sign in to Telegram in the settings.'));
+  return {
+    async resolve(username) {
+      const chat = await b.call({ '@type': 'searchPublicChat', username });
+      return { chatId: Number(chat.id), title: String(chat.title ?? username) };
+    },
+    async sendDocument(chatId, file, text, entities) {
+      let pending: number | undefined;
+      const done = b.waitFor(
+        (u) => (u['@type'] === 'updateMessageSendSucceeded' || u['@type'] === 'updateMessageSendFailed') && pending !== undefined && u.old_message_id === pending,
+        SEND_MS,
+      );
+      done.catch(() => {}); // awaited below
+      const queued = await b.call({
+        '@type': 'sendMessage',
+        chat_id: chatId,
+        input_message_content: {
+          '@type': 'inputMessageDocument',
+          document: { '@type': 'inputDocument', document: { '@type': 'inputFileLocal', path: file } },
+          caption: { '@type': 'formattedText', text, entities: entities.map((e) => ({ '@type': 'textEntity', offset: e.offset, length: e.length, type: { '@type': 'textEntityTypeTextUrl', url: e.url } })) },
+        },
+      });
+      pending = Number(queued.id);
+      const u = await done;
+      if (u['@type'] === 'updateMessageSendFailed') throw new TelegramError(String((u.error as Td | undefined)?.message ?? 'not sent'), Number((u.error as Td | undefined)?.code));
+      return { messageId: Number((u.message as Td).id) };
+    },
+  };
+}

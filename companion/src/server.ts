@@ -30,6 +30,9 @@ import { moveForms, saveForm } from './forms.ts';
 import { refreshMainUrl } from './main-url.ts';
 import { answerMail, checkMail, mailDeps, mailProgress, mailQuestions, readLetter } from './mail.ts';
 import { mailAudit } from './mail-audit.ts';
+import type { TelegramLogin } from '../../shared/telegram.ts';
+import { telegramLogin, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
+import { caption, sendApplication, telegramContacts } from './telegram-send.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
 import { addManual } from './manual.ts';
 import { looseNotes, notesOf, saveNote } from './notes.ts';
@@ -698,6 +701,71 @@ app.post('/sessions/:id/source', async (c) => {
   }
 });
 
+/**
+ * The resume went out: its folder window (opened by "Принять все правки") and the copy in Word are done.
+ * Not awaited: PowerShell takes seconds, the answer must not wait for a best-effort cleanup.
+ * Checked again when its turn comes: an un-mark sent meanwhile cancels the close.
+ */
+function closeSent(folder: string): void {
+  void inFolderOrder(folder, async () => {
+    const applied = () => {
+      const a = readApplication(folder);
+      return a?.status === 'applied' ? a : null;
+    };
+    if (!applied()) return;
+    await closeFolderWindows(folder);
+    const now = applied(); // again: the Explorer close takes seconds
+    if (now?.cvFile) await closeDocument(path.join(folder, now.cvFile));
+  });
+}
+
+/** The vacancy's Telegram contacts that are in its text, and those already sent to (the "Send" button). */
+app.post('/sessions/:id/telegram', async (c) => {
+  const s = await c.req.json<Folders>().catch(() => ({}) as Folders);
+  try {
+    const { ref, processed } = telegramTarget(s, c.req.param('id'));
+    const text = caption(processed, ref.app.mainUrl?.url ?? ref.app.urls[0] ?? '').text;
+    return c.json({ contacts: telegramContacts(processed, readVacancyText(ref.folder)), sent: ref.app.telegram?.sent ?? [], caption: text });
+  } catch (e) {
+    return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
+  }
+});
+
+/** Sends the application in Telegram to the ticked contacts; one that went out marks it sent, as its button. */
+app.post('/sessions/:id/telegram/send', async (c) => {
+  const s = await c.req.json<Folders & { to?: unknown }>().catch(() => ({}) as Folders & { to?: unknown });
+  const to = Array.isArray(s.to) ? s.to.filter((t): t is string => typeof t === 'string') : [];
+  if (!to.length) return c.json({ error: tr('Не выбран ни один контакт.', 'No contact is ticked.') }, 400);
+  try {
+    const { ref, processed } = telegramTarget(s, c.req.param('id'));
+    const r = await inFolderOrder(ref.folder, async () => sendApplication(rootDirOf(s), ref, processed, to, await telegramSender()));
+    let app = readApplication(ref.folder)!;
+    if (r.sent.length && app.status !== 'applied') {
+      app = setMark(ref.folder, { kind: 'applied', value: true, at: r.sent[0]!.at });
+      closeSent(ref.folder);
+    }
+    return c.json({ ...r, application: { ...app, folder: toWindowsPath(ref.folder) } });
+  } catch (e) {
+    return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
+  }
+});
+
+/** The vacancy folder of an analysis with its resume, and that analysis's answer (its contacts, title, language). */
+function telegramTarget(s: Folders, id: string): { ref: ApplicationRef; processed: PostProcessed } {
+  const dir = sessionDir(sessionsDirOf(s), id);
+  const ref = applicationOf(dir, rootDirOf(s));
+  if (!ref) throw new Error(tr('У вакансии ещё нет папки: сначала подготовьте резюме.', 'The vacancy has no folder yet: prepare the resume first.'));
+  return { ref, processed: JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')) as PostProcessed };
+}
+
+const readVacancyText = (folder: string) => {
+  try {
+    return fs.readFileSync(path.join(folder, 'vacancy.md'), 'utf8');
+  } catch {
+    return '';
+  }
+};
+
 /** The user marks the application as sent (or takes the mark back). Creates the folder if needed. */
 app.post('/sessions/:id/applied', async (c) => {
   const s = await c.req.json<Folders & { applied?: boolean }>().catch(() => ({}) as Folders & { applied?: boolean });
@@ -712,20 +780,7 @@ app.post('/sessions/:id/applied', async (c) => {
     const ref = listed ?? ensureApplication({ sessionDir: dir ?? sessionDir(sessionsDirOf(s), id), rootDir, masterCvDir: masterCvDirOf(s), apps });
     takeForms(s, apps);
     const app = setMark(ref.folder, { kind: 'applied', value: s.applied !== false, at: new Date().toISOString() });
-    // The resume went out: its folder window (opened by "Принять все правки") and the copy in Word are done.
-    // Not awaited: PowerShell takes seconds, the answer must not wait for a best-effort cleanup.
-    // Checked again when its turn comes: an un-mark sent meanwhile cancels the close.
-    if (s.applied !== false)
-      void inFolderOrder(ref.folder, async () => {
-        const applied = () => {
-          const a = readApplication(ref.folder);
-          return a?.status === 'applied' ? a : null;
-        };
-        if (!applied()) return;
-        await closeFolderWindows(ref.folder);
-        const now = applied(); // again: the Explorer close takes seconds
-        if (now?.cvFile) await closeDocument(path.join(ref.folder, now.cvFile));
-      });
+    if (s.applied !== false) closeSent(ref.folder);
     return c.json({ ok: true, application: { ...app, folder: toWindowsPath(ref.folder) } });
   } catch (e) {
     return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
@@ -782,6 +837,18 @@ app.post('/mail/questions', async (c) => c.json(mailQuestions(rootDirOf(await c.
 
 /** The dashboard's audit page: what was done in Gmail (later Telegram), and what is linked where (nothing paid, Gmail not asked). */
 app.post('/audit', async (c) => c.json(mailAudit(rootDirOf(await c.req.json<Folders>()))));
+
+/** Telegram's login (the settings): its state, one step of it, the end of the session. Never a phone, code or password in the journal. */
+const telegramRoute = (run: (c: Context) => Promise<unknown>) => async (c: Context) => {
+  try {
+    return c.json(await run(c));
+  } catch (e) {
+    return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
+  }
+};
+app.post('/telegram/status', telegramRoute(() => telegramStatus()));
+app.post('/telegram/login', telegramRoute(async (c) => telegramLogin((await c.req.json<{ login: TelegramLogin }>()).login)));
+app.post('/telegram/logout', telegramRoute(() => telegramLogout()));
 
 app.post('/mail/search', async (c) => {
   const { settings, query } = await c.req.json<{ settings: Settings; query: string }>();

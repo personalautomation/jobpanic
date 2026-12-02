@@ -11,7 +11,9 @@ On your own computer only:
 
 - in the browser (the extension's storage and IndexedDB): settings, keys, copies of analyses, waiting marks;
 - in your folder (by default `Downloads\JobPanic`), written by the local companion on `127.0.0.1`: analyses,
-  vacancy folders, resumes, saved letters, recorded application forms, the problem log.
+  vacancy folders, resumes, saved letters, recorded application forms, the problem log;
+- in WSL, when you sign in to Telegram: the session (`~/.local/share/jobpanic/tdlib`) and your app's api_id and api_hash
+  (`~/.config/jobpanic/telegram.json`), readable only by your user. Never in the browser.
 
 You can delete any of it at any time: remove the extension and the folder.
 
@@ -26,7 +28,11 @@ To services you set up yourself:
   sent anywhere else.
 - **Gmail**, only when you ask for it (✉, or the extension's icon or ↻ on a Gmail page): through your own Claude's
   Gmail connector. Every change made in your mailbox (a label, a move to the trash) is written to a local journal you
-  can read (🔍 Mail audit).
+  can read (🔍 Audit).
+- **Telegram**, only when you sign in to it in the settings: directly, with Telegram's own library (TDLib), as your own
+  account. JobPanic sends only one kind of message: the application, your resume with a short caption, to a Telegram
+  contact the vacancy names, when you press "Send in Telegram". It cannot edit or delete messages, mark them as read
+  or join chats. Every sending, and every failed attempt, is written to the same journal (🔍 Audit).
 
 On by default, to find a vacancy's original posting (the setting "Look for the original posting" turns it off):
 

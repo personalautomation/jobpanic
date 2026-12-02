@@ -11,7 +11,8 @@ so that you have the strength left for the applications themselves.
 - **The original posting:** found on the company's own job board, behind aggregators.
 - **Tracking:** every application in its own folder with its status, letters from Gmail matched to it (asking you when
   unsure), interviews and refusals; a dashboard of what to do next.
-- **Private:** nothing is collected; your data is stored on your computer. The vacancy (and, when you check them, your letters) goes to Claude, and job sites
+- **Private:** nothing is collected; your data is stored on your computer. The vacancy (and, when you check them, your letters) goes to Claude,
+  the application in Telegram only on your click, and job sites
   are asked about the company to find the original posting (this can be turned off). See [PRIVACY.md](PRIVACY.md).
 
 It is a Chrome extension plus a small local companion (Node, in WSL on Windows). It was built for one candidate
@@ -146,7 +147,7 @@ rules/   промпт: профиль, что «моё», правила воп�
 
 JobPanic ничего не собирает: нет аналитики, телеметрии, учётных записей и своих серверов, автор ваших данных не получает.
 Всё хранится на вашем компьютере: в браузере и в папке `Downloads\JobPanic`. Наружу уходит: текст вакансии и письма в Claude (по вашему
-ключу API или подписке), ключ Hirify только в Hirify. Чтобы найти первоисточник вакансии, открытые списки вакансий
+ключу API или подписке), ключ Hirify только в Hirify, отклик в Telegram (резюме с подписью контакту вакансии) только по вашей кнопке. Чтобы найти первоисточник вакансии, открытые списки вакансий
 сайтов подбора спрашиваются по названию компании, а страницы-кандидаты открываются в фоновых вкладках; это выключается
 в настройках («Искать первоисточник вакансии»). Подробно: [PRIVACY.md](PRIVACY.md).
 

@@ -1,0 +1,45 @@
+// What the companion and the extension share about Telegram (companion/src/telegram.ts).
+
+/** Where the login to Telegram is. */
+export type TelegramStatus =
+  | { state: 'no-bridge'; bridge: string } // tg-bridge is not built (companion/tg-bridge/build.sh)
+  | { state: 'no-setup' } // no api_id / api_hash yet
+  | { state: 'phone' }
+  | { state: 'code' }
+  | { state: 'password'; hint: string }
+  | { state: 'ready'; name: string; username?: string }
+  | { state: 'other'; what: string };
+
+/** One step of the login. */
+export type TelegramLogin =
+  | { step: 'setup'; apiId: number; apiHash: string }
+  | { step: 'phone'; phone: string }
+  | { step: 'code'; code: string }
+  | { step: 'password'; password: string };
+
+/** An application sent in Telegram: in application.json (`telegram.sent`). */
+export interface TelegramSent {
+  /** @username as the vacancy names it. */
+  to: string;
+  chatId: number;
+  messageId: number;
+  at: string;
+}
+
+/** A Telegram contact of the vacancy, as the "Send" button lists it. */
+export interface TelegramContact {
+  username: string;
+  /** For the application, by the analysis: ticked at first. */
+  apply: boolean;
+  quote: string;
+}
+
+/** t.me/name, telegram.me/name, @name or a bare name -> the username; an invite link (t.me/+..., joinchat) is none. */
+export function telegramUsername(value: string): string | null {
+  const v = value.trim();
+  const m = v.match(/^(?:https?:\/\/)?(?:www\.)?(?:t|telegram)\.me\/([A-Za-z][A-Za-z0-9_]{3,31})\/?$/i) ?? v.match(/^@?([A-Za-z][A-Za-z0-9_]{3,31})$/);
+  return m && !SERVICE_PATHS.has(m[1]!.toLowerCase()) ? m[1]! : null;
+}
+
+/** t.me paths that are no account. */
+const SERVICE_PATHS = new Set(['joinchat', 'share', 'addstickers', 'addemoji', 'addlist', 'proxy', 'socks', 'boost', 'setlanguage', 'login', 'invoice']);
