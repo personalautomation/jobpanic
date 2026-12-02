@@ -32,7 +32,7 @@ export function EditVacancy({ id, v, app, onSaved }: { id: string; v: SavedVacan
         label={tr('E-mail вакансии', 'E-mail addresses of the vacancy')}
         hint={tr('Письма с этих адресов и на них привязываются к вакансии; привязанный вручную адрес предлагается для черновика отклика.', 'Letters from and to them are linked to the vacancy; one linked by hand is offered for the application draft.')}
         placeholder="name@company.com"
-        items={(app.emails ?? []).map((e) => ({ key: e.address, text: e.address, fixed: e.source !== 'user', note: e.source === 'user' ? '' : e.source === 'vacancy' ? tr('из текста', 'from the text') : tr('из писем', 'from letters') }))}
+        items={(app.emails ?? []).map((e) => ({ key: e.address, text: e.address, fixed: e.source === 'vacancy', note: e.source === 'user' ? '' : e.source === 'vacancy' ? tr('из текста', 'from the text') : tr('из писем', 'from letters') }))}
         onChange={(list) => save({ emails: list })}
         busy={action.busy}
       />
@@ -88,7 +88,7 @@ function Fields({ v, app, save, busy }: { v: SavedVacancy; app: Application; sav
 
 function List({ label, hint, placeholder, items, onChange, busy }: {
   label: string; hint: string; placeholder: string; busy: boolean;
-  /** fixed: found in the text or the letters, which would bring it back: not unlinked here. */
+  /** fixed: found in the vacancy's text, which each mail check reads again: not unlinked here. */
   items: { key: string; text: string; note?: string; href?: string; fixed?: boolean }[];
   onChange: (list: string[]) => Promise<boolean>;
 }) {

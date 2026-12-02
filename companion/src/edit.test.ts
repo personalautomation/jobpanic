@@ -38,7 +38,7 @@ it('links and unlinks addresses, Telegram contacts and chats; those linked are o
 });
 
 it('refuses a wrong value before writing anything', () => {
-  for (const e of [{ company: ' ' }, { urls: ['acme.com'] }, { emails: ['nope'] }, { telegram: ['t.me/+invite'] }])
+  for (const e of [{ company: ' ' }, { urls: ['acme.com'] }, { emails: ['nope'] }, { emails: ['no-reply@acme.com'] }, { emails: ['x@greenhouse-mail.io'] }, { telegram: ['t.me/+invite'] }, { chats: [{ chatId: 1, title: 'x', chat: 'unknown' as never }] }])
     expect(() => editVacancy(ref(), '', { ...e, description: 'changed' })).toThrow();
   expect(fs.readFileSync(path.join(folder, 'vacancy.md'), 'utf8')).toContain('old text');
 });

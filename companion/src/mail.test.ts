@@ -341,7 +341,7 @@ it('never counts a call of another input as the one asked for; a draft only with
   const other = [init, use('1', { messageId: 'B' }), result('1', '{}')].join('\n');
   expect(readCalls(other, 'T', [{ messageId: 'A' }]).results).toEqual([{ error: expect.any(String) }]);
   const asked = { to: ['a@b.co'], attachments: [{ content: 'sha256:x:/f', filename: 'CV.docx' }] };
-  const filled = [init, use('1', { ...asked, attachments: [{ content: 'UEsDB...', filename: 'CV.docx' }] }), result('1', '{"id":"r1"}')].join('\n');
+  const filled = [init, use('1', { ...asked, body: 'retyped', attachments: [{ content: 'UEsDB...', filename: 'CV.docx' }] }), result('1', '{"id":"r1"}')].join('\n');
   expect(readCalls(filled, 'T', [asked]).results).toEqual([{ data: { id: 'r1' } }]);
   const elsewhere = [init, use('1', { ...asked, to: ['x@y.co'] }), result('1', '{"id":"r1"}')].join('\n');
   expect(readCalls(elsewhere, 'T', [asked]).results).toEqual([{ error: expect.any(String) }]);

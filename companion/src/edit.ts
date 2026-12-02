@@ -8,6 +8,7 @@ import { tr } from '../../shared/i18n.ts';
 import { addressKey } from '../../shared/mail-address.ts';
 import { type TelegramChatLink, telegramUsername } from '../../shared/telegram.ts';
 import { type Application, type ApplicationRef, forgetSavedText, readApplication, updateApplication } from './applications.ts';
+import { isContact } from './mail-contacts.ts';
 import { refreshMainUrl } from './main-url.ts';
 
 export interface VacancyEdit {
@@ -43,6 +44,11 @@ export function editVacancy(ref: ApplicationRef, sessionsDir: string, e: Vacancy
   const emails = e.emails?.map((a) => a.trim().replace(/^mailto:/i, '')).filter(Boolean);
   const badEmail = emails?.find((a) => !EMAIL.test(a));
   if (badEmail) throw new Error(tr(`Это не e-mail: ${badEmail}`, `This is not an e-mail address: ${badEmail}`));
+  // A no-reply address or a service that writes for many companies would link their letters to this one vacancy.
+  const shared = emails?.find((a) => !isContact(a, []) && !ref.app.emails?.some((x) => x.address === a));
+  if (shared) throw new Error(tr(`${shared} — общий адрес (no-reply или сервис вроде ATS): письма многих компаний привязались бы к этой вакансии.`, `${shared} is a shared address (no-reply or a service such as an ATS): letters of many companies would be linked to this vacancy.`));
+  const kinds = ['private', 'group', 'channel'];
+  if (e.chats?.some((c) => !kinds.includes(c.chat))) throw new Error(tr('Неизвестный вид чата.', 'Unknown kind of chat.'));
   const usernames = e.telegram?.map((t) => t.trim()).filter(Boolean).map((t) => [t, telegramUsername(t)] as const);
   const badName = usernames?.find(([, u]) => !u);
   if (badName) throw new Error(tr(`Это не имя в Telegram: ${badName[0]}`, `This is not a Telegram username: ${badName[0]}`));

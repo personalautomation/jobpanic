@@ -20,7 +20,7 @@ export type Contacts = Map<string, { ref: ApplicationRef; own: boolean }[]>;
  */
 const SERVICES = /[@.](?:greenhouse-mail\.io|workablemail\.com|teamtailor-mail\.com|jobs2web\.com|calendly\.com|reclaim\.ai|mixmax\.com|goodtime\.io|zoom\.us|linkedin\.com|indeed\.com|indeedemail\.com|glassdoor\.com|wellfound\.com|ziprecruiter\.com|workingnomads\.com)$/;
 
-const isContact = (address: string, own: string[]) =>
+export const isContact = (address: string, own: string[]) =>
   !NOBODY.test(address) && !SERVICES.test(address) && !isAtsHost(`https://${address.replace(/^.*@/, '')}`) && !own.includes(addressKey(address));
 
 /** The list with the addresses of the text; one in the vacancy stays its own. `own`: the user's, never in the list. */
@@ -30,8 +30,7 @@ export function addEmails(list: VacancyEmail[], text: string, source: VacancyEma
     const known = all.get(addressKey(address));
     if (!known || (source === 'vacancy' && known.source === 'letter')) all.set(addressKey(address), { address, source });
   }
-  // One linked by hand stays: the user's choice.
-  return [...all.values()].filter((e) => e.source === 'user' || isContact(e.address, own));
+  return [...all.values()].filter((e) => isContact(e.address, own));
 }
 
 /** After letters were taken away: without the addresses that only those had. `left`: the text of the others. */

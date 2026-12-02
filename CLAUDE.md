@@ -445,7 +445,7 @@ The session (`~/.local/share/jobpanic/tdlib`) and api_id/api_hash (`~/.config/jo
 Login in the settings (`lib/TelegramSettings.tsx`, `/telegram/status|login|logout`).
 The one write (`companion/src/telegram-send.ts`, `/sessions/:id/telegram/send`): after "Принять все правки", "✈ Send in
 Telegram" (`lib/TelegramSend.tsx`) sends ONE message, the resume file with the caption of `rules/telegram-message.json`
-(by `vacancy.language`; `{position}` = the title as in the vacancy, a link to the main link), to each ticked contact once
+(by `vacancy.language`; `{position}` = the application's title (the user may have corrected it), else the analysis's, a link to the main link), to each ticked contact once
 (`telegram.sent` in application.json; one Telegram did not confirm is `unconfirmed`, not ticked by itself, sent again only on
 the user's tick), from the user's account, never to a channel (refused by the companion too); one that went out marks the
 application sent (as its button). Only private chats are ticked at first.
@@ -455,6 +455,7 @@ E-mail (the user's decision: a letter cannot be taken back): next to it, "✉ Dr
 letter (`companion/src/mail-draft.ts`, `/sessions/:id/email/draft`, connector tool `create_draft` alone in its run), to the ticked
 addresses of the analysis's `contacts` that are written whole in the folder's vacancy.md, and those linked by hand (`apply` ticked at first): the resume
 attached by a file reference (`sha256:<hash>:<path>`, filled in by Claude Code: its bytes never pass through the model), the
-text of `rules/email-message.json` by `vacancy.language`, the user's signature. Listed as `emailDrafts` in application.json;
+text of `rules/email-message.json` by `vacancy.language` (the title as in the caption), the user's signature; a call is its draft by its
+recipients, subject and file name (the model retypes the body). Listed as `emailDrafts` in application.json;
 audited (channel gmail, action draft, done or failed or refused). It marks nothing: the letter sent is found by the mail check.
 Chats are linked by hand and their latest messages shown on the vacancy's page (Dashboard section). Next (the plan): saving them to the folder.

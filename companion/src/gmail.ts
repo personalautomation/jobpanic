@@ -24,10 +24,15 @@ export type Gmail = (tool: GmailTool, inputs: Input[]) => Promise<GmailRun>;
 export const GMAIL_MODEL = 'claude-haiku-5-5';
 const PREFIX = 'mcp__claude_ai_Gmail__';
 
-/** The input asked for. Only an attachment's content may differ: Claude Code fills in a file reference (create_draft). */
+/**
+ * The input asked for, exactly. A draft (with attachments) by its recipients, subject and file names: the model retypes
+ * its long body, and Claude Code fills in the file reference, so the rest may differ.
+ */
 function sameCall(input: Input, call: unknown): boolean {
-  const bare = (x: any) => (Array.isArray(x?.attachments) ? { ...x, attachments: x.attachments.map((a: any) => ({ ...a, content: '' })) } : x);
-  return isDeepStrictEqual(input, call) || (Array.isArray(input.attachments) && isDeepStrictEqual(bare(input), bare(call)));
+  if (isDeepStrictEqual(input, call)) return true;
+  if (!Array.isArray(input.attachments)) return false;
+  const key = (x: any) => [x?.to, x?.subject, (x?.attachments ?? []).map((a: any) => a?.filename)];
+  return isDeepStrictEqual(key(input), key(call));
 }
 
 /** The results of these calls in the output of `claude -p --output-format stream-json`. */

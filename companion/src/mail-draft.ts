@@ -99,10 +99,11 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
   } catch (e) {
     returned = { error: e instanceof Error ? e.message : String(e) };
   }
-  // A note instead of JSON (as trash_message can answer) still means it was made, without its id.
-  const data = returned && 'data' in returned ? (typeof returned.data === 'string' && returned.data.trim() ? { id: '', viewUrl: '' } : (returned.data as { id?: string; viewUrl?: string })) : null;
-  if (!data || data.id === undefined) {
-    const error = returned && 'error' in returned ? returned.error : tr('Gmail не вернул черновик.', 'Gmail returned no draft.');
+  // The connector answers with the draft (id, viewUrl); a note instead is journaled as it is, as a failure.
+  const data = returned && 'data' in returned && typeof returned.data === 'object' ? (returned.data as { id?: string; viewUrl?: string }) : null;
+  if (!data?.id) {
+    const note = returned && 'data' in returned && typeof returned.data === 'string' ? returned.data.slice(0, 300) : '';
+    const error = returned && 'error' in returned ? returned.error : note ? tr(`Gmail ответил без черновика: ${note}`, `Gmail answered without a draft: ${note}`) : tr('Gmail не вернул черновик.', 'Gmail returned no draft.');
     audit(rootDir, 'gmail', [line(error)]);
     throw new Error(error);
   }

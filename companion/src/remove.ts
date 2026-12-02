@@ -34,7 +34,7 @@ export function removeVacancy(rootDir: string, sessionsDir: string, ids: string[
     const busy = ['EBUSY', 'EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '');
     throw new Error(busy ? tr('Папка вакансии занята: закройте её резюме в Word и окно Проводника и попробуйте ещё раз.', 'The vacancy folder is in use: close its resume in Word and its Explorer window, and try again.') : (e as Error).message);
   }
-  if (dirs.length) fs.mkdirSync(path.join(to, 'sessions'));
+  if (dirs.length) fs.mkdirSync(path.join(to, 'sessions'), { recursive: true });
   // The rest is moved also when one is held open (a follow-up chat in Claude): it stays as an analysis without a folder.
   const held = dirs.filter((dir) => {
     try {
