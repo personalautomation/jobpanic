@@ -21,6 +21,7 @@ import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { SettingsForm } from '../../lib/SettingsForm.tsx';
 import { Audit } from './Audit.tsx';
+import { HirifyQueue } from './HirifyQueue.tsx';
 import { ManualForm } from './ManualForm.tsx';
 
 const stageLabel = (s: Stage): string =>
@@ -254,6 +255,8 @@ function DashboardPage() {
           </div>
         )}
       </section>
+
+      {data.link === 'ok' && <HirifyQueue />}
 
       <section>
         <h2>{tr('Как идут дела', 'How it goes')}</h2>

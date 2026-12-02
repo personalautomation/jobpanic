@@ -39,9 +39,7 @@ import {
   insteadOfBrowser,
   openFolder,
   prepareCv,
-  saveHirifyContacts,
 } from '../../lib/companion.ts';
-import { telegramUsername } from '../../../shared/telegram.ts';
 import { ApplicationLink, CopyPath, Letters, ResumeChanges, answerLabel, fmtDate, statusLabel, vacancyPage } from '../../lib/ApplicationInfo.tsx';
 import { CopyForClaude, ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
@@ -50,8 +48,10 @@ import { logProblem, withDetails } from '../../lib/problems.ts';
 import { BUILD_ID } from '../../lib/version.ts';
 import { type PageCapture, capturePage } from '../../lib/extract.ts';
 import { type History as HistoryList, type KnownStatus, type LocalAnswer, OldBackground, analyzeDirect, backgroundIsOld, checkRepeat, history, knownStatus, recall, saveDirect, saveForm, saveSource, setMark, syncMemory } from '../../lib/engine-client.ts';
-import { type OpenedFrom, findSource, openHirifyOriginal, openSourceTab, openedFrom } from '../../lib/source.ts';
-import { type Revealed, hirifyOriginalText, hirifySlug, revealHirify } from '../../lib/hirify.ts';
+import { type OpenedFrom, findSource, openSourceTab, openedFrom } from '../../lib/source.ts';
+import { hirifySlug } from '../../lib/hirify.ts';
+import { HirifyOriginal } from '../../lib/HirifyOriginal.tsx';
+import { fromLocal } from '../../lib/analyze-page.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { Mail } from '../../lib/Mail.tsx';
 import { MarkButton } from '../../lib/MarkButton.tsx';
@@ -85,8 +85,6 @@ type State =
 type Link = 'ok' | 'waiting' | 'offline' | 'unsaved';
 
 const OFFLINE = { offline: true } as const;
-const NO_PREVIOUS: AnalyzeResponse['previous'] = { sameCount: 0, matches: [], application: null, sent: [] };
-const fromLocal = (a: LocalAnswer): AnalyzeResponse => ({ ...a, cvFile: '', previous: NO_PREVIOUS, source: a.source ?? null });
 
 /**
  * One question: the summary is "N. question **answer** — NN%", the justification sits in a collapsed
@@ -686,84 +684,6 @@ function SourceBar({ d, page, link, from }: { d: AnalyzeResponse; page: PageCapt
     );
   if (r.status === 'error') return <div className="banner info small">{tr('Поиск первоисточника не удался', 'The original posting search failed')}: {r.error}</div>;
   return null;
-}
-
-/**
- * On a vacancy's page on Hirify, with its API key: the page to apply on, instead of "Show contacts" there. It takes
- * one reveal of the day's allowance, so only on a click; a second click on the same vacancy is free.
- */
-function HirifyOriginal({ d, page }: { d: AnalyzeResponse; page: PageCapture }) {
-  const id = d.clientId ?? d.sessionId;
-  const slug = hirifySlug(page.url);
-  const [apiKey, setApiKey] = useState('');
-  const [busy, setBusy] = useState(false);
-  /** Which link is being checked: up to three, each up to 20 s. */
-  const [step, setStep] = useState<[number, number] | null>(null);
-  const [error, setError] = useState('');
-  const [done, setDone] = useState<(Revealed & { linked: boolean }) | null>(null);
-  useEffect(() => void loadSettings().then((s) => setApiKey(s.hirifyKey)), []);
-  if (!slug || !apiKey) return null;
-
-  const open = async () => {
-    setBusy(true);
-    setError('');
-    try {
-      const found = await revealHirify(apiKey, slug);
-      // Shown at once: whatever happens next, the reveal is not lost.
-      setDone({ ...found, linked: false });
-      // A Telegram contact Hirify gives is linked to the vacancy by itself (the user's decision); without the companion it
-      // is not, and the same reveal again is free.
-      const telegram = found.contacts.filter((c) => telegramUsername(c));
-      if (telegram.length) void loadSettings().then((s) => saveHirifyContacts(s, id, telegram)).catch((e) => logProblem('Hirify contacts not saved', e, { sessionId: id }));
-      if (!found.links.length) return;
-      const text = await hirifyOriginalText(apiKey, slug).catch((e) => (void logProblem('Hirify original text not read', e, { sessionId: id }), null));
-      const v = d.result.vacancy;
-      const source = await openHirifyOriginal(found.links, id, v.position || v.title, page, text, (n, of) => setStep([n, of]));
-      if (source) {
-        saveSource(id, source);
-        setDone({ ...found, linked: true });
-      }
-    } catch (e) {
-      void logProblem('Hirify original not opened', e, { sessionId: id });
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-      setStep(null);
-    }
-  };
-
-  return (
-    <div className="banner info small">
-      <button disabled={busy} onClick={open} title={tr('Первый раз для вакансии тратит одно раскрытие контактов Hirify, повторно бесплатно', 'The first time for a vacancy takes one Hirify contact reveal; again it is free')}>
-        {busy && <span className="spinner-inline" />} ↗ {tr('Открыть оригинал', 'Open the original')}
-      </button>
-      {step && <span className="muted"> {tr(`Проверяю ссылку ${step[0]} из ${step[1]}…`, `Checking link ${step[0]} of ${step[1]}…`)}</span>}
-      {done && (
-        <div className="sub">
-          {done.links.map((url) => (
-            <div key={url}><a href={url} target="_blank" rel="noreferrer">{hostOf(url)}</a></div>
-          ))}
-          {done.contacts.map((c) => <div key={c}>{c}</div>)}
-          {!done.links.length && !done.contacts.length && <div>{tr('Hirify не дал ни ссылки, ни контактов.', 'Hirify gave no link and no contacts.')}</div>}
-          {!busy && !error && done.links.length > 0 && (
-            <div>
-              {done.linked
-                ? tr('Тексты совпали: анализы связаны.', 'The texts match: the analyses are linked.')
-                : tr(
-                    'Совпадение текста не подтвердилось, поэтому страница открыта без связи с этим анализом. Проверьте её и нажмите там на иконку.',
-                    'The text match is not confirmed, so the page is open without a link to this analysis. Check it and click the icon there.',
-                  )}
-            </div>
-          )}
-          <div className="muted">
-            {done.charged ? tr('Потрачено одно раскрытие', 'One reveal was spent') : tr('Раскрытие не потрачено', 'No reveal was spent')}
-            {done.left !== undefined && `, ${tr('осталось', 'left')}: ${done.left}`}
-          </div>
-        </div>
-      )}
-      {error && <div className="sub">{error}</div>}
-    </div>
-  );
 }
 
 /** Narrow 📋 between the two: the accepted resume's path to the clipboard again (accept put it there once). */

@@ -1,7 +1,7 @@
 import type { CvTemplate, PostProcessed } from '../../shared/analysis.ts';
 import type { CvDiff, SentBefore } from '../../shared/company.ts';
 import { LANG_HEADER, type Lang, getLang, tr } from '../../shared/i18n.ts';
-import type { EmailContact, EmailDraft, TelegramChatLink, TelegramContact, TelegramThread, TelegramLogin, TelegramSent, TelegramStatus } from '../../shared/telegram.ts';
+import type { EmailContact, HirifyQueue, EmailDraft, TelegramChatLink, TelegramContact, TelegramThread, TelegramLogin, TelegramSent, TelegramStatus } from '../../shared/telegram.ts';
 import type { MailAnswer, MailAudit, MailCheck, MailProgress, MailQuestion, MailQuestions, MailRef, MailSearch, SavedLetter, VacancyEmail } from '../../shared/mail.ts';
 import type { ManualAdded, ManualApplication, ManualChoice } from '../../shared/manual.ts';
 import type { ApplicationStatus, Mark, Markable } from '../../shared/marks.ts';
@@ -317,6 +317,11 @@ export const telegramThreads = (s: Settings, id: string) => inSession<{ threads:
 /** The newest Telegram chats, to link one to a vacancy. */
 /** Hirify's contacts of the analysis: its Telegram ones are linked to the vacancy by themselves. */
 export const saveHirifyContacts = (s: Settings, id: string, contacts: string[]) => inSession<{ saved: boolean }>(s, id, 'hirify', { contacts });
+
+/** The queue of vacancies: the Hirify bot's messages not read yet. */
+export const hirifyQueue = (s: Settings) => request<HirifyQueue>(s, '/hirify/queue', {}, getLang(), TELEGRAM_MS);
+/** A vacancy of the queue gone through: its message, with those before it, marked read in the bot's chat. */
+export const markHirifyRead = (s: Settings, messageId: number, title: string) => request<{ read: true }>(s, '/hirify/read', { ...folders(s), messageId, title }, getLang(), TELEGRAM_MS);
 
 export const telegramChats = (s: Settings) => request<{ chats: TelegramChatLink[] }>(s, '/telegram/chats', {}, getLang(), TELEGRAM_MS);
 /** The position written by hand: the application's title. */

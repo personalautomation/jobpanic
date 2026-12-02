@@ -16,6 +16,7 @@ const failed = (e: AuditEntry) => !e.ok || !!e.unasked;
 const actionLabel = (e: AuditEntry): string =>
   e.action === 'send' ? `✈ ${tr('отклик в Telegram', 'application in Telegram')}`
   : e.action === 'draft' ? `✉ ${tr('черновик отклика в Gmail', 'application draft in Gmail')}`
+  : e.action === 'read' ? `👁 ${tr('прочитано в Telegram (очередь Hirify)', 'marked read in Telegram (the Hirify queue)')}`
   : e.action === 'trash' ? `🗑 ${tr('в корзину', 'to the trash')}`
   : e.action === 'label' ? `🏷 ${tr('ярлык', 'label')} «${e.label}»`
   : `➕ ${tr('создан ярлык', 'label created')} «${e.label}»`;
@@ -111,9 +112,9 @@ function Journal({ data, query }: { data: AuditData; query: string }) {
           : tr('Журнал начнётся со следующей проверки почты; записи с ↺ восстановлены по сохранённым данным: корзина — по времени в application.json, ярлыки — только из последней проверки.', 'The journal starts with the next mail check; entries with ↺ are restored from what was saved: the trash by its time in application.json, labels only from the last check.')}
       </p>
       <div className="row chips">
-        {(['all', 'trash', 'label', 'send', 'draft', 'failed'] as const).filter((f) => (f !== 'send' && f !== 'draft') || count(f)).map((f) => (
+        {(['all', 'trash', 'label', 'send', 'draft', 'read', 'failed'] as const).filter((f) => (f !== 'send' && f !== 'draft' && f !== 'read') || count(f)).map((f) => (
           <button key={f} className={`chip ${only === f ? 'active' : ''}`} aria-pressed={only === f} onClick={() => setOnly(f)}>
-            {{ all: tr('Все', 'All'), trash: `🗑 ${tr('Корзина', 'Trash')}`, label: `🏷 ${tr('Ярлыки', 'Labels')}`, send: `✈ Telegram`, draft: `✉ ${tr('Черновики', 'Drafts')}`, failed: `⚠ ${tr('Не удалось или не по заказу', 'Failed or unasked')}` }[f]} {count(f)}
+            {{ all: tr('Все', 'All'), trash: `🗑 ${tr('Корзина', 'Trash')}`, label: `🏷 ${tr('Ярлыки', 'Labels')}`, send: `✈ Telegram`, draft: `✉ ${tr('Черновики', 'Drafts')}`, read: `👁 ${tr('Очередь Hirify', 'Hirify queue')}`, failed: `⚠ ${tr('Не удалось или не по заказу', 'Failed or unasked')}` }[f]} {count(f)}
           </button>
         ))}
       </div>

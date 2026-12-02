@@ -30,8 +30,10 @@ import { moveForms, saveForm } from './forms.ts';
 import { refreshMainUrl } from './main-url.ts';
 import { answerMail, checkMail, mailDeps, mailProgress, mailQuestions, readLetter } from './mail.ts';
 import { mailAudit } from './mail-audit.ts';
+import { audit } from './audit.ts';
+import type { AuditEntry } from '../../shared/mail.ts';
 import { type TelegramLogin, telegramUsername } from '../../shared/telegram.ts';
-import { TelegramError, telegramChats, telegramLogin, telegramThreads, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
+import { TelegramError, HIRIFY_BOT, hirifyQueue, markHirifyRead, telegramChats, telegramLogin, telegramThreads, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
 import { HIRIFY_FILE, autoTelegram, caption, sendApplication, telegramContacts, vacancyFileText } from './telegram-send.ts';
 import { draftLetter, emailContacts, makeDraft, userEmails } from './mail-draft.ts';
 import { type VacancyEdit, editVacancy } from './edit.ts';
@@ -967,6 +969,25 @@ app.post('/sessions/:id/hirify', jsonOr400(async (c) => {
   if (!dir || !contacts.length) return { saved: false };
   fs.writeFileSync(path.join(dir, HIRIFY_FILE), JSON.stringify({ at: new Date().toISOString(), contacts }, null, 2));
   return { saved: true };
+}));
+
+/** The queue of vacancies: the Hirify bot's messages not read yet (reading only). */
+app.post('/hirify/queue', jsonOr400(async () => brief(hirifyQueue(), 60_000, tr('Telegram отвечает слишком долго.', 'Telegram answers too slowly.'))));
+
+/** A vacancy of the queue gone through: its message is marked read in the bot's chat, with those before it; audited. */
+app.post('/hirify/read', jsonOr400(async (c) => {
+  const b = await c.req.json<Folders & { messageId?: unknown; title?: unknown }>().catch(() => ({}) as Folders & { messageId?: unknown; title?: unknown });
+  const messageId = Number(b.messageId);
+  if (!Number.isSafeInteger(messageId) || messageId <= 0) throw new Error(tr('Нет сообщения.', 'No message.'));
+  const line = (error?: string): AuditEntry => ({ at: new Date().toISOString(), action: 'read', ok: !error, to: `@${HIRIFY_BOT}`, messageId, ...(typeof b.title === 'string' && { chat: b.title.slice(0, 200) }), ...(error && { error }) });
+  try {
+    await brief(markHirifyRead(messageId), 60_000, tr('Telegram отвечает слишком долго.', 'Telegram answers too slowly.'));
+  } catch (e) {
+    audit(rootDirOf(b), 'telegram', [line(e instanceof Error ? e.message : String(e))]);
+    throw e;
+  }
+  audit(rootDirOf(b), 'telegram', [line()]);
+  return { read: true };
 }));
 
 /** The newest Telegram chats, to link one to a vacancy (reading only). */

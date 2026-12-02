@@ -201,8 +201,13 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
 - Hirify rewrites the texts, so the page is compared with the employer's text (`/original`, its field is not documented: the longest text).
   `openHirifyOriginal` links it only when `confident`, as any original; otherwise a plain tab. Chats and e-mails are shown; its Telegram
   contacts are also saved as `hirify.json` in the analysis (`/sessions/:id/hirify`; skipped when the companion is off or lacks it) and linked by themselves (Telegram section).
-- MCP is for Claude only (OAuth, no key): the options page just shows its address. New vacancies are not taken from the API yet;
-  Hirify asks to read saved searches once or twice a day. A webhook needs a public address, which the companion does not have.
+- MCP is for Claude only (OAuth, no key): the options page just shows its address. A webhook needs a public address, which the companion does not have.
+- The queue (the user's decision, 2026-12-02; `entrypoints/dashboard/HirifyQueue.tsx`): new vacancies are the messages of Hirify's bot
+  (@hirifyme_bot, alerts of the saved searches) not read yet in Telegram, the oldest first (`hirifyQueue` in telegram.ts, `/hirify/queue`;
+  never by Hirify's ids or the feed: their logic is not known). Each is read from the API (`readHirifyVacancy`, one of 1000 reads a day),
+  analysed without a tab (`lib/analyze-page.ts`) and shown with its report; then the user: "↗ Открыть оригинал" (the reveal, `HirifyOriginal.tsx`,
+  as in the panel), "Не моё" or "Позже" (the browser's list `hirifyLater`). Any decision marks its message read (`/hirify/read`, audited as
+  `read`, channel telegram): Telegram keeps one "read up to" per chat, so the queue goes strictly in order.
 Never judge its API by a headless test: headless Chromium gets ERR_HTTP2_PROTOCOL_ERROR, the same build in a window an answer (2026-12-01).
 
 ## Dashboard, notes, applications added by hand (the user's decisions)
@@ -442,8 +447,8 @@ role and requirement sections, never from perks, hiring process, culture or abou
 Only official code or our own: Telegram's TDLib, built from its sources at a pinned commit (`companion/tg-bridge/build.sh`,
 into `~/.local/lib/jobpanic/`), and our `companion/tg-bridge/tg-bridge.c`: JSON lines in and out, and the allowlist of
 TDLib requests (login, reading, `sendMessage` with `inputMessageDocument` only). Never a third-party Telegram library or
-wrapper, never the Bot API: the recruiter must see the user, not a bot (no Premium either). Never `viewMessages` or
-`openChat` (no "read" marks). The companion (`companion/src/telegram.ts`, the only user of the bridge; it writes each
+wrapper, never the Bot API: the recruiter must see the user, not a bot (no Premium either). Never `openChat`, and
+`viewMessages` (a "read" mark) only in the chat of Hirify's bot, in one shape, checked by the bridge itself (the Hirify queue, below). The companion (`companion/src/telegram.ts`, the only user of the bridge; it writes each
 request as `{"@type", "@extra", ...}` in that order) starts it for a login or a job and closes it after 5 minutes idle.
 The session (`~/.local/share/jobpanic/tdlib`) and api_id/api_hash (`~/.config/jobpanic/telegram.json`) never go to the browser.
 Login in the settings (`lib/TelegramSettings.tsx`, `/telegram/status|login|logout`).

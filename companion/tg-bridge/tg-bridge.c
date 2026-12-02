@@ -1,7 +1,8 @@
 // tg-bridge: the only way JobPanic talks to Telegram. A thin pipe to TDLib (Telegram's own library, libtdjson) that
 // lets through only the requests below: login, reading, and one kind of message (a document with a caption: the
-// application). Everything else (other messages, edits, deletions, forwards, "read" marks, joining chats...) is
-// refused here, whatever the companion asks.
+// application), and the "read" mark in the chat of Hirify's bot only (its alerts are the queue of vacancies: a vacancy
+// gone through is marked read there; the user's decision, 2026-12-02). Everything else (other messages, edits,
+// deletions, forwards, "read" marks in any other chat, joining chats...) is refused here, whatever the companion asks.
 //
 // Protocol: one JSON request per line on stdin, written by the companion as
 //   {"@type":"<method>","@extra":"<id>", ...}
@@ -22,7 +23,7 @@ static const char *METHODS[] = {
     // login
     "getAuthorizationState", "setTdlibParameters", "setAuthenticationPhoneNumber", "checkAuthenticationCode",
     "checkAuthenticationPassword", "logOut", "close",
-    // reading (never viewMessages or openChat: the other side sees no "read" marks)
+    // reading (never openChat, and viewMessages only as VIEW below: the other side sees no "read" marks)
     "getMe", "getUser", "loadChats", "getChats", "getChat", "getChatHistory", "getMessage", "searchPublicChat",
     "getSupergroup", "getBasicGroup",
     // the one write: the application, a document with a caption (inputMessageDocument is the only content allowed)
@@ -31,6 +32,26 @@ static const char *METHODS[] = {
 static const char *OBJECTS[] = {"chatListMain", "phoneNumberAuthenticationSettings", "inputMessageDocument",
                                 "inputDocument", "inputFileLocal", "formattedText", "textEntity",
                                 "textEntityTypeTextUrl", NULL};
+
+// @hirifyme_bot: the id of a private chat is the user id of the other side, which never changes.
+#define HIRIFY_BOT_CHAT "7132934089"
+
+/** The one viewMessages let through: exactly this shape (an id of the companion's own), in the bot's chat, message ids only. */
+static int hirify_view(const char *extra, size_t extra_len) {
+  if (!extra_len || extra_len > 64) return 0;
+  for (size_t i = 0; i < extra_len; i++) {
+    char c = extra[i];
+    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-')) return 0;
+  }
+  const char *after_extra = extra + extra_len;
+  static const char HEAD[] = "\",\"chat_id\":" HIRIFY_BOT_CHAT ",\"message_ids\":[";
+  static const char TAIL[] = "],\"force_read\":true}";
+  if (strncmp(after_extra, HEAD, sizeof HEAD - 1) != 0) return 0;
+  const char *p = after_extra + sizeof HEAD - 1;
+  if (*p < '0' || *p > '9') return 0;
+  while ((*p >= '0' && *p <= '9') || (*p == ',' && p[1] >= '0' && p[1] <= '9')) p++;
+  return strcmp(p, TAIL) == 0;
+}
 
 static int listed(const char *name, size_t len, const char **list) {
   for (int i = 0; list[i]; i++)
@@ -81,6 +102,9 @@ static const char *check(const char *line, const char **extra, size_t *extra_len
     const char *q = strchr(*extra, '"');
     *extra_len = q ? (size_t)(q - *extra) : 0;
   }
+  static const char VIEW[] = "viewMessages";
+  if ((size_t)(end - name) == sizeof VIEW - 1 && strncmp(name, VIEW, sizeof VIEW - 1) == 0)
+    return hirify_view(*extra, *extra_len) ? NULL : "viewMessages only in the chat of Hirify's bot";
   if (!listed(name, (size_t)(end - name), METHODS)) return "this method is not allowed";
   // A \u escape could hide a name from the checks below; an escaped backslash (\\) followed by u is no escape.
   for (const char *p = line; *p; p++)

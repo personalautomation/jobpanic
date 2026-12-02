@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { tr } from '../../shared/i18n.ts';
-import type { TelegramChatKind, TelegramChatLink, TelegramLogin, TelegramMessage, TelegramStatus, TelegramThread } from '../../shared/telegram.ts';
+import type { HirifyQueue, TelegramChatKind, TelegramChatLink, TelegramLogin, TelegramMessage, TelegramStatus, TelegramThread } from '../../shared/telegram.ts';
 import { type TelegramSender, TelegramUnconfirmed } from './telegram-send.ts';
 
 const BRIDGE = process.env.TG_BRIDGE || path.join(os.homedir(), '.local', 'lib', 'jobpanic', 'tg-bridge');
@@ -261,9 +261,7 @@ const kindOf = (chat: Td): TelegramChatKind => {
 
 /** The newest chats of the main list (reading only: no "read" marks), to link one to a vacancy by hand. */
 export async function telegramChats(limit = 100): Promise<TelegramChatLink[]> {
-  if (!built()) throw new Error(tr('Мост к Telegram не собран.', 'The Telegram bridge is not built.'));
-  const b = await open();
-  if ((await b.settled())['@type'] !== 'authorizationStateReady') throw new Error(tr('Войдите в Telegram в настройках.', 'Sign in to Telegram in the settings.'));
+  const b = await ready();
   // Loads them from the server first; 404 = all are loaded already.
   await b.call({ '@type': 'loadChats', chat_list: { '@type': 'chatListMain' }, limit }).catch((e) => {
     if (!(e instanceof TelegramError && e.code === 404)) throw e;
@@ -291,9 +289,7 @@ function contentText(c: Td | undefined): string {
  * contact. Reading only (getChatHistory: no "read" marks, nothing opened). A chat that cannot be read says why.
  */
 export async function telegramThreads(chats: TelegramChatLink[], usernames: string[], limit = 40): Promise<TelegramThread[]> {
-  if (!built()) throw new Error(tr('Мост к Telegram не собран.', 'The Telegram bridge is not built.'));
-  const b = await open();
-  if ((await b.settled())['@type'] !== 'authorizationStateReady') throw new Error(tr('Войдите в Telegram в настройках.', 'Sign in to Telegram in the settings.'));
+  const b = await ready();
   const names = new Map<number, string>();
   const nameOf = async (sender: Td | undefined): Promise<string> => {
     if (sender?.['@type'] !== 'messageSenderUser') return '';
@@ -339,6 +335,73 @@ export async function telegramThreads(chats: TelegramChatLink[], usernames: stri
     }
   }
   return threads;
+}
+
+/** Hirify's bot: its alerts of new vacancies are the queue of vacancies to go through (the user's decision, 2026-12-02). */
+export const HIRIFY_BOT = 'hirifyme_bot';
+const HIRIFY_JOB = /^https?:\/\/(?:www\.)?hirify\.me\/(?:[a-z]{2}\/)?jobs\/(\d+-[\w-]+)/;
+
+/** Every address a message holds: in its text, its links and its buttons. */
+function urlsOf(m: Td): string[] {
+  const c = m.content as Td | undefined;
+  const text = (c?.text ?? c?.caption) as Td | undefined;
+  const found = [...(String(text?.text ?? '').match(/https?:\/\/[^\s<>"')]+/g) ?? [])];
+  for (const e of (text?.entities as Td[] | undefined) ?? []) {
+    const url = (e.type as Td | undefined)?.url;
+    if (typeof url === 'string') found.push(url);
+  }
+  for (const row of ((m.reply_markup as Td | undefined)?.rows as Td[][] | undefined) ?? [])
+    for (const b of row) {
+      const url = (b.type as Td | undefined)?.url;
+      if (typeof url === 'string') found.push(url);
+    }
+  return found;
+}
+
+async function ready(): Promise<Bridge> {
+  if (!built()) throw new Error(tr('Мост к Telegram не собран.', 'The Telegram bridge is not built.'));
+  const b = await open();
+  if ((await b.settled())['@type'] !== 'authorizationStateReady') throw new Error(tr('Войдите в Telegram в настройках.', 'Sign in to Telegram in the settings.'));
+  return b;
+}
+
+/**
+ * The vacancies of the bot's messages not read yet, the oldest first (reading only: getChatHistory sets no "read" mark).
+ * A message without a vacancy is left out; it is marked read with the next one after it.
+ */
+export async function hirifyQueue(limit = 500): Promise<HirifyQueue> {
+  const b = await ready();
+  const chat = await b.call({ '@type': 'searchPublicChat', username: HIRIFY_BOT });
+  const lastRead = Number(chat.last_read_inbox_message_id ?? 0);
+  const unread = Number(chat.unread_count ?? 0);
+  const all: Td[] = [];
+  // From the newest back to the last one read; the first answers may hold only what is on this computer.
+  for (let tries = 0; unread && tries < 20 && all.length < limit; tries++) {
+    const from = all.length ? Number(all.at(-1)!.id) : 0;
+    const r = await b.call({ '@type': 'getChatHistory', chat_id: Number(chat.id), from_message_id: from, offset: 0, limit: Math.min(100, limit - all.length), only_local: false });
+    const got = ((r.messages as Td[] | undefined) ?? []).filter((m) => Number(m.id) !== from);
+    if (!got.length) break;
+    all.push(...got);
+    if (Number(got.at(-1)!.id) <= lastRead) break;
+  }
+  const items = all
+    .filter((m) => Number(m.id) > lastRead && !m.is_outgoing)
+    .reverse()
+    .flatMap((m) => {
+      const slug = urlsOf(m).map((u) => u.match(HIRIFY_JOB)?.[1]).find(Boolean);
+      return slug ? [{ messageId: Number(m.id), at: new Date(Number(m.date) * 1000).toISOString(), slug, title: contentText(m.content as Td).split('\n')[0].trim() }] : [];
+    });
+  return { items, unread };
+}
+
+/**
+ * Marks the bot's message read, with every one before it (Telegram keeps one "read up to" per chat). The bridge lets
+ * viewMessages through only in this chat and only in this shape.
+ */
+export async function markHirifyRead(messageId: number): Promise<void> {
+  const b = await ready();
+  const chat = await b.call({ '@type': 'searchPublicChat', username: HIRIFY_BOT });
+  await b.call({ '@type': 'viewMessages', chat_id: Number(chat.id), message_ids: [messageId], force_read: true });
 }
 
 /** The signed-in account's sender: refuses when there is no login. */

@@ -95,3 +95,19 @@ export interface TelegramThread {
   /** Why it could not be read. */
   error?: string;
 }
+
+/** A vacancy of Hirify's bot's message not read yet: the queue of vacancies to go through. */
+export interface HirifyQueueItem {
+  messageId: number;
+  at: string;
+  /** Its name in Hirify's API and in the address of its page. */
+  slug: string;
+  /** The first line of the message: the title and the company. */
+  title: string;
+}
+
+export interface HirifyQueue {
+  items: HirifyQueueItem[];
+  /** The bot's messages not read, those without a vacancy too. */
+  unread: number;
+}

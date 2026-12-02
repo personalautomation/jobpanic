@@ -187,7 +187,7 @@ export function addReported(old: Pick<MailReport, 'sentMarked' | 'newEmails'>, m
  * Gmail: trash, label, create-label, draft (the application with the resume, never sent). Telegram: send (the
  * application, a message with the resume file).
  */
-export type AuditAction = 'trash' | 'label' | 'create-label' | 'draft' | 'send';
+export type AuditAction = 'trash' | 'label' | 'create-label' | 'draft' | 'send' | 'read';
 
 /** The outside service a change was made in (lines written before there was a channel are Gmail's). */
 export type AuditChannel = 'gmail' | 'telegram';

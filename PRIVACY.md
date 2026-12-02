@@ -24,7 +24,8 @@ To services you set up yourself:
 - **Claude (Anthropic):** the text of the vacancy you analyse, your profile and rules (the prompt), chat questions,
   and, when you check letters, their senders, subjects and texts (and the words of a letter search you type). It goes
   with your own API key or your own Claude subscription, under Anthropic's terms.
-- **Hirify**, only when you enter its key: the vacancy's address, when you ask to open its original. The key is never
+- **Hirify**, only when you enter its key: the vacancy's address, when you ask to open its original or go through the
+  Hirify queue on the dashboard (its text is read from Hirify then). The key is never
   sent anywhere else. The Telegram contacts Hirify gives for a vacancy are kept with its analysis on your computer.
 - **Gmail**, only when you ask for it (✉, or the extension's icon or ↻ on a Gmail page): through your own Claude's
   Gmail connector. JobPanic never sends a letter: on your click it can make a draft of the application (your resume
@@ -33,9 +34,11 @@ To services you set up yourself:
 - **Telegram**, only when you sign in to it in the settings: directly, with Telegram's own library (TDLib), as your own
   account. JobPanic sends only one kind of message: the application, your resume with a short caption, to a Telegram
   contact the vacancy names or you linked to it, when you press "Send in Telegram". It cannot edit or delete messages,
-  mark them as read or join chats. Every sending, and every failed attempt, is written to the same journal (🔍 Audit).
+  mark them as read (except in the chat of Hirify's bot: a vacancy of the Hirify queue you went through is marked read
+  there) or join chats. Every sending and "read" mark, and every failed attempt, is written to the same journal (🔍 Audit).
   To link a chat to a vacancy it lists your newest chats, and a vacancy's page reads the latest messages of the chats
-  and contacts linked to it; they are shown on your computer and sent nowhere.
+  and contacts linked to it, and the Hirify queue reads the unread messages of Hirify's bot; they are shown on your
+  computer and sent nowhere.
 
 On by default, to find a vacancy's original posting (the setting "Look for the original posting" turns it off):
 

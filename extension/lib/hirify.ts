@@ -5,6 +5,7 @@ import { tr } from '../../shared/i18n.ts';
 import { hostOf } from '../../shared/urls.ts';
 import { withLog } from '../../shared/problems.ts';
 import { withDetails } from './problems.ts';
+import type { PageCapture } from './extract.ts';
 
 const API = 'https://api.hirify.me/api/agent';
 /** For Claude, not for the extension: the sign-in is in the browser, there is no key. */
@@ -93,4 +94,15 @@ export async function hirifyOriginalText(key: string, slug: string): Promise<str
   const longest = texts(d).sort((a, b) => b.length - a.length)[0] ?? '';
   const text = longest.replace(/<[^>]+>|&[a-z\d#]+;/gi, ' ').trim();
   return text.length >= 200 ? text : null;
+}
+
+/** The vacancy's page as if captured from it: its title, company and text from the API. Takes one of the day's 1000 reads. */
+export async function readHirifyVacancy(key: string, slug: string): Promise<PageCapture> {
+  const d = await call(key, `/vacancies/${slug.match(/^\d+/)?.[0] ?? slug}`);
+  const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
+  const title = str(d.title);
+  const company = d.company_masked ? '' : str(d.company);
+  const description = str(d.description).replace(/<[^>]+>|&[a-z\d#]+;/gi, ' ').trim();
+  if (!description) throw withLog(new Error(tr('Hirify не дал текста вакансии.', 'Hirify gave no text of the vacancy.')), 'no vacancy text');
+  return { url: `https://hirify.me/jobs/${slug}`, pageTitle: title, title, company, header: [title, company].filter(Boolean).join('\n'), description, source: 'page' };
 }
