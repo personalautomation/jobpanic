@@ -31,7 +31,7 @@ import { refreshMainUrl } from './main-url.ts';
 import { answerMail, checkMail, mailDeps, mailProgress, mailQuestions, readLetter } from './mail.ts';
 import { mailAudit } from './mail-audit.ts';
 import type { TelegramLogin } from '../../shared/telegram.ts';
-import { telegramLogin, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
+import { TelegramError, telegramLogin, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
 import { caption, sendApplication, telegramContacts } from './telegram-send.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
 import { addManual } from './manual.ts';
@@ -732,10 +732,12 @@ app.post('/sessions/:id/telegram', async (c) => {
     // Why the kinds of chat are unknown (not signed in, not built, Telegram unreachable): shown in the panel.
     let telegramError = '';
     if (contacts.length) {
-      const sender = await telegramSender().catch((e: unknown) => ((telegramError = e instanceof Error ? e.message : String(e)), null));
-      // At once and briefly: the panel waits for this list.
-      const brief = <T,>(p: Promise<T>) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error('slow')), 8000))]);
-      if (sender) await Promise.all(contacts.map(async (t) => (t.chat = await brief(sender.resolve(t.username)).then((r) => r.chat, () => 'unknown' as const))));
+      // Briefly: the panel waits for this list. Only Telegram's own answer says a name is missing; a timeout says nothing.
+      const slow = tr('Telegram отвечает слишком долго.', 'Telegram answers too slowly.');
+      const brief = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error(slow)), ms))]);
+      const sender = await brief(telegramSender(), 30_000).catch((e: unknown) => ((telegramError = e instanceof Error ? e.message : String(e)), null));
+      if (sender)
+        await Promise.all(contacts.map(async (t) => (t.chat = await brief(sender.resolve(t.username), 8000).then((r) => r.chat, (e) => (e instanceof TelegramError ? 'missing' as const : 'unknown' as const)))));
     }
     return c.json({ contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text });
   } catch (e) {

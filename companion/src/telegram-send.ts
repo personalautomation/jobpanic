@@ -59,7 +59,7 @@ export class TelegramUnconfirmed extends Error {
 }
 
 export interface SendResult {
-  /** What is now in telegram.sent, unconfirmed ones too. */
+  /** The entries this call added to telegram.sent, unconfirmed ones too. */
   sent: TelegramSent[];
   failed: { to: string; error: string }[];
 }

@@ -55,7 +55,8 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
   const kind = (c: TelegramContact) =>
     c.chat === 'group' ? tr('группа', 'group')
     : c.chat === 'channel' ? tr('канал, не для откликов', 'channel, not for applications')
-    : c.chat === 'unknown' && !telegramError ? tr('чат не найден', 'chat not found')
+    : c.chat === 'missing' ? tr('такого имени в Telegram нет', 'no such name in Telegram')
+    : c.chat === 'unknown' && !telegramError ? tr('не удалось проверить', 'could not be checked')
     : '';
   const send = async () => {
     setBusy(true);

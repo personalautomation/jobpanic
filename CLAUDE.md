@@ -435,7 +435,9 @@ Login in the settings (`lib/TelegramSettings.tsx`, `/telegram/status|login|logou
 The one write (`companion/src/telegram-send.ts`, `/sessions/:id/telegram/send`): after "Принять все правки", "✈ Send in
 Telegram" (`lib/TelegramSend.tsx`) sends ONE message, the resume file with the caption of `rules/telegram-message.json`
 (by `vacancy.language`; `{position}` = the title as in the vacancy, a link to the main link), to each ticked contact once
-(`telegram.sent` in application.json), from the user's account; one that went out marks the application sent (as its button).
+(`telegram.sent` in application.json; one Telegram did not confirm is `unconfirmed`, not ticked by itself, sent again only on
+the user's tick), from the user's account, never to a channel (refused by the companion too); one that went out marks the
+application sent (as its button). Only private chats are ticked at first.
 Contacts come from the analysis (`contacts`, step C in `rules/ats-text.md`: `apply` or `other`) and count only when in the
 folder's vacancy.md; invite links are none. Every sending, done, failed or refused, is an audit line (channel telegram).
 Next (the plan): a Gmail DRAFT, never a sent letter, to e-mail contacts for applying; reading chats and linking them.

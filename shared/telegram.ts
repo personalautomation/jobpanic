@@ -39,7 +39,8 @@ export interface TelegramContact {
   apply: boolean;
   quote: string;
   /** Known only when signed in to Telegram (`unknown` otherwise, or when the name was not found). */
-  chat: TelegramChatKind | 'unknown';
+  /** missing: Telegram has no such name; unknown: not checked (no login, Telegram slow or unreachable). */
+  chat: TelegramChatKind | 'missing' | 'unknown';
 }
 
 /** t.me/name, telegram.me/name, @name or a bare name -> the username; an invite link (t.me/+..., joinchat) is none. */
