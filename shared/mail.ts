@@ -200,6 +200,8 @@ export interface AuditEntry {
   /** Gmail did it; else `error` says why not (the next check tries again). */
   ok: boolean;
   error?: string;
+  /** A call the model made with an input nobody asked for (as JSON): it may have changed Gmail all the same. */
+  unasked?: string;
   letter?: MailBrief;
   /** Of the letter, when it is linked. */
   vacancy?: ReportedApplication;

@@ -15,6 +15,7 @@ import { audit } from './audit.ts';
 import { type Application, type ApplicationRef, readApplication, reportedOf, updateApplication } from './applications.ts';
 import { ruleFile } from './config.ts';
 import type { Gmail } from './gmail.ts';
+import { unaskedLines } from './mail.ts';
 import { vacancyFileText } from './telegram-send.ts';
 
 const ADDRESS = /^[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[A-Za-z]{2,}$/;
@@ -95,7 +96,9 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
   };
   let returned;
   try {
-    [returned] = (await gmail('create_draft', [input])).results;
+    const run = await gmail('create_draft', [input]);
+    [returned] = run.results;
+    audit(rootDir, 'gmail', unaskedLines(run, 'draft', now().toISOString()));
   } catch (e) {
     returned = { error: e instanceof Error ? e.message : String(e) };
   }

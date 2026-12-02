@@ -127,7 +127,7 @@ function Journal({ data, query }: { data: AuditData; query: string }) {
           {shown.map((e, i) => (
             <tr key={i} className={e.ok ? undefined : 'failed'}>
               <td title={e.restored ? tr('Восстановлено по сохранённым данным', 'Restored from what was saved') : undefined}>{fmtDate(e.at, 'numeric')}{e.restored && ' ↺'}</td>
-              <td>{actionLabel(e)}{!e.ok && <div className="no">⚠ {tr('не удалось', 'failed')}{e.error && `: ${e.error}`}</div>}</td>
+              <td>{actionLabel(e)}{e.unasked && <div className="no">⚠ {tr('модель сделала вызов, о котором не просили', 'the model made a call nobody asked for')}: <code>{e.unasked}</code></div>}{!e.ok && <div className="no">⚠ {tr('не удалось', 'failed')}{e.error && `: ${e.error}`}</div>}</td>
               <td>{e.to ? <>{e.action === 'draft' ? (e.url ? <a href={e.url} target="_blank" rel="noreferrer">{e.to}</a> : e.to) : <a href={`https://t.me/${e.to.replace(/^@/, '')}`} target="_blank" rel="noreferrer">{e.to}</a>}{e.chat && <span className="muted"> · {e.chat}</span>}{e.file && <div className="muted">📎 {e.file}</div>}</> : e.letter ? <><Letter m={e.letter} />{e.letter.date && <div className="muted">{fmtDate(e.letter.date, 'numeric')} · {mailKindLabel(e.letter.kind)}</div>}</> : '—'}</td>
               <td>{e.action === 'create-label' ? '—' : <Vacancy v={e.vacancy} />}</td>
             </tr>

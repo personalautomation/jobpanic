@@ -17,6 +17,8 @@ export type Returned = { data: any } | { error: string };
 export interface GmailRun {
   /** In the order of the inputs. */
   results: Returned[];
+  /** Calls of the tool with an input nobody asked for: they may have changed Gmail, so a write journals them (unasked). */
+  unasked?: { input: unknown; result: Returned }[];
   costUsd: number | null;
 }
 export type Gmail = (tool: GmailTool, inputs: Input[]) => Promise<GmailRun>;
@@ -39,6 +41,7 @@ function sameCall(input: Input, call: unknown): boolean {
 export function readCalls(output: string, tool: string, inputs: Input[]): GmailRun & { hasTool: boolean } {
   const calls = new Map<string, unknown>();
   const results: (Returned | undefined)[] = inputs.map(() => undefined);
+  const unasked: { input: unknown; result: Returned }[] = [];
   let hasTool = false;
   let costUsd: number | null = null;
   for (const line of output.split('\n')) {
@@ -55,21 +58,23 @@ export function readCalls(output: string, tool: string, inputs: Input[]): GmailR
       if (m.type === 'assistant' && c.type === 'tool_use' && c.name === tool) calls.set(c.id, c.input);
       if (m.type !== 'user' || c.type !== 'tool_result' || !calls.has(c.tool_use_id)) continue;
       const i = inputs.findIndex((input, n) => !(results[n] && 'data' in results[n]) && sameCall(input, calls.get(c.tool_use_id)));
-      if (i < 0) continue;
       // The model gets only the beginning of a long result (50 KB): the whole one is beside it.
       const whole = content.length === 1 ? m.tool_use_result?.content : undefined;
       const returned = c.is_error ? c.content : (whole ?? c.content);
       const text: string = typeof returned === 'string' ? returned : (returned ?? []).map((x: any) => x.text ?? '').join('');
-      if (c.is_error) results[i] = { error: text.slice(0, 300) };
+      let result: Returned;
+      if (c.is_error) result = { error: text.slice(0, 300) };
       else
         try {
-          results[i] = { data: JSON.parse(text || '{}') };
+          result = { data: JSON.parse(text || '{}') };
         } catch {
-          results[i] = { data: text }; // a note instead of a result: the caller looks for what it needs
+          result = { data: text }; // a note instead of a result: the caller looks for what it needs
         }
+      if (i < 0) unasked.push({ input: calls.get(c.tool_use_id), result });
+      else results[i] = result;
     }
   }
-  return { hasTool, costUsd, results: results.map((r) => r ?? { error: tr('вызов не сделан', 'the call was not made') }) };
+  return { hasTool, costUsd, unasked, results: results.map((r) => r ?? { error: tr('вызов не сделан', 'the call was not made') }) };
 }
 
 export const gmail: Gmail = async (name, inputs) => {

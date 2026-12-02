@@ -361,7 +361,8 @@ page it has read, before anything is sent (a tab still loading has its old addre
    While a check goes on the panel asks `/mail/progress` every second (in the companion's memory; `share` is a guess). Analyses show their
    step and the time (`LoadingStep`), no share: how long Claude takes is not known. Both use `Progress.tsx`.
 7. Audit (the dashboard's «🔍 Аудит», `#audit`, `entrypoints/dashboard/Audit.tsx`, `/audit`, `companion/src/mail-audit.ts`): every
-   call that changes Gmail (`trash_message`, `label_message`, `create_label`, `create_draft`), done or failed, is a line of the shared journal `<root>\audit.jsonl`
+   call that changes Gmail (`trash_message`, `label_message`, `create_label`, `create_draft`), done or failed, and one the model made with
+   an input nobody asked for (`unasked`: it may have changed Gmail all the same; the user's decision, 2026-12-02), is a line of the shared journal `<root>\audit.jsonl`
    (`companion/src/audit.ts`: `audit(root, channel, …)`, only appended to; `channel` gmail or telegram (see Telegram); the older Gmail lines stay in
    `<root>\mail\audit.jsonl`, read first, never written); what was done before it is restored from the trash times in application.json and the last report's labels (↺).
    Tabs: the changes in Gmail and the sendings in Telegram (with what waits for the next check), the linked letters, the vacancies' addresses, the unlinked letters and the no's.

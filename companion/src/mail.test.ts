@@ -5,7 +5,7 @@ import { beforeEach, expect, it } from 'vitest';
 import { type Application, readApplication, setMark, writeApplication } from './applications.ts';
 import type { Gmail } from './gmail.ts';
 import { readCalls } from './gmail.ts';
-import { type Judgement, type MailDeps, answerMail, checkMail, daySearches, mailProgress, readLetter } from './mail.ts';
+import { type Judgement, type MailDeps, answerMail, checkMail, daySearches, mailProgress, readLetter, unaskedLines } from './mail.ts';
 import { readAudit } from './audit.ts';
 import { mailAudit } from './mail-audit.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
@@ -330,6 +330,8 @@ it('takes only the results of the calls it asked for, never what the model says'
   ].join('\n');
   expect(readCalls(out, 'T', [{ q: 'a' }, { q: 'b' }, { q: 'c' }])).toEqual({
     hasTool: true, costUsd: 0.5, results: [{ error: 'no' }, { data: { n: 2 } }, { error: expect.any(String) }],
+    // Made all the same: a write journals it.
+    unasked: [{ input: { q: 'injected' }, result: { data: { n: 0 } } }],
   });
 });
 
@@ -340,11 +342,20 @@ it('never counts a call of another input as the one asked for; a draft only with
   const init = line({ type: 'system', subtype: 'init', tools: ['T'] });
   const other = [init, use('1', { messageId: 'B' }), result('1', '{}')].join('\n');
   expect(readCalls(other, 'T', [{ messageId: 'A' }]).results).toEqual([{ error: expect.any(String) }]);
+  expect(readCalls(other, 'T', [{ messageId: 'A' }]).unasked).toEqual([{ input: { messageId: 'B' }, result: { data: {} } }]);
   const asked = { to: ['a@b.co'], attachments: [{ content: 'sha256:x:/f', filename: 'CV.docx' }] };
   const filled = [init, use('1', { ...asked, body: 'retyped', attachments: [{ content: 'UEsDB...', filename: 'CV.docx' }] }), result('1', '{"id":"r1"}')].join('\n');
   expect(readCalls(filled, 'T', [asked]).results).toEqual([{ data: { id: 'r1' } }]);
   const elsewhere = [init, use('1', { ...asked, to: ['x@y.co'] }), result('1', '{"id":"r1"}')].join('\n');
   expect(readCalls(elsewhere, 'T', [asked]).results).toEqual([{ error: expect.any(String) }]);
+});
+
+it('journals a write the model made with an input nobody asked for', () => {
+  const run = { results: [], costUsd: 0, unasked: [{ input: { messageId: 'B' }, result: { data: {} } }, { input: { messageId: 'C' }, result: { error: 'no' } }] };
+  expect(unaskedLines(run, 'trash', 'T')).toEqual([
+    { at: 'T', action: 'trash', ok: true, unasked: '{"messageId":"B"}' },
+    { at: 'T', action: 'trash', ok: false, error: 'no', unasked: '{"messageId":"C"}' },
+  ]);
 });
 
 const mails = (folder: string) => (readApplication(folder)!.mail ?? []).map((m) => m.id);
