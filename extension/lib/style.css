@@ -184,6 +184,7 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .dashboard h1 { font-size: 26px; margin: 0; }
 .dashboard h2 { font-size: 19px; margin: 26px 0 10px; }
 .dashboard .card h3 { margin: 0 0 6px; }
+.dashboard .settings { max-width: 760px; }
 .dashboard a { color: var(--accent); }
 .dashboard .actions, .dashboard .filters, .dashboard .chips, .manual .row { justify-content: flex-start; margin: 12px 0 0; }
 .dashboard .row.end { justify-content: flex-end; margin: 0; }

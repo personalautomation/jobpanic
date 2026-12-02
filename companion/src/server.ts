@@ -79,7 +79,7 @@ function cvFileName(s: Folders, template: 'standard' | 'pmo', keywords = 0): str
 const app = new Hono();
 
 /** Their error texts can quote the model: of an error nobody caught only its kind is logged (Error EACCES mkdir). */
-const QUOTING_ROUTES = ['/analyze', '/source/candidates', '/history', '/sessions/:id/vacancy', '/sessions/:id/notes', '/mail/audit', '/mail/questions', '/mail/progress', '/mail/check', '/mail/answer', '/mail/search', '/mail/link', '/mail/unlink'];
+const QUOTING_ROUTES = ['/analyze', '/source/candidates', '/history', '/sessions/:id/vacancy', '/sessions/:id/notes', '/audit', '/mail/questions', '/mail/progress', '/mail/check', '/mail/answer', '/mail/search', '/mail/link', '/mail/unlink'];
 const kindOf = (e?: Error & { code?: unknown; syscall?: unknown }) => (e ? [e.name, e.code, e.syscall].filter((x) => typeof x === 'string').join(' ') : '');
 
 // Every error answer goes to the journal with its cause; the extension's log has only the route and the status.
@@ -780,8 +780,8 @@ app.post('/mail/answer', async (c) => {
 /** The questions waiting for an answer: no check, nothing is paid. */
 app.post('/mail/questions', async (c) => c.json(mailQuestions(rootDirOf(await c.req.json<Folders>()))));
 
-/** The dashboard's audit page: what was done in Gmail, and what is linked where (nothing paid, Gmail not asked). */
-app.post('/mail/audit', async (c) => c.json(mailAudit(rootDirOf(await c.req.json<Folders>()))));
+/** The dashboard's audit page: what was done in Gmail (later Telegram), and what is linked where (nothing paid, Gmail not asked). */
+app.post('/audit', async (c) => c.json(mailAudit(rootDirOf(await c.req.json<Folders>()))));
 
 app.post('/mail/search', async (c) => {
   const { settings, query } = await c.req.json<{ settings: Settings; query: string }>();

@@ -21,7 +21,7 @@ cases), stop and ask the user, with ways to make it simpler: every case cannot b
 ## Layout
 - `extension/` WXT + React MV3. The side panel is per tab (disabled globally, enabled for the clicked
   tab with `?tabId=`; other tabs show no panel). Click on the icon opens it and captures the page
-  (`lib/extract.ts`), gets the analysis (see "Working without the companion"), renders it. Settings page: `entrypoints/options`.
+  (`lib/extract.ts`), gets the analysis (see "Working without the companion"), renders it. Settings page: `entrypoints/options`; its form (`lib/SettingsForm.tsx`) is also the dashboard's page ⚙ (`#settings`).
 - `companion/` Node (Hono, run with plain `node`, type stripping) on `127.0.0.1:7878`, systemd user
   service `jobpanic-companion`. Builds the prompt, calls Claude (`claude -p` on the subscription or the
   Anthropic API), saves the session, opens follow-up chats (`src/launch.ts`).
@@ -349,9 +349,10 @@ page it has read, before anything is sent (a tab still loading has its old addre
    Vacancies in the ✉ view open their page in a window of its own (`ApplicationLink`; `application` = `shownSession`).
    While a check goes on the panel asks `/mail/progress` every second (in the companion's memory; `share` is a guess). Analyses show their
    step and the time (`LoadingStep`), no share: how long Claude takes is not known. Both use `Progress.tsx`.
-7. Audit (the dashboard's «🔍 Аудит почты», `#audit`, `entrypoints/dashboard/MailAudit.tsx`, `/mail/audit`, `companion/src/mail-audit.ts`): every
-   call that changes Gmail (`trash_message`, `label_message`, `create_label`), done or failed, is a line of `<root>\mail\audit.jsonl` (`audit()` in
-   mail.ts, only appended to); what was done before it is restored from the trash times in application.json and the last report's labels (↺).
+7. Audit (the dashboard's «🔍 Аудит», `#audit`, `entrypoints/dashboard/Audit.tsx`, `/audit`, `companion/src/mail-audit.ts`): every
+   call that changes Gmail (`trash_message`, `label_message`, `create_label`), done or failed, is a line of the shared journal `<root>\audit.jsonl`
+   (`companion/src/audit.ts`: `audit(root, channel, …)`, only appended to; `channel` gmail, later telegram; the older Gmail lines stay in
+   `<root>\mail\audit.jsonl`, read first, never written); what was done before it is restored from the trash times in application.json and the last report's labels (↺).
    Tabs: the changes in Gmail (with what waits for the next check), the linked letters, the vacancies' addresses, the unlinked letters and the no's.
 8. The report of a check (`MailReport`) says what was done. The last one that did something is kept in `state.json` with the answers given
    since, and shown as `previous` when there was nothing to do (or the panel was closed during that check).

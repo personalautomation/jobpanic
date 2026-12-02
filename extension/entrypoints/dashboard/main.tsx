@@ -19,7 +19,8 @@ import { Mail, Question } from '../../lib/Mail.tsx';
 import { mount } from '../../lib/mount.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
-import { MailAudit } from './MailAudit.tsx';
+import { SettingsForm } from '../../lib/SettingsForm.tsx';
+import { Audit } from './Audit.tsx';
 import { ManualForm } from './ManualForm.tsx';
 
 const stageLabel = (s: Stage): string =>
@@ -88,7 +89,10 @@ const ORDER: Record<Sort, (a: Vacancy, b: Vacancy) => number> = {
 
 const percent = (n: number, of: number) => (of ? `${Math.round((100 * n) / of)}%` : '');
 
-function Page() {
+type Page = 'vacancies' | 'audit' | 'settings';
+const pageOf = (hash: string): Page => (hash === '#audit' ? 'audit' : hash === '#settings' ? 'settings' : 'vacancies');
+
+function DashboardPage() {
   useLang();
   useEffect(() => {
     document.title = `JobPanic: ${tr('вакансии', 'vacancies')}`;
@@ -103,11 +107,11 @@ function Page() {
   /** A click on a company: all its vacancies, whatever the other filters. */
   const [company, setCompany] = useState('');
   const [adding, setAdding] = useState(false);
-  // The audit page has its own address (#audit), to come back to it.
-  const [page, setPage] = useState<'vacancies' | 'audit'>(location.hash === '#audit' ? 'audit' : 'vacancies');
-  const show = (p: typeof page) => {
+  // The audit and the settings have their own addresses (#audit, #settings), to come back to them.
+  const [page, setPage] = useState<Page>(pageOf(location.hash));
+  const show = (p: Page) => {
     setPage(p);
-    history.replaceState(null, '', p === 'audit' ? '#audit' : location.pathname + location.search);
+    history.replaceState(null, '', p === 'vacancies' ? location.pathname + location.search : `#${p}`);
   };
   // Each check is a new one.
   const [checking, setChecking] = useState(0);
@@ -180,19 +184,23 @@ function Page() {
         {busy && <span className="spinner-inline" role="status" aria-label={tr('Обновляю', 'Updating')} />}
         <BuildBadge />
         <button title={tr('Обновить данные', 'Update the data')} disabled={busy} onClick={() => void load(true)}>↻</button>
-        <button title={tr('Настройки', 'Settings')} onClick={() => browser.runtime.openOptionsPage()}>⚙</button>
+        <button title={tr('Настройки', 'Settings')} onClick={() => show('settings')}>⚙</button>
       </div>
     </header>
   );
   const pages = (
     <nav className="row chips pages" role="tablist">
       <button role="tab" className={`chip ${page === 'vacancies' ? 'active' : ''}`} aria-selected={page === 'vacancies'} onClick={() => show('vacancies')}>{tr('Вакансии', 'Vacancies')}</button>
-      <button role="tab" className={`chip ${page === 'audit' ? 'active' : ''}`} aria-selected={page === 'audit'} onClick={() => show('audit')} title={tr('Что плагин сделал в Gmail и какие письма и адреса к чему привязаны', 'What the extension did in Gmail, and which letters and addresses are linked where')}>
-        🔍 {tr('Аудит почты', 'Mail audit')}
+      <button role="tab" className={`chip ${page === 'audit' ? 'active' : ''}`} aria-selected={page === 'audit'} onClick={() => show('audit')} title={tr('Что плагин изменил во внешних службах (Gmail) и что к чему привязано', 'What the extension changed in outside services (Gmail), and what is linked where')}>
+        🔍 {tr('Аудит', 'Audit')}
+      </button>
+      <button role="tab" className={`chip ${page === 'settings' ? 'active' : ''}`} aria-selected={page === 'settings'} onClick={() => show('settings')}>
+        ⚙ {tr('Настройки', 'Settings')}
       </button>
     </nav>
   );
-  if (page === 'audit') return <main className="dashboard">{header}{pages}<MailAudit /></main>;
+  if (page === 'audit') return <main className="dashboard">{header}{pages}<Audit /></main>;
+  if (page === 'settings') return <main className="dashboard">{header}{pages}<SettingsForm /></main>;
   const failed = error && <div className="banner error">{error} <CopyForClaude /></div>;
   if (!data) return <main className="dashboard">{header}{failed || <p className="muted">{tr('Загружаю…', 'Loading…')}</p>}</main>;
 
@@ -505,4 +513,4 @@ function Table({ list, ...props }: RowProps & { list: Vacancy[] }) {
   );
 }
 
-mount(<Page />);
+mount(<DashboardPage />);

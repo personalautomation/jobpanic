@@ -13,6 +13,7 @@ import { applyClick, applyMark, sentByProof } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
 import { sumCosts } from '../../shared/price.ts';
 import { errorText } from '../../shared/problems.ts';
+import { audit as auditJournal } from './audit.ts';
 import { type Application, type ApplicationRef, readApplication, scanApplications, shownSession, updateApplication } from './applications.ts';
 import { GMAIL_MODEL, type Gmail, gmail } from './gmail.ts';
 import { type LlmSettings, runStructured } from './llm.ts';
@@ -139,21 +140,8 @@ export function changeState(rootDir: string, change: (s: State) => void): State 
 
 export const pair = (threadId: string, application: string) => `${threadId} ${application}`;
 
-export const auditFile = (rootDir: string) => path.join(rootDir, 'mail', 'audit.jsonl');
-
-/**
- * Writes down what was done in Gmail (or tried): the audit page of the dashboard. Only added to, never rewritten. A
- * journal that cannot be written does not undo what Gmail did: only said.
- */
-export function audit(rootDir: string, entries: AuditEntry[]): void {
-  if (!entries.length) return;
-  try {
-    fs.mkdirSync(path.dirname(auditFile(rootDir)), { recursive: true });
-    fs.appendFileSync(auditFile(rootDir), entries.map((e) => `${JSON.stringify(e)}\n`).join(''));
-  } catch (e) {
-    console.warn(`mail: the audit journal was not written: ${errorText(e)}`);
-  }
-}
+/** Writes down what was done in Gmail (or tried): the audit page of the dashboard. */
+const audit = (rootDir: string, entries: AuditEntry[]) => auditJournal(rootDir, 'gmail', entries);
 
 const vacancyOf = ({ app }: ApplicationRef) => ({ application: shownSession(app), company: app.company, title: app.title });
 

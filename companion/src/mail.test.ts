@@ -6,7 +6,8 @@ import { type Application, readApplication, setMark, writeApplication } from './
 import type { Gmail } from './gmail.ts';
 import { readCalls } from './gmail.ts';
 import { type Judgement, type MailDeps, answerMail, checkMail, daySearches, mailProgress, readLetter } from './mail.ts';
-import { mailAudit, readAudit } from './mail-audit.ts';
+import { readAudit } from './audit.ts';
+import { mailAudit } from './mail-audit.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
 import { addressesIn } from '../../shared/mail-address.ts';
 
@@ -146,7 +147,7 @@ it('writes down every change in Gmail, a failed one too, for the audit page', as
   expect(audit.waiting.trash).toEqual([]);
 
   // Moved before the journal existed: known from application.json.
-  fs.rmSync(path.join(root, 'mail', 'audit.jsonl'));
+  fs.rmSync(path.join(root, 'audit.jsonl'));
   expect(mailAudit(root).events).toMatchObject([{ action: 'trash', ok: true, restored: true, at: readApplication(folder)!.mail![0]!.trash, vacancy }]);
 });
 

@@ -181,12 +181,16 @@ export function addReported(old: Pick<MailReport, 'sentMarked' | 'newEmails'>, m
   return { sentMarked, newEmails };
 }
 
-/** What the extension did in Gmail itself (the only changes it makes there): in <root>/mail/audit.jsonl, one line each. */
+/** What the extension did in Gmail itself (the only changes it makes there): in the audit journal, one line each. */
 export type AuditAction = 'trash' | 'label' | 'create-label';
+
+/** The outside service a change was made in (lines written before there was a channel are Gmail's). */
+export type AuditChannel = 'gmail' | 'telegram';
 
 export interface AuditEntry {
   /** ISO time. */
   at: string;
+  channel?: AuditChannel;
   action: AuditAction;
   /** Gmail did it; else `error` says why not (the next check tries again). */
   ok: boolean;

@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { tr } from '../../../shared/i18n.ts';
-import { type AuditEntry, type AuditLetter, type MailAudit as Audit, type MailBrief, type ReportedApplication, mailKindLabel } from '../../../shared/mail.ts';
+import { type AuditEntry, type AuditLetter, type MailAudit as AuditData, type MailBrief, type ReportedApplication, mailKindLabel } from '../../../shared/mail.ts';
 import { ApplicationLink, GmailLink, fmtDate, statusLabel } from '../../lib/ApplicationInfo.tsx';
 import { messageOf } from '../../lib/action.ts';
 import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
-import { CompanionOffline, mailAudit } from '../../lib/companion.ts';
+import { CompanionOffline, audit } from '../../lib/companion.ts';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 
@@ -36,9 +36,9 @@ const fits = (q: string, ...texts: (string | undefined)[]) => {
   return words(q).every((w) => all.includes(w));
 };
 
-/** The audit page of the dashboard: what the extension did in Gmail, and what is linked where. */
-export function MailAudit() {
-  const [data, setData] = useState<Audit | null>(null);
+/** The audit page of the dashboard: what the extension changed in outside services (Gmail), and what is linked where. */
+export function Audit() {
+  const [data, setData] = useState<AuditData | null>(null);
   const [error, setError] = useState('');
   const [offline, setOffline] = useState(false);
   const [tab, setTab] = useState<Tab>('journal');
@@ -46,18 +46,18 @@ export function MailAudit() {
 
   const load = useCallback(async () => {
     try {
-      setData(await mailAudit(await loadSettings()));
+      setData(await audit(await loadSettings()));
       setError('');
       setOffline(false);
     } catch (e) {
       if (e instanceof CompanionOffline) return setOffline(true);
-      void logProblem('mail audit', e);
+      void logProblem('audit', e);
       setError(messageOf(e));
     }
   }, []);
   useEffect(() => void load(), [load]);
 
-  if (offline) return <div className="banner warn small">{tr('Журнал почты хранится у companion, а он недоступен.', 'The mail journal is kept by the companion, which is unavailable.')}</div>;
+  if (offline) return <div className="banner warn small">{tr('Журнал аудита хранится у companion, а он недоступен.', 'The audit journal is kept by the companion, which is unavailable.')}</div>;
   if (error) return <div className="banner error">{error} <CopyForClaude /></div>;
   if (!data) return <p className="muted">{tr('Загружаю…', 'Loading…')}</p>;
 
@@ -86,7 +86,7 @@ export function MailAudit() {
   );
 }
 
-function Journal({ data, query }: { data: Audit; query: string }) {
+function Journal({ data, query }: { data: AuditData; query: string }) {
   const [only, setOnly] = useState<'all' | AuditEntry['action'] | 'failed'>('all');
   const shown = useMemo(
     () => data.events.filter((e) => (only === 'all' || (only === 'failed' ? !e.ok : e.action === only)) && fits(query, e.letter?.subject, e.letter?.from, e.vacancy?.company, e.vacancy?.title, e.label)),
@@ -165,7 +165,7 @@ function LinkedLetters({ list, query }: { list: AuditLetter[]; query: string }) 
   );
 }
 
-function Emails({ data, query }: { data: Audit; query: string }) {
+function Emails({ data, query }: { data: AuditData; query: string }) {
   const shown = data.emails.filter((v) => fits(query, v.company, v.title, ...v.emails.map((e) => e.address)));
   return (
     <>
@@ -193,7 +193,7 @@ function Emails({ data, query }: { data: Audit; query: string }) {
   );
 }
 
-function Unlinked({ data, query }: { data: Audit; query: string }) {
+function Unlinked({ data, query }: { data: AuditData; query: string }) {
   const letters = data.unlinked.filter((m) => fits(query, m.subject, m.from));
   const refused = data.refused.filter((r) => fits(query, r.company, r.title));
   return (

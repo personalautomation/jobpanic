@@ -223,8 +223,8 @@ export const mailProgress = (s: Settings): Promise<MailProgress | null> =>
 export const answerMail = (s: Settings, id: string, yes: boolean) => request<MailAnswer<Application>>(s, '/mail/answer', { settings: s, id, yes });
 
 export const mailQuestions = (s: Settings) => request<MailQuestions>(s, '/mail/questions', folders(s));
-/** What was done in Gmail and what is linked where, for the dashboard's audit page. */
-export const mailAudit = (s: Settings) => request<MailAudit>(s, '/mail/audit', folders(s));
+/** What was changed in outside services (Gmail) and what is linked where, for the dashboard's audit page. */
+export const audit = (s: Settings) => request<MailAudit>(s, '/audit', folders(s));
 /** By Claude, as all calls to Gmail: some seconds. */
 export const searchMail = (s: Settings, query: string) => request<MailSearch>(s, '/mail/search', { settings: s, query });
 /** Links a conversation to the vacancy of this analysis, whatever it was linked to, or takes it away. */
