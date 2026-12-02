@@ -124,12 +124,17 @@ export class HirifyGone extends Error {
 
 /**
  * The API does not know the vacancy: its page on Hirify (the link of the bot's message) says whether it was taken down
- * (404 or 410 there; a live one is 200, whatever the words of the address). Without the site's cookies (Hirify's terms).
+ * (a live one is 200, whatever the words of the address). Without the site's cookies (Hirify's terms). Throws
+ * HirifyGone when it was taken down; otherwise says what to do.
  */
-/** Throws HirifyGone when it was taken down; otherwise says what to do. */
 async function whyNotFound(slug: string): Promise<string> {
-  const status = await fetch(`https://hirify.me/jobs/${slug}`, { credentials: 'omit', signal: AbortSignal.timeout(10_000) }).then((r) => r.status, () => 0);
-  if (status === 404 || status === 410) throw new HirifyGone();
+  const { status, body } = await fetch(`https://hirify.me/jobs/${slug}`, { credentials: 'omit', signal: AbortSignal.timeout(10_000) }).then(
+    async (r) => ({ status: r.status, body: (await r.json().catch(() => null)) as { statusMessage?: string; data?: { vacancy_id?: number } } | null }),
+    () => ({ status: 0, body: null }),
+  );
+  // Only Hirify's own word for it (seen 2026-12-02): 410 with "Job no longer available" about this very vacancy. Any other
+  // failure (a 404, a 5xx, a page of nginx) may be Hirify broken, not the vacancy gone.
+  if (status === 410 && /no longer available/i.test(body?.statusMessage ?? '') && String(body?.data?.vacancy_id) === slug.match(/^\d+/)?.[0]) throw new HirifyGone();
   if (status === 200) return tr('API Hirify не отдаёт эту вакансию, но её страница на Hirify открывается: откройте её по ссылке «Открыть на hirify.me» и нажмите там на иконку.', 'Hirify\'s API does not give this vacancy, but its page on Hirify opens: open it with "Open on hirify.me" and click the icon there.');
   return tr(`API Hirify не знает эту вакансию, а её страницу проверить не удалось${status ? ` (HTTP ${status})` : ''}. Откройте её по ссылке «Открыть на hirify.me».`, `Hirify's API does not know this vacancy, and its page could not be checked${status ? ` (HTTP ${status})` : ''}. Open it with "Open on hirify.me".`);
 }
