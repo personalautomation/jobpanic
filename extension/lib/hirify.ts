@@ -116,14 +116,24 @@ export interface HirifyVacancy {
 }
 
 /**
+ * The API does not know the vacancy: its page on Hirify (the link of the bot's message) says whether it was taken down
+ * (404 or 410 there; a live one is 200, whatever the words of the address). Without the site's cookies (Hirify's terms).
+ */
+async function whyNotFound(slug: string): Promise<string> {
+  const status = await fetch(`https://hirify.me/jobs/${slug}`, { credentials: 'omit', signal: AbortSignal.timeout(10_000) }).then((r) => r.status, () => 0);
+  if (status === 404 || status === 410) return tr('Этой вакансии больше нет в Hirify: её сняли (API её не знает, и её страница не открывается). Её можно пропустить кнопкой «Не моё».', 'This vacancy is no longer on Hirify: it was taken down (the API does not know it and its page does not open). Skip it with "Not mine".');
+  if (status === 200) return tr('API Hirify не отдаёт эту вакансию, но её страница на Hirify открывается: откройте её по ссылке «Открыть на hirify.me» и нажмите там на иконку.', 'Hirify\'s API does not give this vacancy, but its page on Hirify opens: open it with "Open on hirify.me" and click the icon there.');
+  return tr(`API Hirify не знает эту вакансию, а её страницу проверить не удалось${status ? ` (HTTP ${status})` : ''}. Откройте её по ссылке «Открыть на hirify.me».`, `Hirify's API does not know this vacancy, and its page could not be checked${status ? ` (HTTP ${status})` : ''}. Open it with "Open on hirify.me".`);
+}
+
+/**
  * The vacancy, and its page as if captured from it: its title, company and text from the API. Takes one of the day's
  * 1000 reads.
  */
 export async function readHirifyVacancy(key: string, slug: string): Promise<{ vacancy: HirifyVacancy; page: PageCapture }> {
-  const vacancy = (await call(key, `/vacancies/${slug.match(/^\d+/)?.[0] ?? slug}`).catch((e) => {
-    // A vacancy taken down: nothing to read, but it can still be decided ("Not mine").
-    if ((e as { status?: number }).status === 404) throw withDetails(withLog(new Error(tr('Этой вакансии больше нет в Hirify: её сняли. Её можно пропустить кнопкой «Не моё».', 'This vacancy is no longer on Hirify: it was taken down. Skip it with "Not mine".')), 'vacancy gone'), { expected: true, status: 404 });
-    throw e;
+  const vacancy = (await call(key, `/vacancies/${slug.match(/^\d+/)?.[0] ?? slug}`).catch(async (e) => {
+    if ((e as { status?: number }).status !== 404) throw e;
+    throw withDetails(withLog(new Error(await whyNotFound(slug)), 'vacancy not found'), { expected: true, status: 404 });
   })) as HirifyVacancy;
   const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
   const title = str(vacancy.title);

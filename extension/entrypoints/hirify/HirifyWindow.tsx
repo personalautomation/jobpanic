@@ -154,7 +154,14 @@ export function HirifyWindow() {
   return (
     <div className="hirify-page">
       <article className="hirify-vacancy">
-        {entry?.vacancy ? <VacancyView v={entry.vacancy} slug={item!.slug} /> : <p className="muted">{item?.title}</p>}
+        {entry?.vacancy ? (
+          <VacancyView v={entry.vacancy} slug={item!.slug} />
+        ) : (
+          <>
+            <h1>{item?.title}</h1>
+            <a href={hirifyPage(item!.slug)} target="_blank" rel="noreferrer">{tr('Открыть на hirify.me', 'Open on hirify.me')}</a>
+          </>
+        )}
       </article>
       <aside className="app">
         <div className="row hirify-nav">
