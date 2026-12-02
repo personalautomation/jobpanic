@@ -7,6 +7,8 @@ import { type Application, readApplication, writeApplication } from './applicati
 import { editVacancy, withDescription } from './edit.ts';
 import { emailContacts, userEmails } from './mail-draft.ts';
 import { addLetterEmails } from './mail.ts';
+import { addEmails } from './mail-contacts.ts';
+import { addressKey } from '../../shared/mail-address.ts';
 import { telegramContacts } from './telegram-send.ts';
 
 let root: string;
@@ -36,6 +38,13 @@ it('links and unlinks addresses, Telegram contacts and chats; those linked are o
   expect(emailContacts(p, '', userEmails(app)).map((c) => [c.address, c.apply])).toEqual([['jobs@acme.com', true]]);
   expect(telegramContacts(p, '', app.telegram!.contacts).map((c) => c.username)).toEqual(['anna_hr', 'acme_jobs']);
   expect(editVacancy(ref(), '', { emails: [] }).emails).toEqual([]);
+});
+
+it('keeps every address in lower case and refuses a shared one whatever its case', () => {
+  expect(addressKey('Jane.Doe@Acme.COM')).toBe('janedoe@acme.com');
+  expect(() => editVacancy(ref(), '', { emails: ['No-Reply@Acme.com'] })).toThrow(/no-reply/);
+  expect(() => editVacancy(ref(), '', { emails: ['x@Greenhouse-Mail.io'] })).toThrow(/no-reply/);
+  expect(addEmails([], 'Write to HR@Acme.com', 'vacancy', [])).toEqual([{ address: 'hr@acme.com', source: 'vacancy' }]);
 });
 
 it('remembers an unlinked address, so that a letter or the text never brings it back, until it is linked again', () => {

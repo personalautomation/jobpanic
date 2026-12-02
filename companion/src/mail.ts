@@ -147,7 +147,7 @@ export const unaskedLines = (run: GmailRun, action: AuditEntry['action'], at: st
   (run.unasked ?? []).map(({ input, result }) => {
     // What it changed, from its own input: the recipients and the label; the body is left out of the line.
     const { body, htmlBody, ...rest } = (input ?? {}) as Record<string, any>;
-    const to = [rest.to, rest.cc, rest.bcc].flat().filter((x) => typeof x === 'string');
+    const to = [...new Set([rest.to, rest.cc, rest.bcc].flat().filter((x) => typeof x === 'string').map((x: string) => x.trim().toLowerCase()))];
     const label = rest.displayName ?? (Array.isArray(rest.labelIds) ? rest.labelIds.join(', ') : undefined);
     return { at, action, ...(to.length && { to: to.join(', ') }), ...(label && { label }), ok: !('error' in result), ...('error' in result && { error: result.error }), unasked: JSON.stringify(rest).slice(0, 500) };
   });

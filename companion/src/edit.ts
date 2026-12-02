@@ -66,7 +66,7 @@ export function editVacancy(ref: ApplicationRef, sessionsDir: string, e: Vacancy
     if (e.position !== undefined) a.position = line(e.position);
     if (urls) a.urls = [...new Set(urls)];
     if (emails) {
-      const key = (x: string) => addressKey(x.toLowerCase());
+      const key = addressKey;
       const keys = new Set(emails.map(key));
       const kept = (a.emails ?? []).filter((x) => keys.has(key(x.address)));
       const known = new Set(kept.map((x) => key(x.address)));

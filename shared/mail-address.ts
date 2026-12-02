@@ -3,14 +3,14 @@
 export const emailsIn = (text: string): string[] => [...new Set(text.toLowerCase().match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) ?? [])];
 
 /**
- * To compare addresses: without the dots before the @. Gmail's list of letters leaves them out (samlee@ for
- * sam.lee@), the letters themselves do not.
+ * To compare addresses: in lower case (every address is, the user's decision), without the dots before the @. Gmail's list
+ * of letters leaves them out (samlee@ for sam.lee@), the letters themselves do not.
  */
-export const addressKey = (address: string) => address.replace(/\.(?=.*@)/g, '');
+export const addressKey = (address: string) => address.trim().toLowerCase().replace(/\.(?=.*@)/g, '');
 export const addressesIn = (text: string): string[] => [...new Set(emailsIn(text).map(addressKey))];
 
 /** Nobody in particular: a service writes for many companies from one, and nobody reads the answers. */
-export const NOBODY = /^(?:[\w.+-]*(?:no|not)[-_.]?reply|notifications?|notify|calendar-notification|alerts?|mailer(?:-daemon)?|postmaster|unsubscribe)[\w.+-]*@/;
+export const NOBODY = /^(?:[\w.+-]*(?:no|not)[-_.]?reply|notifications?|notify|calendar-notification|alerts?|mailer(?:-daemon)?|postmaster|unsubscribe)[\w.+-]*@/i;
 
 /** The user's own address, from links to letters in Gmail. It can be in a vacancy (a letter analysed in Gmail), and is in every letter. */
 export const ownAddresses = (urls: string[]): string[] => addressesIn(authusers(urls).join(' '));

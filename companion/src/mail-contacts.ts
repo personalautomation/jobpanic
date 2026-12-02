@@ -18,7 +18,7 @@ export type Contacts = Map<string, { ref: ApplicationRef; own: boolean }[]>;
  * Mail of applicant tracking systems (with `isAtsHost`), schedulers and job sites. Not myworkday.com: there the part
  * before the @ is the company (cambiumlearning@).
  */
-const SERVICES = /[@.](?:greenhouse-mail\.io|workablemail\.com|teamtailor-mail\.com|jobs2web\.com|calendly\.com|reclaim\.ai|mixmax\.com|goodtime\.io|zoom\.us|linkedin\.com|indeed\.com|indeedemail\.com|glassdoor\.com|wellfound\.com|ziprecruiter\.com|workingnomads\.com)$/;
+const SERVICES = /[@.](?:greenhouse-mail\.io|workablemail\.com|teamtailor-mail\.com|jobs2web\.com|calendly\.com|reclaim\.ai|mixmax\.com|goodtime\.io|zoom\.us|linkedin\.com|indeed\.com|indeedemail\.com|glassdoor\.com|wellfound\.com|ziprecruiter\.com|workingnomads\.com)$/i;
 
 export const isContact = (address: string, own: string[]) =>
   !NOBODY.test(address) && !SERVICES.test(address) && !isAtsHost(`https://${address.replace(/^.*@/, '')}`) && !own.includes(addressKey(address));
@@ -28,7 +28,7 @@ export function addEmails(list: VacancyEmail[], text: string, source: VacancyEma
   const all = new Map(list.map((e) => [addressKey(e.address), e]));
   for (const address of emailsIn(text)) {
     const known = all.get(addressKey(address));
-    if (!known || (source === 'vacancy' && known.source === 'letter')) all.set(addressKey(address), { address, source });
+    if (!known || (source === 'vacancy' && known.source === 'letter')) all.set(addressKey(address), { address: address.toLowerCase(), source });
   }
   return [...all.values()].filter((e) => isContact(e.address, own));
 }
