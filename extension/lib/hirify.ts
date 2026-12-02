@@ -97,12 +97,14 @@ export async function hirifyOriginalText(key: string, slug: string): Promise<str
 }
 
 /** A text of the API as plain text: tags out (a paragraph, item or line break keeps its line), entities decoded. */
+const codePoint = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ');
+
 function plain(html: string): string {
   const named: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', laquo: '«', raquo: '»', hellip: '…' };
   return html
     .replace(/<br\s*\/?>|<\/(p|li|div|h\d)>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (_, e: string) => (e[0] === '#' ? String.fromCodePoint(parseInt(e.slice(e[1] === 'x' || e[1] === 'X' ? 2 : 1), e[1] === 'x' || e[1] === 'X' ? 16 : 10)) : (named[e.toLowerCase()] ?? ' ')))
+    .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (_, e: string) => (e[0] === '#' ? codePoint(parseInt(e.slice(e[1] === 'x' || e[1] === 'X' ? 2 : 1), e[1] === 'x' || e[1] === 'X' ? 16 : 10)) : (named[e.toLowerCase()] ?? ' ')))
     .replace(/[ \t]+/g, ' ')
     .replace(/ *\n\s*\n\s*/g, '\n\n')
     .trim();

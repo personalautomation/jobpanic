@@ -97,7 +97,7 @@ export interface Source {
   notes: Record<string, Note[]>;
   /** The history's rows, for the costs; older backgrounds send none. */
   costs?: CostRow[];
-  /** The canonical addresses the user marked "Duplicate" (`lib/duplicates.ts`). */
+  /** The canonical addresses and analysis ids the user marked "Duplicate" (`lib/duplicates.ts`). */
   duplicates?: string[];
 }
 
@@ -157,7 +157,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, app?: Applica
     : interviewAt ? 'interview'
     : talked ? 'talk'
     : sent ? 'sent'
-    : [...analyses.map((x) => x.url), ...(app?.urls ?? [])].some((u) => u && duplicates.includes(canonicalUrl(u))) ? 'duplicate'
+    : [...analyses.flatMap((x) => [x.url && canonicalUrl(x.url), x.id, x.clientId]), ...(app?.urls ?? []).map(canonicalUrl), ...(app?.sessionIds ?? [])].some((k) => k && duplicates.includes(k)) ? 'duplicate'
     : app ? 'draft'
     : failed.length ? 'unfit' : 'fits';
   const events: Vacancy['last'][] = [

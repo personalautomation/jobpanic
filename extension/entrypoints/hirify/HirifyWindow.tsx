@@ -163,7 +163,10 @@ export function HirifyWindow() {
     if (!item || !items) return;
     const next = record(item, kind);
     // Shown on the dashboard and the vacancy's page too (grey, stage "Duplicate").
-    if (kind === 'duplicate') void setDuplicate(hirifyPage(item.slug), true);
+    if (kind === 'duplicate') {
+      const st = entries[item.messageId]?.state;
+      void setDuplicate([hirifyPage(item.slug), ...(st?.kind === 'done' ? [st.data.sessionId, st.data.clientId ?? ''] : [])], true);
+    }
     if (kind === 'later') {
       const d = entries[item.messageId]?.state;
       const id = d?.kind === 'done' ? (d.data.clientId ?? d.data.sessionId) : '';

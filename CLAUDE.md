@@ -231,7 +231,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   rest are one vacancy only with the same address and company (an address can be of a list of jobs: none may be hidden).
   The site under the position is the main link's (`links`, the main first; the search looks in them too); the "Site" share keeps where it was found (`site`).
 - "Дубль" (the user's decision, 2026-12-02: it fits, but an application was sent before, so nothing to do): set in the Hirify window or
-  on the vacancy's page (a toggle until it is sent), kept in the browser by canonical address (`lib/duplicates.ts`); the row is grey with
+  on the vacancy's page (a toggle until it is sent), kept in the browser by the vacancy's canonical addresses and analysis ids (`lib/duplicates.ts`; a repeat found by its text has another address); the row is grey with
   the stage `duplicate`, no todo and no buttons to apply, unless the vacancy was sent after all.
 - `Stage` = how far it is, `Todo` = what to do: reply (a person, not a no-reply address, wrote the last letter; a later letter of the
   user or a later note ends it), draft, quiet (`QUIET_DAYS`), fits. Numbers are filters too. Never "mark it as sent" (the user's decision, 2026-12-02):

@@ -11,7 +11,7 @@ import { history, rememberedVacancy, setMark, storeApplication } from '../../lib
 import { useLang } from '../../lib/lang.ts';
 import { Question } from '../../lib/Mail.tsx';
 import { MarkButton } from '../../lib/MarkButton.tsx';
-import { loadDuplicates, setDuplicate } from '../../lib/duplicates.ts';
+import { duplicateKey, loadDuplicates, setDuplicate } from '../../lib/duplicates.ts';
 import { mount } from '../../lib/mount.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
@@ -113,7 +113,7 @@ function Vacancy() {
             ))}
           </div>
         )}
-        <Marks app={a} here={here} url={v.url} onChange={(application) => (setV({ ...v, application }), here && void load())} />
+        <Marks app={a} here={here} keys={[...vacancyLinks(a, v.url), ID, ...(a?.sessionIds ?? [])]} onChange={(application) => (setV({ ...v, application }), here && void load())} />
         {main && <AnalysisButtons analysis={main} here={here} />}
       </section>
       {problems.map((p) => <div key={p} className="banner warn small">{p}</div>)}
@@ -221,9 +221,11 @@ const eventLabel = (kind: 'interview' | 'rejected' | 'applied' | 'ready' | 'fold
       : mailKindLabel(kind);
 
 /** The same marks as in the panel and in History: a click sets one or takes it back. */
-function Marks({ app, here, url, onChange }: { app: Application | null; here: boolean; url: string; onChange: (a: Application | null) => void }) {
+/** `keys`: the vacancy's addresses and analyses, any of which may carry the "Duplicate" mark. */
+function Marks({ app, here, keys, onChange }: { app: Application | null; here: boolean; keys: string[]; onChange: (a: Application | null) => void }) {
   const [duplicate, setDup] = useState(false);
-  useEffect(() => void loadDuplicates().then((list) => setDup(list.includes(canonicalUrl(url)))), [url]);
+  const key = keys.join(' ');
+  useEffect(() => void loadDuplicates().then((list) => setDup(keys.some((k) => list.includes(duplicateKey(k))))), [key]);
   const on = { applied: app?.status === 'applied', interview: !!app?.interviewAt, rejected: !!app?.rejectedAt };
   const label = { applied: `📨 ${tr('Отклик отправлен', 'Application sent')}`, interview: `🎤 ${tr('Собес', 'Interview')}`, rejected: `❌ ${tr('Отказ', 'Rejected')}` };
   // Only "sent" makes the folder the others need.
@@ -245,12 +247,12 @@ function Marks({ app, here, url, onChange }: { app: Application | null; here: bo
           }}
         />
       ))}
-      {app?.status !== 'applied' && url && (
+      {app?.status !== 'applied' && (
         <button
           className={duplicate ? 'active' : ''}
           aria-pressed={duplicate}
           title={duplicate ? tr('Снять отметку «дубль»', 'Take the "duplicate" mark back') : tr('Подходит, но уже подавался: на дашборде серой строкой со стадией «дубль»', 'It fits, but you applied before: a grey row with the stage "duplicate" on the dashboard')}
-          onClick={() => void setDuplicate(url, !duplicate).then(() => setDup(!duplicate))}
+          onClick={() => void setDuplicate(keys, !duplicate).then(() => setDup(!duplicate))}
         >
           {duplicate ? '✓' : '⧉'} {tr('Дубль', 'Duplicate')}
         </button>

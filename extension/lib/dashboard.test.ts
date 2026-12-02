@@ -116,4 +116,6 @@ it('shows a vacancy marked "Duplicate" as such, with nothing to do, unless it wa
   expect(loose.todo).toBeUndefined();
   expect(one({ status: 'ready', appliedAt: undefined }, { duplicates })).toMatchObject({ stage: 'duplicate' });
   expect(one({}, { duplicates })).toMatchObject({ stage: 'sent' });
+  // By an analysis's id too: a repeat found by its text has another address.
+  expect(vacancies({ applications: [], analyses: [analysis('s1')], notes: {}, duplicates: ['s1'] }, now)[0]).toMatchObject({ stage: 'duplicate' });
 });

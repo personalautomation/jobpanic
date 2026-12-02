@@ -17,16 +17,18 @@ export interface Analysed { data: AnalyzeResponse; link: 'ok' | 'offline' | 'uns
 
 /** Throws what to tell the user. `force`: analysed again, never a repeat. */
 export async function analyzePage(page: PageCapture, step: (s: AnalyzeStep) => void = () => {}, force = false): Promise<Analysed> {
-  const settled = async (local: LocalAnswer): Promise<Analysed> => {
-    const checked = await checkRepeat(page).catch((e) => (void logProblem('repeat not checked', e), null));
-    return checked && 'answer' in checked && (!local.clientId || checked.answer.clientId === local.clientId || local.cached)
-      ? { data: checked.answer, link: 'ok' }
-      : { data: fromLocal(local), link: 'offline' };
+  /** The companion's answer when it has this one; null when it was deleted from the log meanwhile. */
+  const settled = async (local: LocalAnswer): Promise<Analysed | null> => {
+    const checked = await checkRepeat(page).catch((e) => (void logProblem('repeat not checked', e), { offline: true as const }));
+    if ('answer' in checked && (!local.clientId || checked.answer.clientId === local.clientId || local.cached)) return { data: checked.answer, link: 'ok' };
+    return 'answer' in checked || 'offline' in checked ? { data: fromLocal(local), link: 'offline' } : null;
   };
   if (!force) {
     step('repeat');
     const known = await recall(page);
-    if (known) return settled(known);
+    // Deleted from the log meanwhile: analysed again, as in the panel.
+    const shown = known && (await settled(known));
+    if (shown) return shown;
   }
   const settings = await loadSettings();
   let refused: string | undefined;
@@ -38,7 +40,7 @@ export async function analyzePage(page: PageCapture, step: (s: AnalyzeStep) => v
       if (made.unsaved) return { data: fromLocal(made.data), link: 'unsaved' };
       await saveDirect(made.data.clientId!).catch((e) => void logProblem('not saved by the companion', e));
       void syncMemory();
-      return settled(made.data);
+      return (await settled(made.data)) ?? { data: fromLocal(made.data), link: 'offline' };
     }
     refused = made.useCompanion;
   }

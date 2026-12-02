@@ -9,7 +9,7 @@ import { saveSource } from './engine-client.ts';
 import { type Revealed, hirifyOriginalText, hirifySlug, revealHirify } from './hirify.ts';
 import { logProblem } from './problems.ts';
 import { loadSettings } from './settings.ts';
-import { openHirifyOriginal, openOriginalTab } from './source.ts';
+import { closeOriginalTab, openHirifyOriginal, openOriginalTab } from './source.ts';
 
 /**
  * On a vacancy's page on Hirify, with its API key: the page to apply on, instead of "Show contacts" there. It takes
@@ -59,7 +59,7 @@ export function HirifyOriginal({ d, page, onRevealed, inRow }: {
         setDone({ ...found, linked: true });
       }
     } catch (e) {
-      if (tab !== undefined) void browser.tabs.remove(tab).catch(() => {});
+      if (tab !== undefined) void closeOriginalTab(tab);
       void logProblem('Hirify original not opened', e, { sessionId: id });
       setError(e instanceof Error ? e.message : String(e));
     } finally {

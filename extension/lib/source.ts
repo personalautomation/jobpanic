@@ -179,6 +179,12 @@ export async function openOriginalTab(): Promise<number> {
   return tab.id!;
 }
 
+/** The tab of `openOriginalTab` when the reveal failed: closed, and nothing waits for it. */
+export async function closeOriginalTab(tabId: number): Promise<void> {
+  await browser.storage.session.remove(pendingKey(tabId));
+  await browser.tabs.remove(tabId).catch(() => {});
+}
+
 /**
  * Leads the tab of `openOriginalTab` to the first link (closes it when there is none), and links the page to the
  * analysis only when its text is confirmed, as any other original posting (the link can lead to a list of jobs).
@@ -211,8 +217,8 @@ export async function openHirifyOriginal(tabId: number, links: string[], id: str
 }
 
 /**
- * The window of a tab just opened, brought to the front: from the Hirify queue's window (a popup, on the whole screen)
- * the tab goes to a normal window under it, and the click seemed to do nothing.
+ * The window of a tab just opened, brought to the front: opened from a window that is not the focused one (a panel's
+ * popup, another window), the click would seem to do nothing.
  */
 const toFront = async (tab: { windowId?: number }) => {
   if (tab.windowId !== undefined) await browser.windows.update(tab.windowId, { focused: true }).catch(() => {});
@@ -221,10 +227,10 @@ const toFront = async (tab: { windowId?: number }) => {
 /** A tab whose original posting is being checked (`openHirifyOriginal`): its panel waits before it analyses. */
 const pendingKey = (tabId: number) => `pendingFrom:${tabId}`;
 
-/** Waits while this tab's posting is being checked, at most 90 s: then what it was opened from is known. True when it waited. */
+/** Waits while this tab's posting is being checked (the reveal, then up to three links of 20 s), at most 3 minutes: then what it was opened from is known. True when it waited. */
 export async function waitForOrigin(tabId: number): Promise<boolean> {
   let i = 0;
-  for (; i < 90 && (await browser.storage.session.get(pendingKey(tabId)))[pendingKey(tabId)]; i++) await new Promise((r) => setTimeout(r, 1000));
+  for (; i < 180 && (await browser.storage.session.get(pendingKey(tabId)))[pendingKey(tabId)]; i++) await new Promise((r) => setTimeout(r, 1000));
   return i > 0;
 }
 

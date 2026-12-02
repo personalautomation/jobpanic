@@ -16,7 +16,7 @@ function toneOf(id: QuestionId, a: Answer): Tone | undefined {
 
 /** Each quote with its tone; one said both ways counts as bad. Cut quotes ("…") are matched part by part. */
 export function quotesOf(r: AnalysisResult): { quote: string; tone: Tone }[] {
-  const answers: [QuestionId, Answer][] = [...(Object.entries(r.answers) as [QuestionId, Answer][]).filter(([id]) => id !== 'q7'), ['q7', r.q7parts.crypto], ['q7', r.q7parts.banking]];
+  const answers: [QuestionId, Answer][] = [...(Object.entries(r.answers) as [QuestionId, Answer][]).filter(([id]) => id !== 'q7'), ...(r.q7parts ? ([['q7', r.q7parts.crypto], ['q7', r.q7parts.banking]] as [QuestionId, Answer][]) : [])].filter(([, a]) => a);
   const tones = new Map<string, Tone>();
   for (const [id, a] of answers) {
     const tone = toneOf(id, a);
