@@ -11,7 +11,8 @@ so that you have the strength left for the applications themselves.
 - **The original posting:** found on the company's own job board, behind aggregators.
 - **Tracking:** every application in its own folder with its status, letters from Gmail matched to it (asking you when
   unsure), interviews and refusals; a dashboard of what to do next.
-- **Private:** nothing is collected; your data is stored on your computer and sent only to the services you set up (Claude above all). See [PRIVACY.md](PRIVACY.md).
+- **Private:** nothing is collected; your data is stored on your computer. The vacancy goes to Claude, and job sites
+  are asked about the company to find the original posting (this can be turned off). See [PRIVACY.md](PRIVACY.md).
 
 It is a Chrome extension plus a small local companion (Node, in WSL on Windows). It was built for one candidate
 and is published as it is: the questions follow that candidate's search (a PM in Lisbon). To use it for yourself, put
@@ -144,9 +145,10 @@ rules/   промпт: профиль, что «моё», правила воп�
 ## Приватность
 
 JobPanic ничего не собирает: нет аналитики, телеметрии, учётных записей и своих серверов, автор ваших данных не получает.
-Всё хранится на вашем компьютере: в браузере и в папке `Downloads\JobPanic`. Наружу данные уходят только в сервисы,
-которые вы подключили сами: текст вакансии и письма в Claude (по вашему ключу API или подписке), запросы к открытым
-спискам вакансий компаний, ключ Hirify только в Hirify. Подробно: [PRIVACY.md](PRIVACY.md).
+Всё хранится на вашем компьютере: в браузере и в папке `Downloads\JobPanic`. Наружу уходит: текст вакансии и письма в Claude (по вашему
+ключу API или подписке), ключ Hirify только в Hirify. Чтобы найти первоисточник вакансии, открытые списки вакансий
+сайтов подбора спрашиваются по названию компании, а страницы-кандидаты открываются в фоновых вкладках; это выключается
+в настройках («Искать первоисточник вакансии»). Подробно: [PRIVACY.md](PRIVACY.md).
 
 ## Сторонние данные
 

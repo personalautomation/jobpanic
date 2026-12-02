@@ -64,8 +64,8 @@ function Options() {
       <h2>JobPanic: {tr('настройки', 'settings')}</h2>
       <p className="hint">
         {tr(
-          'JobPanic ничего не собирает: нет аналитики, счётчиков и своих серверов. Всё хранится на вашем компьютере: в браузере и в папке ниже. Текст вакансии уходит только в Claude (по вашему ключу API или подписке), ключ Hirify только в Hirify, письма Gmail читает ваш Claude.',
-          'JobPanic collects nothing: no analytics, no counters, no servers of its own. Everything is stored on your computer: in the browser and in the folder below. The vacancy text goes only to Claude (with your API key or subscription), the Hirify key only to Hirify, and Gmail letters are read by your own Claude.',
+          'JobPanic ничего не собирает: нет аналитики, счётчиков и своих серверов. Всё хранится на вашем компьютере: в браузере и в папке ниже. Текст вакансии уходит только в Claude (по вашему ключу API или подписке), ключ Hirify только в Hirify, письма Gmail читает ваш Claude. Поиск первоисточника (ниже) спрашивает открытые списки вакансий сайтов подбора по названию компании и открывает страницы-кандидаты в фоновых вкладках.',
+          'JobPanic collects nothing: no analytics, no counters, no servers of its own. Everything is stored on your computer: in the browser and in the folder below. The vacancy text goes only to Claude (with your API key or subscription), the Hirify key only to Hirify, and Gmail letters are read by your own Claude. The original posting search (below) asks the public job lists of job sites by the company’s name and opens candidate pages in background tabs.',
         )}
       </p>
       <form
