@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type { PostProcessed } from '../../shared/analysis.ts';
 import { RULES_DIR, WIN_HOME, ruleFile, toWindowsPath } from './config.ts';
-import type { PageCapture, Rules } from '../../shared/prompt.ts';
+import { type PageCapture, type Rules, isLocalRule } from '../../shared/prompt.ts';
 import { tr } from '../../shared/i18n.ts';
 
 export interface SessionMeta {
@@ -112,7 +112,7 @@ export function saveSession(i: SessionInput): { id: string; dir: string } {
   if (i.report) w('report.md', i.report + '\n');
   if (i.error) w('error.txt', i.error);
   // The rules in effect, under their plain names (a .local file in place of the example).
-  for (const f of fs.readdirSync(RULES_DIR)) if (!/\.local\./.test(f)) fs.copyFileSync(ruleFile(f), path.join(dir, 'rules-snapshot', f));
+  for (const f of fs.readdirSync(RULES_DIR)) if (!isLocalRule(f)) fs.copyFileSync(ruleFile(f), path.join(dir, 'rules-snapshot', f));
   for (const [f, text] of Object.entries(i.rules ?? {})) w(path.join('rules-snapshot', f), text);
   w('CLAUDE.md', sessionInstructions(dir));
   // Last and at once, see above.

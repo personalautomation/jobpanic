@@ -1,12 +1,8 @@
 #!/usr/bin/env bash
-# Copies the build to <Windows profile>\Downloads\JobPanic\extension, where Chrome loads it unpacked.
-# JOBPANIC_ROOT_DIR (a Linux path, as for the companion) sets another folder.
+# Copies the build to the companion's root folder (<Windows profile>\Downloads\JobPanic, or JOBPANIC_ROOT_DIR), into
+# extension\, where Chrome loads it unpacked. The folder comes from companion/src/config.ts, so both agree.
 set -euo pipefail
-root="${JOBPANIC_ROOT_DIR:-}"
-if [ -z "$root" ]; then
-  profile="$(cmd.exe /c 'echo %USERPROFILE%' 2>/dev/null | tr -d '\r')"
-  root="$(wslpath "$profile")/Downloads/JobPanic"
-fi
+root="$(node -e "import('../companion/src/config.ts').then((m) => console.log(m.DEFAULT_ROOT_DIR))")"
 rm -rf "$root/extension"
 mkdir -p "$root"
 cp -r .output/chrome-mv3 "$root/extension"

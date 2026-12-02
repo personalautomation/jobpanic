@@ -2,9 +2,6 @@
 // The analysis itself needs no companion (Ubuntu): the rules and the earlier analyses are kept here, the
 // model is called directly. The companion gets every analysis afterwards, when it is running.
 import Anthropic from '@anthropic-ai/sdk';
-// The rules built in: rules/X.local.md (the user's own, not in git) wins over rules/X.md (the published example).
-const ruleTexts = import.meta.glob<string>('../../rules/*.md', { query: '?raw', import: 'default', eager: true });
-const rule = (name: string) => ruleTexts[`../../rules/${name.replace(/\.md$/, '.local.md')}`] ?? ruleTexts[`../../rules/${name}`] ?? '';
 import { type ModelResult, RESULT_JSON_SCHEMA, renderReport } from '../../shared/analysis.ts';
 import { boardCandidates } from './boards.ts';
 import { type SentBefore, isNamed, sentTo } from '../../shared/company.ts';
@@ -17,7 +14,7 @@ import { rawCost, sumCosts } from '../../shared/price.ts';
 import { type Handoff, type MemoryEntry, processRaw } from '../../shared/handoff.ts';
 import { type Lang, getLang, setLang, tr } from '../../shared/i18n.ts';
 import { type Analysed, matchAnalysed, repeatOf, tooShort } from '../../shared/match.ts';
-import { RULE_FILES, type Rules, buildPromptFrom, isRules } from '../../shared/prompt.ts';
+import { RULE_FILES, type Rules, buildPromptFrom, isRules, localRuleName } from '../../shared/prompt.ts';
 import { WEB_SCHEMA, WEB_SYSTEM, type WebAnswer, type WebSearch, type WebVacancy, webPrompt, webSearch } from '../../shared/source.ts';
 import { withLog } from '../../shared/problems.ts';
 import { canonicalUrl, hostOf } from '../../shared/urls.ts';
@@ -30,7 +27,11 @@ import * as store from './store.ts';
 import { BUILD_ID } from './version.ts';
 
 /** The rules as they were at the build: used until the companion has been reached once. */
-const BUILT_IN = Object.fromEntries(RULE_FILES.map((f) => [f, rule(f)])) as Rules;
+// The rules built in: rules/X.local.md (the user's own, not in git) wins over rules/X.md (the published example).
+const ruleTexts = import.meta.glob<string>('../../rules/*.md', { query: '?raw', import: 'default', eager: true });
+const BUILT_IN = Object.fromEntries(
+  RULE_FILES.map((f) => [f, ruleTexts[`../../rules/${localRuleName(f)}`] ?? ruleTexts[`../../rules/${f}`] ?? '']),
+) as Rules;
 
 /** Null: the companion is not running, or its answer did not come (in time, or whole: logged). Throws when it answers with an error. */
 const companion = <T>(s: Settings, path: string, body?: unknown, lang?: Lang): Promise<T | null> =>

@@ -1,5 +1,4 @@
 import fs from 'node:fs';
-import path from 'node:path';
 import { RULE_FILES, type Rules } from '../../shared/prompt.ts';
 import { ruleFile } from './config.ts';
 

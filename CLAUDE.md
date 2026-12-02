@@ -29,7 +29,7 @@ cases), stop and ask the user, with ways to make it simpler: every case cannot b
   post-processing, report format), `company.ts` (same company), `prompt.ts`, `api.ts` (the API request and reading its answer; each side sends it with
   its own SDK client), `price.ts`, `match.ts` (repeats), `handoff.ts`, `source.ts` (web search prompt), `once.ts` (a paid call on its way is joined).
 - `rules/*.md` the prompt. The companion reads them from disk on every request; the extension has its own copy (below).
-  `rules/X.local.md` (or `.json`) is the user's own copy and wins over `rules/X.md` (`ruleFile` in config.ts, `rule` in engine.ts):
+  `rules/X.local.md` (or `.json`) is the user's own copy and wins over `rules/X.md` (`localRuleName` in shared/prompt.ts, used by `ruleFile` in config.ts and the built-in rules in engine.ts):
   the published files are an example (`profile.md` is made up), the `.local` ones stay out of git. Improve the rule in effect: the `.local` one when there is one.
 
 ## Interface language: two versions, always (Russian and English)

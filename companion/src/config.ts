@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { localRuleName } from '../../shared/prompt.ts';
 
 export const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 export const RULES_DIR = path.join(REPO_ROOT, 'rules');
 /** A rule file, or its own copy when there is one: rules/profile.local.md wins over rules/profile.md. The .local files are
  *  the user's and stay out of git; the others are the published example. */
 export function ruleFile(name: string): string {
-  const local = path.join(RULES_DIR, name.replace(/(\.[^.]+)$/, '.local$1'));
+  const local = path.join(RULES_DIR, localRuleName(name));
   return fs.existsSync(local) ? local : path.join(RULES_DIR, name);
 }
 export const WIN_HOME = process.env.WIN_HOME ?? findWindowsHome();
