@@ -72,42 +72,46 @@ it('remembers what a tab was opened from whatever the panel\'s path, and only fo
   expect(await openedFrom(8, 'https://jobs.lever.co/acme/1')).toBeUndefined();
 });
 
-it('links the page Hirify names only when its text is confirmed, else opens it as a plain tab', async () => {
+it('opens the page Hirify names at once with its panel, and links it only when its text is confirmed', async () => {
   vi.useFakeTimers({ toFake: ['setTimeout'] });
   const words = (w: string) => Array.from({ length: 60 }, (_, i) => `${w}${i}`).join(' ');
   const session: Record<string, unknown> = {};
   const opened: any[] = [];
+  const panels: number[] = [];
   let final = 'https://acme.com/jobs/1';
   vi.stubGlobal('browser', {
     tabs: {
-      create: async (o: any) => (opened.push(o), { id: opened.length }),
+      create: async (o: any) => (opened.push(o), { id: opened.length, windowId: 1 }),
       get: async () => ({ url: final }),
       update: async () => {},
       remove: async () => {},
       onUpdated: { addListener: () => {}, removeListener: () => {} },
     },
+    windows: { update: async () => {} },
     scripting: { executeScript: async () => [{ result: { description: words('employer'), title: 'PM' } }] },
-    sidePanel: { setOptions: async () => {} },
-    storage: { session: { set: async (v: object) => void Object.assign(session, v) } },
+    sidePanel: { setOptions: async () => {}, open: async ({ tabId }: { tabId: number }) => void panels.push(tabId) },
+    storage: { session: { set: async (v: object) => void Object.assign(session, v), remove: async (k: string) => void delete session[k] } },
   });
   const page = { url: 'https://hirify.me/jobs/7-pm', description: words('rewritten') } as PageCapture;
   const open = async (text: string | null) => {
-    const r = openHirifyOriginal(['https://go.example/1'], 'S1', 'PM', page, text);
+    const r = openHirifyOriginal(['https://go.example/1'], 'S1', 'PM', page, Promise.resolve(text));
     await vi.runAllTimersAsync();
     return r;
   };
   try {
     expect(await open(words('employer'))).toMatchObject({ status: 'found', method: 'hirify', url: final, similarity: 100 });
-    expect(opened.map((o) => o.url)).toEqual(['https://go.example/1', final]);
-    expect(Object.values(session)).toMatchObject([{ id: 'S1', via: 'hirify.me', url: final }]);
-    // The same title is not enough, and a page of Hirify itself is not the original.
+    // The tab first, with its panel; then the check's own tab in the background.
+    expect(opened).toEqual([{ url: 'https://go.example/1', active: true }, { url: 'https://go.example/1', active: false }]);
+    expect(panels).toEqual([1]);
+    expect(session).toEqual({ 'openedFrom:1': expect.objectContaining({ id: 'S1', via: 'hirify.me', url: final }) });
+    // The same title is not enough, and a page of Hirify itself is not the original: open, not linked.
     for (const [text, url] of [[null, final], [words('employer'), 'https://hirify.me/jobs/8-pm']] as const) {
       opened.length = 0;
       final = url;
       expect(await open(text)).toBeNull();
-      expect(opened).toEqual([{ url: 'https://go.example/1', active: false }, { url: 'https://go.example/1' }]);
+      expect(opened[0]).toEqual({ url: 'https://go.example/1', active: true });
     }
-    expect(Object.values(session)).toHaveLength(1);
+    expect(Object.keys(session)).toEqual(['openedFrom:1']); // nothing waits
   } finally {
     vi.useRealTimers();
   }

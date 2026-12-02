@@ -40,7 +40,8 @@ export function HirifyOriginal({ d, page, onRevealed }: { d: AnalyzeResponse; pa
       const telegram = found.contacts.filter((c) => telegramUsername(c));
       if (telegram.length) void loadSettings().then((s) => saveHirifyContacts(s, id, telegram)).catch((e) => logProblem('Hirify contacts not saved', e, { sessionId: id }));
       if (!found.links.length) return;
-      const text = await hirifyOriginalText(apiKey, slug).catch((e) => (void logProblem('Hirify original text not read', e, { sessionId: id }), null));
+      // Asked while the tab opens: the click's gesture must still be there to open its panel.
+      const text = hirifyOriginalText(apiKey, slug).catch((e) => (void logProblem('Hirify original text not read', e, { sessionId: id }), null));
       const v = d.result.vacancy;
       const source = await openHirifyOriginal(found.links, id, v.position || v.title, page, text, (n, of) => setStep([n, of]));
       if (source) {
@@ -74,8 +75,8 @@ export function HirifyOriginal({ d, page, onRevealed }: { d: AnalyzeResponse; pa
               {done.linked
                 ? tr('Тексты совпали: анализы связаны.', 'The texts match: the analyses are linked.')
                 : tr(
-                    'Совпадение текста не подтвердилось, поэтому страница открыта без связи с этим анализом. Проверьте её и нажмите там на иконку.',
-                    'The text match is not confirmed, so the page is open without a link to this analysis. Check it and click the icon there.',
+                    'Совпадение текста не подтвердилось, поэтому страница открыта без связи с этим анализом: её панель разбирает её как отдельную вакансию.',
+                    'The text match is not confirmed, so the page is open without a link to this analysis: its panel analyses it as a vacancy of its own.',
                   )}
             </div>
           )}

@@ -48,7 +48,7 @@ import { logProblem, withDetails } from '../../lib/problems.ts';
 import { BUILD_ID } from '../../lib/version.ts';
 import { type PageCapture, capturePage } from '../../lib/extract.ts';
 import { type History as HistoryList, type KnownStatus, type LocalAnswer, OldBackground, analyzeDirect, backgroundIsOld, checkRepeat, history, knownStatus, recall, saveDirect, saveForm, saveSource, setMark, syncMemory } from '../../lib/engine-client.ts';
-import { type OpenedFrom, findSource, openSourceTab, openedFrom } from '../../lib/source.ts';
+import { type OpenedFrom, findSource, openSourceTab, openedFrom, waitForOrigin } from '../../lib/source.ts';
 import { hirifySlug } from '../../lib/hirify.ts';
 import { HirifyOriginal } from '../../lib/HirifyOriginal.tsx';
 import { fromLocal } from '../../lib/analyze-page.ts';
@@ -398,6 +398,9 @@ export default function App() {
       step('page');
       // The original-posting tab is opened by us and may still be loading (and rendering scripts).
       if (tab.status !== 'complete') await waitTabComplete(tab.id);
+      // A Hirify original being checked: what it was opened from is known after the check (it may also move the tab).
+      await waitForOrigin(tab.id);
+      if ((await browser.tabs.get(tab.id)).status !== 'complete') await waitTabComplete(tab.id);
       from = await openedFrom(tab.id, (await browser.tabs.get(tab.id)).url ?? tab.url);
       if (from && Date.now() - Date.parse(from.at) < 15_000) await new Promise((r) => setTimeout(r, 2000));
       // With the page markup (saved as page.html); the source search's background tabs need only the text.

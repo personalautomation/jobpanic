@@ -166,22 +166,36 @@ export async function findSource(
 }
 
 /**
- * Opens the page to apply on that Hirify names. Linked to the analysis only when its text is confirmed, as any other
- * original posting (the link can lead to a list of jobs): returns the result to keep. Otherwise a plain tab and null.
- * `text`: the employer's own text, when there is one. `step`: told which link is being checked (each can take 20 s).
+ * Opens the page to apply on that Hirify names in a new tab with its own panel, at once (the user's decision, 2026-12-02:
+ * no waiting for the check; also the click's gesture is needed to open the panel). It is linked to the analysis only
+ * when its text is confirmed, as any other original posting (the link can lead to a list of jobs): the panel waits for
+ * the check (`waitForOrigin`) before it analyses. Returns the result to keep, or null when nothing was confirmed.
+ * `text`: the employer's own text, when there is one (asked meanwhile). `step`: told which link is being checked (each can take 20 s).
  */
-export async function openHirifyOriginal(links: string[], id: string, title: string, page: PageCapture, text: string | null, step?: (n: number, of: number) => void): Promise<SourceResult | null> {
-  const base = text ? { ...page, description: text } : page;
-  const tried = links.slice(0, 3);
-  for (const [i, url] of tried.entries()) {
-    step?.(i + 1, tried.length);
-    const c = await check({ url, method: 'hirify' }, base, title);
-    if (!c || !confident(c) || siteOf(c.finalUrl) === siteOf(page.url)) continue;
-    await openSourceTab(c.finalUrl, id, pct(c.similarity), page.url);
-    return { status: 'found', method: c.method, url: c.finalUrl, similarity: pct(c.similarity), titleSimilarity: pct(c.titleSimilarity), checkedAt: new Date().toISOString() };
+export async function openHirifyOriginal(links: string[], id: string, title: string, page: PageCapture, text: Promise<string | null>, step?: (n: number, of: number) => void): Promise<SourceResult | null> {
+  if (!links[0]) return null;
+  const tab = await browser.tabs.create({ url: links[0], active: true });
+  await browser.storage.session.set({ [pendingKey(tab.id!)]: true });
+  try {
+    await browser.sidePanel.setOptions({ tabId: tab.id!, path: `sidepanel.html?tabId=${tab.id}`, enabled: true });
+    await browser.sidePanel.open({ tabId: tab.id! }).catch(() => {}); // without the gesture: the user clicks the icon there
+    await toFront(tab);
+    const employer = await text;
+    const base = employer ? { ...page, description: employer } : page;
+    const tried = links.slice(0, 3);
+    for (const [i, url] of tried.entries()) {
+      step?.(i + 1, tried.length);
+      const c = await check({ url, method: 'hirify' }, base, title);
+      if (!c || !confident(c) || siteOf(c.finalUrl) === siteOf(page.url)) continue;
+      const shown = (await browser.tabs.get(tab.id!).catch(() => null))?.url ?? '';
+      if (canonicalUrl(shown) !== canonicalUrl(c.finalUrl)) await browser.tabs.update(tab.id!, { url: c.finalUrl });
+      await setOpenedFrom(tab.id!, { id, via: hostOf(page.url), similarity: pct(c.similarity), url: c.finalUrl, at: new Date().toISOString() });
+      return { status: 'found', method: c.method, url: c.finalUrl, similarity: pct(c.similarity), titleSimilarity: pct(c.titleSimilarity), checkedAt: new Date().toISOString() };
+    }
+    return null;
+  } finally {
+    await browser.storage.session.remove(pendingKey(tab.id!));
   }
-  if (links[0]) await toFront(await browser.tabs.create({ url: links[0] }));
-  return null;
 }
 
 /**
@@ -191,6 +205,15 @@ export async function openHirifyOriginal(links: string[], id: string, title: str
 const toFront = async (tab: { windowId?: number }) => {
   if (tab.windowId !== undefined) await browser.windows.update(tab.windowId, { focused: true }).catch(() => {});
 };
+
+/** A tab whose original posting is being checked (`openHirifyOriginal`): its panel waits before it analyses. */
+const pendingKey = (tabId: number) => `pendingFrom:${tabId}`;
+
+/** Waits while this tab's posting is being checked, at most 90 s: then what it was opened from is known. */
+export async function waitForOrigin(tabId: number | undefined): Promise<void> {
+  if (!tabId) return;
+  for (let i = 0; i < 90 && (await browser.storage.session.get(pendingKey(tabId)))[pendingKey(tabId)]; i++) await new Promise((r) => setTimeout(r, 1000));
+}
 
 /** A tab opened for an original posting. */
 export interface OpenedFrom {
@@ -220,11 +243,12 @@ export async function openedFrom(tabId: number | undefined, url: string): Promis
   return from && canonicalUrl(from.url) === canonicalUrl(url) ? from : undefined;
 }
 
+const setOpenedFrom = (tabId: number, from: OpenedFrom) => browser.storage.session.set({ [openedKey(tabId)]: from });
+
 /** Opens the original posting in a new tab with its own panel, which analyses it. */
 export async function openSourceTab(url: string, id: string, similarity: number | undefined, fromUrl: string): Promise<void> {
   const tab = await browser.tabs.create({ url, active: false });
-  const from: OpenedFrom = { id, via: hostOf(fromUrl), similarity, url, at: new Date().toISOString() };
-  await browser.storage.session.set({ [openedKey(tab.id!)]: from });
+  await setOpenedFrom(tab.id!, { id, via: hostOf(fromUrl), similarity, url, at: new Date().toISOString() });
   await browser.sidePanel.setOptions({ tabId: tab.id!, path: `sidepanel.html?tabId=${tab.id}`, enabled: true });
   await browser.tabs.update(tab.id!, { active: true });
   await toFront(tab);
