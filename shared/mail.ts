@@ -1,0 +1,223 @@
+// Letters about the applications, read from Gmail by the companion (companion/src/mail.ts) and shown by the extension.
+import { tr } from './i18n.ts';
+import type { ApplicationStatus } from './marks.ts';
+
+export const GMAIL = 'https://mail.google.com';
+
+/** A page of Gmail in the user's mailbox (`mailboxOf`; account 0 of the browser may be another one). */
+export const gmailUrl = (mailbox: string, hash: string): string => `${GMAIL}/mail/${mailbox ? `?authuser=${encodeURIComponent(mailbox)}` : ''}#${hash}`;
+export const isGmail = (url: string): boolean => url === GMAIL || url.startsWith(`${GMAIL}/`);
+
+/** received: an automatic "we got your application" that asks for nothing. */
+export type MailKind = 'received' | 'rejected' | 'interview' | 'other';
+
+export const MAIL_KINDS: MailKind[] = ['received', 'rejected', 'interview', 'other'];
+
+/** A vacancy as the report names it: `application` opens its page. */
+export interface ReportedApplication {
+  application: string;
+  company: string;
+  title: string;
+}
+
+/** A letter as a list shows it. */
+export type MailBrief = Pick<MailRef, 'id' | 'url' | 'date' | 'from' | 'subject' | 'kind'>;
+
+/** A letter in application.json; its text is `file` in the vacancy folder. */
+export interface MailRef {
+  id: string;
+  threadId: string;
+  /** In Gmail. */
+  url: string;
+  /** ISO time. */
+  date: string;
+  from: string;
+  subject: string;
+  kind: MailKind;
+  file: string;
+  /** 'wanted': to be moved to the trash in Gmail (tried again by each check); then the time it was. */
+  trash?: string;
+}
+
+/** An e-mail address of a vacancy: in its text, or only in its letters (then it is the company's, or the recruiter's). */
+export interface VacancyEmail {
+  address: string;
+  source: 'vacancy' | 'letter';
+}
+
+/** What application.json does not have of a saved letter. */
+export interface SavedLetter {
+  to: string;
+  text: string;
+}
+
+/** A letter whose vacancy or meaning is not certain: the user answers yes or no. */
+export interface MailQuestion {
+  id: string;
+  /** An analysis of the vacancy, to open its page. */
+  application: string;
+  company: string;
+  title: string;
+  /** Its vacancy is certain, only the meaning is asked about. */
+  linked: boolean;
+  letters: Pick<MailRef, 'id' | 'url' | 'date' | 'from' | 'subject' | 'kind'>[];
+}
+
+/** A letter saved to its vacancy folder. */
+export interface LinkedLetter {
+  /** An analysis of the vacancy, to open its page. */
+  application: string;
+  company: string;
+  title: string;
+  letter: MailRef;
+  /** It set the mark of its kind. */
+  marked: boolean;
+}
+
+/** How far a check is. */
+export interface MailProgress {
+  step: 'list' | 'choose' | 'read' | 'judge' | 'trash';
+  /** Conversations read, of how many; 0 before they are chosen. */
+  done: number;
+  total: number;
+  /** Of the whole check, 0 to 1: a guess. */
+  share: number;
+  /** ISO time. */
+  startedAt: string;
+}
+
+/** What one check did. */
+export interface MailReport {
+  /** ISO time. */
+  at: string;
+  /** New letters; of them in lists of new jobs, and those left unread by their sender and subject. */
+  found: number;
+  digests: number;
+  notWork: number;
+  /** Conversations read. */
+  read: number;
+  linked: LinkedLetter[];
+  /** Read, but about no application. */
+  unlinked: Pick<MailRef, 'id' | 'url' | 'date' | 'from' | 'subject' | 'kind'>[];
+  /** Moved to the trash in Gmail, also those of earlier checks. */
+  trashed: number;
+  /** Which (older reports lack it). */
+  trashedLetters?: MailBrief[];
+  /** Letters given the label «B Work» in Gmail (older reports lack it). */
+  labeled?: number;
+  labeledLetters?: MailBrief[];
+  /** Marked "📨 sent" by the letters (shared/marks.ts sentByProof), with the date taken; older reports lack it. */
+  sentMarked?: (ReportedApplication & { at: string })[];
+  /** E-mail addresses newly saved to the vacancies (`emails` in application.json): letters from them are linked there. */
+  newEmails?: (ReportedApplication & { addresses: string[] })[];
+  /** What did not work; the next check tries it again. */
+  problems: string[];
+  /** USD, null when unknown. */
+  costUsd: number | null;
+}
+
+/** An answer to a question can save a letter, or set the mark of one saved before. */
+export const addLinked = (list: LinkedLetter[], more: LinkedLetter[]): LinkedLetter[] => [
+  ...list.filter((x) => !more.some((m) => m.letter.id === x.letter.id)),
+  ...more,
+];
+
+export interface MailCheck<App = unknown> {
+  report: MailReport;
+  /** The last check that did something, when this one had nothing to do (or the panel was closed during that one). */
+  previous?: MailReport;
+  questions: MailQuestion[];
+  /** Changed by this, for the browser's copy. */
+  applications: App[];
+}
+
+export interface MailAnswer<App = unknown> extends Pick<MailCheck<App>, 'questions' | 'applications'>, Pick<MailReport, 'linked' | 'trashed' | 'trashedLetters' | 'sentMarked' | 'newEmails' | 'problems'> {}
+
+/** The questions waiting for an answer, without a check. */
+export interface MailQuestions {
+  questions: MailQuestion[];
+  /** Of the last check in which everything worked. */
+  checkedAt?: string;
+}
+
+/** A conversation the user can link to a vacancy by hand. */
+export interface FoundThread {
+  threadId: string;
+  /** In Gmail. */
+  url: string;
+  /** ISO time it began, '' when unknown. */
+  date: string;
+  from: string;
+  subject: string;
+  /** How many letters it has. */
+  letters: number;
+  /** The vacancy it is linked to now. */
+  linked?: Pick<LinkedLetter, 'application' | 'company' | 'title'>;
+}
+
+export interface MailSearch {
+  threads: FoundThread[];
+  /** Why Gmail gave nothing; what is saved is found all the same. */
+  problem?: string;
+}
+
+export const mailKindLabel = (k: MailKind): string =>
+  ({
+    received: `📥 ${tr('отклик получен', 'application received')}`,
+    rejected: `❌ ${tr('отказ', 'rejected')}`,
+    interview: `🎤 ${tr('собес', 'interview')}`,
+    other: `✉ ${tr('письмо', 'letter')}`,
+  })[k];
+
+/** The same vacancy once, with all its new addresses. */
+export function addReported(old: Pick<MailReport, 'sentMarked' | 'newEmails'>, more: Pick<MailReport, 'sentMarked' | 'newEmails'>): Required<Pick<MailReport, 'sentMarked' | 'newEmails'>> {
+  const sentMarked = [...(old.sentMarked ?? []).filter((x) => !more.sentMarked?.some((y) => y.application === x.application)), ...(more.sentMarked ?? [])];
+  const newEmails = [...(old.newEmails ?? [])];
+  for (const x of more.newEmails ?? []) {
+    const i = newEmails.findIndex((y) => y.application === x.application);
+    if (i < 0) newEmails.push(x);
+    else newEmails[i] = { ...newEmails[i]!, addresses: [...new Set([...newEmails[i]!.addresses, ...x.addresses])] };
+  }
+  return { sentMarked, newEmails };
+}
+
+/** What the extension did in Gmail itself (the only changes it makes there): in <root>/mail/audit.jsonl, one line each. */
+export type AuditAction = 'trash' | 'label' | 'create-label';
+
+export interface AuditEntry {
+  /** ISO time. */
+  at: string;
+  action: AuditAction;
+  /** Gmail did it; else `error` says why not (the next check tries again). */
+  ok: boolean;
+  error?: string;
+  letter?: MailBrief;
+  /** Of the letter, when it is linked. */
+  vacancy?: ReportedApplication;
+  /** The label's name. */
+  label?: string;
+  /** Made from what was saved before the journal existed (a trash time in application.json, the last check's report). */
+  restored?: boolean;
+}
+
+/** A letter saved to a vacancy, as the audit page lists it. */
+export interface AuditLetter extends ReportedApplication {
+  letter: MailRef;
+  status: ApplicationStatus;
+}
+
+/** The audit page: what was done in Gmail, and what is linked where, to check it. */
+export interface MailAudit {
+  /** The first line of the journal: changes before it are known only from what was saved (`restored`). */
+  since?: string;
+  /** The newest first. */
+  events: AuditEntry[];
+  /** Still to be done by the next check. */
+  waiting: { trash: AuditLetter[]; label: MailBrief[] };
+  letters: AuditLetter[];
+  emails: (ReportedApplication & { emails: VacancyEmail[] })[];
+  /** Taken away from their vacancies by the user. */
+  unlinked: MailRef[];
+  /** The user's no's: "this thread is not about this vacancy". */
+  refused: (ReportedApplication & { threadId: string; url: string })[];
+}

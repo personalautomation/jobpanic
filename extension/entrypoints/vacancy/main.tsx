@@ -1,0 +1,324 @@
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { tr } from '../../../shared/i18n.ts';
+import { type MailRef, type SavedLetter, gmailUrl, mailKindLabel } from '../../../shared/mail.ts';
+import { mailboxOf } from '../../../shared/mail-address.ts';
+import type { Mark } from '../../../shared/marks.ts';
+import type { OpenTarget } from '../../../shared/open.ts';
+import { CopyPath, GmailLink, Letters, ResumeChanges, fmtDate, statusLabel } from '../../lib/ApplicationInfo.tsx';
+import { type Application, CompanionOffline, type SavedAnalysis, type SavedVacancy, openThing, saveNote, savedVacancy } from '../../lib/companion.ts';
+import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
+import { history, rememberedVacancy, setMark, storeApplication } from '../../lib/engine-client.ts';
+import { useLang } from '../../lib/lang.ts';
+import { Question } from '../../lib/Mail.tsx';
+import { MarkButton } from '../../lib/MarkButton.tsx';
+import { mount } from '../../lib/mount.tsx';
+import { logProblem } from '../../lib/problems.ts';
+import { loadSettings } from '../../lib/settings.ts';
+import { timeline } from '../../lib/timeline.ts';
+import { type MainUrl, hostOf, vacancyLinks } from '../../../shared/urls.ts';
+import { LinkLetters, type OnLinked, Unlink } from './LinkLetters.tsx';
+import { NewNote, type SaveNote, SavedNote } from './Notes.tsx';
+
+const ID = new URLSearchParams(location.search).get('id') ?? '';
+
+/** A saved vacancy with its analysis and application (opened by 📂 in History, or in a window from the panel): also when the ad is gone. */
+function Vacancy() {
+  useLang();
+  const [v, setV] = useState<SavedVacancy | null>(null);
+  /** The letters of every vacancy in the browser's copy: they name the user's mailbox. */
+  const [mailbox, setMailbox] = useState<Pick<MailRef, 'url'>[]>([]);
+  useEffect(() => {
+    history(false).then((h) => setMailbox(h.rows.flatMap((r) => r.mail ?? [])), (e) => logProblem('mailbox not known', e));
+  }, []);
+  const [error, setError] = useState('');
+  const [problems, setProblems] = useState<string[]>([]);
+  // Again after a change: what is being typed stays.
+  const load = useCallback(() =>
+    loadSettings()
+      .then((s) => savedVacancy(s, ID))
+      .catch(async (e) => {
+        // Without the companion, or when it does not have the analysis yet: what is in the browser's memory.
+        const v = await rememberedVacancy(ID).catch(() => null);
+        if (!v) throw e;
+        if (!(e instanceof CompanionOffline)) void logProblem('vacancy page from the memory', e, { sessionId: ID });
+        return v;
+      })
+      .then((r) => {
+        setV(r);
+        setError('');
+        document.title = [r.title, r.company].filter(Boolean).join(' · ') || 'JobPanic';
+      })
+      .catch((e) => (void logProblem('vacancy page', e, { sessionId: ID }), setError(e instanceof Error ? e.message : String(e)))), []);
+  useEffect(() => void load(), [load]);
+  if (error && !v) return <div className="vacancy-page"><div className="banner error">{error}</div></div>;
+  if (!v) return <div className="vacancy-page muted">{tr('Загружаю…', 'Loading…')}</div>;
+  const a = v.application;
+  // Searched in the user's mailbox, as the saved letters' links are (of any vacancy): account 0 of the browser may be another one.
+  const own = mailboxOf([...(a?.mail ?? []), ...mailbox].map((m) => m.url));
+  const [main] = v.analyses;
+  // From the browser's memory: the companion, which opens Claude, is off or does not have the analysis.
+  const here = v.statusAt === undefined;
+  const events = timeline(a, v.analyses, v.notes);
+  const save: SaveNote | undefined = here ? async (note) => {
+    const { notes, application } = await saveNote(await loadSettings(), ID, note);
+    if (application) storeApplication(application);
+    setV((old) => old && { ...old, notes, application: application ?? old.application });
+  } : undefined;
+  const onLinked: OnLinked = async (r) => {
+    r.applications.forEach(storeApplication);
+    setProblems(r.problems);
+    if (r.problems.length) void logProblem('letters linked, but not everything was done', new Error(`${r.problems.length}`), { sessionId: ID });
+    await load();
+  };
+  const newest = events.find((e) => e.kind === 'letter');
+  return (
+    <main className="vacancy-page">
+      <h1>{v.title}</h1>
+      <div className="muted">{v.company}</div>
+      {error && <div className="banner error">{error}</div>}
+      <section className="facts">
+        {a ? (
+          <div>
+            {!here && `${tr(`По данным на ${fmtDate(v.statusAt, 'numeric')} и вашим отметкам после этого`, `As of ${fmtDate(v.statusAt, 'numeric')}, with your marks since then`)}: `}
+            <span className="statuses">
+              <b className={a.status === 'applied' ? 'yes' : 'neutral'}>📨 {statusLabel(a.status)}</b>
+              {a.interviewAt && <b className="yes">{mailKindLabel('interview')}</b>}
+              {a.rejectedAt && <b className="no">{mailKindLabel('rejected')}</b>}
+              {a.manual && <span className="muted">✍ {tr('добавлен вручную', 'added by hand')}</span>}
+            </span>
+          </div>
+        ) : (
+          <div>
+            {here
+              ? tr('Отклика нет: вакансию только анализировали.', 'No application: the vacancy was only analysed.')
+              : tr('Об отклике ничего не известно: companion не дал данных.', 'Nothing is known about an application: the companion gave no data.')}
+          </div>
+        )}
+        <Links links={vacancyLinks(a, v.url)} why={a?.mainUrl?.why} />
+        {a?.folder && <div>{tr('Папка', 'Folder')}: <CopyPath path={a.folder} /></div>}
+        {!!a?.emails?.length && (
+          <div>
+            {tr('Адреса', 'E-mail addresses')}:{' '}
+            {a.emails.map(({ address }, i) => (
+              <span key={address}>
+                {i > 0 && ', '}
+                <a href={gmailUrl(own, `search/${encodeURIComponent(address)}`)} target="_blank" rel="noreferrer" title={tr('Найти переписку в Gmail', 'Find the letters in Gmail')}>{address}</a>
+              </span>
+            ))}
+          </div>
+        )}
+        <Marks app={a} here={here} onChange={(application) => (setV({ ...v, application }), here && void load())} />
+        {main && <AnalysisButtons analysis={main} here={here} />}
+      </section>
+      {problems.map((p) => <div key={p} className="banner warn small">{p}</div>)}
+      {v.questions?.map((q) => <section key={`${q.id} ${q.linked}`} className="mail"><Question q={q} onAnswer={(r) => void onLinked(r)} /></section>)}
+      {save ? (
+        <section className="tools-block">
+          <NewNote save={save} />
+          {a?.folder ? (
+            <LinkLetters id={ID} ids={[ID, ...a.sessionIds]} company={v.company} onLinked={onLinked} />
+          ) : (
+            <div className="muted small">{tr('Привязать письма можно после отметки «Отклик отправлен»: они хранятся в папке вакансии.', 'Letters can be linked once the application is marked as sent: they are kept in the vacancy folder.')}</div>
+          )}
+        </section>
+      ) : (
+        <div className="muted small">{tr('Добавлять заметки и привязывать письма можно, когда работает companion.', 'Notes and letters can be added when the companion is running.')}</div>
+      )}
+      <ol className="timeline">
+        {events.map((e) => (
+          <li key={`${e.kind} ${'letter' in e ? e.letter.id : 'note' in e ? e.note.id : 'analysis' in e ? e.analysis.id : ''}`} className={e.kind}>
+            <time className="muted small" dateTime={e.at}>{fmtDate(e.at, 'numeric')}</time>
+            {e.kind === 'letter' ? (
+              <Letter letter={e.letter} saved={v.letters?.[e.letter.id]} open={e === newest} here={here}>
+                {here && <Unlink id={ID} threadId={e.letter.threadId} letters={a!.mail!.filter((m) => m.threadId === e.letter.threadId).length} onLinked={onLinked} />}
+              </Letter>
+            ) : e.kind === 'note' ? (
+              <SavedNote note={e.note} save={save} />
+            ) : e.kind === 'analysis' ? (
+              <details open={e.analysis === main}>
+                <summary>
+                  <b className="q"><OpenLink id={e.analysis.id} here={here} what="analysis" title={tr('Открыть папку анализа', 'Open the folder of the analysis')}>🔎 {tr('Анализ', 'Analysis')}</OpenLink></b>
+                </summary>
+                {/* The main one has its buttons at the top. */}
+                {e.analysis !== main && <AnalysisButtons analysis={e.analysis} here={here} />}
+                {/* The report's only markup: **the answer**. */}
+                <div className="text report">{e.analysis.report.split('**').map((t, i) => (i % 2 ? <b key={i}>{t}</b> : t))}</div>
+              </details>
+            ) : (
+              <>
+                <div>
+                  <b className={e.kind === 'rejected' ? 'no' : e.kind === 'interview' || e.kind === 'applied' ? 'yes' : undefined}>
+                    {e.kind === 'folder' ? (
+                      <OpenLink id={ID} here={here} what="folder" title={tr('Открыть папку в Проводнике', 'Open the folder in Explorer')}>{eventLabel(e.kind)}</OpenLink>
+                    ) : e.kind === 'ready' || e.kind === 'applied' ? (
+                      <OpenLink id={ID} here={here && !!a?.cvFile} what="resume" title={tr('Открыть резюме в Word', 'Open the resume in Word')}>{eventLabel(e.kind)}</OpenLink>
+                    ) : 'letterId' in e && e.letterId ? (
+                      <a href="#" title={tr('Показать письмо, из которого эта отметка', 'Show the letter this mark comes from')} onClick={(ev) => (ev.preventDefault(), showLetter(e.letterId!))}>{eventLabel(e.kind)}</a>
+                    ) : (
+                      eventLabel(e.kind)
+                    )}
+                  </b>
+                </div>
+                {'resume' in e && e.resume && v.resume && <Changes resume={v.resume} here={here && !!a?.cvFile} />}
+              </>
+            )}
+          </li>
+        ))}
+      </ol>
+      {/* Copied but neither ready nor sent: no event to show the changes at. */}
+      {v.resume && !events.some((e) => 'resume' in e && e.resume) && <Changes resume={v.resume} here={here && !!a?.cvFile} />}
+      <h3><OpenLink id={ID} here={here} what="vacancy" title={tr('Открыть сохранённый файл с текстом вакансии', 'Open the saved file with the text of the vacancy')}>{tr('Вакансия', 'Vacancy')}</OpenLink></h3>
+      {v.header && <div className="text head">{v.header}</div>}
+      {v.description ? <div className="text">{v.description}</div> : <div className="muted">{tr('Текста вакансии нет.', 'There is no text of the vacancy.')}</div>}
+    </main>
+  );
+}
+
+/** Every page of the vacancy (they may be gone), the main one first, larger, with why it is the main one. */
+function Links({ links, why }: { links: string[]; why?: MainUrl['why'] }) {
+  const [main, ...rest] = links;
+  if (!main) return null;
+  const note = why === 'original' ? tr('оригинал вакансии', 'the original posting') : why === 'applied' ? tr('с неё отправлен отклик', 'the application was sent from it') : '';
+  return (
+    <div className="links">
+      <div className="main-link">
+        <a href={main} target="_blank" rel="noreferrer" title={main}>↗ {hostOf(main)}</a>
+        <span className="muted small"> {note ? `${note}; ` : ''}{tr('может быть уже снята', 'it may be gone')}</span>
+      </div>
+      {rest.length > 0 && (
+        <div className="small">
+          {tr('Другие страницы', 'Other pages')}:{' '}
+          {rest.map((url, i) => (
+            <span key={url}>
+              {i > 0 && ', '}
+              <a href={url} target="_blank" rel="noreferrer" title={url}>{hostOf(url)}</a>
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const eventLabel = (kind: 'interview' | 'rejected' | 'applied' | 'ready' | 'folder'): string =>
+  kind === 'folder'
+    ? `📁 ${tr('создана папка вакансии', 'vacancy folder created')}`
+    : kind === 'applied' || kind === 'ready'
+      ? `${kind === 'applied' ? '📨' : '📄'} ${statusLabel(kind)}`
+      : mailKindLabel(kind);
+
+/** The same marks as in the panel and in History: a click sets one or takes it back. */
+function Marks({ app, here, onChange }: { app: Application | null; here: boolean; onChange: (a: Application | null) => void }) {
+  const on = { applied: app?.status === 'applied', interview: !!app?.interviewAt, rejected: !!app?.rejectedAt };
+  const label = { applied: `📨 ${tr('Отклик отправлен', 'Application sent')}`, interview: `🎤 ${tr('Собес', 'Interview')}`, rejected: `❌ ${tr('Отказ', 'Rejected')}` };
+  // Only "sent" makes the folder the others need.
+  const kinds: Mark['kind'][] = app ? ['applied', 'interview', 'rejected'] : ['applied'];
+  return (
+    <div className="row marks">
+      {kinds.map((kind) => (
+        <MarkButton
+          key={kind}
+          id={ID}
+          failed={`${kind} mark not changed`}
+          on={on[kind]}
+          label={on[kind] ? label[kind].replace(/^\S+/, '✓') : label[kind]}
+          title={on[kind] ? tr('Снять отметку', 'Take the mark back') : tr('Поставить отметку', 'Set the mark')}
+          toggle={async () => {
+            // Behind the marks still waiting, as in History.
+            const queued = !here || (await history(false)).waiting > 0;
+            onChange(await setMark(ID, kind, !on[kind], queued));
+          }}
+        />
+      ))}
+    </div>
+  );
+}
+
+const letterElement = (id: string) => `letter-${id}`;
+
+function showLetter(id: string) {
+  const el = document.getElementById(letterElement(id));
+  if (el instanceof HTMLDetailsElement) el.open = true;
+  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+/** Opens it on the computer; only text when the companion cannot (`here`). `id`: the vacancy's, or the analysis's. */
+function OpenLink({ id, here, what, letter, title, children }: OpenTarget & { id: string; here: boolean; title: string; children: ReactNode }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!here) return <>{children}</>;
+  return (
+    <>
+      <a
+        href="#"
+        title={title}
+        aria-disabled={busy}
+        onClick={async (e) => {
+          e.preventDefault(); // also keeps a <details> as it is
+          if (busy) return; // PowerShell takes a second or two
+          setBusy(true);
+          setError('');
+          try {
+            await openThing(await loadSettings(), id, { what, letter });
+          } catch (err) {
+            void logProblem(`not opened: ${what}`, err, { sessionId: id });
+            setError(err instanceof Error ? err.message : String(err));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {children}
+      </a>
+      {busy && <> <span className="spinner-inline" role="status" /></>}
+      {error && <span className="muted small"> {error}</span>}
+    </>
+  );
+}
+
+function Changes({ resume, here }: { resume: NonNullable<SavedVacancy['resume']>; here: boolean }) {
+  return (
+    <>
+      <ResumeChanges resume={resume} />
+      {here && (
+        <div className="small">
+          <OpenLink id={ID} here={here} what="changes" title={tr('Открыть файл changes.md', 'Open the file changes.md')}>{tr('Что и почему изменено в резюме', 'What was changed in the resume and why')}</OpenLink>
+        </div>
+      )}
+    </>
+  );
+}
+
+function AnalysisButtons({ analysis, here }: { analysis: SavedAnalysis; here: boolean }) {
+  return (
+    <div className="row">
+      {here && <ContinueButton id={analysis.id} />}
+      <ChatButton id={analysis.clientId ?? analysis.id} />
+    </div>
+  );
+}
+
+/** Its text is the saved one: in Gmail it may be in the trash, or gone. */
+function Letter({ letter, saved, open, here, children }: { letter: MailRef; saved?: SavedLetter; open: boolean; here: boolean; children: ReactNode }) {
+  if (!saved) return <div id={letterElement(letter.id)}><Letters mail={[letter]} /><div className="row small">{children}</div></div>;
+  return (
+    <details id={letterElement(letter.id)} open={open}>
+      <summary>
+        <span className="q">
+          {/* A click on the link opens Gmail, one beside it opens or closes the letter here. */}
+          <b>{mailKindLabel(letter.kind)}</b> · <GmailLink m={letter}>{letter.subject || letter.from}</GmailLink>
+          <span className="muted small who">{letter.from}{saved.to && ` → ${saved.to}`}</span>
+        </span>
+      </summary>
+      {here && (
+        <div className="row small">
+          <OpenLink id={ID} here={here} what="letter" letter={letter.id} title={tr('Открыть письмо, сохранённое в папке вакансии', 'Open the letter saved in the vacancy folder')}>{tr('Открыть сохранённое письмо', 'Open the saved letter')}</OpenLink>
+          {children}
+        </div>
+      )}
+      <div className="text report">{saved.text}</div>
+    </details>
+  );
+}
+
+mount(<Vacancy />);

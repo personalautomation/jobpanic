@@ -1,0 +1,401 @@
+// Reads the fields of the page with their questions and answers, for entrypoints/form-recorder.ts. Runs in the
+// page: the sites are many and none is known in advance, so it goes by what the browser itself knows (labels,
+// roles, groups), then by the text before the field. Site classes only where a widget shows its answer no other way.
+import { type FormAnswer, type SeenField, withKeys } from '../../shared/forms.ts';
+
+export interface Found {
+  field: Pick<SeenField, 'key' | 'section' | 'question' | 'type' | 'required' | 'options' | 'hint' | 'answer' | 'attrs'>;
+  els: HTMLElement[];
+  /** The biggest element around this field alone. */
+  box: Element;
+}
+
+/** What the page does not show in its own field: the option the user picked, the files they dropped. */
+export type Picked = WeakMap<Element, FormAnswer>;
+
+type Control = { type: string; els: HTMLElement[]; headings: string[] };
+
+const NOT_FIELDS = new Set(['hidden', 'submit', 'button', 'image', 'reset', 'password', 'search']);
+/** Never recorded: passwords (also when shown), codes, bank cards, what captchas write. */
+const SECRET = /passw|пароль|captcha|turnstile|one-time-code|\botp\b|cvv|cvc|card-?_?num|(^|\s)cc-/i;
+const secrets = new WeakSet<Element>();
+/** Cookie banners, site search, widgets drawn over a <select> that is read itself. */
+const OTHER = '[role="search"], [id*="cookie" i], [class*="cookie" i], [id^="onetrust"], [id^="usercentrics"], [id^="didomi"], .select2-container, .chosen-container';
+export const DIALOG = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
+const PLACEHOLDER = /^(?:[-–—.…\s]*|(?:please )?(?:select|choose|pick)\b.*|search\b.*|выберите.*|не выбрано|поиск.*|selecion[ae].*|seleccion[ae].*|escolh[ae].*|pesquis[ae].*)$/i;
+const UPLOAD = /^(?:attach|upload|choose|browse|select|add|drop|drag|загруз|выбер|прикреп|anexar|carregar|adicionar|escolher)|\bfiles? (?:selected|chosen)/i;
+/** Where widgets without an answer of their own show it (react-select, Workday). */
+const SHOWN_ANSWER = '[class*="single-value"], [class*="singleValue"], [class*="multi-value__label"], [class*="-multiValue"], [data-automation-id="selectedItem"]';
+const ATTRS = ['name', 'id', 'autocomplete', 'placeholder', 'data-automation-id', 'data-qa', 'data-testid', 'data-test', 'data-ui', 'data-field-path'];
+
+const parentOf = (el: Element): Element | null => {
+  const root = el.parentElement ? null : el.getRootNode();
+  return el.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
+};
+
+function* parents(el: Element | null): Generator<Element> {
+  for (let n = el; n; n = parentOf(n)) yield n;
+}
+
+export const isInside = (el: Element, outer: Element) => [...parents(el)].includes(outer);
+
+/** `closest` that goes on out of shadow roots. */
+export const closest = (el: Element, selector: string): Element | null => {
+  for (const n of parents(el)) if (n.matches(selector)) return n;
+  return null;
+};
+
+/** The open shadow roots of the page, and closed ones where Chrome lets an extension see them. */
+function shadowOf(el: Element): ShadowRoot | null {
+  if (el.shadowRoot || !el.localName.includes('-')) return el.shadowRoot;
+  return (globalThis as any).chrome?.dom?.openOrClosedShadowRoot?.(el) ?? null;
+}
+
+/** Every element in the order of the page. */
+function* walk(root: ParentNode): Generator<HTMLElement> {
+  for (const el of root.children) {
+    yield el as HTMLElement;
+    const shadow = shadowOf(el);
+    if (shadow) yield* walk(shadow);
+    yield* walk(el);
+  }
+}
+
+const shown = (el: Element) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+const squeeze = (s: string, max = 500) => s.replace(/\s+/g, ' ').trim().slice(0, max);
+
+const NO_TEXT = 'script, style, noscript, template, svg, select, textarea, input, button, [role="listbox"], [role="option"], [role="alert"], [aria-live], [contenteditable=""], [contenteditable="true"]';
+
+/** A mark of a required field by itself: the star, or the word for screen readers. */
+const isRequiredMark = (el: Element) =>
+  (!el.childElementCount && /^(?:[*✱＊]|\(?(?:required|обязательно|obrigatório)\)?)$/i.test((el.textContent ?? '').trim())) ||
+  // Drawn by the styles (Ashby).
+  (el.matches('label, legend') && [...el.classList].some((c) => /^_?(?:is-)?required(?:[_-]|$)/i.test(c)));
+
+/** The text for the user, without the fields and the error messages in it. */
+function textOf(node: Node, hidden = false): string {
+  const read = (n: Node, all: boolean): string => {
+    if (n.nodeType === Node.TEXT_NODE) return n.nodeValue ?? '';
+    if (!(n instanceof Element)) return '';
+    if (n !== node && (n.matches(NO_TEXT) || (isRequiredMark(n) && !n.matches('label, legend')) || (!all && n.getAttribute('aria-hidden') === 'true'))) return '';
+    const { display } = getComputedStyle(n);
+    if (display === 'none' && !hidden) return '';
+    const text = [...n.childNodes].map((c) => read(c, all)).join('');
+    return display.startsWith('inline') ? text : ` ${text} `;
+  };
+  // LinkedIn writes a label twice: once hidden from screen readers, once only for them.
+  return squeeze(read(node, false)) || squeeze(read(node, true));
+}
+
+/** Text by the ids in an attribute, except the field's own (some name their value there). */
+function refText(el: Element, attr: string, skip: Element[] = [el]): string {
+  const root = el.getRootNode() as Document | ShadowRoot;
+  const refs = (el.getAttribute(attr) ?? '').split(/\s+/).filter(Boolean).map((id) => root.getElementById?.(id));
+  return squeeze(refs.flatMap((r) => (r && !skip.some((s) => s.contains(r)) ? textOf(r, true) : [])).join(' '));
+}
+
+const labelText = (el: Element) => squeeze([...((el as HTMLInputElement).labels ?? [])].map((l) => textOf(l, true)).join(' '));
+
+/** The control's own name; of one choice in a group, what it stands for. */
+const ownName = (el: Element) => labelText(el) || refText(el, 'aria-labelledby') || squeeze(el.getAttribute('aria-label') ?? '');
+
+function choiceName(el: HTMLElement): string {
+  const next = () => {
+    for (let n = el.nextSibling; n; n = n.nextSibling) {
+      const text = n instanceof Element && n.matches('input') ? '' : textOf(n);
+      if (text) return text;
+    }
+    return '';
+  };
+  return ownName(el) || textOf(el) || next() || (el as HTMLInputElement).value || '';
+}
+
+function groupName(el: Element): string {
+  const legend = el.matches('fieldset') ? el.querySelector(':scope > legend') : null;
+  return (legend && textOf(legend, true)) || refText(el, 'aria-labelledby', []) || squeeze(el.getAttribute('aria-label') ?? '');
+}
+
+/** The nearest text before the field, up to its box, that says something of its own. */
+function textBefore(start: Element, box: Element, skip: (text: string) => boolean = () => false): string {
+  for (const n of parents(start)) {
+    if (n === box) return '';
+    const before: string[] = [];
+    for (let p = n.previousSibling; p; p = p.previousSibling) {
+      const text = textOf(p);
+      if (skip(text)) continue;
+      // A long one is not a part of the question any more.
+      if (text && before.join(' ').length + text.length < 500) before.unshift(text);
+      else if (text) break;
+    }
+    if (before.length) return squeeze(before.join(' '));
+  }
+  return '';
+}
+
+const isChecked = (el: HTMLElement) => (el instanceof HTMLInputElement ? el.checked : el.getAttribute('aria-checked') === 'true');
+
+/** "Yes" and "No" as buttons over one checkbox, which is off both for "No" and before any answer (Ashby). */
+const buttonsAt = (checkbox: HTMLElement): HTMLElement[] => {
+  const buttons = [...(checkbox.parentElement?.children ?? [])].filter((b): b is HTMLElement => b instanceof HTMLButtonElement && !!textOf(b));
+  return buttons.length > 1 ? buttons : [];
+};
+const isPressed = (b: HTMLElement) =>
+  ['aria-pressed', 'aria-checked', 'aria-selected'].some((a) => b.getAttribute(a) === 'true') ||
+  /^(?:on|checked|active)$/.test(b.dataset.state ?? '') ||
+  [...b.classList].some((c) => /(?:^|[_-])(?:active|selected|checked)(?:[_-]|$)/i.test(c) && !/(?:^|[_-])(?:in|un|not)[_-]?(?:active|selected|checked)/i.test(c));
+
+/** What kind of field it is; '' for none. */
+function typeOf(el: HTMLElement): string {
+  if (el.getAttribute('aria-hidden') === 'true') return ''; // a copy of a widget's value
+  if (el instanceof HTMLInputElement) {
+    if (el.type === 'password') secrets.add(el);
+    if (NOT_FIELDS.has(el.type)) return '';
+    return el.type === 'text' && (el.getAttribute('role') === 'combobox' || el.getAttribute('aria-haspopup') === 'listbox') ? 'combobox' : el.type;
+  }
+  if (el instanceof HTMLTextAreaElement) return 'textarea';
+  if (el instanceof HTMLSelectElement) return 'select';
+  const role = el.getAttribute('role');
+  if (role === 'radio' || role === 'checkbox') return role;
+  if (role === 'switch') return 'checkbox';
+  if ((role === 'combobox' || el.getAttribute('aria-haspopup') === 'listbox') && !el.querySelector('input, textarea, select')) return 'combobox';
+  // The editor itself, not what is inside it.
+  if (el.isContentEditable && !el.parentElement?.isContentEditable) return 'editor';
+  return '';
+}
+
+function isField(el: HTMLElement, type: string): boolean {
+  if (secrets.has(el) || SECRET.test([el.getAttribute('autocomplete'), el.getAttribute('name'), el.id, el.className].filter((x) => typeof x === 'string').join(' '))) return false;
+  // These are often hidden under their styled copy (Chosen hides a select too).
+  const styled = ['file', 'radio', 'checkbox', 'select'].includes(type);
+  if (!shown(el) && !(styled && [...((el as HTMLInputElement).labels ?? []), el.parentElement, el.parentElement?.parentElement].some((x) => x && shown(x)))) return false;
+  if (closest(el, OTHER)) return false;
+  // On LinkedIn only the dialogs (Easy Apply): around them are the search, the filters and the messages.
+  if (/(?:^|\.)linkedin\.com$/.test(location.hostname) && !/\/apply\b/.test(location.pathname)) {
+    const dialog = closest(el, DIALOG);
+    return !!dialog && !/filter|фильтр|filtro/i.test(groupName(dialog) || textOf(dialog).slice(0, 100));
+  }
+  return true;
+}
+
+/** The controls that make one field. */
+function groupOf(el: HTMLElement, type: string): unknown {
+  if (type !== 'radio' && type !== 'checkbox') return el;
+  const { name, form } = el as HTMLInputElement;
+  const group = closest(el, 'fieldset, [role="radiogroup"], [role="group"]');
+  // Checkboxes can be named by their choice (Ashby): then the same name is in other questions too.
+  if (name) return [el.getRootNode(), form, type, name, type === 'checkbox' && group];
+  return type === 'radio' ? [group ?? el.parentElement?.parentElement, type] : el;
+}
+
+function options(el: HTMLElement): string[] {
+  const root = el.getRootNode() as Document | ShadowRoot;
+  const ids = `${el.getAttribute('aria-controls') ?? ''} ${el.getAttribute('aria-owns') ?? ''}`.split(/\s+/).filter(Boolean);
+  let list: Element | null | undefined = ids.map((id) => root.getElementById?.(id) ?? document.getElementById(id)).find((x) => x?.querySelector('[role="option"]'));
+  // Opened elsewhere on the page: then it is the only one.
+  if (!list && el.getAttribute('aria-expanded') === 'true') {
+    const open = [...document.querySelectorAll('[role="listbox"]')].filter(shown);
+    if (open.length === 1) list = open[0];
+  }
+  return [...new Set([...(list?.querySelectorAll('[role="option"]') ?? [])].slice(0, 300).map((o) => textOf(o)).filter(Boolean))];
+}
+
+function comboAnswer(el: HTMLElement, box: Element, picked: Picked): FormAnswer {
+  const parts = [...box.querySelectorAll(SHOWN_ANSWER)].filter((x) => !x.querySelector(SHOWN_ANSWER));
+  const texts = parts.map((x) => textOf(x)).filter(Boolean);
+  if (texts.length) return parts.some((x) => x.matches('[class*="multi"], [data-automation-id]')) ? texts : texts[0]!;
+  if (el instanceof HTMLInputElement) {
+    // In react-select it is only what the list is searched by.
+    const typed = closest(el, '[class*="select__control"], [class*="select__input"]') ? '' : el.value;
+    return typed || (picked.get(el) ?? '');
+  }
+  const text = textOf(el);
+  return PLACEHOLDER.test(text) ? (picked.get(el) ?? '') : text;
+}
+
+function answerOf({ type, els }: Control, box: Element, picked: Picked): FormAnswer {
+  const el = els[0]!;
+  switch (type) {
+    case 'radio': return els.filter(isChecked).map(choiceName)[0] ?? '';
+    case 'checkboxes': return els.filter(isChecked).map(choiceName);
+    case 'checkbox': return isChecked(el);
+    case 'buttons': return els.slice(1).filter(isPressed).map((b) => textOf(b))[0] ?? picked.get(el) ?? '';
+    case 'file': {
+      const files = [...((el as HTMLInputElement).files ?? [])].map((f) => f.name);
+      return files.length ? files : (picked.get(el) ?? []);
+    }
+    case 'select': {
+      const { multiple, selectedOptions } = el as HTMLSelectElement;
+      const texts = [...selectedOptions].map((o) => squeeze(o.text));
+      return multiple ? texts : PLACEHOLDER.test(texts[0] ?? '') || !(el as HTMLSelectElement).value ? '' : texts[0]!;
+    }
+    case 'combobox': return comboAnswer(el, box, picked);
+    case 'editor': return el.innerText.trim();
+    default: return (el as HTMLInputElement).value;
+  }
+}
+
+function questionOf({ type, els }: Control, box: Element): string {
+  const el = els[0]!;
+  // The element around all of its controls.
+  const start = [...parents(el)].find((p) => els.every((e) => isInside(e, p))) ?? el;
+  const group = () => {
+    for (const n of parents(start)) {
+      const name = n.matches('fieldset, [role="radiogroup"], [role="group"]') ? groupName(n) : '';
+      if (name || n === box) return name;
+    }
+    return '';
+  };
+  const last = () => squeeze(el.getAttribute('placeholder') || el.title || el.getAttribute('name') || '');
+  if (type === 'radio' || type === 'checkboxes') {
+    const choices = els.map(choiceName);
+    return group() || textBefore(el, box, (text) => choices.includes(text)) || last();
+  }
+  // A button's name can have its answer in it: "Country code: Portugal". The question must not change with it.
+  const value = type === 'combobox' && !(el instanceof HTMLInputElement) ? textOf(el) : '';
+  const name = ownName(el);
+  const own = value && name !== value && name.endsWith(value) ? name.slice(0, -value.length).replace(/[\s:,–-]+$/, '') : name;
+  // Its label is the button: "Attach".
+  if (type === 'file') return group() || (UPLOAD.test(own) ? '' : own) || textBefore(start, box, (text) => UPLOAD.test(text)) || own || textBefore(start, box) || last();
+  if (type === 'buttons') return own || group() || textBefore(start, box) || last();
+  return own || textBefore(start, box) || last();
+}
+
+const REQUIRED = /\s*(?:[*✱＊]|\((?:required|обязательно|obrigatório)\))+\s*$/i;
+
+/** Every field of the page (or frame) the user can see. */
+export function scan(picked: Picked): Found[] {
+  const controls: Control[] = [];
+  const groups: { id: unknown; control: Control }[] = [];
+  const sameId = (a: unknown, b: unknown) => a === b || (Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((x, i) => x === b[i]));
+  // Two of them: a question can be a heading itself, then its section is the one before.
+  let headings: string[] = [];
+  for (const el of walk(document)) {
+    if (/^h[1-6]$/.test(el.localName) || el.getAttribute('role') === 'heading') {
+      const text = shown(el) && !closest(el, '[role="alert"]') ? textOf(el).slice(0, 200) : '';
+      if (text) headings = [text, ...headings].slice(0, 2);
+      continue;
+    }
+    const type = typeOf(el);
+    if (!type || !isField(el, type)) continue;
+    const id = groupOf(el, type);
+    const known = groups.find((g) => sameId(g.id, id));
+    if (known) known.control.els.push(el);
+    else {
+      const control = { type, els: [el], headings };
+      groups.push({ id, control });
+      controls.push(control);
+    }
+  }
+
+  // Checkboxes without a common name, alone in a named group: one question too.
+  for (const c of controls.filter((x) => x.type === 'checkbox')) {
+    if (!controls.includes(c)) continue;
+    const group = closest(c.els[0]!, 'fieldset, [role="group"]');
+    if (!group) continue;
+    // A group inside that is a question of its own (named, or with several choices) stays one; a wrapper of a single box
+    // joins the merge (the boxes are looked for from the first one's own group, so boxes that each have a wrapper are not merged).
+    const ownGroup = (x: (typeof controls)[number]) => {
+      const own = closest(x.els[0]!, 'fieldset, [role="group"]');
+      return !!own && own !== group && (!!groupName(own) || x.els.length > 1 || controls.filter((y) => y.els.some((e) => isInside(e, own))).length > 1);
+    };
+    const inside = controls.filter((x) => x.els.some((e) => isInside(e, group)) && !ownGroup(x));
+    if (inside.length < 2 || inside.some((x) => x.type !== 'checkbox')) continue;
+    const choices = inside.flatMap((x) => x.els.map(choiceName));
+    if (!groupName(group) && !textBefore(c.els[0]!, group, (text) => choices.includes(text))) continue;
+    c.els = inside.flatMap((x) => x.els);
+    inside.filter((x) => x !== c).forEach((x) => controls.splice(controls.indexOf(x), 1));
+  }
+  for (const c of controls) {
+    if (c.type !== 'checkbox') continue;
+    const buttons = c.els.length === 1 ? buttonsAt(c.els[0]!) : [];
+    if (c.els.length > 1) c.type = 'checkboxes';
+    else if (buttons.length) Object.assign(c, { type: 'buttons', els: [c.els[0]!, ...buttons] });
+  }
+
+  // How many fields each element is around.
+  const around = new Map<Element, number>();
+  for (const c of controls) for (const n of new Set(c.els.flatMap((el) => [...parents(el)]))) around.set(n, (around.get(n) ?? 0) + 1);
+
+  const found = controls.map((c) => {
+    const el = c.els[0]!;
+    let box: Element = el;
+    for (const n of parents(el)) {
+      if (around.get(n) !== 1 || n.matches(`body, form, main, article, ${DIALOG}`)) break;
+      box = n;
+    }
+    const full = questionOf(c, box);
+    const question = full.replace(REQUIRED, '') || full;
+    const choices =
+      c.type === 'radio' || c.type === 'checkboxes' ? c.els.map(choiceName)
+      : c.type === 'buttons' ? c.els.slice(1).map((b) => textOf(b))
+      : c.type === 'select' ? [...(el as HTMLSelectElement).options].slice(0, 300).map((o) => squeeze(o.text)).filter((t) => !PLACEHOLDER.test(t))
+      : c.type === 'combobox' ? options(el)
+      : [];
+    const about = refText(el, 'aria-describedby', c.els).slice(0, 300);
+    const hint = PLACEHOLDER.test(about) ? '' : about;
+    return {
+      els: c.els,
+      box,
+      field: {
+        section: c.headings.find((h) => h !== full && h !== question) ?? '',
+        question,
+        type: c.type,
+        required: c.els.some((e) => (e as HTMLInputElement).required || e.getAttribute('aria-required') === 'true') || REQUIRED.test(full) ||
+          [box, ...(c.els.length === 1 ? ((el as HTMLInputElement).labels ?? []) : [])].some((x) => [x, ...x.querySelectorAll('*')].some(isRequiredMark)),
+        ...(choices.length && { options: choices }),
+        ...(hint && { hint }),
+        answer: answerOf(c, box, picked),
+        attrs: Object.fromEntries(ATTRS.flatMap((a) => (el.getAttribute(a) ? [[a, el.getAttribute(a)!.slice(0, 200)]] : []))),
+      },
+    };
+  });
+  // The site's own search, when only its text says so.
+  const fields = found.filter((f) => !/^(?:search|поиск|pesquisar|buscar)\b/i.test(f.field.question));
+  return withKeys(fields.map((f) => f.field)).map((field, i) => ({ ...fields[i]!, field }));
+}
+
+type Serializable = Element & { getHTML?: (o: { shadowRoots: ShadowRoot[] }) => string };
+
+/**
+ * The page's markup, open shadow roots included, without what was typed, hidden values (tokens) and scripts;
+ * '' when what was typed into an editor could not be taken out: no page is saved then.
+ */
+export function pageMarkup(): string {
+  const shadowRoots = [...walk(document)].flatMap((el) => shadowOf(el) ?? []);
+  const root = document.documentElement as Serializable;
+  const html = withoutEditors(root.getHTML?.({ shadowRoots }) ?? root.innerHTML, shadowRoots);
+  if (html === null) return '';
+  return html
+    .replace(/<(script|style|svg|noscript)(?=[\s>/])[\s\S]*?<\/\1>/gi, '')
+    .replace(/(<textarea\b(?:"[^"]*"|[^">])*>)[\s\S]*?(?=<\/textarea>)/gi, '$1')
+    // A choice's value is its name, not an answer.
+    .replace(/<input\b(?:"[^"]*"|[^">])*>/gi, (tag) => (/\stype="(?:radio|checkbox|submit|button)"/i.test(tag) ? tag : tag.replace(/\svalue="[^"]*"/gi, '')))
+    .slice(0, 2_000_000);
+}
+
+const EDITOR = '[contenteditable]:not([contenteditable="false"])';
+
+/**
+ * Rich-text editors (a cover letter in Quill, ProseMirror) keep what was typed as their children: each outermost one
+ * with anything in it is cut out of the serialized page by its own serialization, made as the page's is (its shadow
+ * roots too). Never parsed again: that reshapes the markup, and parsing a string is refused on pages that require
+ * Trusted Types. Null when one cannot be found there: then no page is saved rather than one with the text.
+ */
+function withoutEditors(html: string, shadowRoots: ShadowRoot[]): string | null {
+  const cut = new Set<string>();
+  for (const el of walk(document)) {
+    const above = parentOf(el);
+    if (!el.matches(EDITOR) || (above && closest(above, EDITOR))) continue; // inside another one, out of shadow roots too
+    const end = `</${el.localName}>`;
+    const outer = el.outerHTML;
+    if (!outer.endsWith(end)) continue; // a void element holds nothing
+    const start = outer.slice(0, outer.length - el.innerHTML.length - end.length);
+    const inner = (el as Serializable).getHTML?.({ shadowRoots }) ?? el.innerHTML;
+    const whole = start + inner + end;
+    if (!inner.trim() || cut.has(whole)) continue; // the same markup (two empty editors): cut out already
+    if (!html.includes(whole)) return null;
+    html = html.split(whole).join(start + end);
+    cut.add(whole);
+  }
+  return html;
+}

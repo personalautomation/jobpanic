@@ -1,0 +1,138 @@
+// URL helpers shared by the companion and the extension.
+
+const TRACKING = new Set([
+  'ref', 'refid', 'referrer', 'src', 'trk', 'trkinfo', 'from', 'tk', 'gh_src', 'fbclid', 'gclid', 'msclkid', 'mc_cid',
+  'mc_eid', '_hsenc', '_hsmi', 'hsctatracking', 'campaign', 'medium', 'origin', 'eid', 'ebp', 'pagenum',
+  'sort', 'lang', 'locale', 'hl', 'tab', 'feedid', 'lever-origin', 'iis', 'iisn',
+  'li_fat_id', 'lipi', 'licu', 'lici', 'midtoken', 'midsig', 'trkemail', 'otptoken', 'trackingid', // added by LinkedIn
+]);
+/** Parameters that name the job itself, always kept: any ...id (positionId, gh_jid), jk, token, currentJob, jobSeqNo, sourceJobKey. */
+const JOB_PARAM = /id$|^(?:jk|token)$|(?:job|vacancy|posting|opening|req|requisition|offer|advert|role)(?:[_-]?(?:no|nr|num|number|code|key|ref|seq[_-]?no))?$/;
+/** A guess that this is where the visitor came from, by the name: sl_source, appsource, sourceType, igbTracker (but not resource). */
+const TRACKING_NAME = /(?<!re)source|track(?:er|ing)/;
+/** The same by the whole value: LinkedIn, www.linkedin.com, LinkedIn Job Board (but not "LinkedIn Ads Specialist"). */
+const JOB_SITE_VALUE = /^(?:www\.)?(?:linkedin|indeed|glassdoor|wellfound|welcometothejungle)(?:\.[a-z]{2,3}){0,2}(?:[\s_-]*(?:jobs?|boards?|postings?))*$/i;
+/** A path part that says the id after it is a job's: jobs, job-ads, job_posts, JobDetail, externaljobs, vacancies. */
+const JOB_PART = /^(?:(?:external|internal)?jobs?(?:[_-]?(?:ads?|posts?|postings?|details?|offers?|openings?))?|vacanc(?:y|ies)|positions?|openings?|postings?|requisitions?)$/i;
+/** A path part that starts with a number of 5 digits or more, or with a UUID: 1484063, 1484063-project-manager. */
+const ID_PART = /^(?:\d{5,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-|$)/i;
+
+/**
+ * The parameters that tell one job from another, as a sorted and encoded "?a=1&b=2" (or ''). Careful on
+ * purpose: a parameter kept for nothing costs little (a repeat is also found by its text), but one dropped
+ * wrongly makes two jobs one, and shows the analysis of another job. In this order: TRACKING and utm_* are
+ * dropped, JOB_PARAM is kept, the guesses (TRACKING_NAME, JOB_SITE_VALUE) are dropped, and the rest is kept
+ * unless the path already names the job: its last part is an ID_PART and an earlier one is a JOB_PART.
+ */
+function jobParams(path: string, query: string): string {
+  const parts = path.replace(/\/+$/, '').split('/');
+  const idInPath = ID_PART.test(parts.pop() ?? '') && parts.some((p) => JOB_PART.test(p));
+  const keep = [...new URLSearchParams(query)]
+    // Real links have "Source " with a space, "&amp;utm_source=", and a second "?": gh_jid=123?utm_source=x
+    // (with "&" after it, it is a whole link in the value, which may name the job).
+    .map(([k, v]) => [k.toLowerCase().trim().replace(/^amp;/, ''), v.replace(/\?(?:utm_\w+|gh_src|source|src|ref)=[^&]*$/i, '').trim()] as const)
+    .filter(([k, v]) => !TRACKING.has(k) && !k.startsWith('utm_')
+      && (JOB_PARAM.test(k) || (!TRACKING_NAME.test(k) && !JOB_SITE_VALUE.test(v) && !idInPath)))
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`);
+  return keep.length ? '?' + keep.join('&') : '';
+}
+
+/**
+ * LinkedIn job id when present (search view and job page agree); elsewhere origin + path + the query
+ * parameters that identify the job (see jobParams). Its own result gives itself: saved keys, which older
+ * rules may have made, are compared by the current ones.
+ */
+export function canonicalUrl(url: string): string {
+  if (url.startsWith('linkedin:')) return url;
+  try {
+    const u = new URL(url);
+    if (u.hostname.endsWith('linkedin.com')) {
+      // The last number: the title before it can have one too.
+      const id = u.pathname.match(/\/jobs\/view\/(?:[^/]*-)?(\d{6,})/)?.[1] ?? u.searchParams.get('currentJobId');
+      if (id) return `linkedin:${id}`;
+    }
+    // Hash routes of single-page career sites (#/job/123, #!/jobs/9) identify the job too.
+    let route = '';
+    if (/^#!?\//.test(u.hash)) {
+      const qi = u.hash.indexOf('?');
+      const hashPath = qi < 0 ? u.hash : u.hash.slice(0, qi);
+      // "#/" keeps its slash: without it, it is not a route.
+      route = hashPath.replace(/([^#!/])\/+$/, '$1') + jobParams(hashPath, qi < 0 ? '' : u.hash.slice(qi + 1));
+    }
+    return `${u.origin.toLowerCase()}${u.pathname.replace(/\/+$/, '').toLowerCase()}${jobParams(u.pathname, u.search)}${route}`;
+  } catch {
+    // No usable URL: never equal to anything, so two URL-less vacancies are not "the same".
+    return '';
+  }
+}
+
+/**
+ * Applicant tracking systems and company job boards: a vacancy opened there is already the company's
+ * own posting, so there is nothing to look for.
+ */
+const ATS_HOSTS = [
+  'greenhouse.io', 'lever.co', 'ashbyhq.com', 'myworkdayjobs.com', 'myworkdaysite.com', 'workday.com',
+  'smartrecruiters.com', 'workable.com', 'zohorecruit.com', 'zohorecruit.eu', 'bamboohr.com', 'recruitee.com',
+  'teamtailor.com', 'personio.de', 'personio.com', 'jobvite.com', 'icims.com', 'successfactors.com',
+  'successfactors.eu', 'taleo.net', 'breezy.hr', 'applytojob.com', 'pinpointhq.com', 'rippling.com',
+  'comeet.com', 'jobs.personio.com', 'join.com', 'homerun.co', 'gem.com', 'dover.com', 'eightfold.ai',
+  'oraclecloud.com', 'avature.net', 'phenompeople.com',
+];
+
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
+export function isAtsHost(url: string): boolean {
+  const h = hostOf(url);
+  return ATS_HOSTS.some((d) => h === d || h.endsWith('.' + d));
+}
+
+/** Registrable-ish domain for "same site" checks: last two labels (three for co.uk-style). */
+export function siteOf(url: string): string {
+  const parts = hostOf(url).split('.');
+  const n = parts.length >= 3 && parts[parts.length - 2]!.length <= 3 ? 3 : 2;
+  return parts.slice(-n).join('.');
+}
+
+/** Sites that show other companies' vacancies: never a company's own site, whatever the model says. */
+const AGGREGATORS = new Set([
+  'linkedin', 'indeed', 'glassdoor', 'welcometothejungle', 'djinni', 'himalayas', 'wellfound', 'remoteok', 'google', 'facebook',
+]);
+
+/** The name in a domain, without subdomains and the ending: jobs.keyrus.pt and keyrus.com -> keyrus, x.acme.co.uk -> acme. */
+function brandOf(url: string): string {
+  const parts = hostOf(url).split('.');
+  const country = parts.length >= 3 && parts.at(-1)!.length === 2 && /^(co|com|org|net|gov|edu|ac)$/.test(parts.at(-2)!);
+  return parts.at(country ? -3 : -2) ?? '';
+}
+
+/** Whether the page is on the company's own site, also under another country's domain. */
+export function isCompanySite(pageUrl: string, companyWebsite: string): boolean {
+  const brand = brandOf(pageUrl);
+  return !!brand && !AGGREGATORS.has(brand) && brand === brandOf(companyWebsite);
+}
+
+/**
+ * The vacancy's main link, kept in application.json (companion/src/main-url.ts): the original posting when it is
+ * confirmed, else the page the application was sent from, else the first.
+ */
+export interface MainUrl {
+  url: string;
+  why: 'original' | 'applied' | 'first';
+}
+
+export const isLink = (url?: string): url is string => !!url && /^https?:\/\//i.test(url);
+
+/** Every link of a vacancy, the main one first, then its other pages and `own` (a page without an application has only those). */
+export function vacancyLinks(app: { urls?: string[]; mainUrl?: MainUrl } | null | undefined, ...own: string[]): string[] {
+  const links: string[] = [];
+  for (const url of [app?.mainUrl?.url ?? '', ...(app?.urls ?? []), ...own])
+    if (isLink(url) && !links.some((x) => canonicalUrl(x) === canonicalUrl(url))) links.push(url);
+  return links;
+}

@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import { matchAnalysed } from './match.ts';
+import { canonicalUrl, isCompanySite } from './urls.ts';
+
+describe('isCompanySite', () => {
+  it('matches the company name across subdomains and country domains', () => {
+    expect(isCompanySite('https://jobs.keyrus.pt/jobs/3395050-x?utm_source=LinkedIn', 'https://keyrus.com/pt/')).toBe(true);
+    expect(isCompanySite('https://careers.bcg.com/job/1', 'https://www.bcg.com')).toBe(true);
+    expect(isCompanySite('https://jobs.acme.co.uk/1', 'https://acme.com')).toBe(true);
+    expect(isCompanySite('https://jobs.acme.com.br/1', 'https://acme.com')).toBe(true);
+  });
+  it('does not take two companies for one by their subdomain or ending', () => {
+    expect(isCompanySite('https://careers.abc.com/1', 'https://careers.xyz.com')).toBe(false);
+    expect(isCompanySite('https://acme.co.uk/1', 'https://other.co.uk')).toBe(false);
+  });
+  it('never says so of an aggregator, or without a company site', () => {
+    expect(isCompanySite('https://www.linkedin.com/jobs/view/1', 'https://www.linkedin.com/company/acme')).toBe(false);
+    expect(isCompanySite('https://pt.indeed.com/viewjob?jk=1', 'https://indeed.com/cmp/acme')).toBe(false);
+    expect(isCompanySite('https://remotejobs.example/1', 'https://acme.com')).toBe(false);
+    expect(isCompanySite('https://acme.com/1', '')).toBe(false);
+    expect(isCompanySite('', '')).toBe(false);
+    expect(isCompanySite('http://localhost/1', 'http://localhost')).toBe(false);
+  });
+});
+
+describe('canonicalUrl: parameters', () => {
+  const same = (a: string, b: string) => expect(canonicalUrl(a)).toBe(canonicalUrl(b));
+  const differ = (a: string, b: string) => expect(canonicalUrl(a)).not.toBe(canonicalUrl(b));
+
+  it('drops where the visitor came from, by name and by value (real links)', () => {
+    same('https://careers.bcg.com/job/BCG1/X?utm_source=linkedin&Source+=LinkedIn+Job+Board', 'https://careers.bcg.com/job/BCG1/X');
+    same('https://jobs.siemens-energy.com/en_US/Jobs/FolderDetail?folderId=299892&source=LinkedIn&sourceType=PREMIUM_POST_SITE', 'https://jobs.siemens-energy.com/en_US/Jobs/FolderDetail?folderId=299892');
+    same('https://app.screenloop.com/careers/otera/job_posts/8939?sl_source=x&tab=overview&igbTracker=988296386', 'https://app.screenloop.com/careers/otera/job_posts/8939');
+    same('https://acme.com/job/pm?whatever=LinkedIn', 'https://acme.com/job/pm');
+    same('https://acme.com/job?id=7&li_fat_id=abc&lipi=urn&trk=x', 'https://acme.com/job?id=7');
+  });
+  it('takes a value for a job site only as a whole, and never in a job parameter', () => {
+    for (const v of ['LinkedIn', 'linkedin.com', 'www.linkedin.com', 'indeed.co.uk', 'LinkedIn Job Board', 'LinkedInJobPostings'])
+      same(`https://acme.com/job/pm?x=${encodeURIComponent(v)}`, 'https://acme.com/job/pm');
+    differ('https://acme.com/detail?job=linkedin-ads-manager-1', 'https://acme.com/detail?job=linkedin-ads-manager-2');
+    differ('https://acme.com/detail?title=LinkedIn Ads Specialist', 'https://acme.com/detail?title=LinkedIn Ads Manager');
+    differ('https://acme.com/detail?title=LinkedIn Ads Specialist', 'https://acme.com/detail');
+    differ('https://acme.com/detail?job=LinkedIn', 'https://acme.com/detail?job=Indeed');
+  });
+  it('drops unknown parameters when the path names the job by its id (real links)', () => {
+    same('https://hirify.me/jobs/1484063-payment-tech-manager?utm_source=subscription&v=1795609959', 'https://hirify.me/jobs/1484063-payment-tech-manager?v=1');
+    same('https://job-boards.greenhouse.io/buzzsolutions/jobs/5457681008?gh_src=tnbs9age8us&t=3253f722teu', 'https://job-boards.greenhouse.io/buzzsolutions/jobs/5457681008');
+    same('https://careers.ey.com/ey/job/X/1458857933/?feedId=337401', 'https://careers.ey.com/ey/job/X/1458857933');
+    same('https://sii.pl/en/job-ads/id/38748/?sii_source=10&x=1', 'https://sii.pl/en/job-ads/id/38748');
+    same('https://jobs.siemens.com/en_US/externaljobs/JobDetail/530578?source=LinkedIn&sourceType=PREMIUM_POST_SITE&x=1', 'https://jobs.siemens.com/en_US/externaljobs/JobDetail/530578');
+    same('https://semarchy.careers.hibob.com/jobs/22be82e6-96f1-4f54-8a57-21f6992f002c?x=1', 'https://semarchy.careers.hibob.com/jobs/22be82e6-96f1-4f54-8a57-21f6992f002c');
+  });
+  it('keeps unknown parameters when the id in the path may be something else', () => {
+    const glassdoor = 'https://www.glassdoor.com/job-listing/senior-project-manager-acme-JV_IC1147401_KO0,22_KE23,27.htm';
+    differ(`${glassdoor}?jl=1009123456789`, `${glassdoor}?jl=1009999999999`);
+    const notion = 'https://acme.notion.site/Careers-1f2e12345abc4def8123456789abcdef';
+    differ(`${notion}?p=aaa&pm=c`, `${notion}?p=bbb&pm=c`);
+    differ('https://acme.com/portal/123456?x=1', 'https://acme.com/portal/123456?x=2'); // no job part
+    differ('https://acme.com/jobs/team-123456?x=1', 'https://acme.com/jobs/team-123456?x=2'); // the id is not first
+    differ('https://acme.com/jobs/123456abc?x=1', 'https://acme.com/jobs/123456abc?x=2'); // not a whole id
+    differ('https://acme.com/#/portal/123456?x=1', 'https://acme.com/#/portal/123456?x=2');
+  });
+  it('never makes two jobs one', () => {
+    for (const k of ['jobId', 'jobid', 'job_id', 'id', 'gh_jid', 'jk', 'token', 'folderId', 'career_job_req_id', 'jobSeqNo', 'resourceId', 'resource', 'sourceJobId', 'sourceJobKey', 'position', 'p', 'title'])
+      differ(`https://acme.com/careers/detail?${k}=111111`, `https://acme.com/careers/detail?${k}=222222`);
+    // An id in the path can be the company's or the list's.
+    for (const k of ['jobId', 'currentJobId', 'selectedJob', 'gh_jid', 'id', 'token', 'req_id', 'positionId', 'opportunityId', 'sourceJobId'])
+      for (const path of ['list', 'portal', 'jobs', '#/jobs']) differ(`https://acme.com/${path}/123456?${k}=1`, `https://acme.com/${path}/123456?${k}=2`);
+    differ('https://acme.com/company/123456/jobs?title=pm', 'https://acme.com/company/123456/jobs?title=dev');
+    differ('https://acme.com/#/jobs?p=1', 'https://acme.com/#/jobs?p=2');
+    differ('https://acme.com/?next=%2Fjob%3Fsource%3Dx%26n%3D1', 'https://acme.com/?next=%2Fjob%3Fsource%3Dx%26n%3D2');
+    differ('https://acme.com/job?title=a%26b%3D1', 'https://acme.com/job?title=a&b=1');
+    differ('https://www.linkedin.com/jobs/view/pm-2026001-at-acme-4123456789', 'https://www.linkedin.com/jobs/view/pm-2026001-at-acme-4987654321');
+  });
+  it('reads broken links', () => {
+    same('https://acme.com/job?gh_jid=123?utm_source=linkedin', 'https://acme.com/job?gh_jid=123');
+    same('https://acme.com/job?gh_jid=123&amp;utm_source=x', 'https://acme.com/job?gh_jid=123');
+    same('https://acme.com/#/job/123456?x=1&source=y', 'https://acme.com/#/job/123456');
+  });
+  it('gives the same key for its own result, and different keys for different values', () => {
+    const values = ['R%26D+PM', 'R+D+PM', 'C%23+dev', 'C+dev', 'ab%2Bcd', 'ab+cd', 'a%3Db', '100%25', '100%', '%2526', '%26', '%D0%9F%D0%9C', 'Менеджер',
+      "it's", 'a%3Fref%3Dx%26y', 'c%3Fref%3Dx%0A%3Fref%3Dy', '+d%3Fref%3Dx+', 'a/b/', ''];
+    const names = ['title', 'id', 'R%26D', '%D0%98%D0%BC%D1%8F', ''];
+    for (const base of ['https://acme.com/Job/', 'https://acme.com/', 'https://acme.com/#/job/', 'https://acme.com/#!/job', 'https://acme.com/#/', 'https://acme.com/?q=a%26b#//'])
+      for (const n of names) {
+        const keys = values.map((v) => canonicalUrl(`${base}?${n}=${v}&B=2&b=1`));
+        for (const k of keys) expect(canonicalUrl(k)).toBe(k);
+        // The only equal ones: "100%25" and "100%" (both read as 100%).
+        if (n === 'title') expect(new Set(keys).size).toBe(values.length - 1);
+      }
+    for (const u of ['https://www.linkedin.com/jobs/view/4123456789/?x=1', 'https://acme.com/Job?ID=Ab1&b=2', 'https://acme.com/#/'])
+      same(canonicalUrl(u), canonicalUrl(canonicalUrl(u)));
+  });
+  it('matches a saved key, also one made by older rules', () => {
+    const text = (p: string) => Array.from({ length: 80 }, (_, i) => p + i).join(' ');
+    const saved = { id: 's', createdAt: '', description: text('a'), url: 'https://hirify.me/jobs/1484063-x?v=1795609959' };
+    expect(matchAnalysed([saved], { url: 'https://hirify.me/jobs/1484063-x?v=2', description: text('b') })[0]?.sameUrl).toBe(true);
+    for (const url of ['https://acme.com/job?title=R%26D+PM', 'https://acme.com/job?title=C%23+dev', 'https://acme.com/#/job?id=ab%2Bcd'])
+      expect(matchAnalysed([{ ...saved, url: canonicalUrl(url) }], { url, description: text('b') })[0]?.sameUrl).toBe(true);
+  });
+});

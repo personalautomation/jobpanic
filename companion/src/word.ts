@@ -1,0 +1,231 @@
+import { spawn } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+import { WIN_HOME, toWindowsPath } from './config.ts';
+import { tr } from '../../shared/i18n.ts';
+
+// Word is driven through COM from Windows PowerShell. Scripts live in the Windows temp folder:
+// PowerShell does not run scripts from \\wsl.localhost paths without prompts.
+const SCRIPT_DIR = path.join(WIN_HOME, 'AppData', 'Local', 'Temp', 'jobpanic');
+
+const COMMON = String.raw`
+param([string]$Path)
+$ErrorActionPreference = 'Stop'
+function Get-Word { try { [Runtime.InteropServices.Marshal]::GetActiveObject('Word.Application') } catch { $null } }
+function Find-Doc($w, $p) { if ($w) { foreach ($x in $w.Documents) { if ($x.FullName -ieq $p) { return $x } } } return $null }
+`;
+
+const SCRIPTS: Record<string, string> = {
+  // Opens the copy for review: all markup, vertical Revisions pane, Review tab and English keyboard (best effort).
+  'open-review.ps1': COMMON + String.raw`
+$w = Get-Word
+if (-not $w) { $w = New-Object -ComObject Word.Application }
+$w.Visible = $true
+$d = Find-Doc $w $Path
+$fresh = -not $d
+if ($fresh) { $d = $w.Documents.Open($Path) }
+$d.Activate()
+$win = $d.ActiveWindow
+$win.View.Type = 3
+$win.View.ShowRevisionsAndComments = $true
+$win.View.RevisionsView = 0
+$win.View.RevisionsFilter.Markup = 2
+$win.View.RevisionsFilter.View = 0
+if ($fresh) { try { $w.CommandBars.ExecuteMso('ReviewReviewingPaneVertical') } catch {} }
+$win.WindowState = 1
+$win.Activate()
+# Word in front of Chrome, then this document in front of Word's other windows (their names are the same).
+try {
+  Add-Type -AssemblyName Microsoft.VisualBasic
+  $proc = Get-Process WINWORD | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+  if ($proc) { [Microsoft.VisualBasic.Interaction]::AppActivate($proc.Id); Start-Sleep -Milliseconds 300; $win.Activate() }
+} catch {}
+# The keyboard is switched to English (US): the resume is in English.
+try { [void]$w.Keyboard(1033) } catch {}
+# The Review tab by its id, not by Alt+R: keys depend on the keyboard layout (nothing happens in Russian)
+# and go to whichever window is in front. A window just opened shows its ribbon a little later.
+try {
+  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+  $root = [Windows.Automation.AutomationElement]::FromHandle([IntPtr]$win.Hwnd)
+  $byId = New-Object Windows.Automation.PropertyCondition([Windows.Automation.AutomationElement]::AutomationIdProperty, 'TabReviewWord')
+  for ($i = 0; $i -lt 10; $i++) {
+    try {
+      $tab = $root.FindFirst([Windows.Automation.TreeScope]::Descendants, $byId)
+      if ($tab) {
+        $sel = $tab.GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern)
+        if (-not $sel.Current.IsSelected) { $sel.Select() }
+        break
+      }
+    } catch {}
+    Start-Sleep -Milliseconds 300
+  }
+} catch {}
+'opened'
+`,
+  // Explorer with the file selected. The path is quoted after the switch: explorer splits switches on
+  // commas, and folder names keep them ("Stripe (Project Manager, Payments) ...").
+  'show-in-folder.ps1': COMMON + String.raw`
+Start-Process explorer.exe -ArgumentList "/select,${'`'}"$Path${'`'}""
+# The file's path in the clipboard too: paste it into the form's file dialog instead of dragging.
+try { Set-Clipboard -Value $Path } catch {}
+'opened'
+`,
+  // The history's 📂: the same for a file, or the folder itself; the clipboard is left alone.
+  'open-folder.ps1': COMMON + String.raw`
+if (Test-Path -LiteralPath $Path -PathType Leaf) { Start-Process explorer.exe -ArgumentList "/select,${'`'}"$Path${'`'}"" }
+else { Start-Process explorer.exe -ArgumentList "${'`'}"$Path${'`'}"" }
+'opened'
+`,
+  // A resume in Word as it is; a text in Notepad: Windows has no program for .md and would ask for one.
+  'open-file.ps1': COMMON + String.raw`
+if ([IO.Path]::GetExtension($Path) -ieq '.md') { Start-Process notepad.exe -ArgumentList "${'`'}"$Path${'`'}"" }
+else { Invoke-Item -LiteralPath $Path }
+'opened'
+`,
+  // Closes every Explorer window showing this folder, whoever opened it (matched by path, not by the
+  // window we opened: nothing to keep between the two clicks, no race with windows opened meanwhile).
+  'close-folder.ps1': COMMON + String.raw`
+$n = 0
+foreach ($win in @((New-Object -ComObject Shell.Application).Windows())) {
+  try { $p = $win.Document.Folder.Self.Path } catch { continue }
+  if ($p -and $p.TrimEnd('\') -ieq $Path.TrimEnd('\')) { $win.Quit(); $n++ }
+}
+"closed $n"
+`,
+  // After "Отклик отправлен": the copy is done. Saved first (nothing typed in it is lost), then closed;
+  // a hidden Word left with no documents (one we started) quits.
+  'close-doc.ps1': COMMON + String.raw`
+$w = Get-Word
+$d = Find-Doc $w $Path
+if (-not $d) { 'closed 0'; exit }
+if (-not $d.Saved) { $d.Save() }
+$d.Close()
+if (-not $w.Visible -and $w.Documents.Count -eq 0) { $w.Quit() }
+'closed 1'
+`,
+  // Same as Review > Accept > Accept All Changes and Stop Tracking, then save.
+  'accept-all.ps1': COMMON + String.raw`
+$w = Get-Word
+$d = Find-Doc $w $Path
+$opened = $false
+if (-not $d) {
+  if (-not $w) { $w = New-Object -ComObject Word.Application; $w.Visible = $false }
+  $d = $w.Documents.Open($Path); $opened = $true
+}
+$n = $d.Revisions.Count
+$d.Revisions.AcceptAll()
+$d.TrackRevisions = $false
+$d.Save()
+if ($opened) { $d.Close() } else { try { $d.ActiveWindow.View.SplitSpecial = 0 } catch {} }
+"accepted $n"
+`,
+};
+
+const POWERSHELL = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
+
+function ensureScripts(): void {
+  fs.mkdirSync(SCRIPT_DIR, { recursive: true });
+  for (const [name, body] of Object.entries(SCRIPTS)) {
+    const file = path.join(SCRIPT_DIR, name);
+    const content = body.replace(/\n/g, '\r\n');
+    if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== content) fs.writeFileSync(file, content);
+  }
+}
+
+function runScript(name: string, file: string, timeoutMs?: number): Promise<string> {
+  const who = name.includes('folder') ? tr('Проводник', 'Explorer') : name === 'open-file.ps1' ? 'Windows' : 'Word';
+  ensureScripts();
+  return runPowerShell(['-ExecutionPolicy', 'Bypass', '-File', toWindowsPath(path.join(SCRIPT_DIR, name)), '-Path', toWindowsPath(file)], who, timeoutMs);
+}
+
+/** Runs Windows PowerShell and waits: resolves with its output, rejects with "<who>: <error>". */
+export function runPowerShell(args: string[], who: string, timeoutMs = 90_000): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', ...args], { cwd: '/mnt/c' });
+    let out = '';
+    let err = '';
+    const timer = setTimeout(() => {
+      child.kill();
+      reject(new Error(tr(`${who} не ответил вовремя.`, `${who} did not respond in time.`)));
+    }, timeoutMs);
+    child.stdout.setEncoding('utf8');
+    child.stderr.setEncoding('utf8');
+    child.stdout.on('data', (d) => (out += d));
+    child.stderr.on('data', (d) => (err += d));
+    child.on('error', (e) => {
+      clearTimeout(timer);
+      reject(new Error(tr(`Не удалось запустить PowerShell: ${e.message}`, `Could not start PowerShell: ${e.message}`)));
+    });
+    child.on('close', (code) => {
+      clearTimeout(timer);
+      if (code === 0) resolve(out.trim());
+      else reject(new Error(`${who}: ${(err || out).replace(/\r/g, '').trim().slice(0, 500)}`));
+    });
+  });
+}
+
+/**
+ * Starts a Windows program and forgets it. A missing binary must not crash the companion: spawn
+ * reports ENOENT as an 'error' event, which would be uncaught without a listener.
+ */
+export function launchDetached(cmd: string, args: string[]): void {
+  const child = spawn(cmd, args, { cwd: '/mnt/c', detached: true, stdio: 'ignore' });
+  child.on('error', (e) => console.error(`Не удалось запустить ${cmd}: ${e.message}`));
+  child.unref();
+}
+
+/** Opens the resume in Word ready for review; falls back to a plain open if automation fails. */
+export async function openForReview(file: string): Promise<void> {
+  try {
+    await runScript('open-review.ps1', file);
+  } catch {
+    launchDetached('/mnt/c/Windows/explorer.exe', [toWindowsPath(file)]);
+  }
+}
+
+/** Opens the file's folder in Explorer with the file selected and puts its path in the clipboard (for the application form). */
+export async function showInFolder(file: string): Promise<boolean> {
+  try {
+    await runScript('show-in-folder.ps1', file, 30_000);
+    return true;
+  } catch (e) {
+    console.error(`Не удалось открыть папку в Проводнике: ${e instanceof Error ? e.message : e}`);
+    return false;
+  }
+}
+
+/** Opens Explorer on a file (selected) or on a folder; unlike showInFolder, never touches the clipboard. */
+export async function openInExplorer(target: string): Promise<void> {
+  await runScript('open-folder.ps1', target, 30_000);
+}
+
+/** Opens a resume in Word (not for review) or a text in Notepad. */
+export async function openFile(file: string): Promise<void> {
+  await runScript('open-file.ps1', file, 30_000);
+}
+
+/** Closes the Explorer windows showing `folder` (after the application went out). Best effort. */
+export async function closeFolderWindows(folder: string): Promise<number> {
+  try {
+    return Number((await runScript('close-folder.ps1', folder, 30_000)).match(/closed (\d+)/)?.[1] ?? 0);
+  } catch (e) {
+    console.error(`Не удалось закрыть окна Проводника: ${e instanceof Error ? e.message : e}`);
+    return 0;
+  }
+}
+
+/** Saves and closes the resume in Word if it is open (after the application went out). Best effort. */
+export async function closeDocument(file: string): Promise<boolean> {
+  try {
+    return (await runScript('close-doc.ps1', file, 30_000)).includes('closed 1');
+  } catch (e) {
+    console.error(`Не удалось закрыть документ в Word: ${e instanceof Error ? e.message : e}`);
+    return false;
+  }
+}
+
+/** Accepts all tracked changes, stops tracking and saves; works whether or not the file is open in Word. */
+export async function acceptAll(file: string): Promise<number> {
+  const out = await runScript('accept-all.ps1', file);
+  return Number(out.match(/accepted (\d+)/)?.[1] ?? 0);
+}

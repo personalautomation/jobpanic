@@ -1,0 +1,33 @@
+// What happened to a vacancy, for its page.
+import type { MailRef } from '../../shared/mail.ts';
+import type { Note } from '../../shared/notes.ts';
+import type { Application, SavedAnalysis } from './companion.ts';
+
+export type TimelineEvent = { at: string } & (
+  /** letter: the one the mark comes from; none when the user clicked it. */
+  | { kind: 'interview' | 'rejected'; letterId?: string }
+  | { kind: 'folder' }
+  /** resume: the latest of them, where the changes made in the resume belong. */
+  | { kind: 'applied' | 'ready'; resume: boolean }
+  | { kind: 'letter'; letter: MailRef }
+  | { kind: 'note'; note: Note }
+  | { kind: 'analysis'; analysis: SavedAnalysis }
+);
+
+/** The newest first. Of the same moment: a mark above the letter it comes from. What has no date (a folder that does not exist yet) is left out. */
+export function timeline(app: Application | null, analyses: SavedAnalysis[], notes: Note[] = []): TimelineEvent[] {
+  const events: TimelineEvent[] = [];
+  if (app) {
+    for (const kind of ['rejected', 'interview'] as const) {
+      const at = app[`${kind}At`] ?? '';
+      events.push({ kind, at, letterId: app.mail?.find((m) => m.kind === kind && m.date === at)?.id });
+    }
+    for (const letter of app.mail ?? []) events.push({ kind: 'letter', at: letter.date, letter });
+    events.push({ kind: 'applied', at: app.appliedAt ?? '', resume: true });
+    events.push({ kind: 'ready', at: app.readyAt ?? '', resume: !app.appliedAt });
+    events.push({ kind: 'folder', at: app.createdAt });
+  }
+  for (const analysis of analyses) events.push({ kind: 'analysis', at: analysis.createdAt, analysis });
+  for (const note of notes) events.push({ kind: 'note', at: note.at, note });
+  return events.filter((e) => e.at).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+}

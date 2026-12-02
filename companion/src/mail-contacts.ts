@@ -1,0 +1,107 @@
+// What tells which vacancy a letter is about (all the user's decisions). The e-mail addresses of each vacancy, kept in its
+// application.json (`emails`): those in its text are its own, those only in its letters are its company's. The
+// words that only one company has: Cambium Learning writes about a vacancy of Cambium Assessment.
+import fs from 'node:fs';
+import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
+import { firstWord, mentions } from '../../shared/company.ts';
+import type { VacancyEmail } from '../../shared/mail.ts';
+import { NOBODY, addressKey, addressesIn, emailsIn } from '../../shared/mail-address.ts';
+import { isAtsHost } from '../../shared/urls.ts';
+import { type ApplicationRef, updateApplication } from './applications.ts';
+import { isMissing, parseVacancyMd } from './vacancy-match.ts';
+
+/** By the address (see `addressKey`): the applications that have it, and whether it is in the text of their vacancy. */
+export type Contacts = Map<string, { ref: ApplicationRef; own: boolean }[]>;
+
+/**
+ * Mail of applicant tracking systems (with `isAtsHost`), schedulers and job sites. Not myworkday.com: there the part
+ * before the @ is the company (cambiumlearning@).
+ */
+const SERVICES = /[@.](?:greenhouse-mail\.io|workablemail\.com|teamtailor-mail\.com|jobs2web\.com|calendly\.com|reclaim\.ai|mixmax\.com|goodtime\.io|zoom\.us|linkedin\.com|indeed\.com|indeedemail\.com|glassdoor\.com|wellfound\.com|ziprecruiter\.com|workingnomads\.com)$/;
+
+const isContact = (address: string, own: string[]) =>
+  !NOBODY.test(address) && !SERVICES.test(address) && !isAtsHost(`https://${address.replace(/^.*@/, '')}`) && !own.includes(addressKey(address));
+
+/** The list with the addresses of the text; one in the vacancy stays its own. `own`: the user's, never in the list. */
+export function addEmails(list: VacancyEmail[], text: string, source: VacancyEmail['source'], own: string[]): VacancyEmail[] {
+  const all = new Map(list.map((e) => [addressKey(e.address), e]));
+  for (const address of emailsIn(text)) {
+    const known = all.get(addressKey(address));
+    if (!known || (source === 'vacancy' && known.source === 'letter')) all.set(addressKey(address), { address, source });
+  }
+  return [...all.values()].filter((e) => isContact(e.address, own));
+}
+
+/** After letters were taken away: without the addresses that only those had. `left`: the text of the others. */
+export function keepEmails(list: VacancyEmail[], left: string): VacancyEmail[] {
+  const still = addressesIn(left);
+  return list.filter((e) => e.source === 'vacancy' || still.includes(addressKey(e.address)));
+}
+
+/** Of each application: the folder's vacancy.md and those of all its analyses (the folder's can be another page of the vacancy). */
+export function readTexts(apps: ApplicationRef[], sessionsDir: string): Map<ApplicationRef, string> {
+  const texts = new Map<ApplicationRef, string>();
+  for (const ref of apps) {
+    const dirs = [ref.folder, ...ref.app.sessionIds.map((id) => path.join(sessionsDir, path.basename(id)))];
+    const text = dirs.map((dir) => {
+      try {
+        const { header, description } = parseVacancyMd(fs.readFileSync(path.join(dir, 'vacancy.md'), 'utf8'));
+        return `${header}\n${description}`;
+      } catch (e) {
+        if (isMissing(e)) return '';
+        throw e; // another vacancy with the same address or word could be missed
+      }
+    });
+    texts.set(ref, text.join('\n'));
+  }
+  return texts;
+}
+
+/**
+ * Saves the addresses of each vacancy's text, and once those of the letters saved before there was such a list
+ * (`lettersOf`; later ones are added with their letter). Returns the applications it changed.
+ */
+export function saveEmails(texts: Map<ApplicationRef, string>, own: string[], lettersOf: (ref: ApplicationRef) => string): ApplicationRef[] {
+  return [...texts].flatMap(([ref, text]) => {
+    const before = ref.app.emails ?? [];
+    const letters = !ref.app.emails && ref.app.mail?.length ? lettersOf(ref) : '';
+    const next = (list: VacancyEmail[]) => addEmails(addEmails(list, letters, 'letter', own), text, 'vacancy', own);
+    if (isDeepStrictEqual(next(before), before)) return [];
+    ref.app = updateApplication(ref.folder, (a) => void (a.emails = next(a.emails ?? [])));
+    return [ref];
+  });
+}
+
+export function contactsIn(apps: ApplicationRef[]): Contacts {
+  const contacts: Contacts = new Map();
+  for (const ref of apps)
+    for (const { address, source } of ref.app.emails ?? []) {
+      const key = addressKey(address);
+      contacts.set(key, [...(contacts.get(key) ?? []), { ref, own: source === 'vacancy' }]);
+    }
+  return contacts;
+}
+
+/**
+ * The first word of the company's name, when no vacancy of another company has it: "cambium", but not "global" (in half of
+ * them) or "siemens" (Siemens Energy and Siemens S.A.). So there is no list of ordinary words to keep.
+ */
+export function ownWords(texts: Map<ApplicationRef, string>): Map<ApplicationRef, string> {
+  const words = new Map<ApplicationRef, string>();
+  for (const ref of texts.keys()) {
+    const { company } = ref.app;
+    const word = firstWord(company);
+    const isOwn = word.length >= 4 && ![...texts].some(([other, text]) => other.app.company !== company && mentions(`${other.app.company}\n${text}`, word));
+    if (isOwn) words.set(ref, word);
+  }
+  return words;
+}
+
+/** The applications with one of these addresses; `own`: one of them is in the text of its vacancy. `me`: the user's addresses. */
+export function withAddress(contacts: Contacts, addresses: string[], me: string[]): { ref: ApplicationRef; own: boolean }[] {
+  const found = new Map<ApplicationRef, boolean>();
+  for (const a of addresses.flatMap(addressesIn))
+    if (!me.includes(a)) for (const { ref, own } of contacts.get(a) ?? []) found.set(ref, own || !!found.get(ref));
+  return [...found].map(([ref, own]) => ({ ref, own }));
+}

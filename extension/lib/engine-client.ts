@@ -1,0 +1,160 @@
+// The panel's side of the engine (lib/engine.ts runs in the background).
+import { tr } from '../../shared/i18n.ts';
+import type { ChatTurn } from '../../shared/chat.ts';
+import type { SentBefore } from '../../shared/company.ts';
+import type { SavedForm } from '../../shared/forms.ts';
+import type { Mark } from '../../shared/marks.ts';
+import type { MemoryEntry } from '../../shared/handoff.ts';
+import type { SourceResult, WebSearch, WebVacancy } from '../../shared/source.ts';
+import type { Candidate } from './boards.ts';
+import { type AnalyzeResponse, type Application, CompanionOffline, type SavedVacancy, type SessionMeta, markNow } from './companion.ts';
+import type { Source } from './dashboard.ts';
+import { loadSettings } from './settings.ts';
+import type { PageCapture } from './extract.ts';
+import { logProblem, withDetails } from './problems.ts';
+import { BUILD_ID } from './version.ts';
+
+/** An answer known without the companion: no status, no vacancy folder, no original posting. */
+export type LocalAnswer = MemoryEntry['data'] & { clientId?: string; cached: boolean; cachedAt?: string };
+
+/** The API refused a call from the browser (why), the companion can make it. */
+export type Refused = { useCompanion: string };
+/** unsaved: the browser could not store it, so it is only in the panel and never reaches the companion. */
+export type Analyzed = { data: LocalAnswer; unsaved?: boolean } | { error: string } | Refused;
+/** sent: saved by the companion, but its answer went to another request. */
+export type Saved = { answer: AnalyzeResponse } | { offline: true } | { sent: true };
+/** missing: the analysis was deleted from the log, and now from the memory. */
+export type Checked = { answer: AnalyzeResponse } | { offline: true } | { missing: true };
+
+/** The history list: the companion's, with what it does not know yet (queued analyses and marks). */
+export interface History {
+  rows: SessionMeta[];
+  /** When the companion gave it; empty when it never did. */
+  at: string;
+  /** waiting: the browser's copy, the companion was not asked; offline: it did not answer. */
+  link: 'waiting' | 'ok' | 'offline';
+  /** Marks waiting for the companion. */
+  waiting: number;
+}
+
+/** The last known status of an analysis's vacancy, and the other applications sent to its company. */
+export interface KnownStatus {
+  application: Application | null;
+  at: string;
+  sent: SentBefore[];
+}
+
+/** Every vacancy, from the browser's copies; the rest as in History. */
+export type Dashboard = Source & Pick<History, 'at' | 'link' | 'waiting'>;
+
+export interface ChatState {
+  title: string;
+  company: string;
+  turns: ChatTurn[];
+  /** False: nothing to chat about was found (then `offline` says whether the companion could be asked). */
+  ready: boolean;
+  offline: boolean;
+  /** The companion (or the browser's memory) answered with an error; what is here is shown all the same. */
+  error?: string;
+  /** False: starts from the finished report (claude -p), not from Claude's own answer. */
+  continues: boolean;
+  hasKey: boolean;
+  /** An answer is on its way (asked from a page that was closed or another one). */
+  busy: boolean;
+}
+
+/** Messages of the 'chat' port: a question one way, pieces of the answer the other. */
+export type ChatQuestion = { build: string; id: string; question: string };
+export type ChatReply = { delta: string } | { turn: ChatTurn } | { error: string } | { old: true; build?: string };
+
+export type EngineRequest =
+  /** since: an analysis made before that is no repeat, here and in 'check'. */
+  | { op: 'recall'; page: PageCapture; since?: string }
+  | { op: 'analyze'; page: PageCapture; sourceOf?: string }
+  | { op: 'save'; clientId: string }
+  | { op: 'check'; page: PageCapture; since?: string }
+  | { op: 'sync' }
+  | { op: 'ping' }
+  | { op: 'problems' }
+  | { op: 'history'; refresh: boolean }
+  | { op: 'dashboard'; refresh: boolean }
+  | { op: 'status'; id: string }
+  | { op: 'mark'; mark: Mark }
+  /** Changed by a direct click. */
+  | { op: 'application'; application: Application }
+  | { op: 'vacancy'; id: string }
+  | { op: 'chat'; id: string }
+  | { op: 'boards'; company: string; title: string }
+  /** id: the analysis it is for (session id or clientId), here and in 'source'. */
+  | { op: 'web'; id: string; vacancy: WebVacancy }
+  | { op: 'source'; id: string; result: SourceResult }
+  | { op: 'form'; form: SavedForm };
+
+/**
+ * A new build was copied over the files of the running extension: a page opened after that is new, but the
+ * background stays old until the extension is reloaded (and has no listener, or another version of it).
+ */
+export class OldBackground extends Error {
+  readonly expected = true; // for the log of problems
+
+  constructor(readonly backgroundBuild?: string) {
+    super(tr('Расширение обновилось не полностью: фоновый процесс ещё старый. Нажмите «⟳ Обновить» и снова откройте панель.', 'The extension is only partly updated: its background is still old. Press “⟳ Update” and open the panel again.'));
+  }
+}
+
+async function ask<T>(request: EngineRequest): Promise<T> {
+  const r = (await browser.runtime.sendMessage({ type: 'engine', build: BUILD_ID, request }).catch((e) => {
+    throw /Receiving end does not exist/i.test(String(e?.message)) ? new OldBackground() : e;
+  })) as ({ build?: string } & ({ ok: T } | { failed: string })) | { build?: string; old: true } | undefined;
+  if (r && ('old' in r || r.build !== BUILD_ID)) throw new OldBackground(r.build);
+  if (!r) throw new Error(tr('Фоновый процесс расширения не ответил.', 'The extension background did not answer.'));
+  if ('failed' in r) throw withDetails(new Error(r.failed), { logged: true });
+  return r.ok;
+}
+
+/** For the report: the background's build, or why it is not known. */
+export const backgroundBuild = () =>
+  ask<void>({ op: 'ping' }).then(() => BUILD_ID, (e) => (e instanceof OldBackground ? (e.backgroundBuild ?? 'old') : `no answer (${e?.message})`));
+/** Whether the background runs another build than this page. */
+export const backgroundIsOld = () => ask<void>({ op: 'ping' }).then(() => false, (e) => e instanceof OldBackground);
+
+// A broken memory must never stop an analysis: then it is simply not a repeat.
+export const recall = (page: PageCapture, since?: string) => ask<LocalAnswer | null>({ op: 'recall', page, since }).catch(() => null);
+export const analyzeDirect = (page: PageCapture, sourceOf?: string) => ask<Analyzed>({ op: 'analyze', page, sourceOf });
+export const saveDirect = (clientId: string) => ask<Saved>({ op: 'save', clientId });
+export const checkRepeat = (page: PageCapture, since?: string) => ask<Checked>({ op: 'check', page, since });
+export const searchBoards = (company: string, title: string) => ask<Candidate[]>({ op: 'boards', company, title });
+export const searchWebDirect = (id: string, vacancy: WebVacancy) => ask<WebSearch | Refused>({ op: 'web', id, vacancy });
+export const saveSource = (id: string, result: SourceResult) =>
+  ask<void>({ op: 'source', id, result }).catch((e) => logProblem('source not saved', e));
+export const saveForm = (form: SavedForm) => ask<void>({ op: 'form', form });
+export const history = (refresh: boolean) => ask<History>({ op: 'history', refresh });
+export const dashboard = (refresh: boolean) => ask<Dashboard>({ op: 'dashboard', refresh });
+export const knownStatus = (id: string) => ask<KnownStatus>({ op: 'status', id });
+export const rememberedVacancy = (id: string) => ask<SavedVacancy | null>({ op: 'vacancy', id });
+export const chatState = (id: string) => ask<ChatState>({ op: 'chat', id });
+
+/** Into the browser's copy, which is all there is when the companion is off. Never rejects: a failure is logged. */
+export const storeApplication = (application: Application): Promise<void> =>
+  ask<void>({ op: 'application', application }).catch((e) => logProblem('application not stored', e));
+
+/**
+ * A click on a mark: the companion does it at once (and closes what is open); when it is off, or must get
+ * something else first (`queued`: the analysis, earlier marks), the mark waits in the extension with the time of
+ * the click. Null: the vacancy has no application, and this mark does not make one.
+ */
+export async function setMark(id: string, kind: Mark['kind'], value: boolean, queued = false): Promise<Application | null> {
+  const at = new Date().toISOString();
+  if (!queued)
+    try {
+      const s = await loadSettings();
+      const { application } = await markNow(s, id, kind, value);
+      storeApplication(application);
+      return application;
+    } catch (e) {
+      if (!(e instanceof CompanionOffline)) throw e;
+    }
+  return ask<Application | null>({ op: 'mark', mark: { id, kind, value, at } });
+}
+
+export const syncMemory = () => ask<void>({ op: 'sync' }).catch((e) => logProblem('memory not synced', e));

@@ -1,0 +1,496 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { type AnalysisResult, type Answer, type CvTemplate, cvTemplate, type Industry, type PostProcessed, templateOfFile } from '../../shared/analysis.ts';
+import { locale, q, tr } from '../../shared/i18n.ts';
+import { ruleFile, toWindowsPath } from './config.ts';
+import { tailorDocx, type TailorResult } from './docx.ts';
+import { type RunFormat, cleanPositionTitle, plainTitle } from './docx-xml.ts';
+import { isNamed } from '../../shared/company.ts';
+import { MASTER_LINES, readCvLines } from './cv-diff.ts';
+import { closeDocument } from './word.ts';
+import {
+  type Application,
+  type ApplicationRef,
+  applicationFolderName,
+  findApplication,
+  listApplications,
+  readApplication,
+  writeApplication,
+} from './applications.ts';
+import { canonicalUrl } from '../../shared/urls.ts';
+import { findMatches, savedDescription, vacancyGroup } from './vacancy-match.ts';
+import { setMainUrl } from './main-url.ts';
+
+/** Master resume for a template: the .docx with "PMO" in its name for PMO, the other one for PM. */
+export function findMasterCv(masterCvDir: string, template: 'standard' | 'pmo'): string {
+  if (!fs.existsSync(masterCvDir)) throw new Error(tr(`Нет папки мастер-резюме: ${toWindowsPath(masterCvDir)}`, `No master resume folder: ${toWindowsPath(masterCvDir)}`));
+  const docs = fs.readdirSync(masterCvDir).filter((f) => f.toLowerCase().endsWith('.docx') && !f.startsWith('~$'));
+  const pick = docs.find((f) => templateOfFile(f) === template);
+  if (!pick) throw new Error(tr(`В ${toWindowsPath(masterCvDir)} нет резюме для шаблона ${template === 'pmo' ? 'PMO' : 'PM'}.`, `${toWindowsPath(masterCvDir)} has no resume for the ${template === 'pmo' ? 'PMO' : 'PM'} template.`));
+  return path.join(masterCvDir, pick);
+}
+
+export interface PreparedCv {
+  folder: string;
+  file: string;
+  created: boolean;
+  app: Application;
+  /** For the panel: why the job titles were not renamed (an unusual position name). */
+  note?: string;
+  /** Open it in Word for review (the caller does, in the folder's queue); not a copy already sent. */
+  open: boolean;
+}
+
+interface SessionInfo {
+  id: string;
+  /** The aggregator page's session, when this one is of the original posting found from it. */
+  sourceOf?: string;
+  /** The vacancy's analyses, this one too. */
+  group: ReturnType<typeof vacancyGroup>;
+  processed: PostProcessed;
+  url: string;
+  description: string;
+}
+
+function readSession(sessionDir: string): SessionInfo {
+  const processed = JSON.parse(fs.readFileSync(path.join(sessionDir, 'result.json'), 'utf8')) as PostProcessed;
+  const meta = JSON.parse(fs.readFileSync(path.join(sessionDir, 'meta.json'), 'utf8'));
+  const description = savedDescription(fs.readFileSync(path.join(sessionDir, 'vacancy.md'), 'utf8'));
+  const id = path.basename(sessionDir);
+  return { id, sourceOf: meta.sourceOf, group: vacancyGroup(path.dirname(sessionDir), [id]), processed, url: meta.url, description };
+}
+
+const listing = (apps: ApplicationRef[], id: string) => apps.find((a) => a.app.sessionIds.includes(id));
+const hasAddress = ({ app }: ApplicationRef, key: string) => !!key && app.urls.some((u) => canonicalUrl(u) === key);
+
+function folderFor(s: SessionInfo, sessionsDir: string, rootDir: string, apps: ApplicationRef[]): ApplicationRef | null {
+  const url = canonicalUrl(s.url);
+  const found =
+    listing(apps, s.id) ??
+    apps.find((a) => hasAddress(a, url)) ??
+    findApplication(rootDir, { sessionIds: s.group.ids, url: s.url, description: s.description }, apps);
+  if (found) return found;
+  // The folder can have another page's text: one of the vacancy's analyses may be a copy of an analysis in it.
+  const same = s.group.sessions.flatMap((x) => findMatches(sessionsDir, x, x.id)).filter((m) => m.same).map((m) => m.sessionId);
+  const { ids } = vacancyGroup(sessionsDir, same);
+  return apps.find((a) => a.app.sessionIds.some((id) => ids.includes(id))) ?? null;
+}
+
+/**
+ * The vacancy folder of this analysis, if one exists: the one that lists it, else has its address, else lists another
+ * analysis of the vacancy (see vacancyGroup), else has its text, else lists a copy of one of those analyses (or its
+ * group). The only lookup: what is shown is what the buttons change.
+ */
+export const applicationOf = (sessionDir: string, rootDir: string, apps = listApplications(rootDir)): ApplicationRef | null =>
+  // Listed: without reading the session, whose files may be damaged.
+  listing(apps, path.basename(sessionDir)) ?? folderFor(readSession(sessionDir), path.dirname(sessionDir), rootDir, apps);
+
+/**
+ * The vacancy folder for this analysis: found (and linked to this session) or created as
+ * "<Company> (<Position>) <date time>" with application.json, vacancy.md and analysis-session.txt.
+ * A new one is added to `apps`, see findApplication. `found`: what applicationOf gave, when it was asked (it is slow).
+ */
+export function ensureApplication(opts: { sessionDir: string; rootDir: string; masterCvDir: string; apps?: ApplicationRef[]; found?: ApplicationRef | null }): ApplicationRef {
+  const s = readSession(opts.sessionDir);
+  const r = s.processed.result;
+  const apps = opts.apps ?? listApplications(opts.rootDir);
+  let ref = opts.found !== undefined ? opts.found : folderFor(s, path.dirname(opts.sessionDir), opts.rootDir, apps);
+  // With the vacancy's other analyses and their addresses, unless another folder has them already: each of those
+  // pages, also analysed again, must find this folder and its status.
+  const others = s.group.sessions.filter((x) => x.id !== s.id && !apps.some((a) => a !== ref && (a.app.sessionIds.includes(x.id) || hasAddress(a, canonicalUrl(x.url)))));
+  const ids = [s.id, ...others.map((x) => x.id)];
+  const addUrls = (urls: string[]) => {
+    const had = urls.length;
+    for (const url of [s.url, ...others.map((x) => x.address)]) if (url && !urls.some((u) => canonicalUrl(u) === canonicalUrl(url))) urls.push(url);
+    return urls.length > had;
+  };
+  // An aggregator can hide the company that the original posting names. Only the original may name it, the last one:
+  // a page another original was found from can be an agency's, also when the last one names no company (then none: a
+  // missed match is fine, a wrong one is not).
+  const { sessions } = s.group;
+  const aggregators = sessions.filter((x) => sessions.some((y) => y.sourceOf === x.id)).map((x) => canonicalUrl(x.url));
+  const original = sessions.find((x) => x.sourceOf && isNamed(x.company) && !aggregators.includes(canonicalUrl(x.url)))?.company;
+  if (!ref) {
+    // The master is optional here (marking "applied" needs no resume); prepareCv resolves it again.
+    let masterFile: string | undefined;
+    try {
+      masterFile = path.basename(findMasterCv(opts.masterCvDir, cvTemplate(r)));
+    } catch {}
+    // Another vacancy with the same company and title in the same minute: a numbered folder.
+    const company = !isNamed(r.vacancy.company) && original ? original : r.vacancy.company;
+    const name = applicationFolderName(company, r.vacancy.title);
+    let folder = path.join(opts.rootDir, name);
+    for (let n = 2; fs.existsSync(folder); n++) folder = path.join(opts.rootDir, `${name} (${n})`);
+    fs.mkdirSync(folder, { recursive: true });
+    const app: Application = {
+      createdAt: new Date().toISOString(),
+      company,
+      title: r.vacancy.title,
+      // Plain first, then fall back: a position made only of symbols becomes "" and must not win.
+      position: plainTitle(r.vacancy.position ?? '') || plainTitle(cleanPositionTitle(r.vacancy.title)),
+      urls: [],
+      sessionIds: ids,
+      masterFile,
+      cvFile: '',
+      status: 'prepared',
+    };
+    addUrls(app.urls);
+    setMainUrl(folder, app, path.dirname(opts.sessionDir));
+    ref = { folder, app };
+    opts.apps?.push(ref); // before the writing: one half written must not get a second folder
+    writeApplication(folder, app);
+  } else {
+    let dirty = addUrls(ref.app.urls);
+    for (const id of ids) if (!ref.app.sessionIds.includes(id)) (ref.app.sessionIds.push(id), (dirty = true));
+    if (original && !isNamed(ref.app.company)) ((ref.app.company = original), (dirty = true)); // the folder keeps its name
+    if (setMainUrl(ref.folder, ref.app, path.dirname(opts.sessionDir))) dirty = true;
+    if (dirty) writeApplication(ref.folder, ref.app);
+  }
+  const vacancy = path.join(ref.folder, 'vacancy.md');
+  if (!fs.existsSync(vacancy)) fs.copyFileSync(path.join(opts.sessionDir, 'vacancy.md'), vacancy);
+  const sessionsRoot = path.dirname(opts.sessionDir);
+  fs.writeFileSync(
+    path.join(ref.folder, 'analysis-session.txt'),
+    ref.app.sessionIds.filter((id) => id !== ref.app.manual).map((id) => `${tr('Анализ вакансии', 'Vacancy analysis')}: ${toWindowsPath(path.join(sessionsRoot, id))}`).join('\r\n') + '\r\n',
+  );
+  return ref;
+}
+
+/** "CV_X.docx" -> "CV_X_.docx" when the copy has the Position section, so it is visible in the name. */
+export function copyName(masterFile: string, withPosition: boolean): string {
+  const ext = path.extname(masterFile);
+  const base = path.basename(masterFile, ext).replace(/_+$/, '');
+  return `${base}${withPosition ? '_' : ''}${ext}`;
+}
+
+/**
+ * Copies the master resume into the vacancy folder and tailors it (title line, Position section,
+ * industry clause in the summary, AI suffixes on job titles) as tracked changes, writes changes.md; the caller opens it in Word for review. An existing copy is never
+ * re-tailored in place (it may be edited): only one built from an older analysis and not yet accepted is
+ * moved to old\ and built again (see below), or one whose template the user switches (`template`).
+ */
+export async function prepareCv(opts: {
+  sessionDir: string;
+  rootDir: string;
+  masterCvDir: string;
+  positionMinKeywords: number;
+  /** The user's choice instead of the answer to question 8; kept for the vacancy until switched again. */
+  template?: CvTemplate;
+}): Promise<PreparedCv> {
+  const { folder, app } = ensureApplication(opts);
+  if (opts.template && app.status === 'applied') throw new Error(tr('Отклик уже отправлен: шаблон резюме не меняю.', 'The application was already sent: the resume template stays.'));
+  let sessionDir = opts.sessionDir;
+  let session = readSession(sessionDir);
+  const existing = app.cvFile && path.join(folder, app.cvFile);
+  const has = !!existing && fs.existsSync(existing);
+  // A copy built from an older analysis (session ids sort by time; a DST fall-back hour can misorder
+  // them — left, at the user's decision: the copy is then just not rebuilt) and not yet accepted or sent
+  // is rebuilt from this one: the user re-analysed because the old analysis was wrong. Not for the
+  // original-posting tab's own analysis of the same vacancy (sourceOf = the copy's session), and never
+  // from an older session's link, so two panels of one vacancy do not ping-pong. The new analysis decides
+  // the master and the position too. The new copy is built first; only then the old copy, its changes.md
+  // and vacancy.md go to old\ (nothing typed into it is lost, it cannot be dragged into a form by
+  // mistake). A failure before the old copy moves (no master, a Word lock) leaves the folder as it was.
+  const newer = !app.cvSessionId || (session.id > app.cvSessionId && session.sourceOf !== app.cvSessionId);
+  // Switching the template rebuilds an accepted copy too (the user asks for it), from the analysis the copy was built
+  // from unless this one is newer: an older panel must not bring its analysis back. The same analysis keeps the
+  // position and vacancy.md (also a rule of the memory of vacancy texts, see applications.ts).
+  const switching = has && !!opts.template && templateOfFile(app.masterFile ?? app.cvFile) !== opts.template;
+  const rebuild = has && app.status !== 'applied' && (switching || (newer && !app.readyAt));
+  const builtFrom = path.join(path.dirname(opts.sessionDir), app.cvSessionId ?? '');
+  const refresh = rebuild && (newer || !fs.existsSync(path.join(builtFrom, 'meta.json')));
+  if (rebuild && !refresh) session = readSession((sessionDir = builtFrom));
+  const r = session.processed.result;
+  const chosen = opts.template ?? app.chosenTemplate;
+  const created = !has || rebuild;
+  const position = refresh ? plainTitle(r.vacancy.position ?? '') || plainTitle(cleanPositionTitle(r.vacancy.title)) : app.position;
+  let file = existing || '';
+  const named = !refresh && app.masterFile && (!chosen || templateOfFile(app.masterFile) === chosen) && path.join(opts.masterCvDir, app.masterFile);
+  const master = named && fs.existsSync(named) ? named : created ? findMasterCv(opts.masterCvDir, chosen ?? cvTemplate(r)) : '';
+  // The edits follow the master actually copied (fixed by the application's first session), not the
+  // template of the session clicked: the PMO resume is never renamed, whichever session asks.
+  const copied = created ? path.basename(master) : app.masterFile;
+  const template = copied ? templateOfFile(copied) : cvTemplate(r);
+  // Also for an existing copy: the panel note says again why its titles were left.
+  const titles = titleEditsFor(template, plainTitle(position), r.answers.q4.answer === 'yes');
+  let result = app;
+  if (created) {
+    const enough = r.keywords.length >= opts.positionMinKeywords;
+    const name = copyName(path.basename(master), enough);
+    // Tailor a temporary copy and move it in place only when it worked: a failed attempt must not
+    // leave the raw master behind as if it were the finished copy.
+    const tmp = path.join(folder, `.${name}.tmp`);
+    fs.copyFileSync(master, tmp);
+    let tailored: TailorResult;
+    let masterLines: string;
+    try {
+      masterLines = JSON.stringify(await readCvLines(tmp));
+      tailored = await tailorDocx(tmp, {
+        position: plainTitle(position),
+        lookingFor: enough ? r.looking_for : null,
+        summaryClause: summaryClauseFor(template, summaryIndustry(r).industry),
+        titles: titles.edits,
+      });
+      if (rebuild) {
+        // Sent while the new copy was being built ("Отклик отправлен" is not queued with this; accept is):
+        // that copy is the one that went out — keep it, and do not reopen it (its close job is queued).
+        const now = readApplication(folder);
+        if (now?.status === 'applied') {
+          fs.rmSync(tmp, { force: true });
+          return { folder, file: existing, created: false, app: now, note: tr('Отклик уже отправлен: копию не пересобирал, осталась та, что ушла.', 'The application was already sent: the copy was not rebuilt, the one that went out stays.'), open: false };
+        }
+        await archiveOld(folder, existing, refresh, app.cvSessionId);
+      }
+    } catch (e) {
+      fs.rmSync(tmp, { force: true });
+      throw e;
+    }
+    file = path.join(folder, name);
+    // Before the copy is in place: if it fails, the next click builds the copy again, never beside another template's lines.
+    fs.writeFileSync(path.join(folder, MASTER_LINES), masterLines);
+    fs.renameSync(tmp, file);
+    if (refresh) fs.copyFileSync(path.join(sessionDir, 'vacancy.md'), path.join(folder, 'vacancy.md'));
+    // Only this copy's fields, over the file as it is now: a status marked meanwhile ("Отклик
+    // отправлен") is kept. A new copy has unaccepted changes again.
+    result = readApplication(folder) ?? app;
+    Object.assign(result, { position, masterFile: path.basename(master), cvFile: name, cvSessionId: session.id, chosenTemplate: chosen });
+    delete result.readyAt;
+    if (result.status === 'ready') result.status = 'prepared';
+    writeApplication(folder, result);
+    fs.writeFileSync(
+      path.join(folder, 'changes.md'),
+      changesReport({
+        master, template, position: plainTitle(position), keywords: r.keywords.length,
+        min: opts.positionMinKeywords, tailored, lookingFor: r.looking_for, industry: summaryIndustry(r),
+        titlesWhy: titles.why, chosen: template === chosen,
+      }),
+    );
+  }
+  return { folder, file, created, app: result, note: titles.skipped, open: true };
+}
+
+/**
+ * Moves a copy being replaced to old\ with its changes.md and (when it is replaced too) vacancy.md, tagged with the analysis it was
+ * built from. The copy goes first (closed in Word before): if Word still holds it, nothing has moved. The
+ * others are rewritten anyway, so a failure to move them is not one.
+ */
+async function archiveOld(folder: string, copy: string, withVacancy: boolean, sessionId?: string): Promise<void> {
+  await closeDocument(copy);
+  const old = path.join(folder, 'old');
+  fs.mkdirSync(old, { recursive: true });
+  const tag = sessionId?.slice(0, 17) ?? new Date().toLocaleString('sv').replace(/\D/g, '').slice(0, 14);
+  const move = (from: string) => {
+    const { name, ext } = path.parse(from);
+    let dest = path.join(old, `${name} ${tag}${ext}`);
+    for (let n = 2; fs.existsSync(dest); n++) dest = path.join(old, `${name} ${tag} (${n})${ext}`);
+    fs.renameSync(from, dest);
+  };
+  try {
+    move(copy);
+  } catch {
+    throw new Error(tr(`Не удалось убрать старую копию ${path.basename(copy)} в old\\: её держит Word (например, открыт диалог). Закройте документ и нажмите ещё раз.`, `Could not move the old copy ${path.basename(copy)} to old\\: Word holds it (a dialog may be open). Close the document and press again.`));
+  }
+  for (const f of withVacancy ? ['changes.md', 'vacancy.md'] : ['changes.md'])
+    try {
+      if (fs.existsSync(path.join(folder, f))) move(path.join(folder, f));
+    } catch {}
+}
+
+/** Path of the tailored copy for a session (without creating anything). */
+export function locateCv(opts: { sessionDir: string; rootDir: string }): { folder: string; file: string } {
+  const ref = applicationOf(opts.sessionDir, opts.rootDir);
+  const file = ref && ref.app.cvFile && path.join(ref.folder, ref.app.cvFile);
+  if (!ref || !file || !fs.existsSync(file)) throw new Error(tr('Копия резюме ещё не создана: сначала нажмите на файл в пункте 8.', 'The resume copy is not created yet: click the file in line 8 first.'));
+  return { folder: ref.folder, file };
+}
+
+interface CvTailoringRules {
+  summaryAnchors: Record<'standard' | 'pmo', string>;
+  summaryClauses: Partial<Record<Industry, string>>;
+  positionTitleStyle?: string;
+  experienceHeading?: string;
+  aiTitleSuffixes?: Partial<Record<'standard' | 'pmo', string[]>>;
+  aiTitleSuffixFormat?: RunFormat;
+  renameTitles?: Partial<Record<'standard' | 'pmo', number>>;
+}
+
+/** rules/cv-tailoring.json, read on every use so edits apply without a restart. */
+function cvRules(): CvTailoringRules | null {
+  try {
+    return JSON.parse(fs.readFileSync(ruleFile('cv-tailoring.json'), 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/** Confidence from which a "yes" to question 6 (pharma) or 7 (crypto/banking) adds the summary clause. */
+const INDUSTRY_MIN_CONFIDENCE = 50;
+/**
+ * The industry for the summary clause: a clause only when its question is "yes" with confidence >= 50%
+ * (q6 pharma; q7 crypto and banking, asked separately, crypto winning over banking). When pharma and
+ * crypto/banking both qualify, the more confident one wins.
+ */
+export function summaryIndustry(r: AnalysisResult): { industry: Industry; reason: string } {
+  const ok = (a?: Answer) => a?.answer === 'yes' && a.confidence >= INDUSTRY_MIN_CONFIDENCE;
+  const { crypto, banking } = r.q7parts ?? {};
+  const picks: { industry: Industry; a: Answer; reason: string }[] = [];
+  if (ok(crypto)) picks.push({ industry: 'crypto', a: crypto!, reason: tr(`вопрос 7, крипто: Да, ${crypto!.confidence}%`, `question 7, crypto: Yes, ${crypto!.confidence}%`) });
+  else if (ok(banking)) picks.push({ industry: 'banking', a: banking!, reason: tr(`вопрос 7, банкинг: Да, ${banking!.confidence}%`, `question 7, banking: Yes, ${banking!.confidence}%`) });
+  if (ok(r.answers.q6)) picks.push({ industry: 'pharma', a: r.answers.q6, reason: tr(`вопрос 6: Да, ${r.answers.q6.confidence}%`, `question 6: Yes, ${r.answers.q6.confidence}%`) });
+  const [best] = picks.sort((x, y) => y.a.confidence - x.a.confidence);
+  return best ? { industry: best.industry, reason: best.reason } : { industry: 'none', reason: tr(`вопросы 6 и 7 без «Да» с уверенностью от ${INDUSTRY_MIN_CONFIDENCE}%`, `questions 6 and 7 have no “Yes” with confidence from ${INDUSTRY_MIN_CONFIDENCE}%`) };
+}
+
+/** Where and what to insert in the summary for this industry; null = leave the summary as it is. */
+export function summaryClauseFor(template: 'standard' | 'pmo', industry?: Industry): { anchor: string; clause: string } | null {
+  const rules = cvRules();
+  const clause = industry && industry !== 'none' ? rules?.summaryClauses[industry] : undefined;
+  const anchor = rules?.summaryAnchors[template];
+  return clause && anchor ? { anchor, clause } : null;
+}
+
+/**
+ * Alternatives with "/" in a position, for the i-th job title (the user's rule): Product and any other
+ * alternative go when Project or Program is there (the candidate is more Project or Program); Project and
+ * Program both there -> the 1st title gets Project, the 2nd Program; groups without these words stay. "Technical Project/Product Manager" ->
+ * "Technical Project Manager"; "Project/Program Manager" -> "Project Manager", "Program Manager".
+ */
+export function splitAlternatives(position: string, i: number): string {
+  // A slash between whole titles ("Project Manager/Product Owner") is not a set of alternatives: a group
+  // with a role word is left as it is. Every group is looked at ("AI/ML Project/Program Manager").
+  const ROLE = /^(?:manager|lead|owner|master|director|head|engineer|analyst|coordinator|consultant|officer|specialist|architect)$/;
+  return position.replace(/[\p{L}-]+(?:\s*\/\s*[\p{L}-]+)+/gu, (group) => {
+    const words = group.split('/').map((w) => w.trim().toLowerCase());
+    if (words.some((w) => ROLE.test(w))) return group;
+    const cap = (w: string) => w[0]!.toUpperCase() + w.slice(1);
+    // A level word among the alternatives stays in front ("Principal/Program" -> "Principal Program").
+    const level = words.find((w) => /^(?:senior|sr\.?|principal|staff)$/.test(w));
+    const pp = ['project', 'program'].filter((w) => words.includes(w));
+    // Other alternatives next to Project/Program/Product go too (the user: one plain name, no "/").
+    const pick = pp.length === 2 ? (i === 0 ? 'project' : 'program') : pp[0] ?? (words.includes('product') ? 'product' : '');
+    return pick ? (level ? `${cap(level)} ${cap(pick)}` : cap(pick)) : group;
+  });
+}
+
+/** Role words renamed like Manager (and a "Lead" before them is a level). */
+const MANAGER_ROLES = 'manager|coordinator';
+
+/**
+ * Edits of the first job titles: AI suffixes when the vacancy is about AI (question 4), and the rename
+ * to the vacancy's position. `skipped` says why the titles were not renamed (shown in the panel).
+ */
+export function titleEditsFor(
+  template: 'standard' | 'pmo',
+  position: string,
+  ai: boolean,
+  rules = cvRules(),
+): {
+  edits: { heading: string; style: string; suffixes: string[]; rename: string[]; format?: RunFormat } | null;
+  /** For the panel: why the titles were not renamed (an unusual position name). */
+  skipped?: string;
+  /** For changes.md: what was not done to the titles, and why. */
+  why: string[];
+} {
+  const why: string[] = [];
+  const suffixes = ai ? (rules?.aiTitleSuffixes?.[template] ?? []) : [];
+  if (!ai) why.push(tr('Хвосты не дописаны: вакансия не про AI (вопрос 4).', 'Suffixes not added: the job is not about AI (question 4).'));
+  else if (!suffixes.length) why.push(tr('Хвосты не дописаны: в rules/cv-tailoring.json нет aiTitleSuffixes для этого резюме.', 'Suffixes not added: rules/cv-tailoring.json has no aiTitleSuffixes for this resume.'));
+  const count = rules?.renameTitles?.[template] ?? 0;
+  let rename: string[] = [];
+  let skipped: string | undefined;
+  if (!count) why.push(tr('Названия не переименованы: для этого резюме переименование не задано (renameTitles).', 'Titles not renamed: no renaming is set for this resume (renameTitles).'));
+  else if (!position) why.push(tr('Названия не переименованы: в вакансии нет названия должности.', 'Titles not renamed: the vacancy has no position name.'));
+  // Only names of the PM family: "AI Trainer" or "Solution Consultant" in the experience would mislead.
+  // Coordinator counts as Manager (the user's rule: "Project Coordinator" is renamed too).
+  else if (!new RegExp(`\\b(?:lead|${MANAGER_ROLES})\\b`, 'i').test(position)) {
+    skipped = tr(`Названия позиций в опыте не менял: должность «${position}» не похожа на Manager, Coordinator или Lead.`, `Job titles in the experience left as they are: the position “${position}” is not a Manager, Coordinator or Lead.`);
+    why.push(skipped);
+  } else {
+    // The level is already there: Senior, Sr, Principal, Staff, Head, or a "Lead" that starts the name or
+    // stands before "… Manager" or "… Coordinator" ("Lead Program Manager", "Technical Lead Program Manager"); any other
+    // "Lead" is the role itself ("Delivery Lead (Payments)", "Delivery Lead and Scrum Master" -> "Senior …").
+    rename = Array.from({ length: count }, (_, i) => {
+      const name = splitAlternatives(position, i);
+      // On the final name: "Technical Lead Project/Program Manager" splits into "… Lead Project Manager".
+      const leveled = new RegExp(`\\b(?:senior|sr\\.?|principal|staff|head)\\b|^\\s*lead\\s+\\p{L}|\\blead\\s+(?:[\\p{L}-]+\\s+)*(?:${MANAGER_ROLES})\\b`, 'iu').test(name);
+      return leveled ? name : `Senior ${name}`;
+    });
+  }
+  if (!suffixes.length && !rename.length) return { edits: null, skipped, why };
+  return {
+    edits: { heading: rules?.experienceHeading ?? 'Experience', style: rules?.positionTitleStyle ?? 'Heading2', suffixes, rename, format: rules?.aiTitleSuffixFormat },
+    skipped,
+    why,
+  };
+}
+
+const industryLabel = (i: Industry): string =>
+  ({ crypto: tr('крипто', 'crypto'), pharma: tr('фарма', 'pharma'), banking: tr('банкинг/страхование', 'banking/insurance'), none: tr('другая', 'other') })[i];
+
+function changesReport(c: {
+  master: string;
+  template: 'standard' | 'pmo';
+  position: string;
+  keywords: number;
+  min: number;
+  tailored: TailorResult;
+  lookingFor: string;
+  industry: { industry: Industry; reason: string };
+  titlesWhy: string[];
+  /** The template is the user's choice. */
+  chosen: boolean;
+}): string {
+  const lines = [
+    tr('# Правки резюме', '# Resume changes'),
+    '',
+    `${tr('Создано', 'Created')}: ${new Date().toLocaleString(locale())}`,
+    tr(
+      `Мастер-резюме: ${path.basename(c.master)} (шаблон ${c.template === 'pmo' ? 'PMO' : 'PM'}, ${c.chosen ? 'выбран вручную' : 'по ответу на вопрос 8'})`,
+      `Master resume: ${path.basename(c.master)} (${c.template === 'pmo' ? 'PMO' : 'PM'} template, ${c.chosen ? 'chosen by hand' : 'from the answer to question 8'})`,
+    ),
+    tr(
+      'В Word правки видны как исправления (вкладка «Рецензирование», автор JobPanic): их можно принять или отклонить по одной.',
+      'In Word the edits are tracked changes (Review tab, author JobPanic): accept or reject them one by one.',
+    ),
+    '',
+    tr('## Заголовок', '## Header'),
+    '',
+    c.tailored.header
+      ? tr(
+          `Было: ${c.tailored.header.before}\nСтало: ${c.tailored.header.after}\nПочему: заголовок повторяет название должности из вакансии (без кодов и пометок).`,
+          `Before: ${c.tailored.header.before}\nAfter: ${c.tailored.header.after}\nWhy: the header repeats the vacancy's position name (without codes and markers).`,
+        )
+      : c.tailored.headerProblem
+        ? `${tr('Не удалось', 'Failed')}: ${c.tailored.headerProblem}.`
+        : tr(`Без изменений: в заголовке уже «${c.position}» или строка с «|» не найдена.`, `Unchanged: the header already has “${c.position}”, or no line with “|” was found.`),
+    '',
+    tr('## Раздел Position', '## Position section'),
+    '',
+  ];
+  const why = tr(`ключевых слов из вакансии: ${c.keywords}, порог: ${c.min}`, `keywords from the vacancy: ${c.keywords}, threshold: ${c.min}`);
+  if (c.tailored.position === 'added') lines.push(tr(`Добавлен (${why}). Текст:`, `Added (${why}). Text:`), '', c.lookingFor);
+  else if (c.tailored.position === 'updated') lines.push(tr(`Текст заменён на текст под эту вакансию (${why}):`, `Text replaced with one for this vacancy (${why}):`), '', c.lookingFor);
+  else if (c.tailored.position === 'removed')
+    lines.push(tr(`Удалён: ключевых слов мало (${why}), а в мастере был раздел от другой вакансии.`, `Removed: too few keywords (${why}), and the master had a section from another vacancy.`));
+  else lines.push(tr(`Не добавлен: ключевых слов мало (${why}).`, `Not added: too few keywords (${why}).`));
+  lines.push('', '## Summary', '');
+  const area = `${industryLabel(c.industry.industry)} (${c.industry.reason})`;
+  if (c.tailored.summary)
+    lines.push(tr(`Отрасль вакансии: ${area}. В конец фразы про экспертизу вставлено: «${c.tailored.summary.after}».`, `Industry: ${area}. Inserted at the end of the expertise phrase: “${c.tailored.summary.after}”.`));
+  else if (c.tailored.summaryProblem) lines.push(tr(`Отрасль вакансии: ${area}. Не удалось: ${c.tailored.summaryProblem}.`, `Industry: ${area}. Failed: ${c.tailored.summaryProblem}.`));
+  else lines.push(tr(`Без изменений (отрасль вакансии: ${area}).`, `Unchanged (industry: ${area}).`));
+  lines.push('', tr('## Названия позиций', '## Job titles'), '');
+  for (const t of c.tailored.titles) {
+    const what = [
+      t.renamed && `${q(t.title)} → ${q(t.renamed)} (${tr('должность из вакансии', 'position from the vacancy')})`,
+      t.suffix && tr(`дописано «${t.suffix.replace(/^,\s*/, '')}», потому что вакансия про AI (вопрос 4)`, `added “${t.suffix.replace(/^,\s*/, '')}” because the job is about AI (question 4)`),
+    ].filter(Boolean);
+    lines.push(`${tr('Позиция', 'Job')} ${t.index}: ${what.join('; ')}.`);
+  }
+  lines.push(...c.titlesWhy);
+  if (c.tailored.titlesProblem)
+    lines.push(tr(`Не всё получилось: ${c.tailored.titlesProblem}. Проверьте резюме и rules/cv-tailoring.json.`, `Not everything worked: ${c.tailored.titlesProblem}. Check the resume and rules/cv-tailoring.json.`));
+  if (!c.tailored.titles.length && !c.titlesWhy.length && !c.tailored.titlesProblem)
+    lines.push(tr('Без изменений: названия уже такие, как нужно (с должностью из вакансии и хвостами).', 'Unchanged: the titles are already as needed (with the vacancy position and suffixes).'));
+  return lines.join('\n') + '\n';
+}

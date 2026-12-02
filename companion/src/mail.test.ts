@@ -1,0 +1,850 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { beforeEach, expect, it } from 'vitest';
+import { type Application, readApplication, setMark, writeApplication } from './applications.ts';
+import type { Gmail } from './gmail.ts';
+import { readCalls } from './gmail.ts';
+import { type Judgement, type MailDeps, answerMail, checkMail, daySearches, mailProgress, readLetter } from './mail.ts';
+import { mailAudit, readAudit } from './mail-audit.ts';
+import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
+import { addressesIn } from '../../shared/mail-address.ts';
+
+let root: string;
+/** Gmail: threads by id, each with its letters. */
+let box: Record<string, { id: string; from: string; to?: string[]; subject: string; text: string; date?: string; sent?: boolean }[]>;
+/** What the model says of a thread; without one it is not chosen to be read. */
+let says: Record<string, { application?: string; sure?: boolean; letters: Partial<Judgement['letters'][number]>[] }>;
+let calls: { tool: string; inputs: any[] }[];
+let prompts: string[];
+let trashFails: boolean;
+let labelThere: boolean;
+let labelFails: boolean;
+
+const viewUrl = 'https://mail.google.com/mail/?authuser=me@gmail.com#all/x';
+/** As in Gmail's list. */
+const undotted = (a: string) => a.replace(/\.(?=.*@)/g, '');
+
+const gmail: Gmail = async (tool, inputs) => {
+  calls.push({ tool, inputs });
+  return {
+    costUsd: 0.01,
+    results: inputs.map((i) => {
+      if (tool === 'trash_message') return trashFails ? { error: 'denied' } : { data: {} };
+      if (tool === 'list_labels') return { data: { labels: labelThere ? [{ labelId: 'Label_other', name: 'B Work/Old employer' }, { labelId: 'Label_work', name: 'B Work' }] : [] } };
+      if (tool === 'create_label') return { data: { labelId: 'Label_new', name: i.displayName } };
+      if (tool === 'label_message') return labelFails ? { error: 'denied' } : { data: {} };
+      if (tool === 'get_thread')
+        return { data: { messages: box[String(i.threadId)]!.map((l) => ({ id: l.id, threadId: i.threadId, sender: l.from, subject: l.subject, plaintextBody: l.text, date: l.date ?? '2026-12-01T10:00:00Z', labelIds: l.sent ? ['SENT'] : ['INBOX'], viewUrl, toRecipients: l.to ?? ['me@gmail.com'] })) } };
+      return { data: String(i.query).includes('before:') ? {} : { threads: Object.entries(box).map(([id, ls]) => ({ id, messages: ls.slice(-1).map((l) => ({ id: l.id, sender: undotted(l.from), subject: l.subject, toRecipients: (l.to ?? ['me@gmail.com']).map(undotted) })) })) } };
+    }),
+  };
+};
+
+const deps: MailDeps = {
+  gmail,
+  sessionsDir: '/none',
+  now: () => new Date('2026-12-01T18:00:00Z'),
+  ask: async (_system, user) => {
+    prompts.push(user);
+    if (!user.startsWith('APPLICATIONS')) {
+      const lines = user.split('THREADS\n')[1]!.split('\n');
+      return { costUsd: 0.01, result: { threads: lines.flatMap((l, i) => (Object.keys(says).some((id) => l.includes(box[id]!.at(-1)!.subject)) ? [i + 1] : [])) } as any };
+    }
+    const apps = user.split('\n\n')[0]!.split('\n').slice(1);
+    const threads = user.split('=== THREAD ').slice(1).map((t, i) => {
+      const id = Object.keys(says).find((k) => t.includes(`Subject: ${box[k]!.at(-1)!.subject}`))!;
+      const { application, sure = true, letters } = says[id]!;
+      return {
+        thread: i + 1, sure, application: application ? apps.findIndex((a) => a.includes(application)) + 1 : 0,
+        letters: letters.map((l, n) => ({ letter: n + 1, kind: 'other', sure: true, quote: '', ...l })),
+      };
+    });
+    return { costUsd: 0.01, result: { threads } as any };
+  },
+};
+
+function application(company: string, title: string, text?: string): string {
+  const folder = path.join(root, `${company} (${title})`);
+  fs.mkdirSync(folder);
+  const app: Application = { createdAt: '2026-11-30T10:00:00.000Z', company, title, position: title, urls: [], sessionIds: [`s-${company}-${title}`], cvFile: '', status: 'applied', appliedAt: '2026-11-30T11:00:00.000Z' };
+  writeApplication(folder, app);
+  if (text) fs.writeFileSync(path.join(folder, 'vacancy.md'), `# ${title}\n\n## Описание\n\n${text}`);
+  return folder;
+}
+
+const trashed = () => calls.filter((c) => c.tool === 'trash_message').flatMap((c) => c.inputs.map((i) => i.messageId));
+const receipt = { from: 'no-reply@ats.rippling.com', subject: 'Thank you for applying to Perle', text: 'Thank you for applying to Perle! We have received your application.' };
+const received = { kind: 'received' as const, quote: 'We have received your application' };
+
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'mail-'));
+  box = {};
+  says = {};
+  calls = [];
+  prompts = [];
+  trashFails = false;
+  labelThere = true;
+  labelFails = false;
+});
+
+it('saves a receipt whole, and only then moves it to the trash', async () => {
+  const folder = application('Perle', 'Operations Specialist');
+  box.t1 = [{ id: 't1', ...receipt }];
+  says.t1 = { application: 'Perle', letters: [received] };
+  const r = await checkMail(root, deps);
+  expect(r).toMatchObject({ questions: [], report: { found: 1, read: 1, trashed: 1, problems: [] } });
+  expect(r.previous).toBeUndefined();
+  // As it is after the trash.
+  expect(r.report.linked).toMatchObject([{ company: 'Perle', marked: false, letter: { id: 't1', trash: '2026-12-01T18:00:00.000Z' } }]);
+  expect(trashed()).toEqual(['t1']);
+  const [ref] = readApplication(folder)!.mail!;
+  expect(ref).toMatchObject({ id: 't1', kind: 'received', trash: '2026-12-01T18:00:00.000Z', url: viewUrl });
+  expect(fs.readFileSync(path.join(folder, ref!.file), 'utf8')).toContain(receipt.text);
+  expect(r.applications[0]!.app.mail).toEqual(readApplication(folder)!.mail);
+
+  // Not listed as new, nor paid for, nor moved again.
+  calls = [];
+  prompts = [];
+  // The report of the check that did something is still there.
+  expect(await checkMail(root, deps)).toMatchObject({ report: { found: 0, read: 0, linked: [] }, previous: r.report });
+  expect(prompts).toEqual([]);
+  expect(trashed()).toEqual([]);
+});
+
+it('tries again to move a receipt that could not be moved', async () => {
+  const folder = application('Perle', 'Operations Specialist');
+  box.t1 = [{ id: 't1', ...receipt }];
+  says.t1 = { application: 'Perle', letters: [received] };
+  trashFails = true;
+  expect((await checkMail(root, deps)).report.problems).toHaveLength(1);
+  expect(readApplication(folder)!.mail![0]!.trash).toBe('wanted');
+  trashFails = false;
+  await checkMail(root, deps);
+  expect(readApplication(folder)!.mail![0]!.trash).toBe('2026-12-01T18:00:00.000Z');
+});
+
+it('writes down every change in Gmail, a failed one too, for the audit page', async () => {
+  const folder = application('Perle', 'Operations Specialist');
+  box.t1 = [{ id: 't1', ...receipt }];
+  says.t1 = { application: 'Perle', letters: [received] };
+  trashFails = true;
+  labelThere = false;
+  await checkMail(root, deps);
+  const vacancy = { application: 's-Perle-Operations Specialist', company: 'Perle', title: 'Operations Specialist' };
+  expect(readAudit(root)).toMatchObject([
+    { action: 'create-label', label: 'B Work', ok: true },
+    { action: 'label', label: 'B Work', ok: true, letter: { id: 't1', subject: receipt.subject }, vacancy },
+    { action: 'trash', ok: false, error: 'denied', letter: { id: 't1' }, vacancy },
+  ]);
+  expect(mailAudit(root)).toMatchObject({ waiting: { trash: [{ letter: { id: 't1' } }], label: [] }, letters: [{ company: 'Perle', status: 'applied' }] });
+  trashFails = false;
+  await checkMail(root, deps);
+  expect(readAudit(root).at(-1)).toMatchObject({ action: 'trash', ok: true, letter: { id: 't1' } });
+  const audit = mailAudit(root);
+  expect(audit.events.filter((e) => e.restored)).toEqual([]);
+  expect(audit.waiting.trash).toEqual([]);
+
+  // Moved before the journal existed: known from application.json.
+  fs.rmSync(path.join(root, 'mail', 'audit.jsonl'));
+  expect(mailAudit(root).events).toMatchObject([{ action: 'trash', ok: true, restored: true, at: readApplication(folder)!.mail![0]!.trash, vacancy }]);
+});
+
+it('never moves a conversation, a letter of the user, an uncertain receipt or any other letter; a refusal always', async () => {
+  application('Agentplace', 'Programs Lead');
+  application('Perle', 'Operations Specialist');
+  application('Bain', 'Consultant');
+  box.talk = [
+    { id: 'talk', from: 'me@gmail.com', subject: 'Application', text: 'Hello Agentplace, my CV', sent: true },
+    { id: 'talk2', from: 'n@agentplace.io', subject: 'Re: Application: talk', text: 'Thank you for your application! Agentplace' },
+  ];
+  says.talk = { application: 'Agentplace', letters: [{}, { kind: 'received', quote: 'Thank you for your application' }] };
+  box.mine = [{ id: 'mine', from: 'me@gmail.com', subject: 'My letter', text: 'Perle, we have received your application', sent: true }];
+  says.mine = { application: 'Perle', letters: [received] };
+  box.unsure = [{ id: 'unsure', ...receipt, subject: 'Perle again' }];
+  says.unsure = { application: 'Perle', letters: [{ ...received, sure: false }] };
+  box.no = [{ id: 'no', from: 'x@bain.com', subject: 'Update', text: 'Bain will pursue other recruits' }];
+  says.no = { application: 'Bain', letters: [{ kind: 'rejected', quote: 'pursue other recruits' }] };
+  const r = await checkMail(root, deps);
+  expect(r.report.linked).toHaveLength(5);
+  expect(r.questions).toEqual([]);
+  expect(trashed()).toEqual(['no']);
+});
+
+it('sets a mark by the date of the letter, and a later click wins', async () => {
+  const bain = application('Bain', 'Consultant');
+  const acme = application('Acme', 'PM');
+  setMark(acme, { kind: 'interview', value: false, at: '2026-12-01T12:00:00.000Z' });
+  box.no = [{ id: 'no', from: 'x@bain.com', subject: 'Update', text: 'Bain will pursue other recruits' }];
+  says.no = { application: 'Bain', letters: [{ kind: 'rejected', quote: 'pursue other recruits' }] };
+  box.call = [{ id: 'call', from: 'hr@acme.com', subject: 'Interview', text: 'Please choose a time for a call' }];
+  says.call = { application: 'Acme', letters: [{ kind: 'interview', quote: 'choose a time' }] };
+  await checkMail(root, deps);
+  expect(readApplication(bain)).toMatchObject({ status: 'applied', rejectedAt: '2026-12-01T10:00:00.000Z' });
+  expect(readApplication(acme)!.interviewAt).toBeUndefined();
+  expect(readApplication(acme)!.mail).toHaveLength(1);
+});
+
+it('asks when the model is not sure, and saves nothing until the answer', async () => {
+  const folder = application('Cambium Assessment', 'Quality Lead');
+  box.t1 = [{ id: 't1', from: 'cambiumlearning@myworkday.com', subject: 'Thank You for Applying!', text: 'We have received your application. Cambium Learning Group' }];
+  says.t1 = { application: 'Cambium', sure: false, letters: [received] };
+  const { questions } = await checkMail(root, deps);
+  expect(questions).toMatchObject([{ id: 't1', linked: false, company: 'Cambium Assessment', letters: [{ kind: 'received' }] }]);
+  expect(readApplication(folder)!.mail).toBeUndefined();
+  expect(trashed()).toEqual([]);
+  // Still asked after the next check.
+  expect((await checkMail(root, deps)).questions).toHaveLength(1);
+
+  const r = await answerMail(root, 't1', true, deps);
+  expect(r.questions).toEqual([]);
+  expect(trashed()).toEqual(['t1']);
+  expect(r).toMatchObject({ trashed: 1, linked: [{ company: 'Cambium Assessment', letter: { trash: '2026-12-01T18:00:00.000Z' } }] });
+  expect(r.applications[0]!.app.mail![0]).toMatchObject({ kind: 'received', trash: '2026-12-01T18:00:00.000Z' });
+  expect((await checkMail(root, deps)).previous).toMatchObject({ trashed: 1, linked: r.linked });
+  // A second click does nothing.
+  expect(await answerMail(root, 't1', true, deps)).toMatchObject({ linked: [], trashed: 0 });
+  expect(trashed()).toEqual(['t1']);
+});
+
+it('leaves everything as it is after a no', async () => {
+  const folder = application('Cambium Assessment', 'Quality Lead');
+  box.t1 = [{ id: 't1', from: 'a@b.com', subject: 'Hello', text: 'Cambium: other recruits' }];
+  says.t1 = { application: 'Cambium', sure: false, letters: [{ kind: 'rejected', quote: 'other recruits' }] };
+  expect((await checkMail(root, deps)).questions).toHaveLength(1);
+  expect(await answerMail(root, 't1', false, deps)).toMatchObject({ questions: [], linked: [], applications: [] });
+  expect(readApplication(folder)).not.toHaveProperty('mail');
+  expect(readApplication(folder)).not.toHaveProperty('rejectedAt');
+  expect((await checkMail(root, deps)).questions).toEqual([]);
+});
+
+it('does not ask again after a no when the thread gets a new letter', async () => {
+  application('Cambium Assessment', 'Quality Lead');
+  box.t1 = [{ id: 't1', from: 'a@b.com', subject: 'Hello', text: 'Cambium' }];
+  says.t1 = { application: 'Cambium', sure: false, letters: [{}] };
+  expect((await checkMail(root, deps)).questions).toHaveLength(1);
+  await answerMail(root, 't1', false, deps);
+  box.t1.push({ id: 't1b', from: 'a@b.com', subject: 'Hello again', text: 'Cambium' });
+  says.t1.letters = [{}, {}];
+  expect(await checkMail(root, deps)).toMatchObject({ questions: [], report: { read: 1 } });
+});
+
+it('never saves or marks a letter twice when the list of those dealt with is lost', async () => {
+  const folder = application('Bain', 'Consultant');
+  box.t1 = [{ id: 't1', from: 'x@bain.com', subject: 'Update', text: 'Bain will pursue other recruits' }];
+  says.t1 = { application: 'Bain', letters: [{ kind: 'rejected', quote: 'pursue other recruits' }] };
+  expect((await checkMail(root, deps)).report.linked).toMatchObject([{ marked: true }]);
+  setMark(folder, { kind: 'rejected', value: false, at: '2026-12-01T19:00:00.000Z' });
+  const before = readApplication(folder);
+  fs.rmSync(path.join(root, 'mail'), { recursive: true });
+  expect((await checkMail(root, deps)).report.linked).toEqual([]);
+  expect(readApplication(folder)).toEqual(before);
+  expect(fs.readdirSync(path.join(folder, 'mail'))).toHaveLength(1);
+});
+
+it('joins a check that is on its way', async () => {
+  application('Perle', 'Operations Specialist');
+  box.t1 = [{ id: 't1', ...receipt }];
+  says.t1 = { application: 'Perle', letters: [received] };
+  const [a, b] = await Promise.all([checkMail(root, deps), checkMail(root, deps)]);
+  expect(a).toBe(b);
+  expect(calls.map((c) => c.tool)).toEqual(['search_threads', 'get_thread', 'list_labels', 'label_message', 'trash_message']);
+});
+
+it('keeps a thread in one vacancy when a question about it is answered during a check', async () => {
+  const cambium = application('Cambium Assessment', 'Quality Lead');
+  const perle = application('Perle', 'Operations Specialist');
+  box.t1 = [{ id: 't1', from: 'a@b.com', subject: 'Hello', text: 'Cambium' }];
+  says.t1 = { application: 'Cambium', sure: false, letters: [{}] };
+  expect((await checkMail(root, deps)).questions).toHaveLength(1);
+  box.t1.push({ id: 't1b', from: 'a@b.com', subject: 'Perle', text: 'Perle' });
+  says.t1 = { application: 'Perle', letters: [{}, {}] };
+  await checkMail(root, {
+    ...deps,
+    ask: async (system, user, schema) => {
+      if (user.startsWith('APPLICATIONS')) await answerMail(root, 't1', true, deps);
+      return deps.ask(system, user, schema);
+    },
+  });
+  expect(readApplication(cambium)!.mail!.map((m) => m.id)).toEqual(['t1', 't1b']);
+  expect(readApplication(perle)!.mail).toBeUndefined();
+});
+
+it('needs the position when there are several applications to the company', async () => {
+  application('BCG', 'BI Product Manager');
+  application('BCG', 'People Projects Manager');
+  box.t1 = [{ id: 't1', from: 'x@bcg.com', subject: 'One', text: 'BCG: other recruits' }];
+  says.t1 = { application: 'BCG | BI', letters: [{ kind: 'rejected', quote: 'other recruits' }] };
+  box.t2 = [{ id: 't2', from: 'x@bcg.com', subject: 'Two', text: 'BCG, People Projects Manager: other recruits' }];
+  says.t2 = { application: 'BCG | People', letters: [{ kind: 'rejected', quote: 'other recruits' }] };
+  const r = await checkMail(root, deps);
+  expect(r.questions.map((q) => q.id)).toEqual(['t1']);
+  expect(r.report.linked.map((l) => l.title)).toEqual(['People Projects Manager']);
+});
+
+it('asks about a status whose quote is not in the letter, and does not write it down before', async () => {
+  const folder = application('Bain', 'Consultant');
+  box.t1 = [{ id: 't1', from: 'x@bain.com', subject: 'Bain', text: 'Thank you for your time' }];
+  says.t1 = { application: 'Bain', letters: [{ kind: 'rejected', quote: 'we said no' }] };
+  const r = await checkMail(root, deps);
+  expect(r.questions).toMatchObject([{ id: 't1', linked: true, letters: [{ kind: 'rejected' }] }]);
+  expect(readApplication(folder)).toMatchObject({ mail: [{ kind: 'other' }] });
+  expect(readApplication(folder)!.rejectedAt).toBeUndefined();
+  // A newer letter of the same thread (whose first letter has its id) leaves the question.
+  box.t1.push({ id: 't1b', from: 'x@bain.com', subject: 'Bain 2', text: 'Best wishes' });
+  says.t1 = { application: 'Bain', letters: [{}, {}] };
+  expect((await checkMail(root, deps)).questions).toHaveLength(1);
+  await answerMail(root, 't1', true, deps);
+  expect(readApplication(folder)).toMatchObject({ rejectedAt: '2026-12-01T10:00:00.000Z', mail: [{ id: 't1', kind: 'rejected' }, { id: 't1b', kind: 'other' }] });
+});
+
+it('reads only what may be about work', async () => {
+  application('Perle', 'Operations Specialist');
+  box.digest = [{ id: 'digest', from: 'jobalerts-noreply@linkedin.com', subject: 'Perle is hiring', text: 'SECRET' }];
+  box.doctor = [{ id: 'doctor', from: 'clinic@x.pt', subject: 'Consulta', text: 'SECRET' }];
+  expect(await checkMail(root, deps)).toMatchObject({ report: { found: 2, digests: 1, notWork: 1, read: 0, problems: [] } });
+  expect(calls.some((c) => c.tool === 'get_thread')).toBe(false);
+  expect(prompts).toHaveLength(1);
+  expect(prompts[0]).not.toContain('Perle is hiring');
+});
+
+it('lists the days without a gap', () => {
+  expect(daySearches(new Date(2026, 10, 29, 23), new Date(2026, 11, 1, 1))).toEqual([
+    'after:2026/11/29 before:2026/11/30', 'after:2026/11/30 before:2026/12/01', 'after:2026/12/01',
+  ]);
+});
+
+it('takes only the results of the calls it asked for, never what the model says', () => {
+  const line = (o: object) => JSON.stringify(o);
+  const use = (id: string, input: object, name = 'T') => line({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name, input }] } });
+  const result = (id: string, content: string, is_error = false) => line({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content, is_error }] } });
+  const out = [
+    line({ type: 'system', subtype: 'init', tools: ['T'] }),
+    use('1', { q: 'b' }), use('2', { q: 'injected' }), use('3', { q: 'a' }), use('4', { q: 'a' }, 'other'),
+    result('2', '{"n":0}'),
+    line({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: '1', content: '<persisted-output> {"n":' }] }, tool_use_result: { content: '{"n":2}' } }),
+    result('3', 'no', true), result('4', '{"n":9}'),
+    line({ type: 'assistant', message: { content: [{ type: 'text', text: '{"n":7}' }] } }),
+    line({ type: 'result', total_cost_usd: 0.5 }),
+  ].join('\n');
+  expect(readCalls(out, 'T', [{ q: 'a' }, { q: 'b' }, { q: 'c' }])).toEqual({
+    hasTool: true, costUsd: 0.5, results: [{ error: 'no' }, { data: { n: 2 } }, { error: expect.any(String) }],
+  });
+});
+
+const mails = (folder: string) => (readApplication(folder)!.mail ?? []).map((m) => m.id);
+
+it('links by an address of the vacancy, to or from it, whatever the model says', async () => {
+  const decskill = application('Decskill', 'AI Specialist', 'Write to Maria.Costa@decskill.com.');
+  const acme = application('Acme', 'PM', 'Contact: hr@acme.com');
+  box.sent = [{ id: 'sent', from: 'me@gmail.com', to: ['maria.costa@decskill.com'], subject: 'CA/AI', text: 'My CV', sent: true }];
+  box.got = [{ id: 'got', from: 'hr@acme.com', subject: 'Hello', text: 'We chose other people' }];
+  says.sent = { sure: false, letters: [{}] };
+  says.got = { application: 'Decskill', letters: [{ kind: 'rejected', quote: 'chose other people' }] };
+  const r = await checkMail(root, deps);
+  expect(r).toMatchObject({ questions: [], report: { read: 2, unlinked: [] } });
+  expect(mails(decskill)).toEqual(['sent']);
+  expect(mails(acme)).toEqual(['got']);
+  expect(readApplication(acme)!.rejectedAt).toBeDefined();
+  expect(r.report.linked.map((l) => l.application).sort()).toEqual(['s-Acme-PM', 's-Decskill-AI Specialist']);
+});
+
+it('finds the address in an analysis of the vacancy too', async () => {
+  const folder = application('Unknown', 'PM', 'No address here');
+  const sessionsDir = path.join(root, 'sessions');
+  fs.mkdirSync(path.join(sessionsDir, 's-Unknown-PM'), { recursive: true });
+  fs.writeFileSync(path.join(sessionsDir, 's-Unknown-PM', 'vacancy.md'), '# PM\n\n## Описание\n\njordan@ensitech.com');
+  box.t1 = [{ id: 't1', from: 'me@gmail.com', to: ['jordan@ensitech.com'], subject: 'My CV', text: 'Hello', sent: true }];
+  says.t1 = { letters: [{}] };
+  await checkMail(root, { ...deps, sessionsDir });
+  expect(mails(folder)).toEqual(['t1']);
+});
+
+it('reads a letter left out before once again for its address, and answers an old question by it', async () => {
+  const perle = application('Perle', 'Operations Specialist');
+  const late = application('Decskill', 'AI Specialist');
+  const asked = application('Cambium Assessment', 'Quality Lead');
+  box.perle = [{ id: 'perle', ...receipt }];
+  says.perle = { application: 'Perle', letters: [received] };
+  box.late = [{ id: 'late', from: 'me@gmail.com', to: ['a.b@decskill.com'], subject: 'CA/AI', text: 'My CV', sent: true }];
+  box.asked = [{ id: 'asked', from: 'q@jobs.com', subject: 'Question', text: 'Cambium' }];
+  says.asked = { application: 'Cambium', sure: false, letters: [{}] };
+  expect((await checkMail(root, deps)).questions).toHaveLength(1);
+  expect([mails(perle), mails(late)]).toEqual([['perle'], []]);
+
+  fs.writeFileSync(path.join(late, 'vacancy.md'), '## Описание\n\na.b@decskill.com');
+  fs.writeFileSync(path.join(asked, 'vacancy.md'), '## Описание\n\nq@jobs.com');
+  says.late = { letters: [{}] };
+  expect(await checkMail(root, deps)).toMatchObject({ questions: [], report: { found: 0, read: 1 } });
+  expect([mails(late), mails(asked)]).toEqual([['late'], ['asked']]);
+  expect((await checkMail(root, deps)).report.read).toBe(0);
+});
+
+it('never takes the own address or a no-reply one for a contact', async () => {
+  const perle = application('Perle', 'Operations Specialist');
+  const other = application('Other', 'PM', 'me@gmail.com, no-reply@ats.rippling.com');
+  box.t1 = [{ id: 't1', ...receipt }];
+  says.t1 = { application: 'Perle', letters: [received] };
+  await checkMail(root, deps);
+  box.doctor = [{ id: 'doctor', from: 'clinic@x.pt', subject: 'Consulta', text: 'SECRET' }];
+  box.self = [{ id: 'self', from: 'me@gmail.com', to: ['me@gmail.com'], subject: 'Note', text: 'SECRET', sent: true }];
+  expect((await checkMail(root, deps)).report).toMatchObject({ found: 2, read: 0 });
+  expect([mails(perle), mails(other)]).toEqual([['t1'], []]);
+});
+
+it('does not decide by the address alone when several vacancies have it, or the letter names another position', async () => {
+  const one = application('Agency', 'Data Manager', 'x@agency.com');
+  const two = application('Client', 'Scrum Master', 'x@agency.com');
+  const acme = application('Acme', 'Data Lead', 'hr@acme.com');
+  const acme2 = application('Acme', 'Delivery Lead');
+  box.vague = [{ id: 'vague', from: 'x@agency.com', subject: 'Hi', text: 'Hello' }];
+  says.vague = { application: 'Agency', letters: [{}] };
+  box.named = [{ id: 'named', from: 'x@agency.com', subject: 'Scrum Master role', text: 'Hello' }];
+  says.named = { application: 'Client', letters: [{}] };
+  box.other = [{ id: 'other', from: 'hr@acme.com', subject: 'Delivery Lead at Acme', text: 'Hello' }];
+  says.other = { application: 'Acme | Delivery', letters: [{}] };
+  const r = await checkMail(root, deps);
+  expect(r.questions.map((q) => q.id)).toEqual(['vague']);
+  expect([one, two, acme, acme2].map(mails)).toEqual([[], ['named'], [], ['other']]);
+});
+
+it('keeps a no of the user against the address', async () => {
+  const folder = application('Cambium Assessment', 'Quality Lead');
+  box.t1 = [{ id: 't1', from: 'a@b.com', subject: 'Hello', text: 'Cambium' }];
+  says.t1 = { application: 'Cambium', sure: false, letters: [{}] };
+  expect((await checkMail(root, deps)).questions).toHaveLength(1);
+  await answerMail(root, 't1', false, deps);
+  fs.writeFileSync(path.join(folder, 'vacancy.md'), '## Описание\n\na@b.com');
+  box.t1.push({ id: 't1b', from: 'a@b.com', subject: 'Hello again', text: 'Hi' });
+  says.t1 = { application: 'Cambium', letters: [{}, {}] };
+  expect(await checkMail(root, deps)).toMatchObject({ questions: [], report: { read: 1 } });
+  expect(mails(folder)).toEqual([]);
+});
+
+it('compares addresses as Gmail lists them', () => {
+  expect(addressesIn('Sam.Lee@DataCrunch.io, samlee@datacrunch.io; (hiring@exante.eu). medium.com/@x')).toEqual(['samlee@datacrunch.io', 'hiring@exante.eu']);
+});
+
+it('says how far it is while it goes on', async () => {
+  application('Perle', 'Operations Specialist');
+  box.t1 = [{ id: 't1', ...receipt }];
+  says.t1 = { application: 'Perle', letters: [received] };
+  const steps: string[] = [];
+  const shares: number[] = [];
+  const note = () => {
+    const p = mailProgress(root)!;
+    steps.push(`${p.step} ${p.done}/${p.total}`);
+    shares.push(p.share);
+  };
+  await checkMail(root, { ...deps, gmail: (t, i) => (note(), gmail(t, i)), ask: (a, b, c) => (note(), deps.ask(a, b, c)) });
+  expect(steps).toEqual(['list 0/0', 'choose 0/0', 'read 0/1', 'judge 0/1', 'trash 1/1', 'trash 1/1', 'trash 1/1']); // the label: found, set; the trash
+  expect(shares).toEqual([...shares].sort((a, b) => a - b));
+  expect(mailProgress(root)).toBeNull();
+});
+
+/** appliedAt is 2026-11-30T11:00:00Z. */
+const letter = (id: string, text: string, date = '2026-12-01T10:00:00Z') => [{ id, from: `${id}@jobs.com`, subject: `About ${id}`, text, date }];
+const anHour = (time: string) => `2026-11-30T${time}Z`;
+
+it('links by a word that only this company has, not by one other vacancies have too', async () => {
+  const cambium = application('Cambium Assessment', 'Quality Lead');
+  const trade = application('Trade Nation', 'Head of Data');
+  application('Perle', 'Operations', 'You will work with trade partners');
+  box.c = letter('c', 'Cambium Learning Group thanks you');
+  says.c = { application: 'Cambium', letters: [{}] };
+  box.t = letter('t', 'We trade with you');
+  says.t = { application: 'Trade', letters: [{}] };
+  const r = await checkMail(root, deps);
+  expect(r.questions).toEqual([]);
+  expect(r.report.unlinked.map((l) => l.id)).toEqual(['t']);
+  expect([mails(cambium), mails(trade)]).toEqual([['c'], []]);
+});
+
+it('takes the position alone for nothing, not even for a question', async () => {
+  const folder = application('On The Spot Development', 'Senior Technical Delivery Manager');
+  box.t1 = letter('t1', 'The Senior Technical Delivery Manager position');
+  says.t1 = { application: 'On The Spot', letters: [{}] };
+  expect(await checkMail(root, deps)).toMatchObject({ questions: [], report: { unlinked: [{ id: 't1' }] } });
+  expect(mails(folder)).toEqual([]);
+});
+
+it.each([
+  ['10:56:00', true], // the form is sent before the click
+  ['10:54:00', false],
+  ['11:09:00', true],
+  ['11:11:00', false],
+])('with the company named, the time (%s) makes up for a model that is not sure: %s', async (time, linked) => {
+  const folder = application('Perle', 'Operations Specialist');
+  box.t1 = letter('t1', 'Perle thanks you', anHour(time));
+  says.t1 = { application: 'Perle', sure: false, letters: [{}] };
+  expect((await checkMail(root, deps)).questions).toHaveLength(linked ? 0 : 1);
+  expect(mails(folder)).toEqual(linked ? ['t1'] : []);
+});
+
+it('without the company needs the position, the time and a sure model; the time alone is asked about', async () => {
+  const both = application('Hidden client', 'Delivery Manager');
+  const alone = application('Other client', 'Data Lead');
+  box.both = letter('both', 'The Delivery Manager role', anHour('11:01:00'));
+  says.both = { application: 'Hidden', letters: [{}] };
+  box.alone = letter('alone', 'Thank you', anHour('11:01:00'));
+  says.alone = { application: 'Other', letters: [{}] };
+  expect((await checkMail(root, deps)).questions.map((q) => q.id)).toEqual(['alone']);
+  expect([mails(both), mails(alone)]).toEqual([['both'], []]);
+});
+
+it('tells two applications to a company apart by the time, unless both were sent then', async () => {
+  const first = application('BCG', 'BI Product Manager');
+  const second = application('BCG', 'People Projects Manager');
+  const sentAt = (folder: string, at: string) => setMark(folder, { kind: 'applied', value: true, at });
+  sentAt(second, anHour('13:00:00'));
+  box.t1 = letter('t1', 'BCG thanks you', anHour('13:01:00'));
+  says.t1 = { application: 'BCG | People', letters: [{}] };
+  expect((await checkMail(root, deps)).questions).toEqual([]);
+  expect([mails(first), mails(second)]).toEqual([[], ['t1']]);
+  sentAt(first, anHour('13:02:00'));
+  box.t2 = letter('t2', 'BCG thanks you again', anHour('13:03:00'));
+  says.t2 = { application: 'BCG | People', letters: [{}] };
+  expect((await checkMail(root, deps)).questions.map((q) => q.id)).toEqual(['t2']);
+});
+
+it('looks at the open questions again: links them, drops them or leaves them', async () => {
+  const perle = application('Perle', 'Operations Specialist');
+  const spot = application('On The Spot Development', 'Delivery Manager');
+  box.later = letter('later', 'Perle thanks you', anHour('12:00:00'));
+  says.later = { application: 'Perle', sure: false, letters: [{}] };
+  box.stays = letter('stays', 'Perle says hello');
+  says.stays = { application: 'Perle', sure: false, letters: [{}] };
+  expect((await checkMail(root, deps)).questions).toHaveLength(2);
+  // One asked by older rules.
+  const file = path.join(root, 'mail', 'state.json');
+  const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  const old = { ...state.questions[0].letters[0], id: 'old', threadId: 'old', from: 'old@jobs.com', subject: 'Delivery Manager', text: '' };
+  state.questions.push({ id: 'old', application: 's-On The Spot Development-Delivery Manager', linked: false, letters: [old] });
+  fs.writeFileSync(file, JSON.stringify(state));
+  setMark(perle, { kind: 'applied', value: true, at: anHour('12:01:00') });
+  prompts = [];
+  const r = await checkMail(root, deps);
+  expect(r.questions.map((q) => q.id)).toEqual(['stays']);
+  expect(r.report).toMatchObject({ read: 0, linked: [{ letter: { id: 'later' } }], unlinked: [{ id: 'old' }] });
+  expect([mails(perle), mails(spot), prompts]).toEqual([['later'], [], []]);
+});
+
+const emails = (folder: string) => Object.fromEntries((readApplication(folder)!.emails ?? []).map((e) => [e.address, e.source]));
+/** Links a letter from this address to the application. */
+async function learn(from: string, company: string, text = `${company} says hello`) {
+  box.first = [{ id: 'first', from, subject: 'First', text }];
+  says.first = { application: company, letters: [{}] };
+  expect((await checkMail(root, deps)).report.linked.map((l) => l.letter.id)).toContain('first');
+}
+
+it('keeps the addresses of the vacancy and of its letters, but not those of services, no-reply or the user', async () => {
+  const folder = application('Verda', 'TPM', 'Write to Jobs@verda.com (no-reply@verda.com).');
+  box.t1 = [
+    { id: 't1', from: 'me.too@gmail.com', to: ['sam.lee@datacrunch.io'], subject: 'Verda', text: 'Hello Verda', sent: true },
+    { id: 't2', from: 'verda@myworkday.com', subject: 'Re: Verda', text: 'Regards, Ann ann@verda.com; help: support@app.bamboohr.com', to: ['me@gmail.com', 'jobs@verda.com', 'notifications@calendly.com'] },
+  ];
+  says.t1 = { application: 'Verda', letters: [{}, {}] };
+  await checkMail(root, deps);
+  expect(emails(folder)).toEqual({
+    'jobs@verda.com': 'vacancy', 'sam.lee@datacrunch.io': 'letter', 'verda@myworkday.com': 'letter', 'ann@verda.com': 'letter',
+  });
+});
+
+it('links a later letter by an address of the letters, also one in a signature', async () => {
+  const folder = application('Verda', 'TPM');
+  await learn('hr@verda.com', 'Verda', 'Verda says hello. Ann.Lee@agency.com');
+  box.t1 = letter('t1', 'A short update');
+  box.t1[0]!.from = 'ann.lee@agency.com';
+  says.t1 = { sure: false, letters: [{}] };
+  await checkMail(root, deps);
+  expect(mails(folder)).toEqual(['first', 't1']);
+});
+
+it('never links by the address of a service that writes for many companies', async () => {
+  const folder = application('Torrero', 'Delivery Manager');
+  await learn('notifications@app.bamboohr.com', 'Torrero');
+  box.t1 = [{ id: 't1', from: 'notifications@app.bamboohr.com', subject: 'Second', text: 'Another company thanks you' }];
+  says.t1 = { letters: [{}] };
+  expect((await checkMail(root, deps)).report.unlinked.map((l) => l.id)).toEqual(['t1']);
+  expect([mails(folder), emails(folder)]).toEqual([['first'], {}]);
+});
+
+it('takes an address of the letters for the whole company: the position or the time chooses the vacancy', async () => {
+  const bi = application('BCG', 'BI Product Manager');
+  const people = application('BCG', 'People Projects Manager');
+  await learn('hr@bcg.com', 'BCG | BI', 'BCG, BI Product Manager');
+  box.vague = [{ id: 'vague', from: 'hr@bcg.com', subject: 'Vague', text: 'Hello' }];
+  says.vague = { application: 'BCG | BI', letters: [{}] };
+  box.named = [{ id: 'named', from: 'hr@bcg.com', subject: 'Named', text: 'The People Projects Manager role' }];
+  says.named = { application: 'BCG | People', letters: [{}] };
+  expect((await checkMail(root, deps)).questions.map((q) => q.id)).toEqual(['vague']);
+  expect([mails(bi), mails(people)]).toEqual([['first'], ['named']]);
+});
+
+it('asks when the model chose another application than the address of the letters, and follows a named company', async () => {
+  const one = application('Verda', 'TPM');
+  const two = application('Perle', 'Operations Specialist');
+  await learn('recruiter@agency.com', 'Verda');
+  box.differs = [{ id: 'differs', from: 'recruiter@agency.com', subject: 'Differs', text: 'Hello' }];
+  says.differs = { application: 'Perle', letters: [{}] };
+  box.named = [{ id: 'named', from: 'recruiter@agency.com', subject: 'Named', text: 'Perle would like to talk' }];
+  says.named = { application: 'Perle', letters: [{}] };
+  const { questions } = await checkMail(root, deps);
+  expect(questions).toMatchObject([{ id: 'differs' }]);
+  expect([mails(one), mails(two)]).toEqual([['first'], ['named']]);
+});
+
+it('takes the addresses of letters saved before there was such a list', async () => {
+  const folder = application('Verda', 'TPM');
+  await learn('hr@verda.com', 'Verda', 'Verda. Ann: ann@verda.com');
+  const { emails: _, ...app } = readApplication(folder)!;
+  writeApplication(folder, app);
+  await checkMail(root, deps);
+  expect(emails(folder)).toEqual({ 'hr@verda.com': 'letter', 'ann@verda.com': 'letter' });
+});
+
+it('reads a saved letter back, also when its text looks like its head', async () => {
+  const folder = application('Verda', 'TPM');
+  const text = 'Verda writes\n\nTo: nobody\n\nGmail: x\n\nBye';
+  await learn('hr@verda.com', 'Verda', text);
+  const [ref] = readApplication(folder)!.mail!;
+  expect(readLetter(folder, ref!)).toEqual({ to: 'me@gmail.com', text });
+  expect(readLetter(folder, { ...ref!, file: '../../application.json' })).toBeNull();
+});
+
+// ---- By hand (mail-link.ts)
+
+const refusal = { from: 'anna@perle.com', subject: 'Your application', text: 'Hello, we will not move forward.' };
+const refused = { kind: 'rejected' as const, quote: 'we will not move forward' };
+const mailOf = (folder: string) => (readApplication(folder)!.mail ?? []).map((m) => m.id);
+const texts = (dir: string) => (fs.existsSync(dir) ? fs.readdirSync(dir) : []);
+
+it('links a conversation the user chose: whole, with its mark, whatever the model says about the vacancy', async () => {
+  const perle = application('Perle', 'Lead');
+  application('Bain', 'Consultant');
+  box.t1 = [{ id: 't1', ...refusal }];
+  says.t1 = { letters: [refused] };
+  const r = await linkThread(root, perle, 't1', deps);
+  expect(prompts.at(-1)).toMatch(/THREAD 1 \(known: application \d\)/);
+  expect(r).toMatchObject({ questions: [], trashed: 1, problems: [], linked: [{ company: 'Perle', marked: true }], applications: [{ folder: perle }] }); // a refusal goes to the trash
+  expect(readApplication(perle)).toMatchObject({ rejectedAt: '2026-12-01T10:00:00.000Z', emails: [{ address: 'anna@perle.com', source: 'letter' }] });
+  // A check has nothing to do with it.
+  calls = [];
+  expect((await checkMail(root, deps)).report).toMatchObject({ found: 0, linked: [] });
+  // Again: nothing is read or saved twice.
+  calls = [];
+  await linkThread(root, perle, 't1', deps);
+  expect(calls).toEqual([]);
+  expect(mailOf(perle)).toEqual(['t1']);
+});
+
+it('moves a receipt linked by hand to the trash, and asks what an unclear letter means', async () => {
+  const perle = application('Perle', 'Lead');
+  box.t1 = [{ id: 't1', ...receipt }];
+  says.t1 = { letters: [received] };
+  expect((await linkThread(root, perle, 't1', deps)).trashed).toBe(1);
+  expect(trashed()).toEqual(['t1']);
+  box.t2 = [{ id: 't2', ...refusal, subject: 'Maybe' }];
+  says.t2 = { letters: [{ ...refused, sure: false }] };
+  const r = await linkThread(root, perle, 't2', deps);
+  expect(r.questions).toMatchObject([{ id: 't2', linked: true, company: 'Perle' }]);
+  expect(readApplication(perle)!.rejectedAt).toBeUndefined();
+});
+
+it('saves nothing when the conversation cannot be read', async () => {
+  const perle = application('Perle', 'Lead');
+  const failing: MailDeps = { ...deps, gmail: async () => ({ costUsd: 0, results: [{ error: 'denied' }] }) };
+  await expect(linkThread(root, perle, 't1', failing)).rejects.toThrow('denied');
+  expect(readApplication(perle)!.mail).toBeUndefined();
+});
+
+it('moves a conversation from another vacancy with its text, mark, addresses and question, without Gmail', async () => {
+  const perle = application('Perle', 'Lead');
+  const bain = application('Bain', 'Consultant');
+  box.t1 = [{ id: 't1', ...refusal }, { id: 't1b', ...refusal, subject: 'Re: more', date: '2026-12-01T12:00:00Z' }];
+  says.t1 = { letters: [refused, { kind: 'interview', quote: 'Hello', sure: false }] };
+  await linkThread(root, bain, 't1', deps);
+  expect(readApplication(bain)!.rejectedAt).toBeDefined();
+  calls = [];
+  const r = await linkThread(root, perle, 't1', deps);
+  expect(calls).toEqual([]);
+  expect(r.applications.map((a) => a.folder).sort()).toEqual([bain, perle].sort());
+  expect(r.questions).toMatchObject([{ id: 't1b', company: 'Perle' }]);
+  expect(readApplication(perle)).toMatchObject({ rejectedAt: '2026-12-01T10:00:00.000Z', emails: [{ address: 'anna@perle.com' }] });
+  expect(readApplication(bain)).toMatchObject({ mail: [], emails: [] });
+  expect(readApplication(bain)!.rejectedAt).toBeUndefined();
+  expect(texts(path.join(bain, 'mail'))).toEqual([]);
+  expect(readLetter(perle, readApplication(perle)!.mail![0]!)!.text).toBe(refusal.text);
+});
+
+it('takes a conversation away without losing it, and puts it back even when Gmail has it no more', async () => {
+  const perle = application('Perle', 'Lead');
+  box.t1 = [{ id: 't1', ...refusal }];
+  says.t1 = { application: 'Perle', letters: [refused] };
+  await checkMail(root, deps);
+  expect(mailOf(perle)).toEqual(['t1']);
+  await unlinkThread(root, perle, 't1', deps);
+  expect(readApplication(perle)).toMatchObject({ mail: [], emails: [] });
+  expect(readApplication(perle)!.rejectedAt).toBeUndefined();
+  expect(texts(path.join(root, 'mail', 'unlinked'))).toHaveLength(1);
+
+  // A new letter: the automatic check does not link it there again, nor asks.
+  box.t1.push({ id: 't1b', ...refusal, date: '2026-12-01T12:00:00Z' });
+  expect(await checkMail(root, deps)).toMatchObject({ questions: [], report: { read: 1, linked: [] } });
+  expect(mailOf(perle)).toEqual([]);
+
+  const down: MailDeps = { ...deps, gmail: async () => { throw new Error('gone'); } };
+  expect(await searchMail(root, 'anna application', down)).toMatchObject({ problem: 'gone', threads: [{ threadId: 't1', letters: 1 }] });
+  const r = await linkThread(root, perle, 't1', down);
+  expect(r.problems).toHaveLength(1);
+  expect(mailOf(perle)).toEqual(['t1']);
+  expect(readApplication(perle)!.rejectedAt).toBe('2026-12-01T10:00:00.000Z');
+  expect(readLetter(perle, readApplication(perle)!.mail![0]!)!.text).toBe(refusal.text);
+  expect(texts(path.join(root, 'mail', 'unlinked'))).toEqual([]);
+
+  // With Gmail it also gets the letters that came while it was away.
+  await unlinkThread(root, perle, 't1', deps);
+  says.t1 = { letters: [refused, refused] };
+  await linkThread(root, perle, 't1', deps);
+  expect(mailOf(perle)).toEqual(['t1', 't1b']);
+});
+
+it('keeps a mark the user clicked, and one that another letter says too, when a letter is taken away', async () => {
+  const perle = application('Perle', 'Lead');
+  for (const [id, date] of [['t1', '2026-12-01T10:00:00Z'], ['t2', '2026-12-01T11:00:00Z']] as const) {
+    box[id] = [{ id, ...refusal, subject: id, date }];
+    says[id] = { letters: [refused] };
+    await linkThread(root, perle, id, deps);
+  }
+  await unlinkThread(root, perle, 't1', deps);
+  expect(readApplication(perle)).toMatchObject({ rejectedAt: '2026-12-01T11:00:00.000Z', emails: [{ address: 'anna@perle.com' }] });
+  setMark(perle, { kind: 'rejected', value: true, at: '2026-12-01T13:00:00.000Z' });
+  await unlinkThread(root, perle, 't2', deps);
+  expect(readApplication(perle)!.rejectedAt).toBe('2026-12-01T13:00:00.000Z');
+});
+
+it('finds conversations in Gmail and says what they are linked to', async () => {
+  const perle = application('Perle', 'Lead');
+  box.t1 = [{ id: 't1', ...refusal }];
+  says.t1 = { letters: [refused] };
+  await linkThread(root, perle, 't1', deps);
+  box['1a232691bef891dc'] = [{ id: 'x', from: 'b@bain.com', subject: 'Bain', text: '' }];
+  calls = [];
+  const { threads, problem } = await searchMail(root, '  from:x \n y ', deps);
+  expect(problem).toBeUndefined();
+  expect(calls[0]!.inputs).toEqual([{ query: 'from:x y', pageSize: 25 }]);
+  expect(threads.find((t) => t.threadId === 't1')).toMatchObject({ date: '', linked: { company: 'Perle', application: 's-Perle-Lead' } });
+  expect(threads.find((t) => t.threadId !== 't1')!.date.slice(0, 16)).toBe('2026-12-01T16:21');
+  expect(threads.find((t) => t.threadId !== 't1')!.linked).toBeUndefined();
+  await expect(searchMail(root, ' ', deps)).rejects.toThrow();
+});
+
+const labelCalls = () => calls.filter((c) => c.tool === 'label_message').flatMap((c) => c.inputs);
+
+it('labels every conversation about work «B Work», those linked before too, and tries again what failed', async () => {
+  const folder = application('Perle', 'Operations Specialist');
+  // Linked before labels were set.
+  writeApplication(folder, { ...readApplication(folder)!, mail: [{ id: 'old', threadId: 'old', url: viewUrl, date: '2026-11-30T12:00:00Z', from: 'x@perle.com', subject: 'Hi', kind: 'other', file: 'mail/x.md' }] });
+  box.t1 = [{ id: 't1', ...receipt }];
+  says.t1 = { application: 'Perle', letters: [received] };
+  box.job = [{ id: 'job', from: 'anna@agency.com', subject: 'A role for you', text: 'Would you be open to a PM role at Acme?' }];
+  says.job = { letters: [{}] };
+  (says.job as any).work = true;
+  box.shop = [{ id: 'shop', from: 'news@shop.com', subject: 'Sale', text: 'Shoes' }];
+  says.shop = { letters: [{}] };
+  labelFails = true;
+  const first = await checkMail(root, { ...deps, ask: withWork(deps.ask) });
+  expect(first.report.problems.join()).toMatch(/B Work/);
+  expect(first.report.labeled).toBe(0);
+  calls = [];
+  labelFails = false;
+  const r = await checkMail(root, { ...deps, ask: withWork(deps.ask) });
+  expect(calls.filter((c) => c.tool === 'list_labels')).toHaveLength(1); // the id is looked up again after a failure
+  expect(labelCalls().map((i) => i.messageId).sort()).toEqual(['job', 'old', 't1']);
+  expect(labelCalls().every((i) => i.labelIds[0] === 'Label_work')).toBe(true);
+  expect(r.report.labeled).toBe(3);
+  expect(r.report.labeledLetters!.map((l) => l.subject).sort()).toEqual(['A role for you', 'Hi', receipt.subject].sort());
+  calls = [];
+  await checkMail(root, deps);
+  expect(labelCalls()).toEqual([]);
+});
+
+it('makes the label when there is none, and keeps its id', async () => {
+  application('Perle', 'Operations Specialist');
+  labelThere = false;
+  box.t1 = [{ id: 't1', ...receipt }];
+  says.t1 = { application: 'Perle', letters: [received] };
+  await checkMail(root, deps);
+  expect(calls.find((c) => c.tool === 'create_label')?.inputs).toEqual([{ displayName: 'B Work' }]);
+  expect(labelCalls()).toEqual([{ messageId: 't1', labelIds: ['Label_new'] }]);
+  box.t2 = [{ id: 't2', ...receipt, subject: 'Again' }];
+  says.t2 = { application: 'Perle', letters: [received] };
+  calls = [];
+  await checkMail(root, deps);
+  expect(calls.map((c) => c.tool)).not.toContain('list_labels');
+  expect(labelCalls()).toEqual([{ messageId: 't2', labelIds: ['Label_new'] }]);
+});
+
+it('moves a refusal saved before to the trash, never a letter of the user or one taken back from the trash', async () => {
+  const folder = application('Perle', 'Operations Specialist');
+  const letter = (id: string, more: object) => ({ id, threadId: id, url: viewUrl, date: '2026-11-30T12:00:00Z', from: 'x@perle.com', subject: 'No', kind: 'rejected' as const, file: `mail/${id}.md`, ...more });
+  fs.mkdirSync(path.join(folder, 'mail'));
+  for (const id of ['r1', 'r2', 'r3']) fs.writeFileSync(path.join(folder, 'mail', `${id}.md`), 'x');
+  writeApplication(folder, { ...readApplication(folder)!, mail: [letter('r1', {}), letter('r2', { trash: '2026-11-30T13:00:00Z' }), letter('r3', { from: 'me@gmail.com' })] });
+  const r = await checkMail(root, deps);
+  expect(trashed()).toEqual(['r1']);
+  expect(r.report.trashedLetters).toEqual([expect.objectContaining({ id: 'r1', subject: 'No' })]);
+});
+
+/** The fake model with `work` from `says`. */
+function withWork(ask: MailDeps['ask']): MailDeps['ask'] {
+  return async (system, user, schema) => {
+    const r = await ask(system, user, schema);
+    if (!user.startsWith('APPLICATIONS')) return r;
+    const threads = (r.result as any).threads.map((t: any, i: number) => {
+      const chunk = user.split('=== THREAD ').slice(1)[i]!;
+      const id = Object.keys(says).find((k) => chunk.includes(`Subject: ${box[k]!.at(-1)!.subject}`))!;
+      return { ...t, work: !!(says[id] as any).work };
+    });
+    return { ...r, result: { threads } as any };
+  };
+}
+
+it('reports the vacancies marked "sent" by the letters and the addresses saved to them', async () => {
+  const folder = application('Perle', 'Operations Specialist');
+  writeApplication(folder, { ...readApplication(folder)!, status: 'ready', appliedAt: undefined });
+  box.t1 = [{ id: 't1', from: 'anna@perle.com', subject: 'Thank you for applying to Perle', text: 'Thank you for applying to Perle! We have received your application.' }];
+  says.t1 = { application: 'Perle', letters: [received] };
+  const r = await checkMail(root, deps);
+  expect(r.report.sentMarked).toEqual([{ application: 's-Perle-Operations Specialist', company: 'Perle', title: 'Operations Specialist', at: '2026-12-01T10:00:00.000Z' }]);
+  expect(r.report.newEmails).toEqual([expect.objectContaining({ company: 'Perle', addresses: ['anna@perle.com'] })]);
+  expect(readApplication(folder)).toMatchObject({ status: 'applied', appliedBy: 'letter' });
+  // Once: the next check has nothing new to say.
+  const again = await checkMail(root, deps);
+  expect(again.report).toMatchObject({ sentMarked: [], newEmails: [] });
+});
+
+it('a yes about the vacancy does not confirm a kind the code was not sure of: that is asked on its own', async () => {
+  const folder = application('Cambium Assessment', 'Quality Lead');
+  box.t1 = [{ id: 't1', from: 'a@b.com', subject: 'Hello', text: 'Cambium: thanks for your time' }];
+  // The quote is not in the letter: the kind is not sure.
+  says.t1 = { application: 'Cambium', sure: false, letters: [{ kind: 'rejected', quote: 'we chose others' }] };
+  // Shown as what a yes saves.
+  expect((await checkMail(root, deps)).questions).toMatchObject([{ id: 't1', linked: false, letters: [{ kind: 'other' }] }]);
+  const r = await answerMail(root, 't1', true, deps);
+  expect(readApplication(folder)!.mail).toMatchObject([{ id: 't1', kind: 'other' }]);
+  expect(readApplication(folder)).not.toHaveProperty('rejectedAt');
+  expect(trashed()).toEqual([]);
+  expect(r.questions).toMatchObject([{ id: 't1', linked: true, letters: [{ kind: 'rejected' }] }]);
+});
+
+it('does not ask whether a letter is a refusal when the refusal is marked already', async () => {
+  const folder = application('Perle', 'Operations Specialist');
+  writeApplication(folder, { ...readApplication(folder)!, rejectedAt: '2026-11-30T12:00:00.000Z' });
+  box.t1 = [{ id: 't1', ...receipt, subject: 'About Perle', text: 'Perle: thanks for your time' }];
+  says.t1 = { application: 'Perle', letters: [{ kind: 'rejected', quote: 'not in the letter' }] };
+  expect((await checkMail(root, deps)).questions).toEqual([]);
+  // Unsure: kept as 'other', nothing moved in Gmail (pessimistic, P-5).
+  expect(readApplication(folder)!.mail).toMatchObject([{ id: 't1', kind: 'other' }]);
+  expect(trashed()).toEqual([]);
+});

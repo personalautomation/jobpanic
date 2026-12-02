@@ -1,0 +1,280 @@
+import type { CvTemplate, PostProcessed } from '../../shared/analysis.ts';
+import type { CvDiff, SentBefore } from '../../shared/company.ts';
+import { LANG_HEADER, type Lang, getLang, tr } from '../../shared/i18n.ts';
+import type { MailAnswer, MailAudit, MailCheck, MailProgress, MailQuestion, MailQuestions, MailRef, MailSearch, SavedLetter, VacancyEmail } from '../../shared/mail.ts';
+import type { ManualAdded, ManualApplication, ManualChoice } from '../../shared/manual.ts';
+import type { ApplicationStatus, Mark, Markable } from '../../shared/marks.ts';
+import type { Note } from '../../shared/notes.ts';
+import type { OpenTarget } from '../../shared/open.ts';
+import type { SeenMatch } from '../../shared/match.ts';
+import { withLog } from '../../shared/problems.ts';
+import { logProblem, withDetails } from './problems.ts';
+import type { PageCapture } from './extract.ts';
+import type { Settings } from './settings.ts';
+import type { SourceResult, WebSearch, WebVacancy } from '../../shared/source.ts';
+import type { MainUrl } from '../../shared/urls.ts';
+
+export interface AnalyzeResponse extends PostProcessed {
+  sessionId: string;
+  sessionPath: string;
+  model: string;
+  report: string;
+  /** An analysis made in the browser keeps it when the companion gives it a session id. */
+  clientId?: string;
+  /** Master resume file name for the suggested template (empty if masterCV folder is missing). */
+  cvFile: string;
+  /** True when the vacancy was analysed before and this is that earlier result (no new LLM call). */
+  cached: boolean;
+  cachedAt?: string;
+  previous: Previous;
+  /** Saved result of the original posting search for this session (null if not searched yet). */
+  source: SourceResult | null;
+}
+
+export interface Application extends Markable {
+  folder: string;
+  createdAt: string;
+  company: string;
+  title: string;
+  cvFile: string;
+  sessionIds: string[];
+  mail?: MailRef[];
+  emails?: VacancyEmail[];
+  /** The addresses of its pages. */
+  urls?: string[];
+  /** The one shown everywhere; older copies and a waiting "sent" mark have none (then the first of `urls`). */
+  mainUrl?: MainUrl;
+  /** The analysis the resume was made from. */
+  cvSessionId?: string;
+  notes?: Note[];
+  /** Added by hand: its own id, which is no analysis's. */
+  manual?: string;
+}
+
+export interface Previous {
+  /** Earlier analyses of the same vacancy (all of them, matches is capped). */
+  sameCount: number;
+  matches: SeenMatch[];
+  application: Application | null;
+  /** Other applications sent to the same company, or for this vacancy from another folder; the newest first. */
+  sent: SentBefore[];
+}
+
+export interface SessionMeta {
+  id: string;
+  createdAt: string;
+  url: string;
+  title: string;
+  company: string;
+  status: 'ok' | 'error';
+  template?: string;
+  provider?: string;
+  /** Name of the vacancy folder (rows of the same vacancy share it), null without one. */
+  application: string | null;
+  applicationStatus: ApplicationStatus | null;
+  /** When they were invited to an interview, or refused: the user's click or the letter's date (null: not marked). */
+  interviewAt: string | null;
+  rejectedAt: string | null;
+  /** The letters of the vacancy. */
+  mail?: MailRef[];
+  /** USD of this analysis and its original posting search; null when unknown. */
+  costUsd: number | null;
+  /** USD of every analysis of the vacancy (its application), null without one. */
+  applicationCostUsd: number | null;
+  /** Set when the analysis was made in the extension. */
+  clientId?: string;
+  /** Not saved by the companion yet: there is only what the extension knows. */
+  queued?: boolean;
+}
+
+/** The history as the companion has it. */
+export interface HistoryData {
+  rows: SessionMeta[];
+  applications: Application[];
+  /** Of analyses without a vacancy folder, by their ids. */
+  notes?: Record<string, Note[]>;
+}
+
+/** The companion is not running (as opposed to its answer with an error), or its answer was lost on the way. */
+export class CompanionOffline extends Error {
+  readonly expected = true; // for the log of problems
+}
+
+/** For the log: the same for every session, whose id is kept apart. */
+function routeOf(path: string): { route: string; sessionId?: string } {
+  const id = path.match(/^\/sessions\/([^/]+)/)?.[1];
+  return id ? { route: path.replace(id, ':id'), sessionId: decodeURIComponent(id) } : { route: path };
+}
+
+/** The companion answered with an error. Its text can quote the model: the log gets the route and the session only. */
+export function companionError(path: string, status: number, data: { error?: string; sessionId?: string } | null): Error {
+  const { route, sessionId } = routeOf(path);
+  return withDetails(withLog(new Error(data?.error ?? `${tr('Ошибка', 'Error')} ${status}`), `the companion's error: ${route}`), { status, sessionId: data?.sessionId ?? sessionId });
+}
+
+/**
+ * The companion is there, but gave no answer in time, or one that cannot be read. The caller goes on as when it is
+ * off; here it is logged as a problem. Not for /problems: the log would send itself again and again.
+ */
+async function logNoAnswer(path: string, e: unknown): Promise<void> {
+  if (path === '/problems') return;
+  const { route, sessionId } = routeOf(path);
+  const name = e instanceof Error ? e.name : 'empty';
+  await logProblem('no answer from the companion', withLog(new Error(), `${route}: ${name === 'TimeoutError' ? 'not in time' : `unreadable (${name})`}`), { sessionId });
+}
+
+const urlOf = (s: Settings, path: string) => s.companionUrl.replace(/\/$/, '') + path;
+
+/**
+ * Throws the companion's error, or CompanionOffline when it is not running or its answer did not come (in time, or
+ * whole: logged here). Without a timeout by default: claude -p takes minutes.
+ */
+export async function request<T>(s: Settings, path: string, body?: unknown, lang: Lang = getLang(), timeoutMs?: number): Promise<T> {
+  const offline = () =>
+    new CompanionOffline(
+      tr(
+        `Нет связи с companion на ${s.companionUrl}. Запустите его в WSL: cd ~/jobpanic/companion && npm start`,
+        `No connection to the companion at ${s.companionUrl}. Start it in WSL: cd ~/jobpanic/companion && npm start`,
+      ),
+    );
+  const noAnswer = async (e: unknown) => {
+    await logNoAnswer(path, e);
+    return withDetails(offline(), { logged: true });
+  };
+  let res: Response;
+  try {
+    res = await fetch(urlOf(s, path), {
+      method: body ? 'POST' : 'GET',
+      headers: { 'content-type': 'application/json', [LANG_HEADER]: lang },
+      // Some requests carry the whole settings; the companion does not need this key.
+      body: body ? JSON.stringify(body, (k, v) => (k === 'hirifyKey' ? undefined : v)) : undefined,
+      signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+    });
+  } catch (e) {
+    throw (e as Error).name === 'TimeoutError' ? await noAnswer(e) : offline();
+  }
+  let failure: unknown;
+  const data = await res.json().catch((e) => ((failure = e), null));
+  if (!res.ok) throw companionError(path, res.status, data);
+  if (!data) throw await noAnswer(failure);
+  return data;
+}
+
+/** Only the fields the companion needs to find its folders; not the API key. */
+export const folders = (s: Settings) => ({
+  rootDir: s.rootDir, sessionsDir: s.sessionsDir, masterCvDir: s.masterCvDir, positionMinKeywords: s.positionMinKeywords,
+});
+
+const inSession = <T>(s: Settings, id: string, action: string, more: object = {}) =>
+  request<T>(s, `/sessions/${encodeURIComponent(id)}/${action}`, { ...folders(s), ...more });
+
+/** A call the API refused to the browser (`reason`), made by the companion; when it is off, the user sees why it is needed. */
+export const insteadOfBrowser = <T>(reason: string | undefined, call: Promise<T>): Promise<T> =>
+  call.catch((e) => {
+    if (reason && e instanceof CompanionOffline) e.message = `${tr('API отказал браузеру', 'The API refused the browser')}: ${reason}. ${e.message}`;
+    throw e;
+  });
+
+/** `since`: an analysis made before that is no repeat. */
+export const analyze = (s: Settings, page: PageCapture, force = false, sourceOf?: string, since?: string) =>
+  request<AnalyzeResponse>(s, '/analyze', { page, settings: s, force, sourceOf, since });
+
+/** Step 3 of the search for the original posting, by the companion (it saves the search to the session). */
+export const searchWebThere = (s: Settings, sessionId: string, vacancy: WebVacancy) =>
+  request<Pick<WebSearch, 'candidates' | 'companyWebsite'>>(s, '/source/candidates', { settings: s, sessionId, vacancy });
+
+export const continueSession = (s: Settings, id: string) =>
+  inSession<{ how: string; sessionPath: string }>(s, id, 'continue', { target: s.continueTarget });
+
+/** `template`: the user's choice instead of the answer to question 8. */
+export const prepareCv = (s: Settings, id: string, template?: CvTemplate) =>
+  inSession<{ created: boolean; file: string; note?: string; application: Application }>(s, id, 'cv', { template });
+
+export interface Health {
+  extensionBuild: string | null;
+  /** The code the companion runs. */
+  version?: { commit: string; dirty: boolean; startedAt: string };
+}
+
+export async function health(s: Settings): Promise<Health | null> {
+  try {
+    const r = await fetch(urlOf(s, '/health'), { signal: AbortSignal.timeout(5000) });
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+export const acceptCv = (s: Settings, id: string) =>
+  inSession<{ accepted: number; shown: boolean; file: string; application: Application }>(s, id, 'cv/accept');
+
+export const markNow = (s: Settings, id: string, kind: Mark['kind'], value: boolean) =>
+  inSession<{ application: Application }>(s, id, kind, { [kind]: value });
+
+/** Reads the new letters in Gmail (with Claude: minutes at first). */
+export const checkMail = (s: Settings) => request<MailCheck<Application>>(s, '/mail/check', { settings: s });
+
+/** How far the check is; null when that is not known. Asked every second, so no error is logged. */
+export const mailProgress = (s: Settings): Promise<MailProgress | null> =>
+  fetch(urlOf(s, '/mail/progress'), {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(folders(s)), signal: AbortSignal.timeout(5000),
+  }).then(async (r) => (r.ok ? (await r.json()).progress : null)).catch(() => null);
+
+export const answerMail = (s: Settings, id: string, yes: boolean) => request<MailAnswer<Application>>(s, '/mail/answer', { settings: s, id, yes });
+
+export const mailQuestions = (s: Settings) => request<MailQuestions>(s, '/mail/questions', folders(s));
+/** What was done in Gmail and what is linked where, for the dashboard's audit page. */
+export const mailAudit = (s: Settings) => request<MailAudit>(s, '/mail/audit', folders(s));
+/** By Claude, as all calls to Gmail: some seconds. */
+export const searchMail = (s: Settings, query: string) => request<MailSearch>(s, '/mail/search', { settings: s, query });
+/** Links a conversation to the vacancy of this analysis, whatever it was linked to, or takes it away. */
+export const changeLink = (s: Settings, change: 'link' | 'unlink', id: string, threadId: string) =>
+  request<MailAnswer<Application>>(s, `/mail/${change}`, { settings: s, id, threadId });
+
+export const addManual = (s: Settings, application: ManualApplication, choice?: ManualChoice) =>
+  request<ManualAdded<Application>>(s, '/manual', { settings: folders(s), application, choice });
+
+/** An empty text deletes it. Returns all notes of the vacancy. */
+export const saveNote = (s: Settings, id: string, note: Pick<Note, 'id' | 'text'>) =>
+  inSession<{ notes: Note[]; application: Application | null }>(s, id, 'notes', { note });
+
+export const openFolder = (s: Settings, id: string) =>
+  inSession<{ ok: true }>(s, id, 'open-folder');
+
+/** Opens something of a vacancy on the computer. */
+export const openThing = (s: Settings, id: string, target: OpenTarget) =>
+  inSession<{ ok: true }>(s, id, 'open', target);
+
+/** An analysis of a vacancy, for its page. */
+export interface SavedAnalysis {
+  id: string;
+  clientId?: string;
+  createdAt: string;
+  /** In the interface language. */
+  report: string;
+}
+
+/** Saved vacancy text: the application folder's, or an analysis's when that one is only a scrap. */
+export interface SavedVacancy {
+  company: string;
+  title: string;
+  url: string;
+  header: string;
+  description: string;
+  /** All that were not deleted, the main one first: the one asked for, else the newest. */
+  analyses: SavedAnalysis[];
+  /** The texts of the letters by their ids; only the companion has them. */
+  letters?: Record<string, SavedLetter>;
+  /** The newest first. */
+  notes: Note[];
+  /** About its letters; only the companion has them. */
+  questions?: MailQuestion[];
+  application: Application | null;
+  /** From the browser's memory (the companion did not give it): when the status was last known ('' = never). */
+  statusAt?: string;
+  /** Only the companion can compare it; none without an application. */
+  resume?: CvDiff | { problem: string };
+}
+
+export const savedVacancy = (s: Settings, id: string) =>
+  inSession<SavedVacancy>(s, id, 'vacancy');

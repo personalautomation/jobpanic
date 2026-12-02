@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest';
+import { rawCost } from '../../shared/price.ts';
+
+describe('rawCost', () => {
+  it('prices API usage: input, cache write 1.25x, cache read, output, web searches', () => {
+    const raw = {
+      model: 'claude-opus-5-5',
+      usage: { input_tokens: 1_000_000, cache_creation_input_tokens: 1_000_000, cache_read_input_tokens: 1_000_000, output_tokens: 1_000_000, server_tool_use: { web_search_requests: 3 } },
+    };
+    expect(rawCost(raw)).toBeCloseTo(4 + 5 + 0.2 + 20 + 0.03, 6);
+  });
+  it('sums iterations, each at its own model (a fallback)', () => {
+    const raw = {
+      model: 'claude-sonnet-5-5',
+      usage: { iterations: [{ input_tokens: 1_000_000, output_tokens: 0, model: null }, { input_tokens: 1_000_000, output_tokens: 0, model: 'claude-opus-4-8' }] },
+    };
+    expect(rawCost(raw)).toBeCloseTo(2 + 5, 6);
+  });
+  it('claude -p reports its own total; an unknown model gives null', () => {
+    expect(rawCost({ total_cost_usd: 0.12 })).toBe(0.12);
+    expect(rawCost({ model: 'gpt-x', usage: { input_tokens: 1 } })).toBeNull();
+  });
+});

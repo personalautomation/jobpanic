@@ -1,0 +1,8 @@
+node_modules/
+.output/
+.wxt/
+data/
+*.log
+
+# The user's own rules (rules/profile.local.md wins over the example rules/profile.md)
+rules/*.local.*

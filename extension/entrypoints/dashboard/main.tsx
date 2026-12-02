@@ -1,0 +1,508 @@
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { shortQuestion, templateLabel } from '../../../shared/analysis.ts';
+import { locale, tr } from '../../../shared/i18n.ts';
+import { type MailQuestions, mailKindLabel } from '../../../shared/mail.ts';
+import { sameCompany } from '../../../shared/company.ts';
+import { hostOf, isAtsHost } from '../../../shared/urls.ts';
+import { fmtDate, statusLabel, vacancyPage } from '../../lib/ApplicationInfo.tsx';
+import { messageOf } from '../../lib/action.ts';
+import { BuildBadge } from '../../lib/BuildBadge.tsx';
+import { type Application, mailQuestions, openFolder, prepareCv } from '../../lib/companion.ts';
+import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
+import { type Focus, QUIET_DAYS, type Share, type Stage, type Todo, type Vacancy, sentByDay, shares, vacancies } from '../../lib/dashboard.ts';
+import { type Dashboard, OldBackground, dashboard, setMark, storeApplication } from '../../lib/engine-client.ts';
+import { MarkButton } from '../../lib/MarkButton.tsx';
+import { sumCosts, usd } from '../../../shared/price.ts';
+import type { Mark } from '../../../shared/marks.ts';
+import { useLang } from '../../lib/lang.ts';
+import { Mail, Question } from '../../lib/Mail.tsx';
+import { mount } from '../../lib/mount.tsx';
+import { logProblem } from '../../lib/problems.ts';
+import { loadSettings } from '../../lib/settings.ts';
+import { MailAudit } from './MailAudit.tsx';
+import { ManualForm } from './ManualForm.tsx';
+
+const stageLabel = (s: Stage): string =>
+  ({
+    interview: mailKindLabel('interview'),
+    talk: `💬 ${tr('переписка', 'in touch')}`,
+    sent: `📨 ${tr('ждём ответа', 'waiting for an answer')}`,
+    draft: `📄 ${tr('не отправлено', 'not sent')}`,
+    fits: `🔎 ${tr('подходит, отклика нет', 'fits, no application')}`,
+    rejected: mailKindLabel('rejected'),
+    unfit: `🚫 ${tr('не подошла', 'does not fit')}`,
+  })[s];
+
+const STAGES: Stage[] = ['interview', 'talk', 'sent', 'draft', 'fits', 'rejected', 'unfit'];
+const TODOS: Todo[] = ['reply', 'draft', 'quiet', 'fits'];
+
+const todoText = (t: Todo): { label: string; hint: string } =>
+  ({
+    reply: {
+      label: tr('Ответить на письмо', 'Answer a letter'),
+      hint: tr('Последнее сохранённое письмо прислал человек, вашего ответа после него нет. Если отвечать не нужно, добавьте заметку к вакансии, и она уйдёт из этого списка.', 'A person wrote the last saved letter, and there is no answer of yours after it. When none is needed, add a note to the vacancy, and it leaves this list.'),
+    },
+    draft: { label: tr('Дослать отклик', 'Send the application'), hint: tr('Папка или резюме готовы, отклик не отмечен отправленным', 'The folder or the resume is ready, the application is not marked as sent') },
+    quiet: { label: tr(`Молчат ${QUIET_DAYS}+ дней`, `Silent for ${QUIET_DAYS}+ days`), hint: tr('С отклика или последнего письма прошло столько дней: можно напомнить о себе', 'So many days since the application or the last letter: a reminder may help') },
+    fits: { label: tr('Подходят, отклика нет', 'Fit, no application'), hint: tr('Прошли все фильтры, но папки отклика нет', 'Passed every filter, but there is no application folder') },
+  })[t];
+
+const focusLabel = (f: Focus): string => ({ ai: 'AI', dwh: 'DWH/BI', pharma: tr('фарма', 'pharma'), finance: tr('крипто/банки', 'crypto/banking') })[f];
+
+const siteLabel = (site: string): string =>
+  !site ? tr('неизвестно', 'unknown')
+  : site === 'linkedin.com' ? 'LinkedIn'
+  : isAtsHost(`https://${site}`) ? tr('ATS (Greenhouse, Ashby…)', 'ATS (Greenhouse, Ashby…)')
+  : tr('другие сайты', 'other sites');
+
+const lastLabel = ({ what, mine }: Vacancy['last']): string => {
+  if (mine) return `✉ ${tr('ваше письмо', 'your letter')}`;
+  switch (what) {
+    case 'analysis': return `🔎 ${tr('анализ', 'analysis')}`;
+    case 'folder': return `📁 ${tr('создана папка', 'folder created')}`;
+    case 'note': return `📝 ${tr('заметка', 'note')}`;
+    case 'ready': return `📄 ${statusLabel('ready')}`;
+    case 'applied': return `📨 ${statusLabel('applied')}`;
+    default: return mailKindLabel(what);
+  }
+};
+
+/** What the numbers count, and the list shows after a click on one. */
+type Filter = 'all' | 'mine' | 'sent' | 'received' | 'answered' | 'interviewed' | 'refused' | `stage:${Stage}` | `todo:${Todo}`;
+
+function matches(v: Vacancy, f: Filter): boolean {
+  if (f.startsWith('stage:')) return v.stage === f.slice(6);
+  if (f.startsWith('todo:')) return v.todo === f.slice(5);
+  return { all: true, mine: v.stage !== 'unfit', sent: v.sent, received: v.received, answered: v.answered, interviewed: !!v.interviewAt, refused: !!v.rejectedAt }[f as 'all'] ?? true;
+}
+
+type Sort = 'recent' | 'waiting' | 'applied' | 'company' | 'cost';
+
+const ORDER: Record<Sort, (a: Vacancy, b: Vacancy) => number> = {
+  recent: (a, b) => b.last.at.localeCompare(a.last.at),
+  waiting: (a, b) => (b.waitingDays ?? -1) - (a.waitingDays ?? -1) || (a.appliedAt ?? '9').localeCompare(b.appliedAt ?? '9'),
+  applied: (a, b) => (b.appliedAt ?? '').localeCompare(a.appliedAt ?? ''),
+  company: (a, b) => a.company.localeCompare(b.company, locale()),
+  cost: (a, b) => (b.costUsd ?? -1) - (a.costUsd ?? -1),
+};
+
+const percent = (n: number, of: number) => (of ? `${Math.round((100 * n) / of)}%` : '');
+
+function Page() {
+  useLang();
+  useEffect(() => {
+    document.title = `JobPanic: ${tr('вакансии', 'vacancies')}`;
+  });
+  const [data, setData] = useState<Dashboard | null>(null);
+  const [mail, setMail] = useState<MailQuestions | null>(null);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [filter, setFilter] = useState<Filter>('all');
+  const [query, setQuery] = useState('');
+  const [sort, setSort] = useState<Sort>('recent');
+  /** A click on a company: all its vacancies, whatever the other filters. */
+  const [company, setCompany] = useState('');
+  const [adding, setAdding] = useState(false);
+  // The audit page has its own address (#audit), to come back to it.
+  const [page, setPage] = useState<'vacancies' | 'audit'>(location.hash === '#audit' ? 'audit' : 'vacancies');
+  const show = (p: typeof page) => {
+    setPage(p);
+    history.replaceState(null, '', p === 'audit' ? '#audit' : location.pathname + location.search);
+  };
+  // Each check is a new one.
+  const [checking, setChecking] = useState(0);
+  const list = useRef<HTMLElement>(null);
+  // Only the newest answer counts.
+  const asked = useRef(0);
+
+  const load = useCallback(async (refresh: boolean) => {
+    const n = ++asked.current;
+    setBusy(refresh);
+    try {
+      const d = await dashboard(refresh);
+      if (n !== asked.current) return;
+      setData(d);
+      setError('');
+      if (d.link !== 'ok') return;
+      const questions = await mailQuestions(await loadSettings());
+      if (n === asked.current) setMail(questions);
+    } catch (e) {
+      void logProblem('dashboard', e);
+      if (n === asked.current) setError(messageOf(e));
+    } finally {
+      if (n === asked.current) setBusy(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    // The browser's copy at once, the companion's data when it answers; again when the user comes back to the page.
+    let last = Date.now();
+    void load(false).then(() => load(true));
+    const again = () => {
+      if (document.visibilityState !== 'visible' || Date.now() - last < 5000) return;
+      last = Date.now();
+      void load(true);
+    };
+    const onMsg = (m: { type?: string }) => {
+      if (m?.type === 'dashboard') void load(true); // a click on the icon over this page
+    };
+    document.addEventListener('visibilitychange', again);
+    window.addEventListener('focus', again); // also from a window of a vacancy
+    browser.runtime.onMessage.addListener(onMsg);
+    return () => {
+      document.removeEventListener('visibilitychange', again);
+      window.removeEventListener('focus', again);
+      browser.runtime.onMessage.removeListener(onMsg);
+    };
+  }, [load]);
+
+  const changed = useCallback((apps: Application[]) => {
+    apps.forEach(storeApplication);
+    void load(true);
+  }, [load]);
+
+  const all = useMemo(() => (data ? vacancies(data) : []), [data]);
+  const shown = useMemo(() => {
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+    const text = (v: Vacancy) => [v.company, v.title, v.location, v.site, v.note?.text, ...v.emails, ...v.links].join(' ').toLowerCase();
+    if (company) return all.filter((v) => sameCompany(v.company, company)).sort(ORDER.applied);
+    return all.filter((v) => matches(v, filter) && words.every((w) => text(v).includes(w))).sort(ORDER[sort]);
+  }, [all, filter, query, sort, company]);
+  const byCompany = useCallback((name: string) => {
+    setCompany((c) => (c === name ? '' : name));
+    list.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, []);
+
+  const header = (
+    <header>
+      <h1>{tr('Мои вакансии', 'My vacancies')}</h1>
+      <div className="row">
+        {busy && <span className="spinner-inline" role="status" aria-label={tr('Обновляю', 'Updating')} />}
+        <BuildBadge />
+        <button title={tr('Обновить данные', 'Update the data')} disabled={busy} onClick={() => void load(true)}>↻</button>
+        <button title={tr('Настройки', 'Settings')} onClick={() => browser.runtime.openOptionsPage()}>⚙</button>
+      </div>
+    </header>
+  );
+  const pages = (
+    <nav className="row chips pages" role="tablist">
+      <button role="tab" className={`chip ${page === 'vacancies' ? 'active' : ''}`} aria-selected={page === 'vacancies'} onClick={() => show('vacancies')}>{tr('Вакансии', 'Vacancies')}</button>
+      <button role="tab" className={`chip ${page === 'audit' ? 'active' : ''}`} aria-selected={page === 'audit'} onClick={() => show('audit')} title={tr('Что плагин сделал в Gmail и какие письма и адреса к чему привязаны', 'What the extension did in Gmail, and which letters and addresses are linked where')}>
+        🔍 {tr('Аудит почты', 'Mail audit')}
+      </button>
+    </nav>
+  );
+  if (page === 'audit') return <main className="dashboard">{header}{pages}<MailAudit /></main>;
+  const failed = error && <div className="banner error">{error} <CopyForClaude /></div>;
+  if (!data) return <main className="dashboard">{header}{failed || <p className="muted">{tr('Загружаю…', 'Loading…')}</p>}</main>;
+
+  const count = (f: Filter) => all.filter((v) => matches(v, f)).length;
+  const choose = (f: Filter) => {
+    setFilter(f);
+    list.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  const tile = (f: Filter, label: string, note = '', hint = '') => (
+    <button key={f} className={`tile ${filter === f ? 'active' : ''}`} aria-pressed={filter === f} title={hint} onClick={() => choose(filter === f ? 'all' : f)}>
+      <span className="value">{count(f)}</span>
+      <span>{label}</span>
+      {note && <span className="muted small">{note}</span>}
+    </button>
+  );
+  const sent = count('sent');
+  const todos = TODOS.filter((t) => count(`todo:${t}`));
+  const questions = mail?.questions ?? [];
+
+  return (
+    <main className="dashboard">
+      {header}
+      {pages}
+      {failed}
+      {data.link === 'offline' && (
+        <div className="banner warn small">
+          {tr('Companion недоступен', 'The companion is unavailable')}{data.at && `, ${tr('данные на', 'data as of')} ${fmtDate(data.at)}`}.{' '}
+          {tr('Письма, заметки и ручные отклики можно менять, когда он работает.', 'Letters, notes and manual applications can be changed when it is running.')}
+        </div>
+      )}
+      {data.waiting > 0 && <div className="banner warn small">{tr(`Отметок ждут отправки: ${data.waiting}.`, `Marks waiting to be sent: ${data.waiting}.`)}</div>}
+
+      <section>
+        <h2>{tr('Что сделать', 'What to do')}</h2>
+        {!checking && questions.map((q) => <div key={`${q.id} ${q.linked}`} className="mail"><Question q={q} onAnswer={(r) => changed(r.applications)} /></div>)}
+        {todos.length > 0 ? (
+          <div className="tiles">{todos.map((t) => tile(`todo:${t}`, todoText(t).label, '', todoText(t).hint))}</div>
+        ) : (
+          !questions.length && <div className="muted">{tr('Сейчас ничего не ждёт вашего действия.', 'Nothing is waiting for you now.')}</div>
+        )}
+        <div className="row actions">
+          <button className="primary" onClick={() => setAdding(!adding)} aria-expanded={adding}>＋ {tr('Добавить отклик вручную', 'Add an application by hand')}</button>
+          <button title={tr('Найти в Gmail новые письма по вакансиям', 'Find new letters about the vacancies in Gmail')} onClick={() => setChecking(checking + 1)}>✉ {tr('Проверить почту', 'Check the mail')}</button>
+          {mail?.checkedAt && <span className="muted small">{tr('Почта проверена', 'The mail was checked')} {fmtDate(mail.checkedAt)}</span>}
+        </div>
+        {adding && <ManualForm onAdded={(a) => changed([a])} onClose={() => setAdding(false)} />}
+        {checking > 0 && (
+          <div className="card">
+            <div className="row end"><button className="linklike" onClick={() => (setChecking(0), void load(true))}>{tr('Скрыть', 'Hide')}</button></div>
+            <MailCheck key={checking} onChanged={load} />
+          </div>
+        )}
+      </section>
+
+      <section>
+        <h2>{tr('Как идут дела', 'How it goes')}</h2>
+        <div className="tiles">
+          {tile('all', tr('Все вакансии', 'All vacancies'), tr(`подходят или в работе: ${count('mine')}`, `fit or in progress: ${count('mine')}`))}
+          {tile('sent', tr('Отклики', 'Applications'))}
+          {tile('received', tr('Получение подтверждено', 'Confirmed as received'), percent(count('received'), sent), tr('Пришёл автоответ «резюме получено»', 'An automatic “application received” came'))}
+          {tile('answered', tr('Ответили', 'Answered'), percent(count('answered'), sent), tr('Написал человек, позвали на собеседование или отказали. Автоответы не считаются', 'A person wrote, invited or refused. Automatic letters do not count'))}
+          {tile('interviewed', tr('Собеседования', 'Interviews'), percent(count('interviewed'), sent))}
+          {tile('refused', tr('Отказы', 'Rejections'), percent(count('refused'), sent))}
+        </div>
+        <div className="muted small">{tr('Проценты считаются от числа откликов. Ответы известны из привязанных писем и ваших отметок.', 'Percentages are of the applications sent. Answers are known from the linked letters and your marks.')}</div>
+        <div className="columns">
+          <Days list={all} />
+          <Breakdown list={all} />
+        </div>
+      </section>
+
+      <section ref={list}>
+        <h2>{tr('Вакансии', 'Vacancies')}</h2>
+        <div className="row filters">
+          <input type="search" value={query} placeholder={tr('Компания, позиция, адрес, заметка…', 'Company, position, address, note…')} aria-label={tr('Поиск', 'Search')} onChange={(e) => setQuery(e.target.value)} />
+          <select value={sort} aria-label={tr('Порядок', 'Order')} onChange={(e) => setSort(e.target.value as Sort)}>
+            <option value="recent">{tr('Сначала свежие события', 'Latest events first')}</option>
+            <option value="waiting">{tr('Дольше всех без ответа', 'Longest without an answer')}</option>
+            <option value="applied">{tr('По дате отклика', 'By application date')}</option>
+            <option value="company">{tr('По компании', 'By company')}</option>
+            <option value="cost">{tr('Сначала дорогие', 'Most expensive first')}</option>
+          </select>
+        </div>
+        <div className="row chips">
+          <Chip on={filter === 'all'} onClick={() => setFilter('all')}>{tr('Все', 'All')} {all.length}</Chip>
+          {STAGES.filter((s) => count(`stage:${s}`)).map((s) => (
+            <Chip key={s} on={filter === `stage:${s}`} onClick={() => setFilter(`stage:${s}`)}>{stageLabel(s)} {count(`stage:${s}`)}</Chip>
+          ))}
+        </div>
+        {company && (
+          <div className="banner small">
+            {tr('Все вакансии компании', 'All vacancies of the company')} <b>{company}</b>, {tr('по дате отклика', 'by application date')}.{' '}
+            <button className="linklike" onClick={() => setCompany('')}>✕ {tr('Показать все', 'Show all')}</button>
+          </div>
+        )}
+        <div className="muted small" role="status">
+          {!company && filter.startsWith('todo:') && `${todoText(filter.slice(5) as Todo).label}: ${todoText(filter.slice(5) as Todo).hint}. `}
+          {tr('Показано', 'Shown')}: {shown.length} {tr('из', 'of')} {all.length}
+        </div>
+        {shown.length > 0 && <Table list={shown} online={data.link === 'ok'} waiting={data.waiting > 0} onChanged={changed} onCompany={byCompany} />}
+        {shown.length > 0 && <Spent list={shown} />}
+        {!shown.length && (
+          <p className="muted">{all.length ? tr('Под эти условия ничего не подходит.', 'Nothing matches.') : busy ? tr('Загружаю…', 'Loading…') : tr('Вакансий пока нет.', 'No vacancies yet.')}</p>
+        )}
+      </section>
+    </main>
+  );
+}
+
+function MailCheck({ onChanged }: { onChanged: (refresh: boolean) => Promise<void> }) {
+  // The check stores what it changed by itself.
+  const changed = useCallback(() => void onChanged(false), [onChanged]);
+  return <Mail onChanged={changed} />;
+}
+
+function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+  return <button className={`chip ${on ? 'active' : ''}`} aria-pressed={on} onClick={onClick}>{children}</button>;
+}
+
+const DAYS = 14;
+
+/** The applications sent on each of the last days. */
+function Days({ list }: { list: Vacancy[] }) {
+  const days = sentByDay(list, DAYS);
+  const max = Math.max(1, ...days.map((d) => d.count));
+  const sum = (n: number) => days.slice(-n).reduce((s, d) => s + d.count, 0);
+  const dayText = (d: Date) => d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit' });
+  return (
+    <div className="card">
+      <h3>{tr('Отклики по дням', 'Applications by day')}</h3>
+      <div className="small">{tr('Сегодня', 'Today')}: <b>{sum(1)}</b> · {tr('за 7 дней', 'in 7 days')}: <b>{sum(7)}</b></div>
+      <ol className="days">
+        {days.map(({ day, count }, i) => (
+          <li key={i} tabIndex={0} aria-label={`${dayText(day)}: ${count}`}>
+            <span className="tip">{dayText(day)}: <b>{count}</b></span>
+            <span className="bar" style={{ height: `${(100 * count) / max}%` }} />
+          </li>
+        ))}
+      </ol>
+      <div className="row small muted axis"><span>{dayText(days[0]!.day)}</span><span>{tr('максимум', 'maximum')}: {Math.max(...days.map((d) => d.count))}</span><span>{dayText(days.at(-1)!.day)}</span></div>
+    </div>
+  );
+}
+
+/** Where the answers come from. */
+function Breakdown({ list }: { list: Vacancy[] }) {
+  const groups: [string, Share[]][] = [
+    [tr('Резюме', 'Resume'), shares(list, (v) => [v.template ? templateLabel(v.template) : tr('другое', 'other')])],
+    [tr('Фокус', 'Focus'), shares(list, (v) => (!v.analysed ? [tr('без анализа', 'not analysed')] : v.focus.length ? v.focus.map(focusLabel) : [tr('без фокуса', 'none')]))],
+    [tr('Сайт', 'Site'), shares(list, (v) => [siteLabel(v.site)])],
+  ];
+  return (
+    <div className="card">
+      <h3>{tr('Откуда приходят ответы', 'Where the answers come from')}</h3>
+      <table className="small">
+        <thead>
+          <tr><th /><th>{tr('откликов', 'sent')}</th><th>{tr('ответили', 'answered')}</th><th>{tr('собес', 'interview')}</th><th>{tr('отказ', 'rejected')}</th></tr>
+        </thead>
+        {groups.map(([name, rows]) => (
+          <tbody key={name}>
+            <tr><th colSpan={5} className="muted">{name}</th></tr>
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <td>{r.key}</td><td>{r.sent}</td>
+                <td>{r.answered}{r.answered > 0 && <span className="muted"> · {percent(r.answered, r.sent)}</span>}</td>
+                <td>{r.interview}</td><td>{r.rejected}</td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
+      </table>
+      <div className="muted small">{tr('Вакансия с несколькими фокусами входит в каждый. Пока ответов мало, разница может быть случайной.', 'A vacancy with several focuses counts in each. While there are few answers, differences may be chance.')}</div>
+    </div>
+  );
+}
+
+/** The cost of the vacancy, as History counts it. */
+function Cost({ v }: { v: Vacancy }) {
+  if (v.costUsd == null) return <span className="muted" title={tr('Стоимость неизвестна: часть анализов ещё не сохранена компаньоном или сделана до учёта цен', 'The cost is unknown: some analyses are not saved by the companion yet, or were made before prices were counted')}>💲 ?</span>;
+  return (
+    <span title={tr('Анализы вакансии, поиск первоисточника и чаты в браузере', 'The analyses of the vacancy, the original posting search and the chats in the browser') + (v.costApprox ? tr(' (оценка claude -p по ценам API, подписка не списывает за вызов)', ' (claude -p estimate at API prices; the subscription is not charged per call)') : '')}>
+      💲 {v.costApprox && '≈'}{usd(v.costUsd)}
+    </span>
+  );
+}
+
+/** Under the list: what the vacancies shown cost together. */
+function Spent({ list }: { list: Vacancy[] }) {
+  const known = list.filter((v) => v.costUsd != null);
+  const total = sumCosts(known.map((v) => v.costUsd));
+  const approx = known.some((v) => v.costApprox);
+  return (
+    <div className="card small spent">
+      {tr('Потрачено на показанные вакансии', 'Spent on the vacancies shown')}: <b>{approx && '≈'}{usd(total ?? 0)}</b>
+      {known.length > 0 && <span className="muted"> · {tr('в среднем', 'on average')} {usd((total ?? 0) / known.length)}</span>}
+      {known.length < list.length && <span className="muted"> · {tr(`без ${list.length - known.length} с неизвестной стоимостью`, `not counting ${list.length - known.length} of unknown cost`)}</span>}
+    </div>
+  );
+}
+
+const MARK_ICON: Record<Mark['kind'], string> = { applied: '📨', interview: '🎤', rejected: '❌' };
+const markName = (k: Mark['kind']) => ({ applied: tr('Отклик отправлен', 'Application sent'), interview: tr('Собес', 'Interview'), rejected: tr('Отказ', 'Rejected') })[k];
+
+/** What can be done with a vacancy right from its row: the marks, its folder, its resume. */
+function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolean; waiting: boolean; onChanged: (apps: Application[]) => void }) {
+  const on = { applied: v.marked, interview: !!v.interviewAt, rejected: !!v.rejectedAt };
+  // Only "sent" makes the application the others need.
+  const kinds: Mark['kind'][] = v.application ? ['applied', 'interview', 'rejected'] : v.stage === 'unfit' ? [] : ['applied'];
+  return (
+    <div className="row acts">
+      {/* The folder first: the user's decision. */}
+      {v.folder && online && (
+        <MarkButton id={v.id} failed="vacancy folder not opened" on={false} label="📂" title={tr('Открыть папку вакансии с резюме', 'Open the vacancy folder with the resume')} toggle={async () => void (await openFolder(await loadSettings(), v.id))} />
+      )}
+      {kinds.map((kind) => (
+        <MarkButton
+          key={kind}
+          id={v.id}
+          failed={`${kind} mark not changed`}
+          on={on[kind]}
+          label={on[kind] ? `✓${MARK_ICON[kind]}` : MARK_ICON[kind]}
+          title={`${markName(kind)}: ${on[kind] ? tr('снять отметку', 'take the mark back') : tr('поставить отметку', 'set the mark')}`}
+          toggle={async () => {
+            // Behind the marks still waiting, as in History.
+            const app = await setMark(v.id, kind, !on[kind], !online || waiting);
+            onChanged(app ? [app] : []);
+          }}
+        />
+      ))}
+      {!v.application && v.analysed && v.stage !== 'unfit' && online && (
+        <MarkButton
+          id={v.id}
+          failed="resume not prepared"
+          on={false}
+          label="📄"
+          title={tr('Резюме: создать папку вакансии, подготовить резюме под неё и открыть в Word', 'Resume: create the vacancy folder, tailor the resume to it and open it in Word')}
+          toggle={async () => {
+            await prepareCv(await loadSettings(), v.id);
+            onChanged([]);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+const applications = (n: number) => tr(`+${n} ${n % 10 === 1 && n % 100 !== 11 ? 'отклик' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'отклика' : 'откликов'}`, `+${n} application${n === 1 ? '' : 's'}`);
+
+type RowProps = { online: boolean; waiting: boolean; onChanged: (apps: Application[]) => void; onCompany: (company: string) => void };
+
+/**
+ * A vacancy in one row, two lines at most: the less important facts are under the main ones, and the columns of the
+ * least important are hidden on narrower screens (style.css). Never a horizontal scroll. A click anywhere but on a
+ * button or a link opens the vacancy's page.
+ */
+function Row({ v, online, waiting, onChanged, onCompany }: RowProps & { v: Vacancy }) {
+  const details = [v.location, v.links[0] ? hostOf(v.links[0]) : v.site, v.template && v.template !== 'not_mine' && templateLabel(v.template), ...v.focus.map(focusLabel)].filter(Boolean).join(' · ');
+  const page = vacancyPage(v.id);
+  return (
+    <tr
+      className={v.stage}
+      onClick={(e) => {
+        if (!(e.target as HTMLElement).closest('a, button')) void browser.tabs.create({ url: page });
+      }}
+    >
+      <td className="title">
+        <a href={page} target="_blank" rel="noreferrer">{v.title || tr('Без названия', 'No title')}</a>
+        {v.manual && <span title={tr('Добавлен вручную', 'Added by hand')}> ✍</span>}
+        {v.note && <span title={v.note.text + (v.notes > 1 ? ` (+${v.notes - 1})` : '')}> 📝</span>}
+        <div className="muted sub">{details}</div>
+      </td>
+      <td className="company">
+        <button className="linklike" title={tr('Показать все вакансии этой компании', 'Show all vacancies of this company')} onClick={() => onCompany(v.company)}>{v.company || '—'}</button>
+        {v.sameCompany > 0 && <div className="sub"><button className="linklike more" title={tr('Другие отклики в эту компанию', 'Other applications to this company')} onClick={() => onCompany(v.company)}>{applications(v.sameCompany)}</button></div>}
+      </td>
+      <td title={v.stage === 'unfit' ? `${tr('Не прошла', 'Did not pass')}: ${v.failed.map(shortQuestion).join(', ')}` : undefined}>
+        <b className={v.stage === 'rejected' ? 'no' : v.stage === 'interview' || v.stage === 'talk' ? 'yes' : undefined}>{stageLabel(v.stage)}</b>
+        {v.todo && v.todo !== v.stage && <div className="sub todo" title={todoText(v.todo).hint}>{todoText(v.todo).label}</div>}
+      </td>
+      <td className="when">
+        {v.appliedAt && <div>{fmtDate(v.appliedAt)}</div>}
+        {!!v.waitingDays && <div className="sub muted">{tr(`тишина ${v.waitingDays} дн.`, `silent ${v.waitingDays} d`)}</div>}
+      </td>
+      <td className="last">
+        <div>{lastLabel(v.last)}</div>
+        <div className="sub muted">{fmtDate(v.last.at)}{v.letters > 0 && ` · ✉ ${v.letters}`}</div>
+      </td>
+      <td className="num"><Cost v={v} /></td>
+      <td className="acts-cell"><Actions v={v} online={online} waiting={waiting} onChanged={onChanged} /></td>
+    </tr>
+  );
+}
+
+function Table({ list, ...props }: RowProps & { list: Vacancy[] }) {
+  return (
+    <table className="vacancies small">
+      <thead>
+        <tr>
+          <th>{tr('Позиция', 'Position')}</th>
+          <th>{tr('Компания', 'Company')}</th>
+          <th>{tr('Стадия', 'Stage')}</th>
+          <th className="when">{tr('Отклик', 'Sent')}</th>
+          <th className="last">{tr('Последнее', 'Last')}</th>
+          <th className="num">{tr('Стоимость', 'Cost')}</th>
+          <th className="acts-cell">{tr('Действия', 'Actions')}</th>
+        </tr>
+      </thead>
+      <tbody>{list.map((v) => <Row key={v.id} v={v} {...props} />)}</tbody>
+    </table>
+  );
+}
+
+mount(<Page />);

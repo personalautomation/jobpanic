@@ -1,0 +1,651 @@
+// Runs in the background, not in the panel: closing the panel must not lose an answer already paid for.
+// The analysis itself needs no companion (Ubuntu): the rules and the earlier analyses are kept here, the
+// model is called directly. The companion gets every analysis afterwards, when it is running.
+import Anthropic from '@anthropic-ai/sdk';
+// The rules built in: rules/X.local.md (the user's own, not in git) wins over rules/X.md (the published example).
+const ruleTexts = import.meta.glob<string>('../../rules/*.md', { query: '?raw', import: 'default', eager: true });
+const rule = (name: string) => ruleTexts[`../../rules/${name.replace(/\.md$/, '.local.md')}`] ?? ruleTexts[`../../rules/${name}`] ?? '';
+import { type ModelResult, RESULT_JSON_SCHEMA, renderReport } from '../../shared/analysis.ts';
+import { boardCandidates } from './boards.ts';
+import { type SentBefore, isNamed, sentTo } from '../../shared/company.ts';
+import { callApi, chatParams, checkRefusal } from '../../shared/api.ts';
+import { type Block, type Chat, type ChatContext, type ChatTurn, chatIntro, chatMessages, hasThinking, savedTurn } from '../../shared/chat.ts';
+import { type Mark, applyMark, inOrder, sentByProof } from '../../shared/marks.ts';
+import { mergeNotes } from '../../shared/notes.ts';
+import { once } from '../../shared/once.ts';
+import { rawCost, sumCosts } from '../../shared/price.ts';
+import { type Handoff, type MemoryEntry, processRaw } from '../../shared/handoff.ts';
+import { type Lang, getLang, setLang, tr } from '../../shared/i18n.ts';
+import { type Analysed, matchAnalysed, repeatOf, tooShort } from '../../shared/match.ts';
+import { RULE_FILES, type Rules, buildPromptFrom, isRules } from '../../shared/prompt.ts';
+import { WEB_SCHEMA, WEB_SYSTEM, type WebAnswer, type WebSearch, type WebVacancy, webPrompt, webSearch } from '../../shared/source.ts';
+import { withLog } from '../../shared/problems.ts';
+import { canonicalUrl, hostOf } from '../../shared/urls.ts';
+import { type AnalyzeResponse, type Application, CompanionOffline, type HistoryData, type SavedVacancy, type SessionMeta, folders, request } from './companion.ts';
+import type { Analyzed, ChatQuestion, ChatReply, ChatState, Dashboard, Checked, EngineRequest, History, KnownStatus, LocalAnswer, Refused, Saved } from './engine-client.ts';
+import type { PageCapture } from './extract.ts';
+import { logProblem, sendProblems, withDetails } from './problems.ts';
+import { type Settings, loadSettings } from './settings.ts';
+import * as store from './store.ts';
+import { BUILD_ID } from './version.ts';
+
+/** The rules as they were at the build: used until the companion has been reached once. */
+const BUILT_IN = Object.fromEntries(RULE_FILES.map((f) => [f, rule(f)])) as Rules;
+
+/** Null: the companion is not running, or its answer did not come (in time, or whole: logged). Throws when it answers with an error. */
+const companion = <T>(s: Settings, path: string, body?: unknown, lang?: Lang): Promise<T | null> =>
+  request<T>(s, path, body, lang, 15_000).catch((e) => {
+    if (e instanceof CompanionOffline) return null;
+    throw e;
+  });
+
+async function recall(page: PageCapture, since?: string): Promise<LocalAnswer | null> {
+  if (tooShort(page)) return null;
+  const rows = await store.listVacancies();
+  const match = repeatOf(matchAnalysed(rows, page), since);
+  if (!match) return null;
+  const data = await store.getAnswer(match.sessionId);
+  const clientId = rows.find((r) => r.id === match.sessionId)?.clientId;
+  return data ? { ...data, clientId, cached: true, cachedAt: match.createdAt } : null;
+}
+
+const entryOf = (item: Pick<Handoff, 'page' | 'at' | 'clientId'>, data: MemoryEntry['data']): MemoryEntry => ({
+  id: data.sessionId, clientId: item.clientId, url: canonicalUrl(item.page.url), createdAt: item.at, description: item.page.description.trim(), data,
+});
+
+/**
+ * The key is the user's own and stays in their browser. Without its own log: the SDK prints an event of the
+ * stream that it cannot read, which is the model's text.
+ */
+const claude = (s: Settings) => new Anthropic({ apiKey: s.apiKey, dangerouslyAllowBrowser: true, logLevel: 'off' });
+
+/**
+ * Streaming: Chrome stops a background worker whose fetch has no response for 30 s, and a stream starts
+ * responding at once.
+ */
+function sender(s: Settings, onText: (t: string) => void = () => {}) {
+  const client = claude(s);
+  return (params: any) => client.beta.messages.stream(params).on('text', (t) => onText(t)).finalMessage();
+}
+
+/**
+ * Why the API refused the call before any work (e.g. the organisation does not allow calls from a browser):
+ * nothing was paid, the companion can make the same call. Undefined: another error.
+ */
+const refusal = (e: unknown) => (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError ? e.message : undefined);
+
+async function analyze(s: Settings, page: PageCapture, sourceOf?: string): Promise<Analyzed> {
+  const item: Handoff = {
+    clientId: crypto.randomUUID(), at: '', lang: getLang(), page, system: '', user: '',
+    model: s.model, effort: s.effort, durationMs: 0, sourceOf,
+  };
+  const failed = async (error: string, e: unknown): Promise<Analyzed> => {
+    await logProblem('analysis failed', e, { site: hostOf(page.url), sessionId: item.clientId });
+    item.at = new Date().toISOString();
+    item.error = error;
+    // Queued for the log only: page.html shows what was wrong with the page.
+    await store.addAnalysis(item).catch((e) => logProblem('failed analysis not queued', e));
+    void flush().catch(() => {});
+    return { error };
+  };
+  const short = tooShort(page);
+  if (short) return failed(short, withLog(new Error(short), `no job description on the page (${page.source}, ${page.description.trim().length} characters)`));
+
+  const saved = await store.getRules().catch(() => undefined);
+  const rules = isRules(saved) ? saved : BUILT_IN;
+  Object.assign(item, { rules, ...buildPromptFrom(rules, page, item.lang) });
+  const started = Date.now();
+  try {
+    item.raw = (
+      await callApi<ModelResult>(sender(s), { model: s.model, effort: s.effort, system: item.system, user: item.user, schema: RESULT_JSON_SCHEMA })
+    ).raw;
+    item.durationMs = Date.now() - started;
+    item.at = new Date().toISOString();
+    const processed = processRaw(item.raw);
+    const data = { sessionId: item.clientId, sessionPath: '', model: (item.raw as { model: string }).model, ...processed, report: renderReport(processed) };
+    // The answer is shown even when it could not be stored (a full disk).
+    const context: ChatContext = {
+      system: item.system, user: item.user, model: data.model, effort: item.effort, report: data.report,
+      answer: (item.raw as { content: Block[] }).content,
+    };
+    const unsaved = await store.addAnalysis(item, entryOf(item, data), context).then(() => undefined, (e) => (void logProblem('analysis not stored', e, { sessionId: item.clientId }), true));
+    return { data: { ...data, clientId: item.clientId, cached: false }, unsaved };
+  } catch (e) {
+    item.durationMs = Date.now() - started;
+    item.raw ??= (e as { raw?: unknown }).raw; // paid for, but not readable: for the log and the cost
+    const useCompanion = refusal(e);
+    if (useCompanion) {
+      void logProblem('the API refused the browser: analysis', e);
+      return { useCompanion };
+    }
+    return failed(e instanceof Error ? e.message : String(e), e);
+  }
+}
+
+/** The panel may be reopened while the answer is on its way. */
+const analyzeOnce = (s: Settings, page: PageCapture, sourceOf?: string) =>
+  once(['analyze', page.url, page.description, sourceOf, s.model, s.effort, getLang()], () => analyze(s, page, sourceOf));
+
+/** By the stable id: the analysis may get its session id while the search is on its way. */
+async function searchWebOnce(s: Settings, id: string, v: WebVacancy): Promise<WebSearch | Refused> {
+  const row = await store.findRow(id).catch(() => undefined); // a broken memory must not stop the search
+  return once(['web', row ? store.stableId(row) : id], () => searchWeb(s, id, v, row?.id ?? id));
+}
+
+// One at a time: what one flush is sending, another must not send too.
+let queue: Promise<unknown> = Promise.resolve();
+function oneAtATime<T>(job: () => Promise<T>): Promise<T> {
+  const p = queue.then(job, job);
+  queue = p.catch(() => {});
+  return p;
+}
+
+/**
+ * Those whose analysis is not in the queue. The queue is read last: an analysis is there before anything that
+ * belongs to it, and the companion takes an id it does not know for a deleted analysis.
+ */
+async function notQueued<T extends { id: string }>(list: Promise<T[]>): Promise<T[]> {
+  const items = await list;
+  const queued = new Set(await store.listOutboxIds());
+  return items.filter((x) => !queued.has(x.id));
+}
+
+/** Whether all of them are settled. */
+async function sendMarks(s: Settings, which: (m: Mark) => boolean = () => true): Promise<boolean> {
+  const marks = inOrder(await notQueued(store.listMarks())).filter(which);
+  if (!marks.length) return true;
+  try {
+    const r = await companion<{ settled: Mark[]; applications: Application[] }>(s, '/marks', { marks, settings: folders(s) });
+    if (!r) return false;
+    await store.putApplications(r.applications, r.settled);
+    if (r.settled.length === marks.length) return true;
+    // Without their number: one lasting failure is one entry.
+    void logProblem('marks not applied by the companion', new Error('some wait, see its journal'));
+  } catch (e) {
+    void logProblem('marks not saved by the companion', e);
+  }
+  return false;
+}
+
+/** Marks, forms, chat turns and searches, after the analyses they belong to. One failed sending must not stop another. */
+async function flushRest(s: Settings): Promise<void> {
+  await sendMarks(s);
+  await sendForms(s);
+  for (const chat of (await notQueued(store.listChats())).filter((c) => c.turns.length > c.saved))
+    try {
+      const turns = chat.turns.map(savedTurn);
+      if (!(await companion(s, '/chat', { id: chat.id, turns, settings: folders(s) }))) return;
+      await store.chatSaved(chat.id, turns.length);
+    } catch (e) {
+      void logProblem('chat not saved by the companion', e, { sessionId: chat.id });
+    }
+  for (const search of await notQueued(store.listSearches()))
+    try {
+      const { source: result, web } = search.parts;
+      if (!(await companion(s, `/sessions/${encodeURIComponent(search.id)}/source`, { ...folders(s), result, web }))) return;
+      await store.dropSearch(search);
+    } catch (e) {
+      void logProblem('search not saved by the companion', e, { sessionId: search.id });
+    }
+}
+
+/** The forms the user filled in, after the analyses they belong to (the companion then knows their sessions). */
+async function sendForms(s: Settings): Promise<void> {
+  const forms = (await store.listForms()).map((form) => ({ id: form.owner?.id ?? '', form }));
+  for (const { form } of await notQueued(Promise.resolve(forms)))
+    try {
+      const { record, pages, owner } = form;
+      if (!(await companion(s, '/forms', { form: { record, pages, owner }, settings: folders(s) }))) return;
+      await store.dropForm(form);
+    } catch (e) {
+      void logProblem('form not saved by the companion', e, { sessionId: form.owner?.id, site: hostOf(form.record.url) });
+    }
+}
+
+/** A form changes with every answer: one sending waits in the queue, and takes what is there when its turn comes. */
+let formsWait = false;
+function flushForms(): void {
+  if (formsWait) return;
+  formsWait = true;
+  void keepAwake(() =>
+    oneAtATime(async () => {
+      formsWait = false;
+      await sendForms(await loadSettings());
+    }),
+  ).catch((e) => logProblem('forms not sent', e));
+}
+
+/** Its own failure is not a problem to log: that would start it again. */
+const postProblems = (s: Settings) =>
+  sendProblems(async (problems) => !!(await companion(s, '/problems', { problems, settings: folders(s) }))).catch(() => {});
+
+async function fetchHistory(s: Settings): Promise<boolean> {
+  const h = await companion<HistoryData>(s, '/history', folders(s));
+  if (h) await store.putHistory(h);
+  return !!h;
+}
+
+/** Sends the queued analyses to the companion, oldest first, then the rest. Returns the answers it gave, by clientId. */
+const flush = () =>
+  oneAtATime(async () => {
+    const s = await loadSettings();
+    const answers = new Map<string, AnalyzeResponse>();
+    const items = (await store.listOutbox()).sort((a, b) => a.at.localeCompare(b.at));
+    const waiting = new Set<string | undefined>(items.map((i) => i.clientId));
+    let marksGo = true;
+    for (const item of items) {
+      // The companion can name the session of the aggregator's analysis only when it has it.
+      if (waiting.has(item.sourceOf)) continue;
+      // Its answer names the applications already sent. Only what was sent: the other marks may follow a sent mark of
+      // an analysis still in the queue. After a failure not again: the analyses must not wait for the marks.
+      marksGo &&= await sendMarks(s, (m) => m.kind === 'applied' && m.value);
+      try {
+        const r = await companion<{ sessionId: string; answer?: AnalyzeResponse }>(s, '/handoff', { item, settings: folders(s) }, item.lang);
+        if (!r) break; // not running: the rest waits too
+        if (!r.sessionId) throw new Error('no session id in the answer');
+        if (r.answer) answers.set(item.clientId, r.answer);
+        await store.handedOff(item.clientId, r.answer && entryOf(item, pick(r.answer)));
+        waiting.delete(item.clientId);
+      } catch (e) {
+        // Stays in the queue; the others must not wait for it.
+        void logProblem('analysis not saved by the companion', e, { sessionId: item.clientId });
+      }
+    }
+    await flushRest(s);
+    await postProblems(s);
+    return answers;
+  });
+
+const pick = ({ sessionId, sessionPath, model, result, template, warnings, report, source }: AnalyzeResponse): MemoryEntry['data'] =>
+  ({ sessionId, sessionPath, model, result, template, warnings, report, source });
+
+/** A search the companion has not got yet is only here. */
+const withSource = async (a: AnalyzeResponse): Promise<AnalyzeResponse> => ({ ...a, source: a.source ?? (await store.getAnswer(a.sessionId))?.source ?? null });
+
+/** The companion's version of an analysis just made here (its session id, folder, status). */
+async function save(clientId: string): Promise<Saved> {
+  const answer = (await flush()).get(clientId);
+  if (answer) return { answer: await withSource(answer) };
+  // Another flush may have sent it already: then the companion finds it as any other repeat.
+  const waiting = (await store.listOutboxIds()).includes(clientId);
+  return waiting ? { offline: true } : { sent: true };
+}
+
+/** What the companion knows about a repeat found here. */
+async function check(s: Settings, page: PageCapture, since = ''): Promise<Checked> {
+  await flush();
+  const r = await companion<{ missing?: boolean; answer?: AnalyzeResponse }>(s, '/repeat', { page, settings: folders(s), since });
+  if (!r) return { offline: true };
+  if (r.answer) return { answer: await withSource(r.answer) };
+  // Deleted from the log. An analysis still in the queue was never there: it is kept.
+  const gone = matchAnalysed(await notQueued(store.listVacancies()), page).filter((m) => m.same && m.createdAt >= since).map((m) => m.sessionId);
+  await store.forget(gone);
+  return gone.length ? { missing: true } : { offline: true };
+}
+
+/** Queued as soon as the model answers: the panel may be closed, the search is paid for. Then it is used again. */
+async function searchWeb(s: Settings, id: string, v: WebVacancy, answerId: string): Promise<WebSearch | Refused> {
+  // Read also when there is none: one asked for at the same time joins this search before it can end. A broken
+  // memory must not stop it here either.
+  const saved = await store.getAnswer(answerId).catch(() => undefined);
+  if (saved?.web) return saved.web;
+  try {
+    const web = webSearch(
+      await callApi<WebAnswer>(sender(s), {
+        model: s.sourceModel || s.model, effort: 'low', system: WEB_SYSTEM, user: webPrompt(v), schema: WEB_SCHEMA, web: true,
+      }),
+    );
+    await store.addSearch(id, { web }).catch((e) => logProblem('web search not stored', e, { sessionId: id }));
+    void keepAwake(flush).catch(() => {});
+    return web;
+  } catch (e) {
+    const useCompanion = refusal(e);
+    if (!useCompanion) throw e;
+    void logProblem('the API refused the browser: web search', e);
+    return { useCompanion };
+  }
+}
+
+const searchBoards = (s: Settings, company: string, title: string) =>
+  boardCandidates(company, title, async (boards, t) => (await companion<{ jobs: { title: string; url: string }[] }>(s, '/source/workday', { boards, title: t }))?.jobs ?? []);
+
+/**
+ * Brings the copies up to date: sends the queue, takes the rules and the analyses made elsewhere. False: the
+ * companion did not answer.
+ */
+async function sync(s: Settings): Promise<boolean> {
+  await flush();
+  return oneAtATime(async () => {
+    const rules = await companion<Rules>(s, '/rules');
+    if (!rules) return false;
+    if (isRules(rules)) await store.putRules(rules);
+    for (;;) {
+      const known = await store.listVacancyIds();
+      const r = await companion<{ ids: string[]; entries: MemoryEntry[]; more: boolean }>(s, '/memory', { settings: folders(s), known });
+      if (!r) return false;
+      await store.remember(r.entries);
+      // Deleted from the log. Read after the answer, so that analyses made meanwhile (queued) are kept.
+      const keep = new Set([...r.ids, ...(await store.listOutboxIds())]);
+      await store.forget(known.filter((id) => !keep.has(id)));
+      if (!r.more) break;
+    }
+    if (!(await fetchHistory(s))) return false;
+    // For chats without the companion: the prompt and Claude's answer of every saved analysis.
+    const have = new Set(await store.listContextIds());
+    const missing = (await store.listVacancies()).filter((v) => v.id !== v.clientId && !have.has(store.stableId(v)));
+    for (let i = 0; i < missing.length; i += 25) if (!(await fetchContexts(s, missing.slice(i, i + 25)))) return false;
+    return true;
+  });
+}
+
+async function fetchContexts(s: Settings, rows: Analysed[]): Promise<boolean> {
+  const r = await companion<{ contexts: Record<string, ChatContext | null> }>(s, '/contexts', { ids: rows.map((v) => v.id), settings: folders(s) });
+  if (r) await store.putContexts(rows.map((v) => [store.stableId(v), r.contexts[v.id] ?? null]));
+  return !!r;
+}
+
+// ---- History and marks
+
+/** A queued analysis, with its web search, as a history row. */
+function queuedRow(i: Handoff, web?: WebSearch): SessionMeta {
+  let done: ReturnType<typeof processRaw> | undefined;
+  if (!i.error)
+    try {
+      done = processRaw(i.raw);
+    } catch {}
+  return {
+    id: i.clientId, clientId: i.clientId, queued: true, createdAt: i.at, url: i.page.url,
+    title: done?.result.vacancy.title || i.page.title || i.page.pageTitle,
+    company: done?.result.vacancy.company || i.page.company,
+    status: done ? 'ok' : 'error', template: done?.template, provider: 'api',
+    application: null, applicationStatus: null, interviewAt: null, rejectedAt: null, applicationCostUsd: null,
+    costUsd: sumCosts([rawCost(i.raw), web ? web.costUsd : 0]),
+  };
+}
+
+async function readHistory(s: Settings, refresh: boolean): Promise<History> {
+  let link: History['link'] = 'waiting';
+  if (refresh) {
+    await flush();
+    link = (await oneAtATime(() => fetchHistory(s))) ? 'ok' : 'offline';
+  }
+  const [saved, outbox, marks, searches] = await Promise.all([store.getHistory(), store.listOutbox(), store.listMarks(), store.listSearches()]);
+  const webOf = new Map(searches.map((x) => [x.id, x.parts.web]));
+  const known = new Set((saved?.rows ?? []).map((r) => r.clientId));
+  const rows = [...(saved?.rows ?? []), ...outbox.filter((i) => !known.has(i.clientId)).map((i) => queuedRow(i, webOf.get(i.clientId)))].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  for (const row of rows) {
+    // Always: the applications can be newer than the rows (putApplications).
+    const app = vacancyState(saved, rows, marks, row.id);
+    if (!app) continue;
+    if (!row.application) {
+      // One without a folder gets a name of its own until it has one.
+      row.application = `\0${row.id}`;
+      row.applicationCostUsd = row.costUsd;
+    }
+    row.applicationStatus = app.status;
+    row.interviewAt = app.interviewAt ?? null;
+    row.rejectedAt = app.rejectedAt ?? null;
+    row.mail = app.mail;
+  }
+  return { rows, at: saved?.at ?? '', link, waiting: marks.length };
+}
+
+async function readDashboard(s: Settings, refresh: boolean): Promise<Dashboard> {
+  const link = !refresh ? 'waiting' : (await sync(s)) ? 'ok' : 'offline';
+  const [saved, rows, answers, marks] = await Promise.all([store.getHistory(), store.listVacancies(), store.listAnswers(), store.listMarks()]);
+  const applications = (saved?.applications ?? []).map((a) => vacancyState({ rows: [], applications: [a] }, rows, marks, a.sessionIds[0] ?? '') ?? a);
+  // Sent, but without a folder until the companion makes it.
+  // One for each vacancy, though its marks wait under several ids, and only while the latest says "sent".
+  const added = new Set<string>();
+  for (const m of marks.filter((m) => m.kind === 'applied' && m.value)) {
+    const row = rows.find((r) => r.id === m.id || r.clientId === m.id);
+    const key = row ? store.stableId(row) : m.id;
+    const app = vacancyState(saved, rows, marks, m.id);
+    if (!app || app.folder || app.status !== 'applied' || added.has(key)) continue;
+    added.add(key);
+    applications.push({ ...app, sessionIds: [m.id] });
+  }
+  const answerOf = new Map(answers.map((a) => [a.sessionId, a]));
+  const analyses = rows.flatMap(({ id, clientId, url, createdAt }) => {
+    const a = answerOf.get(id);
+    return a ? [{ id, clientId, url, createdAt, result: a.result, template: a.template }] : [];
+  });
+  const costs = (saved?.rows ?? []).map(({ id, clientId, costUsd, applicationCostUsd, application, provider }) => ({ id, clientId, costUsd, applicationCostUsd, application, provider }));
+  return { applications, analyses, notes: saved?.notes ?? {}, costs, at: saved?.at ?? '', link, waiting: marks.length };
+}
+
+/**
+ * An analysis's application with the marks waiting for it: each can wait under any id (a session's, a clientId)
+ * of this analysis or of the application's others.
+ */
+function vacancyState(h: HistoryData | undefined, analyses: Pick<Analysed, 'id' | 'clientId'>[], marks: Mark[], id: string) {
+  const idsOf = (known: string[]) => [...known, ...analyses.filter((a) => [a.id, a.clientId].some((x) => x && known.includes(x))).flatMap((a) => [a.id, a.clientId])];
+  const own = idsOf([id]);
+  const saved = h?.applications.find((a) => a.sessionIds.some((x) => own.includes(x)));
+  const all = [...own, ...idsOf(saved?.sessionIds ?? [])];
+  const waiting = marks.filter((m) => all.includes(m.id));
+  return withMarks(saved, waiting);
+}
+
+/**
+ * The application with the waiting marks on it. Without one, as it will be once the companion makes its folder:
+ * only "Application sent" makes it, otherwise there is none (null).
+ */
+function withMarks(app: Application | undefined, marks: Mark[]): Application | null {
+  if (!app && !marks.some((m) => m.kind === 'applied' && m.value)) return null;
+  const out: Application = app ? { ...app } : { folder: '', createdAt: '', company: '', title: '', cvFile: '', sessionIds: [], status: 'prepared' };
+  for (const m of inOrder(marks)) applyMark(out, m);
+  if (marks.length) sentByProof(out); // as the companion will: a refusal or an interview clicked here means it was sent
+  return out;
+}
+
+async function status(id: string): Promise<Omit<KnownStatus, 'sent'>> {
+  const [saved, analyses, marks] = await Promise.all([store.getHistory(), store.listVacancies(), store.listMarks()]);
+  return { application: vacancyState(saved, analyses, marks, id), at: saved?.at ?? '' };
+}
+
+/**
+ * What the companion says in `previous.sent`, from the last copy of the applications and the marks waiting;
+ * the resumes themselves are only there. A vacancy marked as sent that has no folder yet counts too.
+ * The user's decision: left out is only the application `status` shows (found by the same ids). Any other stays,
+ * even if it may be for this same vacancy (analysed again, its original posting) or be there twice: a line too many
+ * is fine, a sent application shown nowhere is not (the user could apply twice). So no matching by URL or text here.
+ */
+async function sentBefore(id: string): Promise<SentBefore[]> {
+  const [saved, analyses, marks] = await Promise.all([store.getHistory(), store.listVacancies(), store.listMarks()]);
+  const vacancyOf = async (x: string) => {
+    const row = analyses.find((a) => a.id === x || a.clientId === x);
+    return { row, vacancy: row && (await store.getAnswer(row.id))?.result?.vacancy };
+  };
+  const { row: own, vacancy } = await vacancyOf(id);
+  if (!vacancy) return [];
+  const ownApp = vacancyState(saved, analyses, marks, id);
+  const apps = (saved?.applications ?? [])
+    .filter((a) => a.folder !== ownApp?.folder)
+    .flatMap((a) => vacancyState({ rows: [], applications: [a] }, analyses, marks, a.sessionIds[0] ?? '') ?? []);
+  for (const m of marks.filter((m) => m.kind === 'applied' && m.value)) {
+    const app = vacancyState(saved, analyses, marks, m.id);
+    const other = await vacancyOf(m.id);
+    if (app && !app.folder && other.row !== own && other.vacancy) apps.push({ ...app, sessionIds: [m.id], company: other.vacancy.company, title: other.vacancy.title });
+  }
+  return sentTo(apps, isNamed(vacancy.company) ? vacancy.company : (ownApp?.company ?? '')).map(({ sessionIds, folder, company, title, appliedAt, interviewAt, rejectedAt }) => ({
+    // One that is in the memory: its page opens without the companion.
+    id: sessionIds.find((x) => analyses.some((a) => a.id === x || a.clientId === x)) ?? sessionIds[0] ?? '', folder, company, title, appliedAt, interviewAt, rejectedAt }));
+}
+
+async function mark(m: Mark): Promise<Application | null> {
+  await store.putMark(m);
+  const app = (await status(m.id)).application; // before the sending: between that and the new history it is the old one
+  void flush().catch(() => {});
+  return app && { ...app, sessionIds: [...new Set([...app.sessionIds, m.id])] };
+}
+
+/** The vacancy from the memory, for its page. */
+async function vacancy(id: string): Promise<SavedVacancy | null> {
+  const row = await store.findRow(id);
+  const data = row && (await store.getAnswer(row.id));
+  const { application, at } = await status(id);
+  const loose = (await store.getHistory())?.notes ?? {};
+  const notes = mergeNotes(...[id, row?.id ?? '', ...(application?.sessionIds ?? [])].map((x) => (Object.hasOwn(loose, x) ? loose[x] : [])), application?.notes);
+  // Added by hand, without an analysis.
+  if (!row || !data) return !application?.folder ? null : { company: application.company, title: application.title, url: application.urls?.[0] ?? '', header: '', description: '', analyses: [], notes, application, statusAt: at };
+  const { company, title } = data.result.vacancy;
+  return { company, title, url: row.url, header: '', description: row.description, analyses: [{ id: row.id, clientId: row.clientId, createdAt: row.createdAt, report: renderReport(data) }], notes, application, statusAt: at };
+}
+
+// ---- Chat
+
+/** Chats with an answer on its way. */
+const chatting = new Set<string>();
+
+async function openChat(s: Settings, id: string) {
+  let row = await store.findRow(id);
+  let offline = false;
+  let error: string | undefined;
+  // Its error must not hide the turns that are here already.
+  const ask = async (call: Promise<boolean>) => {
+    error = undefined; // of the step before
+    try {
+      offline = !(await call);
+    } catch (e) {
+      await logProblem('chat: not read from the companion', e, { sessionId: id });
+      error = e instanceof Error ? e.message : String(e);
+    }
+  };
+  if (!row) {
+    // Not got from the companion yet. All of it, not the context alone: only the row has the id that never
+    // changes, and a chat kept under another would be lost.
+    await ask(sync(s));
+    row = await store.findRow(id);
+  }
+  const key = row ? store.stableId(row) : id;
+  let context = await store.getContext(key);
+  if (!context && row && row.id !== row.clientId) {
+    await ask(fetchContexts(s, [row]));
+    context = await store.getContext(key);
+  }
+  return { row, key, context: context ?? undefined, offline, error };
+}
+
+async function chatState(s: Settings, id: string): Promise<ChatState> {
+  const { row, key, context, offline, error } = await openChat(s, id);
+  const data = row && (await store.getAnswer(row.id));
+  return {
+    title: data?.result.vacancy.title ?? '',
+    company: data?.result.vacancy.company ?? '',
+    turns: (await store.getChat(key))?.turns ?? [],
+    ready: !!context,
+    offline,
+    error,
+    continues: !!context?.answer,
+    hasKey: !!s.apiKey,
+    busy: chatting.has(key),
+  };
+}
+
+async function askChat(s: Settings, id: string, question: string, onText: (t: string) => void): Promise<ChatTurn> {
+  if (!s.apiKey) throw withDetails(new Error(tr('Для чата в браузере нужен API-ключ: укажите его в настройках.', 'The chat in the browser needs an API key: set it in the settings.')), { expected: true });
+  const { key, context } = await openChat(s, id);
+  if (!context) throw withDetails(new Error(tr('Нет данных этого анализа для чата.', 'There is no data of this analysis to chat about.')), { expected: true });
+  if (chatting.has(key)) throw withDetails(new Error(tr('Ответ на прошлый вопрос ещё идёт.', 'The previous question is still being answered.')), { expected: true });
+  chatting.add(key);
+  try {
+    const chat: Chat = (await store.getChat(key)) ?? { id: key, effort: context.effort ?? s.effort, thinking: true, turns: [], saved: 0 };
+    const intro = chat.turns.length ? undefined : chatIntro(getLang());
+    const call = sender(s, onText);
+    const send = (thinking: boolean) =>
+      call(
+        chatParams({
+          model: context.model, effort: chat.effort, system: context.system,
+          messages: chatMessages(context, [...chat.turns, { intro, question, answer: [] }], thinking),
+        }),
+      );
+    let { thinking } = chat;
+    const msg = await send(thinking).catch(async (e) => {
+      // The thinking blocks are valid only in the conversation they came from. A refusal comes before any
+      // output and is not charged; without them Claude still sees its whole answer.
+      if (!(e instanceof Anthropic.BadRequestError) || !thinking || !hasThinking(context, chat.turns)) throw e;
+      const again = await send(false).catch(() => {
+        throw e; // not because of them
+      });
+      thinking = false;
+      return again;
+    });
+    checkRefusal(msg);
+    const answer = msg.content as unknown as Block[];
+    const text = answer.flatMap((b) => (b.type === 'text' ? [b.text ?? ''] : [])).join('');
+    if (!text.trim()) throw new Error(tr('Модель не дала ответа. Спросите ещё раз.', 'The model gave no answer. Ask again.'));
+    const turn: ChatTurn = { at: new Date().toISOString(), intro, question, answer, text, model: msg.model, costUsd: rawCost(msg), cut: msg.stop_reason === 'max_tokens' || undefined };
+    // `saved` may have changed while the answer was on its way.
+    await store.putChat({ ...chat, thinking, saved: (await store.getChat(key))?.saved ?? 0, turns: [...chat.turns, turn] });
+    return turn;
+  } finally {
+    chatting.delete(key);
+  }
+}
+
+/** The chat page's connection. The answer is finished and kept even when the page is closed. */
+export function serveChat(port: { postMessage: (m: ChatReply) => void; onMessage: { addListener: (f: (m: ChatQuestion) => void) => void } }): void {
+  const reply = (m: ChatReply) => {
+    try {
+      port.postMessage(m);
+    } catch {} // the page was closed
+  };
+  port.onMessage.addListener(async (m) => {
+    if (m.build !== BUILD_ID) return reply({ old: true, build: BUILD_ID });
+    try {
+      const s = await loadSettings();
+      setLang(s.uiLanguage);
+      reply({ turn: await keepAwake(() => askChat(s, m.id, m.question, (delta) => reply({ delta }))) });
+      void keepAwake(flush).catch(() => {});
+    } catch (e) {
+      await logProblem('chat', e, { sessionId: m.id });
+      reply({ error: e instanceof Error ? e.message : String(e) });
+    }
+  });
+}
+
+/** Chrome stops an idle background worker after 30 s; any extension API call starts the count again. */
+async function keepAwake<T>(job: () => Promise<T>): Promise<T> {
+  const t = setInterval(() => browser.runtime.getPlatformInfo(), 20_000);
+  try {
+    return await job();
+  } finally {
+    clearInterval(t);
+  }
+}
+
+/** What the log may take from a request: which analysis, and the site of its page. */
+export function aboutRequest(m: EngineRequest): { sessionId?: string; site?: string } {
+  if (m.op === 'form') return { ...(m.form.owner && { sessionId: m.form.owner.id }), site: hostOf(m.form.record.url) };
+  const sessionId = 'id' in m ? m.id : 'clientId' in m ? m.clientId : 'mark' in m ? m.mark.id : undefined;
+  return { ...(sessionId && { sessionId }), ...('page' in m && { site: hostOf(m.page.url) }) };
+}
+
+export async function handle(m: EngineRequest): Promise<unknown> {
+  const s = await loadSettings();
+  setLang(s.uiLanguage);
+  return keepAwake<unknown>(() => {
+    switch (m.op) {
+      case 'recall': return recall(m.page, m.since);
+      case 'analyze': return analyzeOnce(s, m.page, m.sourceOf);
+      case 'save': return save(m.clientId);
+      case 'check': return check(s, m.page, m.since);
+      case 'problems': return oneAtATime(() => postProblems(s));
+      case 'history': return readHistory(s, m.refresh);
+      case 'dashboard': return readDashboard(s, m.refresh);
+      case 'status': return Promise.all([status(m.id), sentBefore(m.id)]).then(([known, sent]): KnownStatus => ({ ...known, sent }));
+      case 'mark': return mark(m.mark);
+      // In the queue: a history asked for before the click must not replace it.
+      case 'application': return oneAtATime(() => store.putApplications([m.application]));
+      case 'vacancy': return vacancy(m.id);
+      case 'chat': return chatState(s, m.id);
+      case 'ping': return Promise.resolve();
+      case 'sync': return sync(s);
+      case 'boards': return searchBoards(s, m.company, m.title);
+      case 'web': return searchWebOnce(s, m.id, m.vacancy);
+      case 'form': return store.putForm(m.form).then(flushForms);
+      case 'source': return store.addSearch(m.id, { source: m.result }).then(flush);
+    }
+  });
+}

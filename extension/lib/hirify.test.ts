@@ -1,0 +1,79 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { setLang } from '../../shared/i18n.ts';
+import { DEFAULT_SETTINGS } from './settings.ts';
+
+vi.hoisted(() => void ((globalThis as any).__BUILD_ID__ = 'test'));
+const { analyze, checkMail, searchWebThere } = await import('./companion.ts');
+const { checkHirify, hirifyOriginalText, hirifySlug, revealHirify } = await import('./hirify.ts');
+const { errorText } = await import('../../shared/problems.ts');
+
+afterEach(() => vi.unstubAllGlobals());
+
+it('never sends the Hirify key to the companion, also with the whole settings', async () => {
+  const bodies: string[] = [];
+  vi.stubGlobal('fetch', async (_: string, init: RequestInit) => (bodies.push(String(init.body)), Response.json({})));
+  const s = { ...DEFAULT_SETTINGS, apiKey: 'anthropic-key', hirifyKey: 'hirify-secret' };
+  await analyze(s, {} as any);
+  await searchWebThere(s, 'id', {} as any);
+  await checkMail(s);
+  expect(bodies).toHaveLength(3);
+  for (const body of bodies) {
+    expect(body).toContain('anthropic-key');
+    expect(body).not.toContain('hirify');
+  }
+});
+
+it('checks the key without the cookies of the site', async () => {
+  setLang('en');
+  const fetched = vi.fn(async (_url: string, _init: RequestInit) => Response.json({ ok: true, data: { quota: { reveal: { remaining: 100 }, read: { remaining: 1000 } } } }));
+  vi.stubGlobal('fetch', fetched);
+  expect(await checkHirify('good')).toBe('Hirify accepts the key. Left: contact reveals: 100, vacancy views: 1000.');
+  expect(fetched).toHaveBeenCalledWith('https://api.hirify.me/api/agent/me', expect.objectContaining({ credentials: 'omit', headers: expect.objectContaining({ authorization: 'Bearer good' }) }));
+  expect(await checkHirify('ключ')).toContain('Copy it again');
+  expect(fetched).toHaveBeenCalledTimes(1);
+});
+
+it('says why the key cannot be used', async () => {
+  setLang('en');
+  const answer = (f: () => Promise<Response>) => (vi.stubGlobal('fetch', f), checkHirify('k'));
+  expect(await answer(async () => Response.json({ ok: false, error: { message: 'x' } }, { status: 401 }))).toContain('wrong or revoked');
+  expect(await answer(async () => Response.json({ ok: false, error: { message: 'No access' } }, { status: 403 }))).toContain('HTTP 403, No access');
+  expect(await answer(async () => new Response('<html>'))).toContain('answered with an error');
+  expect(await answer(async () => { throw new TypeError('k'); })).toBe('No connection to Hirify.');
+});
+
+it('names a vacancy by the address of its page only', () => {
+  expect(hirifySlug('https://hirify.me/jobs/1503532-project-manager-design-services?utm_source=subscription&v=1')).toBe('1503532-project-manager-design-services');
+  expect(hirifySlug('https://www.hirify.me/ru/jobs/7-pm/')).toBe('7-pm');
+  for (const url of ['https://hirify.me/jobs', 'https://hirify.me/jobs/python', 'https://evil.com/jobs/7-pm', 'https://hirify.me.evil.com/jobs/7-pm', 'x']) expect(hirifySlug(url)).toBeUndefined();
+});
+
+it('tells pages to apply on from other contacts', async () => {
+  const fetched = vi.fn(async (_url: string, _init: RequestInit) =>
+    Response.json({
+      ok: true,
+      data: {
+        contacts: [{ type: 'url', value: 'https://acme.com/jobs/1' }, { type: 'email', value: 'hr@acme.com' }, 'https://t.me/acme_hr', { value: 'javascript:alert(1)' }, { value: 'https://acme.com/jobs/1' }, null, {}],
+        charged: false,
+        quota: { remaining: 99 },
+      },
+    }));
+  vi.stubGlobal('fetch', fetched);
+  expect(await revealHirify('k', '7-pm')).toEqual({ links: ['https://acme.com/jobs/1'], contacts: ['hr@acme.com', 'https://t.me/acme_hr', 'javascript:alert(1)'], charged: false, left: 99 });
+  expect(fetched).toHaveBeenCalledExactlyOnceWith('https://api.hirify.me/api/agent/vacancies/7-pm/reveal', expect.objectContaining({ method: 'POST' }));
+});
+
+it('keeps the words of an error answer out of the log', async () => {
+  vi.stubGlobal('fetch', async () => Response.json({ ok: false, error: { message: 'write to hr@acme.com' } }, { status: 429 }));
+  const e = await revealHirify('k', '7-pm').catch((e) => e);
+  expect(e.message).toContain('hr@acme.com');
+  expect(e.status).toBe(429);
+  expect(errorText(e)).toBe('error answer');
+});
+
+it('reads the original text whatever its field, and nothing when there is none', async () => {
+  const answer = (data: object) => (vi.stubGlobal('fetch', async () => Response.json({ ok: true, data })), hirifyOriginalText('k', '7-pm'));
+  expect(await answer({ available: true, vacancy: { title: 'PM', body: `<p>${'word '.repeat(60)}</p>` } })).toMatch(/^word word/);
+  expect(await answer({ available: false, reason: 'no text '.repeat(50) })).toBeNull();
+  expect(await answer({ available: true, title: 'PM' })).toBeNull();
+});

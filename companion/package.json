@@ -1,0 +1,24 @@
+{
+  "name": "jobpanic-companion",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "start": "node src/server.ts",
+    "typecheck": "tsc --noEmit",
+    "service:install": "bash scripts/install-service.sh",
+    "service:logs": "journalctl --user -u jobpanic-companion -f"
+  },
+  "keywords": [],
+  "type": "module",
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.13.0",
+    "@hono/node-server": "^2.1.11",
+    "hono": "^4.13.21",
+    "jszip": "^3.10.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2"
+  },
+  "private": true
+}

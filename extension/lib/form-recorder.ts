@@ -1,0 +1,228 @@
+// Records the form the user fills in, in one frame of the page, while the panel holds its port (lib/forms.ts).
+// Nothing is sent before the user changes a field, or presses a button of a form the site has filled in for them.
+import { type FormField, type FormPages, type FormRecord, type SeenField, isEmpty, mergeFields, sameAnswer } from '../../shared/forms.ts';
+import { GMAIL } from '../../shared/mail.ts';
+import { canonicalUrl } from '../../shared/urls.ts';
+import { DIALOG, type Found, type Picked, closest, isInside, pageMarkup, scan } from './form-scan.ts';
+
+export const FORMS_PORT = 'forms';
+/** stack: where a failure happened; its text could quote the page, so it is not sent. */
+export type RecorderMessage = { record: FormRecord; pages: FormPages } | { failed: string; stack?: string };
+
+/** Kept in the page: the panel can be closed and opened again over a form half filled in. */
+interface Recording {
+  id: string;
+  url: string;
+  startedAt?: string;
+  fields: FormField[];
+  /** The answers as the page itself had them last. */
+  onPage: Map<string, SeenField['answer']>;
+  /** Of each step (named by its first field) the fields its markup was sent with. */
+  steps: Map<string, string>;
+}
+
+const POPUP = `[role="option"], [role="listbox"], [role="menu"], [role="grid"], [role="tree"], [role="tooltip"], ${DIALOG}`;
+const BUTTON = 'button, [role="button"], input[type="submit"], input[type="button"]';
+/** How long after the user was at a field its change is theirs. */
+const RECENT_MS = 3000;
+
+const here = () => canonicalUrl(location.href) || location.href;
+
+export function recordForms(): void {
+  if (/captcha|turnstile/i.test(location.host + location.pathname)) return; // a frame of its own
+  if ([location.origin, ...location.ancestorOrigins].includes(GMAIL)) return; // the panel works with the mail there: a letter being written is no form
+  const page = globalThis as { jobpanicForms?: { active: boolean; recording?: Recording } };
+  const state = (page.jobpanicForms ??= { active: false });
+  if (state.active) return;
+  state.active = true;
+
+  const picked: Picked = new WeakMap();
+  const recent = new Map<string, number>();
+  const failures = new Set<string>();
+  let port: ReturnType<typeof browser.runtime.connect> | undefined;
+  let found: Found[] = [];
+  let lastKey = '';
+  let timers: ReturnType<typeof setTimeout>[] = [];
+
+  const post = (m: RecorderMessage) => {
+    try {
+      port?.postMessage(m);
+      return !!port;
+    } catch {
+      return false; // the panel was closed just now
+    }
+  };
+
+  function send(r: Recording) {
+    const pages: FormPages = {};
+    const first = found[0]?.field.key;
+    const keys = JSON.stringify(found.map((f) => f.field.key));
+    const markup = first !== undefined && r.steps.get(first) !== keys ? pageMarkup() : ''; // a new step
+    if (markup) pages[r.steps.has(first!) ? [...r.steps.keys()].indexOf(first!) + 1 : r.steps.size + 1] = markup;
+    const record: FormRecord = { id: r.id, startedAt: r.startedAt!, updatedAt: new Date().toISOString(), url: location.href, pageTitle: document.title, fields: r.fields };
+    // Without its page (an editor's text could not be cut out) the step is tried again by the next change.
+    if (post({ record, pages }) && markup) r.steps.set(first!, keys);
+  }
+
+  /** start: what is here is an answer, although the user changed nothing. */
+  function read(start = false) {
+    const url = here();
+    // Another vacancy in the same page (LinkedIn), or another step with its own address.
+    if (state.recording?.url !== url) {
+      state.recording = { id: crypto.randomUUID(), url, fields: [], onPage: new Map(), steps: new Map() };
+      recent.clear();
+      lastKey = '';
+    }
+    const r = state.recording!;
+    found = scan(picked);
+    if (!found.length) return;
+    const now = Date.now();
+    const seen = found.map(({ field }): SeenField => ({
+      ...field,
+      changed: !sameAnswer(r.onPage.get(field.key), field.answer),
+      now: now - (recent.get(field.key) ?? 0) < RECENT_MS,
+      last: field.key === lastKey,
+    }));
+    seen.forEach((f) => r.onPage.set(f.key, f.answer));
+    // Before the first answer the page is only looked at: what is gone was not a step.
+    const keys = new Set(seen.map((f) => f.key));
+    const fields = mergeFields(r.startedAt ? r.fields : r.fields.filter((f) => keys.has(f.key)), seen);
+    const changed = JSON.stringify(fields) !== JSON.stringify(r.fields);
+    r.fields = fields;
+    const starts = !r.startedAt && (start || fields.some((f) => f.byUser));
+    if (starts) r.startedAt = new Date().toISOString();
+    if (r.startedAt && (changed || starts)) send(r);
+  }
+
+  /** Once the page has reacted; the second time for what it loads. */
+  function readLater() {
+    timers.forEach(clearTimeout);
+    timers = [400, 1500].map((ms) => setTimeout(guard(() => read()), ms));
+  }
+
+  const fieldAt = (path: EventTarget[]) => found.find((f) => f.els.some((el) => path.includes(el))) ?? found.find((f) => path.includes(f.box));
+
+  /** What changes next is the user's answer to the field they are at; lists and calendars can open far from it. */
+  function touch(path: EventTarget[], elsewhere: boolean) {
+    const at = fieldAt(path);
+    if (at) lastKey = at.field.key;
+    // A dialog with fields is the form itself.
+    const inPopup = path.some((n) => n instanceof Element && n.matches(POPUP) && !found.some((f) => isInside(f.els[0]!, n)));
+    if (lastKey && (at || inPopup)) recent.set(lastKey, Date.now());
+    else if (elsewhere) recent.clear();
+  }
+
+  function pick(option: Element | null | undefined) {
+    const at = found.find((f) => f.field.key === lastKey);
+    const text = option instanceof HTMLElement ? option.innerText.replace(/\s+/g, ' ').trim() : '';
+    if (at?.field.type === 'combobox' && text) picked.set(at.els[0]!, text);
+  }
+
+  /** "Next" or "Submit" of a form that the site has filled in. Not a login. */
+  function isFilledForm(button: Element): boolean {
+    const form = closest(button, `form, ${DIALOG}`);
+    if (!form || form.querySelector('input[type="password"]')) return false;
+    return found.filter((f) => isInside(f.els[0]!, form) && !isEmpty(f.field.answer) && f.field.answer !== false).length > 1;
+  }
+
+  function onEvent(ev: Event) {
+    if (!ev.isTrusted) return;
+    const path = ev.composedPath();
+    switch (ev.type) {
+      case 'focusin': // sites move the focus too: only a reading before the first change
+        read();
+        return;
+      case 'pointerdown': {
+        // Before the page handles it: "Next" takes the fields away.
+        const button = path.find((n): n is Element => n instanceof Element && n.matches(BUTTON));
+        read();
+        if (button && !fieldAt(path) && isFilledForm(button)) read(true);
+        touch(path, true);
+        break;
+      }
+      case 'click': {
+        pick(path.find((n): n is Element => n instanceof Element && n.matches('[role="option"]')));
+        const at = fieldAt(path);
+        const choice = at?.field.type === 'buttons' && at.els.slice(1).find((b) => path.includes(b));
+        if (choice) picked.set(at.els[0]!, choice.innerText.trim());
+        break;
+      }
+      case 'keydown': {
+        if (!found.length) read();
+        const { key } = ev as KeyboardEvent;
+        if (key === 'Enter') {
+          read();
+          const el = path[0];
+          const id = el instanceof Element && el.getAttribute('aria-activedescendant');
+          if (id) pick(((el as Element).getRootNode() as Document).getElementById?.(id) ?? document.getElementById(id));
+        }
+        touch(path, false);
+        break;
+      }
+      case 'drop': {
+        const names = [...((ev as DragEvent).dataTransfer?.files ?? [])].map((f) => f.name);
+        if (!names.length) return;
+        read();
+        const files = found.filter((f) => f.field.type === 'file');
+        const target = files.find((f) => path.includes(f.box)) ?? files.find((f) => isEmpty(f.field.answer));
+        if (!target) return;
+        picked.set(target.els[0]!, names);
+        lastKey = target.field.key;
+        recent.set(lastKey, Date.now());
+        break;
+      }
+      case 'change': // now: sites clear a file field as soon as they have read it
+        touch(path, false);
+        read();
+        break;
+      case 'submit':
+        read();
+        break;
+      case 'pagehide':
+        read();
+        return;
+      default:
+        touch(path, false);
+    }
+    readLater();
+  }
+
+  /** A page we did not expect must not stop the recording, nor fill the log. */
+  function guard<A extends unknown[]>(f: (...a: A) => void) {
+    return (...a: A) => {
+      try {
+        f(...a);
+      } catch (e) {
+        const { name, message, stack } = e instanceof Error ? e : new Error();
+        if (failures.has(name + stack)) return;
+        failures.add(name + stack);
+        post({ failed: name, stack: stack?.replace(message, '') });
+      }
+    };
+  }
+
+  const listener = guard(onEvent);
+  const events = ['focusin', 'pointerdown', 'click', 'keydown', 'input', 'change', 'drop', 'submit', 'pagehide'];
+
+  function stop() {
+    events.forEach((e) => removeEventListener(e, listener, true));
+    timers.forEach(clearTimeout);
+    state.active = false;
+    try {
+      browser.runtime.onConnect.removeListener(onConnect);
+    } catch {} // the extension was reloaded
+  }
+
+  function onConnect(p: NonNullable<typeof port>) {
+    if (p.name !== FORMS_PORT) return;
+    clearTimeout(unused);
+    if (!port) events.forEach((e) => addEventListener(e, listener, true));
+    port = p;
+    // The panel was closed.
+    p.onDisconnect.addListener(() => port === p && stop());
+    guard(() => read())();
+  }
+
+  const unused = setTimeout(stop, 10_000);
+  browser.runtime.onConnect.addListener(onConnect);
+}

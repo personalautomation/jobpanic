@@ -1,0 +1,103 @@
+import type { PageCapture as SharedCapture } from '../../shared/prompt.ts';
+
+export interface PageCapture extends SharedCapture {
+  /** External "apply on company website" link found on the page (LinkedIn), if any. */
+  applyUrl?: string;
+}
+
+/**
+ * Runs inside the job page via chrome.scripting.executeScript, so it must be self-contained.
+ * Order: selected text (any length: the user's choice), LinkedIn job view, known ATS layouts, then the main text of the page.
+ */
+export function capturePage(withHtml = false): PageCapture {
+  const text = (el: Element | null | undefined) => ((el as HTMLElement | null)?.innerText ?? '').trim();
+  const first = (sels: string[]) => {
+    for (const s of sels) {
+      const el = document.querySelector(s);
+      if (el && text(el)) return el;
+    }
+    return null;
+  };
+  // LinkedIn "Apply on company website": an external link, a linkedin redirect, or companyApplyUrl in page data.
+  const findApplyUrl = (): string | undefined => {
+    const decode = (href: string) => {
+      try {
+        const u = new URL(href, location.href);
+        if (u.hostname.endsWith('linkedin.com')) {
+          const inner = u.searchParams.get('url');
+          return inner && /^https?:/.test(inner) ? inner : undefined;
+        }
+        return u.protocol.startsWith('http') ? u.href : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+    for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+      const label = `${a.innerText} ${a.getAttribute('aria-label') ?? ''}`;
+      if (!/apply|подать|откликнуться/i.test(label)) continue;
+      const url = decode(a.href);
+      if (url && !new URL(url).hostname.endsWith('linkedin.com')) return url;
+    }
+    const m = document.documentElement.innerHTML.match(/companyApplyUrl&quot;:&quot;(https?:(?:(?!&quot;)[\s\S])+)&quot;|"companyApplyUrl":"(https?:[^"]+)"/);
+    const raw = m?.[1] ?? m?.[2];
+    return raw ? raw.replace(/\\u002F/g, '/').replace(/&amp;/g, '&') : undefined;
+  };
+  // iCIMS: the page itself is only the company's menu and footer, the vacancy is in a frame of the same site
+  // (null when it cannot be read).
+  const icims = document.querySelector<HTMLIFrameElement>('#icims_content_iframe');
+  const frame = icims?.contentDocument;
+  const markup = (d: Document) => d.documentElement.outerHTML.replace(/<(script|style|svg|code|template)(?=[\s>/])[\s\S]*?<\/\1>/gi, '');
+  const html = () => ((frame ? `${markup(frame)}\n<!-- above: #icims_content_iframe -->\n` : '') + markup(document)).slice(0, 3_000_000);
+  const base = { url: location.href, pageTitle: document.title, html: withHtml ? html() : undefined, applyUrl: location.hostname.endsWith('linkedin.com') ? findApplyUrl() : undefined };
+  const selection = String(window.getSelection() ?? '').trim() || String(frame?.getSelection() ?? '').trim();
+
+  if (location.hostname.endsWith('linkedin.com')) {
+    // The description block: one of the known ones can be just the "About the job" heading while the
+    // text sits next to it (LinkedIn changes its markup). From that heading, climb until the block holds
+    // more than the heading itself, but not the whole page.
+    const known = ['#job-details', '.jobs-description__content', '.jobs-description-content__text', '.jobs-box__html-content']
+      .flatMap((s) => [...document.querySelectorAll(s)]);
+    const heading = [...document.querySelectorAll('h1, h2, h3, strong, span')].find((h) => /^(about the job|о вакансии)$/i.test(text(h)));
+    let up: Element | null | undefined = heading;
+    while (up && up !== document.body && text(up).length < 300) up = up.parentElement;
+    // A known block with real text wins (the climb can reach a pane with "About the company" and perks);
+    // the climbed block only when no known block has more than a heading.
+    const fullest = (els: Element[]) => els.filter((el) => text(el).length < 30000).sort((a, b) => text(b).length - text(a).length)[0];
+    const desc = fullest(known.filter((el) => text(el).length >= 300)) ?? fullest([...known, ...(up && up !== document.body ? [up] : [])]);
+    const top = first([
+      '.job-details-jobs-unified-top-card__container--two-pane',
+      '.jobs-unified-top-card',
+      '.job-details-jobs-unified-top-card__primary-description-container',
+      '.jobs-details__main-content > div:first-child',
+    ]);
+    const title = text(first(['.job-details-jobs-unified-top-card__job-title', '.jobs-unified-top-card__job-title', 'h1']));
+    const company = text(first(['.job-details-jobs-unified-top-card__company-name', '.jobs-unified-top-card__company-name']));
+    if (selection) return { ...base, title, company, header: text(top), description: selection, source: 'selection' };
+    if (desc) return { ...base, title, company, header: text(top), description: text(desc), source: 'linkedin' };
+  }
+
+  // The page's own h1 there can be a hidden "Browser not supported".
+  const title = text((icims ? frame : document)?.querySelector('h1'));
+
+  // Whatever the user selected is the description (their choice beats any guess about the page).
+  if (selection) {
+    return { ...base, title, company: '', header: '', description: selection, source: 'selection' };
+  }
+
+  // Never the page around the frame: when the frame is empty or cannot be read, so is the description, and the
+  // analysis is refused before the model call (tooShort).
+  if (icims) return { ...base, title, company: '', header: '', description: text(frame?.querySelector('.iCIMS_JobContent') ?? frame?.body).slice(0, 60000), source: 'ats' };
+
+  const ats = first([
+    '[data-automation-id="jobPostingPage"]', // Workday
+    '[data-automation-id="jobPostingDescription"]',
+    '.job__description', '#content .job-post', '#app_body', // Greenhouse
+    '.posting-page', '.section-wrapper.page-full-width', // Lever
+    '.ashby-job-posting-right-pane', // Ashby
+    '[class*="job-description"]', '[id*="job-description"]',
+  ]);
+  if (ats) return { ...base, title, company: '', header: '', description: text(ats), source: 'ats' };
+
+  const main = first(['main', 'article', '[role="main"]']) ?? document.body;
+  return { ...base, title, company: '', header: '', description: text(main).slice(0, 60000), source: 'page' };
+}

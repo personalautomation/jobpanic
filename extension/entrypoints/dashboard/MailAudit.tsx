@@ -1,0 +1,217 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { tr } from '../../../shared/i18n.ts';
+import { type AuditEntry, type AuditLetter, type MailAudit as Audit, type MailBrief, type ReportedApplication, mailKindLabel } from '../../../shared/mail.ts';
+import { ApplicationLink, GmailLink, fmtDate, statusLabel } from '../../lib/ApplicationInfo.tsx';
+import { messageOf } from '../../lib/action.ts';
+import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
+import { CompanionOffline, mailAudit } from '../../lib/companion.ts';
+import { logProblem } from '../../lib/problems.ts';
+import { loadSettings } from '../../lib/settings.ts';
+
+type Tab = 'journal' | 'letters' | 'emails' | 'unlinked';
+
+const actionLabel = (e: AuditEntry): string =>
+  e.action === 'trash' ? `🗑 ${tr('в корзину', 'to the trash')}`
+  : e.action === 'label' ? `🏷 ${tr('ярлык', 'label')} «${e.label}»`
+  : `➕ ${tr('создан ярлык', 'label created')} «${e.label}»`;
+
+function Vacancy({ v }: { v?: ReportedApplication }) {
+  if (!v) return <span className="muted">{tr('не привязано', 'not linked')}</span>;
+  return <ApplicationLink id={v.application}>{v.company} — {v.title}</ApplicationLink>;
+}
+
+function Letter({ m }: { m?: MailBrief & { trash?: string } }) {
+  if (!m) return null;
+  return (
+    <span title={m.from}>
+      <GmailLink m={m}>{m.subject || m.from || m.id}</GmailLink>
+      {m.from && <span className="muted"> · {m.from}</span>}
+    </span>
+  );
+}
+
+const words = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean);
+const fits = (q: string, ...texts: (string | undefined)[]) => {
+  const all = texts.join(' ').toLowerCase();
+  return words(q).every((w) => all.includes(w));
+};
+
+/** The audit page of the dashboard: what the extension did in Gmail, and what is linked where. */
+export function MailAudit() {
+  const [data, setData] = useState<Audit | null>(null);
+  const [error, setError] = useState('');
+  const [offline, setOffline] = useState(false);
+  const [tab, setTab] = useState<Tab>('journal');
+  const [query, setQuery] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      setData(await mailAudit(await loadSettings()));
+      setError('');
+      setOffline(false);
+    } catch (e) {
+      if (e instanceof CompanionOffline) return setOffline(true);
+      void logProblem('mail audit', e);
+      setError(messageOf(e));
+    }
+  }, []);
+  useEffect(() => void load(), [load]);
+
+  if (offline) return <div className="banner warn small">{tr('Журнал почты хранится у companion, а он недоступен.', 'The mail journal is kept by the companion, which is unavailable.')}</div>;
+  if (error) return <div className="banner error">{error} <CopyForClaude /></div>;
+  if (!data) return <p className="muted">{tr('Загружаю…', 'Loading…')}</p>;
+
+  const tabs: [Tab, string, number][] = [
+    ['journal', tr('Изменения в Gmail', 'Changes in Gmail'), data.events.length],
+    ['letters', tr('Привязанные письма', 'Linked letters'), data.letters.length],
+    ['emails', tr('Адреса вакансий', 'Vacancy addresses'), data.emails.reduce((n, v) => n + v.emails.length, 0)],
+    ['unlinked', tr('Отвязанные и «нет»', 'Unlinked and “no”'), data.unlinked.length + data.refused.length],
+  ];
+  return (
+    <section>
+      <div className="row chips" role="tablist">
+        {tabs.map(([t, label, n]) => (
+          <button key={t} role="tab" className={`chip ${tab === t ? 'active' : ''}`} aria-selected={tab === t} onClick={() => setTab(t)}>{label} {n}</button>
+        ))}
+        <button title={tr('Обновить', 'Update')} onClick={() => void load()}>↻</button>
+      </div>
+      <div className="row filters">
+        <input type="search" value={query} placeholder={tr('Компания, тема, отправитель, адрес…', 'Company, subject, sender, address…')} aria-label={tr('Поиск', 'Search')} onChange={(e) => setQuery(e.target.value)} />
+      </div>
+      {tab === 'journal' && <Journal data={data} query={query} />}
+      {tab === 'letters' && <LinkedLetters list={data.letters} query={query} />}
+      {tab === 'emails' && <Emails data={data} query={query} />}
+      {tab === 'unlinked' && <Unlinked data={data} query={query} />}
+    </section>
+  );
+}
+
+function Journal({ data, query }: { data: Audit; query: string }) {
+  const [only, setOnly] = useState<'all' | AuditEntry['action'] | 'failed'>('all');
+  const shown = useMemo(
+    () => data.events.filter((e) => (only === 'all' || (only === 'failed' ? !e.ok : e.action === only)) && fits(query, e.letter?.subject, e.letter?.from, e.vacancy?.company, e.vacancy?.title, e.label)),
+    [data, only, query],
+  );
+  const count = (f: typeof only) => data.events.filter((e) => (f === 'all' ? true : f === 'failed' ? !e.ok : e.action === f)).length;
+  const waiting = data.waiting.trash.length + data.waiting.label.length;
+  return (
+    <>
+      <p className="muted small">
+        {tr(
+          'Плагин меняет в Gmail только это: убирает в корзину автоответы «резюме получено» (если письмо одно в переписке) и отказы, уже сохранённые в папке вакансии, и ставит ярлык «B Work» на письма о работе. Письма он не удаляет навсегда, не отправляет и не читает те, что не о работе.',
+          'The extension changes only this in Gmail: it moves to the trash automatic “application received” letters (when alone in their thread) and refusals already saved in the vacancy folder, and gives letters about work the label “B Work”. It never deletes letters for good, never sends any, and never reads those not about work.',
+        )}{' '}
+        {data.since
+          ? tr(`Журнал ведётся с ${fmtDate(data.since, 'numeric')}; более ранние записи (↺) восстановлены по сохранённым данным: корзина — по времени в application.json, ярлыки — только из последней проверки.`, `The journal is kept since ${fmtDate(data.since, 'numeric')}; earlier entries (↺) are restored from what was saved: the trash by its time in application.json, labels only from the last check.`)
+          : tr('Журнал начнётся со следующей проверки почты; записи с ↺ восстановлены по сохранённым данным: корзина — по времени в application.json, ярлыки — только из последней проверки.', 'The journal starts with the next mail check; entries with ↺ are restored from what was saved: the trash by its time in application.json, labels only from the last check.')}
+      </p>
+      <div className="row chips">
+        {(['all', 'trash', 'label', 'failed'] as const).map((f) => (
+          <button key={f} className={`chip ${only === f ? 'active' : ''}`} aria-pressed={only === f} onClick={() => setOnly(f)}>
+            {{ all: tr('Все', 'All'), trash: `🗑 ${tr('Корзина', 'Trash')}`, label: `🏷 ${tr('Ярлыки', 'Labels')}`, failed: `⚠ ${tr('Не удалось', 'Failed')}` }[f]} {count(f)}
+          </button>
+        ))}
+      </div>
+      {waiting > 0 && (
+        <details className="card small">
+          <summary>{tr(`Ждут следующей проверки почты: ${waiting}`, `Waiting for the next mail check: ${waiting}`)}</summary>
+          {data.waiting.trash.map((l) => <div key={l.letter.id}>🗑 <Letter m={l.letter} /> · <Vacancy v={l} /></div>)}
+          {data.waiting.label.map((m) => <div key={m.id}>🏷 <Letter m={m} /></div>)}
+        </details>
+      )}
+      <table className="small audit">
+        <thead><tr><th>{tr('Когда', 'When')}</th><th>{tr('Что', 'What')}</th><th>{tr('Письмо', 'Letter')}</th><th>{tr('Вакансия', 'Vacancy')}</th></tr></thead>
+        <tbody>
+          {shown.map((e, i) => (
+            <tr key={i} className={e.ok ? undefined : 'failed'}>
+              <td title={e.restored ? tr('Восстановлено по сохранённым данным', 'Restored from what was saved') : undefined}>{fmtDate(e.at, 'numeric')}{e.restored && ' ↺'}</td>
+              <td>{actionLabel(e)}{!e.ok && <div className="no">⚠ {tr('не удалось', 'failed')}{e.error && `: ${e.error}`}</div>}</td>
+              <td>{e.letter ? <><Letter m={e.letter} />{e.letter.date && <div className="muted">{fmtDate(e.letter.date, 'numeric')} · {mailKindLabel(e.letter.kind)}</div>}</> : '—'}</td>
+              <td>{e.action === 'create-label' ? '—' : <Vacancy v={e.vacancy} />}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!shown.length && <p className="muted">{tr('Записей нет.', 'No entries.')}</p>}
+    </>
+  );
+}
+
+function LinkedLetters({ list, query }: { list: AuditLetter[]; query: string }) {
+  const shown = list.filter((l) => fits(query, l.letter.subject, l.letter.from, l.company, l.title));
+  return (
+    <>
+      <p className="muted small">
+        {tr(
+          'Письма, сохранённые в папки вакансий. Если письмо не про эту вакансию, откройте вакансию и отвяжите переписку там (раздел «Письма»): тексты не удаляются, а переписка больше не привяжется к ней сама.',
+          'Letters saved to the vacancy folders. When one is not about its vacancy, open the vacancy and unlink the thread there (the “Letters” part): the texts are not deleted, and the thread is never linked to it again by itself.',
+        )}
+      </p>
+      <table className="small audit">
+        <thead><tr><th>{tr('Дата письма', 'Letter date')}</th><th>{tr('Вид', 'Kind')}</th><th>{tr('Письмо', 'Letter')}</th><th>{tr('Вакансия', 'Vacancy')}</th></tr></thead>
+        <tbody>
+          {shown.map((l) => (
+            <tr key={l.letter.id}>
+              <td>{fmtDate(l.letter.date, 'numeric')}</td>
+              <td>{mailKindLabel(l.letter.kind)}{l.letter.trash === 'wanted' && <div className="muted">{tr('ждёт корзины', 'trash pending')}</div>}</td>
+              <td><Letter m={l.letter} /></td>
+              <td><Vacancy v={l} /><div className="muted">{statusLabel(l.status)}</div></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!shown.length && <p className="muted">{tr('Писем нет.', 'No letters.')}</p>}
+    </>
+  );
+}
+
+function Emails({ data, query }: { data: Audit; query: string }) {
+  const shown = data.emails.filter((v) => fits(query, v.company, v.title, ...v.emails.map((e) => e.address)));
+  return (
+    <>
+      <p className="muted small">
+        {tr(
+          'Письмо с такого адреса (или ваше письмо на него) привязывается к этой вакансии. «Из вакансии» — адрес есть в тексте вакансии и решает сам; «из писем» — адрес компании или рекрутёра, он не выбирает между несколькими откликами в одну компанию. Отвязка переписки убирает адреса, которые были только в ней.',
+          'A letter from such an address (or yours to it) is linked to this vacancy. “From the vacancy”: the address is in the vacancy text and decides alone; “from letters”: the company’s or a recruiter’s address, which does not choose among several applications to one company. Unlinking a thread removes the addresses only it had.',
+        )}
+      </p>
+      <table className="small audit">
+        <thead><tr><th>{tr('Вакансия', 'Vacancy')}</th><th>{tr('Адреса', 'Addresses')}</th></tr></thead>
+        <tbody>
+          {shown.map((v) => (
+            <tr key={v.application}>
+              <td><Vacancy v={v} /></td>
+              <td>{v.emails.map((e) => (
+                <div key={e.address}>{e.address} <span className="muted">· {e.source === 'vacancy' ? tr('из вакансии', 'from the vacancy') : tr('из писем', 'from letters')}</span></div>
+              ))}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {!shown.length && <p className="muted">{tr('Адресов нет.', 'No addresses.')}</p>}
+    </>
+  );
+}
+
+function Unlinked({ data, query }: { data: Audit; query: string }) {
+  const letters = data.unlinked.filter((m) => fits(query, m.subject, m.from));
+  const refused = data.refused.filter((r) => fits(query, r.company, r.title));
+  return (
+    <>
+      <h3>{tr('Отвязанные вами письма', 'Letters you unlinked')}</h3>
+      <p className="muted small">{tr('Тексты лежат в mail\\unlinked; привязать снова можно со страницы вакансии.', 'Their texts are in mail\\unlinked; link them again from the vacancy’s page.')}</p>
+      {letters.map((m) => (
+        <div key={m.id} className="small">{fmtDate(m.date, 'numeric')} · {mailKindLabel(m.kind)} · <Letter m={m} /></div>
+      ))}
+      {!letters.length && <p className="muted small">{tr('Нет.', 'None.')}</p>}
+      <h3>{tr('Ваши ответы «нет»', 'Your “no” answers')}</h3>
+      <p className="muted small">{tr('Эта переписка не про эту вакансию: она к ней больше не привяжется сама.', 'This thread is not about this vacancy: it is never linked to it again by itself.')}</p>
+      {refused.map((r) => (
+        <div key={`${r.threadId} ${r.application}`} className="small">
+          <a href={r.url} target="_blank" rel="noreferrer">{tr('переписка', 'thread')} {r.threadId}</a> · <Vacancy v={r} />
+        </div>
+      ))}
+      {!refused.length && <p className="muted small">{tr('Нет.', 'None.')}</p>}
+    </>
+  );
+}

@@ -1,0 +1,54 @@
+// What the extension and the companion exchange about analyses the extension makes by itself.
+import { type ModelResult, type PostProcessed, answersFromList, postProcess } from './analysis.ts';
+import { readAnswer } from './api.ts';
+import type { Lang } from './i18n.ts';
+import type { Analysed } from './match.ts';
+import type { SourceResult, WebSearch } from './source.ts';
+import { type PageCapture, RULE_FILES, type Rules } from './prompt.ts';
+
+/** One analysis made in the browser, waiting to be saved by the companion as a session. */
+export interface Handoff {
+  /** Made by the extension: a repeated sending is recognised by it. */
+  clientId: string;
+  /** ISO time of the analysis. */
+  at: string;
+  lang: Lang;
+  page: PageCapture;
+  system: string;
+  user: string;
+  rules?: Rules;
+  model: string;
+  effort: string;
+  durationMs: number;
+  /** Session, or clientId, of the aggregator page's analysis. */
+  sourceOf?: string;
+  /** The API message as received. */
+  raw?: unknown;
+  error?: string;
+}
+
+/** A saved analysis as the extension keeps it: enough to find the repeat and show it. */
+export interface MemoryEntry extends Analysed {
+  data: PostProcessed & {
+    sessionId: string; sessionPath: string; model: string; report: string; source?: SourceResult | null;
+    /** The web search made from the browser: never paid for twice, also when the panel was closed before its end. */
+    web?: WebSearch;
+  };
+}
+
+/** The API message into what the panel shows; the same code on both sides. */
+export function processRaw(raw: unknown): PostProcessed {
+  const { result, warnings } = answersFromList(readAnswer<ModelResult>(raw));
+  return postProcess(result, warnings);
+}
+
+/** clientId becomes part of nothing on the disk but meta.json; `rules` names files, so only known names pass. */
+export function isHandoff(v: any): v is Handoff {
+  return (
+    typeof v?.clientId === 'string' && /^[\w-]{8,64}$/.test(v.clientId) && !Number.isNaN(Date.parse(v.at)) &&
+    typeof v.page?.url === 'string' && typeof v.page.description === 'string' && typeof v.model === 'string' &&
+    typeof v.system === 'string' && typeof v.user === 'string' && (v.raw !== undefined || typeof v.error === 'string') &&
+    (v.sourceOf === undefined || typeof v.sourceOf === 'string') &&
+    (v.rules === undefined || (typeof v.rules === 'object' && Object.entries(v.rules).every(([f, t]) => (RULE_FILES as readonly string[]).includes(f) && typeof t === 'string')))
+  );
+}

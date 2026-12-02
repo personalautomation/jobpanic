@@ -1,0 +1,15 @@
+{
+  "name": "jobpanic",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "vitest run"
+  },
+  "keywords": [],
+  "type": "module",
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.8",
+    "vitest": "^5.1.1"
+  },
+  "private": true
+}

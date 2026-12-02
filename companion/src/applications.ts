@@ -1,0 +1,149 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import type { CvTemplate } from '../../shared/analysis.ts';
+import type { MailRef, VacancyEmail } from '../../shared/mail.ts';
+import type { Note } from '../../shared/notes.ts';
+import { type Mark, type Markable, applyClick, applyMark, sentByProof } from '../../shared/marks.ts';
+import { SAME_SIMILARITY } from '../../shared/match.ts';
+import { shingleSimilarity, shingles } from '../../shared/similarity.ts';
+import { type MainUrl, canonicalUrl } from '../../shared/urls.ts';
+import { isMissing, savedDescription } from './vacancy-match.ts';
+import { tr } from '../../shared/i18n.ts';
+
+/** application.json in each vacancy folder: the folder describes itself, there is no central index. */
+export interface Application extends Markable {
+  createdAt: string;
+  company: string;
+  title: string;
+  position: string;
+  urls: string[];
+  /** The one shown everywhere, see main-url.ts; made again where its inputs change, at the start for folders without it. */
+  mainUrl?: MainUrl;
+  sessionIds: string[];
+  /** Name of the tailored copy in the folder (ends with "_" when it has the Position section). */
+  cvFile: string;
+  /** Analysis session the copy was built from: a newer analysis rebuilds an unaccepted copy. */
+  cvSessionId?: string;
+  /** Master resume it was made from (older folders: same as cvFile). */
+  masterFile?: string;
+  /** The template the user switched to in the panel: it wins over the answer to question 8, also of a newer analysis. */
+  chosenTemplate?: CvTemplate;
+  /** The letters about it, the oldest first; their texts are in `mail`. */
+  mail?: MailRef[];
+  /** Letters from and to them are linked to it, see mail-contacts.ts. */
+  emails?: VacancyEmail[];
+  notes?: Note[];
+  /** Added by hand (sent without JobPanic): this id. It is in `sessionIds` too when there was no analysis, but is never one. */
+  manual?: string;
+}
+
+export interface ApplicationRef {
+  folder: string;
+  app: Application;
+}
+
+/** The analysis its page is opened by: the one the resume was made from, else the first. */
+export const shownSession = (app: Application) => app.cvSessionId ?? app.sessionIds[0] ?? '';
+
+const FILE = 'application.json';
+
+const read = (folder: string): Application | null => JSON.parse(fs.readFileSync(path.join(folder, FILE), 'utf8'));
+
+export function readApplication(folder: string): Application | null {
+  try {
+    return read(folder);
+  } catch {
+    return null;
+  }
+}
+
+export function writeApplication(folder: string, app: Application): void {
+  fs.writeFileSync(path.join(folder, FILE), JSON.stringify(app, null, 2) + '\n');
+}
+
+/** Every application, and the folders whose application.json is there but cannot be read now (a missing root is one). */
+export function scanApplications(rootDir: string): { apps: ApplicationRef[]; unreadable: string[] } {
+  const apps: ApplicationRef[] = [];
+  const unreadable: string[] = [];
+  if (!fs.existsSync(rootDir)) return { apps, unreadable: [rootDir] };
+  for (const name of fs.readdirSync(rootDir))
+    try {
+      const folder = path.join(rootDir, name);
+      const app = read(folder);
+      if (app) apps.push({ folder, app });
+    } catch (e) {
+      if (!isMissing(e)) unreadable.push(name);
+    }
+  return { apps, unreadable };
+}
+
+export const listApplications = (rootDir: string) => scanApplications(rootDir).apps;
+
+// application.json is read every time (statuses change), the folder's vacancy.md is kept in memory:
+// /mnt/c is slow from WSL, and a stat costs about as much as a read. The companion replaces vacancy.md
+// only when it rebuilds the resume copy, and changes cvSessionId right after, so that is part of the key.
+const savedTexts = new Map<string, string>();
+
+/** Vacancy text of the folder; null without vacancy.md (not remembered: it may appear later). */
+function vacancyText({ folder, app }: ApplicationRef): string | null {
+  const key = `${folder}|${app.createdAt}|${app.cvSessionId ?? ''}`;
+  let text = savedTexts.get(key);
+  if (text === undefined) {
+    const md = path.join(folder, 'vacancy.md');
+    if (!fs.existsSync(md)) return null;
+    text = savedDescription(fs.readFileSync(md, 'utf8'));
+    savedTexts.set(key, text);
+  }
+  return text;
+}
+
+/**
+ * The application of this vacancy: one that already lists one of the sessions, else one with the same
+ * canonical URL or a near-identical vacancy text. `apps`: the list when it has been read already (the disk is slow).
+ */
+export function findApplication(
+  rootDir: string,
+  q: { sessionIds: string[]; url: string; description: string },
+  apps = listApplications(rootDir),
+): ApplicationRef | null {
+  const bySession = apps.find((a) => a.app.sessionIds.some((id) => q.sessionIds.includes(id)));
+  if (bySession) return bySession;
+  const url = canonicalUrl(q.url);
+  const byUrl = url ? apps.find((a) => a.app.urls.some((u) => canonicalUrl(u) === url)) : undefined;
+  if (byUrl) return byUrl;
+  const wanted = shingles(q.description);
+  for (const a of apps) {
+    const text = vacancyText(a);
+    if (text !== null && shingleSimilarity(wanted, shingles(text)) >= SAME_SIMILARITY) return a;
+  }
+  return null;
+}
+
+/** Folder name: "<Company> (<Position>) 2026-11-24 1157"; the time keeps two vacancies apart. */
+export function applicationFolderName(company: string, title: string, at = new Date()): string {
+  const clean = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim();
+  const p = (n: number) => String(n).padStart(2, '0');
+  const stamp = `${at.getFullYear()}-${p(at.getMonth() + 1)}-${p(at.getDate())} ${p(at.getHours())}${p(at.getMinutes())}`;
+  const base = `${clean(company) || 'Компания'} (${clean(title) || 'Позиция'})`.slice(0, 140).replace(/[. ]+$/, '');
+  return `${base} ${stamp}`;
+}
+
+export function updateApplication(folder: string, change: (app: Application) => void): Application {
+  const app = readApplication(folder);
+  if (!app) throw new Error(tr('В папке вакансии нет application.json.', 'The vacancy folder has no application.json.'));
+  change(app);
+  sentByProof(app); // every change of the letters or of the mark
+  writeApplication(folder, app);
+  return app;
+}
+
+/** A click made now, or (`waited`) earlier in the extension: then a later change made here wins. */
+export const setMark = (folder: string, m: Pick<Mark, 'kind' | 'value' | 'at'>, waited = false) =>
+  updateApplication(folder, (app) => void (waited ? applyMark : applyClick)(app, m));
+
+/** "Принять все правки" is done. */
+export const setReady = (folder: string) =>
+  updateApplication(folder, (app) => {
+    app.readyAt = new Date().toISOString();
+    if (app.status !== 'applied') app.status = 'ready';
+  });

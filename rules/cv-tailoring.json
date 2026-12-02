@@ -1,0 +1,29 @@
+{
+  "_comment": "Resume summary clause by industry. The clause goes right after the anchor text (before the sentence's full stop) in the summary of the chosen master resume. The industry comes from questions 6 (pharma), q7_crypto and q7_banking: a clause only when its question is yes with confidence >= 50%, crypto winning over banking; one clause only: between pharma and crypto/banking the more confident answer wins (summaryIndustry in companion/src/cv.ts).",
+  "summaryAnchors": {
+    "standard": "in several companies)",
+    "pmo": "Data Warehouse"
+  },
+  "summaryClauses": {
+    "crypto": ", including fintech, crypto and banking",
+    "pharma": ", mostly in regulated areas (banking, pharma)",
+    "banking": ", mostly in regulated areas (fintech, banking)"
+  },
+  "_comment_titles": "When the vacancy is about AI (question 4 = yes), the suffixes are appended to the 1st and 2nd job titles of the Experience section: paragraphs with style positionTitleStyle after the 'Experience' heading. Matched by structure, not by text, so the titles themselves can change. Each suffix is one tracked insertion at the end of the title.",
+  "_comment_format": "Formatting of the appended suffix, on top of the title's own: bold true/false, size in points. Omit a key to keep the title's value.",
+  "aiTitleSuffixFormat": { "bold": false, "sizePt": 10 },
+  "_comment_rename": "renameTitles: for these templates the first N job titles of Experience are renamed to the vacancy's position (as in the header), with 'Senior ' in front unless the name already says its level (Senior, Sr, Principal, Staff, Head, or a Lead that starts the name or stands before '… Manager'). Alternatives with '/': next to Project or Program, Product and any other alternative are dropped; Project and Program both there -> the 1st title Project, the 2nd Program; a group with a role word ('Manager/Product') is not split. Only for names of the PM family (with Manager or Lead); otherwise the titles stay and the panel says so.",
+  "renameTitles": { "standard": 2 },
+  "positionTitleStyle": "Heading2",
+  "experienceHeading": "Experience",
+  "aiTitleSuffixes": {
+    "standard": [
+      ", Owner of SClaude (AI orchestration for AI adoption and AI process transformation)",
+      ", AI Laboratory Lead"
+    ],
+    "pmo": [
+      ", Owner of SClaude (AI orchestration for AI adoption and AI process transformation)",
+      ", AI Laboratory Lead"
+    ]
+  }
+}

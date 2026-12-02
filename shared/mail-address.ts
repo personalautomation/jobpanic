@@ -1,0 +1,36 @@
+// E-mail addresses in letters, for the companion (which vacancy a letter is about) and the extension (who wrote it).
+
+export const emailsIn = (text: string): string[] => [...new Set(text.toLowerCase().match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) ?? [])];
+
+/**
+ * To compare addresses: without the dots before the @. Gmail's list of letters leaves them out (samlee@ for
+ * sam.lee@), the letters themselves do not.
+ */
+export const addressKey = (address: string) => address.replace(/\.(?=.*@)/g, '');
+export const addressesIn = (text: string): string[] => [...new Set(emailsIn(text).map(addressKey))];
+
+/** Nobody in particular: a service writes for many companies from one, and nobody reads the answers. */
+export const NOBODY = /^(?:[\w.+-]*(?:no|not)[-_.]?reply|notifications?|notify|calendar-notification|alerts?|mailer(?:-daemon)?|postmaster|unsubscribe)[\w.+-]*@/;
+
+/** The user's own address, from links to letters in Gmail. It can be in a vacancy (a letter analysed in Gmail), and is in every letter. */
+export const ownAddresses = (urls: string[]): string[] => addressesIn(authusers(urls).join(' '));
+
+/** The user's mailbox as Gmail's links name it (for `?authuser=`: the address as it is, dots and all), '' when unknown. */
+export const mailboxOf = (urls: string[]): string => authusers(urls).find((a) => a.includes('@')) ?? ''; // never an account's number
+
+const authusers = (urls: string[]) => urls.map((u) => decoded(u.match(/[?&]authuser=([^&#]+)/)?.[1] ?? ''));
+
+/** A broken escape is left as it is: every write of the folder reads these. */
+const decoded = (s: string) => {
+  try {
+    return decodeURIComponent(s);
+  } catch {
+    return s;
+  }
+};
+
+/** Who wrote a saved letter: the user, a person (or a mailbox that is read), or nobody (an automatic letter that cannot be answered). */
+export function writerOf({ from, url }: { from: string; url: string }): 'me' | 'person' | 'nobody' {
+  if (addressesIn(from).some((a) => ownAddresses([url]).includes(a))) return 'me';
+  return emailsIn(from).some((a) => !NOBODY.test(a)) ? 'person' : 'nobody';
+}

@@ -1,0 +1,74 @@
+// Repeat detection, shared by the companion (sessions on the disk) and the extension (its copy of them).
+import { q, tr } from './i18n.ts';
+import type { ApplicationStatus } from './marks.ts';
+import { shingleSimilarity, shingles } from './similarity.ts';
+import { canonicalUrl } from './urls.ts';
+
+/** Same vacancy: identical canonical URL or at least this text similarity. */
+export const SAME_SIMILARITY = 0.85;
+/** Similar vacancy (e.g. a reposted or edited ad): shown as a hint, analysis still runs. */
+export const SIMILAR_SIMILARITY = 0.6;
+/** A shorter text (a heading, a stray selection) is not a vacancy. */
+export const MIN_TEXT = 200;
+
+/** One successful analysis: what repeats are found by. */
+export interface Analysed {
+  id: string;
+  /** Set when the extension made the analysis itself: its id there. */
+  clientId?: string;
+  /** Canonical, by the rules of the time it was saved. */
+  url: string;
+  createdAt: string;
+  description: string;
+}
+
+export interface Match {
+  sessionId: string;
+  createdAt: string;
+  similarity: number;
+  sameUrl: boolean;
+  same: boolean;
+}
+
+/** Analyses of this vacancy or similar ones, best first. */
+export function matchAnalysed(list: Iterable<Analysed>, page: { url: string; description: string }): Match[] {
+  const url = canonicalUrl(page.url);
+  const wanted = shingles(page.description);
+  const out: Match[] = [];
+  for (const s of list) {
+    // Never answer a repeat with the analysis of a scrap.
+    if (s.description.length < MIN_TEXT) continue;
+    const sameUrl = !!url && canonicalUrl(s.url) === url; // saved keys may come from older rules
+    const sim = shingleSimilarity(wanted, shingles(s.description));
+    if (sameUrl || sim >= SIMILAR_SIMILARITY) {
+      out.push({ sessionId: s.id, createdAt: s.createdAt, similarity: sim, sameUrl, same: sameUrl || sim >= SAME_SIMILARITY });
+    }
+  }
+  return out.sort((a, b) => Number(b.same) - Number(a.same) || b.similarity - a.similarity || b.createdAt.localeCompare(a.createdAt));
+}
+
+/** The analysis a repeat is answered with; `since`: not one made before that (an original posting, see openedFrom). */
+export const repeatOf = (matches: Match[], since = ''): Match | undefined => matches.find((m) => m.same && m.createdAt >= since);
+
+/** An earlier analysis as the panel names it. */
+export interface SeenMatch extends Match {
+  title: string;
+  company: string;
+  /** Of its application, when it has a folder. */
+  status?: ApplicationStatus;
+  appliedAt?: string;
+}
+
+/**
+ * Why this page must not be analysed, or null. A heading alone ("About the job") is not a vacancy: analysing
+ * it costs money and misleads. A selection is the user's own choice of text, whatever its length.
+ */
+export function tooShort(page: { source: string; description?: string }): string | null {
+  const found = page.description?.trim() ?? '';
+  if (page.source === 'selection' || found.length >= MIN_TEXT) return null;
+  return found
+    ? tr(`Нашёл только ${q(found.slice(0, 60))} вместо описания вакансии. Выделите описание мышью и нажмите ↻.`,
+      `Found only ${q(found.slice(0, 60))} instead of the job description. Select the description with the mouse and press ↻.`)
+    : tr('Не нашёл текст вакансии на странице. Выделите описание мышью и нажмите ↻.',
+      'No job description found on the page. Select the description with the mouse and press ↻.');
+}

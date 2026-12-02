@@ -1,0 +1,211 @@
+// The extension's own memory (IndexedDB, shared by its pages and the background): what the analysis needs
+// to work without the companion. Used by the background only, so the writes have one owner.
+import type { Chat, ChatContext } from '../../shared/chat.ts';
+import type { SavedForm } from '../../shared/forms.ts';
+import type { Handoff, MemoryEntry } from '../../shared/handoff.ts';
+import type { Mark } from '../../shared/marks.ts';
+import type { Analysed } from '../../shared/match.ts';
+import type { Application, HistoryData } from './companion.ts';
+import type { Rules } from '../../shared/prompt.ts';
+import type { SourceResult, WebSearch } from '../../shared/source.ts';
+
+/** What the search for the original posting found, waiting for the companion. */
+export interface Search {
+  /** The analysis's stable id. */
+  id: string;
+  /** Changes with every new part. */
+  rev: string;
+  parts: { source?: SourceResult; web?: WebSearch };
+}
+
+/** A form the user filled in, waiting for the companion; `id` and `rev` as in a search. */
+export type WaitingForm = SavedForm & { id: string; rev: string };
+
+/** The key of what must survive the companion giving the analysis its session id (contexts, chats, searches). */
+export const stableId = (row: Pick<Analysed, 'id' | 'clientId'>) => row.clientId ?? row.id;
+
+let opened: Promise<IDBDatabase> | undefined;
+
+function open(): Promise<IDBDatabase> {
+  opened ??= new Promise<IDBDatabase>((resolve, reject) => {
+    const r = indexedDB.open('jobpanic', 4);
+    r.onupgradeneeded = (e) => {
+      if (e.oldVersion < 1) {
+        r.result.createObjectStore('vacancies', { keyPath: 'id' });
+        r.result.createObjectStore('answers');
+        r.result.createObjectStore('outbox', { keyPath: 'clientId' });
+        r.result.createObjectStore('kv');
+      }
+      if (e.oldVersion < 2) {
+        r.result.createObjectStore('contexts');
+        r.result.createObjectStore('chats', { keyPath: 'id' });
+        // One mark of a kind per analysis: a new click replaces the one still waiting.
+        r.result.createObjectStore('marks', { keyPath: ['id', 'kind'] });
+      }
+      if (e.oldVersion < 3) {
+        const searches = r.result.createObjectStore('searches', { keyPath: 'id' });
+        // Until now a search was kept in its queued analysis.
+        const items = r.transaction!.objectStore('outbox').getAll();
+        items.onsuccess = () => {
+          for (const { clientId, source, web } of items.result as (Handoff & Search['parts'])[])
+            if (source || web) searches.put({ id: clientId, rev: crypto.randomUUID(), parts: { ...(source && { source }), ...(web && { web }) } } satisfies Search);
+        };
+      }
+      if (e.oldVersion < 4) r.result.createObjectStore('forms', { keyPath: 'id' });
+    };
+    r.onsuccess = () => {
+      // Never hold up a newer version's upgrade.
+      r.result.onversionchange = () => {
+        r.result.close();
+        opened = undefined;
+      };
+      resolve(r.result);
+    };
+    r.onerror = () => reject(r.error);
+  }).catch((e) => {
+    opened = undefined; // the next call tries again
+    throw e;
+  });
+  return opened;
+}
+
+const NAMES = ['vacancies', 'answers', 'outbox', 'kv', 'contexts', 'chats', 'marks', 'searches', 'forms'] as const;
+type Stores = Record<(typeof NAMES)[number], IDBObjectStore>;
+
+/** One transaction over every store: all of `work`'s writes happen, or none. Resolves with its request's result. */
+async function tx<T>(mode: IDBTransactionMode, work: (s: Stores) => IDBRequest<T> | void): Promise<T> {
+  const db = await open();
+  return new Promise<T>((resolve, reject) => {
+    const t = db.transaction(NAMES, mode);
+    const req = work(Object.fromEntries(NAMES.map((n) => [n, t.objectStore(n)])) as Stores);
+    t.oncomplete = () => resolve(req?.result as T);
+    t.onabort = () => reject(t.error);
+  });
+}
+
+/** Goes on with the request's result, in the same transaction. */
+function then<T>(request: IDBRequest<T>, next: (result: T) => unknown): void {
+  request.onsuccess = () => next(request.result);
+}
+
+/** The answers are kept apart from what repeats are found by: they are bigger and read one at a time. */
+function put(s: Stores, { data, ...row }: MemoryEntry) {
+  // Made here, saved by the companion under its own id: the same analysis, one entry.
+  if (row.clientId && row.clientId !== row.id) {
+    s.vacancies.delete(row.clientId);
+    s.answers.delete(row.clientId);
+  }
+  s.vacancies.put(row);
+  // The companion's copy has no search that is still waiting here.
+  then(s.searches.get(stableId(row)), (search?: Search) => s.answers.put({ ...data, ...search?.parts }, row.id));
+}
+
+/** Only the ids (their keys): the rest is big. */
+const listIds = (name: 'vacancies' | 'outbox' | 'contexts') => tx('readonly', (s) => s[name].getAllKeys() as IDBRequest<string[]>);
+export const listVacancyIds = () => listIds('vacancies');
+export const listOutboxIds = () => listIds('outbox');
+export const listContextIds = () => listIds('contexts');
+
+export const listVacancies = () => tx<Analysed[]>('readonly', (s) => s.vacancies.getAll());
+export const getAnswer = (id: string) => tx<MemoryEntry['data'] | undefined>('readonly', (s) => s.answers.get(id));
+export const listAnswers = () => tx<MemoryEntry['data'][]>('readonly', (s) => s.answers.getAll());
+export const listOutbox = () => tx<Handoff[]>('readonly', (s) => s.outbox.getAll());
+export const getRules = () => tx<Rules | undefined>('readonly', (s) => s.kv.get('rules'));
+export const putRules = (r: Rules) => tx('readwrite', (s) => void s.kv.put(r, 'rules'));
+
+/** A new analysis: remembered (unless it failed) and queued for the companion, in one step. */
+export const addAnalysis = (item: Handoff, entry?: MemoryEntry, context?: ChatContext) =>
+  tx('readwrite', (s) => {
+    s.outbox.put(item);
+    if (entry) put(s, entry);
+    if (context) s.contexts.put(context, item.clientId);
+  });
+
+/** The companion saved it: out of the queue, its entry gets the session's id. */
+export const handedOff = (clientId: string, entry?: MemoryEntry) =>
+  tx('readwrite', (s) => {
+    s.outbox.delete(clientId);
+    if (entry) put(s, entry);
+  });
+
+/**
+ * A part of the search (by session id or clientId): queued with the parts that came before, and added to the
+ * browser's copy of the answer. One transaction: the analysis may get its session id at any moment.
+ */
+export const addSearch = (id: string, parts: Search['parts']) =>
+  tx('readwrite', (s) =>
+    then(s.vacancies.getAll(), (rows: Analysed[]) => {
+      const row = rows.find((v) => v.id === id || v.clientId === id);
+      const key = row ? stableId(row) : id;
+      then(s.searches.get(key), (old?: Search) => s.searches.put({ id: key, rev: crypto.randomUUID(), parts: { ...old?.parts, ...parts } } satisfies Search));
+      if (row) then(s.answers.get(row.id), (data?: MemoryEntry['data']) => data && s.answers.put({ ...data, ...parts }, row.id));
+    }),
+  );
+export const listSearches = () => tx<Search[]>('readonly', (s) => s.searches.getAll());
+/** Only as it was sent: one with a newer part stays. */
+export const dropSearch = ({ id, rev }: Search) =>
+  tx('readwrite', (s) => then(s.searches.get(id), (now?: Search) => now?.rev === rev && s.searches.delete(id)));
+
+/** The whole record every time; of its pages only the new ones, so those that still wait are kept. */
+export const putForm = (form: SavedForm) =>
+  tx('readwrite', (s) =>
+    then(s.forms.get(form.record.id), (old?: WaitingForm) =>
+      s.forms.put({
+        id: form.record.id, rev: crypto.randomUUID(), record: form.record,
+        pages: { ...old?.pages, ...form.pages }, owner: form.owner ?? old?.owner,
+      } satisfies WaitingForm)),
+  );
+export const listForms = () => tx<WaitingForm[]>('readonly', (s) => s.forms.getAll());
+/** Only as it was sent. */
+export const dropForm = ({ id, rev }: WaitingForm) =>
+  tx('readwrite', (s) => then(s.forms.get(id), (now?: WaitingForm) => now?.rev === rev && s.forms.delete(id)));
+
+export const remember = (entries: MemoryEntry[]) => tx('readwrite', (s) => entries.forEach((e) => put(s, e)));
+
+/** Analyses deleted from the log. Their chats stay: they were paid for, and some may not be saved yet. */
+export async function forget(ids: string[]): Promise<void> {
+  if (!ids.length) return;
+  const gone = new Set(ids);
+  const rows = (await listVacancies()).filter((v) => gone.has(v.id));
+  await tx('readwrite', (s) =>
+    rows.forEach((row) => {
+      s.vacancies.delete(row.id);
+      s.answers.delete(row.id);
+      s.contexts.delete(stableId(row));
+    }),
+  );
+}
+
+/** The analysis by its session id or clientId. */
+export const findRow = async (id: string) => (await listVacancies()).find((v) => v.id === id || v.clientId === id);
+
+export const getContext = (key: string) => tx<ChatContext | null | undefined>('readonly', (s) => s.contexts.get(key));
+/** Null: the companion has nothing to chat about for it (not asked for again). */
+export const putContexts = (list: [string, ChatContext | null][]) => tx('readwrite', (s) => list.forEach(([k, c]) => s.contexts.put(c, k)));
+
+export const getChat = (id: string) => tx<Chat | undefined>('readonly', (s) => s.chats.get(id));
+export const putChat = (c: Chat) => tx('readwrite', (s) => void s.chats.put(c));
+export const listChats = () => tx<Chat[]>('readonly', (s) => s.chats.getAll());
+
+/** Read and written in one transaction: an answer that came while the older turns were being sent is kept. */
+export const chatSaved = (id: string, saved: number) =>
+  tx('readwrite', (s) => then(s.chats.get(id), (chat?: Chat) => chat && s.chats.put({ ...chat, saved })));
+
+export const listMarks = () => tx<Mark[]>('readonly', (s) => s.marks.getAll());
+export const putMark = (m: Mark) => tx('readwrite', (s) => void s.marks.put(m));
+/**
+ * Applications as the companion has just changed them, into the copy of the history, and the marks they have out
+ * of the queue: in one step, so that a sent application is always known here. Of the marks only those that were
+ * sent: one clicked again meanwhile has another time and stays.
+ */
+export const putApplications = (changed: Application[], settled: Mark[] = []) =>
+  tx('readwrite', (s) => {
+    for (const m of settled) then(s.marks.get([m.id, m.kind]), (now?: Mark) => now?.at === m.at && s.marks.delete([m.id, m.kind]));
+    const folders = new Set(changed.map((a) => a.folder));
+    if (changed.length)
+      then(s.kv.get('history'), (h?: HistoryData) =>
+        s.kv.put({ rows: [], at: '', ...h, applications: [...changed, ...(h?.applications ?? []).filter((a) => !folders.has(a.folder))] }, 'history'));
+  });
+
+export const getHistory = () => tx<(HistoryData & { at: string }) | undefined>('readonly', (s) => s.kv.get('history'));
+export const putHistory = (h: HistoryData) => tx('readwrite', (s) => void s.kv.put({ ...h, at: new Date().toISOString() }, 'history'));

@@ -1,0 +1,103 @@
+// The marks on a vacancy ("Application sent", "Interview", "Rejected"): the user's clicks, and for the last two also
+// letters (companion/src/mail.ts: a letter's date is its time, so a later click wins). Clicks can be made without the companion:
+// the extension keeps them and sends them later. For those the later change wins, by the same rule on both sides.
+// "Application sent" is also set by what proves it (sentByProof: letters, a refusal, an interview), until the user clicks it either way.
+import { writerOf } from './mail-address.ts';
+
+export type ApplicationStatus = 'prepared' | 'ready' | 'applied';
+
+export interface Mark {
+  /** Session id, or the clientId of an analysis the companion has not saved yet. */
+  id: string;
+  kind: 'applied' | 'interview' | 'rejected';
+  value: boolean;
+  /** ISO time of the click. */
+  at: string;
+}
+
+export interface Markable {
+  status: ApplicationStatus;
+  readyAt?: string;
+  appliedAt?: string;
+  /** "Sent" was set by proof (sentByProof), not clicked: 'letter' by a letter, 'mark' by a refusal or an interview; `appliedAt` is the earliest one's date. */
+  appliedBy?: 'letter' | 'mark';
+  /** Invited to an interview (independent of status). */
+  interviewAt?: string;
+  /** The company refused (independent of status). */
+  rejectedAt?: string;
+  /** Time of the last click on each mark, also when it was taken back (older files lack them). */
+  appliedChangedAt?: string;
+  interviewChangedAt?: string;
+  rejectedChangedAt?: string;
+}
+
+/** A mark that waited: applied unless a later change is there already; returns whether it was applied. */
+export function applyMark(app: Markable, m: Pick<Mark, 'kind' | 'value' | 'at'>): boolean {
+  // A mark the letters set is the user's to change, whenever they clicked.
+  const last = m.kind === 'applied' && app.appliedBy ? undefined : (app[`${m.kind}ChangedAt`] ?? app[`${m.kind}At`]);
+  if (last && m.at <= last) return false;
+  applyClick(app, m);
+  return true;
+}
+
+/** A click made now: always applied, also when the clock went back after the last one. */
+export function applyClick(app: Markable, m: Pick<Mark, 'kind' | 'value' | 'at'>): void {
+  app[`${m.kind}ChangedAt`] = m.at;
+  if (m.kind !== 'applied') {
+    if (m.value) app[`${m.kind}At`] = m.at;
+    else delete app[`${m.kind}At`];
+    return;
+  }
+  delete app.appliedBy;
+  if (m.value) {
+    app.status = 'applied';
+    app.appliedAt = m.at;
+  } else {
+    app.status = app.readyAt ? 'ready' : 'prepared';
+    delete app.appliedAt;
+  }
+}
+
+type SavedLetter = { kind: string; from: string; url: string; date: string };
+
+/** The first letter that says the application was sent: a receipt, a refusal, an invitation, or the user's own letter. */
+export const sentLetter = (mail: SavedLetter[] = []): SavedLetter | undefined =>
+  [...mail].sort((a, b) => a.date.localeCompare(b.date)).find((m) => m.kind !== 'other' || writerOf(m) === 'me');
+
+/** What says it was sent without its mark: the first such letter, a refusal or an interview (clicked or by a letter); the earliest. */
+function proofOf(app: Markable & { mail?: SavedLetter[] }): { at: string; by: 'letter' | 'mark' } | undefined {
+  const letter = sentLetter(app.mail);
+  const mark = [app.interviewAt, app.rejectedAt].filter((x): x is string => !!x).sort()[0];
+  if (letter && !(mark && mark < letter.date)) return { at: letter.date, by: 'letter' };
+  return mark ? { at: mark, by: 'mark' } : undefined;
+}
+
+/**
+ * "Sent" by what proves it (the user's decisions, 2026-12-02: a refusal, an interview, a receipt or the user's own
+ * letter means it was sent, so it is never left for the user to mark): as long as the user has not clicked the mark
+ * either way, it follows them, with the earliest one's date, and goes when they go (a conversation taken away, a mark
+ * taken back). Nothing is closed in Explorer or Word, as a click does. Returns whether it changed.
+ */
+export function sentByProof(app: Markable & { mail?: SavedLetter[] }): boolean {
+  if (app.appliedChangedAt || (app.status === 'applied' && !app.appliedBy)) return false;
+  const proof = proofOf(app);
+  if (proof) {
+    if (app.status === 'applied' && app.appliedAt === proof.at && app.appliedBy === proof.by) return false;
+    app.status = 'applied';
+    app.appliedAt = proof.at;
+    app.appliedBy = proof.by;
+    return true;
+  }
+  if (!app.appliedBy) return false;
+  app.status = app.readyAt ? 'ready' : 'prepared';
+  delete app.appliedAt;
+  delete app.appliedBy;
+  return true;
+}
+
+/** The others need the vacancy's folder, which "Application sent" may create: that goes first. */
+export const inOrder = (marks: Mark[]): Mark[] =>
+  [...marks].sort((a, b) => a.kind.localeCompare(b.kind) || a.at.localeCompare(b.at));
+
+export const isMark = (v: any): v is Mark =>
+  typeof v?.id === 'string' && ['applied', 'interview', 'rejected'].includes(v.kind) && typeof v.value === 'boolean' && !Number.isNaN(Date.parse(v.at));

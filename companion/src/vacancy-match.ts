@@ -1,0 +1,126 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { type Analysed, type Match, matchAnalysed } from '../../shared/match.ts';
+import { tr } from '../../shared/i18n.ts';
+import { canonicalUrl } from '../../shared/urls.ts';
+
+/** Description part of a saved vacancy.md. */
+export function savedDescription(vacancyMd: string): string {
+  return vacancyMd.split('## Описание')[1]?.trim() ?? vacancyMd;
+}
+
+/** Address, page header and description of a saved vacancy.md, for showing it to the user. */
+export function parseVacancyMd(md: string): { url: string; header: string; description: string } {
+  const text = md.replace(/\r\n/g, '\n');
+  const at = text.indexOf('\n## Описание\n');
+  const top = at < 0 ? '' : text.slice(0, at);
+  return {
+    url: top.match(/^URL: (.*)$/m)?.[1].trim() ?? '',
+    header: top.split('\n## Шапка\n')[1]?.trim() ?? '',
+    description: (at < 0 ? text : text.slice(at + '\n## Описание\n'.length)).trim(),
+  };
+}
+
+interface SavedSession extends Analysed {
+  ok: boolean;
+  title: string;
+  company: string;
+  /** As captured (`url` is only a key). */
+  address: string;
+  /** The aggregator page's analysis this original posting was found from. */
+  sourceOf?: string;
+}
+
+// The sessions are on the Windows disk (/mnt/c), about 4 ms per file from WSL: reading them all took
+// 10 ms per session, twice per analysis. meta.json and vacancy.md never change once saved, so they are
+// kept in memory (by path); the folder is listed every time, so new and deleted sessions are seen.
+// A hand edit of these two files is seen after a companion restart.
+const cache = new Map<string, SavedSession>();
+
+/** Throws when the session cannot be read (not remembered: it may be read the next time). */
+function savedSession(sessionsDir: string, id: string): SavedSession {
+  const dir = path.join(sessionsDir, id);
+  let s = cache.get(dir);
+  if (!s) {
+    const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));
+    const ok = meta.status === 'ok';
+    s = {
+      id,
+      ok,
+      title: meta.title ?? '',
+      company: meta.company ?? '',
+      address: meta.url ?? '',
+      sourceOf: meta.sourceOf,
+      clientId: meta.clientId,
+      url: canonicalUrl(meta.url),
+      createdAt: meta.createdAt,
+      description: ok ? savedDescription(fs.readFileSync(path.join(dir, 'vacancy.md'), 'utf8')) : '',
+    };
+    cache.set(dir, s);
+  }
+  return s;
+}
+
+/** Whether the file is not there (as opposed to one that cannot be read now). */
+export const isMissing = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '');
+
+/**
+ * Every session, failed ones too, and the ids of those that could not be read now. A folder without meta.json is
+ * neither: it was not saved to the end.
+ */
+export function scanSessions(sessionsDir: string): { saved: SavedSession[]; unreadable: string[] } {
+  const saved: SavedSession[] = [];
+  const unreadable: string[] = [];
+  if (!fs.existsSync(sessionsDir)) return { saved, unreadable };
+  for (const id of fs.readdirSync(sessionsDir))
+    try {
+      saved.push(savedSession(sessionsDir, id));
+    } catch (e) {
+      if (!isMissing(e) || fs.existsSync(path.join(sessionsDir, id, 'meta.json'))) unreadable.push(id);
+    }
+  return { saved, unreadable };
+}
+
+export const savedSessions = (sessionsDir: string) => scanSessions(sessionsDir).saved;
+
+/** What was not found may be in what could not be read now: then it must not count as deleted. */
+export function mustBeComplete(unreadable: string[]): void {
+  if (unreadable.length) throw new Error(tr(`Не удалось прочитать: ${unreadable.join(', ')}. Попробуйте позже.`, `Could not read: ${unreadable.join(', ')}. Try again later.`));
+}
+
+/**
+ * The session's folder, by its id or the extension's; null when it was deleted. The extension sends what belongs
+ * to an analysis only after the analysis itself, so an id not found here was deleted too. Throws when a session
+ * could not be read: it may be that one.
+ */
+export function findSession(sessionsDir: string, id: string): string | null {
+  const { saved, unreadable } = scanSessions(sessionsDir);
+  const own = saved.find((s) => s.id === id || s.clientId === id)?.id ?? unreadable.find((x) => x === id);
+  if (own) return path.join(sessionsDir, own);
+  mustBeComplete(unreadable);
+  return null;
+}
+
+/**
+ * Every analysis of the vacancy of these: of the same addresses, and linked (an original posting and its aggregator
+ * page), in any number of steps. So two ads with one confirmed original are one vacancy even when their texts differ
+ * (the user's decision: the application goes to the same page). `ids` has the deleted ones that are still named too. Texts are not compared (slow).
+ */
+export function vacancyGroup(sessionsDir: string, ids: string[]): { sessions: SavedSession[]; ids: string[] } {
+  const keysOf = (s: SavedSession) => [s.id, s.sourceOf, canonicalUrl(s.url)].filter((k) => !!k) as string[];
+  const keys = new Set(ids);
+  const sessions: SavedSession[] = [];
+  let left = savedSessions(sessionsDir).filter((s) => s.ok);
+  for (let found = left; found.length; ) {
+    found = left.filter((s) => keysOf(s).some((k) => keys.has(k)));
+    found.flatMap(keysOf).forEach((k) => keys.add(k));
+    sessions.push(...found);
+    left = left.filter((s) => !found.includes(s));
+  }
+  return { sessions, ids: [...keys] }; // the addresses among them are no session's id
+}
+
+/** Earlier successful analyses of this vacancy or similar ones, best first. */
+export function findMatches(sessionsDir: string, page: { url: string; description: string }, excludeId?: string): Match[] {
+  return matchAnalysed(savedSessions(sessionsDir).filter((s) => s.ok && s.id !== excludeId), page);
+}

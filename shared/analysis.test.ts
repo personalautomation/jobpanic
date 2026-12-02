@@ -1,0 +1,154 @@
+import { describe, expect, it } from 'vitest';
+import {
+  answersFromList,
+  type AnalysisResult,
+  type Answer,
+  cleanLookingFor,
+  missingKeywords,
+  pickTemplate,
+  postProcess,
+  renderLine,
+  renderReport,
+  visibleQuestions,
+  justificationPoints,
+  opensByDefault,
+} from './analysis.ts';
+import { setLang } from './i18n.ts';
+
+const yes = (j = 'обоснование', quotes: string[] = []): Answer => ({ answer: 'yes', confidence: 90, justification: j, quotes });
+const no = (j = 'обоснование', quotes: string[] = []): Answer => ({ answer: 'no', confidence: 80, justification: j, quotes });
+
+function sample(over: Partial<AnalysisResult['answers']> = {}): AnalysisResult {
+  return {
+    vacancy: { title: 'Senior PM', company: 'Acme', location: 'Remote EU' },
+    answers: { q1: yes(), q2: yes(), q3: yes(), q4: yes('про AI', ['GenAI platform']), q5: no(), q6: no(), q7: no(), q8: yes(), q9: no('нет флагов'), q10: no(), ...over },
+    q7parts: { crypto: no(), banking: no() },
+    keywords: ['Jira', 'Agile'],
+    looking_for: 'The company is looking for a Senior PM with Jira and Agile.',
+  };
+}
+
+describe('renderLine', () => {
+  it('filters show justification only on no', () => {
+    expect(renderLine('q1', yes('x'))).toBe('1. IT ли вакансия (IT или операционная, связанная с IT, включая обучение AI)? **Да** — 90%');
+    expect(renderLine('q2', no('офис в Берлине', ['on-site Berlin']))).toBe(
+      '2. Можно ли работать удалённо из Португалии, очно из Лиссабона или Remote global? **Нет** — 80%: офис в Берлине «on-site Berlin»',
+    );
+  });
+  it('strengths show justification and quotes only on yes', () => {
+    expect(renderLine('q4', yes('про AI', ['GenAI']))).toBe('4. Вакансия с акцентом на AI? **Да** — 90%: про AI «GenAI»');
+    expect(renderLine('q5', no('нет'))).toBe('5. Вакансия с акцентом на datawarehouse/BI? **Нет** — 80%');
+  });
+  it('bolds only the answer word', () => {
+    const line = renderLine('q4', yes('про AI'));
+    expect(line.match(/\*\*/g)).toHaveLength(2);
+  });
+});
+
+describe('cleanLookingFor', () => {
+  it('removes dashes, quotes, brackets, markdown and links', () => {
+    const out = cleanLookingFor('The company is looking for a **PM** — with "Jira" (Cloud) see https://x.io and it’s fine');
+    expect(out).toBe("The company is looking for a PM, with Jira Cloud see and it’s fine");
+    expect(out).not.toMatch(/[—–"()*]/);
+  });
+});
+
+describe('cleanLookingFor keeps keywords', () => {
+  it('keeps C#, F# and snake_case, drops markdown', () => {
+    const out = cleanLookingFor('## The company is looking for a **dev** with C#, F# and snake_case skills, _really_.');
+    expect(out).toBe('The company is looking for a dev with C#, F# and snake_case skills, really.');
+    expect(cleanLookingFor('The company is looking for a lead to manage teams -> delivery => quality with >5 years.')).toBe('The company is looking for a lead to manage teams delivery quality with >5 years.');
+    expect(cleanLookingFor('> The company is looking for a PM.')).toBe('The company is looking for a PM.');
+  });
+});
+
+describe('q9/q10 points keep leading numbers', () => {
+  it('strips list markers only', () => {
+    expect(justificationPoints('q9', yes('100% office in Berlin\n2. five years German\n- remote no'))).toEqual(['100% office in Berlin', 'five years German', 'remote no']);
+    expect(justificationPoints('q9', yes('-remote not allowed\n1.Relocation required\n2.5 years in Germany'))).toEqual(['remote not allowed', 'Relocation required', '2.5 years in Germany']);
+    expect(justificationPoints('q9', yes('-20% below market\n*Hybrid* only'))).toEqual(['-20% below market', '*Hybrid* only']);
+    expect(justificationPoints('q9', yes('•5 years in Germany'))).toEqual(['5 years in Germany']);
+  });
+});
+
+describe('missingKeywords', () => {
+  it('is case-insensitive', () => {
+    expect(missingKeywords('uses JIRA daily', ['jira', 'SAFe'])).toEqual(['SAFe']);
+  });
+});
+
+describe('q8, q9, q10', () => {
+  it('q8 shows PM or PMO instead of Да/Нет', () => {
+    expect(renderLine('q8', yes('нет подчинённых PM'))).toBe('8. PM or PMO? **PM** — 90%: нет подчинённых PM');
+    expect(renderLine('q8', no())).toBe('8. PM or PMO? **PMO** — 80%');
+  });
+  it('q9 shows only when a filter failed, q10 only when special and mine', () => {
+    expect(visibleQuestions(sample())).not.toContain('q9');
+    expect(visibleQuestions(sample({ q2: no() }))).toContain('q9');
+    expect(visibleQuestions(sample())).not.toContain('q10');
+    expect(visibleQuestions(sample({ q10: yes('CTMS') }))).toContain('q10');
+    expect(visibleQuestions(sample({ q10: yes('CTMS'), q1: no() }))).not.toContain('q10');
+  });
+  it('q9 and q10 are at most 5 bullet points', () => {
+    const a = yes('- один «a»\n- два\n• три\n4. четыре\n- пять\n- шесть');
+    expect(justificationPoints('q10', a)).toEqual(['один «a»', 'два', 'три', 'четыре', 'пять']);
+    expect(renderLine('q10', yes('- CTMS «CTMS»\n- GxP'))).toBe('10. Уникальное: почему это моё — 90%: CTMS «CTMS»; GxP');
+    expect(opensByDefault('q10', yes())).toBe(true);
+    expect(opensByDefault('q4', yes())).toBe(false);
+  });
+  it('q9 and q10 have no answer word and always a justification', () => {
+    expect(renderLine('q9', yes('немецкий обязателен', ['German C1']))).toBe('9. Красные флаги или почему это не моё — 90%: немецкий обязателен; «German C1»');
+  });
+});
+
+describe('template and report', () => {
+  it('picks template from q1 and q8', () => {
+    expect(pickTemplate(sample())).toBe('standard');
+    expect(pickTemplate(sample({ q8: no() }))).toBe('pmo');
+    expect(pickTemplate(sample({ q1: no() }))).toBe('not_mine');
+  });
+  it('warns about missing keywords and wrong prefix', () => {
+    const p = postProcess({ ...sample(), looking_for: 'They want a PM.' });
+    expect(p.warnings.join(' ')).toContain('Jira');
+    expect(p.warnings.join(' ')).toContain('не начинается');
+  });
+  it('report flags a vacancy that is not mine', () => {
+    expect(renderReport(postProcess(sample({ q1: no() })))).toMatch(/^ВАКАНСИЯ СОВСЕМ НЕ МОЯ/);
+  });
+  it('report in English when the interface language is English', () => {
+    setLang('en');
+    try {
+      const report = renderReport(postProcess(sample({ q2: no('офис в Берлине') })));
+      expect(report).toMatch(/^Failed filters: 2/);
+      expect(report).toContain('2. Can it be done remotely from Portugal, on site in Lisbon, or remote global? **No** — 80%');
+      expect(report).toContain('4. Is the job focused on AI? **Yes** — 90%: про AI “GenAI platform”');
+      expect(report).not.toMatch(/\*\*(Да|Нет)\*\*|Не пройдены/);
+    } finally {
+      setLang('ru');
+    }
+  });
+});
+
+describe('answersFromList', () => {
+  const a = (id: string, answer: 'yes' | 'no', confidence = 80) => ({ id, answer, confidence, justification: id, quotes: [id] });
+  const ids = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q8', 'q9', 'q10'];
+  const list = (crypto: 'yes' | 'no', banking: 'yes' | 'no', extra: object[] = []) =>
+    ({ answers: [...ids.map((id) => a(id, 'yes')), a('q7_crypto', crypto, 60), a('q7_banking', banking, 90), ...extra] }) as any;
+  it('keeps the first of a repeated answer, with a warning', () => {
+    const { result, warnings } = answersFromList(list('no', 'no', [a('q4', 'no')]));
+    expect(result.answers.q4.answer).toBe('yes');
+    expect(warnings).toEqual(['Модель ответила на вопрос q4 дважды, взят первый ответ.']);
+  });
+  it('a missing question is an error, not a guessed "no"', () => {
+    expect(() => answersFromList({ answers: list('no', 'no').answers.slice(1) } as any)).toThrow(/q1/);
+  });
+  it('line 7 combines crypto and banking: yes if either, with the yes answers only', () => {
+    expect(answersFromList(list('yes', 'no')).result.answers.q7).toEqual({ answer: 'yes', confidence: 60, justification: 'Крипто: q7_crypto', quotes: ['q7_crypto'] });
+    expect(answersFromList(list('yes', 'yes')).result.answers.q7.confidence).toBe(90);
+    const both = answersFromList(list('no', 'no')).result;
+    expect(both.answers.q7).toMatchObject({ answer: 'no', confidence: 60, justification: 'Крипто: q7_crypto; Банкинг: q7_banking' });
+    expect(both.q7parts.banking.confidence).toBe(90);
+    const dots = answersFromList({ answers: list('yes', 'yes').answers.map((x: any) => (x.id.startsWith('q7') ? { ...x, justification: 'и т.д.' } : x)) } as any);
+    expect(dots.result.answers.q7.justification).toBe('Крипто: и т.д; Банкинг: и т.д.');
+  });
+});
