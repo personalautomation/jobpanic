@@ -1,22 +1,24 @@
 import { useEffect, useState } from 'react';
 import { tr } from '../../../shared/i18n.ts';
-import type { TelegramThread } from '../../../shared/telegram.ts';
-import { fmtDate } from '../../lib/ApplicationInfo.tsx';
+import type { TelegramMessage, TelegramThread } from '../../../shared/telegram.ts';
 import { messageOf } from '../../lib/action.ts';
 import { telegramThreads } from '../../lib/companion.ts';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 
 /**
- * The correspondence in Telegram: the latest messages of the chats linked to the vacancy and of the private chats with its
- * linked contacts, read when the page opens (and again after a link changes). Reading only: no "read" marks.
+ * The latest messages of the chats linked to the vacancy and of the private chats with its linked contacts, read when the
+ * page opens and again after a link changes (`links`). Reading only: no "read" marks. They go into the page's timeline.
  */
-export function TelegramThreads({ id, links }: { id: string; links: string }) {
-  const [threads, setThreads] = useState<TelegramThread[] | null>(null);
+export function useTelegramThreads(id: string, links: string | null): { threads: TelegramThread[]; error: string; loading: boolean } {
+  const [threads, setThreads] = useState<TelegramThread[]>([]);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   useEffect(() => {
+    if (!links) return setThreads([]);
     let live = true;
     setError('');
+    setLoading(true);
     void (async () => {
       try {
         const r = await telegramThreads(await loadSettings(), id);
@@ -24,35 +26,38 @@ export function TelegramThreads({ id, links }: { id: string; links: string }) {
       } catch (e) {
         void logProblem('telegram messages not read', e, { sessionId: id });
         if (live) setError(messageOf(e));
+      } finally {
+        if (live) setLoading(false);
       }
     })();
     return () => {
       live = false;
     };
   }, [id, links]);
-  if (error) return <div className="muted small">Telegram: {error}</div>;
-  if (!threads) return <div className="muted small">{tr('Читаю переписку в Telegram…', 'Reading the correspondence in Telegram…')}</div>;
+  return { threads, error, loading };
+}
+
+/** Above the timeline: what is being read, and the chats that could not be. */
+export function TelegramState({ threads, error, loading }: ReturnType<typeof useTelegramThreads>) {
   return (
-    <section className="telegram-threads">
-      <h3>✈ {tr('Переписка в Telegram', 'Correspondence in Telegram')}</h3>
-      {threads.map((t) => (
-        <details key={`${t.chatId} ${t.username ?? ''}`} open={threads.length === 1}>
-          <summary>
-            <b>{t.title}</b>
-            {t.username && <> · <a href={`https://t.me/${t.username}`} target="_blank" rel="noreferrer">@{t.username}</a></>}
-            <span className="muted small"> · {t.error ? tr('не прочитан', 'not read') : t.messages.length ? `${t.messages.length} · ${fmtDate(t.messages.at(-1)!.at, 'numeric')}` : tr('сообщений нет', 'no messages')}</span>
-          </summary>
-          {t.error && <div className="no small">⚠ {t.error}</div>}
-          <ol className="messages">
-            {t.messages.map((m) => (
-              <li key={m.id} className={m.out ? 'out' : 'in'}>
-                <div className="muted small">{m.out ? tr('Вы', 'You') : m.from || t.title} · {fmtDate(m.at, 'numeric')}</div>
-                <div className="text">{m.text}</div>
-              </li>
-            ))}
-          </ol>
-        </details>
-      ))}
-    </section>
+    <>
+      {loading && <div className="muted small">✈ {tr('Читаю переписку в Telegram…', 'Reading the correspondence in Telegram…')}</div>}
+      {error && <div className="muted small">✈ Telegram: {error}</div>}
+      {threads.filter((t) => t.error).map((t) => <div key={`${t.chatId} ${t.username}`} className="no small">✈ {t.title}: {t.error}</div>)}
+    </>
+  );
+}
+
+/** One message in the timeline, marked as Telegram's, with its chat. */
+export function TelegramItem({ message, thread }: { message: TelegramMessage; thread: TelegramThread }) {
+  const chat = thread.username ? <a href={`https://t.me/${thread.username}`} target="_blank" rel="noreferrer">{thread.title}</a> : thread.title;
+  return (
+    <div className={`tg-message ${message.out ? 'out' : 'in'}`}>
+      <div className="small">
+        <span className="source">✈ Telegram</span> · {chat}
+        <span className="muted"> · {message.out ? tr('вы', 'you') : message.from || thread.title}</span>
+      </div>
+      <div className="text">{message.text}</div>
+    </div>
   );
 }

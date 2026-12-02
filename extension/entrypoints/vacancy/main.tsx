@@ -19,7 +19,7 @@ import { type MainUrl, hostOf, vacancyLinks } from '../../../shared/urls.ts';
 import { LinkLetters, type OnLinked, Unlink } from './LinkLetters.tsx';
 import { NewNote, type SaveNote, SavedNote } from './Notes.tsx';
 import { EditVacancy } from './EditVacancy.tsx';
-import { TelegramThreads } from './TelegramThreads.tsx';
+import { TelegramItem, TelegramState, useTelegramThreads } from './TelegramThreads.tsx';
 
 const ID = new URLSearchParams(location.search).get('id') ?? '';
 
@@ -52,6 +52,9 @@ function Vacancy() {
       })
       .catch((e) => (void logProblem('vacancy page', e, { sessionId: ID }), setError(e instanceof Error ? e.message : String(e)))), []);
   useEffect(() => void load(), [load]);
+  // With the companion and a folder: the chats and contacts linked to it, read again when they change.
+  const linked = v?.statusAt === undefined ? v?.application?.telegram : undefined;
+  const telegram = useTelegramThreads(ID, linked && (linked.chats?.length || linked.contacts?.length) ? JSON.stringify([linked.chats?.map((c) => c.chatId), linked.contacts]) : null);
   if (error && !v) return <div className="vacancy-page"><div className="banner error">{error}</div></div>;
   if (!v) return <div className="vacancy-page muted">{tr('Загружаю…', 'Loading…')}</div>;
   const a = v.application;
@@ -60,7 +63,7 @@ function Vacancy() {
   const [main] = v.analyses;
   // From the browser's memory: the companion, which opens Claude, is off or does not have the analysis.
   const here = v.statusAt === undefined;
-  const events = timeline(a, v.analyses, v.notes);
+  const events = timeline(a, v.analyses, v.notes, telegram.threads);
   const save: SaveNote | undefined = here ? async (note) => {
     const { notes, application } = await saveNote(await loadSettings(), ID, note);
     if (application) storeApplication(application);
@@ -117,9 +120,6 @@ function Vacancy() {
       {save && a?.folder && (
         <EditVacancy id={ID} v={v} app={a} onSaved={async (application) => (storeApplication(application), await load())} />
       )}
-      {save && a?.folder && (!!a.telegram?.chats?.length || !!a.telegram?.contacts?.length) && (
-        <TelegramThreads id={ID} links={JSON.stringify([a.telegram?.chats?.map((c) => c.chatId), a.telegram?.contacts])} />
-      )}
       {save && !a?.folder && <div className="muted small">{tr('Изменить данные вакансии и привязать контакты можно, когда у неё есть папка: «📄 Резюме» или «Отклик отправлен».', 'The vacancy’s data and contacts can be changed once it has a folder: “📄 Resume” or “Application sent”.')}</div>}
       {save ? (
         <section className="tools-block">
@@ -133,14 +133,17 @@ function Vacancy() {
       ) : (
         <div className="muted small">{tr('Добавлять заметки и привязывать письма можно, когда работает companion.', 'Notes and letters can be added when the companion is running.')}</div>
       )}
+      <TelegramState {...telegram} />
       <ol className="timeline">
         {events.map((e) => (
-          <li key={`${e.kind} ${'letter' in e ? e.letter.id : 'note' in e ? e.note.id : 'analysis' in e ? e.analysis.id : ''}`} className={e.kind}>
+          <li key={`${e.kind} ${'letter' in e ? e.letter.id : 'note' in e ? e.note.id : 'analysis' in e ? e.analysis.id : 'message' in e ? `${e.thread.chatId} ${e.message.id}` : ''}`} className={e.kind}>
             <time className="muted small" dateTime={e.at}>{fmtDate(e.at, 'numeric')}</time>
             {e.kind === 'letter' ? (
               <Letter letter={e.letter} saved={v.letters?.[e.letter.id]} open={e === newest} here={here}>
                 {here && <Unlink id={ID} threadId={e.letter.threadId} letters={a!.mail!.filter((m) => m.threadId === e.letter.threadId).length} onLinked={onLinked} />}
               </Letter>
+            ) : e.kind === 'telegram' ? (
+              <TelegramItem message={e.message} thread={e.thread} />
             ) : e.kind === 'note' ? (
               <SavedNote note={e.note} save={save} />
             ) : e.kind === 'analysis' ? (
@@ -315,7 +318,7 @@ function Letter({ letter, saved, open, here, children }: { letter: MailRef; save
       <summary>
         <span className="q">
           {/* A click on the link opens Gmail, one beside it opens or closes the letter here. */}
-          <b>{mailKindLabel(letter.kind)}</b> · <GmailLink m={letter}>{letter.subject || letter.from}</GmailLink>
+          <span className="source">✉ Gmail</span> · <b>{mailKindLabel(letter.kind)}</b> · <GmailLink m={letter}>{letter.subject || letter.from}</GmailLink>
           <span className="muted small who">{letter.from}{saved.to && ` → ${saved.to}`}</span>
         </span>
       </summary>

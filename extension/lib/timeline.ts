@@ -1,6 +1,7 @@
 // What happened to a vacancy, for its page.
 import type { MailRef } from '../../shared/mail.ts';
 import type { Note } from '../../shared/notes.ts';
+import type { TelegramMessage, TelegramThread } from '../../shared/telegram.ts';
 import type { Application, SavedAnalysis } from './companion.ts';
 
 export type TimelineEvent = { at: string } & (
@@ -12,10 +13,11 @@ export type TimelineEvent = { at: string } & (
   | { kind: 'letter'; letter: MailRef }
   | { kind: 'note'; note: Note }
   | { kind: 'analysis'; analysis: SavedAnalysis }
+  | { kind: 'telegram'; message: TelegramMessage; thread: TelegramThread }
 );
 
 /** The newest first. Of the same moment: a mark above the letter it comes from. What has no date (a folder that does not exist yet) is left out. */
-export function timeline(app: Application | null, analyses: SavedAnalysis[], notes: Note[] = []): TimelineEvent[] {
+export function timeline(app: Application | null, analyses: SavedAnalysis[], notes: Note[] = [], threads: TelegramThread[] = []): TimelineEvent[] {
   const events: TimelineEvent[] = [];
   if (app) {
     for (const kind of ['rejected', 'interview'] as const) {
@@ -29,5 +31,6 @@ export function timeline(app: Application | null, analyses: SavedAnalysis[], not
   }
   for (const analysis of analyses) events.push({ kind: 'analysis', at: analysis.createdAt, analysis });
   for (const note of notes) events.push({ kind: 'note', at: note.at, note });
+  for (const thread of threads) for (const message of thread.messages) events.push({ kind: 'telegram', at: message.at, message, thread });
   return events.filter((e) => e.at).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }

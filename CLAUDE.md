@@ -241,7 +241,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   `forgetSavedText`); and what it is linked to, each list whole: `emails` (`source: 'user'`, as certain as one in the text, offered for
   the draft), `telegram.contacts` (offered for the application in Telegram), `telegram.chats` (picked from the newest 100, `/telegram/chats`,
   reading only). The folder's name and the resume stay.
-  Below, when chats or contacts are linked, the page shows their latest 40 messages each (`TelegramThreads.tsx`, `/sessions/:id/telegram/messages`,
+  When chats or contacts are linked, their latest 40 messages each go into the timeline by date, marked ✈ Telegram and the chat, as letters are ✉ Gmail (`TelegramThreads.tsx`, `/sessions/:id/telegram/messages`,
   `telegramThreads`: getChatHistory, never a "read" mark; a contact's private chat by searchPublicChat), read on opening, not saved yet.
 
 ## Earlier applications to the same company
