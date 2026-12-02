@@ -719,7 +719,7 @@ function closeSent(folder: string): void {
   });
 }
 
-/** A JSON answer, or the error's text with 400. Never a phone, code or password in the journal (the login routes). */
+/** A JSON answer, or the error's text with 400 (it goes to the journal: an error here must never quote what the user typed, such as a phone, code or password). */
 const jsonOr400 = (run: (c: Context) => Promise<unknown>) => async (c: Context) => {
   try {
     return c.json(await run(c));
