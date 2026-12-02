@@ -18,11 +18,11 @@ export default defineConfig({
   manifest: {
     name: 'JobPanic',
     // Chrome allows 132 characters. Not translated (see CLAUDE.md).
-    description: 'Panic less, apply with less effort: job fit check, tailored resume, application tracking. Nothing collected, data stays local.',
+    description: 'Less effort, less panic: job fit check, tailored resume, application tracking. No data collected, all stored locally.',
     // webNavigation: a frame of the page was loaded (forms are often in one), see lib/forms.ts.
     // unlimitedStorage: the copy of the analyses (IndexedDB) is never evicted; shows no warning.
     permissions: ['sidePanel', 'storage', 'unlimitedStorage', 'scripting', 'activeTab', 'tabs', 'webNavigation'],
     host_permissions: ['<all_urls>'],
-    action: { default_title: 'JobPanic: panic less, apply with less effort' },
+    action: { default_title: 'JobPanic: less effort, less panic' },
   },
 });

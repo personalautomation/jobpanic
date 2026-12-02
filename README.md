@@ -1,6 +1,6 @@
 # JobPanic
 
-*Panic less, apply with less effort.*
+*Less effort, less panic.*
 
 Looking for a job is hard right now, and it wears people out. JobPanic does not apply for you: it carries the routine,
 so that you have the strength left for the applications themselves.
@@ -11,7 +11,7 @@ so that you have the strength left for the applications themselves.
 - **The original posting:** found on the company's own job board, behind aggregators.
 - **Tracking:** every application in its own folder with its status, letters from Gmail matched to it (asking you when
   unsure), interviews and refusals; a dashboard of what to do next.
-- **Private:** nothing is collected; your data stays on your computer. See [PRIVACY.md](PRIVACY.md).
+- **Private:** nothing is collected; your data is stored on your computer and sent only to the services you set up (Claude above all). See [PRIVACY.md](PRIVACY.md).
 
 It is a Chrome extension plus a small local companion (Node, in WSL on Windows). It was built for one candidate
 and is published as it is: the questions follow that candidate's search (a PM in Lisbon). To use it for yourself, put

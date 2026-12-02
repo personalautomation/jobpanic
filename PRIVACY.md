@@ -1,6 +1,6 @@
 # JobPanic privacy policy
 
-*JobPanic — panic less, apply with less effort.*
+*JobPanic — less effort, less panic.*
 
 **JobPanic collects nothing.** It has no analytics, no telemetry, no accounts and no servers of its own.
 Its author never receives your data.
@@ -24,13 +24,15 @@ You can delete any of it at any time: remove the extension and the folder.
   posting is searched for, their public job lists are asked for by the company's name, as any visitor would.
 - **Hirify**, only when you enter its key: the vacancy's address, when you ask to open its original. The key is never
   sent anywhere else.
-- **Gmail**, only when you press ✉: through your own Claude's Gmail connector. Every change made in your
+- **Gmail**, only when you ask for it (✉, or the extension's icon or ↻ on a Gmail page): through your own Claude's Gmail connector. Every change made in your
   mailbox (a label, a move to the trash) is written to a local journal you can read (🔍 Mail audit).
 
 ## Permissions
 
-- *Read pages* (`<all_urls>`, `activeTab`, `scripting`, `tabs`, `webNavigation`): the vacancy is read only from the tab
-  where you click the icon; application forms are recorded only in that tab while its panel is open. Passwords,
+- *Read pages* (`<all_urls>`, `activeTab`, `scripting`, `tabs`, `webNavigation`): the vacancy is read from the tab where
+  you click the icon. To find its original posting, candidate pages (from company job boards or the web search) are opened
+  in background tabs and their text is read to compare it with the vacancy; turn this off in the settings (original
+  posting search). Application forms are recorded only in the tab of an open panel. Passwords,
   bank cards, hidden fields and anything in Gmail are never recorded.
 - *Side panel, storage, unlimited storage*: to show the analysis and keep its copy in your browser.
 
