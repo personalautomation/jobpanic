@@ -11,7 +11,7 @@ so that you have the strength left for the applications themselves.
 - **The original posting:** found on the company's own job board, behind aggregators.
 - **Tracking:** every application in its own folder with its status, letters from Gmail matched to it (asking you when
   unsure), interviews and refusals; a dashboard of what to do next.
-- **Private:** nothing is collected; your data is stored on your computer. The vacancy goes to Claude, and job sites
+- **Private:** nothing is collected; your data is stored on your computer. The vacancy (and, when you check them, your letters) goes to Claude, and job sites
   are asked about the company to find the original posting (this can be turned off). See [PRIVACY.md](PRIVACY.md).
 
 It is a Chrome extension plus a small local companion (Node, in WSL on Windows). It was built for one candidate
