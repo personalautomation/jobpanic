@@ -240,7 +240,9 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   with a folder: company, title, position, `urls` (the main link is made again) and the description in vacancy.md (the head kept,
   `forgetSavedText`); and what it is linked to, each list whole: `emails` (`source: 'user'`, as certain as one in the text, offered for
   the draft), `telegram.contacts` (offered for the application in Telegram), `telegram.chats` (picked from the newest 100, `/telegram/chats`,
-  reading only; their texts are the next step). The folder's name and the resume stay.
+  reading only). The folder's name and the resume stay.
+  Below, when chats or contacts are linked, the page shows their latest 40 messages each (`TelegramThreads.tsx`, `/sessions/:id/telegram/messages`,
+  `telegramThreads`: getChatHistory, never a "read" mark; a contact's private chat by searchPublicChat), read on opening, not saved yet.
 
 ## Earlier applications to the same company
 The panel says when applications (status applied, except this vacancy's own) were sent to this company, and what each sent resume

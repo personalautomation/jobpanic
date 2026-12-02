@@ -31,7 +31,7 @@ import { refreshMainUrl } from './main-url.ts';
 import { answerMail, checkMail, mailDeps, mailProgress, mailQuestions, readLetter } from './mail.ts';
 import { mailAudit } from './mail-audit.ts';
 import type { TelegramLogin } from '../../shared/telegram.ts';
-import { TelegramError, telegramChats, telegramLogin, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
+import { TelegramError, telegramChats, telegramLogin, telegramThreads, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
 import { caption, sendApplication, telegramContacts, vacancyFileText } from './telegram-send.ts';
 import { draftLetter, emailContacts, makeDraft, userEmails } from './mail-draft.ts';
 import { type VacancyEdit, editVacancy } from './edit.ts';
@@ -86,7 +86,7 @@ function cvFileName(s: Folders, template: 'standard' | 'pmo', keywords = 0): str
 const app = new Hono();
 
 /** Their error texts can quote the model: of an error nobody caught only its kind is logged (Error EACCES mkdir). */
-const QUOTING_ROUTES = ['/analyze', '/sessions/:id/edit', '/source/candidates', '/history', '/sessions/:id/vacancy', '/sessions/:id/notes', '/audit', '/mail/questions', '/mail/progress', '/mail/check', '/mail/answer', '/mail/search', '/mail/link', '/mail/unlink'];
+const QUOTING_ROUTES = ['/analyze', '/sessions/:id/edit', '/sessions/:id/telegram/messages', '/source/candidates', '/history', '/sessions/:id/vacancy', '/sessions/:id/notes', '/audit', '/mail/questions', '/mail/progress', '/mail/check', '/mail/answer', '/mail/search', '/mail/link', '/mail/unlink'];
 const kindOf = (e?: Error & { code?: unknown; syscall?: unknown }) => (e ? [e.name, e.code, e.syscall].filter((x) => typeof x === 'string').join(' ') : '');
 
 // Every error answer goes to the journal with its cause; the extension's log has only the route and the status.
@@ -942,6 +942,16 @@ app.post('/sessions/:id/edit', jsonOr400(async (c) => {
   const ref = folderOfSession(s, c.req.param('id')!);
   const application = await inFolderOrder(ref.folder, async () => editVacancy(ref, sessionsDirOf(s), s.edit ?? {}));
   return { application: { ...application, folder: toWindowsPath(ref.folder) } };
+}));
+
+/** The latest messages of the vacancy's linked chats and contacts, for its page (reading only, nothing saved). */
+app.post('/sessions/:id/telegram/messages', jsonOr400(async (c) => {
+  const s = await c.req.json<Folders>().catch(() => ({}) as Folders);
+  const { app: a } = folderOfSession(s, c.req.param('id')!);
+  const chats = a.telegram?.chats ?? [];
+  const usernames = a.telegram?.contacts ?? [];
+  if (!chats.length && !usernames.length) return { threads: [] };
+  return { threads: await brief(telegramThreads(chats, usernames), 60_000, tr('Telegram отвечает слишком долго.', 'Telegram answers too slowly.')) };
 }));
 
 /** The newest Telegram chats, to link one to a vacancy (reading only). */

@@ -1,7 +1,7 @@
 import type { CvTemplate, PostProcessed } from '../../shared/analysis.ts';
 import type { CvDiff, SentBefore } from '../../shared/company.ts';
 import { LANG_HEADER, type Lang, getLang, tr } from '../../shared/i18n.ts';
-import type { EmailContact, EmailDraft, TelegramChatLink, TelegramContact, TelegramLogin, TelegramSent, TelegramStatus } from '../../shared/telegram.ts';
+import type { EmailContact, EmailDraft, TelegramChatLink, TelegramContact, TelegramThread, TelegramLogin, TelegramSent, TelegramStatus } from '../../shared/telegram.ts';
 import type { MailAnswer, MailAudit, MailCheck, MailProgress, MailQuestion, MailQuestions, MailRef, MailSearch, SavedLetter, VacancyEmail } from '../../shared/mail.ts';
 import type { ManualAdded, ManualApplication, ManualChoice } from '../../shared/manual.ts';
 import type { ApplicationStatus, Mark, Markable } from '../../shared/marks.ts';
@@ -310,6 +310,8 @@ export interface VacancyEdit {
   chats?: TelegramChatLink[];
 }
 export const editVacancy = (s: Settings, id: string, edit: VacancyEdit) => inSession<{ application: Application }>(s, id, 'edit', { edit });
+/** The latest messages of the vacancy's linked chats and contacts. */
+export const telegramThreads = (s: Settings, id: string) => inSession<{ threads: TelegramThread[] }>(s, id, 'telegram/messages', {}, TELEGRAM_MS);
 /** The newest Telegram chats, to link one to a vacancy. */
 export const telegramChats = (s: Settings) => request<{ chats: TelegramChatLink[] }>(s, '/telegram/chats', {}, getLang(), TELEGRAM_MS);
 /** The position written by hand: the application's title. */

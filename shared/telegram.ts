@@ -74,3 +74,24 @@ export interface EmailDraft {
   url: string;
   at: string;
 }
+
+/** A message of a chat linked to the vacancy, as its page shows it (read on opening, not saved). */
+export interface TelegramMessage {
+  id: number;
+  at: string;
+  /** Written by the user. */
+  out: boolean;
+  from: string;
+  text: string;
+}
+
+/** A chat of the vacancy with its latest messages: linked by hand, or the private chat with a linked contact. */
+export interface TelegramThread {
+  chatId: number;
+  title: string;
+  chat: TelegramChatKind;
+  username?: string;
+  messages: TelegramMessage[];
+  /** Why it could not be read. */
+  error?: string;
+}

@@ -19,6 +19,7 @@ import { type MainUrl, hostOf, vacancyLinks } from '../../../shared/urls.ts';
 import { LinkLetters, type OnLinked, Unlink } from './LinkLetters.tsx';
 import { NewNote, type SaveNote, SavedNote } from './Notes.tsx';
 import { EditVacancy } from './EditVacancy.tsx';
+import { TelegramThreads } from './TelegramThreads.tsx';
 
 const ID = new URLSearchParams(location.search).get('id') ?? '';
 
@@ -115,6 +116,9 @@ function Vacancy() {
       {v.questions?.map((q) => <section key={`${q.id} ${q.linked}`} className="mail"><Question q={q} onAnswer={(r) => void onLinked(r)} /></section>)}
       {save && a?.folder && (
         <EditVacancy id={ID} v={v} app={a} onSaved={async (application) => (storeApplication(application), await load())} />
+      )}
+      {save && a?.folder && (!!a.telegram?.chats?.length || !!a.telegram?.contacts?.length) && (
+        <TelegramThreads id={ID} links={JSON.stringify([a.telegram?.chats?.map((c) => c.chatId), a.telegram?.contacts])} />
       )}
       {save && !a?.folder && <div className="muted small">{tr('Изменить данные вакансии и привязать контакты можно, когда у неё есть папка: «📄 Резюме» или «Отклик отправлен».', 'The vacancy’s data and contacts can be changed once it has a folder: “📄 Resume” or “Application sent”.')}</div>}
       {save ? (

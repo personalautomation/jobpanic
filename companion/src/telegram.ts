@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { tr } from '../../shared/i18n.ts';
-import type { TelegramChatKind, TelegramChatLink, TelegramLogin, TelegramStatus } from '../../shared/telegram.ts';
+import type { TelegramChatKind, TelegramChatLink, TelegramLogin, TelegramMessage, TelegramStatus, TelegramThread } from '../../shared/telegram.ts';
 import { type TelegramSender, TelegramUnconfirmed } from './telegram-send.ts';
 
 const BRIDGE = process.env.TG_BRIDGE || path.join(os.homedir(), '.local', 'lib', 'jobpanic', 'tg-bridge');
@@ -272,6 +272,74 @@ export async function telegramChats(limit = 100): Promise<TelegramChatLink[]> {
   const { chat_ids: ids = [] } = (await b.call({ '@type': 'getChats', chat_list: { '@type': 'chatListMain' }, limit })) as { chat_ids?: number[] };
   const chats = await Promise.all(ids.map((id) => b.call({ '@type': 'getChat', chat_id: id }).catch(() => null)));
   return chats.flatMap((c) => (c ? [{ chatId: Number(c.id), title: String(c.title ?? ''), chat: kindOf(c) }] : []));
+}
+
+/** What a message says, as text: its text, or the caption and the name of what it carries. */
+function contentText(c: Td | undefined): string {
+  const caption = String((c?.caption as Td | undefined)?.text ?? '');
+  switch (c?.['@type']) {
+    case 'messageText': return String((c.text as Td | undefined)?.text ?? '');
+    case 'messageDocument': return [`📎 ${String((c.document as Td | undefined)?.file_name ?? '')}`, caption].filter(Boolean).join('\n');
+    case 'messagePhoto': return ['🖼', caption].filter(Boolean).join(' ');
+    case 'messageVoiceNote': return '🎤';
+    case 'messageVideo': return ['🎞', caption].filter(Boolean).join(' ');
+    default: return `[${String(c?.['@type'] ?? '').replace(/^message/, '')}]`;
+  }
+}
+
+/**
+ * The latest messages of the vacancy's chats, the oldest first: the linked ones, and the private chat of each linked
+ * contact. Reading only (getChatHistory: no "read" marks, nothing opened). A chat that cannot be read says why.
+ */
+export async function telegramThreads(chats: TelegramChatLink[], usernames: string[], limit = 40): Promise<TelegramThread[]> {
+  if (!built()) throw new Error(tr('Мост к Telegram не собран.', 'The Telegram bridge is not built.'));
+  const b = await open();
+  if ((await b.settled())['@type'] !== 'authorizationStateReady') throw new Error(tr('Войдите в Telegram в настройках.', 'Sign in to Telegram in the settings.'));
+  const names = new Map<number, string>();
+  const nameOf = async (sender: Td | undefined): Promise<string> => {
+    if (sender?.['@type'] !== 'messageSenderUser') return '';
+    const id = Number(sender.user_id);
+    if (!names.has(id)) {
+      const u = await b.call({ '@type': 'getUser', user_id: id }).catch(() => null);
+      names.set(id, u ? [u.first_name, u.last_name].filter(Boolean).join(' ') : '');
+    }
+    return names.get(id)!;
+  };
+  const history = async (chatId: number): Promise<TelegramMessage[]> => {
+    const all: Td[] = [];
+    // The first answer may hold only what is on this computer: asked again from the oldest one got.
+    for (let tries = 0; tries < 4 && all.length < limit; tries++) {
+      const from = all.length ? Number(all.at(-1)!.id) : 0;
+      const r = await b.call({ '@type': 'getChatHistory', chat_id: chatId, from_message_id: from, offset: 0, limit: limit - all.length, only_local: false });
+      const got = ((r.messages as Td[] | undefined) ?? []).filter((m) => Number(m.id) !== from);
+      if (!got.length) break;
+      all.push(...got);
+    }
+    const out: TelegramMessage[] = [];
+    for (const m of all.reverse())
+      out.push({ id: Number(m.id), at: new Date(Number(m.date) * 1000).toISOString(), out: !!m.is_outgoing, from: m.is_outgoing ? '' : await nameOf(m.sender_id as Td), text: contentText(m.content as Td) });
+    return out;
+  };
+  const threads: TelegramThread[] = [];
+  const seen = new Set<number>();
+  const targets: (TelegramChatLink & { username?: string })[] = [...chats];
+  for (const username of usernames)
+    try {
+      const chat = await b.call({ '@type': 'searchPublicChat', username });
+      targets.push({ chatId: Number(chat.id), title: String(chat.title ?? username), chat: kindOf(chat), username });
+    } catch (e) {
+      threads.push({ chatId: 0, title: `@${username}`, chat: 'private', username, messages: [], error: e instanceof Error ? e.message : String(e) });
+    }
+  for (const t of targets) {
+    if (seen.has(t.chatId)) continue;
+    seen.add(t.chatId);
+    try {
+      threads.push({ ...t, messages: await history(t.chatId) });
+    } catch (e) {
+      threads.push({ ...t, messages: [], error: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  return threads;
 }
 
 export async function telegramSender(): Promise<TelegramSender> {
