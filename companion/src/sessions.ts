@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { PostProcessed } from '../../shared/analysis.ts';
-import { RULES_DIR, WIN_HOME, toWindowsPath } from './config.ts';
+import { RULES_DIR, WIN_HOME, ruleFile, toWindowsPath } from './config.ts';
 import type { PageCapture, Rules } from '../../shared/prompt.ts';
 import { tr } from '../../shared/i18n.ts';
 
