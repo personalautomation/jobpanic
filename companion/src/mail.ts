@@ -357,6 +357,7 @@ function weigh(letters: Letter[], ref: ApplicationRef, sure: boolean, apps: Appl
  * The vacancy of a thread. An address in the vacancy's text decides. One from its letters too, unless the model chose
  * another application: then that one is weighed, or the user is asked. Without an address the model's choice is weighed.
  * An address the user unlinked from a vacancy (`unsure`) only makes it a question about its vacancy, nothing else.
+ * Also when the model chose another one (the user's decision, 2026-12-02): after a no, the letter is linked by hand.
  */
 function choose(letters: Letter[], chosen: ApplicationRef | undefined, sure: boolean, apps: ApplicationRef[], known: Known): { ref: ApplicationRef; certain: boolean } | null {
   const address = byAddress(letters, apps, known);
