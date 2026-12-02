@@ -332,7 +332,7 @@ page it has read, before anything is sent (a tab still loading has its old addre
    each check. A kind counts only when its quote is in the letter. A thread once linked stays linked.
    Every e-mail address of a vacancy is saved as `emails` in its application.json (the user's decision; `mail-contacts.ts`): those in its text (the folder's
    vacancy.md and those of its analyses, `source: 'vacancy'`) by each check, those of its letters (from, to, copies, texts; `'letter'`) when they
-   are saved. A letter from one, or the user's to one, is about that vacancy, and such a thread is read whatever its subject. (`choose`:)
+   are saved; never one the user unlinked (`emailsRemoved`), and such an address never decides alone, for any vacancy. A letter from one, or the user's to one, is about that vacancy, and such a thread is read whatever its subject. (`choose`:)
    - one in the text decides without the model. Not when several vacancies have it (then it only counts as the company's name), nor when the
      letters name the position of another application to the company and not this one;
    - one only in letters is the company's or a recruiter's: also not when there are several applications to the company (then the position or

@@ -42,10 +42,12 @@ export function editVacancy(ref: ApplicationRef, sessionsDir: string, e: Vacancy
   const bad = urls?.find((u) => !/^https?:\/\/\S+$/.test(u));
   if (bad) throw new Error(tr(`Это не адрес страницы: ${bad}`, `This is not a page address: ${bad}`));
   const emails = e.emails?.map((a) => a.trim().replace(/^mailto:/i, '').toLowerCase()).filter(Boolean);
-  const badEmail = emails?.find((a) => !EMAIL.test(a));
+  // Only those added now: one saved from a letter may look odd and must still be unlinkable.
+  const added = emails?.filter((a) => !ref.app.emails?.some((x) => x.address.toLowerCase() === a));
+  const badEmail = added?.find((a) => !EMAIL.test(a));
   if (badEmail) throw new Error(tr(`Это не e-mail: ${badEmail}`, `This is not an e-mail address: ${badEmail}`));
   // A no-reply address or a service that writes for many companies would link their letters to this one vacancy.
-  const shared = emails?.find((a) => !isContact(a, []) && !ref.app.emails?.some((x) => x.address === a));
+  const shared = added?.find((a) => !isContact(a, []));
   if (shared) throw new Error(tr(`${shared} — общий адрес (no-reply или сервис вроде ATS): письма многих компаний привязались бы к этой вакансии.`, `${shared} is a shared address (no-reply or a service such as an ATS): letters of many companies would be linked to this vacancy.`));
   const kinds = ['private', 'group', 'channel'];
   if (e.chats?.some((c) => !kinds.includes(c.chat))) throw new Error(tr('Неизвестный вид чата.', 'Unknown kind of chat.'));

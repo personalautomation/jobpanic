@@ -63,9 +63,10 @@ export function readCalls(output: string, tool: string, inputs: Input[]): GmailR
         } catch {
           result = { data: text }; // a note instead of a result: the caller looks for what it needs
         }
-      // A repeat of a call asked for and done is the same change, journaled already.
-      if (i < 0 && !inputs.some((input) => sameCall(input, calls.get(c.tool_use_id)))) unasked.push({ input: calls.get(c.tool_use_id), result });
-      else results[i] = result;
+      // A repeat of a trash or a label asked for and done changes nothing more; a repeated draft is a second draft.
+      const repeat = tool !== 'create_draft' && inputs.some((input) => sameCall(input, calls.get(c.tool_use_id)));
+      if (i >= 0) results[i] = result;
+      else if (!repeat) unasked.push({ input: calls.get(c.tool_use_id), result });
     }
   }
   return { hasTool, costUsd, unasked, results: results.map((r) => r ?? { error: tr('вызов не сделан', 'the call was not made') }) };

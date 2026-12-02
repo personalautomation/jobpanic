@@ -143,8 +143,14 @@ export const pair = (threadId: string, application: string) => `${threadId} ${ap
 /** Writes down what was done in Gmail (or tried): the audit page of the dashboard. */
 const audit = (rootDir: string, entries: AuditEntry[]) => auditJournal(rootDir, 'gmail', entries);
 /** The calls of a write the model made with an input nobody asked for: they may have changed Gmail, so they are journaled too. */
-export const unaskedLines = (run: GmailRun, action: AuditEntry['action'], at: string, label?: string): AuditEntry[] =>
-  (run.unasked ?? []).map(({ input, result }) => ({ at, action, ...(label && { label }), ok: !('error' in result), ...('error' in result && { error: result.error }), unasked: JSON.stringify(input).slice(0, 500) }));
+export const unaskedLines = (run: GmailRun, action: AuditEntry['action'], at: string): AuditEntry[] =>
+  (run.unasked ?? []).map(({ input, result }) => {
+    // What it changed, from its own input: the recipients and the label; the body is left out of the line.
+    const { body, htmlBody, ...rest } = (input ?? {}) as Record<string, any>;
+    const to = [rest.to, rest.cc, rest.bcc].flat().filter((x) => typeof x === 'string');
+    const label = rest.displayName ?? (Array.isArray(rest.labelIds) ? rest.labelIds.join(', ') : undefined);
+    return { at, action, ...(to.length && { to: to.join(', ') }), ...(label && { label }), ok: !('error' in result), ...('error' in result && { error: result.error }), unasked: JSON.stringify(rest).slice(0, 500) };
+  });
 
 const vacancyOf = ({ app }: ApplicationRef) => reportedOf(app);
 
@@ -295,10 +301,13 @@ const rivalsOf = (ref: ApplicationRef, apps: ApplicationRef[], sameAddress: Appl
  */
 function byAddress(letters: Letter[], apps: ApplicationRef[], { contacts, own, words, refused }: Known): { all: ApplicationRef[]; ref?: ApplicationRef; own?: boolean } {
   const me = [...own, ...ownAddresses(letters.map((l) => l.url))];
-  const found = withAddress(contacts, letters.flatMap((l) => (l.sent ? l.to : [l.from])), me);
+  const addresses = letters.flatMap((l) => (l.sent ? l.to : [l.from]));
+  const found = withAddress(contacts, addresses, me);
   const all = found.map((f) => f.ref);
   const [only] = found;
-  if (!only || found.length > 1 || refused(letters[0]!.threadId, only.ref)) return { all };
+  // One the user unlinked from a vacancy is not sure enough to decide alone: weighed or asked about.
+  const unlinked = addresses.flatMap(addressesIn).some((a) => apps.some((x) => x.app.emailsRemoved?.includes(a)));
+  if (!only || found.length > 1 || unlinked || refused(letters[0]!.threadId, only.ref)) return { all };
   const { ref } = only;
   const text = textOf(letters);
   const rivals = rivalsOf(ref, apps, all);
@@ -547,7 +556,7 @@ async function putLabel(rootDir: string, d: MailDeps): Promise<Labeled> {
       costs.push(made.costUsd);
       const m = made.results[0]!;
       label = 'data' in m ? (m.data?.labelId ?? m.data?.label?.labelId) : undefined;
-      audit(rootDir, [{ at: d.now().toISOString(), action: 'create-label', label: WORK_LABEL, ok: !!label, ...(!label && { error: 'error' in m ? m.error : 'no label id' }) }, ...unaskedLines(made, 'create-label', d.now().toISOString(), WORK_LABEL)]);
+      audit(rootDir, [{ at: d.now().toISOString(), action: 'create-label', label: WORK_LABEL, ok: !!label, ...(!label && { error: 'error' in m ? m.error : 'no label id' }) }, ...unaskedLines(made, 'create-label', d.now().toISOString())]);
       if (!label) throw new Error('error' in m ? m.error : tr('нет id ярлыка', 'no label id'));
     }
     changeState(rootDir, (s) => void (s.workLabel = label));
@@ -565,7 +574,7 @@ async function putLabel(rootDir: string, d: MailDeps): Promise<Labeled> {
     const known = saved.get(idOf(x));
     const letter = typeof x !== 'string' ? x : (known?.brief ?? { id: x, url: '', date: '', from: '', subject: '', kind: 'other' as const });
     return { at, action: 'label', label: WORK_LABEL, ok: 'data' in r, ...('error' in r && { error: r.error }), letter, ...(known && { vacancy: vacancyOf(known.ref) }) } as AuditEntry;
-  }).concat(unaskedLines(run, 'label', at, WORK_LABEL)));
+  }).concat(unaskedLines(run, 'label', at)));
   changeState(rootDir, (s) => {
     s.toLabel = (s.toLabel ?? []).filter((x) => !done.some((y) => idOf(y) === idOf(x)));
     if (failed && !done.length) delete s.workLabel; // maybe deleted in Gmail: looked up again next time

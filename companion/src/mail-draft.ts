@@ -25,8 +25,9 @@ const inText = (text: string, address: string) =>
   new RegExp(`(?<![\\w.+-])${address.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-]|\\.\\w)`, 'i').test(text);
 
 /** The e-mail addresses of the analysis that are in the vacancy's text: only those may be written to. */
-export function emailContacts(processed: PostProcessed, vacancyText: string, linked: string[] = []): EmailContact[] {
-  const seen = new Set<string>();
+export function emailContacts(processed: PostProcessed, vacancyText: string, linked: string[] = [], removed: string[] = []): EmailContact[] {
+  // Unlinked on the vacancy's page: not offered.
+  const seen = new Set<string>(removed);
   const found = (processed.result.contacts ?? []).flatMap((c) => {
     const address = c.kind === 'email' ? c.value.trim().replace(/^mailto:/i, '').toLowerCase() : '';
     if (!ADDRESS.test(address) || seen.has(address) || !inText(vacancyText, address)) return [];
@@ -79,7 +80,7 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
   if (!app.readyAt) return refuse(tr('Сначала нажмите «Принять все правки».', 'Press “Accept all changes” first.'));
   const file = app.cvFile && path.join(ref.folder, app.cvFile);
   if (!file || !fs.existsSync(file)) return refuse(tr('В папке вакансии нет резюме.', 'The vacancy folder has no resume.'));
-  const known = new Set(emailContacts(processed, vacancyFileText(ref.folder), userEmails(app)).map((c) => c.address));
+  const known = new Set(emailContacts(processed, vacancyFileText(ref.folder), userEmails(app), app.emailsRemoved).map((c) => c.address));
   const strangers = wanted.filter((a) => !known.has(a));
   if (!wanted.length || strangers.length) return refuse(tr(`Этих адресов нет в тексте вакансии: ${strangers.join(', ')}`, `These addresses are not in the vacancy text: ${strangers.join(', ')}`));
 

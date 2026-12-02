@@ -345,6 +345,14 @@ it('never counts a call of another input as the one asked for, nor a repeat of o
   expect(readCalls(other, 'T', [{ messageId: 'A' }]).unasked).toEqual([{ input: { messageId: 'B' }, result: { data: {} } }]);
   const twice = [init, use('1', { messageId: 'A' }), result('1', '{}'), use('2', { messageId: 'A' }), result('2', '{}')].join('\n');
   expect(readCalls(twice, 'T', [{ messageId: 'A' }])).toMatchObject({ results: [{ data: {} }], unasked: [] });
+  const drafts = twice.replaceAll('"T"', '"create_draft"');
+  expect(readCalls(drafts, 'create_draft', [{ messageId: 'A' }]).unasked).toEqual([{ input: { messageId: 'A' }, result: { data: {} } }]);
+});
+
+it('an unasked draft line names its recipients and leaves the body out; a label line its label', () => {
+  const run = { results: [], costUsd: 0, unasked: [{ input: { to: ['a@b.co'], body: 'x'.repeat(900), cc: ['c@d.co'] }, result: { data: { id: '1' } } }, { input: { messageId: 'M', labelIds: ['L1'] }, result: { data: {} } }] };
+  expect(unaskedLines(run, 'draft', 'T')[0]).toEqual({ at: 'T', action: 'draft', ok: true, to: 'a@b.co, c@d.co', unasked: '{"to":["a@b.co"],"cc":["c@d.co"]}' });
+  expect(unaskedLines(run, 'label', 'T')[1]).toMatchObject({ label: 'L1' });
 });
 
 it('journals a write the model made with an input nobody asked for', () => {
