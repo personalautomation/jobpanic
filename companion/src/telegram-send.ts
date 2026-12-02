@@ -40,10 +40,10 @@ export function vacancyFileText(folder: string): string {
   }
 }
 
-/** The caption in the vacancy's language, with the title as a link to the vacancy (offsets in UTF-16 units, as TDLib's). */
 /** The title of the caption and of the e-mail draft: the application's wins (the user may have corrected the model's). */
 export const titleOf = (processed: PostProcessed, given = '') => given.trim() || processed.result.vacancy.title.trim() || processed.result.vacancy.position || '';
 
+/** The caption in the vacancy's language, with the title as a link to the vacancy (offsets in UTF-16 units, as TDLib's). */
 export function caption(processed: PostProcessed, url: string, given = ''): { text: string; entities: { offset: number; length: number; url: string }[] } {
   let templates: Record<string, string> = {};
   try {
