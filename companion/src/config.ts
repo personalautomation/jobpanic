@@ -12,7 +12,7 @@ export function ruleFile(name: string): string {
   return fs.existsSync(local) ? local : path.join(RULES_DIR, name);
 }
 export const WIN_HOME = process.env.WIN_HOME ?? findWindowsHome();
-export const DEFAULT_ROOT_DIR = process.env.JOBPANIC_ROOT_DIR ?? path.join(WIN_HOME, 'Downloads', 'JobPanic');
+export const DEFAULT_ROOT_DIR = process.env.JOBPANIC_ROOT_DIR || path.join(WIN_HOME, 'Downloads', 'JobPanic');
 export const DEFAULT_SESSIONS_DIR = process.env.JOBPANIC_SESSIONS_DIR ?? path.join(DEFAULT_ROOT_DIR, 'sessions');
 export const PORT = Number(process.env.PORT ?? 7878);
 export const DISTRO = process.env.WSL_DISTRO_NAME ?? 'Ubuntu';

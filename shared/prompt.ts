@@ -6,7 +6,7 @@ export type Rules = Record<(typeof RULE_FILES)[number], string>;
 
 /** The user's own copy of a rule file wins over the published one: rules/profile.local.md over rules/profile.md. */
 export const localRuleName = (name: string) => name.replace(/(\.[^.]+)$/, '.local$1');
-export const isLocalRule = (name: string) => /\.local\.[^.]+$/.test(name);
+export const isLocalRule = (name: string) => /\.local\./.test(name);
 
 /** Every file present and not empty: anything else must never replace a good copy of the rules. */
 export const isRules = (v: unknown): v is Rules =>
