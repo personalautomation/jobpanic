@@ -284,8 +284,9 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .hirify-vacancy .skills { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .hirify-vacancy .text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; line-height: 1.6; margin-top: 16px; }
 .hirify-vacancy a { color: var(--accent); }
-.hirify-vacancy:has(.hirify-frame) { padding: 0; overflow: hidden; }
-.hirify-frame { width: 100%; height: 100%; border: 0; display: block; }
+.hirify-vacancy:has(.hirify-frame) { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.hirify-frame { width: 100%; flex: 1; min-height: 0; border: 0; display: block; }
+.hirify-tabs { justify-content: flex-start; align-items: center; gap: 8px; padding: 8px 16px; border-bottom: 1px solid var(--line); max-width: none !important; }
 .hirify-vacancy > .hirify-frame { max-width: none; }
 .hirify-nav { justify-content: space-between; align-items: center; margin: 4px 0 8px; gap: 8px; }
 @media (max-width: 1000px) { .hirify-page { grid-template-columns: 1fr; height: auto; } .hirify-page > * { overflow: visible; } }

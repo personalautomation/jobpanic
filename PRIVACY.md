@@ -54,6 +54,9 @@ On by default, to find a vacancy's original posting (the setting "Look for the o
   Application forms are recorded only in the tab of an open panel. Passwords, bank cards, hidden fields and anything
   in Gmail are never recorded.
 - *Side panel, storage, unlimited storage*: to show the analysis and keep its copy in your browser.
+- *Change page headers* (`declarativeNetRequestWithHostAccess`): only inside the Hirify queue's window, so that a job
+  page (the original posting, Hirify's own page) can be shown there although the site forbids being shown inside
+  another page. Nothing else is changed, and no other tab.
 
 ## Contact
 

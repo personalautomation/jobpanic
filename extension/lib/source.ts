@@ -169,18 +169,19 @@ export async function findSource(
  * Opens the page to apply on that Hirify names. Linked to the analysis only when its text is confirmed, as any other
  * original posting (the link can lead to a list of jobs): returns the result to keep. Otherwise a plain tab and null.
  * `text`: the employer's own text, when there is one. `step`: told which link is being checked (each can take 20 s).
+ * `open` false: no tab (the Hirify window shows the page itself).
  */
-export async function openHirifyOriginal(links: string[], id: string, title: string, page: PageCapture, text: string | null, step?: (n: number, of: number) => void): Promise<SourceResult | null> {
+export async function openHirifyOriginal(links: string[], id: string, title: string, page: PageCapture, text: string | null, step?: (n: number, of: number) => void, open = true): Promise<SourceResult | null> {
   const base = text ? { ...page, description: text } : page;
   const tried = links.slice(0, 3);
   for (const [i, url] of tried.entries()) {
     step?.(i + 1, tried.length);
     const c = await check({ url, method: 'hirify' }, base, title);
     if (!c || !confident(c) || siteOf(c.finalUrl) === siteOf(page.url)) continue;
-    await openSourceTab(c.finalUrl, id, pct(c.similarity), page.url);
+    if (open) await openSourceTab(c.finalUrl, id, pct(c.similarity), page.url);
     return { status: 'found', method: c.method, url: c.finalUrl, similarity: pct(c.similarity), titleSimilarity: pct(c.titleSimilarity), checkedAt: new Date().toISOString() };
   }
-  if (links[0]) await toFront(await browser.tabs.create({ url: links[0] }));
+  if (links[0] && open) await toFront(await browser.tabs.create({ url: links[0] }));
   return null;
 }
 
@@ -188,7 +189,7 @@ export async function openHirifyOriginal(links: string[], id: string, title: str
  * The window of a tab just opened, brought to the front: from the Hirify queue's window (a popup, on the whole screen)
  * the tab goes to a normal window under it, and the click seemed to do nothing.
  */
-const toFront = async (tab: { windowId?: number }) => {
+export const toFront = async (tab: { windowId?: number }) => {
   if (tab.windowId !== undefined) await browser.windows.update(tab.windowId, { focused: true }).catch(() => {});
 };
 

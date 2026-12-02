@@ -9,13 +9,20 @@ import { saveSource } from './engine-client.ts';
 import { type Revealed, hirifyOriginalText, hirifySlug, revealHirify } from './hirify.ts';
 import { logProblem } from './problems.ts';
 import { loadSettings } from './settings.ts';
+import type { SourceResult } from '../../shared/source.ts';
 import { openHirifyOriginal } from './source.ts';
 
 /**
  * On a vacancy's page on Hirify, with its API key: the page to apply on, instead of "Show contacts" there. It takes
  * one reveal of the day's allowance, so only on a click; a second click on the same vacancy is free.
  */
-export function HirifyOriginal({ d, page, onRevealed }: { d: AnalyzeResponse; page: PageCapture; onRevealed?: (r: Revealed) => void }) {
+/** The page found, for the Hirify window: `source` when its text is confirmed (the analyses are linked by it). */
+export interface Original { url: string; source: SourceResult | null }
+
+/**
+ * `onOriginal`: the Hirify window shows the page itself, and no tab is opened; `onRevealed`: the reveal was made.
+ */
+export function HirifyOriginal({ d, page, onRevealed, onOriginal }: { d: AnalyzeResponse; page: PageCapture; onRevealed?: (r: Revealed) => void; onOriginal?: (o: Original) => void }) {
   const id = d.clientId ?? d.sessionId;
   const slug = hirifySlug(page.url);
   const [apiKey, setApiKey] = useState('');
@@ -40,9 +47,13 @@ export function HirifyOriginal({ d, page, onRevealed }: { d: AnalyzeResponse; pa
       const telegram = found.contacts.filter((c) => telegramUsername(c));
       if (telegram.length) void loadSettings().then((s) => saveHirifyContacts(s, id, telegram)).catch((e) => logProblem('Hirify contacts not saved', e, { sessionId: id }));
       if (!found.links.length) return;
+      // Shown at once in the Hirify window; replaced by the confirmed one when the check finds another.
+      onOriginal?.({ url: found.links[0]!, source: null });
       const text = await hirifyOriginalText(apiKey, slug).catch((e) => (void logProblem('Hirify original text not read', e, { sessionId: id }), null));
       const v = d.result.vacancy;
-      const source = await openHirifyOriginal(found.links, id, v.position || v.title, page, text, (n, of) => setStep([n, of]));
+      const source = await openHirifyOriginal(found.links, id, v.position || v.title, page, text, (n, of) => setStep([n, of]), !onOriginal);
+      if (source?.url && source.url !== found.links[0]) onOriginal?.({ url: source.url, source });
+      else if (source) onOriginal?.({ url: found.links[0]!, source });
       if (source) {
         saveSource(id, source);
         setDone({ ...found, linked: true });
@@ -73,7 +84,9 @@ export function HirifyOriginal({ d, page, onRevealed }: { d: AnalyzeResponse; pa
             <div>
               {done.linked
                 ? tr('Тексты совпали: анализы связаны.', 'The texts match: the analyses are linked.')
-                : tr(
+                : onOriginal
+                  ? tr('Совпадение текста не подтвердилось: страница показана слева, но с этим анализом не связана.', 'The text match is not confirmed: the page is shown on the left, but not linked to this analysis.')
+                  : tr(
                     'Совпадение текста не подтвердилось, поэтому страница открыта без связи с этим анализом. Проверьте её и нажмите там на иконку.',
                     'The text match is not confirmed, so the page is open without a link to this analysis. Check it and click the icon there.',
                   )}
