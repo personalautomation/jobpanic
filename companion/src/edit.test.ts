@@ -6,6 +6,7 @@ import type { PostProcessed } from '../../shared/analysis.ts';
 import { type Application, readApplication, writeApplication } from './applications.ts';
 import { editVacancy, withDescription } from './edit.ts';
 import { emailContacts, userEmails } from './mail-draft.ts';
+import { addLetterEmails } from './mail.ts';
 import { telegramContacts } from './telegram-send.ts';
 
 let root: string;
@@ -35,6 +36,15 @@ it('links and unlinks addresses, Telegram contacts and chats; those linked are o
   expect(emailContacts(p, '', userEmails(app)).map((c) => [c.address, c.apply])).toEqual([['jobs@acme.com', true]]);
   expect(telegramContacts(p, '', app.telegram!.contacts).map((c) => c.username)).toEqual(['anna_hr', 'acme_jobs']);
   expect(editVacancy(ref(), '', { emails: [] }).emails).toEqual([]);
+});
+
+it('remembers an unlinked address, so that a letter or the text never brings it back, until it is linked again', () => {
+  const app = editVacancy(ref(), '', { emails: [] });
+  expect(app.emailsRemoved).toEqual(['hr@acme.com']);
+  addLetterEmails(app, ['From: HR@acme.com, new@acme.com'], []);
+  expect(app.emails?.map((e) => e.address)).toEqual(['new@acme.com']);
+  expect(editVacancy(ref(), '', { emails: ['HR@Acme.com'] })).toMatchObject({ emails: [{ address: 'hr@acme.com', source: 'user' }] });
+  expect(readApplication(folder)!.emailsRemoved).toBeUndefined();
 });
 
 it('refuses a wrong value before writing anything', () => {

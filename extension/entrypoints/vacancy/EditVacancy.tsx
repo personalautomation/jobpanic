@@ -30,9 +30,9 @@ export function EditVacancy({ id, v, app, onSaved }: { id: string; v: SavedVacan
       <Fields v={v} app={app} save={save} busy={action.busy} />
       <List
         label={tr('E-mail вакансии', 'E-mail addresses of the vacancy')}
-        hint={tr('Письма с этих адресов и на них привязываются к вакансии; привязанный вручную адрес предлагается для черновика отклика.', 'Letters from and to them are linked to the vacancy; one linked by hand is offered for the application draft.')}
+        hint={tr('Письма с этих адресов и на них привязываются к вакансии; привязанный вручную адрес предлагается для черновика отклика. Отвязанный адрес больше не добавится из текста или писем.', 'Letters from and to them are linked to the vacancy; one linked by hand is offered for the application draft. An unlinked address is never added again from the text or the letters.')}
         placeholder="name@company.com"
-        items={(app.emails ?? []).map((e) => ({ key: e.address, text: e.address, fixed: e.source === 'vacancy', note: e.source === 'user' ? '' : e.source === 'vacancy' ? tr('из текста', 'from the text') : tr('из писем', 'from letters') }))}
+        items={(app.emails ?? []).map((e) => ({ key: e.address, text: e.address, note: e.source === 'user' ? '' : e.source === 'vacancy' ? tr('из текста', 'from the text') : tr('из писем', 'from letters') }))}
         onChange={(list) => save({ emails: list })}
         busy={action.busy}
       />
@@ -88,8 +88,7 @@ function Fields({ v, app, save, busy }: { v: SavedVacancy; app: Application; sav
 
 function List({ label, hint, placeholder, items, onChange, busy }: {
   label: string; hint: string; placeholder: string; busy: boolean;
-  /** fixed: found in the vacancy's text, which each mail check reads again: not unlinked here. */
-  items: { key: string; text: string; note?: string; href?: string; fixed?: boolean }[];
+  items: { key: string; text: string; note?: string; href?: string }[];
   onChange: (list: string[]) => Promise<boolean>;
 }) {
   const [value, setValue] = useState('');
@@ -102,7 +101,7 @@ function List({ label, hint, placeholder, items, onChange, busy }: {
           <span key={i.key} className="chip">
             {i.href ? <a href={i.href} target="_blank" rel="noreferrer">{i.text}</a> : i.text}
             {i.note && <span className="muted"> · {i.note}</span>}
-            {!i.fixed && <button className="linklike" disabled={busy} title={tr('Отвязать', 'Unlink')} onClick={() => void onChange(keys.filter((k) => k !== i.key))}> ✕</button>}
+            <button className="linklike" disabled={busy} title={tr('Отвязать', 'Unlink')} onClick={() => void onChange(keys.filter((k) => k !== i.key))}> ✕</button>
           </span>
         ))}
         <form className="row" onSubmit={(e) => (e.preventDefault(), value.trim() && void onChange([...keys, value.trim()]).then((ok) => ok && setValue('')))}>

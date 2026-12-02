@@ -66,9 +66,10 @@ export function saveEmails(texts: Map<ApplicationRef, string>, own: string[], le
   return [...texts].flatMap(([ref, text]) => {
     const before = ref.app.emails ?? [];
     const letters = !ref.app.emails && ref.app.mail?.length ? lettersOf(ref) : '';
-    const next = (list: VacancyEmail[]) => addEmails(addEmails(list, letters, 'letter', own), text, 'vacancy', own);
-    if (isDeepStrictEqual(next(before), before)) return [];
-    ref.app = updateApplication(ref.folder, (a) => void (a.emails = next(a.emails ?? [])));
+    // Those the user unlinked are never added again.
+    const next = (list: VacancyEmail[], removed: string[] = []) => addEmails(addEmails(list, letters, 'letter', [...own, ...removed]), text, 'vacancy', [...own, ...removed]);
+    if (isDeepStrictEqual(next(before, ref.app.emailsRemoved), before)) return [];
+    ref.app = updateApplication(ref.folder, (a) => void (a.emails = next(a.emails ?? [], a.emailsRemoved)));
     return [ref];
   });
 }

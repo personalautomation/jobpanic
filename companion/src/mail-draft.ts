@@ -14,7 +14,7 @@ import type { EmailContact, EmailDraft } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
 import { type Application, type ApplicationRef, readApplication, reportedOf, updateApplication } from './applications.ts';
 import { ruleFile } from './config.ts';
-import type { Gmail } from './gmail.ts';
+import type { Gmail, Returned } from './gmail.ts';
 import { unaskedLines } from './mail.ts';
 import { vacancyFileText } from './telegram-send.ts';
 
@@ -94,11 +94,18 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
     includeSignature: true,
     attachments: [{ content: `sha256:${sha}:${file}`, filename: app.cvFile, mimeType: DOCX }],
   };
-  let returned;
+  // One draft is asked for, so every create_draft call of the run is it, whatever the model retyped (the user's decision):
+  // the one that made a draft, journaled with the recipients it really used; any other is journaled as unasked.
+  let returned: Returned | undefined;
+  let recipients = wanted;
   try {
     const run = await gmail('create_draft', [input]);
-    [returned] = run.results;
-    audit(rootDir, 'gmail', unaskedLines(run, 'draft', now().toISOString()));
+    const calls = [...run.results.flatMap((result) => ('data' in result ? [{ input: input as unknown, result }] : [])), ...(run.unasked ?? [])];
+    const made = calls.find((c) => 'data' in c.result && typeof c.result.data === 'object' && c.result.data?.id) ?? calls[0];
+    returned = made?.result ?? run.results[0];
+    const used = made?.input as { to?: string[]; cc?: string[]; bcc?: string[] } | undefined;
+    if (used) recipients = [...(used.to ?? []), ...(used.cc ?? []), ...(used.bcc ?? [])];
+    audit(rootDir, 'gmail', unaskedLines({ ...run, unasked: calls.filter((c) => c !== made) }, 'draft', now().toISOString()));
   } catch (e) {
     returned = { error: e instanceof Error ? e.message : String(e) };
   }
@@ -110,8 +117,8 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
     audit(rootDir, 'gmail', [line(error)]);
     throw new Error(error);
   }
-  const draft: EmailDraft = { to: wanted, draftId: data.id, url: data.viewUrl ?? '', at: now().toISOString() };
-  audit(rootDir, 'gmail', [{ ...line(), at: draft.at, ok: true, url: draft.url }]);
+  const draft: EmailDraft = { to: recipients, draftId: data.id, url: data.viewUrl ?? '', at: now().toISOString() };
+  audit(rootDir, 'gmail', [{ ...line(), at: draft.at, ok: true, url: draft.url, to: recipients.join(', ') }]);
   try {
     updateApplication(ref.folder, (a) => {
       a.emailDrafts = [...(a.emailDrafts ?? []), draft];

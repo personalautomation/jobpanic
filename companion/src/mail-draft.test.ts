@@ -63,6 +63,13 @@ it('makes one draft with the resume by reference, records it and audits it; neve
   expect(readAudit(root)).toMatchObject([{ channel: 'gmail', action: 'draft', ok: true, to: 'jobs@acme.com, press@acme.com', url: d.url, file: 'CV.docx' }]);
 });
 
+it('takes the only draft call of its run as the draft, whatever the model retyped, with the recipients it used', async () => {
+  const gmail: Gmail = async (_tool, inputs) => ({ results: [{ error: 'the call was not made' }], costUsd: 0, unasked: [{ input: { ...inputs[0], subject: 'retyped', cc: ['boss@acme.com'] }, result: { data: { id: 'r-2', viewUrl: 'u' } } }] });
+  const d = await makeDraft(root, { folder, app: readApplication(folder)! }, processed([email('jobs@acme.com')]), ['jobs@acme.com'], gmail);
+  expect(d).toMatchObject({ draftId: 'r-2', to: ['jobs@acme.com', 'boss@acme.com'] });
+  expect(readAudit(root)).toMatchObject([{ action: 'draft', ok: true, to: 'jobs@acme.com, boss@acme.com' }]);
+});
+
 it('refuses addresses not in the text, an application not accepted, and audits Gmail’s failure', async () => {
   const { gmail, calls } = fake();
   const p = processed([email('jobs@acme.com')]);

@@ -143,8 +143,8 @@ export const pair = (threadId: string, application: string) => `${threadId} ${ap
 /** Writes down what was done in Gmail (or tried): the audit page of the dashboard. */
 const audit = (rootDir: string, entries: AuditEntry[]) => auditJournal(rootDir, 'gmail', entries);
 /** The calls of a write the model made with an input nobody asked for: they may have changed Gmail, so they are journaled too. */
-export const unaskedLines = (run: GmailRun, action: AuditEntry['action'], at: string): AuditEntry[] =>
-  (run.unasked ?? []).map(({ input, result }) => ({ at, action, ok: !('error' in result), ...('error' in result && { error: result.error }), unasked: JSON.stringify(input).slice(0, 500) }));
+export const unaskedLines = (run: GmailRun, action: AuditEntry['action'], at: string, label?: string): AuditEntry[] =>
+  (run.unasked ?? []).map(({ input, result }) => ({ at, action, ...(label && { label }), ok: !('error' in result), ...('error' in result && { error: result.error }), unasked: JSON.stringify(input).slice(0, 500) }));
 
 const vacancyOf = ({ app }: ApplicationRef) => reportedOf(app);
 
@@ -413,7 +413,7 @@ function saveLetters(ref: ApplicationRef, letters: JudgedLetter[], thread: numbe
 }
 
 export function addLetterEmails(a: Application, texts: string[], own: string[]): void {
-  const emails = addEmails(a.emails ?? [], texts.join('\n'), 'letter', own);
+  const emails = addEmails(a.emails ?? [], texts.join('\n'), 'letter', [...own, ...(a.emailsRemoved ?? [])]);
   if (emails.length) a.emails = emails;
 }
 
@@ -547,7 +547,7 @@ async function putLabel(rootDir: string, d: MailDeps): Promise<Labeled> {
       costs.push(made.costUsd);
       const m = made.results[0]!;
       label = 'data' in m ? (m.data?.labelId ?? m.data?.label?.labelId) : undefined;
-      audit(rootDir, [{ at: d.now().toISOString(), action: 'create-label', label: WORK_LABEL, ok: !!label, ...(!label && { error: 'error' in m ? m.error : 'no label id' }) }, ...unaskedLines(made, 'create-label', d.now().toISOString())]);
+      audit(rootDir, [{ at: d.now().toISOString(), action: 'create-label', label: WORK_LABEL, ok: !!label, ...(!label && { error: 'error' in m ? m.error : 'no label id' }) }, ...unaskedLines(made, 'create-label', d.now().toISOString(), WORK_LABEL)]);
       if (!label) throw new Error('error' in m ? m.error : tr('нет id ярлыка', 'no label id'));
     }
     changeState(rootDir, (s) => void (s.workLabel = label));
@@ -565,7 +565,7 @@ async function putLabel(rootDir: string, d: MailDeps): Promise<Labeled> {
     const known = saved.get(idOf(x));
     const letter = typeof x !== 'string' ? x : (known?.brief ?? { id: x, url: '', date: '', from: '', subject: '', kind: 'other' as const });
     return { at, action: 'label', label: WORK_LABEL, ok: 'data' in r, ...('error' in r && { error: r.error }), letter, ...(known && { vacancy: vacancyOf(known.ref) }) } as AuditEntry;
-  }).concat(unaskedLines(run, 'label', at)));
+  }).concat(unaskedLines(run, 'label', at, WORK_LABEL)));
   changeState(rootDir, (s) => {
     s.toLabel = (s.toLabel ?? []).filter((x) => !done.some((y) => idOf(y) === idOf(x)));
     if (failed && !done.length) delete s.workLabel; // maybe deleted in Gmail: looked up again next time

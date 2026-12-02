@@ -91,10 +91,10 @@ export function Audit() {
 function Journal({ data, query }: { data: AuditData; query: string }) {
   const [only, setOnly] = useState<'all' | AuditEntry['action'] | 'failed'>('all');
   const shown = useMemo(
-    () => data.events.filter((e) => (only === 'all' || (only === 'failed' ? !e.ok : e.action === only)) && fits(query, e.letter?.subject, e.letter?.from, e.vacancy?.company, e.vacancy?.title, e.label, e.to, e.chat)),
+    () => data.events.filter((e) => (only === 'all' || (only === 'failed' ? !e.ok || !!e.unasked : e.action === only)) && fits(query, e.letter?.subject, e.letter?.from, e.vacancy?.company, e.vacancy?.title, e.label, e.to, e.chat, e.unasked)),
     [data, only, query],
   );
-  const count = (f: typeof only) => data.events.filter((e) => (f === 'all' ? true : f === 'failed' ? !e.ok : e.action === f)).length;
+  const count = (f: typeof only) => data.events.filter((e) => (f === 'all' ? true : f === 'failed' ? !e.ok || !!e.unasked : e.action === f)).length;
   const waiting = data.waiting.trash.length + data.waiting.label.length;
   return (
     <>
@@ -110,7 +110,7 @@ function Journal({ data, query }: { data: AuditData; query: string }) {
       <div className="row chips">
         {(['all', 'trash', 'label', 'send', 'draft', 'failed'] as const).filter((f) => (f !== 'send' && f !== 'draft') || count(f)).map((f) => (
           <button key={f} className={`chip ${only === f ? 'active' : ''}`} aria-pressed={only === f} onClick={() => setOnly(f)}>
-            {{ all: tr('Все', 'All'), trash: `🗑 ${tr('Корзина', 'Trash')}`, label: `🏷 ${tr('Ярлыки', 'Labels')}`, send: `✈ Telegram`, draft: `✉ ${tr('Черновики', 'Drafts')}`, failed: `⚠ ${tr('Не удалось', 'Failed')}` }[f]} {count(f)}
+            {{ all: tr('Все', 'All'), trash: `🗑 ${tr('Корзина', 'Trash')}`, label: `🏷 ${tr('Ярлыки', 'Labels')}`, send: `✈ Telegram`, draft: `✉ ${tr('Черновики', 'Drafts')}`, failed: `⚠ ${tr('Не удалось или не по заказу', 'Failed or unasked')}` }[f]} {count(f)}
           </button>
         ))}
       </div>

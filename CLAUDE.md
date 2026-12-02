@@ -239,7 +239,8 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
 - The vacancy's page edits it by hand (the user's decision, 2026-12-02; `companion/src/edit.ts`, `/sessions/:id/edit`, `EditVacancy.tsx`), only
   with a folder: company, title, position, `urls` (the main link is made again) and the description in vacancy.md (the head kept,
   `forgetSavedText`); and what it is linked to, each list whole: `emails` (`source: 'user'`, as certain as one in the text, offered for
-  the draft), `telegram.contacts` (offered for the application in Telegram), `telegram.chats` (picked from the newest 100, `/telegram/chats`,
+  the draft; no-reply and service addresses refused; any can be unlinked, and is then kept in `emailsRemoved`, never added again from
+  the text or letters until linked by hand: the user's decision), `telegram.contacts` (offered for the application in Telegram), `telegram.chats` (picked from the newest 100, `/telegram/chats`,
   reading only). The folder's name and the resume stay.
   When chats or contacts are linked, their latest 40 messages each go into the timeline by date, marked ✈ Telegram and the chat, as letters are ✉ Gmail (`TelegramThreads.tsx`, `/sessions/:id/telegram/messages`,
   `telegramThreads`: getChatHistory, never a "read" mark; a contact's private chat by searchPublicChat), read on opening, not saved yet.
@@ -456,7 +457,8 @@ E-mail (the user's decision: a letter cannot be taken back): next to it, "✉ Dr
 letter (`companion/src/mail-draft.ts`, `/sessions/:id/email/draft`, connector tool `create_draft` alone in its run), to the ticked
 addresses of the analysis's `contacts` that are written whole in the folder's vacancy.md, and those linked by hand (`apply` ticked at first): the resume
 attached by a file reference (`sha256:<hash>:<path>`, filled in by Claude Code: its bytes never pass through the model), the
-text of `rules/email-message.json` by `vacancy.language` (the title as in the caption), the user's signature; a call is its draft by its
-recipients, subject and file name (the model retypes the body). Listed as `emailDrafts` in application.json;
+text of `rules/email-message.json` by `vacancy.language` (the title as in the caption), the user's signature. One draft is asked for, so
+every `create_draft` call of the run is it (the user's decision: the model retypes the text): the one that made it is journaled with the
+recipients it really used (to, cc, bcc), any other as unasked. Listed as `emailDrafts` in application.json;
 audited (channel gmail, action draft, done or failed or refused). It marks nothing: the letter sent is found by the mail check.
 Chats are linked by hand and their latest messages shown on the vacancy's page (Dashboard section). Next (the plan): saving them to the folder.

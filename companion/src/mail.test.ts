@@ -335,7 +335,7 @@ it('takes only the results of the calls it asked for, never what the model says'
   });
 });
 
-it('never counts a call of another input as the one asked for; a draft only with its file filled in', () => {
+it('never counts a call of another input as the one asked for, nor a repeat of one done as unasked', () => {
   const line = (o: object) => JSON.stringify(o);
   const use = (id: string, input: object) => line({ type: 'assistant', message: { content: [{ type: 'tool_use', id, name: 'T', input }] } });
   const result = (id: string, content: string) => line({ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content }] } });
@@ -343,11 +343,8 @@ it('never counts a call of another input as the one asked for; a draft only with
   const other = [init, use('1', { messageId: 'B' }), result('1', '{}')].join('\n');
   expect(readCalls(other, 'T', [{ messageId: 'A' }]).results).toEqual([{ error: expect.any(String) }]);
   expect(readCalls(other, 'T', [{ messageId: 'A' }]).unasked).toEqual([{ input: { messageId: 'B' }, result: { data: {} } }]);
-  const asked = { to: ['a@b.co'], attachments: [{ content: 'sha256:x:/f', filename: 'CV.docx' }] };
-  const filled = [init, use('1', { ...asked, body: 'retyped', attachments: [{ content: 'UEsDB...', filename: 'CV.docx' }] }), result('1', '{"id":"r1"}')].join('\n');
-  expect(readCalls(filled, 'T', [asked]).results).toEqual([{ data: { id: 'r1' } }]);
-  const elsewhere = [init, use('1', { ...asked, to: ['x@y.co'] }), result('1', '{"id":"r1"}')].join('\n');
-  expect(readCalls(elsewhere, 'T', [asked]).results).toEqual([{ error: expect.any(String) }]);
+  const twice = [init, use('1', { messageId: 'A' }), result('1', '{}'), use('2', { messageId: 'A' }), result('2', '{}')].join('\n');
+  expect(readCalls(twice, 'T', [{ messageId: 'A' }])).toMatchObject({ results: [{ data: {} }], unasked: [] });
 });
 
 it('journals a write the model made with an input nobody asked for', () => {

@@ -33,6 +33,8 @@ export interface Application extends Markable {
   mail?: MailRef[];
   /** Letters from and to them are linked to it, see mail-contacts.ts. */
   emails?: VacancyEmail[];
+  /** Addresses the user unlinked on the vacancy's page (`addressKey`, lower case): never added again from its text or letters. */
+  emailsRemoved?: string[];
   notes?: Note[];
   /** Added by hand (sent without JobPanic): this id. It is in `sessionIds` too when there was no analysis, but is never one. */
   manual?: string;

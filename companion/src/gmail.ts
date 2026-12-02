@@ -2,7 +2,8 @@
 // the calls it is told to. What they return is taken from the tool results in its output, never from the model's
 // words: without the tool it makes up calls and answers. Letters are written by strangers, so each run is given
 // one tool (an agent's list is the only one that also removes the tools of the other connectors, as sending mail),
-// the run that moves letters to the trash sees no letter, and calls nobody asked for are ignored. `send_message` is never
+// the run that moves letters to the trash sees no letter, and a call nobody asked for is never taken as one asked for:
+// a write journals it (`unasked`). `send_message` is never
 // one of them: the application by e-mail is a draft (mail-draft.ts).
 import { isDeepStrictEqual } from 'node:util';
 import { tr } from '../../shared/i18n.ts';
@@ -26,16 +27,8 @@ export type Gmail = (tool: GmailTool, inputs: Input[]) => Promise<GmailRun>;
 export const GMAIL_MODEL = 'claude-haiku-5-5';
 const PREFIX = 'mcp__claude_ai_Gmail__';
 
-/**
- * The input asked for, exactly. A draft (with attachments) by its recipients, subject and file names: the model retypes
- * its long body, and Claude Code fills in the file reference, so the rest may differ.
- */
-function sameCall(input: Input, call: unknown): boolean {
-  if (isDeepStrictEqual(input, call)) return true;
-  if (!Array.isArray(input.attachments)) return false;
-  const key = (x: any) => [x?.to, x?.subject, (x?.attachments ?? []).map((a: any) => a?.filename)];
-  return isDeepStrictEqual(key(input), key(call));
-}
+/** The input asked for, exactly (a draft is taken by mail-draft.ts from all of its run's calls). */
+const sameCall = (input: Input, call: unknown): boolean => isDeepStrictEqual(input, call);
 
 /** The results of these calls in the output of `claude -p --output-format stream-json`. */
 export function readCalls(output: string, tool: string, inputs: Input[]): GmailRun & { hasTool: boolean } {
@@ -70,7 +63,8 @@ export function readCalls(output: string, tool: string, inputs: Input[]): GmailR
         } catch {
           result = { data: text }; // a note instead of a result: the caller looks for what it needs
         }
-      if (i < 0) unasked.push({ input: calls.get(c.tool_use_id), result });
+      // A repeat of a call asked for and done is the same change, journaled already.
+      if (i < 0 && !inputs.some((input) => sameCall(input, calls.get(c.tool_use_id)))) unasked.push({ input: calls.get(c.tool_use_id), result });
       else results[i] = result;
     }
   }
