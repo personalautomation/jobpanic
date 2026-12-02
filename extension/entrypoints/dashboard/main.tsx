@@ -430,20 +430,6 @@ function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolea
           }}
         />
       ))}
-      {online && (
-        <MarkButton
-          id={v.id}
-          failed="vacancy not removed"
-          on={false}
-          label="🗑"
-          title={tr('Удалить вакансию: её папку и все анализы (переносятся в папку deleted)', 'Remove the vacancy: its folder and every analysis (moved to the deleted folder)')}
-          toggle={async () => {
-            if (!confirm(tr(`Удалить «${v.title || v.company}»${v.company ? ` (${v.company})` : ''}? Папка вакансии с резюме и письмами и все её анализы уйдут из списков в папку deleted.`, `Remove “${v.title || v.company}”${v.company ? ` (${v.company})` : ''}? The vacancy folder with the resume and letters and all its analyses leave the lists for the deleted folder.`))) return;
-            await deleteVacancy(await loadSettings(), v.ids);
-            onChanged([]);
-          }}
-        />
-      )}
       {!v.application && v.analysed && v.stage !== 'unfit' && online && (
         <MarkButton
           id={v.id}
@@ -453,6 +439,22 @@ function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolea
           title={tr('Резюме: создать папку вакансии, подготовить резюме под неё и открыть в Word', 'Resume: create the vacancy folder, tailor the resume to it and open it in Word')}
           toggle={async () => {
             await prepareCv(await loadSettings(), v.id);
+            onChanged([]);
+          }}
+        />
+      )}
+      {/* Last and red: not to be taken for another action (the user's decision). */}
+      {online && (
+        <MarkButton
+          id={v.id}
+          failed="vacancy not removed"
+          on={false}
+          label="🗑"
+          className="danger"
+          title={tr('Удалить вакансию: её папку и все анализы (переносятся в папку deleted)', 'Remove the vacancy: its folder and every analysis (moved to the deleted folder)')}
+          toggle={async () => {
+            if (!confirm(tr(`Удалить «${v.title || v.company}»${v.company ? ` (${v.company})` : ''}? Папка вакансии с резюме и письмами и все её анализы уйдут из списков в папку deleted.`, `Remove “${v.title || v.company}”${v.company ? ` (${v.company})` : ''}? The vacancy folder with the resume and letters and all its analyses leave the lists for the deleted folder.`))) return;
+            await deleteVacancy(await loadSettings(), v.ids);
             onChanged([]);
           }}
         />

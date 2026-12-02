@@ -256,3 +256,5 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .telegram-send .caption { white-space: pre-wrap; margin: 4px 0; padding: 6px 8px; border-left: 3px solid var(--line); color: var(--muted); font: inherit; }
 .dashboard .vacancies .title-edit { flex-wrap: nowrap; gap: 4px; }
 .dashboard .vacancies .title-edit input { flex: 1; min-width: 12em; }
+.vacancies .acts button.danger { background: #fdecea; border-color: #e5534b; color: #b42318; }
+.vacancies .acts button.danger:hover:not(:disabled) { background: #e5534b; color: #fff; }

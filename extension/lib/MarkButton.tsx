@@ -2,13 +2,13 @@ import { useState } from 'react';
 import { logProblem } from './problems.ts';
 
 /** A mark the user toggles (sent, interview): busy while the companion writes it, its error beside it and in the log (`failed`: fixed words). */
-export function MarkButton({ id, failed, on, label, title, toggle }: { id: string; failed: string; on: boolean; label: string; title: string; toggle: () => Promise<void> }) {
+export function MarkButton({ id, failed, on, label, title, toggle, className = '' }: { id: string; failed: string; on: boolean; label: string; title: string; toggle: () => Promise<void>; className?: string }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   return (
     <>
       <button
-        className={on ? 'applied-on' : ''}
+        className={[on ? 'applied-on' : '', className].filter(Boolean).join(' ')}
         disabled={busy}
         title={title}
         onClick={async () => {
