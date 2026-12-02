@@ -291,6 +291,11 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .hirify-nav { justify-content: space-between; align-items: center; margin: 4px 0 8px; gap: 8px; flex-wrap: wrap; }
 /* "Open the original" in the row of actions: highlighted; what it found goes under the row. */
 .hirify-open { display: contents; }
+/* The date, "Open the original" and the three decisions on one line (what it found wraps under it). */
+.hirify-actions { gap: 6px; justify-content: flex-start; }
+.hirify-actions > span:first-child { margin-right: auto; font-size: 12px; }
+.hirify-actions button { padding: 4px 8px; font-size: 13px; white-space: nowrap; }
+.hirify-actions > span:last-child { white-space: nowrap; }
 .hirify-open > button.primary { font-weight: 600; }
 .hirify-found { order: 9; flex-basis: 100%; background: var(--card); border-left: 3px solid var(--accent); border-radius: 4px; padding: 6px 8px; }
 @media (max-width: 1000px) { .hirify-page { grid-template-columns: 1fr; height: auto; } .hirify-page > * { overflow: visible; } }

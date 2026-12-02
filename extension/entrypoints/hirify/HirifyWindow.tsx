@@ -212,7 +212,7 @@ export function HirifyWindow() {
           <span className="muted">{tr(`${shown.indexOf(item!) + 1} из ${shown.length} · не разобрано: ${left}`, `${shown.indexOf(item!) + 1} of ${shown.length} · left: ${left}`)}</span>
           <button disabled={at >= shown.length - 1} onClick={() => go(Math.min(at, shown.length - 1) + 1)}>{tr('Следующая', 'Next')} →</button>
         </div>
-        <div className="row hirify-nav">
+        <div className="row hirify-nav hirify-actions">
           {decision ? (
             <span>
               {label(decision)}
