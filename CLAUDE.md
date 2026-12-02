@@ -199,8 +199,8 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
 - With a key, on `hirify.me/jobs/<slug>`: "↗ Открыть оригинал" (`HirifyOriginal` in App.tsx) instead of the search for the original. One reveal,
   only on a click (100 a day, carried over up to 200; the same vacancy again is free). The API takes the slug of the address as the id.
 - Hirify rewrites the texts, so the page is compared with the employer's text (`/original`, its field is not documented: the longest text).
-  `openHirifyOriginal` opens the first link at once in a new tab with its panel (the user's decision, 2026-12-02; also from the queue's window,
-  the window brought to the front), and links it only when `confident`, as any original: the panel waits for the check (`waitForOrigin`). Chats and e-mails are shown; its Telegram
+  `openHirifyOriginal` opens the first link at once in a new tab with its panel (the user's decision, 2026-12-02; also from the queue's tab,
+  its window brought to the front), and links it only when `confident`, as any original: the panel waits for the check (`waitForOrigin`). Chats and e-mails are shown; its Telegram
   contacts are also saved as `hirify.json` in the analysis (`/sessions/:id/hirify`; skipped when the companion is off or lacks it) and linked by themselves (Telegram section).
 - MCP is for Claude only (OAuth, no key): the options page just shows its address. A webhook needs a public address, which the companion does not have.
 - The queue (the user's decisions, 2026-12-02): new vacancies are the messages of Hirify's bot (@hirifyme_bot, alerts of the saved
@@ -214,7 +214,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   down only on Hirify's own word (410 "Job no longer available" for that id, or the page's banner «Подозрительная вакансия… сняли её с
   публикации»), the status `gone`, decided by itself and not shown (any other failure may be Hirify broken); a live page is analysed from its
   text and shown itself in a frame on the left. In the API's text the analysis's quotes are marked (`lib/highlight.ts`): red what
-  speaks against it (a failed filter, q9), green what speaks for it (a passed filter, a strength found, q10). ← → count as read (`seen`) for a vacancy whose analysis was shown. The window opens maximized. Decisions wait in `hirifyDecided` (`lib/hirify-queue.ts`); a message is marked read (`/hirify/read`, audited
+  speaks against it (a failed filter, q9), green what speaks for it (a passed filter, a strength found, q10). ← → count as read (`seen`) for a vacancy whose analysis was shown. The window is a Chrome tab of its own. Decisions wait in `hirifyDecided` (`lib/hirify-queue.ts`); a message is marked read (`/hirify/read`, audited
   as `read`, channel telegram) once every one before it is decided too (`readUpTo`): Telegram keeps one "read up to" per chat.
 Never judge its API by a headless test: headless Chromium gets ERR_HTTP2_PROTOCOL_ERROR, the same build in a window an answer (2026-12-01).
 

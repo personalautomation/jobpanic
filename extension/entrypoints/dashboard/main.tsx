@@ -41,13 +41,8 @@ const STAGES: Stage[] = ['interview', 'talk', 'sent', 'draft', 'fits', 'duplicat
 const TODOS: Todo[] = ['reply', 'draft', 'quiet', 'fits'];
 
 /** The Hirify queue in a window of its own, on the whole screen: the vacancy on the left, the analysis on the right. */
-const openHirifyQueue = () => {
-  const url = browser.runtime.getURL('/hirify.html');
-  browser.windows.create({ url, type: 'popup', state: 'maximized' }).catch((e) => {
-    void logProblem('Hirify queue not opened in a window', e);
-    return browser.tabs.create({ url });
-  });
-};
+/** A tab of its own (the user's decision, 2026-12-02): the originals it opens go next to it, in the same window. */
+const openHirifyQueue = () => void browser.tabs.create({ url: browser.runtime.getURL('/hirify.html') });
 
 const todoText = (t: Todo): { label: string; hint: string } =>
   ({
@@ -261,7 +256,7 @@ function DashboardPage() {
         {todos.length > 0 || hirify ? (
           <div className="tiles">
             {!!hirify && (
-              <button className="tile" title={tr('Новые вакансии от бота Hirify в Telegram: разобрать по очереди в отдельном окне', 'New vacancies from the Hirify bot in Telegram: go through them one by one in a window of their own')} onClick={openHirifyQueue}>
+              <button className="tile" title={tr('Новые вакансии от бота Hirify в Telegram: разобрать по очереди в отдельной вкладке', 'New vacancies from the Hirify bot in Telegram: go through them one by one in a tab of their own')} onClick={openHirifyQueue}>
                 <span className="value">{hirify}</span>
                 <span>{tr('Разобрать Hirify', 'Go through Hirify')}</span>
               </button>
