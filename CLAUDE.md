@@ -332,7 +332,8 @@ page it has read, before anything is sent (a tab still loading has its old addre
    each check. A kind counts only when its quote is in the letter. A thread once linked stays linked.
    Every e-mail address of a vacancy is saved as `emails` in its application.json (the user's decision; `mail-contacts.ts`): those in its text (the folder's
    vacancy.md and those of its analyses, `source: 'vacancy'`) by each check, those of its letters (from, to, copies, texts; `'letter'`) when they
-   are saved; never one the user unlinked (`emailsRemoved`), and such an address never decides alone, for any vacancy. A letter from one, or the user's to one, is about that vacancy, and such a thread is read whatever its subject. (`choose`:)
+   are saved; never one the user unlinked (`emailsRemoved`); such an address does not decide alone for any vacancy (the user is asked),
+   unless the user linked it to that vacancy by hand. A letter from one, or the user's to one, is about that vacancy, and such a thread is read whatever its subject. (`choose`:)
    - one in the text decides without the model. Not when several vacancies have it (then it only counts as the company's name), nor when the
      letters name the position of another application to the company and not this one;
    - one only in letters is the company's or a recruiter's: also not when there are several applications to the company (then the position or
@@ -455,7 +456,7 @@ Contacts come from the analysis (`contacts`, step C in `rules/ats-text.md`: `app
 folder's vacancy.md, or are linked by hand on the vacancy's page (`telegram.contacts`); invite links are none. Every sending, done, failed or refused, is an audit line (channel telegram).
 E-mail (the user's decision: a letter cannot be taken back): next to it, "✉ Draft in Gmail" makes ONE Gmail DRAFT, never a sent
 letter (`companion/src/mail-draft.ts`, `/sessions/:id/email/draft`, connector tool `create_draft` alone in its run), to the ticked
-addresses of the analysis's `contacts` that are written whole in the folder's vacancy.md, and those linked by hand (`apply` ticked at first): the resume
+addresses of the analysis's `contacts` that are written whole in the folder's vacancy.md, and those linked by hand (never one unlinked, `emailsRemoved`) (`apply` ticked at first): the resume
 attached by a file reference (`sha256:<hash>:<path>`, filled in by Claude Code: its bytes never pass through the model), the
 text of `rules/email-message.json` by `vacancy.language` (the title as in the caption), the user's signature. One draft is asked for, so
 every `create_draft` call of the run is it (the user's decision: the model retypes the text): the one that made it is journaled with the

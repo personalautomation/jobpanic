@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { beforeEach, expect, it } from 'vitest';
-import { type Application, readApplication, setMark, writeApplication } from './applications.ts';
+import { type Application, readApplication, setMark, updateApplication, writeApplication } from './applications.ts';
 import type { Gmail } from './gmail.ts';
 import { readCalls } from './gmail.ts';
 import { type Judgement, type MailDeps, answerMail, checkMail, daySearches, mailProgress, readLetter, unaskedLines } from './mail.ts';
@@ -378,6 +378,17 @@ it('links by an address of the vacancy, to or from it, whatever the model says',
   expect(mails(acme)).toEqual(['got']);
   expect(readApplication(acme)!.rejectedAt).toBeDefined();
   expect(r.report.linked.map((l) => l.application).sort()).toEqual(['s-Acme-PM', 's-Decskill-AI Specialist']);
+});
+
+it('asks about a letter from an address the user unlinked from another vacancy', async () => {
+  const a = application('Acme', 'PM', 'No address');
+  const b = application('Acme', 'Analyst', 'Contact: hr@acme.com');
+  updateApplication(a, (x) => void (x.emailsRemoved = ['hr@acme.com']));
+  box.got = [{ id: 'got', from: 'HR@acme.com', subject: 'Hello', text: 'We chose other people' }];
+  says.got = { letters: [{ kind: 'rejected', quote: 'chose other people' }] };
+  const r = await checkMail(root, deps);
+  expect(mails(b)).toEqual([]);
+  expect(r.questions).toHaveLength(1);
 });
 
 it('finds the address in an analysis of the vacancy too', async () => {

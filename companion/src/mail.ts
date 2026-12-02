@@ -8,7 +8,7 @@ import path from 'node:path';
 import { mentions, mentionsCompany, sameCompany } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
 import { type AuditEntry, type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplication, type MailCheck, type MailKind, MAIL_KINDS, type MailProgress, type MailQuestion, type MailQuestions, type MailRef, type MailReport, type SavedLetter, addLinked, addReported } from '../../shared/mail.ts';
-import { addressesIn, ownAddresses, writerOf } from '../../shared/mail-address.ts';
+import { addressKey, addressesIn, ownAddresses, writerOf } from '../../shared/mail-address.ts';
 import { applyClick, applyMark, sentByProof } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
 import { sumCosts } from '../../shared/price.ts';
@@ -299,22 +299,24 @@ const rivalsOf = (ref: ApplicationRef, apps: ApplicationRef[], sameAddress: Appl
  * An address only its letters have is the company's or a recruiter's: it does not choose among several applications to the
  * company, nor when the letters name the company of another application instead. `own`: it is in the vacancy's text.
  */
-function byAddress(letters: Letter[], apps: ApplicationRef[], { contacts, own, words, refused }: Known): { all: ApplicationRef[]; ref?: ApplicationRef; own?: boolean } {
+function byAddress(letters: Letter[], apps: ApplicationRef[], { contacts, own, words, refused }: Known): { all: ApplicationRef[]; ref?: ApplicationRef; own?: boolean; unsure?: boolean } {
   const me = [...own, ...ownAddresses(letters.map((l) => l.url))];
   const addresses = letters.flatMap((l) => (l.sent ? l.to : [l.from]));
   const found = withAddress(contacts, addresses, me);
   const all = found.map((f) => f.ref);
   const [only] = found;
-  // One the user unlinked from a vacancy is not sure enough to decide alone: weighed or asked about.
-  const unlinked = addresses.flatMap(addressesIn).some((a) => apps.some((x) => x.app.emailsRemoved?.includes(a)));
-  if (!only || found.length > 1 || unlinked || refused(letters[0]!.threadId, only.ref)) return { all };
+  if (!only || found.length > 1 || refused(letters[0]!.threadId, only.ref)) return { all };
   const { ref } = only;
+  // One the user unlinked from a vacancy does not decide alone: the user is asked (or the model's choice weighed), unless
+  // the user linked it to this one by hand.
+  const byHand = (a: string) => ref.app.emails?.some((e) => e.source === 'user' && addressKey(e.address) === a);
+  const unlinked = addresses.flatMap(addressesIn).some((a) => !byHand(a) && apps.some((x) => x.app.emailsRemoved?.includes(a)));
   const text = textOf(letters);
   const rivals = rivalsOf(ref, apps, all);
   const otherPosition = !namesPosition(text, ref) && rivals.some((a) => namesPosition(text, a));
   const otherCompany = () => !namesCompany(text, ref, words) && apps.some((a) => a !== ref && namesCompany(text, a, words));
   if (otherPosition || (!only.own && (rivals.length || otherCompany()))) return { all };
-  return { all, ref, own: only.own };
+  return { all, ref, own: only.own, ...(unlinked && { unsure: true }) };
 }
 
 // "Sent" is clicked after the form was sent or the letter written: most receipts are some seconds older than the click.
@@ -356,7 +358,7 @@ function weigh(letters: Letter[], ref: ApplicationRef, sure: boolean, apps: Appl
  */
 function choose(letters: Letter[], chosen: ApplicationRef | undefined, sure: boolean, apps: ApplicationRef[], known: Known): { ref: ApplicationRef; certain: boolean } | null {
   const address = byAddress(letters, apps, known);
-  if (address.ref && (address.own || !chosen || chosen === address.ref)) return { ref: address.ref, certain: true };
+  if (address.ref && !address.unsure && (address.own || !chosen || chosen === address.ref)) return { ref: address.ref, certain: true };
   const weight = chosen ? weigh(letters, chosen, sure, apps, known, address.all) : 'none';
   if (chosen && weight !== 'none') return { ref: chosen, certain: weight === 'certain' };
   return address.ref ? { ref: address.ref, certain: false } : null;
@@ -574,7 +576,7 @@ async function putLabel(rootDir: string, d: MailDeps): Promise<Labeled> {
     const known = saved.get(idOf(x));
     const letter = typeof x !== 'string' ? x : (known?.brief ?? { id: x, url: '', date: '', from: '', subject: '', kind: 'other' as const });
     return { at, action: 'label', label: WORK_LABEL, ok: 'data' in r, ...('error' in r && { error: r.error }), letter, ...(known && { vacancy: vacancyOf(known.ref) }) } as AuditEntry;
-  }).concat(unaskedLines(run, 'label', at)));
+  }).concat(unaskedLines(run, 'label', at).map((l) => (l.label === label ? { ...l, label: WORK_LABEL } : l))));
   changeState(rootDir, (s) => {
     s.toLabel = (s.toLabel ?? []).filter((x) => !done.some((y) => idOf(y) === idOf(x)));
     if (failed && !done.length) delete s.workLabel; // maybe deleted in Gmail: looked up again next time

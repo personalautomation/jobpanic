@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { PostProcessed } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
+import { addressKey } from '../../shared/mail-address.ts';
 import type { AuditEntry } from '../../shared/mail.ts';
 import type { EmailContact, EmailDraft } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
@@ -28,14 +29,16 @@ const inText = (text: string, address: string) =>
 export function emailContacts(processed: PostProcessed, vacancyText: string, linked: string[] = [], removed: string[] = []): EmailContact[] {
   // Unlinked on the vacancy's page: not offered.
   const seen = new Set<string>(removed);
+  const isSeen = (a: string) => seen.has(addressKey(a));
+  const see = (a: string) => seen.add(addressKey(a));
   const found = (processed.result.contacts ?? []).flatMap((c) => {
     const address = c.kind === 'email' ? c.value.trim().replace(/^mailto:/i, '').toLowerCase() : '';
-    if (!ADDRESS.test(address) || seen.has(address) || !inText(vacancyText, address)) return [];
-    seen.add(address);
+    if (!ADDRESS.test(address) || isSeen(address) || !inText(vacancyText, address)) return [];
+    see(address);
     return [{ address, apply: c.purpose === 'apply', quote: c.quote }];
   });
   // Linked by hand on the vacancy's page: the user's choice, for the application.
-  const byHand = linked.map((a) => a.toLowerCase()).filter((a) => !seen.has(a) && seen.add(a)).map((address) => ({ address, apply: true, quote: tr('привязан вручную', 'linked by hand') }));
+  const byHand = linked.map((a) => a.toLowerCase()).filter((a) => !isSeen(a) && see(a)).map((address) => ({ address, apply: true, quote: tr('привязан вручную', 'linked by hand') }));
   return [...found, ...byHand];
 }
 
@@ -104,9 +107,9 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
     const calls = [...run.results.flatMap((result) => ('data' in result ? [{ input: input as unknown, result }] : [])), ...(run.unasked ?? [])];
     const made = calls.find((c) => 'data' in c.result && typeof c.result.data === 'object' && c.result.data?.id) ?? calls[0];
     returned = made?.result ?? run.results[0];
-    const used = made?.input as { to?: string[]; cc?: string[]; bcc?: string[] } | undefined;
-    if (used) recipients = [...new Set([...(used.to ?? []), ...(used.cc ?? []), ...(used.bcc ?? [])].map((a) => String(a).trim().toLowerCase()))];
-    audit(rootDir, 'gmail', unaskedLines({ ...run, unasked: calls.filter((c) => c !== made) }, 'draft', now().toISOString()));
+    const used = made?.input as { to?: unknown; cc?: unknown; bcc?: unknown } | undefined;
+    if (used) recipients = [...new Set([used.to, used.cc, used.bcc].flat().filter((a): a is string => typeof a === 'string').map((a) => a.trim().toLowerCase()))];
+    audit(rootDir, 'gmail', unaskedLines({ ...run, unasked: calls.filter((c) => c !== made) }, 'draft', now().toISOString()).map((l) => ({ ...l, ...(app && { vacancy: reportedOf(app), file: app.cvFile }) })));
   } catch (e) {
     returned = { error: e instanceof Error ? e.message : String(e) };
   }
