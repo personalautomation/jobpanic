@@ -123,7 +123,7 @@ export function TelegramSettings() {
         )}
       </div>
       {body}
-      {status?.state !== 'no-setup' && status?.state !== 'no-bridge' && status && (
+      {status && status.state !== 'no-setup' && status.state !== 'no-bridge' && (
         <details className="small">
           <summary>{tr('Другие api_id и api_hash', 'Other api_id and api_hash')}</summary>
           {setup}

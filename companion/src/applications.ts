@@ -1,12 +1,12 @@
-import type { TelegramSent } from '../../shared/telegram.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { CvTemplate } from '../../shared/analysis.ts';
-import type { MailRef, VacancyEmail } from '../../shared/mail.ts';
+import type { MailRef, ReportedApplication, VacancyEmail } from '../../shared/mail.ts';
 import type { Note } from '../../shared/notes.ts';
 import { type Mark, type Markable, applyClick, applyMark, sentByProof } from '../../shared/marks.ts';
 import { SAME_SIMILARITY } from '../../shared/match.ts';
 import { shingleSimilarity, shingles } from '../../shared/similarity.ts';
+import type { TelegramSent } from '../../shared/telegram.ts';
 import { type MainUrl, canonicalUrl } from '../../shared/urls.ts';
 import { isMissing, savedDescription } from './vacancy-match.ts';
 import { tr } from '../../shared/i18n.ts';
@@ -47,6 +47,8 @@ export interface ApplicationRef {
 
 /** The analysis its page is opened by: the one the resume was made from, else the first. */
 export const shownSession = (app: Application) => app.cvSessionId ?? app.sessionIds[0] ?? '';
+/** The vacancy as reports and the audit journal name it. */
+export const reportedOf = (app: Application): ReportedApplication => ({ application: shownSession(app), company: app.company, title: app.title });
 
 const FILE = 'application.json';
 

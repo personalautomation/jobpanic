@@ -14,7 +14,7 @@ import { once } from '../../shared/once.ts';
 import { sumCosts } from '../../shared/price.ts';
 import { errorText } from '../../shared/problems.ts';
 import { audit as auditJournal } from './audit.ts';
-import { type Application, type ApplicationRef, readApplication, scanApplications, shownSession, updateApplication } from './applications.ts';
+import { type Application, type ApplicationRef, readApplication, reportedOf, scanApplications, shownSession, updateApplication } from './applications.ts';
 import { GMAIL_MODEL, type Gmail, gmail } from './gmail.ts';
 import { type LlmSettings, runStructured } from './llm.ts';
 import { type Contacts, addEmails, contactsIn, ownWords, readTexts, saveEmails, withAddress } from './mail-contacts.ts';
@@ -143,7 +143,7 @@ export const pair = (threadId: string, application: string) => `${threadId} ${ap
 /** Writes down what was done in Gmail (or tried): the audit page of the dashboard. */
 const audit = (rootDir: string, entries: AuditEntry[]) => auditJournal(rootDir, 'gmail', entries);
 
-const vacancyOf = ({ app }: ApplicationRef) => ({ application: shownSession(app), company: app.company, title: app.title });
+const vacancyOf = ({ app }: ApplicationRef) => reportedOf(app);
 
 export const briefly = ({ id, url, date, from, subject, kind }: MailBrief): MailBrief => ({ id, url, date, from, subject, kind });
 

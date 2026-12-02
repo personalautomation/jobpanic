@@ -7,7 +7,7 @@ import type { AuditChannel, AuditEntry } from '../../shared/mail.ts';
 import { errorText } from '../../shared/problems.ts';
 import { isMissing } from './vacancy-match.ts';
 
-export const auditFile = (rootDir: string) => path.join(rootDir, 'audit.jsonl');
+const auditFile = (rootDir: string) => path.join(rootDir, 'audit.jsonl');
 /** Gmail's journal before it was shared: read, never written. */
 export const oldAuditFile = (rootDir: string) => path.join(rootDir, 'mail', 'audit.jsonl');
 

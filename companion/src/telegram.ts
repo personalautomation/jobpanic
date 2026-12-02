@@ -14,7 +14,7 @@ import { tr } from '../../shared/i18n.ts';
 import type { TelegramLogin, TelegramStatus } from '../../shared/telegram.ts';
 import { type TelegramSender, TelegramUnconfirmed } from './telegram-send.ts';
 
-export const BRIDGE = process.env.TG_BRIDGE || path.join(os.homedir(), '.local', 'lib', 'jobpanic', 'tg-bridge');
+const BRIDGE = process.env.TG_BRIDGE || path.join(os.homedir(), '.local', 'lib', 'jobpanic', 'tg-bridge');
 const CONFIG = path.join(os.homedir(), '.config', 'jobpanic', 'telegram.json');
 const DATABASE = path.join(os.homedir(), '.local', 'share', 'jobpanic', 'tdlib');
 const IDLE_MS = 5 * 60_000;
@@ -22,7 +22,7 @@ const ANSWER_MS = 30_000;
 
 interface Config { apiId: number; apiHash: string }
 
-export type Td = { '@type': string; [k: string]: unknown };
+type Td = { '@type': string; [k: string]: unknown };
 
 function readConfig(): Config | null {
   try {
@@ -189,11 +189,8 @@ let bridge: Bridge | null = null;
 async function open(): Promise<Bridge> {
   const config = readConfig();
   if (!config) throw new Error(tr('Telegram не настроен: введите api_id и api_hash.', 'Telegram is not set up: enter api_id and api_hash.'));
-  while (bridge?.dying) {
-    const old = bridge;
-    await old.exited;
-    if (bridge === old) bridge = null;
-  }
+  // Its end (the process's exit or error) clears `bridge` before `exited` resolves.
+  while (bridge?.dying) await bridge.exited;
   return (bridge ??= new Bridge(config));
 }
 

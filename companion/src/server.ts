@@ -32,7 +32,7 @@ import { answerMail, checkMail, mailDeps, mailProgress, mailQuestions, readLette
 import { mailAudit } from './mail-audit.ts';
 import type { TelegramLogin } from '../../shared/telegram.ts';
 import { TelegramError, telegramLogin, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
-import { caption, sendApplication, telegramContacts } from './telegram-send.ts';
+import { caption, sendApplication, telegramContacts, vacancyFileText } from './telegram-send.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
 import { addManual } from './manual.ts';
 import { looseNotes, notesOf, saveNote } from './notes.ts';
@@ -719,51 +719,57 @@ function closeSent(folder: string): void {
   });
 }
 
+/** A JSON answer, or the error's text with 400. Never a phone, code or password in the journal (the login routes). */
+const jsonOr400 = (run: (c: Context) => Promise<unknown>) => async (c: Context) => {
+  try {
+    return c.json(await run(c));
+  } catch (e) {
+    return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
+  }
+};
+
+/** Rejects with `error` after `ms`: the panel waits for the answer. */
+const brief = <T,>(p: Promise<T>, ms: number, error: string) => {
+  let timer: NodeJS.Timeout | undefined;
+  return Promise.race([p, new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error(error)), ms)))]).finally(() => clearTimeout(timer));
+};
+
 /**
  * The vacancy's Telegram contacts that are in its text with the kind of each chat (only a read: searchPublicChat;
- * `signedIn` false = not known), and those already sent to (the "Send" button).
+ * `telegramError` says why the kinds are not known), and those already sent to (the "Send" button).
  */
-app.post('/sessions/:id/telegram', async (c) => {
+app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
   const s = await c.req.json<Folders>().catch(() => ({}) as Folders);
-  try {
-    const { ref, processed } = telegramTarget(s, c.req.param('id'));
-    const text = caption(processed, ref.app.mainUrl?.url ?? ref.app.urls[0] ?? '').text;
-    const contacts = telegramContacts(processed, readVacancyText(ref.folder));
-    // Why the kinds of chat are unknown (not signed in, not built, Telegram unreachable): shown in the panel.
-    let telegramError = '';
-    if (contacts.length) {
-      // Briefly: the panel waits for this list. Only Telegram's "not found" (400) says a name is missing; a timeout, a rate limit or a refusal says nothing.
-      const slow = tr('Telegram отвечает слишком долго.', 'Telegram answers too slowly.');
-      const brief = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error(slow)), ms))]);
-      const sender = await brief(telegramSender(), 30_000).catch((e: unknown) => ((telegramError = e instanceof Error ? e.message : String(e)), null));
-      if (sender)
-        await Promise.all(contacts.map(async (t) => (t.chat = await brief(sender.resolve(t.username), 8000).then((r) => r.chat, (e) => (e instanceof TelegramError && e.code === 400 ? 'missing' as const : 'unknown' as const)))));
-    }
-    return c.json({ contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text });
-  } catch (e) {
-    return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
+  const { ref, processed } = telegramTarget(s, c.req.param('id')!);
+  const text = caption(processed, '').text; // the link is only in the entities
+  const contacts = telegramContacts(processed, vacancyFileText(ref.folder));
+  // Why the kinds of chat are unknown (not signed in, not built, Telegram unreachable): shown in the panel.
+  let telegramError = '';
+  if (contacts.length) {
+    // Briefly: the panel waits for this list. Only Telegram's "not found" (400) says a name is missing; a timeout, a rate limit or a refusal says nothing.
+    const slow = tr('Telegram отвечает слишком долго.', 'Telegram answers too slowly.');
+    const sender = await brief(telegramSender(), 30_000, slow).catch((e: unknown) => ((telegramError = e instanceof Error ? e.message : String(e)), null));
+    if (sender)
+      await Promise.all(contacts.map(async (t) => (t.chat = await brief(sender.resolve(t.username), 8000, slow).then((r) => r.chat, (e) => (e instanceof TelegramError && e.code === 400 ? 'missing' as const : 'unknown' as const)))));
   }
-});
+  return { contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text };
+}));
 
 /** Sends the application in Telegram to the ticked contacts; one that went out (confirmed) marks it sent, as its button. */
-app.post('/sessions/:id/telegram/send', async (c) => {
+app.post('/sessions/:id/telegram/send', jsonOr400(async (c) => {
   const s = await c.req.json<Folders & { to?: unknown }>().catch(() => ({}) as Folders & { to?: unknown });
   const to = Array.isArray(s.to) ? s.to.filter((t): t is string => typeof t === 'string') : [];
-  if (!to.length) return c.json({ error: tr('Не выбран ни один контакт.', 'No contact is ticked.') }, 400);
-  try {
-    const { ref, processed } = telegramTarget(s, c.req.param('id'));
-    const r = await inFolderOrder(ref.folder, () => sendApplication(rootDirOf(s), ref, processed, to, telegramSender));
-    let app = readApplication(ref.folder)!;
-    const confirmed = r.sent.find((x) => !x.unconfirmed);
-    if (confirmed && app.status !== 'applied') {
-      app = setMark(ref.folder, { kind: 'applied', value: true, at: confirmed.at });
-      closeSent(ref.folder);
-    }
-    return c.json({ ...r, application: { ...app, folder: toWindowsPath(ref.folder) } });
-  } catch (e) {
-    return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
+  if (!to.length) throw new Error(tr('Не выбран ни один контакт.', 'No contact is ticked.'));
+  const { ref, processed } = telegramTarget(s, c.req.param('id')!);
+  const r = await inFolderOrder(ref.folder, () => sendApplication(rootDirOf(s), ref, processed, to, telegramSender));
+  let app = readApplication(ref.folder)!;
+  const confirmed = r.sent.find((x) => !x.unconfirmed);
+  if (confirmed && app.status !== 'applied') {
+    app = setMark(ref.folder, { kind: 'applied', value: true, at: confirmed.at });
+    closeSent(ref.folder);
   }
-});
+  return { ...r, application: { ...app, folder: toWindowsPath(ref.folder) } };
+}));
 
 /** The vacancy folder of an analysis with its resume, and that analysis's answer (its contacts, title, language). */
 function telegramTarget(s: Folders, id: string): { ref: ApplicationRef; processed: PostProcessed } {
@@ -772,14 +778,6 @@ function telegramTarget(s: Folders, id: string): { ref: ApplicationRef; processe
   if (!ref) throw new Error(tr('У вакансии ещё нет папки: сначала подготовьте резюме.', 'The vacancy has no folder yet: prepare the resume first.'));
   return { ref, processed: JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')) as PostProcessed };
 }
-
-const readVacancyText = (folder: string) => {
-  try {
-    return fs.readFileSync(path.join(folder, 'vacancy.md'), 'utf8');
-  } catch {
-    return '';
-  }
-};
 
 /** The user marks the application as sent (or takes the mark back). Creates the folder if needed. */
 app.post('/sessions/:id/applied', async (c) => {
@@ -853,17 +851,10 @@ app.post('/mail/questions', async (c) => c.json(mailQuestions(rootDirOf(await c.
 /** The dashboard's audit page: what was done in Gmail (later Telegram), and what is linked where (nothing paid, Gmail not asked). */
 app.post('/audit', async (c) => c.json(mailAudit(rootDirOf(await c.req.json<Folders>()))));
 
-/** Telegram's login (the settings): its state, one step of it, the end of the session. Never a phone, code or password in the journal. */
-const telegramRoute = (run: (c: Context) => Promise<unknown>) => async (c: Context) => {
-  try {
-    return c.json(await run(c));
-  } catch (e) {
-    return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
-  }
-};
-app.post('/telegram/status', telegramRoute(() => telegramStatus()));
-app.post('/telegram/login', telegramRoute(async (c) => telegramLogin((await c.req.json<{ login: TelegramLogin }>()).login)));
-app.post('/telegram/logout', telegramRoute(() => telegramLogout()));
+/** Telegram's login (the settings): its state, one step of it, the end of the session. */
+app.post('/telegram/status', jsonOr400(() => telegramStatus()));
+app.post('/telegram/login', jsonOr400(async (c) => telegramLogin((await c.req.json<{ login: TelegramLogin }>()).login)));
+app.post('/telegram/logout', jsonOr400(() => telegramLogout()));
 
 app.post('/mail/search', async (c) => {
   const { settings, query } = await c.req.json<{ settings: Settings; query: string }>();

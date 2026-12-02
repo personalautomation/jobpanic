@@ -11,7 +11,7 @@ import { tr } from '../../shared/i18n.ts';
 import type { AuditEntry } from '../../shared/mail.ts';
 import { type TelegramChatKind, type TelegramContact, type TelegramSent, telegramUsername } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
-import { type ApplicationRef, readApplication, shownSession, updateApplication } from './applications.ts';
+import { type ApplicationRef, readApplication, reportedOf, updateApplication } from './applications.ts';
 import { ruleFile } from './config.ts';
 
 /** The username written in the text as @name, t.me/name or telegram.me/name (not a part of a word, an address or a path). */
@@ -28,6 +28,15 @@ export function telegramContacts(processed: PostProcessed, vacancyText: string):
   });
 }
 
+/** The folder's vacancy.md, '' when it cannot be read: its contacts are the only ones that may be written to. */
+export function vacancyFileText(folder: string): string {
+  try {
+    return fs.readFileSync(path.join(folder, 'vacancy.md'), 'utf8');
+  } catch {
+    return '';
+  }
+}
+
 /** The caption in the vacancy's language, with the title as a link to the vacancy (offsets in UTF-16 units, as TDLib's). */
 export function caption(processed: PostProcessed, url: string): { text: string; entities: { offset: number; length: number; url: string }[] } {
   let templates: Record<string, string> = {};
@@ -38,9 +47,8 @@ export function caption(processed: PostProcessed, url: string): { text: string; 
   const template = templates[lang] ?? templates.en ?? 'Hello,\nI see you are looking for a {position}.\nPlease find my resume attached.';
   const title = processed.result.vacancy.title.trim() || processed.result.vacancy.position || '';
   const at = template.indexOf('{position}');
-  if (at < 0) return { text: template, entities: [] };
   const text = template.replace('{position}', () => title);
-  return { text, entities: url && title ? [{ offset: at, length: title.length, url }] : [] };
+  return { text, entities: at >= 0 && url && title ? [{ offset: at, length: title.length, url }] : [] };
 }
 
 /** What sending one message needs from Telegram (tg-bridge in the service, a fake in the tests). */
@@ -58,7 +66,7 @@ export class TelegramUnconfirmed extends Error {
   }
 }
 
-export interface SendResult {
+interface SendResult {
   /** The entries this call added to telegram.sent, unconfirmed ones too. */
   sent: TelegramSent[];
   failed: { to: string; error: string }[];
@@ -79,8 +87,8 @@ export async function sendApplication(
 ): Promise<SendResult> {
   const wanted = [...new Set(to.map((t) => t.replace(/^@/, '').toLowerCase()))];
   const app = readApplication(ref.folder);
-  const vacancy = app ? { application: shownSession(app), company: app.company, title: app.title } : undefined;
-  const line = (to: string, error?: string): AuditEntry => ({ at: now().toISOString(), action: 'send', ok: false, to: `@${to}`, vacancy, file: app?.cvFile, error });
+  const vacancy = app ? reportedOf(app) : undefined;
+  const line = (name: string, error?: string): AuditEntry => ({ at: now().toISOString(), action: 'send', ok: false, to: `@${name}`, vacancy, file: app?.cvFile, error });
   // Refused before anything goes to Telegram: a line for each contact asked for, then the reason.
   const refuse = (names: string[], error: string): never => {
     audit(rootDir, 'telegram', names.map((n) => line(n, error)));
@@ -90,20 +98,15 @@ export async function sendApplication(
   if (!app.readyAt) return refuse(wanted, tr('Сначала нажмите «Принять все правки».', 'Press “Accept all changes” first.'));
   const file = app.cvFile && path.join(ref.folder, app.cvFile);
   if (!file || !fs.existsSync(file)) return refuse(wanted, tr('В папке вакансии нет резюме.', 'The vacancy folder has no resume.'));
-  let text = '';
-  try {
-    text = fs.readFileSync(path.join(ref.folder, 'vacancy.md'), 'utf8');
-  } catch {}
-  const known = new Map(telegramContacts(processed, text).map((c) => [c.username.toLowerCase(), c.username]));
+  const known = new Map(telegramContacts(processed, vacancyFileText(ref.folder)).map((c) => [c.username.toLowerCase(), c.username]));
   // Confirmed ones only: an unconfirmed one goes again when the user ticks it, after checking the chat.
   const already = new Set((app.telegram?.sent ?? []).filter((s) => !s.unconfirmed).map((s) => s.to.replace(/^@/, '').toLowerCase()));
-  const url = app.mainUrl?.url ?? app.urls[0] ?? '';
-  const { text: body, entities } = caption(processed, url);
+  const { text: body, entities } = caption(processed, app.mainUrl?.url ?? app.urls[0] ?? '');
 
   const result: SendResult = { sent: [], failed: [] };
-  const fail = (to: string, error: string) => {
-    audit(rootDir, 'telegram', [line(to, error)]);
-    result.failed.push({ to: `@${to}`, error });
+  const fail = (name: string, error: string) => {
+    audit(rootDir, 'telegram', [line(name, error)]);
+    result.failed.push({ to: `@${name}`, error });
   };
   const sendable: string[] = [];
   for (const name of wanted) {
