@@ -214,7 +214,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   down only on Hirify's own word (410 "Job no longer available" for that id, or the page's banner «Подозрительная вакансия… сняли её с
   публикации»), the status `gone`, decided by itself and not shown (any other failure may be Hirify broken); a live page is analysed from its
   text and shown itself in a frame on the left. In the API's text the analysis's quotes are marked (`lib/highlight.ts`): red what
-  speaks against it (a failed filter, q9), green what speaks for it (a passed filter, a strength found, q10). ← → count as read (`seen`) for a vacancy whose analysis was shown. The window is a Chrome tab of its own. Decisions wait in `hirifyDecided` (`lib/hirify-queue.ts`); a message is marked read (`/hirify/read`, audited
+  speaks against it (a failed filter, q9), green what speaks for it (a passed filter, a strength found, q10). ← → count as read (`seen`) for a vacancy whose analysis was shown. The window is a Chrome tab of its own; its address names the vacancy shown (`?job=<Hirify's slug>`), and opens on it. Decisions wait in `hirifyDecided` (`lib/hirify-queue.ts`); a message is marked read (`/hirify/read`, audited
   as `read`, channel telegram) once every one before it is decided too (`readUpTo`): Telegram keeps one "read up to" per chat.
 Never judge its API by a headless test: headless Chromium gets ERR_HTTP2_PROTOCOL_ERROR, the same build in a window an answer (2026-12-01).
 

@@ -59,8 +59,10 @@ export function HirifyWindow() {
         // Decided last time while an earlier one was not: marked now, if nothing before them is left.
         now.current = { decided: kept, items };
         void markDecided();
-        const first = queue.items.filter((i) => kept[i.messageId] !== 'gone').findIndex((i) => !kept[i.messageId]);
-        setAt(Math.max(0, first));
+        const visible = queue.items.filter((i) => kept[i.messageId] !== 'gone');
+        // The vacancy named in the address (a reload, a copied link), else the first one not decided.
+        const asked = visible.findIndex((i) => i.slug === new URLSearchParams(location.search).get('job'));
+        setAt(Math.max(0, asked >= 0 ? asked : visible.findIndex((i) => !kept[i.messageId])));
       } catch (e) {
         void logProblem('Hirify queue not read', e);
         setError(messageOf(e));
@@ -91,6 +93,10 @@ export function HirifyWindow() {
   /** The queue without the vacancies taken down. */
   const shown = (items ?? []).filter((i) => !i.gone);
   const item = shown[Math.min(at, shown.length - 1)];
+  // The vacancy shown is in the address, by Hirify's own id (the slug of hirify.me/jobs/<slug>).
+  useEffect(() => {
+    if (item && new URLSearchParams(location.search).get('job') !== item.slug) history.replaceState(null, '', `?job=${encodeURIComponent(item.slug)}`);
+  }, [item]);
   useEffect(() => {
     if (!item || started.current.has(item.messageId)) return;
     started.current.add(item.messageId);
