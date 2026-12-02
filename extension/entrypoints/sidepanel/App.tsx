@@ -755,10 +755,12 @@ function OfflineStatus({ d }: { d: AnalyzeResponse }) {
 }
 
 /** The analysis as the panel shows it; also in the Hirify queue's window (`onRevealed`: its "Open the original" was used). */
-export function Analysis({ state, onForce, live, setLive, onRevealed }: {
+export function Analysis({ state, onForce, live, setLive, onRevealed, noOriginal }: {
   state: State;
   onForce: () => void;
   onRevealed?: () => void;
+  /** "Open the original" is shown elsewhere (the Hirify queue's row of actions). */
+  noOriginal?: boolean;
   /** Application status changed in this panel, by session id: kept in App so it survives History (☰). */
   live: Record<string, Application | null>;
   setLive: (id: string, a: Application | null) => void;
@@ -852,7 +854,7 @@ export function Analysis({ state, onForce, live, setLive, onRevealed }: {
         </div>
       )}
       <SourceBar d={d} page={state.page} link={state.link} from={state.from} />
-      {!state.from && d.source?.status !== 'found' && <HirifyOriginal key={d.clientId ?? d.sessionId} d={d} page={state.page} onRevealed={onRevealed} />}
+      {!noOriginal && !state.from && d.source?.status !== 'found' && <HirifyOriginal key={d.clientId ?? d.sessionId} d={d} page={state.page} onRevealed={onRevealed} />}
       {d.template === 'not_mine' ? (
         // Why it is not mine (filter 1), open at once: the first thing to read on such a vacancy.
         <details className="banner error" open>

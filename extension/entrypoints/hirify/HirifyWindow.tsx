@@ -11,6 +11,7 @@ import type { HirifyQueueItem } from '../../../shared/telegram.ts';
 import { messageOf } from '../../lib/action.ts';
 import { analyzePage } from '../../lib/analyze-page.ts';
 import { ApplicationLink, fmtDate } from '../../lib/ApplicationInfo.tsx';
+import { HirifyOriginal } from '../../lib/HirifyOriginal.tsx';
 import { type Application, hirifyQueue, markHirifyRead } from '../../lib/companion.ts';
 import type { PageCapture } from '../../lib/extract.ts';
 import { HirifyGone, type HirifyVacancy, readHirifyVacancy } from '../../lib/hirify.ts';
@@ -212,6 +213,9 @@ export function HirifyWindow() {
               {decision !== 'read' && waiting > 0 && <span className="muted small"> · {tr(`в Telegram пометится, когда решите предыдущие (${waiting})`, `marked read in Telegram once the earlier ones are decided (${waiting})`)}</span>}
             </span>
           ) : <span className="muted small">{fmtDate(item!.at)}</span>}
+          {entry?.state.kind === 'done' && entry.state.data.source?.status !== 'found' && (
+            <HirifyOriginal key={entry.state.data.clientId ?? entry.state.data.sessionId} d={entry.state.data} page={entry.state.page} onRevealed={() => void decide('revealed')} inRow />
+          )}
           <span>
             <button disabled={!entry || entry.state.kind === 'loading'} onClick={() => void decide('duplicate')} title={tr('Уже подавался на неё: пометить прочитанным в Telegram и перейти к следующей', 'Applied to it already: mark it read in Telegram and go to the next one')}>⧉ {tr('Дубль', 'Duplicate')}</button>{' '}
             <button disabled={!entry || entry.state.kind === 'loading'} onClick={() => void decide('no')} title={tr('Не подходит: пометить прочитанным в Telegram и перейти к следующей', 'Not a fit: mark it read in Telegram and go to the next one')}>✕ {tr('Не моё', 'Not mine')}</button>{' '}
@@ -225,7 +229,7 @@ export function HirifyWindow() {
             onForce={() => void analyse(item!, true)}
             live={live}
             setLive={(id, a) => setLiveMap((m) => ({ ...m, [id]: a }))}
-            onRevealed={() => void decide('revealed')}
+            noOriginal
           />
         )}
         <LaterList later={later} setLater={setLater} />

@@ -15,7 +15,13 @@ import { openHirifyOriginal } from './source.ts';
  * On a vacancy's page on Hirify, with its API key: the page to apply on, instead of "Show contacts" there. It takes
  * one reveal of the day's allowance, so only on a click; a second click on the same vacancy is free.
  */
-export function HirifyOriginal({ d, page, onRevealed }: { d: AnalyzeResponse; page: PageCapture; onRevealed?: (r: Revealed) => void }) {
+export function HirifyOriginal({ d, page, onRevealed, inRow }: {
+  d: AnalyzeResponse;
+  page: PageCapture;
+  onRevealed?: (r: Revealed) => void;
+  /** In the Hirify queue's row of actions (the user's decision, 2026-12-02): the button highlighted, what it found under the row. */
+  inRow?: boolean;
+}) {
   const id = d.clientId ?? d.sessionId;
   const slug = hirifySlug(page.url);
   const [apiKey, setApiKey] = useState('');
@@ -57,14 +63,17 @@ export function HirifyOriginal({ d, page, onRevealed }: { d: AnalyzeResponse; pa
     }
   };
 
+  const Box = inRow ? 'span' : 'div';
   return (
-    <div className="banner info small">
-      <button disabled={busy} onClick={open} title={tr('Первый раз для вакансии тратит одно раскрытие контактов Hirify, повторно бесплатно', 'The first time for a vacancy takes one Hirify contact reveal; again it is free')}>
+    <Box className={inRow ? 'hirify-open' : 'banner info small'}>
+      <button className={inRow ? 'primary' : undefined} disabled={busy} onClick={open} title={tr('Первый раз для вакансии тратит одно раскрытие контактов Hirify, повторно бесплатно', 'The first time for a vacancy takes one Hirify contact reveal; again it is free')}>
         {busy && <span className="spinner-inline" />} ↗ {tr('Открыть оригинал', 'Open the original')}
       </button>
-      {step && <span className="muted"> {tr(`Проверяю ссылку ${step[0]} из ${step[1]}…`, `Checking link ${step[0]} of ${step[1]}…`)}</span>}
-      {done && (
-        <div className="sub">
+      {step && !inRow && <span className="muted"> {tr(`Проверяю ссылку ${step[0]} из ${step[1]}…`, `Checking link ${step[0]} of ${step[1]}…`)}</span>}
+      {(done || error || (inRow && step)) && (
+        <div className={inRow ? 'hirify-found small' : 'sub'}>
+          {inRow && step && <div className="muted">{tr(`Проверяю ссылку ${step[0]} из ${step[1]}…`, `Checking link ${step[0]} of ${step[1]}…`)}</div>}
+          {done && (<>
           {done.links.map((url) => (
             <div key={url}><a href={url} target="_blank" rel="noreferrer">{hostOf(url)}</a></div>
           ))}
@@ -84,9 +93,10 @@ export function HirifyOriginal({ d, page, onRevealed }: { d: AnalyzeResponse; pa
             {done.charged ? tr('Потрачено одно раскрытие', 'One reveal was spent') : tr('Раскрытие не потрачено', 'No reveal was spent')}
             {done.left !== undefined && `, ${tr('осталось', 'left')}: ${done.left}`}
           </div>
+          </>)}
+          {error && <div>{error}</div>}
         </div>
       )}
-      {error && <div className="sub">{error}</div>}
-    </div>
+    </Box>
   );
 }
