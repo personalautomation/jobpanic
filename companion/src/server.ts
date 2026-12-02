@@ -745,7 +745,7 @@ const brief = <T,>(p: Promise<T>, ms: number, error: string) => {
 app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
   const s = await c.req.json<Folders>().catch(() => ({}) as Folders);
   const { ref, processed } = telegramTarget(s, c.req.param('id')!);
-  const text = caption(processed, '').text; // the link is only in the entities
+  const text = caption(processed, '', ref.app.title).text; // the link is only in the entities
   const contacts = telegramContacts(processed, vacancyFileText(ref.folder), ref.app.telegram?.contacts);
   // Why the kinds of chat are unknown (not signed in, not built, Telegram unreachable): shown in the panel.
   let telegramError = '';
@@ -756,7 +756,7 @@ app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
     if (sender)
       await Promise.all(contacts.map(async (t) => (t.chat = await brief(sender.resolve(t.username), 8000, slow).then((r) => r.chat, (e) => (e instanceof TelegramError && e.code === 400 ? 'missing' as const : 'unknown' as const)))));
   }
-  const letter = draftLetter(processed, '');
+  const letter = draftLetter(processed, '', ref.app.title);
   return {
     contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text,
     emails: emailContacts(processed, vacancyFileText(ref.folder), userEmails(ref.app)), drafts: ref.app.emailDrafts ?? [], letter: `${letter.subject}\n\n${letter.body}`,
@@ -939,7 +939,7 @@ function folderOfSession(s: Folders, id: string) {
 /** The vacancy's data changed by hand on its page (edit.ts): only in its folder. */
 app.post('/sessions/:id/edit', jsonOr400(async (c) => {
   const s = await c.req.json<Folders & { edit?: VacancyEdit }>().catch(() => ({}) as Folders & { edit?: VacancyEdit });
-  const ref = folderOfSession(s, c.req.param('id')!);
+  const ref = pageFolder(s, c.req.param('id')!);
   const application = await inFolderOrder(ref.folder, async () => editVacancy(ref, sessionsDirOf(s), s.edit ?? {}));
   return { application: { ...application, folder: toWindowsPath(ref.folder) } };
 }));
@@ -947,7 +947,7 @@ app.post('/sessions/:id/edit', jsonOr400(async (c) => {
 /** The latest messages of the vacancy's linked chats and contacts, for its page (reading only, nothing saved). */
 app.post('/sessions/:id/telegram/messages', jsonOr400(async (c) => {
   const s = await c.req.json<Folders>().catch(() => ({}) as Folders);
-  const { app: a } = folderOfSession(s, c.req.param('id')!);
+  const { app: a } = pageFolder(s, c.req.param('id')!);
   const chats = a.telegram?.chats ?? [];
   const usernames = a.telegram?.contacts ?? [];
   if (!chats.length && !usernames.length) return { threads: [] };
@@ -1000,6 +1000,13 @@ function vacancyById(s: Folders, given: string): { id: string; ref: ApplicationR
   const dir = listedIn(apps, given) ? null : findSession(sessionsDir, given);
   const id = dir ? path.basename(dir) : given;
   return { id, ref: (dir ? shownFolder(dir, rootDirOf(s), apps) : listedIn(apps, id)) ?? null, apps };
+}
+
+/** The folder of the vacancy's page, found as the page finds it (by any analysis of it, not only one it lists). */
+function pageFolder(s: Folders, id: string): ApplicationRef {
+  const { ref } = vacancyById(s, id);
+  if (!ref) throw new Error(tr('У этой вакансии ещё нет папки отклика.', 'This vacancy has no application folder yet.'));
+  return ref;
 }
 
 /** Every analysis of the vacancy a page is opened by, the one asked for first: its notes can be under any of them. */

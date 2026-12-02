@@ -30,7 +30,8 @@ export function addEmails(list: VacancyEmail[], text: string, source: VacancyEma
     const known = all.get(addressKey(address));
     if (!known || (source === 'vacancy' && known.source === 'letter')) all.set(addressKey(address), { address, source });
   }
-  return [...all.values()].filter((e) => isContact(e.address, own));
+  // One linked by hand stays: the user's choice.
+  return [...all.values()].filter((e) => e.source === 'user' || isContact(e.address, own));
 }
 
 /** After letters were taken away: without the addresses that only those had. `left`: the text of the others. */

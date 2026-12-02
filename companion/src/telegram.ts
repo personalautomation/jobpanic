@@ -254,7 +254,6 @@ export async function telegramLogout(): Promise<TelegramStatus> {
 
 const SEND_MS = 180_000; // the upload of the resume
 
-/** The signed-in account's sender: refuses when there is no login. */
 const kindOf = (chat: Td): TelegramChatKind => {
   const type = chat.type as Td | undefined;
   return type?.['@type'] === 'chatTypePrivate' || type?.['@type'] === 'chatTypeSecret' ? 'private' : type?.['@type'] === 'chatTypeSupergroup' && type.is_channel ? 'channel' : 'group';
@@ -342,6 +341,7 @@ export async function telegramThreads(chats: TelegramChatLink[], usernames: stri
   return threads;
 }
 
+/** The signed-in account's sender: refuses when there is no login. */
 export async function telegramSender(): Promise<TelegramSender> {
   if (!built()) throw new Error(tr('Мост к Telegram не собран.', 'The Telegram bridge is not built.'));
   const b = await open();

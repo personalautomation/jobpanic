@@ -32,8 +32,10 @@ To services you set up yourself:
   local journal you can read (🔍 Audit).
 - **Telegram**, only when you sign in to it in the settings: directly, with Telegram's own library (TDLib), as your own
   account. JobPanic sends only one kind of message: the application, your resume with a short caption, to a Telegram
-  contact the vacancy names, when you press "Send in Telegram". It cannot edit or delete messages, mark them as read
-  or join chats. Every sending, and every failed attempt, is written to the same journal (🔍 Audit).
+  contact the vacancy names or you linked to it, when you press "Send in Telegram". It cannot edit or delete messages,
+  mark them as read or join chats. Every sending, and every failed attempt, is written to the same journal (🔍 Audit).
+  To link a chat to a vacancy it lists your newest chats, and a vacancy's page reads the latest messages of the chats
+  and contacts linked to it; they are shown on your computer and sent nowhere.
 
 On by default, to find a vacancy's original posting (the setting "Look for the original posting" turns it off):
 

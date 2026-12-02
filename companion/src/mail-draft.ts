@@ -43,14 +43,15 @@ export const userEmails = (app: Pick<Application, 'emails'>) => (app.emails ?? [
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 /** Subject, plain body and HTML body in the vacancy's language; in the HTML the title links to the vacancy. */
-export function draftLetter(processed: PostProcessed, url: string): { subject: string; body: string; htmlBody: string } {
+export function draftLetter(processed: PostProcessed, url: string, given = ''): { subject: string; body: string; htmlBody: string } {
   let templates: Record<string, { subject: string; body: string }> = {};
   try {
     templates = JSON.parse(fs.readFileSync(ruleFile('email-message.json'), 'utf8'));
   } catch {}
   const lang = (processed.result.vacancy.language ?? '').toLowerCase().slice(0, 2);
   const t = templates[lang] ?? templates.en ?? { subject: 'Application: {position}', body: 'Hello,\n\nI see you are looking for a {position}.\nPlease find my resume attached.' };
-  const title = processed.result.vacancy.title.trim() || processed.result.vacancy.position || '';
+  // The application's title wins: the user may have corrected the model's.
+  const title = given.trim() || processed.result.vacancy.title.trim() || processed.result.vacancy.position || '';
   const link = url ? `<a href="${escape(url)}">${escape(title)}</a>` : escape(title);
   return {
     subject: t.subject.replace('{position}', () => title),
@@ -81,7 +82,7 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
   const strangers = wanted.filter((a) => !known.has(a));
   if (!wanted.length || strangers.length) return refuse(tr(`Этих адресов нет в тексте вакансии: ${strangers.join(', ')}`, `These addresses are not in the vacancy text: ${strangers.join(', ')}`));
 
-  const letter = draftLetter(processed, app.mainUrl?.url ?? app.urls[0] ?? '');
+  const letter = draftLetter(processed, app.mainUrl?.url ?? app.urls[0] ?? '', app.title);
   // Claude Code puts the file in by this reference when the call runs: its bytes never pass through the model.
   const sha = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
   const input = {
@@ -98,8 +99,9 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
   } catch (e) {
     returned = { error: e instanceof Error ? e.message : String(e) };
   }
-  const data = returned && 'data' in returned ? (returned.data as { id?: string; viewUrl?: string }) : null;
-  if (!data?.id) {
+  // A note instead of JSON (as trash_message can answer) still means it was made, without its id.
+  const data = returned && 'data' in returned ? (typeof returned.data === 'string' && returned.data.trim() ? { id: '', viewUrl: '' } : (returned.data as { id?: string; viewUrl?: string })) : null;
+  if (!data || data.id === undefined) {
     const error = returned && 'error' in returned ? returned.error : tr('Gmail не вернул черновик.', 'Gmail returned no draft.');
     audit(rootDir, 'gmail', [line(error)]);
     throw new Error(error);

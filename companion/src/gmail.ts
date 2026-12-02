@@ -24,6 +24,12 @@ export type Gmail = (tool: GmailTool, inputs: Input[]) => Promise<GmailRun>;
 export const GMAIL_MODEL = 'claude-haiku-5-5';
 const PREFIX = 'mcp__claude_ai_Gmail__';
 
+/** The input asked for. Only an attachment's content may differ: Claude Code fills in a file reference (create_draft). */
+function sameCall(input: Input, call: unknown): boolean {
+  const bare = (x: any) => (Array.isArray(x?.attachments) ? { ...x, attachments: x.attachments.map((a: any) => ({ ...a, content: '' })) } : x);
+  return isDeepStrictEqual(input, call) || (Array.isArray(input.attachments) && isDeepStrictEqual(bare(input), bare(call)));
+}
+
 /** The results of these calls in the output of `claude -p --output-format stream-json`. */
 export function readCalls(output: string, tool: string, inputs: Input[]): GmailRun & { hasTool: boolean } {
   const calls = new Map<string, unknown>();
@@ -43,9 +49,7 @@ export function readCalls(output: string, tool: string, inputs: Input[]): GmailR
     for (const c of content) {
       if (m.type === 'assistant' && c.type === 'tool_use' && c.name === tool) calls.set(c.id, c.input);
       if (m.type !== 'user' || c.type !== 'tool_result' || !calls.has(c.tool_use_id)) continue;
-      let i = inputs.findIndex((input, n) => !(results[n] && 'data' in results[n]) && isDeepStrictEqual(input, calls.get(c.tool_use_id)));
-      // One call asked: its result, also when the input was changed on the way (a file reference filled in).
-      if (i < 0 && inputs.length === 1 && !(results[0] && 'data' in results[0])) i = 0;
+      const i = inputs.findIndex((input, n) => !(results[n] && 'data' in results[n]) && sameCall(input, calls.get(c.tool_use_id)));
       if (i < 0) continue;
       // The model gets only the beginning of a long result (50 KB): the whole one is beside it.
       const whole = content.length === 1 ? m.tool_use_result?.content : undefined;

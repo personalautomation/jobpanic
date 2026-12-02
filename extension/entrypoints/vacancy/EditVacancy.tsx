@@ -8,7 +8,7 @@ import { loadSettings } from '../../lib/settings.ts';
 /** True when it was saved (an error is shown beside). */
 type Save = (edit: VacancyEdit) => Promise<boolean>;
 
-const chatKind = (c: TelegramChatLink) => (c.chat === 'private' ? tr('личный', 'private') : c.chat === 'group' ? tr('группа', 'group') : tr('канал', 'channel'));
+const chatKind = (c: TelegramChatLink) => ({ private: tr('личный', 'private'), group: tr('группа', 'group'), channel: tr('канал', 'channel') })[c.chat];
 
 /**
  * What the user can change on the vacancy's page (only in its folder): its data, and what it is linked to: e-mail
@@ -32,7 +32,7 @@ export function EditVacancy({ id, v, app, onSaved }: { id: string; v: SavedVacan
         label={tr('E-mail вакансии', 'E-mail addresses of the vacancy')}
         hint={tr('Письма с этих адресов и на них привязываются к вакансии; привязанный вручную адрес предлагается для черновика отклика.', 'Letters from and to them are linked to the vacancy; one linked by hand is offered for the application draft.')}
         placeholder="name@company.com"
-        items={(app.emails ?? []).map((e) => ({ key: e.address, text: e.address, note: e.source === 'user' ? '' : e.source === 'vacancy' ? tr('из текста', 'from the text') : tr('из писем', 'from letters') }))}
+        items={(app.emails ?? []).map((e) => ({ key: e.address, text: e.address, fixed: e.source !== 'user', note: e.source === 'user' ? '' : e.source === 'vacancy' ? tr('из текста', 'from the text') : tr('из писем', 'from letters') }))}
         onChange={(list) => save({ emails: list })}
         busy={action.busy}
       />
@@ -88,7 +88,8 @@ function Fields({ v, app, save, busy }: { v: SavedVacancy; app: Application; sav
 
 function List({ label, hint, placeholder, items, onChange, busy }: {
   label: string; hint: string; placeholder: string; busy: boolean;
-  items: { key: string; text: string; note?: string; href?: string }[];
+  /** fixed: found in the text or the letters, which would bring it back: not unlinked here. */
+  items: { key: string; text: string; note?: string; href?: string; fixed?: boolean }[];
   onChange: (list: string[]) => Promise<boolean>;
 }) {
   const [value, setValue] = useState('');
@@ -101,7 +102,7 @@ function List({ label, hint, placeholder, items, onChange, busy }: {
           <span key={i.key} className="chip">
             {i.href ? <a href={i.href} target="_blank" rel="noreferrer">{i.text}</a> : i.text}
             {i.note && <span className="muted"> · {i.note}</span>}
-            <button className="linklike" disabled={busy} title={tr('Отвязать', 'Unlink')} onClick={() => void onChange(keys.filter((k) => k !== i.key))}> ✕</button>
+            {!i.fixed && <button className="linklike" disabled={busy} title={tr('Отвязать', 'Unlink')} onClick={() => void onChange(keys.filter((k) => k !== i.key))}> ✕</button>}
           </span>
         ))}
         <form className="row" onSubmit={(e) => (e.preventDefault(), value.trim() && void onChange([...keys, value.trim()]).then((ok) => ok && setValue('')))}>

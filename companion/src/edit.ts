@@ -26,10 +26,11 @@ const line = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 /** The text after «## Описание» replaced, the rest of vacancy.md kept (a file is made when there is none). */
 export function withDescription(md: string | null, description: string, app: Pick<Application, 'title' | 'company' | 'urls'>): string {
-  const text = (md ?? `# ${app.title}\n\n${app.company}\n\nURL: ${app.urls[0] ?? ''}\n\n## Описание\n`).replace(/\r\n/g, '\n');
+  // A leading and a trailing line break, so that the heading is found also first or last in the file.
+  const text = `\n${(md ?? `# ${app.title}\n\n${app.company}\n\nURL: ${app.urls[0] ?? ''}\n\n## Описание\n`).replace(/\r\n/g, '\n')}\n`;
   const at = text.indexOf('\n## Описание\n');
   const head = at < 0 ? `${text.trimEnd()}\n` : text.slice(0, at + 1);
-  return `${head}## Описание\n\n${description.trim()}\n`;
+  return `${head.slice(1)}## Описание\n\n${description.trim()}\n`;
 }
 
 /** Applies the changes given (the lists are whole: what is missing from one is taken away). Throws on a wrong value, before any write. */

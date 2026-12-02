@@ -107,7 +107,7 @@ in that session's `error.txt` (when the session itself could not be saved, its k
 mkdir`); of `/source/candidates` nowhere (it can quote the model); of every other route in the
 companion's journal (`npm run service:logs` or `journalctl --user -u jobpanic-companion`), where every error answer
 is one line with the route, the status and the cause, except for those two and the routes that read letters or notes
-(`QUOTING_ROUTES` in server.ts: `/history`, `/sessions/:id/vacancy`, `/sessions/:id/notes`, `/mail/*`): of them only its kind (`Error EACCES`). "🐞 Скопировать для
+(`QUOTING_ROUTES` in server.ts: `/history`, `/sessions/:id/vacancy`, `/sessions/:id/notes`, `/sessions/:id/edit`, `/sessions/:id/telegram/messages`, `/audit`, `/mail/*`): of them only its kind (`Error EACCES`). "🐞 Скопировать для
 Claude" next to an error copies the versions, the settings without the key and the latest entries. The build is not
 minified, so stacks have function names. In tests against a separate companion set `rootDir` in the extension's
 settings too: its default is the user's real folder.
@@ -361,7 +361,7 @@ page it has read, before anything is sent (a tab still loading has its old addre
    While a check goes on the panel asks `/mail/progress` every second (in the companion's memory; `share` is a guess). Analyses show their
    step and the time (`LoadingStep`), no share: how long Claude takes is not known. Both use `Progress.tsx`.
 7. Audit (the dashboard's «🔍 Аудит», `#audit`, `entrypoints/dashboard/Audit.tsx`, `/audit`, `companion/src/mail-audit.ts`): every
-   call that changes Gmail (`trash_message`, `label_message`, `create_label`), done or failed, is a line of the shared journal `<root>\audit.jsonl`
+   call that changes Gmail (`trash_message`, `label_message`, `create_label`, `create_draft`), done or failed, is a line of the shared journal `<root>\audit.jsonl`
    (`companion/src/audit.ts`: `audit(root, channel, …)`, only appended to; `channel` gmail or telegram (see Telegram); the older Gmail lines stay in
    `<root>\mail\audit.jsonl`, read first, never written); what was done before it is restored from the trash times in application.json and the last report's labels (↺).
    Tabs: the changes in Gmail and the sendings in Telegram (with what waits for the next check), the linked letters, the vacancies' addresses, the unlinked letters and the no's.
@@ -450,11 +450,11 @@ Telegram" (`lib/TelegramSend.tsx`) sends ONE message, the resume file with the c
 the user's tick), from the user's account, never to a channel (refused by the companion too); one that went out marks the
 application sent (as its button). Only private chats are ticked at first.
 Contacts come from the analysis (`contacts`, step C in `rules/ats-text.md`: `apply` or `other`) and count only when in the
-folder's vacancy.md; invite links are none. Every sending, done, failed or refused, is an audit line (channel telegram).
+folder's vacancy.md, or are linked by hand on the vacancy's page (`telegram.contacts`); invite links are none. Every sending, done, failed or refused, is an audit line (channel telegram).
 E-mail (the user's decision: a letter cannot be taken back): next to it, "✉ Draft in Gmail" makes ONE Gmail DRAFT, never a sent
 letter (`companion/src/mail-draft.ts`, `/sessions/:id/email/draft`, connector tool `create_draft` alone in its run), to the ticked
-addresses of the analysis's `contacts` that are written whole in the folder's vacancy.md (`apply` ticked at first): the resume
+addresses of the analysis's `contacts` that are written whole in the folder's vacancy.md, and those linked by hand (`apply` ticked at first): the resume
 attached by a file reference (`sha256:<hash>:<path>`, filled in by Claude Code: its bytes never pass through the model), the
 text of `rules/email-message.json` by `vacancy.language`, the user's signature. Listed as `emailDrafts` in application.json;
 audited (channel gmail, action draft, done or failed or refused). It marks nothing: the letter sent is found by the mail check.
-Next (the plan): reading chats and linking them.
+Chats are linked by hand and their latest messages shown on the vacancy's page (Dashboard section). Next (the plan): saving them to the folder.

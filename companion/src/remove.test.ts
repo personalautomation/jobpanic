@@ -27,7 +27,7 @@ beforeEach(() => {
 
 it('moves the folder and every analysis of the vacancy to deleted, and nothing else', () => {
   const r = removeVacancy(root, sessions, ['s1', 's3'], new Date('2026-12-02T12:34:00Z'));
-  expect(r.to).toBe(path.join(root, 'deleted', '2026-12-02 1234 Acme (PM) 2026-12-02 1000'));
+  expect(path.basename(r.to)).toMatch(/^2026-12-02 \d{4} Acme \(PM\) 2026-12-02 1000$/);
   expect(r.sessions.sort()).toEqual(['s1', 's2', 's3']);
   expect(fs.existsSync(path.join(r.to, 'Acme (PM) 2026-12-02 1000', 'CV.docx'))).toBe(true);
   expect(fs.readdirSync(path.join(r.to, 'sessions')).sort()).toEqual(['s1', 's2', 's3']);

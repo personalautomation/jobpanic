@@ -10,7 +10,9 @@ import { findSession } from './vacancy-match.ts';
 
 export const DELETED = 'deleted';
 
-const stamp = (d: Date) => d.toISOString().slice(0, 16).replace('T', ' ').replace(':', '');
+const p = (n: number) => String(n).padStart(2, '0');
+/** Local time, as the vacancy folders' names. */
+const stamp = (d: Date) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}${p(d.getMinutes())}`;
 
 /**
  * Moves the vacancy of `ids` (its analyses and an application's id) out of the way: the application that lists one of
@@ -33,6 +35,19 @@ export function removeVacancy(rootDir: string, sessionsDir: string, ids: string[
     throw new Error(busy ? tr('Папка вакансии занята: закройте её резюме в Word и окно Проводника и попробуйте ещё раз.', 'The vacancy folder is in use: close its resume in Word and its Explorer window, and try again.') : (e as Error).message);
   }
   if (dirs.length) fs.mkdirSync(path.join(to, 'sessions'));
-  for (const dir of dirs) fs.renameSync(dir, path.join(to, 'sessions', path.basename(dir)));
+  // The rest is moved also when one is held open (a follow-up chat in Claude): it stays as an analysis without a folder.
+  const held = dirs.filter((dir) => {
+    try {
+      fs.renameSync(dir, path.join(to, 'sessions', path.basename(dir)));
+      return false;
+    } catch {
+      return true;
+    }
+  });
+  if (held.length)
+    throw new Error(tr(
+      `Папка вакансии перенесена в deleted, но ${held.length} анализ(а) не удалось перенести: их папки открыты (чат в Claude?). Закройте их и удалите строку ещё раз.`,
+      `The vacancy folder went to deleted, but ${held.length} analysis folder(s) could not be moved: they are open (a chat in Claude?). Close them and remove the row again.`,
+    ));
   return { to, folder: !!ref, sessions: dirs.map((d) => path.basename(d)) };
 }

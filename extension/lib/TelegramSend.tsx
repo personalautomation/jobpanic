@@ -57,7 +57,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
     };
   }, [sessionId]);
 
-  if (error && !contacts) return <div className="muted small">Telegram: {error}</div>;
+  if (error && !contacts) return <div className="muted small">{tr('Контакты для отклика', 'Contacts for the application')}: {error}</div>;
   if (!contacts?.length && !emails.length) return null;
   // A confirmed sending wins over an unconfirmed one before it.
   const sentTo = (c: TelegramContact) => {

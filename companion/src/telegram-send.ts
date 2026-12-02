@@ -41,14 +41,15 @@ export function vacancyFileText(folder: string): string {
 }
 
 /** The caption in the vacancy's language, with the title as a link to the vacancy (offsets in UTF-16 units, as TDLib's). */
-export function caption(processed: PostProcessed, url: string): { text: string; entities: { offset: number; length: number; url: string }[] } {
+export function caption(processed: PostProcessed, url: string, given = ''): { text: string; entities: { offset: number; length: number; url: string }[] } {
   let templates: Record<string, string> = {};
   try {
     templates = JSON.parse(fs.readFileSync(ruleFile('telegram-message.json'), 'utf8'));
   } catch {}
   const lang = (processed.result.vacancy.language ?? '').toLowerCase().slice(0, 2);
   const template = templates[lang] ?? templates.en ?? 'Hello,\nI see you are looking for a {position}.\nPlease find my resume attached.';
-  const title = processed.result.vacancy.title.trim() || processed.result.vacancy.position || '';
+  // The application's title wins: the user may have corrected the model's.
+  const title = given.trim() || processed.result.vacancy.title.trim() || processed.result.vacancy.position || '';
   const at = template.indexOf('{position}');
   const text = template.replace('{position}', () => title);
   return { text, entities: at >= 0 && url && title ? [{ offset: at, length: title.length, url }] : [] };
@@ -104,7 +105,7 @@ export async function sendApplication(
   const known = new Map(telegramContacts(processed, vacancyFileText(ref.folder), app.telegram?.contacts).map((c) => [c.username.toLowerCase(), c.username]));
   // Confirmed ones only: an unconfirmed one goes again when the user ticks it, after checking the chat.
   const already = new Set((app.telegram?.sent ?? []).filter((s) => !s.unconfirmed).map((s) => s.to.replace(/^@/, '').toLowerCase()));
-  const { text: body, entities } = caption(processed, app.mainUrl?.url ?? app.urls[0] ?? '');
+  const { text: body, entities } = caption(processed, app.mainUrl?.url ?? app.urls[0] ?? '', app.title);
 
   const result: SendResult = { sent: [], failed: [] };
   const fail = (name: string, error: string) => {
