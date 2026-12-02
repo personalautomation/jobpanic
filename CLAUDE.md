@@ -199,7 +199,8 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
 - With a key, on `hirify.me/jobs/<slug>`: "↗ Открыть оригинал" (`HirifyOriginal` in App.tsx) instead of the search for the original. One reveal,
   only on a click (100 a day, carried over up to 200; the same vacancy again is free). The API takes the slug of the address as the id.
 - Hirify rewrites the texts, so the page is compared with the employer's text (`/original`, its field is not documented: the longest text).
-  `openHirifyOriginal` links it only when `confident`, as any original; otherwise a plain tab. Chats and e-mails are only shown.
+  `openHirifyOriginal` links it only when `confident`, as any original; otherwise a plain tab. Chats and e-mails are shown; its Telegram
+  contacts are also saved as `hirify.json` in the analysis (`/sessions/:id/hirify`; skipped when the companion is off or lacks it) and linked by themselves (Telegram section).
 - MCP is for Claude only (OAuth, no key): the options page just shows its address. New vacancies are not taken from the API yet;
   Hirify asks to read saved searches once or twice a day. A webhook needs a public address, which the companion does not have.
 Never judge its API by a headless test: headless Chromium gets ERR_HTTP2_PROTOCOL_ERROR, the same build in a window an answer (2026-12-01).
@@ -453,7 +454,10 @@ Telegram" (`lib/TelegramSend.tsx`) sends ONE message, the resume file with the c
 the user's tick), from the user's account, never to a channel (refused by the companion too); one that went out marks the
 application sent (as its button). Only private chats are ticked at first.
 Contacts come from the analysis (`contacts`, step C in `rules/ats-text.md`: `apply` or `other`) and count only when in the
-folder's vacancy.md, or are linked by hand on the vacancy's page (`telegram.contacts`); invite links are none. Every sending, done, failed or refused, is an audit line (channel telegram).
+folder's vacancy.md, or are linked by hand on the vacancy's page (`telegram.contacts`); invite links are none.
+Linked by themselves (the user's decision, 2026-12-02; `autoTelegram`): only a contact to apply to (`apply`) in the text of one of the
+vacancy's analyses that is in the folder's vacancy.md, and one Hirify gave (`hirify.json`); all others only by hand. They are offered for
+sending and their messages shown like those linked by hand; one unlinked on the page is kept in `telegram.removed`, never linked or offered again. Every sending, done, failed or refused, is an audit line (channel telegram).
 E-mail (the user's decision: a letter cannot be taken back): next to it, "✉ Draft in Gmail" makes ONE Gmail DRAFT, never a sent
 letter (`companion/src/mail-draft.ts`, `/sessions/:id/email/draft`, connector tool `create_draft` alone in its run), to the ticked
 addresses of the analysis's `contacts` that are written whole in the folder's vacancy.md, and those linked by hand (never one unlinked, `emailsRemoved`) (`apply` ticked at first): the resume

@@ -40,7 +40,8 @@ export interface Application extends Markable {
   manual?: string;
   /** The application sent in Telegram, to each contact once (telegram-send.ts). */
   /** sent: the application in Telegram, to each contact once (telegram-send.ts); contacts, chats: linked by hand (edit.ts). */
-  telegram?: { sent?: TelegramSent[]; contacts?: string[]; chats?: TelegramChatLink[] };
+  /** contacts: linked by hand; removed: unlinked by hand (lower case), never linked by themselves again (autoTelegram). */
+  telegram?: { sent?: TelegramSent[]; contacts?: string[]; removed?: string[]; chats?: TelegramChatLink[] };
   /** Gmail drafts of the application (mail-draft.ts); the user sends them. */
   emailDrafts?: EmailDraft[];
 }

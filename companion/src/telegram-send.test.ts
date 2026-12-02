@@ -6,7 +6,8 @@ import type { PostProcessed, VacancyContact } from '../../shared/analysis.ts';
 import { telegramUsername } from '../../shared/telegram.ts';
 import { type Application, readApplication, writeApplication } from './applications.ts';
 import { readAudit } from './audit.ts';
-import { type TelegramSender, TelegramUnconfirmed, caption, sendApplication, telegramContacts } from './telegram-send.ts';
+import { editVacancy } from './edit.ts';
+import { type TelegramSender, TelegramUnconfirmed, autoTelegram, caption, sendApplication, telegramContacts } from './telegram-send.ts';
 
 let root: string;
 let folder: string;
@@ -116,4 +117,21 @@ it('sends nothing before the changes are accepted or without a login, and writes
     ['@anna_hr', false, expect.stringMatching(/Принять все правки/)],
     ['@acme_jobs', false, expect.stringMatching(/Принять все правки/)],
   ]);
+});
+
+it('links by themselves only the contacts to apply to in the vacancy text and those Hirify gave; never one unlinked', () => {
+  const sessions = path.join(root, 'sessions');
+  fs.mkdirSync(path.join(sessions, 's1'), { recursive: true });
+  fs.writeFileSync(path.join(sessions, 's1', 'result.json'), JSON.stringify(processed([contact('@anna_hr'), contact('@acme_news', 'other'), contact('@made_up')])));
+  fs.writeFileSync(path.join(sessions, 's1', 'hirify.json'), JSON.stringify({ contacts: ['https://t.me/hirify_recruiter', 'hr@acme.com'] }));
+  const app = readApplication(folder)!;
+  expect(autoTelegram(app, folder, sessions)).toEqual([{ username: 'anna_hr', why: 'vacancy' }, { username: 'hirify_recruiter', why: 'hirify' }]);
+  // Offered for the application too.
+  expect(telegramContacts(processed([]), '', app, autoTelegram(app, folder, sessions)).map((c) => [c.username, c.apply])).toEqual([['anna_hr', true], ['hirify_recruiter', true]]);
+  // Unlinked on the page: remembered, never linked again until linked by hand.
+  const after = editVacancy({ folder, app }, sessions, { telegram: ['anna_hr'] });
+  expect(after.telegram).toMatchObject({ removed: ['hirify_recruiter'], contacts: [] });
+  expect(autoTelegram(after, folder, sessions).map((x) => x.username)).toEqual(['anna_hr']);
+  expect(telegramContacts(processed([contact('@hirify_recruiter')]), 'hirify_recruiter', after).map((c) => c.username)).toEqual([]);
+  expect(editVacancy({ folder, app: after }, sessions, { telegram: ['anna_hr', 'hirify_recruiter'] }).telegram?.removed).toBeUndefined();
 });

@@ -25,7 +25,7 @@ To services you set up yourself:
   and, when you check letters, their senders, subjects and texts (and the words of a letter search you type). It goes
   with your own API key or your own Claude subscription, under Anthropic's terms.
 - **Hirify**, only when you enter its key: the vacancy's address, when you ask to open its original. The key is never
-  sent anywhere else.
+  sent anywhere else. The Telegram contacts Hirify gives for a vacancy are kept with its analysis on your computer.
 - **Gmail**, only when you ask for it (✉, or the extension's icon or ↻ on a Gmail page): through your own Claude's
   Gmail connector. JobPanic never sends a letter: on your click it can make a draft of the application (your resume
   attached) for you to send. Every change made in your mailbox (a label, a move to the trash, a draft) is written to a

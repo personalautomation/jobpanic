@@ -38,9 +38,12 @@ export function EditVacancy({ id, v, app, onSaved }: { id: string; v: SavedVacan
       />
       <List
         label={tr('Telegram-контакты', 'Telegram contacts')}
-        hint={tr('Предлагаются для отклика в Telegram вместе с найденными в тексте.', 'Offered for the application in Telegram with those found in the text.')}
+        hint={tr('Предлагаются для отклика в Telegram, их сообщения показаны ниже. Контакт для отклика из текста вакансии или от Hirify привязывается сам; отвязанный больше не привяжется.', 'Offered for the application in Telegram; their messages are shown below. A contact to apply to in the vacancy text or given by Hirify is linked by itself; an unlinked one is never linked again.')}
         placeholder="@username"
-        items={(app.telegram?.contacts ?? []).map((u) => ({ key: u, text: `@${u}`, href: `https://t.me/${u}` }))}
+        items={[
+          ...(v.telegramAuto ?? []).map((x) => ({ key: x.username, text: `@${x.username}`, href: `https://t.me/${x.username}`, note: x.why === 'hirify' ? tr('от Hirify', 'from Hirify') : tr('из текста', 'from the text') })),
+          ...(app.telegram?.contacts ?? []).filter((u) => !v.telegramAuto?.some((x) => x.username.toLowerCase() === u.toLowerCase())).map((u) => ({ key: u, text: `@${u}`, href: `https://t.me/${u}` })),
+        ]}
         onChange={(list) => save({ telegram: list })}
         busy={action.busy}
       />

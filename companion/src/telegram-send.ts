@@ -11,24 +11,68 @@ import { tr } from '../../shared/i18n.ts';
 import type { AuditEntry } from '../../shared/mail.ts';
 import { type TelegramChatKind, type TelegramContact, type TelegramSent, telegramUsername } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
-import { type ApplicationRef, readApplication, reportedOf, updateApplication } from './applications.ts';
+import { type Application, type ApplicationRef, readApplication, reportedOf, updateApplication } from './applications.ts';
 import { ruleFile } from './config.ts';
 
 /** The username written in the text as @name, t.me/name or telegram.me/name (not a part of a word, an address or a path). */
 const inText = (text: string, username: string) => new RegExp(`(?<![A-Za-z0-9_])(?:@|(?:t|telegram)\\.me/)${username}(?![A-Za-z0-9_])`, 'i').test(text);
 
+/** What Hirify gave for an analysis (`<session>/hirify.json`): the Telegram usernames among its contacts. */
+export const HIRIFY_FILE = 'hirify.json';
+export function hirifyTelegram(dir: string): string[] {
+  try {
+    const { contacts } = JSON.parse(fs.readFileSync(path.join(dir, HIRIFY_FILE), 'utf8')) as { contacts?: unknown };
+    return Array.isArray(contacts) ? contacts.flatMap((c) => (typeof c === 'string' && telegramUsername(c)) || []) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * The Telegram contacts linked to a vacancy by themselves (the user's decision): those to apply to, named so in the text of
+ * one of its analyses that is in the folder's vacancy.md, or given by Hirify for one of them. Any other only by hand. One the
+ * user unlinked (`telegram.removed`) never again.
+ */
+export function autoTelegram(app: Application, folder: string, sessionsDir: string): { username: string; why: 'vacancy' | 'hirify' }[] {
+  const text = vacancyFileText(folder);
+  const removed = app.telegram?.removed ?? [];
+  const found = new Map<string, { username: string; why: 'vacancy' | 'hirify' }>();
+  const add = (username: string, why: 'vacancy' | 'hirify') => {
+    const key = username.toLowerCase();
+    if (!removed.includes(key) && !found.has(key)) found.set(key, { username, why });
+  };
+  for (const id of app.sessionIds) {
+    if (id === app.manual) continue;
+    const dir = path.join(sessionsDir, path.basename(id));
+    try {
+      const { result } = JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')) as PostProcessed;
+      for (const c of result.contacts ?? []) {
+        const username = c.kind === 'telegram' && c.purpose === 'apply' ? telegramUsername(c.value) : null;
+        if (username && inText(text, username)) add(username, 'vacancy');
+      }
+    } catch {} // no answer saved (an error session): nothing to link
+    for (const username of hirifyTelegram(dir)) add(username, 'hirify');
+  }
+  return [...found.values()];
+}
+
 /** The Telegram contacts of the analysis that are in the vacancy's text: only those may be written to. Kind of chat unknown here. */
-export function telegramContacts(processed: PostProcessed, vacancyText: string, linked: string[] = []): TelegramContact[] {
-  const seen = new Set<string>();
+export function telegramContacts(processed: PostProcessed, vacancyText: string, app?: Application, auto: { username: string; why: 'vacancy' | 'hirify' }[] = []): TelegramContact[] {
+  // Unlinked by hand on the vacancy's page: not offered.
+  const seen = new Set<string>(app?.telegram?.removed ?? []);
+  const fresh = (username: string) => !seen.has(username.toLowerCase()) && !!seen.add(username.toLowerCase());
   const found = (processed.result.contacts ?? []).flatMap((c) => {
     const username = c.kind === 'telegram' ? telegramUsername(c.value) : null;
-    if (!username || seen.has(username.toLowerCase()) || !inText(vacancyText, username)) return [];
-    seen.add(username.toLowerCase());
+    if (!username || !inText(vacancyText, username) || !fresh(username)) return [];
     return [{ username, apply: c.purpose === 'apply', quote: c.quote, chat: 'unknown' as const }];
   });
-  // Linked by hand on the vacancy's page: the user's choice, for the application.
-  const byHand = linked.filter((u) => !seen.has(u.toLowerCase())).map((username) => ({ username, apply: true, quote: tr('привязан вручную', 'linked by hand'), chat: 'unknown' as const }));
-  return [...found, ...byHand];
+  // Linked by themselves (another analysis of the vacancy, Hirify), then by hand: for the application.
+  const linked = [
+    ...auto.map((a) => ({ username: a.username, quote: a.why === 'hirify' ? tr('дал Hirify', 'given by Hirify') : tr('из текста вакансии', 'from the vacancy text') })),
+    ...(app?.telegram?.contacts ?? []).map((username) => ({ username, quote: tr('привязан вручную', 'linked by hand') })),
+  ];
+  const more = linked.filter((l) => fresh(l.username)).map((l) => ({ ...l, apply: true, chat: 'unknown' as const }));
+  return [...found, ...more];
 }
 
 /** The folder's vacancy.md, '' when it cannot be read: its contacts are the only ones that may be written to. */
@@ -90,6 +134,7 @@ export async function sendApplication(
   to: string[],
   getSender: () => Promise<TelegramSender>,
   now = () => new Date(),
+  sessionsDir = '',
 ): Promise<SendResult> {
   const wanted = [...new Set(to.map((t) => t.replace(/^@/, '').toLowerCase()))];
   const app = readApplication(ref.folder);
@@ -104,7 +149,8 @@ export async function sendApplication(
   if (!app.readyAt) return refuse(wanted, tr('Сначала нажмите «Принять все правки».', 'Press “Accept all changes” first.'));
   const file = app.cvFile && path.join(ref.folder, app.cvFile);
   if (!file || !fs.existsSync(file)) return refuse(wanted, tr('В папке вакансии нет резюме.', 'The vacancy folder has no resume.'));
-  const known = new Map(telegramContacts(processed, vacancyFileText(ref.folder), app.telegram?.contacts).map((c) => [c.username.toLowerCase(), c.username]));
+  const auto = sessionsDir ? autoTelegram(app, ref.folder, sessionsDir) : [];
+  const known = new Map(telegramContacts(processed, vacancyFileText(ref.folder), app, auto).map((c) => [c.username.toLowerCase(), c.username]));
   // Confirmed ones only: an unconfirmed one goes again when the user ticks it, after checking the chat.
   const already = new Set((app.telegram?.sent ?? []).filter((s) => !s.unconfirmed).map((s) => s.to.replace(/^@/, '').toLowerCase()));
   const { text: body, entities } = caption(processed, app.mainUrl?.url ?? app.urls[0] ?? '', app.title);

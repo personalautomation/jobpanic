@@ -10,6 +10,7 @@ import { type TelegramChatLink, telegramUsername } from '../../shared/telegram.t
 import { type Application, type ApplicationRef, forgetSavedText, readApplication, updateApplication } from './applications.ts';
 import { isContact } from './mail-contacts.ts';
 import { refreshMainUrl } from './main-url.ts';
+import { autoTelegram } from './telegram-send.ts';
 
 export interface VacancyEdit {
   company?: string;
@@ -60,6 +61,8 @@ export function editVacancy(ref: ApplicationRef, sessionsDir: string, e: Vacancy
     fs.writeFileSync(md, withDescription(fs.existsSync(md) ? fs.readFileSync(md, 'utf8') : null, e.description, ref.app));
     forgetSavedText(ref.folder);
   }
+  // Those linked by themselves are in the page's list too: one left out of it is unlinked like one linked by hand.
+  const auto = usernames && sessionsDir ? autoTelegram(ref.app, ref.folder, sessionsDir).map((x) => x.username.toLowerCase()) : [];
   const app = updateApplication(ref.folder, (a) => {
     if (e.company !== undefined) a.company = line(e.company);
     if (e.title !== undefined) a.title = line(e.title);
@@ -77,7 +80,14 @@ export function editVacancy(ref: ApplicationRef, sessionsDir: string, e: Vacancy
     }
     if (usernames || e.chats) {
       a.telegram = { ...a.telegram };
-      if (usernames) a.telegram.contacts = usernames.map(([, u]) => u!).filter((u, i, all) => all.findIndex((x) => x.toLowerCase() === u.toLowerCase()) === i);
+      if (usernames) {
+        const list = usernames.map(([, u]) => u!).filter((u, i, all) => all.findIndex((x) => x.toLowerCase() === u.toLowerCase()) === i);
+        const keys = list.map((u) => u.toLowerCase());
+        const gone = [...(a.telegram.contacts ?? []).map((u) => u.toLowerCase()), ...auto].filter((u) => !keys.includes(u));
+        a.telegram.removed = [...new Set([...(a.telegram.removed ?? []), ...gone])].filter((u) => !keys.includes(u));
+        if (!a.telegram.removed.length) delete a.telegram.removed;
+        a.telegram.contacts = list.filter((u) => !auto.includes(u.toLowerCase()));
+      }
       if (e.chats) a.telegram.chats = [...new Map(e.chats.map((c) => [c.chatId, { chatId: Number(c.chatId), title: line(String(c.title)), chat: c.chat }])).values()];
     }
   });

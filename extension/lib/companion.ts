@@ -53,7 +53,7 @@ export interface Application extends Markable {
   /** Added by hand: its own id, which is no analysis's. */
   manual?: string;
   /** The application sent in Telegram. */
-  telegram?: { sent?: TelegramSent[]; contacts?: string[]; chats?: TelegramChatLink[] };
+  telegram?: { sent?: TelegramSent[]; contacts?: string[]; removed?: string[]; chats?: TelegramChatLink[] };
 }
 
 export interface Previous {
@@ -275,6 +275,8 @@ export interface SavedVacancy {
   /** About its letters; only the companion has them. */
   questions?: MailQuestion[];
   application: Application | null;
+  /** Telegram contacts linked by themselves: to apply to, in the vacancy's text or given by Hirify. */
+  telegramAuto?: { username: string; why: 'vacancy' | 'hirify' }[];
   /** From the browser's memory (the companion did not give it): when the status was last known ('' = never). */
   statusAt?: string;
   /** Only the companion can compare it; none without an application. */
@@ -313,6 +315,9 @@ export const editVacancy = (s: Settings, id: string, edit: VacancyEdit) => inSes
 /** The latest messages of the vacancy's linked chats and contacts. */
 export const telegramThreads = (s: Settings, id: string) => inSession<{ threads: TelegramThread[] }>(s, id, 'telegram/messages', {}, TELEGRAM_MS);
 /** The newest Telegram chats, to link one to a vacancy. */
+/** Hirify's contacts of the analysis: its Telegram ones are linked to the vacancy by themselves. */
+export const saveHirifyContacts = (s: Settings, id: string, contacts: string[]) => inSession<{ saved: boolean }>(s, id, 'hirify', { contacts });
+
 export const telegramChats = (s: Settings) => request<{ chats: TelegramChatLink[] }>(s, '/telegram/chats', {}, getLang(), TELEGRAM_MS);
 /** The position written by hand: the application's title. */
 export const setTitle = (s: Settings, id: string, title: string) => inSession<{ application: Application }>(s, id, 'title', { title });

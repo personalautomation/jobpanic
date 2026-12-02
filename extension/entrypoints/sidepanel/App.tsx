@@ -39,7 +39,9 @@ import {
   insteadOfBrowser,
   openFolder,
   prepareCv,
+  saveHirifyContacts,
 } from '../../lib/companion.ts';
+import { telegramUsername } from '../../../shared/telegram.ts';
 import { ApplicationLink, CopyPath, Letters, ResumeChanges, answerLabel, fmtDate, statusLabel, vacancyPage } from '../../lib/ApplicationInfo.tsx';
 import { CopyForClaude, ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
@@ -709,6 +711,10 @@ function HirifyOriginal({ d, page }: { d: AnalyzeResponse; page: PageCapture }) 
       const found = await revealHirify(apiKey, slug);
       // Shown at once: whatever happens next, the reveal is not lost.
       setDone({ ...found, linked: false });
+      // A Telegram contact Hirify gives is linked to the vacancy by itself (the user's decision); without the companion it
+      // is not, and the same reveal again is free.
+      const telegram = found.contacts.filter((c) => telegramUsername(c));
+      if (telegram.length) void loadSettings().then((s) => saveHirifyContacts(s, id, telegram)).catch((e) => logProblem('Hirify contacts not saved', e, { sessionId: id }));
       if (!found.links.length) return;
       const text = await hirifyOriginalText(apiKey, slug).catch((e) => (void logProblem('Hirify original text not read', e, { sessionId: id }), null));
       const v = d.result.vacancy;

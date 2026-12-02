@@ -30,9 +30,9 @@ import { moveForms, saveForm } from './forms.ts';
 import { refreshMainUrl } from './main-url.ts';
 import { answerMail, checkMail, mailDeps, mailProgress, mailQuestions, readLetter } from './mail.ts';
 import { mailAudit } from './mail-audit.ts';
-import type { TelegramLogin } from '../../shared/telegram.ts';
+import { type TelegramLogin, telegramUsername } from '../../shared/telegram.ts';
 import { TelegramError, telegramChats, telegramLogin, telegramThreads, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
-import { caption, sendApplication, telegramContacts, vacancyFileText } from './telegram-send.ts';
+import { HIRIFY_FILE, autoTelegram, caption, sendApplication, telegramContacts, vacancyFileText } from './telegram-send.ts';
 import { draftLetter, emailContacts, makeDraft, userEmails } from './mail-draft.ts';
 import { type VacancyEdit, editVacancy } from './edit.ts';
 import { gmail } from './gmail.ts';
@@ -747,7 +747,7 @@ app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
   const { ref, processed } = telegramTarget(s, c.req.param('id')!);
   const text = caption(processed, '', ref.app.title).text; // the link is only in the entities
   const vacancyText = vacancyFileText(ref.folder);
-  const contacts = telegramContacts(processed, vacancyText, ref.app.telegram?.contacts);
+  const contacts = telegramContacts(processed, vacancyText, ref.app, autoTelegram(ref.app, ref.folder, sessionsDirOf(s)));
   // Why the kinds of chat are unknown (not signed in, not built, Telegram unreachable): shown in the panel.
   let telegramError = '';
   if (contacts.length) {
@@ -780,7 +780,7 @@ app.post('/sessions/:id/telegram/send', jsonOr400(async (c) => {
   const to = Array.isArray(s.to) ? s.to.filter((t): t is string => typeof t === 'string') : [];
   if (!to.length) throw new Error(tr('Не выбран ни один контакт.', 'No contact is ticked.'));
   const { ref, processed } = telegramTarget(s, c.req.param('id')!);
-  const r = await inFolderOrder(ref.folder, () => sendApplication(rootDirOf(s), ref, processed, to, telegramSender));
+  const r = await inFolderOrder(ref.folder, () => sendApplication(rootDirOf(s), ref, processed, to, telegramSender, undefined, sessionsDirOf(s)));
   let app = readApplication(ref.folder)!;
   const confirmed = r.sent.find((x) => !x.unconfirmed);
   if (confirmed && app.status !== 'applied') {
@@ -948,11 +948,25 @@ app.post('/sessions/:id/edit', jsonOr400(async (c) => {
 /** The latest messages of the vacancy's linked chats and contacts, for its page (reading only, nothing saved). */
 app.post('/sessions/:id/telegram/messages', jsonOr400(async (c) => {
   const s = await c.req.json<Folders>().catch(() => ({}) as Folders);
-  const { app: a } = pageFolder(s, c.req.param('id')!);
+  const { app: a, folder } = pageFolder(s, c.req.param('id')!);
   const chats = a.telegram?.chats ?? [];
-  const usernames = a.telegram?.contacts ?? [];
+  // Linked by hand, and those linked by themselves (autoTelegram).
+  const usernames = [...new Map([...(a.telegram?.contacts ?? []), ...autoTelegram(a, folder, sessionsDirOf(s)).map((x) => x.username)].map((u) => [u.toLowerCase(), u])).values()];
   if (!chats.length && !usernames.length) return { threads: [] };
   return { threads: await brief(telegramThreads(chats, usernames), 60_000, tr('Telegram отвечает слишком долго.', 'Telegram answers too slowly.')) };
+}));
+
+/**
+ * What Hirify gave for the analysis (the panel's "Open the original"): its Telegram contacts are linked to the vacancy by
+ * themselves (autoTelegram). An analysis the companion does not have yet is skipped: the same reveal again is free.
+ */
+app.post('/sessions/:id/hirify', jsonOr400(async (c) => {
+  const b = await c.req.json<Folders & { contacts?: unknown }>().catch(() => ({}) as Folders & { contacts?: unknown });
+  const contacts = Array.isArray(b.contacts) ? b.contacts.filter((x): x is string => typeof x === 'string' && !!telegramUsername(x)) : [];
+  const dir = findSession(sessionsDirOf(b), c.req.param('id')!);
+  if (!dir || !contacts.length) return { saved: false };
+  fs.writeFileSync(path.join(dir, HIRIFY_FILE), JSON.stringify({ at: new Date().toISOString(), contacts }, null, 2));
+  return { saved: true };
 }));
 
 /** The newest Telegram chats, to link one to a vacancy (reading only). */
@@ -1070,6 +1084,7 @@ app.post('/sessions/:id/vacancy', async (c) => {
       notes: notesOf(rootDirOf(s), ref, idsOfVacancy(s, id, ref)),
       questions: ref ? mailQuestions(rootDirOf(s), apps).questions.filter((q) => ref.app.sessionIds.includes(q.application)) : [],
       application: ref ? { ...ref.app, folder: toWindowsPath(ref.folder) } : null,
+      telegramAuto: ref ? autoTelegram(ref.app, ref.folder, sessionsDir) : [],
       resume: ref && (await sentCvDiff(ref, masterCvDirOf(s))),
     });
   } catch (e) {
