@@ -108,3 +108,12 @@ it('costs a vacancy as History does: the whole application, else its analyses; u
   expect(loose([row('a1', 0.1)])).toMatchObject({ costUsd: null, application: false, folder: false });
   expect(vacancies({ applications: [app({ sessionIds: ['manual-1'], manual: 'manual-1' })], analyses: [], notes: {}, costs: [] }, now)[0]!.costUsd).toBe(0);
 });
+
+it('shows a vacancy marked "Duplicate" as such, with nothing to do, unless it was sent after all', () => {
+  const duplicates = ['https://jobs.com/s1'];
+  const loose = vacancies({ applications: [], analyses: [analysis('s1')], notes: {}, duplicates }, now)[0]!;
+  expect(loose).toMatchObject({ stage: 'duplicate' });
+  expect(loose.todo).toBeUndefined();
+  expect(one({ status: 'ready', appliedAt: undefined }, { duplicates })).toMatchObject({ stage: 'duplicate' });
+  expect(one({}, { duplicates })).toMatchObject({ stage: 'sent' });
+});

@@ -9,8 +9,11 @@ import { type Note, mergeNotes } from '../../shared/notes.ts';
 import { canonicalUrl, hostOf, vacancyLinks } from '../../shared/urls.ts';
 import type { Application, SessionMeta } from './companion.ts';
 
-/** How far a vacancy is; each has one. sent: no answer but an automatic one; talk: somebody wrote; draft: not sent; fits, unfit: only analysed. */
-export type Stage = 'interview' | 'talk' | 'sent' | 'draft' | 'fits' | 'rejected' | 'unfit';
+/**
+ * How far a vacancy is; each has one. sent: no answer but an automatic one; talk: somebody wrote; draft: not sent; fits, unfit: only
+ * analysed; duplicate: marked so by the user (applied before, nothing to do), unless it was sent after all.
+ */
+export type Stage = 'interview' | 'talk' | 'sent' | 'duplicate' | 'draft' | 'fits' | 'rejected' | 'unfit';
 /** What the user can do about it. Never "mark it as sent": what proves it was sent marks it (shared/marks.ts sentByProof). reply: the last letter is a person's, and there is neither an answer (as far as is saved) nor a later note; quiet: nothing for a week. */
 export type Todo = 'reply' | 'draft' | 'quiet' | 'fits';
 export type Focus = 'ai' | 'dwh' | 'pharma' | 'finance';
@@ -94,12 +97,14 @@ export interface Source {
   notes: Record<string, Note[]>;
   /** The history's rows, for the costs; older backgrounds send none. */
   costs?: CostRow[];
+  /** The canonical addresses the user marked "Duplicate" (`lib/duplicates.ts`). */
+  duplicates?: string[];
 }
 
 const newest = <T extends { at: string }>(list: T[]): T | undefined => [...list].sort((a, b) => b.at.localeCompare(a.at))[0];
 
 /** An analysis belongs to the application that lists it, else has its address. The rest with one address and company are one vacancy. */
-export function vacancies({ applications, analyses, notes, costs = [] }: Source, now = Date.now()): Vacancy[] {
+export function vacancies({ applications, analyses, notes, costs = [], duplicates = [] }: Source, now = Date.now()): Vacancy[] {
   const groups = new Map<Application, Analysis[]>(applications.map((a) => [a, []]));
   const loose: Analysis[][] = [];
   for (const x of [...analyses].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
@@ -114,8 +119,8 @@ export function vacancies({ applications, analyses, notes, costs = [] }: Source,
   }
   const notesOf = (list: Analysis[], app?: Application) => mergeNotes(...[...list.map((x) => x.id), ...(app?.sessionIds ?? [])].map((id) => (Object.hasOwn(notes, id) ? notes[id] : [])), app?.notes);
   const all = [
-    ...[...groups].map(([app, list]) => ({ ...vacancy(list, notesOf(list, app), now, app), ...costOf(costs, list, app) })),
-    ...loose.map((list) => ({ ...vacancy(list, notesOf(list), now), ...costOf(costs, list) })),
+    ...[...groups].map(([app, list]) => ({ ...vacancy(list, notesOf(list, app), now, app, duplicates), ...costOf(costs, list, app) })),
+    ...loose.map((list) => ({ ...vacancy(list, notesOf(list), now, undefined, duplicates), ...costOf(costs, list) })),
   ];
   for (const v of all) v.sameCompany = all.filter((x) => x !== v && x.sent && sameCompany(x.company, v.company)).length;
   return all;
@@ -136,7 +141,7 @@ export function costOf(rows: CostRow[], analyses: Analysis[], app?: Application)
   return { costUsd: sumCosts(analyses.map((x) => rowOf(x.id)?.costUsd ?? (x.clientId ? rowOf(x.clientId)?.costUsd : undefined))), costApprox };
 }
 
-function vacancy(analyses: Analysis[], notes: Note[], now: number, app?: Application): Omit<Vacancy, 'costUsd' | 'costApprox'> {
+function vacancy(analyses: Analysis[], notes: Note[], now: number, app?: Application, duplicates: string[] = []): Omit<Vacancy, 'costUsd' | 'costApprox'> {
   const main = analyses.find((x) => x.id === app?.cvSessionId) ?? analyses[0];
   const about = main?.result.vacancy;
   const mail = [...(app?.mail ?? [])].sort((a, b) => a.date.localeCompare(b.date));
@@ -152,6 +157,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, app?: Applica
     : interviewAt ? 'interview'
     : talked ? 'talk'
     : sent ? 'sent'
+    : [...analyses.map((x) => x.url), ...(app?.urls ?? [])].some((u) => u && duplicates.includes(canonicalUrl(u))) ? 'duplicate'
     : app ? 'draft'
     : failed.length ? 'unfit' : 'fits';
   const events: Vacancy['last'][] = [

@@ -21,6 +21,7 @@ import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { SettingsForm } from '../../lib/SettingsForm.tsx';
 import { loadDecisions, undecided } from '../../lib/hirify-queue.ts';
+import { loadDuplicates } from '../../lib/duplicates.ts';
 import { Audit } from './Audit.tsx';
 import { ManualForm } from './ManualForm.tsx';
 
@@ -31,11 +32,12 @@ const stageLabel = (s: Stage): string =>
     sent: `📨 ${tr('ждём ответа', 'waiting for an answer')}`,
     draft: `📄 ${tr('не отправлено', 'not sent')}`,
     fits: `🔎 ${tr('подходит, отклика нет', 'fits, no application')}`,
+    duplicate: `⧉ ${tr('дубль: уже подавался', 'duplicate: applied before')}`,
     rejected: mailKindLabel('rejected'),
     unfit: `🚫 ${tr('не подошла', 'does not fit')}`,
   })[s];
 
-const STAGES: Stage[] = ['interview', 'talk', 'sent', 'draft', 'fits', 'rejected', 'unfit'];
+const STAGES: Stage[] = ['interview', 'talk', 'sent', 'draft', 'fits', 'duplicate', 'rejected', 'unfit'];
 const TODOS: Todo[] = ['reply', 'draft', 'quiet', 'fits'];
 
 /** The Hirify queue in a window of its own, on the whole screen: the vacancy on the left, the analysis on the right. */
@@ -84,7 +86,7 @@ type Filter = 'all' | 'mine' | 'sent' | 'received' | 'answered' | 'interviewed' 
 function matches(v: Vacancy, f: Filter): boolean {
   if (f.startsWith('stage:')) return v.stage === f.slice(6);
   if (f.startsWith('todo:')) return v.todo === f.slice(5);
-  return { all: true, mine: v.stage !== 'unfit', sent: v.sent, received: v.received, answered: v.answered, interviewed: !!v.interviewAt, refused: !!v.rejectedAt }[f as 'all'] ?? true;
+  return { all: true, mine: v.stage !== 'unfit' && v.stage !== 'duplicate', sent: v.sent, received: v.received, answered: v.answered, interviewed: !!v.interviewAt, refused: !!v.rejectedAt }[f as 'all'] ?? true;
 }
 
 type Sort = 'recent' | 'waiting' | 'applied' | 'company' | 'cost';
@@ -135,8 +137,9 @@ function DashboardPage() {
     const n = ++asked.current;
     setBusy(refresh);
     try {
-      const d = await dashboard(refresh);
+      const [d, dups] = await Promise.all([dashboard(refresh), loadDuplicates()]);
       if (n !== asked.current) return;
+      setDuplicates(dups);
       setData(d);
       setError('');
       if (d.link !== 'ok') return;
@@ -183,7 +186,8 @@ function DashboardPage() {
     void load(true);
   }, [load]);
 
-  const all = useMemo(() => (data ? vacancies(data) : []), [data]);
+  const [duplicates, setDuplicates] = useState<string[]>([]);
+  const all = useMemo(() => (data ? vacancies({ ...data, duplicates }) : []), [data, duplicates]);
   const shown = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const text = (v: Vacancy) => [v.company, v.title, v.location, v.site, v.note?.text, ...v.emails, ...v.links].join(' ').toLowerCase();
@@ -434,7 +438,7 @@ const markName = (k: Mark['kind']) => ({ applied: tr('Отклик отправ�
 function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolean; waiting: boolean; onChanged: (apps: Application[]) => void }) {
   const on = { applied: v.marked, interview: !!v.interviewAt, rejected: !!v.rejectedAt };
   // Only "sent" makes the application the others need.
-  const kinds: Mark['kind'][] = v.application ? ['applied', 'interview', 'rejected'] : v.stage === 'unfit' ? [] : ['applied'];
+  const kinds: Mark['kind'][] = v.application ? ['applied', 'interview', 'rejected'] : v.stage === 'unfit' || v.stage === 'duplicate' ? [] : ['applied'];
   return (
     <div className="row acts">
       {/* The folder first: the user's decision. */}
@@ -456,7 +460,7 @@ function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolea
           }}
         />
       ))}
-      {!v.application && v.analysed && v.stage !== 'unfit' && online && (
+      {!v.application && v.analysed && v.stage !== 'unfit' && v.stage !== 'duplicate' && online && (
         <MarkButton
           id={v.id}
           failed="resume not prepared"

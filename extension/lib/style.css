@@ -225,7 +225,8 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .dashboard table.vacancies .when, .dashboard table.vacancies .last { white-space: nowrap; }
 .dashboard table.vacancies tbody tr { cursor: pointer; }
 .dashboard table.vacancies tbody tr:hover { background: var(--card); }
-.dashboard table.vacancies tr.unfit, .dashboard table.vacancies tr.rejected { opacity: .75; }
+.dashboard table.vacancies tr.unfit, .dashboard table.vacancies tr.rejected, .dashboard table.vacancies tr.duplicate { opacity: .75; }
+.dashboard table.vacancies tr.duplicate { color: var(--muted); }
 .dashboard table.vacancies .todo { color: var(--warn-fg); font-weight: 600; }
 .vacancies .acts { justify-content: flex-start; gap: 4px; }
 .vacancies .acts button { font-size: 14px; padding: 1px 6px; }
