@@ -38,7 +38,6 @@ export interface TelegramContact {
   /** For the application, by the analysis: ticked at first. */
   apply: boolean;
   quote: string;
-  /** Known only when signed in to Telegram (`unknown` otherwise, or when the name was not found). */
   /** missing: Telegram has no such name; unknown: not checked (no login, Telegram slow or unreachable). */
   chat: TelegramChatKind | 'missing' | 'unknown';
 }

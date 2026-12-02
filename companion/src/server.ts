@@ -732,12 +732,12 @@ app.post('/sessions/:id/telegram', async (c) => {
     // Why the kinds of chat are unknown (not signed in, not built, Telegram unreachable): shown in the panel.
     let telegramError = '';
     if (contacts.length) {
-      // Briefly: the panel waits for this list. Only Telegram's own answer says a name is missing; a timeout says nothing.
+      // Briefly: the panel waits for this list. Only Telegram's "not found" (400) says a name is missing; a timeout, a rate limit or a refusal says nothing.
       const slow = tr('Telegram отвечает слишком долго.', 'Telegram answers too slowly.');
       const brief = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error(slow)), ms))]);
       const sender = await brief(telegramSender(), 30_000).catch((e: unknown) => ((telegramError = e instanceof Error ? e.message : String(e)), null));
       if (sender)
-        await Promise.all(contacts.map(async (t) => (t.chat = await brief(sender.resolve(t.username), 8000).then((r) => r.chat, (e) => (e instanceof TelegramError ? 'missing' as const : 'unknown' as const)))));
+        await Promise.all(contacts.map(async (t) => (t.chat = await brief(sender.resolve(t.username), 8000).then((r) => r.chat, (e) => (e instanceof TelegramError && e.code === 400 ? 'missing' as const : 'unknown' as const)))));
     }
     return c.json({ contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text });
   } catch (e) {
