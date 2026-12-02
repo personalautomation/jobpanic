@@ -178,7 +178,7 @@ export function HirifyWindow() {
   /** Earlier vacancies not decided: until they are, this one's message is not marked read. */
   const waiting = items.filter((i) => i.messageId < (item?.messageId ?? 0) && !i.read && !decided[i.messageId]).length;
   const label = (d: Decision | 'read') =>
-    d === 'gone' ? tr('снята с Hirify', 'taken down from Hirify') : d === 'seen' ? tr('👁 прочитана', '👁 read') :
+    d === 'gone' ? tr('снята с Hirify', 'taken down from Hirify') : d === 'duplicate' ? tr('⧉ дубль: уже подавался', '⧉ duplicate: applied already') : d === 'seen' ? tr('👁 прочитана', '👁 read') :
     d === 'no' ? tr('✕ не моё', '✕ not mine') : d === 'later' ? tr('⏸ позже', '⏸ later') : d === 'revealed' ? tr('↗ раскрыта', '↗ revealed') : tr('✓ прочитано в Telegram', '✓ read in Telegram');
 
   return (
@@ -210,6 +210,7 @@ export function HirifyWindow() {
             </span>
           ) : <span className="muted small">{fmtDate(item!.at)}</span>}
           <span>
+            <button disabled={!entry || entry.state.kind === 'loading'} onClick={() => void decide('duplicate')} title={tr('Уже подавался на неё: пометить прочитанным в Telegram и перейти к следующей', 'Applied to it already: mark it read in Telegram and go to the next one')}>⧉ {tr('Дубль', 'Duplicate')}</button>{' '}
             <button disabled={!entry || entry.state.kind === 'loading'} onClick={() => void decide('no')} title={tr('Не подходит: пометить прочитанным в Telegram и перейти к следующей', 'Not a fit: mark it read in Telegram and go to the next one')}>✕ {tr('Не моё', 'Not mine')}</button>{' '}
             <button disabled={!entry || entry.state.kind === 'loading'} onClick={() => void decide('later')} title={tr('В список «Отложенные» и к следующей; в Telegram пометить прочитанным', 'To the "Later" list and on to the next one; marked read in Telegram')}>⏸ {tr('Позже', 'Later')}</button>
           </span>
