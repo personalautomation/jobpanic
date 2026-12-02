@@ -290,3 +290,6 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .hirify-nav { justify-content: space-between; align-items: center; margin: 4px 0 8px; gap: 8px; }
 @media (max-width: 1000px) { .hirify-page { grid-template-columns: 1fr; height: auto; } .hirify-page > * { overflow: visible; } }
 .hirify-vacancy .skills .chip { border: 1px solid var(--line); font-size: 14px; }
+.hirify-vacancy mark { color: inherit; border-radius: 3px; padding: 0 1px; }
+.hirify-vacancy mark.good { background: color-mix(in srgb, var(--yes) 30%, transparent); }
+.hirify-vacancy mark.bad { background: color-mix(in srgb, var(--no) 30%, transparent); }

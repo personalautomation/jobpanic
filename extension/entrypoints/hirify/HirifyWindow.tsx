@@ -4,7 +4,8 @@
 // analysed when it is shown. The user decides: "Open the original" (in the analysis: one reveal), "Not mine" or "Later"
 // (a list of the browser's own). Decided messages are marked read in the bot's chat as soon as every one before them is
 // decided too: Telegram keeps one "read up to" per chat (`readUpTo`).
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { AnalysisResult } from '../../../shared/analysis.ts';
 import { locale, tr } from '../../../shared/i18n.ts';
 import type { HirifyQueueItem } from '../../../shared/telegram.ts';
 import { messageOf } from '../../lib/action.ts';
@@ -14,6 +15,7 @@ import { type Application, hirifyQueue, markHirifyRead } from '../../lib/compani
 import type { PageCapture } from '../../lib/extract.ts';
 import { HirifyGone, type HirifyVacancy, readHirifyVacancy } from '../../lib/hirify.ts';
 import { type Decision, type Decisions, type Later, loadDecisions, loadLater, readUpTo, saveDecisions, saveLater } from '../../lib/hirify-queue.ts';
+import { highlight, quotesOf } from '../../lib/highlight.ts';
 import { useLang } from '../../lib/lang.ts';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
@@ -183,7 +185,7 @@ export function HirifyWindow() {
     <div className="hirify-page">
       <article className="hirify-vacancy">
         {entry?.vacancy ? (
-          <VacancyView v={entry.vacancy} slug={item!.slug} />
+          <VacancyView v={entry.vacancy} slug={item!.slug} result={entry.state.kind === 'done' ? entry.state.data.result : undefined} />
         ) : entry?.page ? (
           // The API does not give it: Hirify's own page, as on the site.
           <iframe className="hirify-frame" src={hirifyPage(item!.slug)} title={item!.title} />
@@ -232,7 +234,8 @@ export function HirifyWindow() {
 type Read = HirifyQueueItem & { read?: boolean; gone?: boolean };
 
 /** The vacancy as Hirify shows it, from its API. */
-function VacancyView({ v, slug }: { v: HirifyVacancy; slug: string }) {
+function VacancyView({ v, slug, result }: { v: HirifyVacancy; slug: string; result?: AnalysisResult }) {
+  const pieces = useMemo(() => highlight(v.description ?? '', result ? quotesOf(result) : []), [v.description, result]);
   const en = locale().startsWith('en');
   const names = (list?: { name?: string; name_en?: string }[]) => (list ?? []).map((x) => (en ? x.name_en || x.name : x.name || x.name_en)).filter(Boolean).join(', ');
   const [min, max] = [v.salary?.min, v.salary?.max];
@@ -252,7 +255,8 @@ function VacancyView({ v, slug }: { v: HirifyVacancy; slug: string }) {
       {salary && <div className="salary">{salary}</div>}
       <div className="facts">{facts.join(' · ')}</div>
       {!!v.skills?.length && <div className="skills">{v.skills.map((s) => <span key={s} className="chip">{s}</span>)}</div>}
-      <div className="text">{v.description}</div>
+      {/* The analysis's quotes: red against the vacancy, green for it. */}
+      <div className="text">{pieces.map((p, i) => (p.tone ? <mark key={i} className={p.tone}>{p.text}</mark> : p.text))}</div>
       <p className="muted small">
         {v.created_at && `${tr('Опубликована', 'Published')} ${fmtDate(v.created_at)} · `}
         <a href={hirifyPage(slug)} target="_blank" rel="noreferrer">{tr('Открыть на hirify.me', 'Open on hirify.me')}</a>
