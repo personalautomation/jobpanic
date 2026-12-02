@@ -40,7 +40,6 @@ const stageLabel = (s: Stage): string =>
 const STAGES: Stage[] = ['interview', 'talk', 'sent', 'draft', 'fits', 'duplicate', 'rejected', 'unfit'];
 const TODOS: Todo[] = ['reply', 'draft', 'quiet', 'fits'];
 
-/** The Hirify queue in a window of its own, on the whole screen: the vacancy on the left, the analysis on the right. */
 /** A tab of its own (the user's decision, 2026-12-02): the originals it opens go next to it, in the same window. */
 const openHirifyQueue = () => void browser.tabs.create({ url: browser.runtime.getURL('/hirify.html') });
 
@@ -433,7 +432,7 @@ const markName = (k: Mark['kind']) => ({ applied: tr('Отклик отправ�
 function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolean; waiting: boolean; onChanged: (apps: Application[]) => void }) {
   const on = { applied: v.marked, interview: !!v.interviewAt, rejected: !!v.rejectedAt };
   // Only "sent" makes the application the others need.
-  const kinds: Mark['kind'][] = v.application ? ['applied', 'interview', 'rejected'] : v.stage === 'unfit' || v.stage === 'duplicate' ? [] : ['applied'];
+  const kinds: Mark['kind'][] = v.stage === 'duplicate' ? [] : v.application ? ['applied', 'interview', 'rejected'] : v.stage === 'unfit' ? [] : ['applied'];
   return (
     <div className="row acts">
       {/* The folder first: the user's decision. */}

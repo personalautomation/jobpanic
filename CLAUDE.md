@@ -196,16 +196,16 @@ The user finds vacancies on hirify.me (its alerts come to Telegram). `hirifyKey`
 `lib/hirify.ts` calls the official Agent API from the pages, never with the site's cookies (Hirify's terms). The key is never sent to
 the companion: `request` drops it, since some requests carry the whole settings. The log gets only fixed words and the status: answers
 hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the answers open; the fields are those Hirify's CLI reads (npm `hirify-cli`).
-- With a key, on `hirify.me/jobs/<slug>`: "↗ Открыть оригинал" (`HirifyOriginal` in App.tsx) instead of the search for the original. One reveal,
+- With a key, on `hirify.me/jobs/<slug>`: "↗ Открыть оригинал" (`lib/HirifyOriginal.tsx`) instead of the search for the original. One reveal,
   only on a click (100 a day, carried over up to 200; the same vacancy again is free). The API takes the slug of the address as the id.
 - Hirify rewrites the texts, so the page is compared with the employer's text (`/original`, its field is not documented: the longest text).
-  `openHirifyOriginal` opens the first link at once in a new tab with its panel (the user's decision, 2026-12-02; also from the queue's tab,
+  `openOriginalTab` opens an empty tab with its panel before the reveal (Chrome opens a panel only right after the click), `openHirifyOriginal` leads it to the first link (the user's decision, 2026-12-02; also from the queue's tab,
   its window brought to the front), and links it only when `confident`, as any original: the panel waits for the check (`waitForOrigin`). Chats and e-mails are shown; its Telegram
   contacts are also saved as `hirify.json` in the analysis (`/sessions/:id/hirify`; skipped when the companion is off or lacks it) and linked by themselves (Telegram section).
 - MCP is for Claude only (OAuth, no key): the options page just shows its address. A webhook needs a public address, which the companion does not have.
 - The queue (the user's decisions, 2026-12-02): new vacancies are the messages of Hirify's bot (@hirifyme_bot, alerts of the saved
   searches) not read yet in Telegram, the oldest first (`hirifyQueue` in telegram.ts, `/hirify/queue`; never by Hirify's ids or the feed:
-  their logic is not known). "Разобрать Hirify" in the dashboard's "What to do" (the number not decided) opens its window
+  their logic is not known; read back to the last one read, all of them: the "read" mark covers every older one). "Разобрать Hirify" in the dashboard's "What to do" (the number not decided) opens its window
   (`entrypoints/hirify`): on the left the vacancy to read, as on Hirify, from the API (`readHirifyVacancy`, one of 1000 reads a day; no
   tab); on the right the side panel's `Analysis` (exported from App.tsx; a little wider), analysed when shown (`lib/analyze-page.ts`), with
   ← → through the queue. The user: "↗ Открыть оригинал" in the analysis (the reveal, `HirifyOriginal.tsx`), "Дубль" (applied to already; also

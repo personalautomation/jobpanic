@@ -9,7 +9,7 @@ import { saveSource } from './engine-client.ts';
 import { type Revealed, hirifyOriginalText, hirifySlug, revealHirify } from './hirify.ts';
 import { logProblem } from './problems.ts';
 import { loadSettings } from './settings.ts';
-import { openHirifyOriginal } from './source.ts';
+import { openHirifyOriginal, openOriginalTab } from './source.ts';
 
 /**
  * On a vacancy's page on Hirify, with its API key: the page to apply on, instead of "Show contacts" there. It takes
@@ -36,7 +36,10 @@ export function HirifyOriginal({ d, page, onRevealed, inRow }: {
   const open = async () => {
     setBusy(true);
     setError('');
+    let tab: number | undefined;
     try {
+      // Before the reveal: the panel opens only right after the click.
+      tab = await openOriginalTab();
       const found = await revealHirify(apiKey, slug);
       // Shown at once: whatever happens next, the reveal is not lost.
       setDone({ ...found, linked: false });
@@ -45,16 +48,18 @@ export function HirifyOriginal({ d, page, onRevealed, inRow }: {
       // is not, and the same reveal again is free.
       const telegram = found.contacts.filter((c) => telegramUsername(c));
       if (telegram.length) void loadSettings().then((s) => saveHirifyContacts(s, id, telegram)).catch((e) => logProblem('Hirify contacts not saved', e, { sessionId: id }));
-      if (!found.links.length) return;
-      // Asked while the tab opens: the click's gesture must still be there to open its panel.
+      // Asked while the tab opens.
       const text = hirifyOriginalText(apiKey, slug).catch((e) => (void logProblem('Hirify original text not read', e, { sessionId: id }), null));
       const v = d.result.vacancy;
-      const source = await openHirifyOriginal(found.links, id, v.position || v.title, page, text, (n, of) => setStep([n, of]));
+      const opened = tab;
+      tab = undefined; // closed by it when Hirify gave no link
+      const source = await openHirifyOriginal(opened, found.links, id, v.position || v.title, page, text, (n, of) => setStep([n, of]));
       if (source) {
         saveSource(id, source);
         setDone({ ...found, linked: true });
       }
     } catch (e) {
+      if (tab !== undefined) void browser.tabs.remove(tab).catch(() => {});
       void logProblem('Hirify original not opened', e, { sessionId: id });
       setError(e instanceof Error ? e.message : String(e));
     } finally {

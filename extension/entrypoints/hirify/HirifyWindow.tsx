@@ -137,6 +137,8 @@ export function HirifyWindow() {
 
   /** The decision on a vacancy of the queue, kept until its message is marked read. */
   const record = (i: HirifyQueueItem, kind: Decision) => {
+    // The reveal does not take the place of a decision made before it.
+    if (kind === 'revealed' && now.current.decided[i.messageId]) return now.current.decided;
     const next = { ...now.current.decided, [i.messageId]: kind };
     now.current = { ...now.current, decided: next };
     setDecided(next);
@@ -147,6 +149,10 @@ export function HirifyWindow() {
 
   // Taken down: decided by itself and left out of the window; the one after it takes its place.
   gone.current = (i) => {
+    // One before the vacancy shown leaves the list: the index follows, or the window would jump past one.
+    const visible = now.current.items?.filter((x) => !x.gone) ?? [];
+    const was = visible.findIndex((x) => x.messageId === i.messageId);
+    setAt((n) => (was >= 0 && was < Math.min(n, visible.length - 1) ? n - 1 : n));
     record(i, 'gone');
     const items = now.current.items?.map((x) => (x.messageId === i.messageId ? { ...x, gone: true } : x)) ?? null;
     now.current = { ...now.current, items };
@@ -195,7 +201,7 @@ export function HirifyWindow() {
     <div className="hirify-page">
       <article className="hirify-vacancy">
         {entry?.vacancy ? (
-          <VacancyView v={entry.vacancy} slug={item!.slug} result={entry.state.kind === 'done' ? entry.state.data.result : undefined} />
+          <VacancyView v={entry.vacancy} text={entry.page?.description ?? ''} slug={item!.slug} result={entry.state.kind === 'done' ? entry.state.data.result : undefined} />
         ) : entry?.page ? (
           // The API does not give it: Hirify's own page, as on the site.
           <iframe className="hirify-frame" src={hirifyPage(item!.slug)} title={item!.title} />
@@ -248,8 +254,9 @@ export function HirifyWindow() {
 type Read = HirifyQueueItem & { read?: boolean; gone?: boolean };
 
 /** The vacancy as Hirify shows it, from its API. */
-function VacancyView({ v, slug, result }: { v: HirifyVacancy; slug: string; result?: AnalysisResult }) {
-  const pieces = useMemo(() => highlight(v.description ?? '', result ? quotesOf(result) : []), [v.description, result]);
+/** `text`: the description as the model got it (tags and entities taken out), so that its quotes are found in it. */
+function VacancyView({ v, text, slug, result }: { v: HirifyVacancy; text: string; slug: string; result?: AnalysisResult }) {
+  const pieces = useMemo(() => highlight(text, result ? quotesOf(result) : []), [text, result]);
   const en = locale().startsWith('en');
   const names = (list?: { name?: string; name_en?: string }[]) => (list ?? []).map((x) => (en ? x.name_en || x.name : x.name || x.name_en)).filter(Boolean).join(', ');
   const [min, max] = [v.salary?.min, v.salary?.max];

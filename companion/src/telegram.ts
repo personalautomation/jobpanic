@@ -375,22 +375,28 @@ export async function hirifyQueue(limit = 500): Promise<HirifyQueue> {
   const lastRead = Number(chat.last_read_inbox_message_id ?? 0);
   const unread = Number(chat.unread_count ?? 0);
   const all: Td[] = [];
-  // From the newest back to the last one read; the first answers may hold only what is on this computer.
-  for (let tries = 0; unread && tries < 20 && all.length < limit; tries++) {
+  // From the newest back to the last one read, all of them: a "read" mark covers every older message, so the queue
+  // must start at the oldest unread one, or a decision would mark read alerts nobody saw. Then the oldest `limit`.
+  let whole = !unread;
+  for (let tries = 0; unread && tries < 50; tries++) {
     const from = all.length ? Number(all.at(-1)!.id) : 0;
-    const r = await b.call({ '@type': 'getChatHistory', chat_id: Number(chat.id), from_message_id: from, offset: 0, limit: Math.min(100, limit - all.length), only_local: false });
+    const r = await b.call({ '@type': 'getChatHistory', chat_id: Number(chat.id), from_message_id: from, offset: 0, limit: 100, only_local: false });
     const got = ((r.messages as Td[] | undefined) ?? []).filter((m) => Number(m.id) !== from);
-    if (!got.length) break;
     all.push(...got);
-    if (Number(got.at(-1)!.id) <= lastRead) break;
+    // The start of the chat counts as reached too.
+    if (!got.length || Number(got.at(-1)!.id) <= lastRead) {
+      whole = true;
+      break;
+    }
   }
-  const items = all
+  const items = !whole ? [] : all
     .filter((m) => Number(m.id) > lastRead && !m.is_outgoing)
     .reverse()
     .flatMap((m) => {
       const slug = urlsOf(m).map((u) => u.match(HIRIFY_JOB)?.[1]).find(Boolean);
       return slug ? [{ messageId: Number(m.id), at: new Date(Number(m.date) * 1000).toISOString(), slug, title: contentText(m.content as Td).split('\n')[0].trim() }] : [];
-    });
+    })
+    .slice(0, limit);
   return { items, unread };
 }
 

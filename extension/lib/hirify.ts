@@ -92,8 +92,20 @@ export async function hirifyOriginalText(key: string, slug: string): Promise<str
   if (d.available === false) return null;
   const texts = (v: unknown): string[] => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(texts) : []);
   const longest = texts(d).sort((a, b) => b.length - a.length)[0] ?? '';
-  const text = longest.replace(/<[^>]+>|&[a-z\d#]+;/gi, ' ').trim();
+  const text = plain(longest);
   return text.length >= 200 ? text : null;
+}
+
+/** A text of the API as plain text: tags out (a paragraph, item or line break keeps its line), entities decoded. */
+function plain(html: string): string {
+  const named: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', laquo: '«', raquo: '»', hellip: '…' };
+  return html
+    .replace(/<br\s*\/?>|<\/(p|li|div|h\d)>/gi, '\n')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (_, e: string) => (e[0] === '#' ? String.fromCodePoint(parseInt(e.slice(e[1] === 'x' || e[1] === 'X' ? 2 : 1), e[1] === 'x' || e[1] === 'X' ? 16 : 10)) : (named[e.toLowerCase()] ?? ' ')))
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n\s*\n\s*/g, '\n\n')
+    .trim();
 }
 
 /** The vacancy as Hirify's API gives it: the fields are not documented, so all are optional. */
@@ -178,7 +190,7 @@ export async function readHirifyVacancy(key: string, slug: string): Promise<{ va
   const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
   const title = str(vacancy.title);
   const company = vacancy.company_masked ? '' : str(vacancy.company);
-  const description = str(vacancy.description).replace(/<[^>]+>|&[a-z\d#]+;/gi, ' ').trim();
+  const description = plain(str(vacancy.description));
   if (!description) throw withLog(new Error(tr('Hirify не дал текста вакансии.', 'Hirify gave no text of the vacancy.')), 'no vacancy text');
   return { vacancy, page: { url: `https://hirify.me/jobs/${slug}`, pageTitle: title, title, company, header: [title, company].filter(Boolean).join('\n'), description, source: 'page' } };
 }

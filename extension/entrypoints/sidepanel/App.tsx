@@ -388,7 +388,9 @@ export default function App() {
       onAnalysis(analyzedUrl.current, { id: data.clientId ?? data.sessionId, company, title });
     };
     try {
-      const tab = await panelTab();
+      let tab = await panelTab();
+      // A Hirify original: the tab is empty until the reveal, and what it was opened from is known after the check.
+      if (tab?.id && (await waitForOrigin(tab.id))) tab = await browser.tabs.get(tab.id);
       if (!tab?.id || !tab.url?.startsWith('http')) throw withDetails(new Error(tr('Откройте страницу вакансии и нажмите на иконку ещё раз.', 'Open a job page and click the icon again.')), { expected: true });
       analyzedUrl.current = tab.url;
       onTabUrl(tab.url);
@@ -398,9 +400,6 @@ export default function App() {
       step('page');
       // The original-posting tab is opened by us and may still be loading (and rendering scripts).
       if (tab.status !== 'complete') await waitTabComplete(tab.id);
-      // A Hirify original being checked: what it was opened from is known after the check (it may also move the tab).
-      await waitForOrigin(tab.id);
-      if ((await browser.tabs.get(tab.id)).status !== 'complete') await waitTabComplete(tab.id);
       from = await openedFrom(tab.id, (await browser.tabs.get(tab.id)).url ?? tab.url);
       if (from && Date.now() - Date.parse(from.at) < 15_000) await new Promise((r) => setTimeout(r, 2000));
       // With the page markup (saved as page.html); the source search's background tabs need only the text.

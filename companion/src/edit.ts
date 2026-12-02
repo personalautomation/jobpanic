@@ -86,7 +86,9 @@ export function editVacancy(ref: ApplicationRef, sessionsDir: string, e: Vacancy
         const gone = [...(a.telegram.contacts ?? []).map((u) => u.toLowerCase()), ...auto].filter((u) => !keys.includes(u));
         a.telegram.removed = [...new Set([...(a.telegram.removed ?? []), ...gone])].filter((u) => !keys.includes(u));
         if (!a.telegram.removed.length) delete a.telegram.removed;
-        a.telegram.contacts = list.filter((u) => !auto.includes(u.toLowerCase()));
+        // One linked by themselves is not kept as by hand, unless it was so already: it stays when the text loses it.
+        const byHand = (a.telegram.contacts ?? []).map((u) => u.toLowerCase());
+        a.telegram.contacts = list.filter((u) => !auto.includes(u.toLowerCase()) || byHand.includes(u.toLowerCase()));
       }
       if (e.chats) a.telegram.chats = [...new Map(e.chats.map((c) => [c.chatId, { chatId: Number(c.chatId), title: line(String(c.title)), chat: c.chat }])).values()];
     }
