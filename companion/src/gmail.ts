@@ -2,15 +2,16 @@
 // the calls it is told to. What they return is taken from the tool results in its output, never from the model's
 // words: without the tool it makes up calls and answers. Letters are written by strangers, so each run is given
 // one tool (an agent's list is the only one that also removes the tools of the other connectors, as sending mail),
-// the run that moves letters to the trash sees no letter, and calls nobody asked for are ignored.
+// the run that moves letters to the trash sees no letter, and calls nobody asked for are ignored. `send_message` is never
+// one of them: the application by e-mail is a draft (mail-draft.ts).
 import { isDeepStrictEqual } from 'node:util';
 import { tr } from '../../shared/i18n.ts';
 import { withLog } from '../../shared/problems.ts';
 import { rawCost } from '../../shared/price.ts';
 import { runClaude } from './llm.ts';
 
-export type GmailTool = 'search_threads' | 'get_thread' | 'trash_message' | 'list_labels' | 'create_label' | 'label_message';
-type Input = Record<string, string | number | string[]>;
+export type GmailTool = 'search_threads' | 'get_thread' | 'trash_message' | 'list_labels' | 'create_label' | 'label_message' | 'create_draft';
+type Input = Record<string, string | number | boolean | string[] | Record<string, string>[]>;
 /** One call's result: what the tool returned, or why there is none. */
 export type Returned = { data: any } | { error: string };
 export interface GmailRun {
@@ -42,7 +43,9 @@ export function readCalls(output: string, tool: string, inputs: Input[]): GmailR
     for (const c of content) {
       if (m.type === 'assistant' && c.type === 'tool_use' && c.name === tool) calls.set(c.id, c.input);
       if (m.type !== 'user' || c.type !== 'tool_result' || !calls.has(c.tool_use_id)) continue;
-      const i = inputs.findIndex((input, n) => !(results[n] && 'data' in results[n]) && isDeepStrictEqual(input, calls.get(c.tool_use_id)));
+      let i = inputs.findIndex((input, n) => !(results[n] && 'data' in results[n]) && isDeepStrictEqual(input, calls.get(c.tool_use_id)));
+      // One call asked: its result, also when the input was changed on the way (a file reference filled in).
+      if (i < 0 && inputs.length === 1 && !(results[0] && 'data' in results[0])) i = 0;
       if (i < 0) continue;
       // The model gets only the beginning of a long result (50 KB): the whole one is beside it.
       const whole = content.length === 1 ? m.tool_use_result?.content : undefined;

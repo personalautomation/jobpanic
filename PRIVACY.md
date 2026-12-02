@@ -27,8 +27,9 @@ To services you set up yourself:
 - **Hirify**, only when you enter its key: the vacancy's address, when you ask to open its original. The key is never
   sent anywhere else.
 - **Gmail**, only when you ask for it (✉, or the extension's icon or ↻ on a Gmail page): through your own Claude's
-  Gmail connector. Every change made in your mailbox (a label, a move to the trash) is written to a local journal you
-  can read (🔍 Audit).
+  Gmail connector. JobPanic never sends a letter: on your click it can make a draft of the application (your resume
+  attached) for you to send. Every change made in your mailbox (a label, a move to the trash, a draft) is written to a
+  local journal you can read (🔍 Audit).
 - **Telegram**, only when you sign in to it in the settings: directly, with Telegram's own library (TDLib), as your own
   account. JobPanic sends only one kind of message: the application, your resume with a short caption, to a Telegram
   contact the vacancy names, when you press "Send in Telegram". It cannot edit or delete messages, mark them as read

@@ -1,7 +1,7 @@
 import type { CvTemplate, PostProcessed } from '../../shared/analysis.ts';
 import type { CvDiff, SentBefore } from '../../shared/company.ts';
 import { LANG_HEADER, type Lang, getLang, tr } from '../../shared/i18n.ts';
-import type { TelegramContact, TelegramLogin, TelegramSent, TelegramStatus } from '../../shared/telegram.ts';
+import type { EmailContact, EmailDraft, TelegramContact, TelegramLogin, TelegramSent, TelegramStatus } from '../../shared/telegram.ts';
 import type { MailAnswer, MailAudit, MailCheck, MailProgress, MailQuestion, MailQuestions, MailRef, MailSearch, SavedLetter, VacancyEmail } from '../../shared/mail.ts';
 import type { ManualAdded, ManualApplication, ManualChoice } from '../../shared/manual.ts';
 import type { ApplicationStatus, Mark, Markable } from '../../shared/marks.ts';
@@ -293,7 +293,9 @@ export const telegramLogout = (s: Settings) => request<TelegramStatus>(s, '/tele
 
 /** The vacancy's Telegram contacts (those in its text, with the kind of each chat when signed in), and those already sent to. */
 export const telegramContacts = (s: Settings, id: string) =>
-  inSession<{ contacts: TelegramContact[]; telegramError: string; sent: TelegramSent[]; caption: string }>(s, id, 'telegram', {}, TELEGRAM_MS);
+  inSession<{ contacts: TelegramContact[]; telegramError: string; sent: TelegramSent[]; caption: string; emails: EmailContact[]; drafts: EmailDraft[]; letter: string }>(s, id, 'telegram', {}, TELEGRAM_MS);
+/** One Gmail draft of the application (the resume attached) to the ticked addresses; never sent. */
+export const emailDraft = (s: Settings, id: string, to: string[]) => inSession<{ draft: EmailDraft }>(s, id, 'email/draft', { to }, 300_000);
 /** Sends the application (the resume and its caption) to the ticked contacts; marks it sent when one went out (confirmed). */
 export const telegramSend = (s: Settings, id: string, to: string[]) =>
   // No time limit: each contact may take minutes of upload, and the companion goes on whatever the panel does.

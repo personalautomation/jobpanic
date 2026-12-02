@@ -1,0 +1,109 @@
+// The application by e-mail: a Gmail DRAFT, never a sent letter (the user's decision: a Telegram message can be deleted
+// afterwards, a letter cannot be taken back). One draft to the vacancy's e-mail addresses the user ticked, with the
+// resume attached and the user's Gmail signature, on the same "Send" button as Telegram (after "Принять все правки").
+// The text is made here from rules/email-message.json: nothing of the model's or the page's own words goes into it but
+// the title and the link. The draft, made, failed or refused, is a line of the audit (channel gmail). It marks nothing:
+// the letter the user sends is found by the next mail check, and that marks the application sent.
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import type { PostProcessed } from '../../shared/analysis.ts';
+import { tr } from '../../shared/i18n.ts';
+import type { AuditEntry } from '../../shared/mail.ts';
+import type { EmailContact, EmailDraft } from '../../shared/telegram.ts';
+import { audit } from './audit.ts';
+import { type ApplicationRef, readApplication, reportedOf, updateApplication } from './applications.ts';
+import { ruleFile } from './config.ts';
+import type { Gmail } from './gmail.ts';
+import { vacancyFileText } from './telegram-send.ts';
+
+const ADDRESS = /^[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[A-Za-z]{2,}$/;
+
+/** The address written in the text as a whole address (not a part of a longer one). */
+const inText = (text: string, address: string) =>
+  new RegExp(`(?<![\\w.+-])${address.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-]|\\.\\w)`, 'i').test(text);
+
+/** The e-mail addresses of the analysis that are in the vacancy's text: only those may be written to. */
+export function emailContacts(processed: PostProcessed, vacancyText: string): EmailContact[] {
+  const seen = new Set<string>();
+  return (processed.result.contacts ?? []).flatMap((c) => {
+    const address = c.kind === 'email' ? c.value.trim().replace(/^mailto:/i, '').toLowerCase() : '';
+    if (!ADDRESS.test(address) || seen.has(address) || !inText(vacancyText, address)) return [];
+    seen.add(address);
+    return [{ address, apply: c.purpose === 'apply', quote: c.quote }];
+  });
+}
+
+const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Subject, plain body and HTML body in the vacancy's language; in the HTML the title links to the vacancy. */
+export function draftLetter(processed: PostProcessed, url: string): { subject: string; body: string; htmlBody: string } {
+  let templates: Record<string, { subject: string; body: string }> = {};
+  try {
+    templates = JSON.parse(fs.readFileSync(ruleFile('email-message.json'), 'utf8'));
+  } catch {}
+  const lang = (processed.result.vacancy.language ?? '').toLowerCase().slice(0, 2);
+  const t = templates[lang] ?? templates.en ?? { subject: 'Application: {position}', body: 'Hello,\n\nI see you are looking for a {position}.\nPlease find my resume attached.' };
+  const title = processed.result.vacancy.title.trim() || processed.result.vacancy.position || '';
+  const link = url ? `<a href="${escape(url)}">${escape(title)}</a>` : escape(title);
+  return {
+    subject: t.subject.replace('{position}', () => title),
+    body: t.body.replace('{position}', () => (url ? `${title} (${url})` : title)),
+    htmlBody: escape(t.body).replace('{position}', () => link).split('\n').map((l) => `<div>${l || '<br>'}</div>`).join(''),
+  };
+}
+
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+/**
+ * Makes the Gmail draft to `to` (addresses, checked against the vacancy's contacts). The application must be accepted
+ * and have its resume file. A refusal is audited and thrown; Gmail's failure is audited and thrown.
+ */
+export async function makeDraft(rootDir: string, ref: ApplicationRef, processed: PostProcessed, to: string[], gmail: Gmail, now = () => new Date()): Promise<EmailDraft> {
+  const app = readApplication(ref.folder);
+  const wanted = [...new Set(to.map((a) => a.trim().toLowerCase()))];
+  const line = (error?: string): AuditEntry => ({ at: now().toISOString(), action: 'draft', ok: false, to: wanted.join(', '), ...(app && { vacancy: reportedOf(app), file: app.cvFile }), ...(error && { error }) });
+  const refuse = (error: string): never => {
+    audit(rootDir, 'gmail', [line(error)]);
+    throw new Error(error);
+  };
+  if (!app) return refuse(tr('В папке вакансии нет application.json.', 'The vacancy folder has no application.json.'));
+  if (!app.readyAt) return refuse(tr('Сначала нажмите «Принять все правки».', 'Press “Accept all changes” first.'));
+  const file = app.cvFile && path.join(ref.folder, app.cvFile);
+  if (!file || !fs.existsSync(file)) return refuse(tr('В папке вакансии нет резюме.', 'The vacancy folder has no resume.'));
+  const known = new Set(emailContacts(processed, vacancyFileText(ref.folder)).map((c) => c.address));
+  const strangers = wanted.filter((a) => !known.has(a));
+  if (!wanted.length || strangers.length) return refuse(tr(`Этих адресов нет в тексте вакансии: ${strangers.join(', ')}`, `These addresses are not in the vacancy text: ${strangers.join(', ')}`));
+
+  const letter = draftLetter(processed, app.mainUrl?.url ?? app.urls[0] ?? '');
+  // Claude Code puts the file in by this reference when the call runs: its bytes never pass through the model.
+  const sha = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  const input = {
+    to: wanted,
+    subject: letter.subject,
+    body: letter.body,
+    htmlBody: letter.htmlBody,
+    includeSignature: true,
+    attachments: [{ content: `sha256:${sha}:${file}`, filename: app.cvFile, mimeType: DOCX }],
+  };
+  let returned;
+  try {
+    [returned] = (await gmail('create_draft', [input])).results;
+  } catch (e) {
+    returned = { error: e instanceof Error ? e.message : String(e) };
+  }
+  const data = returned && 'data' in returned ? (returned.data as { id?: string; viewUrl?: string }) : null;
+  if (!data?.id) {
+    const error = returned && 'error' in returned ? returned.error : tr('Gmail не вернул черновик.', 'Gmail returned no draft.');
+    audit(rootDir, 'gmail', [line(error)]);
+    throw new Error(error);
+  }
+  const draft: EmailDraft = { to: wanted, draftId: data.id, url: data.viewUrl ?? '', at: now().toISOString() };
+  audit(rootDir, 'gmail', [{ ...line(), at: draft.at, ok: true, url: draft.url }]);
+  try {
+    updateApplication(ref.folder, (a) => {
+      a.emailDrafts = [...(a.emailDrafts ?? []), draft];
+    });
+  } catch {} // the draft is in Gmail and in the audit; the list in the folder only shows it again
+  return draft;
+}

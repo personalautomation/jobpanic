@@ -440,4 +440,10 @@ the user's tick), from the user's account, never to a channel (refused by the co
 application sent (as its button). Only private chats are ticked at first.
 Contacts come from the analysis (`contacts`, step C in `rules/ats-text.md`: `apply` or `other`) and count only when in the
 folder's vacancy.md; invite links are none. Every sending, done, failed or refused, is an audit line (channel telegram).
-Next (the plan): a Gmail DRAFT, never a sent letter, to e-mail contacts for applying; reading chats and linking them.
+E-mail (the user's decision: a letter cannot be taken back): next to it, "✉ Draft in Gmail" makes ONE Gmail DRAFT, never a sent
+letter (`companion/src/mail-draft.ts`, `/sessions/:id/email/draft`, connector tool `create_draft` alone in its run), to the ticked
+addresses of the analysis's `contacts` that are written whole in the folder's vacancy.md (`apply` ticked at first): the resume
+attached by a file reference (`sha256:<hash>:<path>`, filled in by Claude Code: its bytes never pass through the model), the
+text of `rules/email-message.json` by `vacancy.language`, the user's signature. Listed as `emailDrafts` in application.json;
+audited (channel gmail, action draft, done or failed or refused). It marks nothing: the letter sent is found by the mail check.
+Next (the plan): reading chats and linking them.

@@ -51,3 +51,19 @@ export function telegramUsername(value: string): string | null {
 
 /** t.me paths that are no account. */
 const SERVICE_PATHS = new Set(['joinchat', 'share', 'addstickers', 'addemoji', 'addlist', 'proxy', 'socks', 'boost', 'setlanguage', 'login', 'invoice']);
+
+/** An e-mail address of the vacancy, as the "Send" button lists it (the application goes there as a Gmail draft). */
+export interface EmailContact {
+  address: string;
+  /** For the application, by the analysis: ticked at first. */
+  apply: boolean;
+  quote: string;
+}
+
+/** A Gmail draft of the application: in application.json (`emailDrafts`). Never sent by JobPanic. */
+export interface EmailDraft {
+  to: string[];
+  draftId: string;
+  url: string;
+  at: string;
+}

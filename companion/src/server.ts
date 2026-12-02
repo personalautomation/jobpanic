@@ -33,6 +33,8 @@ import { mailAudit } from './mail-audit.ts';
 import type { TelegramLogin } from '../../shared/telegram.ts';
 import { TelegramError, telegramLogin, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
 import { caption, sendApplication, telegramContacts, vacancyFileText } from './telegram-send.ts';
+import { draftLetter, emailContacts, makeDraft } from './mail-draft.ts';
+import { gmail } from './gmail.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
 import { addManual } from './manual.ts';
 import { looseNotes, notesOf, saveNote } from './notes.ts';
@@ -752,7 +754,21 @@ app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
     if (sender)
       await Promise.all(contacts.map(async (t) => (t.chat = await brief(sender.resolve(t.username), 8000, slow).then((r) => r.chat, (e) => (e instanceof TelegramError && e.code === 400 ? 'missing' as const : 'unknown' as const)))));
   }
-  return { contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text };
+  const letter = draftLetter(processed, '');
+  return {
+    contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text,
+    emails: emailContacts(processed, vacancyFileText(ref.folder)), drafts: ref.app.emailDrafts ?? [], letter: `${letter.subject}\n\n${letter.body}`,
+  };
+}));
+
+/** The application by e-mail: one Gmail DRAFT to the ticked addresses, never sent (mail-draft.ts). Marks nothing. */
+app.post('/sessions/:id/email/draft', jsonOr400(async (c) => {
+  const s = await c.req.json<Folders & { to?: unknown }>().catch(() => ({}) as Folders & { to?: unknown });
+  const to = Array.isArray(s.to) ? s.to.filter((t): t is string => typeof t === 'string') : [];
+  if (!to.length) throw new Error(tr('Не выбран ни один адрес.', 'No address is ticked.'));
+  const { ref, processed } = telegramTarget(s, c.req.param('id')!);
+  const draft = await inFolderOrder(ref.folder, () => makeDraft(rootDirOf(s), ref, processed, to, gmail));
+  return { draft };
 }));
 
 /** Sends the application in Telegram to the ticked contacts; one that went out (confirmed) marks it sent, as its button. */

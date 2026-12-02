@@ -12,6 +12,7 @@ type Tab = 'journal' | 'letters' | 'emails' | 'unlinked';
 
 const actionLabel = (e: AuditEntry): string =>
   e.action === 'send' ? `✈ ${tr('отклик в Telegram', 'application in Telegram')}`
+  : e.action === 'draft' ? `✉ ${tr('черновик отклика в Gmail', 'application draft in Gmail')}`
   : e.action === 'trash' ? `🗑 ${tr('в корзину', 'to the trash')}`
   : e.action === 'label' ? `🏷 ${tr('ярлык', 'label')} «${e.label}»`
   : `➕ ${tr('создан ярлык', 'label created')} «${e.label}»`;
@@ -107,9 +108,9 @@ function Journal({ data, query }: { data: AuditData; query: string }) {
           : tr('Журнал начнётся со следующей проверки почты; записи с ↺ восстановлены по сохранённым данным: корзина — по времени в application.json, ярлыки — только из последней проверки.', 'The journal starts with the next mail check; entries with ↺ are restored from what was saved: the trash by its time in application.json, labels only from the last check.')}
       </p>
       <div className="row chips">
-        {(['all', 'trash', 'label', 'send', 'failed'] as const).filter((f) => f !== 'send' || count('send')).map((f) => (
+        {(['all', 'trash', 'label', 'send', 'draft', 'failed'] as const).filter((f) => (f !== 'send' && f !== 'draft') || count(f)).map((f) => (
           <button key={f} className={`chip ${only === f ? 'active' : ''}`} aria-pressed={only === f} onClick={() => setOnly(f)}>
-            {{ all: tr('Все', 'All'), trash: `🗑 ${tr('Корзина', 'Trash')}`, label: `🏷 ${tr('Ярлыки', 'Labels')}`, send: `✈ Telegram`, failed: `⚠ ${tr('Не удалось', 'Failed')}` }[f]} {count(f)}
+            {{ all: tr('Все', 'All'), trash: `🗑 ${tr('Корзина', 'Trash')}`, label: `🏷 ${tr('Ярлыки', 'Labels')}`, send: `✈ Telegram`, draft: `✉ ${tr('Черновики', 'Drafts')}`, failed: `⚠ ${tr('Не удалось', 'Failed')}` }[f]} {count(f)}
           </button>
         ))}
       </div>
@@ -127,7 +128,7 @@ function Journal({ data, query }: { data: AuditData; query: string }) {
             <tr key={i} className={e.ok ? undefined : 'failed'}>
               <td title={e.restored ? tr('Восстановлено по сохранённым данным', 'Restored from what was saved') : undefined}>{fmtDate(e.at, 'numeric')}{e.restored && ' ↺'}</td>
               <td>{actionLabel(e)}{!e.ok && <div className="no">⚠ {tr('не удалось', 'failed')}{e.error && `: ${e.error}`}</div>}</td>
-              <td>{e.to ? <><a href={`https://t.me/${e.to.replace(/^@/, '')}`} target="_blank" rel="noreferrer">{e.to}</a>{e.chat && <span className="muted"> · {e.chat}</span>}{e.file && <div className="muted">📎 {e.file}</div>}</> : e.letter ? <><Letter m={e.letter} />{e.letter.date && <div className="muted">{fmtDate(e.letter.date, 'numeric')} · {mailKindLabel(e.letter.kind)}</div>}</> : '—'}</td>
+              <td>{e.to ? <>{e.action === 'draft' ? (e.url ? <a href={e.url} target="_blank" rel="noreferrer">{e.to}</a> : e.to) : <a href={`https://t.me/${e.to.replace(/^@/, '')}`} target="_blank" rel="noreferrer">{e.to}</a>}{e.chat && <span className="muted"> · {e.chat}</span>}{e.file && <div className="muted">📎 {e.file}</div>}</> : e.letter ? <><Letter m={e.letter} />{e.letter.date && <div className="muted">{fmtDate(e.letter.date, 'numeric')} · {mailKindLabel(e.letter.kind)}</div>}</> : '—'}</td>
               <td>{e.action === 'create-label' ? '—' : <Vacancy v={e.vacancy} />}</td>
             </tr>
           ))}

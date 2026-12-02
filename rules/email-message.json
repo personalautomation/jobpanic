@@ -1,0 +1,6 @@
+{
+  "_comment": "The Gmail draft of the application, with the resume attached, by the language of the vacancy (ISO 639-1; others: en). {position} is the title as in the vacancy (in the letter a link to it). The user's Gmail signature is added. Copy to email-message.local.json to change.",
+  "ru": { "subject": "Отклик на вакансию {position}", "body": "Добрый день,\n\nВижу, что ищете {position}.\nОтправляю своё резюме во вложении." },
+  "en": { "subject": "Application: {position}", "body": "Hello,\n\nI see you are looking for a {position}.\nPlease find my resume attached." },
+  "pt": { "subject": "Candidatura: {position}", "body": "Bom dia,\n\nVejo que procuram {position}.\nEnvio o meu currículo em anexo." }
+}

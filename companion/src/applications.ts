@@ -6,7 +6,7 @@ import type { Note } from '../../shared/notes.ts';
 import { type Mark, type Markable, applyClick, applyMark, sentByProof } from '../../shared/marks.ts';
 import { SAME_SIMILARITY } from '../../shared/match.ts';
 import { shingleSimilarity, shingles } from '../../shared/similarity.ts';
-import type { TelegramSent } from '../../shared/telegram.ts';
+import type { EmailDraft, TelegramSent } from '../../shared/telegram.ts';
 import { type MainUrl, canonicalUrl } from '../../shared/urls.ts';
 import { isMissing, savedDescription } from './vacancy-match.ts';
 import { tr } from '../../shared/i18n.ts';
@@ -38,6 +38,8 @@ export interface Application extends Markable {
   manual?: string;
   /** The application sent in Telegram, to each contact once (telegram-send.ts). */
   telegram?: { sent?: TelegramSent[] };
+  /** Gmail drafts of the application (mail-draft.ts); the user sends them. */
+  emailDrafts?: EmailDraft[];
 }
 
 export interface ApplicationRef {

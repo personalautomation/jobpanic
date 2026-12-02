@@ -1,0 +1,81 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { beforeEach, expect, it } from 'vitest';
+import type { PostProcessed, VacancyContact } from '../../shared/analysis.ts';
+import { type Application, readApplication, writeApplication } from './applications.ts';
+import { readAudit } from './audit.ts';
+import type { Gmail } from './gmail.ts';
+import { draftLetter, emailContacts, makeDraft } from './mail-draft.ts';
+
+let root: string;
+let folder: string;
+const email = (value: string, purpose: VacancyContact['purpose'] = 'apply'): VacancyContact => ({ kind: 'email', value, purpose, quote: `mail ${value}` });
+const processed = (contacts: VacancyContact[], language = 'ru'): PostProcessed =>
+  ({ result: { vacancy: { title: 'Project Manager (Fintech)', company: 'Acme', location: '', language }, contacts }, template: 'standard', warnings: [] }) as unknown as PostProcessed;
+
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'draft-'));
+  folder = path.join(root, 'Acme (PM) 2026-12-02 1000');
+  fs.mkdirSync(folder);
+  fs.writeFileSync(path.join(folder, 'CV.docx'), 'cv');
+  fs.writeFileSync(path.join(folder, 'vacancy.md'), '# PM\n\nSend your CV to jobs@acme.com. Press: press@acme.com. Not: anna.jobs@acme.com.ua\n');
+  const app = { createdAt: '', company: 'Acme', title: 'PM', position: 'PM', urls: ['https://acme.com/jobs/1'], sessionIds: ['s1'], cvFile: 'CV.docx', status: 'ready', readyAt: '2026-12-02T10:00:00Z' };
+  writeApplication(folder, app as unknown as Application);
+});
+
+function fake(answer: { data: unknown } | { error: string } = { data: { id: 'r-1', viewUrl: 'https://mail.google.com/d/r-1' } }) {
+  const calls: { tool: string; inputs: any[] }[] = [];
+  const gmail: Gmail = async (tool, inputs) => {
+    calls.push({ tool, inputs });
+    return { results: [answer], costUsd: 0 };
+  };
+  return { gmail, calls };
+}
+
+it('lists only the addresses written whole in the vacancy text, each once', () => {
+  const p = processed([email('jobs@acme.com'), email('mailto:JOBS@acme.com'), email('press@acme.com', 'other'), email('made@up.com'), email('jobs@acme.co'), email('not an address')]);
+  expect(emailContacts(p, fs.readFileSync(path.join(folder, 'vacancy.md'), 'utf8'))).toEqual([
+    { address: 'jobs@acme.com', apply: true, quote: 'mail jobs@acme.com' },
+    { address: 'press@acme.com', apply: false, quote: 'mail press@acme.com' },
+  ]);
+});
+
+it('writes the letter in the vacancy’s language, the title a link in the HTML', () => {
+  const l = draftLetter(processed([], 'ru'), 'https://acme.com/jobs/1?a=1&b=2');
+  expect(l.subject).toBe('Отклик на вакансию Project Manager (Fintech)');
+  expect(l.body).toContain('ищете Project Manager (Fintech) (https://acme.com/jobs/1?a=1&b=2).');
+  expect(l.htmlBody).toContain('<a href="https://acme.com/jobs/1?a=1&amp;b=2">Project Manager (Fintech)</a>');
+  expect(draftLetter(processed([], 'de'), '').subject).toBe('Application: Project Manager (Fintech)');
+});
+
+it('makes one draft with the resume by reference, records it and audits it; never a send', async () => {
+  const { gmail, calls } = fake();
+  const p = processed([email('jobs@acme.com'), email('press@acme.com', 'other')]);
+  const d = await makeDraft(root, { folder, app: readApplication(folder)! }, p, ['Jobs@acme.com', 'press@acme.com'], gmail, () => new Date('2026-12-02T11:00:00Z'));
+  expect(calls.map((c) => c.tool)).toEqual(['create_draft']);
+  const input = calls[0].inputs[0];
+  expect(input).toMatchObject({ to: ['jobs@acme.com', 'press@acme.com'], includeSignature: true, attachments: [{ filename: 'CV.docx' }] });
+  expect(input.attachments[0].content).toMatch(new RegExp(`^sha256:[0-9a-f]{64}:${path.join(folder, 'CV.docx').replace(/[.()]/g, '\\$&')}$`));
+  expect(d).toEqual({ to: ['jobs@acme.com', 'press@acme.com'], draftId: 'r-1', url: 'https://mail.google.com/d/r-1', at: '2026-12-02T11:00:00.000Z' });
+  expect(readApplication(folder)!.emailDrafts).toEqual([d]);
+  expect(readApplication(folder)!.status).toBe('ready');
+  expect(readAudit(root)).toMatchObject([{ channel: 'gmail', action: 'draft', ok: true, to: 'jobs@acme.com, press@acme.com', url: d.url, file: 'CV.docx' }]);
+});
+
+it('refuses addresses not in the text, an application not accepted, and audits Gmail’s failure', async () => {
+  const { gmail, calls } = fake();
+  const p = processed([email('jobs@acme.com')]);
+  await expect(makeDraft(root, { folder, app: readApplication(folder)! }, p, ['made@up.com'], gmail)).rejects.toThrow(/made@up.com/);
+  writeApplication(folder, { ...readApplication(folder)!, readyAt: undefined, status: 'prepared' } as Application);
+  await expect(makeDraft(root, { folder, app: readApplication(folder)! }, p, ['jobs@acme.com'], gmail)).rejects.toThrow(/Принять все правки/);
+  expect(calls).toEqual([]);
+  writeApplication(folder, { ...readApplication(folder)!, readyAt: '2026-12-02T10:00:00Z', status: 'ready' } as Application);
+  await expect(makeDraft(root, { folder, app: readApplication(folder)! }, p, ['jobs@acme.com'], fake({ error: 'quota' }).gmail)).rejects.toThrow('quota');
+  expect(readApplication(folder)!.emailDrafts).toBeUndefined();
+  expect(readAudit(root).map((e) => [e.action, e.ok, e.error])).toEqual([
+    ['draft', false, expect.stringMatching(/made@up.com/)],
+    ['draft', false, expect.stringMatching(/Принять все правки/)],
+    ['draft', false, 'quota'],
+  ]);
+});

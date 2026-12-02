@@ -856,7 +856,7 @@ function Analysis({ state, onForce, live, setLive }: {
       <AcceptButton sessionId={d.sessionId} app={app!} onChange={setApp} />
       {app!.readyAt && <CopyCvPathButton app={app!} />}
       <AppliedButton sessionId={d.sessionId} app={app} onChange={setApp} />
-      {app!.readyAt && r.contacts?.some((c) => c.kind === 'telegram') && <TelegramSend sessionId={d.sessionId} onChange={setApp} />}
+      {app!.readyAt && !!r.contacts?.length && <TelegramSend sessionId={d.sessionId} onChange={setApp} />}
     </div>
   ) : null;
   // The copy may have been made from another template since the answer came.

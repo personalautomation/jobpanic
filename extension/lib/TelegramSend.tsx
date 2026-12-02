@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
-import type { TelegramContact, TelegramSent } from '../../shared/telegram.ts';
+import type { EmailContact, EmailDraft, TelegramContact, TelegramSent } from '../../shared/telegram.ts';
 import { messageOf, useAction } from './action.ts';
-import { type Application, telegramContacts, telegramSend } from './companion.ts';
+import { type Application, emailDraft, telegramContacts, telegramSend } from './companion.ts';
 import { storeApplication } from './engine-client.ts';
 import { logProblem } from './problems.ts';
 import { loadSettings } from './settings.ts';
@@ -25,6 +25,11 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
   const [failed, setFailed] = useState<{ to: string; error: string }[]>([]);
   const [error, setError] = useState('');
   const { busy, error: sendError, run } = useAction(sessionId);
+  const [emails, setEmails] = useState<EmailContact[]>([]);
+  const [drafts, setDrafts] = useState<EmailDraft[]>([]);
+  const [letter, setLetter] = useState('');
+  const [mailTicked, setMailTicked] = useState<Set<string>>(new Set());
+  const mail = useAction(sessionId);
 
   useEffect(() => {
     let live = true;
@@ -37,6 +42,11 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
         setSent(r.sent);
         setText(r.caption);
         setTicked(new Set(r.contacts.filter((c) => c.apply && c.chat === 'private' && !r.sent.some((s) => isTo(s, c))).map((c) => c.username)));
+        setEmails(r.emails);
+        setDrafts(r.drafts);
+        setLetter(r.letter);
+        const drafted = new Set(r.drafts.flatMap((d) => d.to));
+        setMailTicked(new Set(r.emails.filter((m) => m.apply && !drafted.has(m.address)).map((m) => m.address)));
       } catch (e) {
         void logProblem('telegram contacts not read', e, { sessionId });
         if (live) setError(messageOf(e));
@@ -48,7 +58,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
   }, [sessionId]);
 
   if (error && !contacts) return <div className="muted small">Telegram: {error}</div>;
-  if (!contacts?.length) return null;
+  if (!contacts?.length && !emails.length) return null;
   // A confirmed sending wins over an unconfirmed one before it.
   const sentTo = (c: TelegramContact) => {
     const mine = sent.filter((s) => isTo(s, c));
@@ -70,7 +80,46 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
       void storeApplication(r.application);
       onChange(r.application);
     });
+  const draft = () =>
+    mail.run('email draft not made', async () => {
+      const r = await emailDraft(await loadSettings(), sessionId, [...mailTicked]);
+      setDrafts((d) => [...d, r.draft]);
+      setMailTicked(new Set());
+    });
+  const drafted = new Set(drafts.flatMap((d) => d.to));
+  const emailPart = emails.length > 0 && (
+    <div className="telegram-send">
+      <div className="row">
+        <button className="primary" disabled={mail.busy || !mailTicked.size} onClick={() => void draft()} title={tr('Создать в Gmail черновик письма с резюме отмеченным адресам. Отправляете его вы сами.', 'Make a Gmail draft with the resume to the ticked addresses. You send it yourself.')}>
+          {mail.busy ? tr('Создаю черновик…', 'Making the draft…') : `✉ ${tr('Черновик в Gmail', 'Draft in Gmail')}`}
+        </button>
+      </div>
+      {emails.map((m) => (
+        <label key={m.address} className="small" title={m.quote}>
+          <input
+            type="checkbox"
+            disabled={mail.busy}
+            checked={mailTicked.has(m.address)}
+            onChange={(e) => setMailTicked((t) => {
+              const n = new Set(t);
+              if (e.target.checked) n.add(m.address);
+              else n.delete(m.address);
+              return n;
+            })}
+          />{' '}
+          {m.address}
+          {drafted.has(m.address) ? ` ✓ ${tr('черновик есть', 'drafted')}` : !m.apply && <span className="muted"> · {tr('не для откликов', 'not for applications')}</span>}
+        </label>
+      ))}
+      {drafts.map((d) => d.url && <div key={d.draftId} className="small"><a href={d.url} target="_blank" rel="noreferrer">✉ {tr('Открыть черновик', 'Open the draft')}</a> · {d.to.join(', ')}</div>)}
+      <pre className="caption small">{letter}</pre>
+      {mail.error && <div className="no small">⚠ {mail.error}</div>}
+    </div>
+  );
+  if (!contacts?.length) return emailPart;
   return (
+    <>
+    {emailPart}
     <div className="telegram-send">
       <div className="row">
         <button className="primary" disabled={busy || !ticked.size} onClick={() => void send()} title={tr('Отправить резюме с этой подписью от вашего аккаунта Telegram отмеченным контактам', 'Send the resume with this caption from your Telegram account to the ticked contacts')}>
@@ -106,5 +155,6 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
       {failed.map((f) => <div key={f.to} className="no small">⚠ {f.to}: {f.error}</div>)}
       {sendError && <div className="no small">⚠ {sendError}</div>}
     </div>
+    </>
   );
 }
