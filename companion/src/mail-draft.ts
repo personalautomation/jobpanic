@@ -15,9 +15,8 @@ import type { EmailContact, EmailDraft } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
 import { type Application, type ApplicationRef, readApplication, reportedOf, updateApplication } from './applications.ts';
 import { ruleFile } from './config.ts';
-import type { Gmail, Returned } from './gmail.ts';
-import { unaskedLines } from './mail.ts';
-import { vacancyFileText } from './telegram-send.ts';
+import { type Gmail, type Returned, recipientsOf, unaskedLines } from './gmail.ts';
+import { titleOf, vacancyFileText } from './telegram-send.ts';
 
 const ADDRESS = /^[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[A-Za-z]{2,}$/;
 
@@ -55,8 +54,7 @@ export function draftLetter(processed: PostProcessed, url: string, given = ''): 
   } catch {}
   const lang = (processed.result.vacancy.language ?? '').toLowerCase().slice(0, 2);
   const t = templates[lang] ?? templates.en ?? { subject: 'Application: {position}', body: 'Hello,\n\nI see you are looking for a {position}.\nPlease find my resume attached.' };
-  // The application's title wins: the user may have corrected the model's.
-  const title = given.trim() || processed.result.vacancy.title.trim() || processed.result.vacancy.position || '';
+  const title = titleOf(processed, given);
   const link = url ? `<a href="${escape(url)}">${escape(title)}</a>` : escape(title);
   return {
     subject: t.subject.replace('{position}', () => title),
@@ -107,9 +105,8 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
     const calls = [...run.results.flatMap((result) => ('data' in result ? [{ input: input as unknown, result }] : [])), ...(run.unasked ?? [])];
     const made = calls.find((c) => 'data' in c.result && typeof c.result.data === 'object' && c.result.data?.id) ?? calls[0];
     returned = made?.result ?? run.results[0];
-    const used = made?.input as { to?: unknown; cc?: unknown; bcc?: unknown } | undefined;
-    if (used) recipients = [...new Set([used.to, used.cc, used.bcc].flat().filter((a): a is string => typeof a === 'string').map((a) => a.trim().toLowerCase()))];
-    audit(rootDir, 'gmail', unaskedLines({ ...run, unasked: calls.filter((c) => c !== made) }, 'draft', now().toISOString()).map((l) => ({ ...l, ...(app && { vacancy: reportedOf(app), file: app.cvFile }) })));
+    if (made) recipients = recipientsOf(made.input);
+    audit(rootDir, 'gmail', unaskedLines({ ...run, unasked: calls.filter((c) => c !== made) }, 'draft', now().toISOString()).map((l) => ({ ...l, vacancy: reportedOf(app), file: app.cvFile })));
   } catch (e) {
     returned = { error: e instanceof Error ? e.message : String(e) };
   }

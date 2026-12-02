@@ -5,14 +5,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
-import { type ApplicationRef, listApplications } from './applications.ts';
+import { type ApplicationRef, folderStamp, listApplications } from './applications.ts';
 import { findSession } from './vacancy-match.ts';
 
 export const DELETED = 'deleted';
-
-const p = (n: number) => String(n).padStart(2, '0');
-/** Local time, as the vacancy folders' names. */
-const stamp = (d: Date) => `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}${p(d.getMinutes())}`;
 
 /**
  * Moves the vacancy of `ids` (its analyses and an application's id) out of the way: the application that lists one of
@@ -25,7 +21,7 @@ export function removeVacancy(rootDir: string, sessionsDir: string, ids: string[
   const dirs = [...new Set(all.map((id) => findSession(sessionsDir, id)).filter((d): d is string => !!d))];
   if (!ref && !dirs.length) throw new Error(tr('Нечего удалять: ни папки, ни анализов этой вакансии не найдено.', 'Nothing to remove: neither a folder nor analyses of this vacancy were found.'));
   const name = ref ? path.basename(ref.folder) : path.basename(dirs[0]!);
-  const to = path.join(rootDir, DELETED, `${stamp(now)} ${name}`);
+  const to = path.join(rootDir, DELETED, `${folderStamp(now)} ${name}`);
   fs.mkdirSync(to, { recursive: true });
   try {
     if (ref) fs.renameSync(ref.folder, path.join(to, name));

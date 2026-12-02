@@ -10,6 +10,9 @@ import { loadSettings } from '../../lib/settings.ts';
 
 type Tab = 'journal' | 'letters' | 'emails' | 'unlinked';
 
+/** Under ⚠: failed, or a call nobody asked for. */
+const failed = (e: AuditEntry) => !e.ok || !!e.unasked;
+
 const actionLabel = (e: AuditEntry): string =>
   e.action === 'send' ? `✈ ${tr('отклик в Telegram', 'application in Telegram')}`
   : e.action === 'draft' ? `✉ ${tr('черновик отклика в Gmail', 'application draft in Gmail')}`
@@ -91,10 +94,10 @@ export function Audit() {
 function Journal({ data, query }: { data: AuditData; query: string }) {
   const [only, setOnly] = useState<'all' | AuditEntry['action'] | 'failed'>('all');
   const shown = useMemo(
-    () => data.events.filter((e) => (only === 'all' || (only === 'failed' ? !e.ok || !!e.unasked : e.action === only)) && fits(query, e.letter?.subject, e.letter?.from, e.vacancy?.company, e.vacancy?.title, e.label, e.to, e.chat, e.unasked)),
+    () => data.events.filter((e) => (only === 'all' || (only === 'failed' ? failed(e) : e.action === only)) && fits(query, e.letter?.subject, e.letter?.from, e.vacancy?.company, e.vacancy?.title, e.label, e.to, e.chat, e.unasked)),
     [data, only, query],
   );
-  const count = (f: typeof only) => data.events.filter((e) => (f === 'all' ? true : f === 'failed' ? !e.ok || !!e.unasked : e.action === f)).length;
+  const count = (f: typeof only) => data.events.filter((e) => (f === 'all' ? true : f === 'failed' ? failed(e) : e.action === f)).length;
   const waiting = data.waiting.trash.length + data.waiting.label.length;
   return (
     <>

@@ -7,6 +7,7 @@
 // one of them: the application by e-mail is a draft (mail-draft.ts).
 import { isDeepStrictEqual } from 'node:util';
 import { tr } from '../../shared/i18n.ts';
+import type { AuditEntry } from '../../shared/mail.ts';
 import { withLog } from '../../shared/problems.ts';
 import { rawCost } from '../../shared/price.ts';
 import { runClaude } from './llm.ts';
@@ -27,7 +28,7 @@ export type Gmail = (tool: GmailTool, inputs: Input[]) => Promise<GmailRun>;
 export const GMAIL_MODEL = 'claude-haiku-5-5';
 const PREFIX = 'mcp__claude_ai_Gmail__';
 
-/** The input asked for, exactly (a draft is taken by mail-draft.ts from all of its run's calls). */
+/** The input asked for, exactly. */
 const sameCall = (input: Input, call: unknown): boolean => isDeepStrictEqual(input, call);
 
 /** The results of these calls in the output of `claude -p --output-format stream-json`. */
@@ -100,3 +101,21 @@ export const gmail: Gmail = async (name, inputs) => {
   }
   return run;
 };
+
+/** The recipients a call's input names (to, cc, bcc), in lower case, each once. */
+export const recipientsOf = (input: unknown): string[] => {
+  const x = (input ?? {}) as Record<string, unknown>;
+  return [...new Set([x.to, x.cc, x.bcc].flat().filter((a): a is string => typeof a === 'string').map((a) => a.trim().toLowerCase()))];
+};
+
+/**
+ * The calls of a write the model made with an input nobody asked for: they may have changed Gmail, so they are journaled
+ * too, with what they changed from their own input (recipients, label); the body is left out of the line.
+ */
+export const unaskedLines = (run: GmailRun, action: AuditEntry['action'], at: string, labelName = (id: string) => id): AuditEntry[] =>
+  (run.unasked ?? []).map(({ input, result }) => {
+    const { body, htmlBody, ...rest } = (input ?? {}) as Record<string, any>;
+    const to = recipientsOf(rest);
+    const label = rest.displayName ?? (Array.isArray(rest.labelIds) ? rest.labelIds.map(labelName).join(', ') : undefined);
+    return { at, action, ...(to.length && { to: to.join(', ') }), ...(label && { label }), ok: !('error' in result), ...('error' in result && { error: result.error }), unasked: JSON.stringify(rest).slice(0, 500) };
+  });

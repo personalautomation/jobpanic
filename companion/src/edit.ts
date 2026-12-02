@@ -66,15 +66,14 @@ export function editVacancy(ref: ApplicationRef, sessionsDir: string, e: Vacancy
     if (e.position !== undefined) a.position = line(e.position);
     if (urls) a.urls = [...new Set(urls)];
     if (emails) {
-      const key = addressKey;
-      const keys = new Set(emails.map(key));
-      const kept = (a.emails ?? []).filter((x) => keys.has(key(x.address)));
-      const known = new Set(kept.map((x) => key(x.address)));
+      const keys = new Set(emails.map(addressKey));
+      const kept = (a.emails ?? []).filter((x) => keys.has(addressKey(x.address)));
+      const known = new Set(kept.map((x) => addressKey(x.address)));
       // Unlinked ones are remembered, or the text or the next letter would bring them back (the user's decision).
-      const gone = (a.emails ?? []).filter((x) => !keys.has(key(x.address))).map((x) => key(x.address));
+      const gone = (a.emails ?? []).filter((x) => !keys.has(addressKey(x.address))).map((x) => addressKey(x.address));
       a.emailsRemoved = [...new Set([...(a.emailsRemoved ?? []), ...gone])].filter((x) => !keys.has(x));
       if (!a.emailsRemoved.length) delete a.emailsRemoved;
-      a.emails = [...kept, ...emails.filter((x) => !known.has(key(x)) && known.add(key(x))).map((address) => ({ address, source: 'user' as const }))];
+      a.emails = [...kept, ...emails.filter((x) => !known.has(addressKey(x)) && known.add(addressKey(x))).map((address) => ({ address, source: 'user' as const }))];
     }
     if (usernames || e.chats) {
       a.telegram = { ...a.telegram };

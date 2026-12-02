@@ -746,7 +746,8 @@ app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
   const s = await c.req.json<Folders>().catch(() => ({}) as Folders);
   const { ref, processed } = telegramTarget(s, c.req.param('id')!);
   const text = caption(processed, '', ref.app.title).text; // the link is only in the entities
-  const contacts = telegramContacts(processed, vacancyFileText(ref.folder), ref.app.telegram?.contacts);
+  const vacancyText = vacancyFileText(ref.folder);
+  const contacts = telegramContacts(processed, vacancyText, ref.app.telegram?.contacts);
   // Why the kinds of chat are unknown (not signed in, not built, Telegram unreachable): shown in the panel.
   let telegramError = '';
   if (contacts.length) {
@@ -759,7 +760,7 @@ app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
   const letter = draftLetter(processed, '', ref.app.title);
   return {
     contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text,
-    emails: emailContacts(processed, vacancyFileText(ref.folder), userEmails(ref.app), ref.app.emailsRemoved), drafts: ref.app.emailDrafts ?? [], letter: `${letter.subject}\n\n${letter.body}`,
+    emails: emailContacts(processed, vacancyText, userEmails(ref.app), ref.app.emailsRemoved), drafts: ref.app.emailDrafts ?? [], letter: `${letter.subject}\n\n${letter.body}`,
   };
 }));
 

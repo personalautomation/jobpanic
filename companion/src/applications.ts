@@ -134,13 +134,15 @@ export function findApplication(
   return null;
 }
 
+const p2 = (n: number) => String(n).padStart(2, '0');
+/** Local time as in the folders' names: "2026-11-24 1157". */
+export const folderStamp = (d: Date) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())} ${p2(d.getHours())}${p2(d.getMinutes())}`;
+
 /** Folder name: "<Company> (<Position>) 2026-11-24 1157"; the time keeps two vacancies apart. */
 export function applicationFolderName(company: string, title: string, at = new Date()): string {
   const clean = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim();
-  const p = (n: number) => String(n).padStart(2, '0');
-  const stamp = `${at.getFullYear()}-${p(at.getMonth() + 1)}-${p(at.getDate())} ${p(at.getHours())}${p(at.getMinutes())}`;
   const base = `${clean(company) || 'Компания'} (${clean(title) || 'Позиция'})`.slice(0, 140).replace(/[. ]+$/, '');
-  return `${base} ${stamp}`;
+  return `${base} ${folderStamp(at)}`;
 }
 
 export function updateApplication(folder: string, change: (app: Application) => void): Application {

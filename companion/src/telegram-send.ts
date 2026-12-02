@@ -41,6 +41,9 @@ export function vacancyFileText(folder: string): string {
 }
 
 /** The caption in the vacancy's language, with the title as a link to the vacancy (offsets in UTF-16 units, as TDLib's). */
+/** The title of the caption and of the e-mail draft: the application's wins (the user may have corrected the model's). */
+export const titleOf = (processed: PostProcessed, given = '') => given.trim() || processed.result.vacancy.title.trim() || processed.result.vacancy.position || '';
+
 export function caption(processed: PostProcessed, url: string, given = ''): { text: string; entities: { offset: number; length: number; url: string }[] } {
   let templates: Record<string, string> = {};
   try {
@@ -48,8 +51,7 @@ export function caption(processed: PostProcessed, url: string, given = ''): { te
   } catch {}
   const lang = (processed.result.vacancy.language ?? '').toLowerCase().slice(0, 2);
   const template = templates[lang] ?? templates.en ?? 'Hello,\nI see you are looking for a {position}.\nPlease find my resume attached.';
-  // The application's title wins: the user may have corrected the model's.
-  const title = given.trim() || processed.result.vacancy.title.trim() || processed.result.vacancy.position || '';
+  const title = titleOf(processed, given);
   const at = template.indexOf('{position}');
   const text = template.replace('{position}', () => title);
   return { text, entities: at >= 0 && url && title ? [{ offset: at, length: title.length, url }] : [] };
