@@ -3,16 +3,19 @@ import { tr } from '../../shared/i18n.ts';
 import type { TelegramContact, TelegramSent } from '../../shared/telegram.ts';
 import { messageOf } from './action.ts';
 import { type Application, telegramContacts, telegramSend } from './companion.ts';
+import { storeApplication } from './engine-client.ts';
 import { logProblem } from './problems.ts';
 import { loadSettings } from './settings.ts';
 
 /**
  * "Send" in Telegram, once the changes of the resume are accepted: the resume with its caption, from the user's own
- * account, to the vacancy's Telegram contacts the user ticks (those for the application are ticked at first; a contact
- * already sent to cannot be ticked). One that went out marks the application as sent.
+ * account, to the vacancy's Telegram contacts the user ticks (private accounts for the application are ticked at first;
+ * a channel, or a contact already sent to, cannot be ticked). One that went out marks the application as sent; one
+ * Telegram did not confirm is shown so, for the user to check the chat.
  */
 export function TelegramSend({ sessionId, onChange }: { sessionId: string; onChange: (a: Application) => void }) {
   const [contacts, setContacts] = useState<TelegramContact[] | null>(null);
+  const [signedIn, setSignedIn] = useState(true);
   const [sent, setSent] = useState<TelegramSent[]>([]);
   const [text, setText] = useState('');
   const [ticked, setTicked] = useState<Set<string>>(new Set());
@@ -27,10 +30,11 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
         const r = await telegramContacts(await loadSettings(), sessionId);
         if (!live) return;
         setContacts(r.contacts);
+        setSignedIn(r.signedIn);
         setSent(r.sent);
         setText(r.caption);
         const done = new Set(r.sent.map((s) => s.to.toLowerCase()));
-        setTicked(new Set(r.contacts.filter((c) => c.apply && !done.has(`@${c.username}`.toLowerCase())).map((c) => c.username)));
+        setTicked(new Set(r.contacts.filter((c) => c.apply && c.chat === 'private' && !done.has(`@${c.username}`.toLowerCase())).map((c) => c.username)));
       } catch (e) {
         void logProblem('telegram contacts not read', e, { sessionId });
         if (live) setError(messageOf(e));
@@ -43,7 +47,12 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
 
   if (error && !contacts) return <div className="muted small">Telegram: {error}</div>;
   if (!contacts?.length) return null;
-  const isSent = (c: TelegramContact) => sent.some((s) => s.to.toLowerCase() === `@${c.username}`.toLowerCase());
+  const sentTo = (c: TelegramContact) => sent.find((s) => s.to.toLowerCase() === `@${c.username}`.toLowerCase());
+  const kind = (c: TelegramContact) =>
+    c.chat === 'group' ? tr('группа', 'group')
+    : c.chat === 'channel' ? tr('канал, не для откликов', 'channel, not for applications')
+    : c.chat === 'unknown' && signedIn ? tr('чат не найден', 'chat not found')
+    : '';
   const send = async () => {
     setBusy(true);
     setError('');
@@ -53,6 +62,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
       setSent((s) => [...s, ...r.sent]);
       setFailed(r.failed);
       setTicked(new Set());
+      void storeApplication(r.application);
       onChange(r.application);
     } catch (e) {
       void logProblem('telegram application not sent', e, { sessionId });
@@ -68,12 +78,15 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
           {busy ? tr('Отправляю…', 'Sending…') : `✈ ${tr('Отправить в Telegram', 'Send in Telegram')}`}
         </button>
       </div>
-      {contacts.map((c) => (
+      {!signedIn && <div className="muted small">{tr('Войдите в Telegram в настройках: тогда видно, кто из контактов человек, группа или канал.', 'Sign in to Telegram in the settings: then it shows which contacts are people, groups or channels.')}</div>}
+      {contacts.map((c) => {
+        const done = sentTo(c);
+        return (
         <label key={c.username} className="small" title={c.quote}>
           <input
             type="checkbox"
-            disabled={busy || isSent(c)}
-            checked={isSent(c) || ticked.has(c.username)}
+            disabled={busy || !!done || c.chat === 'channel'}
+            checked={(!!done && !done.unconfirmed) || ticked.has(c.username)}
             onChange={(e) => setTicked((t) => {
               const n = new Set(t);
               if (e.target.checked) n.add(c.username);
@@ -82,9 +95,13 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
             })}
           />{' '}
           <a href={`https://t.me/${c.username}`} target="_blank" rel="noreferrer">@{c.username}</a>
-          {isSent(c) ? ` ✓ ${tr('отправлено', 'sent')}` : !c.apply && <span className="muted"> · {tr('не для откликов', 'not for applications')}</span>}
+          {kind(c) && <span className="muted"> · {kind(c)}</span>}
+          {done?.unconfirmed ? <span className="no"> ⚠ {tr('не подтверждено, проверьте чат', 'not confirmed, check the chat')}</span>
+            : done ? ` ✓ ${tr('отправлено', 'sent')}`
+            : !c.apply && c.chat !== 'channel' && <span className="muted"> · {tr('не для откликов', 'not for applications')}</span>}
         </label>
-      ))}
+        );
+      })}
       <pre className="caption small">{text}</pre>
       {failed.map((f) => <div key={f.to} className="no small">⚠ {f.to}: {f.error}</div>)}
       {error && <div className="no small">⚠ {error}</div>}

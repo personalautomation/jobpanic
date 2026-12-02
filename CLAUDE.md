@@ -6,7 +6,7 @@ will build the tailored resume and track applications. The plan with all decisio
 
 ## Privacy (published: PRIVACY.md, README, the options page, the manifest's description)
 JobPanic collects nothing and has no servers: data stays on the user's computer, and leaves it only for services the user set up
-(Claude, public ATS job lists, Hirify, Gmail through Claude). Whoever adds a new outside service or permission updates PRIVACY.md.
+(Claude, public ATS job lists, Hirify, Gmail through Claude, Telegram through our own bridge). Whoever adds a new outside service or permission updates PRIVACY.md.
 
 ## What matters, and what does not (the user's rule, 2026-12-02; for writing and for reviews)
 A helper for one person, not a product: keep it simple, do not cover every corner case, least of all layered ones
@@ -351,9 +351,9 @@ page it has read, before anything is sent (a tab still loading has its old addre
    step and the time (`LoadingStep`), no share: how long Claude takes is not known. Both use `Progress.tsx`.
 7. Audit (the dashboard's «🔍 Аудит», `#audit`, `entrypoints/dashboard/Audit.tsx`, `/audit`, `companion/src/mail-audit.ts`): every
    call that changes Gmail (`trash_message`, `label_message`, `create_label`), done or failed, is a line of the shared journal `<root>\audit.jsonl`
-   (`companion/src/audit.ts`: `audit(root, channel, …)`, only appended to; `channel` gmail, later telegram; the older Gmail lines stay in
+   (`companion/src/audit.ts`: `audit(root, channel, …)`, only appended to; `channel` gmail or telegram (see Telegram); the older Gmail lines stay in
    `<root>\mail\audit.jsonl`, read first, never written); what was done before it is restored from the trash times in application.json and the last report's labels (↺).
-   Tabs: the changes in Gmail (with what waits for the next check), the linked letters, the vacancies' addresses, the unlinked letters and the no's.
+   Tabs: the changes in Gmail and the sendings in Telegram (with what waits for the next check), the linked letters, the vacancies' addresses, the unlinked letters and the no's.
 8. The report of a check (`MailReport`) says what was done. The last one that did something is kept in `state.json` with the answers given
    since, and shown as `previous` when there was nothing to do (or the panel was closed during that check).
 No letter is dealt with twice: `seen`; a check on its way is joined (`once`); a letter in application.json is never saved or marked

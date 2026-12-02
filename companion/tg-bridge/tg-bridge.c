@@ -82,7 +82,12 @@ static const char *check(const char *line, const char **extra, size_t *extra_len
     *extra_len = q ? (size_t)(q - *extra) : 0;
   }
   if (!listed(name, (size_t)(end - name), METHODS)) return "this method is not allowed";
-  if (strstr(line, "\\u")) return "\\u escapes are not allowed";
+  // A \u escape could hide a name from the checks below; an escaped backslash (\\) followed by u is no escape.
+  for (const char *p = line; *p; p++)
+    if (*p == '\\') {
+      if (p[1] == 'u') return "\\u escapes are not allowed";
+      if (p[1]) p++; // the escaped character, a backslash too, is skipped
+    }
   for (const char *p = strstr(end, TAG); p; p = strstr(p + 1, TAG)) {
     const char *v = p + sizeof TAG - 1;
     if (strncmp(v, ":\"", 2) != 0) return "@type must be followed by :\"";

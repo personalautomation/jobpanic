@@ -22,9 +22,15 @@ export interface TelegramSent {
   /** @username as the vacancy names it. */
   to: string;
   chatId: number;
-  messageId: number;
+  /** None when unconfirmed. */
+  messageId?: number;
   at: string;
+  /** Telegram did not confirm it in time: it may have gone out. Never sent again by itself, marks nothing; the user checks the chat. */
+  unconfirmed?: boolean;
 }
+
+/** What a chat is: only a private one (a person) is ticked at first; a channel is no place for an application. */
+export type TelegramChatKind = 'private' | 'group' | 'channel';
 
 /** A Telegram contact of the vacancy, as the "Send" button lists it. */
 export interface TelegramContact {
@@ -32,6 +38,8 @@ export interface TelegramContact {
   /** For the application, by the analysis: ticked at first. */
   apply: boolean;
   quote: string;
+  /** Known only when signed in to Telegram (`unknown` otherwise, or when the name was not found). */
+  chat: TelegramChatKind | 'unknown';
 }
 
 /** t.me/name, telegram.me/name, @name or a bare name -> the username; an invite link (t.me/+..., joinchat) is none. */

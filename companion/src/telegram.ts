@@ -12,7 +12,7 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { tr } from '../../shared/i18n.ts';
 import type { TelegramLogin, TelegramStatus } from '../../shared/telegram.ts';
-import type { TelegramSender } from './telegram-send.ts';
+import { type TelegramSender, TelegramUnconfirmed } from './telegram-send.ts';
 
 export const BRIDGE = process.env.TG_BRIDGE || path.join(os.homedir(), '.local', 'lib', 'jobpanic', 'tg-bridge');
 const CONFIG = path.join(os.homedir(), '.config', 'jobpanic', 'telegram.json');
@@ -44,16 +44,25 @@ class Bridge {
   private proc: ChildProcess;
   private waiting = new Map<string, { ok: (v: Td) => void; fail: (e: Error) => void }>();
   private next = 0;
-  private listeners = new Set<(u: Td) => void>();
+  /** Each update goes to every listener; the bridge's end fails them all. */
+  private listeners = new Map<(u: Td) => void, (e: Error) => void>();
   auth: Td | null = null;
   closed = false;
+  /** close() was called: the bridge is on its way out. */
+  private ending = false;
+  /** Resolves once the process is gone (and TDLib has let go of its database). */
+  readonly exited: Promise<void>;
   private idle?: NodeJS.Timeout;
 
   constructor(config: Config) {
     fs.mkdirSync(DATABASE, { recursive: true, mode: 0o700 });
+    let exit!: () => void;
+    this.exited = new Promise((ok) => (exit = ok));
     this.proc = spawn(BRIDGE, [], { stdio: ['pipe', 'pipe', 'inherit'] });
-    this.proc.on('error', (e) => this.end(e));
-    this.proc.on('exit', () => this.end(new Error(tr('Мост Telegram закрылся.', 'The Telegram bridge closed.'))));
+    this.proc.on('error', (e) => (this.end(e), exit()));
+    this.proc.on('exit', () => (this.end(new Error(tr('Мост Telegram закрылся.', 'The Telegram bridge closed.'))), exit()));
+    // A write to a bridge that is exiting (EPIPE): its end, never an unhandled error of the companion.
+    this.proc.stdin!.on('error', (e) => this.end(e));
     readline.createInterface({ input: this.proc.stdout! }).on('line', (line) => {
       let m: Td;
       try {
@@ -73,7 +82,7 @@ class Bridge {
         this.auth = m.authorization_state as Td;
         if (this.auth['@type'] === 'authorizationStateWaitTdlibParameters') void this.parameters(config);
       }
-      for (const l of this.listeners) l(m);
+      for (const l of this.listeners.keys()) l(m);
     });
     this.touch();
   }
@@ -99,6 +108,12 @@ class Bridge {
     }).catch(() => {}); // the state that follows says what went wrong
   }
 
+  /** Closed, closing or logged out: a new bridge must wait for its exit (one TDLib per database). */
+  get dying(): boolean {
+    const s = this.auth?.['@type'];
+    return this.closed || this.ending || s === 'authorizationStateLoggingOut' || s === 'authorizationStateClosing' || s === 'authorizationStateClosed';
+  }
+
   /** Keeps the bridge for IDLE_MS after its last use. */
   touch() {
     clearTimeout(this.idle);
@@ -121,8 +136,9 @@ class Bridge {
     });
   }
 
-  /** Waits for an update that `fits` (or the time). */
+  /** Waits for an update that `fits` (or the time, or the bridge's end). */
   waitFor(fits: (u: Td) => boolean, ms = ANSWER_MS): Promise<Td> {
+    if (this.closed) return Promise.reject(new Error(tr('Мост Telegram закрыт.', 'The Telegram bridge is closed.')));
     return new Promise((ok, fail) => {
       const l = (u: Td) => {
         if (!fits(u)) return;
@@ -131,7 +147,7 @@ class Bridge {
         ok(u);
       };
       const timer = setTimeout(() => (this.listeners.delete(l), fail(new Error(tr('Telegram не ответил.', 'Telegram did not answer.')))), ms);
-      this.listeners.add(l);
+      this.listeners.set(l, (e) => (clearTimeout(timer), fail(e)));
     });
   }
 
@@ -144,6 +160,7 @@ class Bridge {
 
   close() {
     clearTimeout(this.idle);
+    this.ending = true;
     if (!this.closed) this.proc.stdin!.end(); // the bridge closes TDLib and exits
   }
 
@@ -152,6 +169,8 @@ class Bridge {
     clearTimeout(this.idle);
     for (const w of this.waiting.values()) w.fail(e);
     this.waiting.clear();
+    for (const fail of this.listeners.values()) fail(e);
+    this.listeners.clear();
     if (bridge === this) bridge = null;
   }
 }
@@ -166,11 +185,16 @@ export class TelegramError extends Error {
 
 let bridge: Bridge | null = null;
 
-function open(): Bridge {
+/** The running bridge, or a new one once the one on its way out has exited: two TDLibs cannot share the database. */
+async function open(): Promise<Bridge> {
   const config = readConfig();
   if (!config) throw new Error(tr('Telegram не настроен: введите api_id и api_hash.', 'Telegram is not set up: enter api_id and api_hash.'));
-  if (!bridge || bridge.closed) bridge = new Bridge(config);
-  return bridge;
+  while (bridge?.dying) {
+    const old = bridge;
+    await old.exited;
+    if (bridge === old) bridge = null;
+  }
+  return (bridge ??= new Bridge(config));
 }
 
 const built = () => {
@@ -186,7 +210,7 @@ const built = () => {
 export async function telegramStatus(): Promise<TelegramStatus> {
   if (!built()) return { state: 'no-bridge', bridge: BRIDGE };
   if (!readConfig()) return { state: 'no-setup' };
-  const b = open();
+  const b = await open();
   const s = await b.settled();
   switch (s['@type']) {
     case 'authorizationStateReady': {
@@ -206,11 +230,11 @@ export async function telegramLogin(l: TelegramLogin): Promise<TelegramStatus> {
   if (l.step === 'setup') {
     if (!Number.isInteger(l.apiId) || l.apiId <= 0 || !/^[0-9a-f]{32}$/i.test(l.apiHash)) throw new Error(tr('api_id — число, api_hash — 32 символа с my.telegram.org.', 'api_id is a number, api_hash 32 characters, from my.telegram.org.'));
     writeConfig({ apiId: l.apiId, apiHash: l.apiHash.toLowerCase() });
+    // The old bridge is closed with the old app; open() waits for its exit before TDLib starts with the new one.
     bridge?.close();
-    bridge = null;
     return telegramStatus();
   }
-  const b = open();
+  const b = await open();
   await b.settled();
   const changed = b.waitFor((u) => u['@type'] === 'updateAuthorizationState').catch(() => null);
   if (l.step === 'phone') await b.call({ '@type': 'setAuthenticationPhoneNumber', phone_number: l.phone.replace(/[^\d+]/g, '') });
@@ -223,9 +247,11 @@ export async function telegramLogin(l: TelegramLogin): Promise<TelegramStatus> {
 /** Ends the session (it also leaves Telegram's list of devices). */
 export async function telegramLogout(): Promise<TelegramStatus> {
   if (!built() || !readConfig()) return telegramStatus();
-  const b = open();
-  if ((await b.settled())['@type'] === 'authorizationStateReady') await b.call({ '@type': 'logOut' });
-  await b.waitFor((u) => u['@type'] === 'updateAuthorizationState' && (u.authorization_state as Td)['@type'] === 'authorizationStateClosed').catch(() => null);
+  const b = await open();
+  if ((await b.settled())['@type'] === 'authorizationStateReady') {
+    await b.call({ '@type': 'logOut' });
+    await b.exited; // TDLib reaches authorizationStateClosed and the bridge exits; the status is then a new bridge's
+  }
   return telegramStatus();
 }
 
@@ -234,31 +260,44 @@ const SEND_MS = 180_000; // the upload of the resume
 /** The signed-in account's sender: refuses when there is no login. */
 export async function telegramSender(): Promise<TelegramSender> {
   if (!built()) throw new Error(tr('Мост к Telegram не собран.', 'The Telegram bridge is not built.'));
-  const b = open();
+  const b = await open();
   if ((await b.settled())['@type'] !== 'authorizationStateReady') throw new Error(tr('Войдите в Telegram в настройках.', 'Sign in to Telegram in the settings.'));
   return {
     async resolve(username) {
       const chat = await b.call({ '@type': 'searchPublicChat', username });
-      return { chatId: Number(chat.id), title: String(chat.title ?? username) };
+      const type = chat.type as Td | undefined;
+      const kind = type?.['@type'] === 'chatTypePrivate' ? 'private' : type?.['@type'] === 'chatTypeSupergroup' && type.is_channel ? 'channel' : 'group';
+      return { chatId: Number(chat.id), title: String(chat.title ?? username), chat: kind };
     },
     async sendDocument(chatId, file, text, entities) {
+      // Every outcome by its message's temporary id, from before the call: it can come in the same chunk as the
+      // answer to sendMessage, before that answer's id is known here.
+      const outcomes = new Map<number, Td>();
       let pending: number | undefined;
-      const done = b.waitFor(
-        (u) => (u['@type'] === 'updateMessageSendSucceeded' || u['@type'] === 'updateMessageSendFailed') && pending !== undefined && u.old_message_id === pending,
-        SEND_MS,
-      );
+      const done = b.waitFor((u) => {
+        if (u['@type'] !== 'updateMessageSendSucceeded' && u['@type'] !== 'updateMessageSendFailed') return false;
+        outcomes.set(Number(u.old_message_id), u);
+        return Number(u.old_message_id) === pending;
+      }, SEND_MS);
       done.catch(() => {}); // awaited below
-      const queued = await b.call({
-        '@type': 'sendMessage',
-        chat_id: chatId,
-        input_message_content: {
-          '@type': 'inputMessageDocument',
-          document: { '@type': 'inputDocument', document: { '@type': 'inputFileLocal', path: file } },
-          caption: { '@type': 'formattedText', text, entities: entities.map((e) => ({ '@type': 'textEntity', offset: e.offset, length: e.length, type: { '@type': 'textEntityTypeTextUrl', url: e.url } })) },
-        },
-      });
-      pending = Number(queued.id);
-      const u = await done;
+      let u: Td;
+      try {
+        const queued = await b.call({
+          '@type': 'sendMessage',
+          chat_id: chatId,
+          input_message_content: {
+            '@type': 'inputMessageDocument',
+            document: { '@type': 'inputDocument', document: { '@type': 'inputFileLocal', path: file } },
+            caption: { '@type': 'formattedText', text, entities: entities.map((e) => ({ '@type': 'textEntity', offset: e.offset, length: e.length, type: { '@type': 'textEntityTypeTextUrl', url: e.url } })) },
+          },
+        });
+        pending = Number(queued.id);
+        u = outcomes.get(pending) ?? (await done);
+      } catch (e) {
+        // Telegram's refusal: not sent. No answer in time (the upload may go on) or the bridge gone: it may have been.
+        if (e instanceof TelegramError) throw e;
+        throw new TelegramUnconfirmed();
+      }
       if (u['@type'] === 'updateMessageSendFailed') throw new TelegramError(String((u.error as Td | undefined)?.message ?? 'not sent'), Number((u.error as Td | undefined)?.code));
       return { messageId: Number((u.message as Td).id) };
     },

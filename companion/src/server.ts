@@ -719,29 +719,40 @@ function closeSent(folder: string): void {
   });
 }
 
-/** The vacancy's Telegram contacts that are in its text, and those already sent to (the "Send" button). */
+/**
+ * The vacancy's Telegram contacts that are in its text with the kind of each chat (only a read: searchPublicChat;
+ * `signedIn` false = not known), and those already sent to (the "Send" button).
+ */
 app.post('/sessions/:id/telegram', async (c) => {
   const s = await c.req.json<Folders>().catch(() => ({}) as Folders);
   try {
     const { ref, processed } = telegramTarget(s, c.req.param('id'));
     const text = caption(processed, ref.app.mainUrl?.url ?? ref.app.urls[0] ?? '').text;
-    return c.json({ contacts: telegramContacts(processed, readVacancyText(ref.folder)), sent: ref.app.telegram?.sent ?? [], caption: text });
+    const contacts = telegramContacts(processed, readVacancyText(ref.folder));
+    let signedIn = false;
+    if (contacts.length) {
+      const sender = await telegramSender().catch(() => null);
+      signedIn = !!sender;
+      if (sender) for (const t of contacts) t.chat = await sender.resolve(t.username).then((r) => r.chat, () => 'unknown' as const);
+    }
+    return c.json({ contacts, signedIn, sent: ref.app.telegram?.sent ?? [], caption: text });
   } catch (e) {
     return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
   }
 });
 
-/** Sends the application in Telegram to the ticked contacts; one that went out marks it sent, as its button. */
+/** Sends the application in Telegram to the ticked contacts; one that went out (confirmed) marks it sent, as its button. */
 app.post('/sessions/:id/telegram/send', async (c) => {
   const s = await c.req.json<Folders & { to?: unknown }>().catch(() => ({}) as Folders & { to?: unknown });
   const to = Array.isArray(s.to) ? s.to.filter((t): t is string => typeof t === 'string') : [];
   if (!to.length) return c.json({ error: tr('Не выбран ни один контакт.', 'No contact is ticked.') }, 400);
   try {
     const { ref, processed } = telegramTarget(s, c.req.param('id'));
-    const r = await inFolderOrder(ref.folder, async () => sendApplication(rootDirOf(s), ref, processed, to, await telegramSender()));
+    const r = await inFolderOrder(ref.folder, () => sendApplication(rootDirOf(s), ref, processed, to, telegramSender));
     let app = readApplication(ref.folder)!;
-    if (r.sent.length && app.status !== 'applied') {
-      app = setMark(ref.folder, { kind: 'applied', value: true, at: r.sent[0]!.at });
+    const confirmed = r.sent.find((x) => !x.unconfirmed);
+    if (confirmed && app.status !== 'applied') {
+      app = setMark(ref.folder, { kind: 'applied', value: true, at: confirmed.at });
       closeSent(ref.folder);
     }
     return c.json({ ...r, application: { ...app, folder: toWindowsPath(ref.folder) } });

@@ -168,8 +168,8 @@ export const folders = (s: Settings) => ({
   rootDir: s.rootDir, sessionsDir: s.sessionsDir, masterCvDir: s.masterCvDir, positionMinKeywords: s.positionMinKeywords,
 });
 
-const inSession = <T>(s: Settings, id: string, action: string, more: object = {}) =>
-  request<T>(s, `/sessions/${encodeURIComponent(id)}/${action}`, { ...folders(s), ...more });
+const inSession = <T>(s: Settings, id: string, action: string, more: object = {}, timeoutMs?: number) =>
+  request<T>(s, `/sessions/${encodeURIComponent(id)}/${action}`, { ...folders(s), ...more }, getLang(), timeoutMs);
 
 /** A call the API refused to the browser (`reason`), made by the companion; when it is off, the user sees why it is needed. */
 export const insteadOfBrowser = <T>(reason: string | undefined, call: Promise<T>): Promise<T> =>
@@ -282,13 +282,21 @@ export interface SavedVacancy {
 export const savedVacancy = (s: Settings, id: string) =>
   inSession<SavedVacancy>(s, id, 'vacancy');
 
-/** Telegram's login, kept by the companion (never in the browser): its state, one step of it, the end of the session. */
-export const telegramStatus = (s: Settings) => request<TelegramStatus>(s, '/telegram/status', {}, getLang(), 60_000);
-export const telegramLogin = (s: Settings, login: TelegramLogin) => request<TelegramStatus>(s, '/telegram/login', { login }, getLang(), 60_000);
-export const telegramLogout = (s: Settings) => request<TelegramStatus>(s, '/telegram/logout', {}, getLang(), 60_000);
+/**
+ * Telegram's login, kept by the companion (never in the browser): its state, one step of it, the end of the session.
+ * Its time covers two of the companion's waits for Telegram (30 s each: the bridge's start, then an answer).
+ */
+const TELEGRAM_MS = 90_000;
+export const telegramStatus = (s: Settings) => request<TelegramStatus>(s, '/telegram/status', {}, getLang(), TELEGRAM_MS);
+export const telegramLogin = (s: Settings, login: TelegramLogin) => request<TelegramStatus>(s, '/telegram/login', { login }, getLang(), TELEGRAM_MS);
+export const telegramLogout = (s: Settings) => request<TelegramStatus>(s, '/telegram/logout', {}, getLang(), TELEGRAM_MS);
 
-/** The vacancy's Telegram contacts (those in its text), and those already sent to. */
-export const telegramContacts = (s: Settings, id: string) => inSession<{ contacts: TelegramContact[]; sent: TelegramSent[]; caption: string }>(s, id, 'telegram', {});
-/** Sends the application (the resume and its caption) to the ticked contacts; marks it sent when one went out. */
+/** The vacancy's Telegram contacts (those in its text, with the kind of each chat when signed in), and those already sent to. */
+export const telegramContacts = (s: Settings, id: string) =>
+  inSession<{ contacts: TelegramContact[]; signedIn: boolean; sent: TelegramSent[]; caption: string }>(s, id, 'telegram', {}, TELEGRAM_MS);
+/**
+ * Sends the application (the resume and its caption) to the ticked contacts; marks it sent when one went out (confirmed).
+ * Its time covers the upload, which the companion waits for up to 180 s.
+ */
 export const telegramSend = (s: Settings, id: string, to: string[]) =>
-  inSession<{ sent: TelegramSent[]; failed: { to: string; error: string }[]; application: Application }>(s, id, 'telegram/send', { to });
+  inSession<{ sent: TelegramSent[]; failed: { to: string; error: string }[]; application: Application }>(s, id, 'telegram/send', { to }, 240_000);
