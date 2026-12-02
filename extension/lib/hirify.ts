@@ -115,13 +115,21 @@ export interface HirifyVacancy {
   created_at?: string;
 }
 
+/** The vacancy was taken down: the API does not know it, and its page on Hirify is gone too. */
+export class HirifyGone extends Error {
+  constructor() {
+    super(tr('Вакансию сняли с Hirify.', 'The vacancy was taken down from Hirify.'));
+  }
+}
+
 /**
  * The API does not know the vacancy: its page on Hirify (the link of the bot's message) says whether it was taken down
  * (404 or 410 there; a live one is 200, whatever the words of the address). Without the site's cookies (Hirify's terms).
  */
+/** Throws HirifyGone when it was taken down; otherwise says what to do. */
 async function whyNotFound(slug: string): Promise<string> {
   const status = await fetch(`https://hirify.me/jobs/${slug}`, { credentials: 'omit', signal: AbortSignal.timeout(10_000) }).then((r) => r.status, () => 0);
-  if (status === 404 || status === 410) return tr('Этой вакансии больше нет в Hirify: её сняли (API её не знает, и её страница не открывается). Её можно пропустить кнопкой «Не моё».', 'This vacancy is no longer on Hirify: it was taken down (the API does not know it and its page does not open). Skip it with "Not mine".');
+  if (status === 404 || status === 410) throw new HirifyGone();
   if (status === 200) return tr('API Hirify не отдаёт эту вакансию, но её страница на Hirify открывается: откройте её по ссылке «Открыть на hirify.me» и нажмите там на иконку.', 'Hirify\'s API does not give this vacancy, but its page on Hirify opens: open it with "Open on hirify.me" and click the icon there.');
   return tr(`API Hirify не знает эту вакансию, а её страницу проверить не удалось${status ? ` (HTTP ${status})` : ''}. Откройте её по ссылке «Открыть на hirify.me».`, `Hirify's API does not know this vacancy, and its page could not be checked${status ? ` (HTTP ${status})` : ''}. Open it with "Open on hirify.me".`);
 }

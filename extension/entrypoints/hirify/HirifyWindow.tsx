@@ -12,7 +12,7 @@ import { analyzePage } from '../../lib/analyze-page.ts';
 import { ApplicationLink, fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { type Application, hirifyQueue, markHirifyRead } from '../../lib/companion.ts';
 import type { PageCapture } from '../../lib/extract.ts';
-import { type HirifyVacancy, readHirifyVacancy } from '../../lib/hirify.ts';
+import { HirifyGone, type HirifyVacancy, readHirifyVacancy } from '../../lib/hirify.ts';
 import { type Decision, type Decisions, type Later, loadDecisions, loadLater, readUpTo, saveDecisions, saveLater } from '../../lib/hirify-queue.ts';
 import { useLang } from '../../lib/lang.ts';
 import { logProblem } from '../../lib/problems.ts';
@@ -49,11 +49,13 @@ export function HirifyWindow() {
         const kept = Object.fromEntries(Object.entries(stored).filter(([id]) => queue.items.some((i) => i.messageId === Number(id)))) as Decisions;
         void saveDecisions(kept);
         setDecided(kept);
-        setItems(queue.items);
+        // Taken down, found last time: not shown again.
+        const items = queue.items.map((i) => (kept[i.messageId] === 'gone' ? { ...i, gone: true } : i));
+        setItems(items);
         // Decided last time while an earlier one was not: marked now, if nothing before them is left.
-        now.current = { decided: kept, items: queue.items };
+        now.current = { decided: kept, items };
         void markDecided();
-        const first = queue.items.findIndex((i) => !kept[i.messageId]);
+        const first = queue.items.filter((i) => kept[i.messageId] !== 'gone').findIndex((i) => !kept[i.messageId]);
         setAt(Math.max(0, first));
       } catch (e) {
         void logProblem('Hirify queue not read', e);
@@ -75,12 +77,16 @@ export function HirifyWindow() {
       const { data, link } = await analyzePage(read.page, (step) => set({ state: { kind: 'loading', url, step } }), force);
       set({ state: { kind: 'done', data, page: read.page, link } });
     } catch (e) {
+      if (e instanceof HirifyGone) return gone.current(item);
       void logProblem('Hirify queue analysis', e);
       set({ state: { kind: 'error', message: messageOf(e) } });
     }
   }, []);
+  const gone = useRef<(item: HirifyQueueItem) => void>(() => {});
 
-  const item = items?.[at];
+  /** The queue without the vacancies taken down. */
+  const shown = (items ?? []).filter((i) => !i.gone);
+  const item = shown[Math.min(at, shown.length - 1)];
   useEffect(() => {
     if (!item || started.current.has(item.messageId)) return;
     started.current.add(item.messageId);
@@ -119,12 +125,27 @@ export function HirifyWindow() {
     }
   };
 
-  const decide = (kind: Decision) => {
-    if (!item || !items) return;
-    const next = { ...now.current.decided, [item.messageId]: kind };
+  /** The decision on a vacancy of the queue, kept until its message is marked read. */
+  const record = (i: HirifyQueueItem, kind: Decision) => {
+    const next = { ...now.current.decided, [i.messageId]: kind };
     now.current = { ...now.current, decided: next };
     setDecided(next);
     void saveDecisions(next);
+    void markDecided();
+    return next;
+  };
+
+  // Taken down: decided by itself and left out of the window; the one after it takes its place.
+  gone.current = (i) => {
+    record(i, 'gone');
+    const items = now.current.items?.map((x) => (x.messageId === i.messageId ? { ...x, gone: true } : x)) ?? null;
+    now.current = { ...now.current, items };
+    setItems(items);
+  };
+
+  const decide = (kind: Decision) => {
+    if (!item || !items) return;
+    const next = record(item, kind);
     if (kind === 'later') {
       const d = entries[item.messageId]?.state;
       const id = d?.kind === 'done' ? (d.data.clientId ?? d.data.sessionId) : '';
@@ -132,23 +153,23 @@ export function HirifyWindow() {
       setLater(list);
       void saveLater(list);
     }
-    void markDecided();
     if (kind !== 'revealed') {
-      const after = items.findIndex((i, n) => n > at && !next[i.messageId] && !i.read);
+      const after = shown.findIndex((i, n) => n > at && !next[i.messageId] && !i.read);
       if (after >= 0) setAt(after);
     }
   };
 
   if (error) return <main className="app"><div className="banner error">{error}</div></main>;
   if (!items) return <main className="app"><p className="muted">{tr('Читаю очередь Hirify в Telegram…', 'Reading the Hirify queue in Telegram…')}</p></main>;
-  if (!items.length) return <main className="app"><p>{tr('В очереди Hirify ничего нет: все сообщения бота прочитаны.', 'The Hirify queue is empty: every message of the bot is read.')}</p><LaterList later={later} setLater={setLater} /></main>;
+  if (!shown.length) return <main className="app"><p>{tr('В очереди Hirify ничего нет: все сообщения бота прочитаны.', 'The Hirify queue is empty: every message of the bot is read.')}</p><LaterList later={later} setLater={setLater} /></main>;
 
   const entry = item && entries[item.messageId];
   const decision = item && (decided[item.messageId] ?? (item.read ? 'read' : undefined));
-  const left = items.filter((i) => !decided[i.messageId] && !i.read).length;
+  const left = shown.filter((i) => !decided[i.messageId] && !i.read).length;
   /** Earlier vacancies not decided: until they are, this one's message is not marked read. */
   const waiting = items.filter((i) => i.messageId < (item?.messageId ?? 0) && !i.read && !decided[i.messageId]).length;
   const label = (d: Decision | 'read') =>
+    d === 'gone' ? tr('снята с Hirify', 'taken down from Hirify') :
     d === 'no' ? tr('✕ не моё', '✕ not mine') : d === 'later' ? tr('⏸ позже', '⏸ later') : d === 'revealed' ? tr('↗ раскрыта', '↗ revealed') : tr('✓ прочитано в Telegram', '✓ read in Telegram');
 
   return (
@@ -165,9 +186,9 @@ export function HirifyWindow() {
       </article>
       <aside className="app">
         <div className="row hirify-nav">
-          <button disabled={at === 0} onClick={() => setAt(at - 1)}>← {tr('Предыдущая', 'Previous')}</button>
-          <span className="muted">{tr(`${at + 1} из ${items.length} · не разобрано: ${left}`, `${at + 1} of ${items.length} · left: ${left}`)}</span>
-          <button disabled={at >= items.length - 1} onClick={() => setAt(at + 1)}>{tr('Следующая', 'Next')} →</button>
+          <button disabled={at === 0} onClick={() => setAt(Math.min(at, shown.length - 1) - 1)}>← {tr('Предыдущая', 'Previous')}</button>
+          <span className="muted">{tr(`${shown.indexOf(item!) + 1} из ${shown.length} · не разобрано: ${left}`, `${shown.indexOf(item!) + 1} of ${shown.length} · left: ${left}`)}</span>
+          <button disabled={at >= shown.length - 1} onClick={() => setAt(Math.min(at, shown.length - 1) + 1)}>{tr('Следующая', 'Next')} →</button>
         </div>
         <div className="row hirify-nav">
           {decision ? (
@@ -197,7 +218,8 @@ export function HirifyWindow() {
   );
 }
 
-type Read = HirifyQueueItem & { read?: boolean };
+/** `read`: marked read in Telegram in this window; `gone`: taken down from Hirify, not shown. */
+type Read = HirifyQueueItem & { read?: boolean; gone?: boolean };
 
 /** The vacancy as Hirify shows it, from its API. */
 function VacancyView({ v, slug }: { v: HirifyVacancy; slug: string }) {

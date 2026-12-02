@@ -1,7 +1,8 @@
 // What the Hirify queue keeps in the browser: the decisions not yet marked read in Telegram, and the list "Later".
 import type { HirifyQueueItem } from '../../shared/telegram.ts';
 
-export type Decision = 'no' | 'later' | 'revealed';
+/** `gone`: taken down from Hirify (its page too), decided by itself and not shown. */
+export type Decision = 'no' | 'later' | 'revealed' | 'gone';
 export type Decisions = Record<number, Decision>;
 export interface Later { slug: string; title: string; id: string; at: string }
 
