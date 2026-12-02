@@ -52,6 +52,13 @@ export function telegramUsername(value: string): string | null {
 /** t.me paths that are no account. */
 const SERVICE_PATHS = new Set(['joinchat', 'share', 'addstickers', 'addemoji', 'addlist', 'proxy', 'socks', 'boost', 'setlanguage', 'login', 'invoice']);
 
+/** A Telegram chat linked to the vacancy by hand (its correspondence): in application.json, `telegram.chats`. */
+export interface TelegramChatLink {
+  chatId: number;
+  title: string;
+  chat: TelegramChatKind;
+}
+
 /** An e-mail address of the vacancy, as the "Send" button lists it (the application goes there as a Gmail draft). */
 export interface EmailContact {
   address: string;

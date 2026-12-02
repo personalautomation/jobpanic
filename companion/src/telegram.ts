@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { tr } from '../../shared/i18n.ts';
-import type { TelegramLogin, TelegramStatus } from '../../shared/telegram.ts';
+import type { TelegramChatKind, TelegramChatLink, TelegramLogin, TelegramStatus } from '../../shared/telegram.ts';
 import { type TelegramSender, TelegramUnconfirmed } from './telegram-send.ts';
 
 const BRIDGE = process.env.TG_BRIDGE || path.join(os.homedir(), '.local', 'lib', 'jobpanic', 'tg-bridge');
@@ -255,6 +255,25 @@ export async function telegramLogout(): Promise<TelegramStatus> {
 const SEND_MS = 180_000; // the upload of the resume
 
 /** The signed-in account's sender: refuses when there is no login. */
+const kindOf = (chat: Td): TelegramChatKind => {
+  const type = chat.type as Td | undefined;
+  return type?.['@type'] === 'chatTypePrivate' || type?.['@type'] === 'chatTypeSecret' ? 'private' : type?.['@type'] === 'chatTypeSupergroup' && type.is_channel ? 'channel' : 'group';
+};
+
+/** The newest chats of the main list (reading only: no "read" marks), to link one to a vacancy by hand. */
+export async function telegramChats(limit = 100): Promise<TelegramChatLink[]> {
+  if (!built()) throw new Error(tr('Мост к Telegram не собран.', 'The Telegram bridge is not built.'));
+  const b = await open();
+  if ((await b.settled())['@type'] !== 'authorizationStateReady') throw new Error(tr('Войдите в Telegram в настройках.', 'Sign in to Telegram in the settings.'));
+  // Loads them from the server first; 404 = all are loaded already.
+  await b.call({ '@type': 'loadChats', chat_list: { '@type': 'chatListMain' }, limit }).catch((e) => {
+    if (!(e instanceof TelegramError && e.code === 404)) throw e;
+  });
+  const { chat_ids: ids = [] } = (await b.call({ '@type': 'getChats', chat_list: { '@type': 'chatListMain' }, limit })) as { chat_ids?: number[] };
+  const chats = await Promise.all(ids.map((id) => b.call({ '@type': 'getChat', chat_id: id }).catch(() => null)));
+  return chats.flatMap((c) => (c ? [{ chatId: Number(c.id), title: String(c.title ?? ''), chat: kindOf(c) }] : []));
+}
+
 export async function telegramSender(): Promise<TelegramSender> {
   if (!built()) throw new Error(tr('Мост к Telegram не собран.', 'The Telegram bridge is not built.'));
   const b = await open();
@@ -262,9 +281,7 @@ export async function telegramSender(): Promise<TelegramSender> {
   return {
     async resolve(username) {
       const chat = await b.call({ '@type': 'searchPublicChat', username });
-      const type = chat.type as Td | undefined;
-      const kind = type?.['@type'] === 'chatTypePrivate' ? 'private' : type?.['@type'] === 'chatTypeSupergroup' && type.is_channel ? 'channel' : 'group';
-      return { chatId: Number(chat.id), title: String(chat.title ?? username), chat: kind };
+      return { chatId: Number(chat.id), title: String(chat.title ?? username), chat: kindOf(chat) };
     },
     async sendDocument(chatId, file, text, entities) {
       // Every outcome by its message's temporary id, from before the call: it can come in the same chunk as the

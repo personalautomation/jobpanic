@@ -12,7 +12,7 @@ import { tr } from '../../shared/i18n.ts';
 import type { AuditEntry } from '../../shared/mail.ts';
 import type { EmailContact, EmailDraft } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
-import { type ApplicationRef, readApplication, reportedOf, updateApplication } from './applications.ts';
+import { type Application, type ApplicationRef, readApplication, reportedOf, updateApplication } from './applications.ts';
 import { ruleFile } from './config.ts';
 import type { Gmail } from './gmail.ts';
 import { vacancyFileText } from './telegram-send.ts';
@@ -24,15 +24,21 @@ const inText = (text: string, address: string) =>
   new RegExp(`(?<![\\w.+-])${address.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-]|\\.\\w)`, 'i').test(text);
 
 /** The e-mail addresses of the analysis that are in the vacancy's text: only those may be written to. */
-export function emailContacts(processed: PostProcessed, vacancyText: string): EmailContact[] {
+export function emailContacts(processed: PostProcessed, vacancyText: string, linked: string[] = []): EmailContact[] {
   const seen = new Set<string>();
-  return (processed.result.contacts ?? []).flatMap((c) => {
+  const found = (processed.result.contacts ?? []).flatMap((c) => {
     const address = c.kind === 'email' ? c.value.trim().replace(/^mailto:/i, '').toLowerCase() : '';
     if (!ADDRESS.test(address) || seen.has(address) || !inText(vacancyText, address)) return [];
     seen.add(address);
     return [{ address, apply: c.purpose === 'apply', quote: c.quote }];
   });
+  // Linked by hand on the vacancy's page: the user's choice, for the application.
+  const byHand = linked.map((a) => a.toLowerCase()).filter((a) => !seen.has(a) && seen.add(a)).map((address) => ({ address, apply: true, quote: tr('привязан вручную', 'linked by hand') }));
+  return [...found, ...byHand];
 }
+
+/** The addresses the user linked to the vacancy by hand. */
+export const userEmails = (app: Pick<Application, 'emails'>) => (app.emails ?? []).filter((e) => e.source === 'user').map((e) => e.address);
 
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -71,7 +77,7 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
   if (!app.readyAt) return refuse(tr('Сначала нажмите «Принять все правки».', 'Press “Accept all changes” first.'));
   const file = app.cvFile && path.join(ref.folder, app.cvFile);
   if (!file || !fs.existsSync(file)) return refuse(tr('В папке вакансии нет резюме.', 'The vacancy folder has no resume.'));
-  const known = new Set(emailContacts(processed, vacancyFileText(ref.folder)).map((c) => c.address));
+  const known = new Set(emailContacts(processed, vacancyFileText(ref.folder), userEmails(app)).map((c) => c.address));
   const strangers = wanted.filter((a) => !known.has(a));
   if (!wanted.length || strangers.length) return refuse(tr(`Этих адресов нет в тексте вакансии: ${strangers.join(', ')}`, `These addresses are not in the vacancy text: ${strangers.join(', ')}`));
 

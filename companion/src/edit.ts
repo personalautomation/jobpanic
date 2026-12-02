@@ -1,0 +1,74 @@
+// The vacancy's data changed by hand on its page (the user's decision, 2026-12-02): its company, title, position, links and
+// text, and what it is linked to: e-mail addresses (as certain as one in its text: letters from them are its letters),
+// Telegram contacts (offered for the application as those of the analysis) and Telegram chats (its correspondence).
+// Only in its folder: application.json and vacancy.md. The folder's name and the resume stay as they are.
+import fs from 'node:fs';
+import path from 'node:path';
+import { tr } from '../../shared/i18n.ts';
+import { addressKey } from '../../shared/mail-address.ts';
+import { type TelegramChatLink, telegramUsername } from '../../shared/telegram.ts';
+import { type Application, type ApplicationRef, forgetSavedText, readApplication, updateApplication } from './applications.ts';
+import { refreshMainUrl } from './main-url.ts';
+
+export interface VacancyEdit {
+  company?: string;
+  title?: string;
+  position?: string;
+  urls?: string[];
+  description?: string;
+  emails?: string[];
+  telegram?: string[];
+  chats?: TelegramChatLink[];
+}
+
+const EMAIL = /^[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[A-Za-z]{2,}$/;
+const line = (s: string) => s.replace(/\s+/g, ' ').trim();
+
+/** The text after «## Описание» replaced, the rest of vacancy.md kept (a file is made when there is none). */
+export function withDescription(md: string | null, description: string, app: Pick<Application, 'title' | 'company' | 'urls'>): string {
+  const text = (md ?? `# ${app.title}\n\n${app.company}\n\nURL: ${app.urls[0] ?? ''}\n\n## Описание\n`).replace(/\r\n/g, '\n');
+  const at = text.indexOf('\n## Описание\n');
+  const head = at < 0 ? `${text.trimEnd()}\n` : text.slice(0, at + 1);
+  return `${head}## Описание\n\n${description.trim()}\n`;
+}
+
+/** Applies the changes given (the lists are whole: what is missing from one is taken away). Throws on a wrong value, before any write. */
+export function editVacancy(ref: ApplicationRef, sessionsDir: string, e: VacancyEdit): Application {
+  for (const k of ['company', 'title', 'position'] as const)
+    if (e[k] !== undefined && !line(e[k]!)) throw new Error(tr('Компания, позиция и должность для резюме не могут быть пустыми.', 'The company, the title and the position for the resume cannot be empty.'));
+  const urls = e.urls?.map((u) => u.trim()).filter(Boolean);
+  const bad = urls?.find((u) => !/^https?:\/\/\S+$/.test(u));
+  if (bad) throw new Error(tr(`Это не адрес страницы: ${bad}`, `This is not a page address: ${bad}`));
+  const emails = e.emails?.map((a) => a.trim().replace(/^mailto:/i, '')).filter(Boolean);
+  const badEmail = emails?.find((a) => !EMAIL.test(a));
+  if (badEmail) throw new Error(tr(`Это не e-mail: ${badEmail}`, `This is not an e-mail address: ${badEmail}`));
+  const usernames = e.telegram?.map((t) => t.trim()).filter(Boolean).map((t) => [t, telegramUsername(t)] as const);
+  const badName = usernames?.find(([, u]) => !u);
+  if (badName) throw new Error(tr(`Это не имя в Telegram: ${badName[0]}`, `This is not a Telegram username: ${badName[0]}`));
+
+  if (e.description !== undefined) {
+    const md = path.join(ref.folder, 'vacancy.md');
+    fs.writeFileSync(md, withDescription(fs.existsSync(md) ? fs.readFileSync(md, 'utf8') : null, e.description, ref.app));
+    forgetSavedText(ref.folder);
+  }
+  const app = updateApplication(ref.folder, (a) => {
+    if (e.company !== undefined) a.company = line(e.company);
+    if (e.title !== undefined) a.title = line(e.title);
+    if (e.position !== undefined) a.position = line(e.position);
+    if (urls) a.urls = [...new Set(urls)];
+    if (emails) {
+      const keys = new Set(emails.map(addressKey));
+      const kept = (a.emails ?? []).filter((x) => keys.has(addressKey(x.address)));
+      const known = new Set(kept.map((x) => addressKey(x.address)));
+      a.emails = [...kept, ...emails.filter((x) => !known.has(addressKey(x)) && known.add(addressKey(x))).map((address) => ({ address, source: 'user' as const }))];
+    }
+    if (usernames || e.chats) {
+      a.telegram = { ...a.telegram };
+      if (usernames) a.telegram.contacts = usernames.map(([, u]) => u!).filter((u, i, all) => all.findIndex((x) => x.toLowerCase() === u.toLowerCase()) === i);
+      if (e.chats) a.telegram.chats = [...new Map(e.chats.map((c) => [c.chatId, { chatId: Number(c.chatId), title: line(String(c.title)), chat: c.chat }])).values()];
+    }
+  });
+  if (!urls) return app;
+  refreshMainUrl(ref.folder, sessionsDir);
+  return readApplication(ref.folder) ?? app;
+}

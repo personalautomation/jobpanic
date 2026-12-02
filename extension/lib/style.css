@@ -258,3 +258,9 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .dashboard .vacancies .title-edit input { flex: 1; min-width: 12em; }
 .vacancies .acts button.danger { background: #fdecea; border-color: #e5534b; color: #b42318; }
 .vacancies .acts button.danger:hover:not(:disabled) { background: #e5534b; color: #fff; }
+.vacancy-page .edit-vacancy { display: flex; flex-direction: column; gap: 10px; }
+.vacancy-page .edit-fields { display: flex; flex-direction: column; gap: 6px; }
+.vacancy-page .edit-fields .field { display: flex; flex-direction: column; gap: 2px; }
+.vacancy-page .edit-fields textarea { width: 100%; font: inherit; }
+.vacancy-page .linked .chips { align-items: center; gap: 6px; }
+.vacancy-page .chat-picker { max-height: 260px; overflow-y: auto; border: 1px solid #ddd; border-radius: 6px; padding: 6px; }

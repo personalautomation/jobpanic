@@ -31,9 +31,10 @@ import { refreshMainUrl } from './main-url.ts';
 import { answerMail, checkMail, mailDeps, mailProgress, mailQuestions, readLetter } from './mail.ts';
 import { mailAudit } from './mail-audit.ts';
 import type { TelegramLogin } from '../../shared/telegram.ts';
-import { TelegramError, telegramLogin, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
+import { TelegramError, telegramChats, telegramLogin, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
 import { caption, sendApplication, telegramContacts, vacancyFileText } from './telegram-send.ts';
-import { draftLetter, emailContacts, makeDraft } from './mail-draft.ts';
+import { draftLetter, emailContacts, makeDraft, userEmails } from './mail-draft.ts';
+import { type VacancyEdit, editVacancy } from './edit.ts';
 import { gmail } from './gmail.ts';
 import { removeVacancy } from './remove.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
@@ -85,7 +86,7 @@ function cvFileName(s: Folders, template: 'standard' | 'pmo', keywords = 0): str
 const app = new Hono();
 
 /** Their error texts can quote the model: of an error nobody caught only its kind is logged (Error EACCES mkdir). */
-const QUOTING_ROUTES = ['/analyze', '/source/candidates', '/history', '/sessions/:id/vacancy', '/sessions/:id/notes', '/audit', '/mail/questions', '/mail/progress', '/mail/check', '/mail/answer', '/mail/search', '/mail/link', '/mail/unlink'];
+const QUOTING_ROUTES = ['/analyze', '/sessions/:id/edit', '/source/candidates', '/history', '/sessions/:id/vacancy', '/sessions/:id/notes', '/audit', '/mail/questions', '/mail/progress', '/mail/check', '/mail/answer', '/mail/search', '/mail/link', '/mail/unlink'];
 const kindOf = (e?: Error & { code?: unknown; syscall?: unknown }) => (e ? [e.name, e.code, e.syscall].filter((x) => typeof x === 'string').join(' ') : '');
 
 // Every error answer goes to the journal with its cause; the extension's log has only the route and the status.
@@ -745,7 +746,7 @@ app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
   const s = await c.req.json<Folders>().catch(() => ({}) as Folders);
   const { ref, processed } = telegramTarget(s, c.req.param('id')!);
   const text = caption(processed, '').text; // the link is only in the entities
-  const contacts = telegramContacts(processed, vacancyFileText(ref.folder));
+  const contacts = telegramContacts(processed, vacancyFileText(ref.folder), ref.app.telegram?.contacts);
   // Why the kinds of chat are unknown (not signed in, not built, Telegram unreachable): shown in the panel.
   let telegramError = '';
   if (contacts.length) {
@@ -758,7 +759,7 @@ app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
   const letter = draftLetter(processed, '');
   return {
     contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text,
-    emails: emailContacts(processed, vacancyFileText(ref.folder)), drafts: ref.app.emailDrafts ?? [], letter: `${letter.subject}\n\n${letter.body}`,
+    emails: emailContacts(processed, vacancyFileText(ref.folder), userEmails(ref.app)), drafts: ref.app.emailDrafts ?? [], letter: `${letter.subject}\n\n${letter.body}`,
   };
 }));
 
@@ -934,6 +935,17 @@ function folderOfSession(s: Folders, id: string) {
   if (!ref) throw new Error(tr('У этой вакансии ещё нет папки отклика.', 'This vacancy has no application folder yet.'));
   return ref;
 }
+
+/** The vacancy's data changed by hand on its page (edit.ts): only in its folder. */
+app.post('/sessions/:id/edit', jsonOr400(async (c) => {
+  const s = await c.req.json<Folders & { edit?: VacancyEdit }>().catch(() => ({}) as Folders & { edit?: VacancyEdit });
+  const ref = folderOfSession(s, c.req.param('id')!);
+  const application = await inFolderOrder(ref.folder, async () => editVacancy(ref, sessionsDirOf(s), s.edit ?? {}));
+  return { application: { ...application, folder: toWindowsPath(ref.folder) } };
+}));
+
+/** The newest Telegram chats, to link one to a vacancy (reading only). */
+app.post('/telegram/chats', jsonOr400(async () => ({ chats: await brief(telegramChats(), 60_000, tr('Telegram отвечает слишком долго.', 'Telegram answers too slowly.')) })));
 
 /** The dashboard's 🗑: the vacancy's folder and analyses move to <root>\\deleted (remove.ts). */
 app.post('/vacancy/delete', jsonOr400(async (c) => {

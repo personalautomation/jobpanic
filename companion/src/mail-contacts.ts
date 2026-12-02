@@ -36,7 +36,7 @@ export function addEmails(list: VacancyEmail[], text: string, source: VacancyEma
 /** After letters were taken away: without the addresses that only those had. `left`: the text of the others. */
 export function keepEmails(list: VacancyEmail[], left: string): VacancyEmail[] {
   const still = addressesIn(left);
-  return list.filter((e) => e.source === 'vacancy' || still.includes(addressKey(e.address)));
+  return list.filter((e) => e.source !== 'letter' || still.includes(addressKey(e.address)));
 }
 
 /** Of each application: the folder's vacancy.md and those of all its analyses (the folder's can be another page of the vacancy). */
@@ -78,7 +78,7 @@ export function contactsIn(apps: ApplicationRef[]): Contacts {
   for (const ref of apps)
     for (const { address, source } of ref.app.emails ?? []) {
       const key = addressKey(address);
-      contacts.set(key, [...(contacts.get(key) ?? []), { ref, own: source === 'vacancy' }]);
+      contacts.set(key, [...(contacts.get(key) ?? []), { ref, own: source !== 'letter' }]);
     }
   return contacts;
 }

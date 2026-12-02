@@ -1,7 +1,7 @@
 import type { CvTemplate, PostProcessed } from '../../shared/analysis.ts';
 import type { CvDiff, SentBefore } from '../../shared/company.ts';
 import { LANG_HEADER, type Lang, getLang, tr } from '../../shared/i18n.ts';
-import type { EmailContact, EmailDraft, TelegramContact, TelegramLogin, TelegramSent, TelegramStatus } from '../../shared/telegram.ts';
+import type { EmailContact, EmailDraft, TelegramChatLink, TelegramContact, TelegramLogin, TelegramSent, TelegramStatus } from '../../shared/telegram.ts';
 import type { MailAnswer, MailAudit, MailCheck, MailProgress, MailQuestion, MailQuestions, MailRef, MailSearch, SavedLetter, VacancyEmail } from '../../shared/mail.ts';
 import type { ManualAdded, ManualApplication, ManualChoice } from '../../shared/manual.ts';
 import type { ApplicationStatus, Mark, Markable } from '../../shared/marks.ts';
@@ -37,6 +37,8 @@ export interface Application extends Markable {
   createdAt: string;
   company: string;
   title: string;
+  /** The position for the resume (the title is as in the vacancy). */
+  position?: string;
   cvFile: string;
   sessionIds: string[];
   mail?: MailRef[];
@@ -51,7 +53,7 @@ export interface Application extends Markable {
   /** Added by hand: its own id, which is no analysis's. */
   manual?: string;
   /** The application sent in Telegram. */
-  telegram?: { sent?: TelegramSent[] };
+  telegram?: { sent?: TelegramSent[]; contacts?: string[]; chats?: TelegramChatLink[] };
 }
 
 export interface Previous {
@@ -296,6 +298,20 @@ export const telegramContacts = (s: Settings, id: string) =>
   inSession<{ contacts: TelegramContact[]; telegramError: string; sent: TelegramSent[]; caption: string; emails: EmailContact[]; drafts: EmailDraft[]; letter: string }>(s, id, 'telegram', {}, TELEGRAM_MS);
 /** The dashboard's 🗑: the vacancy's folder and every analysis of it move to <root>\\deleted. */
 export const deleteVacancy = (s: Settings, ids: string[]) => request<{ to: string; folder: boolean; sessions: string[] }>(s, '/vacancy/delete', { ...folders(s), ids }, getLang());
+/** The vacancy's data changed by hand on its page: lists are whole. */
+export interface VacancyEdit {
+  company?: string;
+  title?: string;
+  position?: string;
+  urls?: string[];
+  description?: string;
+  emails?: string[];
+  telegram?: string[];
+  chats?: TelegramChatLink[];
+}
+export const editVacancy = (s: Settings, id: string, edit: VacancyEdit) => inSession<{ application: Application }>(s, id, 'edit', { edit });
+/** The newest Telegram chats, to link one to a vacancy. */
+export const telegramChats = (s: Settings) => request<{ chats: TelegramChatLink[] }>(s, '/telegram/chats', {}, getLang(), TELEGRAM_MS);
 /** The position written by hand: the application's title. */
 export const setTitle = (s: Settings, id: string, title: string) => inSession<{ application: Application }>(s, id, 'title', { title });
 /** One Gmail draft of the application (the resume attached) to the ticked addresses; never sent. */

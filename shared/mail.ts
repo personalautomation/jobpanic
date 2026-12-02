@@ -42,7 +42,8 @@ export interface MailRef {
 /** An e-mail address of a vacancy: in its text, or only in its letters (then it is the company's, or the recruiter's). */
 export interface VacancyEmail {
   address: string;
-  source: 'vacancy' | 'letter';
+  /** user: linked by hand on the vacancy's page, as certain as one in its text. */
+  source: 'vacancy' | 'letter' | 'user';
 }
 
 /** What application.json does not have of a saved letter. */

@@ -236,6 +236,11 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   (the application's `sessionIds` and the row's `ids`) leave the lists, moved, never erased, to `<root>\deleted\<date time> <name>\` (the
   folder first: when Word holds it, nothing moves); the browser forgets them by the next sync. Gmail and Telegram are not touched.
   ✎ next to the position (rows with a folder): the application's `title` by hand (`/sessions/:id/title`); the folder's name stays.
+- The vacancy's page edits it by hand (the user's decision, 2026-12-02; `companion/src/edit.ts`, `/sessions/:id/edit`, `EditVacancy.tsx`), only
+  with a folder: company, title, position, `urls` (the main link is made again) and the description in vacancy.md (the head kept,
+  `forgetSavedText`); and what it is linked to, each list whole: `emails` (`source: 'user'`, as certain as one in the text, offered for
+  the draft), `telegram.contacts` (offered for the application in Telegram), `telegram.chats` (picked from the newest 100, `/telegram/chats`,
+  reading only; their texts are the next step). The folder's name and the resume stay.
 
 ## Earlier applications to the same company
 The panel says when applications (status applied, except this vacancy's own) were sent to this company, and what each sent resume

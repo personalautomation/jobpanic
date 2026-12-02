@@ -6,7 +6,7 @@ import type { Note } from '../../shared/notes.ts';
 import { type Mark, type Markable, applyClick, applyMark, sentByProof } from '../../shared/marks.ts';
 import { SAME_SIMILARITY } from '../../shared/match.ts';
 import { shingleSimilarity, shingles } from '../../shared/similarity.ts';
-import type { EmailDraft, TelegramSent } from '../../shared/telegram.ts';
+import type { EmailDraft, TelegramChatLink, TelegramSent } from '../../shared/telegram.ts';
 import { type MainUrl, canonicalUrl } from '../../shared/urls.ts';
 import { isMissing, savedDescription } from './vacancy-match.ts';
 import { tr } from '../../shared/i18n.ts';
@@ -37,7 +37,8 @@ export interface Application extends Markable {
   /** Added by hand (sent without JobPanic): this id. It is in `sessionIds` too when there was no analysis, but is never one. */
   manual?: string;
   /** The application sent in Telegram, to each contact once (telegram-send.ts). */
-  telegram?: { sent?: TelegramSent[] };
+  /** sent: the application in Telegram, to each contact once (telegram-send.ts); contacts, chats: linked by hand (edit.ts). */
+  telegram?: { sent?: TelegramSent[]; contacts?: string[]; chats?: TelegramChatLink[] };
   /** Gmail drafts of the application (mail-draft.ts); the user sends them. */
   emailDrafts?: EmailDraft[];
 }
@@ -90,6 +91,11 @@ export const listApplications = (rootDir: string) => scanApplications(rootDir).a
 // /mnt/c is slow from WSL, and a stat costs about as much as a read. The companion replaces vacancy.md
 // only when it rebuilds the resume copy, and changes cvSessionId right after, so that is part of the key.
 const savedTexts = new Map<string, string>();
+
+/** After the folder's vacancy.md was changed by hand (edit.ts). */
+export function forgetSavedText(folder: string): void {
+  for (const key of savedTexts.keys()) if (key.startsWith(`${folder}|`)) savedTexts.delete(key);
+}
 
 /** Vacancy text of the folder; null without vacancy.md (not remembered: it may appear later). */
 function vacancyText({ folder, app }: ApplicationRef): string | null {

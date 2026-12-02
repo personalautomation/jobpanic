@@ -18,14 +18,17 @@ import { ruleFile } from './config.ts';
 const inText = (text: string, username: string) => new RegExp(`(?<![A-Za-z0-9_])(?:@|(?:t|telegram)\\.me/)${username}(?![A-Za-z0-9_])`, 'i').test(text);
 
 /** The Telegram contacts of the analysis that are in the vacancy's text: only those may be written to. Kind of chat unknown here. */
-export function telegramContacts(processed: PostProcessed, vacancyText: string): TelegramContact[] {
+export function telegramContacts(processed: PostProcessed, vacancyText: string, linked: string[] = []): TelegramContact[] {
   const seen = new Set<string>();
-  return (processed.result.contacts ?? []).flatMap((c) => {
+  const found = (processed.result.contacts ?? []).flatMap((c) => {
     const username = c.kind === 'telegram' ? telegramUsername(c.value) : null;
     if (!username || seen.has(username.toLowerCase()) || !inText(vacancyText, username)) return [];
     seen.add(username.toLowerCase());
     return [{ username, apply: c.purpose === 'apply', quote: c.quote, chat: 'unknown' as const }];
   });
+  // Linked by hand on the vacancy's page: the user's choice, for the application.
+  const byHand = linked.filter((u) => !seen.has(u.toLowerCase())).map((username) => ({ username, apply: true, quote: tr('привязан вручную', 'linked by hand'), chat: 'unknown' as const }));
+  return [...found, ...byHand];
 }
 
 /** The folder's vacancy.md, '' when it cannot be read: its contacts are the only ones that may be written to. */
@@ -98,7 +101,7 @@ export async function sendApplication(
   if (!app.readyAt) return refuse(wanted, tr('Сначала нажмите «Принять все правки».', 'Press “Accept all changes” first.'));
   const file = app.cvFile && path.join(ref.folder, app.cvFile);
   if (!file || !fs.existsSync(file)) return refuse(wanted, tr('В папке вакансии нет резюме.', 'The vacancy folder has no resume.'));
-  const known = new Map(telegramContacts(processed, vacancyFileText(ref.folder)).map((c) => [c.username.toLowerCase(), c.username]));
+  const known = new Map(telegramContacts(processed, vacancyFileText(ref.folder), app.telegram?.contacts).map((c) => [c.username.toLowerCase(), c.username]));
   // Confirmed ones only: an unconfirmed one goes again when the user ticks it, after checking the chat.
   const already = new Set((app.telegram?.sent ?? []).filter((s) => !s.unconfirmed).map((s) => s.to.replace(/^@/, '').toLowerCase()));
   const { text: body, entities } = caption(processed, app.mainUrl?.url ?? app.urls[0] ?? '');

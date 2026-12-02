@@ -1,0 +1,44 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { beforeEach, expect, it } from 'vitest';
+import type { PostProcessed } from '../../shared/analysis.ts';
+import { type Application, readApplication, writeApplication } from './applications.ts';
+import { editVacancy, withDescription } from './edit.ts';
+import { emailContacts, userEmails } from './mail-draft.ts';
+import { telegramContacts } from './telegram-send.ts';
+
+let root: string;
+let folder: string;
+const ref = () => ({ folder, app: readApplication(folder)! });
+
+beforeEach(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), 'edit-'));
+  folder = path.join(root, 'Acme (PM) 2026-12-02 1000');
+  fs.mkdirSync(folder);
+  fs.writeFileSync(path.join(folder, 'vacancy.md'), '# PM\n\nAcme\n\nURL: https://acme.com/jobs/1\n\n## Шапка\n\nhead\n\n## Описание\n\nold text\n');
+  writeApplication(folder, { createdAt: '', company: 'Acme', title: 'PM', position: 'PM', urls: ['https://acme.com/jobs/1'], sessionIds: ['s1'], cvFile: '', status: 'prepared', emails: [{ address: 'hr@acme.com', source: 'vacancy' }] } as unknown as Application);
+});
+
+it('changes the data and the text, keeping the head of vacancy.md', () => {
+  const app = editVacancy(ref(), path.join(root, 'sessions'), { company: ' Acme  Corp ', title: 'Senior PM', urls: ['https://acme.com/jobs/1', ' https://other.com/x ', ''], description: 'new text' });
+  expect(app).toMatchObject({ company: 'Acme Corp', title: 'Senior PM', position: 'PM', urls: ['https://acme.com/jobs/1', 'https://other.com/x'] });
+  expect(fs.readFileSync(path.join(folder, 'vacancy.md'), 'utf8')).toBe('# PM\n\nAcme\n\nURL: https://acme.com/jobs/1\n\n## Шапка\n\nhead\n\n## Описание\n\nnew text\n');
+  expect(withDescription(null, 'x', { title: 'T', company: 'C', urls: [] })).toBe('# T\n\nC\n\nURL: \n\n## Описание\n\nx\n');
+});
+
+it('links and unlinks addresses, Telegram contacts and chats; those linked are offered for the application', () => {
+  const app = editVacancy(ref(), '', { emails: ['jobs@acme.com', 'hr@acme.com'], telegram: ['@anna_hr', 't.me/Anna_HR', 'acme_jobs'], chats: [{ chatId: 5, title: 'Anna', chat: 'private' }] });
+  expect(app.emails).toEqual([{ address: 'hr@acme.com', source: 'vacancy' }, { address: 'jobs@acme.com', source: 'user' }]);
+  expect(app.telegram).toEqual({ contacts: ['anna_hr', 'acme_jobs'], chats: [{ chatId: 5, title: 'Anna', chat: 'private' }] });
+  const p = { result: { vacancy: { title: 'PM' }, contacts: [] } } as unknown as PostProcessed;
+  expect(emailContacts(p, '', userEmails(app)).map((c) => [c.address, c.apply])).toEqual([['jobs@acme.com', true]]);
+  expect(telegramContacts(p, '', app.telegram!.contacts).map((c) => c.username)).toEqual(['anna_hr', 'acme_jobs']);
+  expect(editVacancy(ref(), '', { emails: [] }).emails).toEqual([]);
+});
+
+it('refuses a wrong value before writing anything', () => {
+  for (const e of [{ company: ' ' }, { urls: ['acme.com'] }, { emails: ['nope'] }, { telegram: ['t.me/+invite'] }])
+    expect(() => editVacancy(ref(), '', { ...e, description: 'changed' })).toThrow();
+  expect(fs.readFileSync(path.join(folder, 'vacancy.md'), 'utf8')).toContain('old text');
+});

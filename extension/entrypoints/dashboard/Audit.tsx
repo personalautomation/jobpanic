@@ -184,7 +184,7 @@ function Emails({ data, query }: { data: AuditData; query: string }) {
             <tr key={v.application}>
               <td><Vacancy v={v} /></td>
               <td>{v.emails.map((e) => (
-                <div key={e.address}>{e.address} <span className="muted">· {e.source === 'vacancy' ? tr('из вакансии', 'from the vacancy') : tr('из писем', 'from letters')}</span></div>
+                <div key={e.address}>{e.address} <span className="muted">· {e.source === 'vacancy' ? tr('из вакансии', 'from the vacancy') : e.source === 'user' ? tr('привязан вручную', 'linked by hand') : tr('из писем', 'from letters')}</span></div>
               ))}</td>
             </tr>
           ))}

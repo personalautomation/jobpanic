@@ -18,6 +18,7 @@ import { timeline } from '../../lib/timeline.ts';
 import { type MainUrl, hostOf, vacancyLinks } from '../../../shared/urls.ts';
 import { LinkLetters, type OnLinked, Unlink } from './LinkLetters.tsx';
 import { NewNote, type SaveNote, SavedNote } from './Notes.tsx';
+import { EditVacancy } from './EditVacancy.tsx';
 
 const ID = new URLSearchParams(location.search).get('id') ?? '';
 
@@ -112,6 +113,10 @@ function Vacancy() {
       </section>
       {problems.map((p) => <div key={p} className="banner warn small">{p}</div>)}
       {v.questions?.map((q) => <section key={`${q.id} ${q.linked}`} className="mail"><Question q={q} onAnswer={(r) => void onLinked(r)} /></section>)}
+      {save && a?.folder && (
+        <EditVacancy id={ID} v={v} app={a} onSaved={async (application) => (storeApplication(application), await load())} />
+      )}
+      {save && !a?.folder && <div className="muted small">{tr('Изменить данные вакансии и привязать контакты можно, когда у неё есть папка: «📄 Резюме» или «Отклик отправлен».', 'The vacancy’s data and contacts can be changed once it has a folder: “📄 Resume” or “Application sent”.')}</div>}
       {save ? (
         <section className="tools-block">
           <NewNote save={save} />
