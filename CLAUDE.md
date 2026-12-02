@@ -202,12 +202,14 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   `openHirifyOriginal` links it only when `confident`, as any original; otherwise a plain tab. Chats and e-mails are shown; its Telegram
   contacts are also saved as `hirify.json` in the analysis (`/sessions/:id/hirify`; skipped when the companion is off or lacks it) and linked by themselves (Telegram section).
 - MCP is for Claude only (OAuth, no key): the options page just shows its address. A webhook needs a public address, which the companion does not have.
-- The queue (the user's decision, 2026-12-02; `entrypoints/dashboard/HirifyQueue.tsx`): new vacancies are the messages of Hirify's bot
-  (@hirifyme_bot, alerts of the saved searches) not read yet in Telegram, the oldest first (`hirifyQueue` in telegram.ts, `/hirify/queue`;
-  never by Hirify's ids or the feed: their logic is not known). Each is read from the API (`readHirifyVacancy`, one of 1000 reads a day),
-  analysed without a tab (`lib/analyze-page.ts`) and shown with its report; then the user: "↗ Открыть оригинал" (the reveal, `HirifyOriginal.tsx`,
-  as in the panel), "Не моё" or "Позже" (the browser's list `hirifyLater`). Any decision marks its message read (`/hirify/read`, audited as
-  `read`, channel telegram): Telegram keeps one "read up to" per chat, so the queue goes strictly in order.
+- The queue (the user's decisions, 2026-12-02): new vacancies are the messages of Hirify's bot (@hirifyme_bot, alerts of the saved
+  searches) not read yet in Telegram, the oldest first (`hirifyQueue` in telegram.ts, `/hirify/queue`; never by Hirify's ids or the feed:
+  their logic is not known). "Разобрать Hirify" in the dashboard's "What to do" (the number not decided) opens its window
+  (`entrypoints/hirify`): on the left the vacancy to read, as on Hirify, from the API (`readHirifyVacancy`, one of 1000 reads a day; no
+  tab); on the right the side panel's `Analysis` (exported from App.tsx; a little wider), analysed when shown (`lib/analyze-page.ts`), with
+  ← → through the queue. The user: "↗ Открыть оригинал" in the analysis (the reveal, `HirifyOriginal.tsx`), "Не моё" or "Позже" (the
+  browser's list `hirifyLater`). Decisions wait in `hirifyDecided` (`lib/hirify-queue.ts`); a message is marked read (`/hirify/read`, audited
+  as `read`, channel telegram) once every one before it is decided too (`readUpTo`): Telegram keeps one "read up to" per chat.
 Never judge its API by a headless test: headless Chromium gets ERR_HTTP2_PROTOCOL_ERROR, the same build in a window an answer (2026-12-01).
 
 ## Dashboard, notes, applications added by hand (the user's decisions)

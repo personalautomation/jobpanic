@@ -270,3 +270,20 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .vacancy-page .source { font-weight: 600; color: #555; }
 .vacancy-page .tg-message .text { white-space: pre-wrap; padding: 4px 8px; border-radius: 8px; background: #f1f3f5; display: inline-block; max-width: 90%; }
 .vacancy-page .tg-message.out .text { background: #e3f2fd; }
+
+/* The Hirify queue's window: the vacancy to read on the left, the panel (a little wider than the side panel) on the right. */
+.hirify-page { display: grid; grid-template-columns: minmax(0, 1fr) 540px; height: 100vh; }
+.hirify-page > * { overflow-y: auto; }
+.hirify-page > aside { border-left: 1px solid var(--line); }
+.hirify-vacancy { padding: 24px 32px 60px; font-size: 16px; }
+.hirify-vacancy > * { max-width: 760px; }
+.hirify-vacancy h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; }
+.hirify-vacancy .company { font-size: 18px; font-weight: 600; }
+.hirify-vacancy .salary { font-size: 18px; margin-top: 6px; color: var(--yes); }
+.hirify-vacancy .facts { margin: 10px 0; color: var(--muted); line-height: 1.6; }
+.hirify-vacancy .skills { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.hirify-vacancy .text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; line-height: 1.6; margin-top: 16px; }
+.hirify-vacancy a { color: var(--accent); }
+.hirify-nav { justify-content: space-between; align-items: center; margin: 4px 0 8px; gap: 8px; }
+@media (max-width: 1000px) { .hirify-page { grid-template-columns: 1fr; height: auto; } .hirify-page > * { overflow: visible; } }
+.hirify-vacancy .skills .chip { border: 1px solid var(--line); font-size: 14px; }

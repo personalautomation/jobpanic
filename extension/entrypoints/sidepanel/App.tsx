@@ -60,7 +60,7 @@ import { canonicalUrl, hostOf } from '../../../shared/urls.ts';
 import { loadSettings } from '../../lib/settings.ts';
 
 /** What an analysis is doing. companion: it asks Claude (with a key only when the API refused the browser). */
-type LoadingStep = 'page' | 'repeat' | 'claude' | 'companion';
+export type LoadingStep = 'page' | 'repeat' | 'claude' | 'companion';
 
 const stepText = (step: LoadingStep): string =>
   ({
@@ -70,7 +70,7 @@ const stepText = (step: LoadingStep): string =>
     companion: tr('Companion проверяет повторы, и Claude анализирует вакансию…', 'The companion checks for a repeat, and Claude analyses the vacancy…'),
   })[step];
 
-type State =
+export type State =
   | { kind: 'idle' }
   | { kind: 'loading'; url: string; step: LoadingStep }
   /** reload: only reloading the extension helps. */
@@ -82,7 +82,7 @@ type State =
  * real. Otherwise the answer came from the browser alone: no status, no actions. unsaved: the browser could
  * not store it, the companion will never get it.
  */
-type Link = 'ok' | 'waiting' | 'offline' | 'unsaved';
+export type Link = 'ok' | 'waiting' | 'offline' | 'unsaved';
 
 const OFFLINE = { offline: true } as const;
 
@@ -751,9 +751,11 @@ function OfflineStatus({ d }: { d: AnalyzeResponse }) {
   );
 }
 
-function Analysis({ state, onForce, live, setLive }: {
+/** The analysis as the panel shows it; also in the Hirify queue's window (`onRevealed`: its "Open the original" was used). */
+export function Analysis({ state, onForce, live, setLive, onRevealed }: {
   state: State;
   onForce: () => void;
+  onRevealed?: () => void;
   /** Application status changed in this panel, by session id: kept in App so it survives History (☰). */
   live: Record<string, Application | null>;
   setLive: (id: string, a: Application | null) => void;
@@ -847,7 +849,7 @@ function Analysis({ state, onForce, live, setLive }: {
         </div>
       )}
       <SourceBar d={d} page={state.page} link={state.link} from={state.from} />
-      {!state.from && d.source?.status !== 'found' && <HirifyOriginal key={d.clientId ?? d.sessionId} d={d} page={state.page} />}
+      {!state.from && d.source?.status !== 'found' && <HirifyOriginal key={d.clientId ?? d.sessionId} d={d} page={state.page} onRevealed={onRevealed} />}
       {d.template === 'not_mine' ? (
         // Why it is not mine (filter 1), open at once: the first thing to read on such a vacancy.
         <details className="banner error" open>

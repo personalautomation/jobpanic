@@ -7,7 +7,7 @@ import { hostOf, isAtsHost } from '../../../shared/urls.ts';
 import { fmtDate, statusLabel, vacancyPage } from '../../lib/ApplicationInfo.tsx';
 import { messageOf, useAction } from '../../lib/action.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
-import { type Application, deleteVacancy, mailQuestions, openFolder, prepareCv, setTitle } from '../../lib/companion.ts';
+import { type Application, deleteVacancy, hirifyQueue, mailQuestions, openFolder, prepareCv, setTitle } from '../../lib/companion.ts';
 import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
 import { type Focus, QUIET_DAYS, type Share, type Stage, type Todo, type Vacancy, sentByDay, shares, vacancies } from '../../lib/dashboard.ts';
 import { type Dashboard, OldBackground, dashboard, setMark, storeApplication } from '../../lib/engine-client.ts';
@@ -20,8 +20,8 @@ import { mount } from '../../lib/mount.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { SettingsForm } from '../../lib/SettingsForm.tsx';
+import { loadDecisions, undecided } from '../../lib/hirify-queue.ts';
 import { Audit } from './Audit.tsx';
-import { HirifyQueue } from './HirifyQueue.tsx';
 import { ManualForm } from './ManualForm.tsx';
 
 const stageLabel = (s: Stage): string =>
@@ -37,6 +37,15 @@ const stageLabel = (s: Stage): string =>
 
 const STAGES: Stage[] = ['interview', 'talk', 'sent', 'draft', 'fits', 'rejected', 'unfit'];
 const TODOS: Todo[] = ['reply', 'draft', 'quiet', 'fits'];
+
+/** The Hirify queue in a window of its own: the vacancy on the left, the analysis on the right. */
+const openHirifyQueue = () => {
+  const url = browser.runtime.getURL('/hirify.html');
+  browser.windows.create({ url, type: 'popup', width: 1400, height: 950 }).catch((e) => {
+    void logProblem('Hirify queue not opened in a window', e);
+    return browser.tabs.create({ url });
+  });
+};
 
 const todoText = (t: Todo): { label: string; hint: string } =>
   ({
@@ -100,6 +109,8 @@ function DashboardPage() {
   });
   const [data, setData] = useState<Dashboard | null>(null);
   const [mail, setMail] = useState<MailQuestions | null>(null);
+  /** The Hirify queue's vacancies not decided yet (null: no key, or not read). */
+  const [hirify, setHirify] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
@@ -129,7 +140,13 @@ function DashboardPage() {
       setData(d);
       setError('');
       if (d.link !== 'ok') return;
-      const questions = await mailQuestions(await loadSettings());
+      const settings = await loadSettings();
+      // The Telegram part takes a few seconds: the rest does not wait for it.
+      if (settings.hirifyKey)
+        void Promise.all([hirifyQueue(settings), loadDecisions()])
+          .then(([q, decided]) => n === asked.current && setHirify(undecided(q.items, decided).length))
+          .catch((e) => void logProblem('Hirify queue not read', e));
+      const questions = await mailQuestions(settings);
       if (n === asked.current) setMail(questions);
     } catch (e) {
       void logProblem('dashboard', e);
@@ -237,8 +254,16 @@ function DashboardPage() {
       <section>
         <h2>{tr('Что сделать', 'What to do')}</h2>
         {!checking && questions.map((q) => <div key={`${q.id} ${q.linked}`} className="mail"><Question q={q} onAnswer={(r) => changed(r.applications)} /></div>)}
-        {todos.length > 0 ? (
-          <div className="tiles">{todos.map((t) => tile(`todo:${t}`, todoText(t).label, '', todoText(t).hint))}</div>
+        {todos.length > 0 || hirify ? (
+          <div className="tiles">
+            {!!hirify && (
+              <button className="tile" title={tr('Новые вакансии от бота Hirify в Telegram: разобрать по очереди в отдельном окне', 'New vacancies from the Hirify bot in Telegram: go through them one by one in a window of their own')} onClick={openHirifyQueue}>
+                <span className="value">{hirify}</span>
+                <span>{tr('Разобрать Hirify', 'Go through Hirify')}</span>
+              </button>
+            )}
+            {todos.map((t) => tile(`todo:${t}`, todoText(t).label, '', todoText(t).hint))}
+          </div>
         ) : (
           !questions.length && <div className="muted">{tr('Сейчас ничего не ждёт вашего действия.', 'Nothing is waiting for you now.')}</div>
         )}
@@ -255,8 +280,6 @@ function DashboardPage() {
           </div>
         )}
       </section>
-
-      {data.link === 'ok' && <HirifyQueue />}
 
       <section>
         <h2>{tr('Как идут дела', 'How it goes')}</h2>

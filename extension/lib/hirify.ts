@@ -96,13 +96,35 @@ export async function hirifyOriginalText(key: string, slug: string): Promise<str
   return text.length >= 200 ? text : null;
 }
 
-/** The vacancy's page as if captured from it: its title, company and text from the API. Takes one of the day's 1000 reads. */
-export async function readHirifyVacancy(key: string, slug: string): Promise<PageCapture> {
-  const d = await call(key, `/vacancies/${slug.match(/^\d+/)?.[0] ?? slug}`);
+/** The vacancy as Hirify's API gives it: the fields are not documented, so all are optional. */
+export interface HirifyVacancy {
+  title?: string;
+  company?: string;
+  company_masked?: boolean;
+  description?: string;
+  cities?: string[];
+  regions?: { name?: string; name_en?: string }[];
+  specializations?: { name?: string; name_en?: string }[];
+  work_format?: string[];
+  work_type?: string;
+  remote_type?: string;
+  grades?: string[];
+  english_level?: string;
+  skills?: string[];
+  salary?: { from?: number; to?: number; currency?: string } | null;
+  created_at?: string;
+}
+
+/**
+ * The vacancy, and its page as if captured from it: its title, company and text from the API. Takes one of the day's
+ * 1000 reads.
+ */
+export async function readHirifyVacancy(key: string, slug: string): Promise<{ vacancy: HirifyVacancy; page: PageCapture }> {
+  const vacancy = (await call(key, `/vacancies/${slug.match(/^\d+/)?.[0] ?? slug}`)) as HirifyVacancy;
   const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-  const title = str(d.title);
-  const company = d.company_masked ? '' : str(d.company);
-  const description = str(d.description).replace(/<[^>]+>|&[a-z\d#]+;/gi, ' ').trim();
+  const title = str(vacancy.title);
+  const company = vacancy.company_masked ? '' : str(vacancy.company);
+  const description = str(vacancy.description).replace(/<[^>]+>|&[a-z\d#]+;/gi, ' ').trim();
   if (!description) throw withLog(new Error(tr('Hirify не дал текста вакансии.', 'Hirify gave no text of the vacancy.')), 'no vacancy text');
-  return { url: `https://hirify.me/jobs/${slug}`, pageTitle: title, title, company, header: [title, company].filter(Boolean).join('\n'), description, source: 'page' };
+  return { vacancy, page: { url: `https://hirify.me/jobs/${slug}`, pageTitle: title, title, company, header: [title, company].filter(Boolean).join('\n'), description, source: 'page' } };
 }
