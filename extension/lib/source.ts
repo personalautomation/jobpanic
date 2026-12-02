@@ -180,9 +180,17 @@ export async function openHirifyOriginal(links: string[], id: string, title: str
     await openSourceTab(c.finalUrl, id, pct(c.similarity), page.url);
     return { status: 'found', method: c.method, url: c.finalUrl, similarity: pct(c.similarity), titleSimilarity: pct(c.titleSimilarity), checkedAt: new Date().toISOString() };
   }
-  if (links[0]) await browser.tabs.create({ url: links[0] });
+  if (links[0]) await toFront(await browser.tabs.create({ url: links[0] }));
   return null;
 }
+
+/**
+ * The window of a tab just opened, brought to the front: from the Hirify queue's window (a popup, on the whole screen)
+ * the tab goes to a normal window under it, and the click seemed to do nothing.
+ */
+const toFront = async (tab: { windowId?: number }) => {
+  if (tab.windowId !== undefined) await browser.windows.update(tab.windowId, { focused: true }).catch(() => {});
+};
 
 /** A tab opened for an original posting. */
 export interface OpenedFrom {
@@ -219,4 +227,5 @@ export async function openSourceTab(url: string, id: string, similarity: number 
   await browser.storage.session.set({ [openedKey(tab.id!)]: from });
   await browser.sidePanel.setOptions({ tabId: tab.id!, path: `sidepanel.html?tabId=${tab.id}`, enabled: true });
   await browser.tabs.update(tab.id!, { active: true });
+  await toFront(tab);
 }
