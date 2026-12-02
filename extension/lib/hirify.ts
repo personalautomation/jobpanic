@@ -115,39 +115,66 @@ export interface HirifyVacancy {
   created_at?: string;
 }
 
-/** The vacancy was taken down: the API does not know it, and its page on Hirify is gone too. */
+/** The vacancy was taken down: the API does not know it, and its page on Hirify says so. */
 export class HirifyGone extends Error {
   constructor() {
     super(tr('Вакансию сняли с Hirify.', 'The vacancy was taken down from Hirify.'));
   }
 }
 
-/**
- * The API does not know the vacancy: its page on Hirify (the link of the bot's message) says whether it was taken down
- * (a live one is 200, whatever the words of the address). Without the site's cookies (Hirify's terms). Throws
- * HirifyGone when it was taken down; otherwise says what to do.
- */
-async function whyNotFound(slug: string): Promise<string> {
-  const { status, body } = await fetch(`https://hirify.me/jobs/${slug}`, { credentials: 'omit', signal: AbortSignal.timeout(10_000) }).then(
-    async (r) => ({ status: r.status, body: (await r.json().catch(() => null)) as { statusMessage?: string; data?: { vacancy_id?: number } } | null }),
-    () => ({ status: 0, body: null }),
-  );
-  // Only Hirify's own word for it (seen 2026-12-02): 410 with "Job no longer available" about this very vacancy. Any other
-  // failure (a 404, a 5xx, a page of nginx) may be Hirify broken, not the vacancy gone.
-  if (status === 410 && /no longer available/i.test(body?.statusMessage ?? '') && String(body?.data?.vacancy_id) === slug.match(/^\d+/)?.[0]) throw new HirifyGone();
-  if (status === 200) return tr('API Hirify не отдаёт эту вакансию, но её страница на Hirify открывается: откройте её по ссылке «Открыть на hirify.me» и нажмите там на иконку.', 'Hirify\'s API does not give this vacancy, but its page on Hirify opens: open it with "Open on hirify.me" and click the icon there.');
-  return tr(`API Hirify не знает эту вакансию, а её страницу проверить не удалось${status ? ` (HTTP ${status})` : ''}. Откройте её по ссылке «Открыть на hirify.me».`, `Hirify's API does not know this vacancy, and its page could not be checked${status ? ` (HTTP ${status})` : ''}. Open it with "Open on hirify.me".`);
+/** Hirify's banner on the page of a vacancy taken down after complaints (seen 2026-12-02, in Russian without cookies). */
+const TAKEN_DOWN = /сняли её с публикации|Подозрительная вакансия|removed it from publication|Suspicious (?:job|vacancy)/i;
+
+/** The text of a page's markup: block by block, scripts and styles left out. */
+function textOf(html: string): { title: string; text: string } {
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('script, style, noscript, svg').forEach((e) => e.remove());
+  const root = doc.querySelector('main') ?? doc.body;
+  const lines: string[] = [];
+  const walk = (n: Node) => {
+    if (n.nodeType === Node.TEXT_NODE) {
+      const t = n.textContent?.replace(/\s+/g, ' ').trim();
+      if (t) lines.push(t);
+    } else n.childNodes.forEach(walk);
+  };
+  if (root) walk(root);
+  return { title: doc.querySelector('h1')?.textContent?.trim() ?? '', text: lines.join('\n') };
 }
 
 /**
- * The vacancy, and its page as if captured from it: its title, company and text from the API. Takes one of the day's
- * 1000 reads.
+ * The API does not know the vacancy: its page on Hirify (the link of the bot's message), without the site's cookies
+ * (Hirify's terms). Taken down only on Hirify's own word for it (seen 2026-12-02): 410 with "Job no longer available"
+ * about this very vacancy, or the page's banner of one taken down after complaints; any other failure (a 404, a 5xx, a
+ * page of nginx) may be Hirify broken. A live page gives the text to analyse; the window shows the page itself.
  */
-export async function readHirifyVacancy(key: string, slug: string): Promise<{ vacancy: HirifyVacancy; page: PageCapture }> {
-  const vacancy = (await call(key, `/vacancies/${slug.match(/^\d+/)?.[0] ?? slug}`).catch(async (e) => {
+async function fromSite(slug: string): Promise<PageCapture> {
+  const r = await fetch(`https://hirify.me/jobs/${slug}`, { credentials: 'omit', signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  const status = r?.status ?? 0;
+  if (status === 410) {
+    const body = (await r!.json().catch(() => null)) as { statusMessage?: string; data?: { vacancy_id?: number } } | null;
+    if (/no longer available/i.test(body?.statusMessage ?? '') && String(body?.data?.vacancy_id) === slug.match(/^\d+/)?.[0]) throw new HirifyGone();
+  }
+  if (status === 200) {
+    const { title, text } = textOf(await r!.text());
+    if (TAKEN_DOWN.test(text)) throw new HirifyGone();
+    if (text.length >= 200) return { url: `https://hirify.me/jobs/${slug}`, pageTitle: title, title, company: '', header: title, description: text, source: 'page' };
+  }
+  throw withDetails(
+    withLog(new Error(tr(`API Hirify не знает эту вакансию, а её страницу прочитать не удалось${status ? ` (HTTP ${status})` : ''}. Откройте её по ссылке «Открыть на hirify.me».`, `Hirify's API does not know this vacancy, and its page could not be read${status ? ` (HTTP ${status})` : ''}. Open it with "Open on hirify.me".`)), 'vacancy not found'),
+    { expected: true, status: 404 },
+  );
+}
+
+/**
+ * The vacancy, and its page as if captured from it: its title, company and text from the API (one of the day's 1000
+ * reads). `vacancy` is missing when only Hirify's page has it (`fromSite`).
+ */
+export async function readHirifyVacancy(key: string, slug: string): Promise<{ vacancy?: HirifyVacancy; page: PageCapture }> {
+  const vacancy = (await call(key, `/vacancies/${slug.match(/^\d+/)?.[0] ?? slug}`).catch((e) => {
     if ((e as { status?: number }).status !== 404) throw e;
-    throw withDetails(withLog(new Error(await whyNotFound(slug)), 'vacancy not found'), { expected: true, status: 404 });
-  })) as HirifyVacancy;
+    return null;
+  })) as HirifyVacancy | null;
+  if (!vacancy) return { page: await fromSite(slug) };
   const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
   const title = str(vacancy.title);
   const company = vacancy.company_masked ? '' : str(vacancy.company);

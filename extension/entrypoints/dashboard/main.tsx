@@ -38,10 +38,10 @@ const stageLabel = (s: Stage): string =>
 const STAGES: Stage[] = ['interview', 'talk', 'sent', 'draft', 'fits', 'rejected', 'unfit'];
 const TODOS: Todo[] = ['reply', 'draft', 'quiet', 'fits'];
 
-/** The Hirify queue in a window of its own: the vacancy on the left, the analysis on the right. */
+/** The Hirify queue in a window of its own, on the whole screen: the vacancy on the left, the analysis on the right. */
 const openHirifyQueue = () => {
   const url = browser.runtime.getURL('/hirify.html');
-  browser.windows.create({ url, type: 'popup', width: 1400, height: 950 }).catch((e) => {
+  browser.windows.create({ url, type: 'popup', state: 'maximized' }).catch((e) => {
     void logProblem('Hirify queue not opened in a window', e);
     return browser.tabs.create({ url });
   });

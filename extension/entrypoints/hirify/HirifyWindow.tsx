@@ -72,7 +72,7 @@ export function HirifyWindow() {
     try {
       const had = known.current[item.messageId];
       // Read once: each read is one of the day's allowance.
-      const read = had?.vacancy && had.page ? { vacancy: had.vacancy, page: had.page } : await readHirifyVacancy((await loadSettings()).hirifyKey, item.slug);
+      const read = had?.page ? { vacancy: had.vacancy, page: had.page } : await readHirifyVacancy((await loadSettings()).hirifyKey, item.slug);
       set(read);
       const { data, link } = await analyzePage(read.page, (step) => set({ state: { kind: 'loading', url, step } }), force);
       set({ state: { kind: 'done', data, page: read.page, link } });
@@ -159,6 +159,13 @@ export function HirifyWindow() {
     }
   };
 
+  /** ← →: a vacancy left once its analysis (or its error) was shown counts as read (the user's decision, 2026-12-02). */
+  const go = (n: number) => {
+    const state = item && entries[item.messageId]?.state;
+    if (item && !now.current.decided[item.messageId] && !item.read && (state?.kind === 'done' || state?.kind === 'error')) record(item, 'seen');
+    setAt(n);
+  };
+
   if (error) return <main className="app"><div className="banner error">{error}</div></main>;
   if (!items) return <main className="app"><p className="muted">{tr('Читаю очередь Hirify в Telegram…', 'Reading the Hirify queue in Telegram…')}</p></main>;
   if (!shown.length) return <main className="app"><p>{tr('В очереди Hirify ничего нет: все сообщения бота прочитаны.', 'The Hirify queue is empty: every message of the bot is read.')}</p><LaterList later={later} setLater={setLater} /></main>;
@@ -169,7 +176,7 @@ export function HirifyWindow() {
   /** Earlier vacancies not decided: until they are, this one's message is not marked read. */
   const waiting = items.filter((i) => i.messageId < (item?.messageId ?? 0) && !i.read && !decided[i.messageId]).length;
   const label = (d: Decision | 'read') =>
-    d === 'gone' ? tr('снята с Hirify', 'taken down from Hirify') :
+    d === 'gone' ? tr('снята с Hirify', 'taken down from Hirify') : d === 'seen' ? tr('👁 прочитана', '👁 read') :
     d === 'no' ? tr('✕ не моё', '✕ not mine') : d === 'later' ? tr('⏸ позже', '⏸ later') : d === 'revealed' ? tr('↗ раскрыта', '↗ revealed') : tr('✓ прочитано в Telegram', '✓ read in Telegram');
 
   return (
@@ -177,6 +184,9 @@ export function HirifyWindow() {
       <article className="hirify-vacancy">
         {entry?.vacancy ? (
           <VacancyView v={entry.vacancy} slug={item!.slug} />
+        ) : entry?.page ? (
+          // The API does not give it: Hirify's own page, as on the site.
+          <iframe className="hirify-frame" src={hirifyPage(item!.slug)} title={item!.title} />
         ) : (
           <>
             <h1>{item?.title}</h1>
@@ -186,9 +196,9 @@ export function HirifyWindow() {
       </article>
       <aside className="app">
         <div className="row hirify-nav">
-          <button disabled={at === 0} onClick={() => setAt(Math.min(at, shown.length - 1) - 1)}>← {tr('Предыдущая', 'Previous')}</button>
+          <button disabled={at === 0} onClick={() => go(Math.min(at, shown.length - 1) - 1)}>← {tr('Предыдущая', 'Previous')}</button>
           <span className="muted">{tr(`${shown.indexOf(item!) + 1} из ${shown.length} · не разобрано: ${left}`, `${shown.indexOf(item!) + 1} of ${shown.length} · left: ${left}`)}</span>
-          <button disabled={at >= shown.length - 1} onClick={() => setAt(Math.min(at, shown.length - 1) + 1)}>{tr('Следующая', 'Next')} →</button>
+          <button disabled={at >= shown.length - 1} onClick={() => go(Math.min(at, shown.length - 1) + 1)}>{tr('Следующая', 'Next')} →</button>
         </div>
         <div className="row hirify-nav">
           {decision ? (

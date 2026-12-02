@@ -208,8 +208,10 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   (`entrypoints/hirify`): on the left the vacancy to read, as on Hirify, from the API (`readHirifyVacancy`, one of 1000 reads a day; no
   tab); on the right the side panel's `Analysis` (exported from App.tsx; a little wider), analysed when shown (`lib/analyze-page.ts`), with
   ← → through the queue. The user: "↗ Открыть оригинал" in the analysis (the reveal, `HirifyOriginal.tsx`), "Не моё" or "Позже" (the
-  browser's list `hirifyLater`). A vacancy the API does not know is checked by its page (the bot's link, no cookies): only 410 with Hirify's
-  JSON "Job no longer available" about that vacancy id = taken down (any other failure may be Hirify broken), the status `gone`, decided by itself and not shown; a live page = the user opens it and uses the panel. Decisions wait in `hirifyDecided` (`lib/hirify-queue.ts`); a message is marked read (`/hirify/read`, audited
+  browser's list `hirifyLater`). A vacancy the API does not know is read from its page (the bot's link, no cookies; `fromSite`): taken
+  down only on Hirify's own word (410 "Job no longer available" for that id, or the page's banner «Подозрительная вакансия… сняли её с
+  публикации»), the status `gone`, decided by itself and not shown (any other failure may be Hirify broken); a live page is analysed from its
+  text and shown itself in a frame on the left. ← → count as read (`seen`) for a vacancy whose analysis was shown. The window opens maximized. Decisions wait in `hirifyDecided` (`lib/hirify-queue.ts`); a message is marked read (`/hirify/read`, audited
   as `read`, channel telegram) once every one before it is decided too (`readUpTo`): Telegram keeps one "read up to" per chat.
 Never judge its API by a headless test: headless Chromium gets ERR_HTTP2_PROTOCOL_ERROR, the same build in a window an answer (2026-12-01).
 
