@@ -294,6 +294,10 @@ export const telegramLogout = (s: Settings) => request<TelegramStatus>(s, '/tele
 /** The vacancy's Telegram contacts (those in its text, with the kind of each chat when signed in), and those already sent to. */
 export const telegramContacts = (s: Settings, id: string) =>
   inSession<{ contacts: TelegramContact[]; telegramError: string; sent: TelegramSent[]; caption: string; emails: EmailContact[]; drafts: EmailDraft[]; letter: string }>(s, id, 'telegram', {}, TELEGRAM_MS);
+/** The dashboard's 🗑: the vacancy's folder and every analysis of it move to <root>\\deleted. */
+export const deleteVacancy = (s: Settings, ids: string[]) => request<{ to: string; folder: boolean; sessions: string[] }>(s, '/vacancy/delete', { ...folders(s), ids }, getLang());
+/** The position written by hand: the application's title. */
+export const setTitle = (s: Settings, id: string, title: string) => inSession<{ application: Application }>(s, id, 'title', { title });
 /** One Gmail draft of the application (the resume attached) to the ticked addresses; never sent. */
 export const emailDraft = (s: Settings, id: string, to: string[]) => inSession<{ draft: EmailDraft }>(s, id, 'email/draft', { to }, 300_000);
 /** Sends the application (the resume and its caption) to the ticked contacts; marks it sent when one went out (confirmed). */

@@ -5,9 +5,9 @@ import { type MailQuestions, mailKindLabel } from '../../../shared/mail.ts';
 import { sameCompany } from '../../../shared/company.ts';
 import { hostOf, isAtsHost } from '../../../shared/urls.ts';
 import { fmtDate, statusLabel, vacancyPage } from '../../lib/ApplicationInfo.tsx';
-import { messageOf } from '../../lib/action.ts';
+import { messageOf, useAction } from '../../lib/action.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
-import { type Application, mailQuestions, openFolder, prepareCv } from '../../lib/companion.ts';
+import { type Application, deleteVacancy, mailQuestions, openFolder, prepareCv, setTitle } from '../../lib/companion.ts';
 import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
 import { type Focus, QUIET_DAYS, type Share, type Stage, type Todo, type Vacancy, sentByDay, shares, vacancies } from '../../lib/dashboard.ts';
 import { type Dashboard, OldBackground, dashboard, setMark, storeApplication } from '../../lib/engine-client.ts';
@@ -430,6 +430,20 @@ function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolea
           }}
         />
       ))}
+      {online && (
+        <MarkButton
+          id={v.id}
+          failed="vacancy not removed"
+          on={false}
+          label="🗑"
+          title={tr('Удалить вакансию: её папку и все анализы (переносятся в папку deleted)', 'Remove the vacancy: its folder and every analysis (moved to the deleted folder)')}
+          toggle={async () => {
+            if (!confirm(tr(`Удалить «${v.title || v.company}»${v.company ? ` (${v.company})` : ''}? Папка вакансии с резюме и письмами и все её анализы уйдут из списков в папку deleted.`, `Remove “${v.title || v.company}”${v.company ? ` (${v.company})` : ''}? The vacancy folder with the resume and letters and all its analyses leave the lists for the deleted folder.`))) return;
+            await deleteVacancy(await loadSettings(), v.ids);
+            onChanged([]);
+          }}
+        />
+      )}
       {!v.application && v.analysed && v.stage !== 'unfit' && online && (
         <MarkButton
           id={v.id}
@@ -459,15 +473,36 @@ type RowProps = { online: boolean; waiting: boolean; onChanged: (apps: Applicati
 function Row({ v, online, waiting, onChanged, onCompany }: RowProps & { v: Vacancy }) {
   const details = [v.location, v.links[0] ? hostOf(v.links[0]) : v.site, v.template && v.template !== 'not_mine' && templateLabel(v.template), ...v.focus.map(focusLabel)].filter(Boolean).join(' · ');
   const page = vacancyPage(v.id);
+  const [editing, setEditing] = useState(false);
+  const [title, setTitleText] = useState('');
+  const titleAction = useAction(v.id);
+  const saveTitle = () =>
+    titleAction.run('position not changed', async () => {
+      const { application } = await setTitle(await loadSettings(), v.id, title);
+      setEditing(false);
+      onChanged([application]);
+    });
   return (
     <tr
       className={v.stage}
       onClick={(e) => {
-        if (!(e.target as HTMLElement).closest('a, button')) void browser.tabs.create({ url: page });
+        if (!(e.target as HTMLElement).closest('a, button, input, form')) void browser.tabs.create({ url: page });
       }}
     >
       <td className="title">
-        <a href={page} target="_blank" rel="noreferrer">{v.title || tr('Без названия', 'No title')}</a>
+        {editing ? (
+          <form className="row title-edit" onSubmit={(e) => (e.preventDefault(), void saveTitle())}>
+            <input autoFocus value={title} aria-label={tr('Позиция', 'Position')} onChange={(e) => setTitleText(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setEditing(false)} />
+            <button type="submit" disabled={titleAction.busy || !title.trim()}>✓</button>
+            <button type="button" onClick={() => setEditing(false)}>✕</button>
+            {titleAction.error && <span className="no">⚠ {titleAction.error}</span>}
+          </form>
+        ) : (
+          <a href={page} target="_blank" rel="noreferrer">{v.title || tr('Без названия', 'No title')}</a>
+        )}
+        {!editing && v.folder && online && (
+          <button className="linklike" title={tr('Изменить позицию вручную', 'Edit the position by hand')} onClick={() => (setTitleText(v.title), setEditing(true))}> ✎</button>
+        )}
         {v.manual && <span title={tr('Добавлен вручную', 'Added by hand')}> ✍</span>}
         {v.note && <span title={v.note.text + (v.notes > 1 ? ` (+${v.notes - 1})` : '')}> 📝</span>}
         <div className="muted sub">{details}</div>

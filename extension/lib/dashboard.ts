@@ -31,6 +31,8 @@ export interface Analysis {
 export interface Vacancy {
   /** Its page is opened by it. */
   id: string;
+  /** Every analysis of it and its application's ids: removing it removes them all. */
+  ids: string[];
   company: string;
   title: string;
   stage: Stage;
@@ -169,6 +171,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, app?: Applica
   const waitingDays = open && !reply && heard ? Math.max(0, Math.floor((now - Date.parse(heard)) / DAY)) : undefined;
   return {
     id: app?.cvSessionId ?? app?.sessionIds[0] ?? main?.id ?? '',
+    ids: [...new Set([...analyses.map((x) => x.id), ...(app?.sessionIds ?? [])])],
     company: app?.company || about?.company || '',
     title: app?.title || about?.title || '',
     stage,

@@ -9,7 +9,7 @@ import { cors } from 'hono/cors';
 import { routePath } from 'hono/route';
 import { LANG_HEADER, type Lang, getLang, isLang, setLangSource, tr } from '../../shared/i18n.ts';
 import { type CvTemplate, cvTemplate, type PostProcessed, postProcess, renderReport } from '../../shared/analysis.ts';
-import { type Application, type ApplicationRef, findApplication, listApplications, readApplication, scanApplications, setMark, setReady, shownSession } from './applications.ts';
+import { type Application, type ApplicationRef, findApplication, listApplications, readApplication, scanApplications, setMark, setReady, shownSession, updateApplication } from './applications.ts';
 import { sessionCost } from './cost.ts';
 import { findMatches, findSession, mustBeComplete, parseVacancyMd, savedSessions, scanSessions, vacancyGroup } from './vacancy-match.ts';
 import { once } from '../../shared/once.ts';
@@ -35,6 +35,7 @@ import { TelegramError, telegramLogin, telegramLogout, telegramSender, telegramS
 import { caption, sendApplication, telegramContacts, vacancyFileText } from './telegram-send.ts';
 import { draftLetter, emailContacts, makeDraft } from './mail-draft.ts';
 import { gmail } from './gmail.ts';
+import { removeVacancy } from './remove.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
 import { addManual } from './manual.ts';
 import { looseNotes, notesOf, saveNote } from './notes.ts';
@@ -933,6 +934,25 @@ function folderOfSession(s: Folders, id: string) {
   if (!ref) throw new Error(tr('У этой вакансии ещё нет папки отклика.', 'This vacancy has no application folder yet.'));
   return ref;
 }
+
+/** The dashboard's 🗑: the vacancy's folder and analyses move to <root>\\deleted (remove.ts). */
+app.post('/vacancy/delete', jsonOr400(async (c) => {
+  const s = await c.req.json<Folders & { ids?: unknown }>().catch(() => ({}) as Folders & { ids?: unknown });
+  const ids = Array.isArray(s.ids) ? s.ids.filter((x): x is string => typeof x === 'string' && !!x) : [];
+  if (!ids.length) throw new Error(tr('Не указана вакансия.', 'No vacancy given.'));
+  const r = removeVacancy(rootDirOf(s), sessionsDirOf(s), ids);
+  return { ...r, to: toWindowsPath(r.to) };
+}));
+
+/** The position as the user writes it, by hand on the dashboard: the application's title (the folder's name stays). */
+app.post('/sessions/:id/title', jsonOr400(async (c) => {
+  const s = await c.req.json<Folders & { title?: unknown }>().catch(() => ({}) as Folders & { title?: unknown });
+  const title = typeof s.title === 'string' ? s.title.replace(/\s+/g, ' ').trim() : '';
+  if (!title) throw new Error(tr('Позиция не может быть пустой.', 'The position cannot be empty.'));
+  const { folder } = folderOfSession(s, c.req.param('id')!);
+  const app = await inFolderOrder(folder, async () => updateApplication(folder, (a) => void (a.title = title)));
+  return { application: { ...app, folder: toWindowsPath(folder) } };
+}));
 
 /** Opens the vacancy folder in Explorer, with the resume selected when it is there. */
 app.post('/sessions/:id/open-folder', async (c) => {
