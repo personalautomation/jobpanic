@@ -385,7 +385,8 @@ it('asks about a letter from an address the user unlinked from another vacancy',
   const b = application('Acme', 'Analyst', 'Contact: hr@acme.com');
   updateApplication(a, (x) => void (x.emailsRemoved = ['hr@acme.com']));
   box.got = [{ id: 'got', from: 'HR@acme.com', subject: 'Hello', text: 'We chose other people' }];
-  says.got = { letters: [{ kind: 'rejected', quote: 'chose other people' }] };
+  // Even when the model is sure of it.
+  says.got = { application: 'Analyst', sure: true, letters: [{ kind: 'rejected', quote: 'chose other people' }] };
   const r = await checkMail(root, deps);
   expect(mails(b)).toEqual([]);
   expect(r.questions).toHaveLength(1);

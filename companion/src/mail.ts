@@ -276,7 +276,8 @@ export function judgePrompt(threads: Letter[][], apps: ApplicationRef[], known: 
   const texts = threads.map((letters, t) => {
     const linked = linkedTo(apps, letters[0]!.threadId) ?? given;
     const address = byAddress(letters, apps, known);
-    const ref = linked ?? address.ref;
+    // An address the user unlinked gives the model no hint.
+    const ref = linked ?? (address.unsure ? undefined : address.ref);
     return [
       `=== THREAD ${t + 1}${ref ? ` (${linked || address.own ? 'known' : 'its address wrote before about'}: application ${apps.indexOf(ref) + 1})` : ''}`,
       ...letters.map((l, n) =>
@@ -355,10 +356,12 @@ function weigh(letters: Letter[], ref: ApplicationRef, sure: boolean, apps: Appl
 /**
  * The vacancy of a thread. An address in the vacancy's text decides. One from its letters too, unless the model chose
  * another application: then that one is weighed, or the user is asked. Without an address the model's choice is weighed.
+ * An address the user unlinked from a vacancy (`unsure`) only makes it a question about its vacancy, nothing else.
  */
 function choose(letters: Letter[], chosen: ApplicationRef | undefined, sure: boolean, apps: ApplicationRef[], known: Known): { ref: ApplicationRef; certain: boolean } | null {
   const address = byAddress(letters, apps, known);
-  if (address.ref && !address.unsure && (address.own || !chosen || chosen === address.ref)) return { ref: address.ref, certain: true };
+  if (address.ref && address.unsure) return { ref: address.ref, certain: false };
+  if (address.ref && (address.own || !chosen || chosen === address.ref)) return { ref: address.ref, certain: true };
   const weight = chosen ? weigh(letters, chosen, sure, apps, known, address.all) : 'none';
   if (chosen && weight !== 'none') return { ref: chosen, certain: weight === 'certain' };
   return address.ref ? { ref: address.ref, certain: false } : null;
