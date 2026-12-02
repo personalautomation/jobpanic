@@ -50,7 +50,7 @@ import { type PageCapture, capturePage } from '../../lib/extract.ts';
 import { type History as HistoryList, type KnownStatus, type LocalAnswer, OldBackground, analyzeDirect, backgroundIsOld, checkRepeat, history, knownStatus, recall, saveDirect, saveForm, saveSource, setMark, syncMemory } from '../../lib/engine-client.ts';
 import { type OpenedFrom, findSource, openSourceTab, openedFrom } from '../../lib/source.ts';
 import { hirifySlug } from '../../lib/hirify.ts';
-import { HirifyOriginal, type Original } from '../../lib/HirifyOriginal.tsx';
+import { HirifyOriginal } from '../../lib/HirifyOriginal.tsx';
 import { fromLocal } from '../../lib/analyze-page.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { Mail } from '../../lib/Mail.tsx';
@@ -751,15 +751,11 @@ function OfflineStatus({ d }: { d: AnalyzeResponse }) {
   );
 }
 
-/**
- * The analysis as the panel shows it; also in the Hirify queue's window (`onRevealed`: its "Open the original" was used;
- * `onOriginal`: the page found, shown there instead of a tab).
- */
-export function Analysis({ state, onForce, live, setLive, onRevealed, onOriginal }: {
+/** The analysis as the panel shows it; also in the Hirify queue's window (`onRevealed`: its "Open the original" was used). */
+export function Analysis({ state, onForce, live, setLive, onRevealed }: {
   state: State;
   onForce: () => void;
   onRevealed?: () => void;
-  onOriginal?: (o: Original) => void;
   /** Application status changed in this panel, by session id: kept in App so it survives History (☰). */
   live: Record<string, Application | null>;
   setLive: (id: string, a: Application | null) => void;
@@ -853,7 +849,7 @@ export function Analysis({ state, onForce, live, setLive, onRevealed, onOriginal
         </div>
       )}
       <SourceBar d={d} page={state.page} link={state.link} from={state.from} />
-      {!state.from && d.source?.status !== 'found' && <HirifyOriginal key={d.clientId ?? d.sessionId} d={d} page={state.page} onRevealed={onRevealed} onOriginal={onOriginal} />}
+      {!state.from && d.source?.status !== 'found' && <HirifyOriginal key={d.clientId ?? d.sessionId} d={d} page={state.page} onRevealed={onRevealed} />}
       {d.template === 'not_mine' ? (
         // Why it is not mine (filter 1), open at once: the first thing to read on such a vacancy.
         <details className="banner error" open>

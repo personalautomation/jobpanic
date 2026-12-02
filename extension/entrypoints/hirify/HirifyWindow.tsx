@@ -15,11 +15,7 @@ import { type Application, hirifyQueue, markHirifyRead } from '../../lib/compani
 import type { PageCapture } from '../../lib/extract.ts';
 import { HirifyGone, type HirifyVacancy, readHirifyVacancy } from '../../lib/hirify.ts';
 import { type Decision, type Decisions, type Later, loadDecisions, loadLater, readUpTo, saveDecisions, saveLater } from '../../lib/hirify-queue.ts';
-import { allowFramesHere } from '../../lib/frame-rules.ts';
 import { highlight, quotesOf } from '../../lib/highlight.ts';
-import type { Original } from '../../lib/HirifyOriginal.tsx';
-import { openSourceTab, toFront } from '../../lib/source.ts';
-import { hostOf } from '../../../shared/urls.ts';
 import { useLang } from '../../lib/lang.ts';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
@@ -29,10 +25,6 @@ interface Entry {
   vacancy?: HirifyVacancy;
   page?: PageCapture;
   state: State;
-  /** The page found by "Open the original", shown on the left next to Hirify's text. */
-  original?: Original;
-  /** Which of the two the left side shows. */
-  left?: 'hirify' | 'original';
 }
 
 const hirifyPage = (slug: string) => `https://hirify.me/jobs/${slug}`;
@@ -52,7 +44,6 @@ export function HirifyWindow() {
   known.current = entries;
 
   useEffect(() => {
-    void allowFramesHere();
     void (async () => {
       try {
         const [queue, stored] = await Promise.all([hirifyQueue(await loadSettings()), loadDecisions()]);
@@ -170,20 +161,6 @@ export function HirifyWindow() {
     }
   };
 
-  const setLeft = (i: HirifyQueueItem, left: Entry['left']) => setEntries((x) => ({ ...x, [i.messageId]: { ...x[i.messageId]!, left } }));
-
-  /** The original in a tab of its own; a confirmed one gets its panel, linked to this analysis, as from the side panel. */
-  const openInChrome = async (e: Entry) => {
-    const o = e.original!;
-    const id = e.state.kind === 'done' ? (e.state.data.clientId ?? e.state.data.sessionId) : '';
-    try {
-      if (o.source?.status === 'found' && id && e.page) await openSourceTab(o.url, id, o.source.similarity, e.page.url);
-      else await toFront(await browser.tabs.create({ url: o.url }));
-    } catch (err) {
-      void logProblem('original not opened in a tab', err);
-    }
-  };
-
   /** ← →: a vacancy left once its analysis (or its error) was shown counts as read (the user's decision, 2026-12-02). */
   const go = (n: number) => {
     const state = item && entries[item.messageId]?.state;
@@ -207,18 +184,7 @@ export function HirifyWindow() {
   return (
     <div className="hirify-page">
       <article className="hirify-vacancy">
-        {entry?.original && (
-          <div className="row hirify-tabs" role="tablist">
-            <button role="tab" className={`chip ${entry.left !== 'original' ? 'active' : ''}`} aria-selected={entry.left !== 'original'} onClick={() => setLeft(item!, 'hirify')}>Hirify</button>
-            <button role="tab" className={`chip ${entry.left === 'original' ? 'active' : ''}`} aria-selected={entry.left === 'original'} onClick={() => setLeft(item!, 'original')}>
-              {tr('Оригинал', 'Original')} · {hostOf(entry.original.url)}
-            </button>
-            <button className="linklike" title={entry.original.url} onClick={() => void openInChrome(entry)}>↗ {tr('Открыть во вкладке Chrome', 'Open in a Chrome tab')}</button>
-          </div>
-        )}
-        {entry?.original && entry.left === 'original' ? (
-          <iframe key={entry.original.url} className="hirify-frame" src={entry.original.url} title={tr('Оригинал вакансии', 'The original posting')} />
-        ) : entry?.vacancy ? (
+        {entry?.vacancy ? (
           <VacancyView v={entry.vacancy} slug={item!.slug} result={entry.state.kind === 'done' ? entry.state.data.result : undefined} />
         ) : entry?.page ? (
           // The API does not give it: Hirify's own page, as on the site.
@@ -228,8 +194,7 @@ export function HirifyWindow() {
             <h1>{item?.title}</h1>
             <a href={hirifyPage(item!.slug)} target="_blank" rel="noreferrer">{tr('Открыть на hirify.me', 'Open on hirify.me')}</a>
           </>
-        )
-        }
+        )}
       </article>
       <aside className="app">
         <div className="row hirify-nav">
@@ -258,8 +223,6 @@ export function HirifyWindow() {
             live={live}
             setLive={(id, a) => setLiveMap((m) => ({ ...m, [id]: a }))}
             onRevealed={() => void decide('revealed')}
-            // The found page goes to the left, and the left switches to it.
-            onOriginal={(original) => setEntries((x) => ({ ...x, [item!.messageId]: { ...x[item!.messageId]!, original, left: 'original' } }))}
           />
         )}
         <LaterList later={later} setLater={setLater} />

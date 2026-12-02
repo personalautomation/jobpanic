@@ -21,7 +21,7 @@ export default defineConfig({
     description: 'Less effort, less panic: job fit check, tailored resume, application tracking. No data collected, all stored locally.',
     // webNavigation: a frame of the page was loaded (forms are often in one), see lib/forms.ts.
     // unlimitedStorage: the copy of the analyses (IndexedDB) is never evicted; shows no warning.
-    permissions: ['sidePanel', 'storage', 'unlimitedStorage', 'scripting', 'activeTab', 'tabs', 'webNavigation', 'declarativeNetRequestWithHostAccess'],
+    permissions: ['sidePanel', 'storage', 'unlimitedStorage', 'scripting', 'activeTab', 'tabs', 'webNavigation'],
     host_permissions: ['<all_urls>'],
     action: { default_title: 'JobPanic: less effort, less panic' },
   },

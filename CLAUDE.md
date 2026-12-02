@@ -211,10 +211,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   "Не моё" or "Позже" (the browser's list `hirifyLater`). A vacancy the API does not know is read from its page (the bot's link, no cookies; `fromSite`): taken
   down only on Hirify's own word (410 "Job no longer available" for that id, or the page's banner «Подозрительная вакансия… сняли её с
   публикации»), the status `gone`, decided by itself and not shown (any other failure may be Hirify broken); a live page is analysed from its
-  text and shown itself in a frame on the left. After "↗ Открыть оригинал" the left side has two tabs, Hirify's text and the page found (in a frame, shown at once and
-  switched to; `onOriginal`, no tab opened), with "Открыть во вкладке Chrome" (a confirmed one gets its linked panel, `openSourceTab`).
-  Frames of that window only may show pages that forbid it: a session rule by tab id drops X-Frame-Options and CSP (`lib/frame-rules.ts`,
-  permission `declarativeNetRequestWithHostAccess`). In the API's text the analysis's quotes are marked (`lib/highlight.ts`): red what
+  text and shown itself in a frame on the left. In the API's text the analysis's quotes are marked (`lib/highlight.ts`): red what
   speaks against it (a failed filter, q9), green what speaks for it (a passed filter, a strength found, q10). ← → count as read (`seen`) for a vacancy whose analysis was shown. The window opens maximized. Decisions wait in `hirifyDecided` (`lib/hirify-queue.ts`); a message is marked read (`/hirify/read`, audited
   as `read`, channel telegram) once every one before it is decided too (`readUpTo`): Telegram keeps one "read up to" per chat.
 Never judge its API by a headless test: headless Chromium gets ERR_HTTP2_PROTOCOL_ERROR, the same build in a window an answer (2026-12-01).
