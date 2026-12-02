@@ -293,10 +293,11 @@ export const telegramLogout = (s: Settings) => request<TelegramStatus>(s, '/tele
 
 /** The vacancy's Telegram contacts (those in its text, with the kind of each chat when signed in), and those already sent to. */
 export const telegramContacts = (s: Settings, id: string) =>
-  inSession<{ contacts: TelegramContact[]; signedIn: boolean; sent: TelegramSent[]; caption: string }>(s, id, 'telegram', {}, TELEGRAM_MS);
+  inSession<{ contacts: TelegramContact[]; telegramError: string; sent: TelegramSent[]; caption: string }>(s, id, 'telegram', {}, TELEGRAM_MS);
 /**
  * Sends the application (the resume and its caption) to the ticked contacts; marks it sent when one went out (confirmed).
  * Its time covers the upload, which the companion waits for up to 180 s.
  */
 export const telegramSend = (s: Settings, id: string, to: string[]) =>
-  inSession<{ sent: TelegramSent[]; failed: { to: string; error: string }[]; application: Application }>(s, id, 'telegram/send', { to }, 240_000);
+  // No time limit: each contact may take minutes of upload, and the companion goes on whatever the panel does.
+  inSession<{ sent: TelegramSent[]; failed: { to: string; error: string }[]; application: Application }>(s, id, 'telegram/send', { to });

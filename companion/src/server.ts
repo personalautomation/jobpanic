@@ -729,13 +729,15 @@ app.post('/sessions/:id/telegram', async (c) => {
     const { ref, processed } = telegramTarget(s, c.req.param('id'));
     const text = caption(processed, ref.app.mainUrl?.url ?? ref.app.urls[0] ?? '').text;
     const contacts = telegramContacts(processed, readVacancyText(ref.folder));
-    let signedIn = false;
+    // Why the kinds of chat are unknown (not signed in, not built, Telegram unreachable): shown in the panel.
+    let telegramError = '';
     if (contacts.length) {
-      const sender = await telegramSender().catch(() => null);
-      signedIn = !!sender;
-      if (sender) for (const t of contacts) t.chat = await sender.resolve(t.username).then((r) => r.chat, () => 'unknown' as const);
+      const sender = await telegramSender().catch((e: unknown) => ((telegramError = e instanceof Error ? e.message : String(e)), null));
+      // At once and briefly: the panel waits for this list.
+      const brief = <T,>(p: Promise<T>) => Promise.race([p, new Promise<never>((_, no) => setTimeout(() => no(new Error('slow')), 8000))]);
+      if (sender) await Promise.all(contacts.map(async (t) => (t.chat = await brief(sender.resolve(t.username)).then((r) => r.chat, () => 'unknown' as const))));
     }
-    return c.json({ contacts, signedIn, sent: ref.app.telegram?.sent ?? [], caption: text });
+    return c.json({ contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text });
   } catch (e) {
     return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
   }

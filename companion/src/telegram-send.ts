@@ -3,7 +3,7 @@
 // rules/telegram-message.json: nothing of the model's or the page's own words goes into it but the title and the link.
 // Every sending, done, failed or refused, is a line of the audit (channel telegram). After one that went out the
 // application is marked "sent", as by its button; one Telegram did not confirm in time is recorded as unconfirmed (never
-// sent again by itself, the user checks the chat) and marks nothing.
+// ticked again by itself: the user checks the chat, and may tick it to send once more) and marks nothing. Never to a channel.
 import fs from 'node:fs';
 import path from 'node:path';
 import type { PostProcessed } from '../../shared/analysis.ts';
@@ -95,7 +95,8 @@ export async function sendApplication(
     text = fs.readFileSync(path.join(ref.folder, 'vacancy.md'), 'utf8');
   } catch {}
   const known = new Map(telegramContacts(processed, text).map((c) => [c.username.toLowerCase(), c.username]));
-  const already = new Set((app.telegram?.sent ?? []).map((s) => s.to.replace(/^@/, '').toLowerCase()));
+  // Confirmed ones only: an unconfirmed one goes again when the user ticks it, after checking the chat.
+  const already = new Set((app.telegram?.sent ?? []).filter((s) => !s.unconfirmed).map((s) => s.to.replace(/^@/, '').toLowerCase()));
   const url = app.mainUrl?.url ?? app.urls[0] ?? '';
   const { text: body, entities } = caption(processed, url);
 
@@ -123,6 +124,8 @@ export async function sendApplication(
     let sent: TelegramSent;
     try {
       const chat = await telegram.resolve(username);
+      // Posting in a channel is no application, and everyone would see the resume.
+      if (chat.chat === 'channel') throw new Error(tr('Это канал: отклики туда не отправляются.', 'This is a channel: applications are not sent there.'));
       try {
         const { messageId } = await telegram.sendDocument(chat.chatId, file, body, entities);
         sent = { to: `@${username}`, chatId: chat.chatId, messageId, at: now().toISOString() };

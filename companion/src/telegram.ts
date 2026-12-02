@@ -280,6 +280,8 @@ export async function telegramSender(): Promise<TelegramSender> {
         return Number(u.old_message_id) === pending;
       }, SEND_MS);
       done.catch(() => {}); // awaited below
+      // Not written at all: surely not sent (unconfirmed is only what may have reached Telegram).
+      if (b.closed) throw new Error(tr('Мост Telegram закрыт: отклик не отправлен.', 'The Telegram bridge is closed: the application was not sent.'));
       let u: Td;
       try {
         const queued = await b.call({

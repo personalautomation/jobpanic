@@ -83,15 +83,26 @@ it('sends to the ticked contacts of the vacancy once each, writes every attempt 
   expect(readAudit(root).at(-1)).toMatchObject({ to: '@anna_hr', ok: false });
 });
 
-it('records a send Telegram did not confirm, never sends it again, and audits it as maybe sent', async () => {
+it('records a send Telegram did not confirm, audits it as maybe sent, and sends it again only when the user ticks it', async () => {
   const p = processed([contact('@anna_hr')]);
   const tg = fake([], [String('anna_hr'.length)]);
   const r = await sendApplication(root, { folder, app: readApplication(folder)! }, p, ['anna_hr'], async () => tg, () => new Date('2026-12-02T11:00:00Z'));
   expect(r.sent).toEqual([{ to: '@anna_hr', chatId: 7, at: '2026-12-02T11:00:00.000Z', unconfirmed: true }]);
   expect(readApplication(folder)!.telegram!.sent).toEqual(r.sent);
   expect(readAudit(root)).toMatchObject([{ to: '@anna_hr', ok: false, error: expect.stringMatching(/проверьте чат/) }]);
+  // The user checked the chat and ticked it again: it goes once more, and then counts as sent.
   const again = await sendApplication(root, { folder, app: readApplication(folder)! }, p, ['anna_hr'], async () => fake());
-  expect(again.sent).toEqual([]);
+  expect(again.sent).toMatchObject([{ to: '@anna_hr', messageId: 101 }]);
+  const third = await sendApplication(root, { folder, app: readApplication(folder)! }, p, ['anna_hr'], async () => fake());
+  expect(third.sent).toEqual([]);
+});
+
+it('never posts to a channel, and audits the refusal', async () => {
+  const sendDocument = async () => ({ messageId: 1 });
+  const channel: TelegramSender = { resolve: async (u) => ({ chatId: 1, title: u, chat: 'channel' }), sendDocument };
+  const r = await sendApplication(root, { folder, app: readApplication(folder)! }, processed([contact('@anna_hr')]), ['anna_hr'], async () => channel);
+  expect(r.sent).toEqual([]);
+  expect(readAudit(root)).toMatchObject([{ to: '@anna_hr', ok: false, error: expect.stringMatching(/канал/) }]);
 });
 
 it('sends nothing before the changes are accepted or without a login, and writes each refusal to the audit', async () => {

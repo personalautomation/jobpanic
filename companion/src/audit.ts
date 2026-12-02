@@ -1,4 +1,4 @@
-// The audit journal: every change the extension makes in an outside service (Gmail; Telegram to come), done, failed or
+// The audit journal: every change the extension makes in an outside service (Gmail, Telegram), done, failed or
 // refused, one line each in <root>/audit.jsonl. Only added to, never rewritten. The lines written before it was shared
 // are in <root>/mail/audit.jsonl (all of Gmail); they are read first.
 import fs from 'node:fs';
