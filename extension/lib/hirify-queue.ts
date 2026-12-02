@@ -15,11 +15,13 @@ export const saveLater = (list: Later[]) => browser.storage.local.set({ [LATER]:
 
 /**
  * The newest message that may be marked read, 0 for none: Telegram keeps one "read up to" per chat, so a message is
- * marked only when every one before it in the queue is decided too.
+ * marked only when every one before it in the queue is decided too, or read already.
  */
-export function readUpTo(items: Pick<HirifyQueueItem, 'messageId'>[], decided: Decisions): number {
+export function readUpTo(items: (Pick<HirifyQueueItem, 'messageId'> & { read?: boolean })[], decided: Decisions): number {
   let upTo = 0;
-  for (const { messageId } of [...items].sort((a, b) => a.messageId - b.messageId)) {
+  // Those marked read already are passed: their decisions are done with.
+  for (const { messageId, read } of [...items].sort((a, b) => a.messageId - b.messageId)) {
+    if (read) continue;
     if (!decided[messageId]) break;
     upTo = messageId;
   }

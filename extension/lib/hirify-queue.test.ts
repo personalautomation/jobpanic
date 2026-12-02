@@ -11,4 +11,7 @@ describe('readUpTo', () => {
     expect(readUpTo(items, { 10: 'no', 30: 'later' })).toBe(10);
     expect(readUpTo(items, { 10: 'no', 20: 'no', 30: 'later' })).toBe(30);
   });
+  it('passes those read already', () => {
+    expect(readUpTo([{ messageId: 10, read: true }, { messageId: 20 }, { messageId: 30 }], { 20: 'no' })).toBe(20);
+  });
 });

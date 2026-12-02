@@ -111,7 +111,7 @@ export interface HirifyVacancy {
   grades?: string[];
   english_level?: string;
   skills?: string[];
-  salary?: { from?: number; to?: number; currency?: string } | null;
+  salary?: { min?: number | null; max?: number | null; currency?: string } | null;
   created_at?: string;
 }
 
@@ -120,7 +120,11 @@ export interface HirifyVacancy {
  * 1000 reads.
  */
 export async function readHirifyVacancy(key: string, slug: string): Promise<{ vacancy: HirifyVacancy; page: PageCapture }> {
-  const vacancy = (await call(key, `/vacancies/${slug.match(/^\d+/)?.[0] ?? slug}`)) as HirifyVacancy;
+  const vacancy = (await call(key, `/vacancies/${slug.match(/^\d+/)?.[0] ?? slug}`).catch((e) => {
+    // A vacancy taken down: nothing to read, but it can still be decided ("Not mine").
+    if ((e as { status?: number }).status === 404) throw withDetails(withLog(new Error(tr('Этой вакансии больше нет в Hirify: её сняли. Её можно пропустить кнопкой «Не моё».', 'This vacancy is no longer on Hirify: it was taken down. Skip it with "Not mine".')), 'vacancy gone'), { expected: true, status: 404 });
+    throw e;
+  })) as HirifyVacancy;
   const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
   const title = str(vacancy.title);
   const company = vacancy.company_masked ? '' : str(vacancy.company);

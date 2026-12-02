@@ -36,7 +36,7 @@ export function HirifyWindow() {
   const [decided, setDecided] = useState<Decisions>({});
   const [later, setLater] = useState<Later[]>([]);
   const [live, setLiveMap] = useState<Record<string, Application | null>>({});
-  const [marking, setMarking] = useState('');
+  const [markError, setMarkError] = useState('');
   const started = useRef(new Set<number>());
   const known = useRef(entries);
   known.current = entries;
@@ -50,6 +50,9 @@ export function HirifyWindow() {
         void saveDecisions(kept);
         setDecided(kept);
         setItems(queue.items);
+        // Decided last time while an earlier one was not: marked now, if nothing before them is left.
+        now.current = { decided: kept, items: queue.items };
+        void markDecided();
         const first = queue.items.findIndex((i) => !kept[i.messageId]);
         setAt(Math.max(0, first));
       } catch (e) {
@@ -84,9 +87,42 @@ export function HirifyWindow() {
     void analyse(item);
   }, [item, analyse]);
 
-  const decide = async (kind: Decision) => {
+  /** The decisions and the queue as they are now: a decision made while Telegram answers the one before must not be lost. */
+  const now = useRef({ decided, items });
+  now.current = { decided, items };
+  const marking = useRef(false);
+
+  /** Marks read what may be marked (every message before it decided), one call at a time, until nothing is left. */
+  const markDecided = async () => {
+    if (marking.current) return;
+    marking.current = true;
+    try {
+      for (;;) {
+        const { decided: d, items: all } = now.current;
+        const upTo = readUpTo(all ?? [], d);
+        if (!upTo) return;
+        await markHirifyRead(await loadSettings(), upTo, all?.find((i) => i.messageId === upTo)?.title ?? '');
+        setMarkError('');
+        const rest = Object.fromEntries(Object.entries(now.current.decided).filter(([id]) => Number(id) > upTo)) as Decisions;
+        // The read ones stay in the window until it is opened again, shown as read.
+        const items = now.current.items?.map((i) => (i.messageId <= upTo ? { ...i, read: true } : i)) ?? null;
+        now.current = { decided: rest, items };
+        setDecided(rest);
+        void saveDecisions(rest);
+        setItems(items);
+      }
+    } catch (e) {
+      void logProblem('Hirify message not marked read', e);
+      setMarkError(messageOf(e));
+    } finally {
+      marking.current = false;
+    }
+  };
+
+  const decide = (kind: Decision) => {
     if (!item || !items) return;
-    const next = { ...decided, [item.messageId]: kind };
+    const next = { ...now.current.decided, [item.messageId]: kind };
+    now.current = { ...now.current, decided: next };
     setDecided(next);
     void saveDecisions(next);
     if (kind === 'later') {
@@ -96,21 +132,7 @@ export function HirifyWindow() {
       setLater(list);
       void saveLater(list);
     }
-    const upTo = readUpTo(items, next);
-    if (upTo) {
-      setMarking('');
-      try {
-        await markHirifyRead(await loadSettings(), upTo, items.find((i) => i.messageId === upTo)?.title ?? '');
-        const rest = Object.fromEntries(Object.entries(next).filter(([id]) => Number(id) > upTo)) as Decisions;
-        setDecided(rest);
-        void saveDecisions(rest);
-        // The read ones stay in the window until it is opened again, shown as decided.
-        setItems((all) => all && all.map((i) => (i.messageId <= upTo ? { ...i, read: true } : i)));
-      } catch (e) {
-        void logProblem('Hirify message not marked read', e);
-        setMarking(messageOf(e));
-      }
-    }
+    void markDecided();
     if (kind !== 'revealed') {
       const after = items.findIndex((i, n) => n > at && !next[i.messageId] && !i.read);
       if (after >= 0) setAt(after);
@@ -124,6 +146,8 @@ export function HirifyWindow() {
   const entry = item && entries[item.messageId];
   const decision = item && (decided[item.messageId] ?? (item.read ? 'read' : undefined));
   const left = items.filter((i) => !decided[i.messageId] && !i.read).length;
+  /** Earlier vacancies not decided: until they are, this one's message is not marked read. */
+  const waiting = items.filter((i) => i.messageId < (item?.messageId ?? 0) && !i.read && !decided[i.messageId]).length;
   const label = (d: Decision | 'read') =>
     d === 'no' ? tr('✕ не моё', '✕ not mine') : d === 'later' ? tr('⏸ позже', '⏸ later') : d === 'revealed' ? tr('↗ раскрыта', '↗ revealed') : tr('✓ прочитано в Telegram', '✓ read in Telegram');
 
@@ -139,13 +163,18 @@ export function HirifyWindow() {
           <button disabled={at >= items.length - 1} onClick={() => setAt(at + 1)}>{tr('Следующая', 'Next')} →</button>
         </div>
         <div className="row hirify-nav">
-          {decision ? <span>{label(decision)}</span> : <span className="muted small">{fmtDate(item!.at)}</span>}
+          {decision ? (
+            <span>
+              {label(decision)}
+              {decision !== 'read' && waiting > 0 && <span className="muted small"> · {tr(`в Telegram пометится, когда решите предыдущие (${waiting})`, `marked read in Telegram once the earlier ones are decided (${waiting})`)}</span>}
+            </span>
+          ) : <span className="muted small">{fmtDate(item!.at)}</span>}
           <span>
             <button disabled={!entry || entry.state.kind === 'loading'} onClick={() => void decide('no')} title={tr('Не подходит: пометить прочитанным в Telegram и перейти к следующей', 'Not a fit: mark it read in Telegram and go to the next one')}>✕ {tr('Не моё', 'Not mine')}</button>{' '}
             <button disabled={!entry || entry.state.kind === 'loading'} onClick={() => void decide('later')} title={tr('В список «Отложенные» и к следующей; в Telegram пометить прочитанным', 'To the "Later" list and on to the next one; marked read in Telegram')}>⏸ {tr('Позже', 'Later')}</button>
           </span>
         </div>
-        {marking && <div className="banner error small">{tr('Telegram не пометил прочитанным', 'Telegram did not mark it read')}: {marking}</div>}
+        {markError && <div className="banner error small">{tr('Telegram не пометил прочитанным', 'Telegram did not mark it read')}: {markError}</div>}
         {entry && (
           <Analysis
             state={entry.state}
@@ -167,9 +196,8 @@ type Read = HirifyQueueItem & { read?: boolean };
 function VacancyView({ v, slug }: { v: HirifyVacancy; slug: string }) {
   const en = locale().startsWith('en');
   const names = (list?: { name?: string; name_en?: string }[]) => (list ?? []).map((x) => (en ? x.name_en || x.name : x.name || x.name_en)).filter(Boolean).join(', ');
-  const salary = v.salary && (v.salary.from || v.salary.to)
-    ? `${[v.salary.from, v.salary.to].filter(Boolean).map((n) => n!.toLocaleString(locale())).join(' – ')} ${v.salary.currency ?? ''}`.trim()
-    : '';
+  const [min, max] = [v.salary?.min, v.salary?.max];
+  const salary = min || max ? `${min && max ? `${min.toLocaleString(locale())} – ${max.toLocaleString(locale())}` : min ? `${tr('от', 'from')} ${min.toLocaleString(locale())}` : `${tr('до', 'up to')} ${max!.toLocaleString(locale())}`} ${v.salary?.currency ?? ''}`.trim() : '';
   const facts = [
     [...(v.cities ?? []).map((c) => c.replace(/_/g, ' ')), names(v.regions)].filter(Boolean).join(', '),
     (v.work_format ?? []).join(', '),
