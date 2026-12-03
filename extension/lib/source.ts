@@ -165,55 +165,56 @@ export async function findSource(
     : { status: 'not_found', companyWebsite, checkedAt: now() };
 }
 
+/** What the panel of an original's tab does first: the reveal, the link, the check (`lib/original-job.ts`). */
+export interface OriginalJob {
+  slug: string;
+  /** The analysis of Hirify's page (its session id or clientId). */
+  id: string;
+  title: string;
+  /** Hirify's page, without its markup. */
+  page: PageCapture;
+}
+
 /**
- * The tab for the page to apply on that Hirify names, opened empty with its panel before the reveal (the user's
- * decision, 2026-12-02: at once): Chrome opens a panel only right after the click, and the reveal is a call to Hirify.
- * The panel waits (`waitForOrigin`) until `openHirifyOriginal` has led the tab to the page and checked it.
+ * The tab for the page to apply on that Hirify names, opened at once with its panel (the user's decisions, 2026-12-02
+ * and 03): its panel does the rest (`runOriginalJob`), so nothing is lost when the panel that was clicked goes away
+ * (a panel belongs to its tab, and this tab takes the front). Chrome opens a panel only right after the click.
  */
-export async function openOriginalTab(): Promise<number> {
+export async function openOriginalTab(job: OriginalJob): Promise<void> {
   const tab = await browser.tabs.create({ url: browser.runtime.getURL('/waiting.html'), active: true });
-  await browser.storage.session.set({ [pendingKey(tab.id!)]: true });
+  await browser.storage.session.set({ [jobKey(tab.id!)]: { ...job, page: { ...job.page, html: undefined } } });
   await browser.sidePanel.setOptions({ tabId: tab.id!, path: `sidepanel.html?tabId=${tab.id}`, enabled: true });
   await browser.sidePanel.open({ tabId: tab.id! }).catch(() => {}); // without the gesture: the user clicks the icon there
   await toFront(tab);
-  return tab.id!;
 }
 
-/** The tab of `openOriginalTab` when the reveal failed: closed, and nothing waits for it. */
-export async function closeOriginalTab(tabId: number): Promise<void> {
-  await browser.storage.session.remove(pendingKey(tabId));
-  await browser.tabs.remove(tabId).catch(() => {});
-}
+const jobKey = (tabId: number) => `originalJob:${tabId}`;
+/** The job of this tab, when it is an original's tab not dealt with yet. */
+export const originalJob = async (tabId: number): Promise<OriginalJob | undefined> => (await browser.storage.session.get(jobKey(tabId)))[jobKey(tabId)] as OriginalJob | undefined;
+export const originalJobDone = (tabId: number) => browser.storage.session.remove(jobKey(tabId));
 
 /**
- * Leads the tab of `openOriginalTab` to the first link (closes it when there is none), and links the page to the
- * analysis only when its text is confirmed, as any other original posting (the link can lead to a list of jobs).
- * Returns the result to keep, or null when nothing was confirmed. `text`: the employer's own text, when there is one
- * (asked meanwhile). `step`: told which link is being checked (each can take 20 s).
+ * Leads the tab to the first link, and links the page to the analysis only when its text is confirmed, as any other
+ * original posting (the link can lead to a list of jobs). Returns the result to keep, or null when nothing was
+ * confirmed. `text`: the employer's own text, when there is one (asked meanwhile). `step`: told which link is being
+ * checked (each can take 20 s).
  */
 export async function openHirifyOriginal(tabId: number, links: string[], id: string, title: string, page: PageCapture, text: Promise<string | null>, step?: (n: number, of: number) => void): Promise<SourceResult | null> {
-  try {
-    if (!links[0]) {
-      await browser.tabs.remove(tabId).catch(() => {});
-      return null;
-    }
-    await browser.tabs.update(tabId, { url: links[0] });
-    const employer = await text;
-    const base = employer ? { ...page, description: employer } : page;
-    const tried = links.slice(0, 3);
-    for (const [i, url] of tried.entries()) {
-      step?.(i + 1, tried.length);
-      const c = await check({ url, method: 'hirify' }, base, title);
-      if (!c || !confident(c) || siteOf(c.finalUrl) === siteOf(page.url)) continue;
-      const shown = (await browser.tabs.get(tabId).catch(() => null))?.url ?? '';
-      if (canonicalUrl(shown) !== canonicalUrl(c.finalUrl)) await browser.tabs.update(tabId, { url: c.finalUrl });
-      await setOpenedFrom(tabId, { id, via: hostOf(page.url), similarity: pct(c.similarity), url: c.finalUrl, at: new Date().toISOString() });
-      return { status: 'found', method: c.method, url: c.finalUrl, similarity: pct(c.similarity), titleSimilarity: pct(c.titleSimilarity), checkedAt: new Date().toISOString() };
-    }
-    return null;
-  } finally {
-    await browser.storage.session.remove(pendingKey(tabId));
+  if (!links[0]) return null;
+  await browser.tabs.update(tabId, { url: links[0] });
+  const employer = await text;
+  const base = employer ? { ...page, description: employer } : page;
+  const tried = links.slice(0, 3);
+  for (const [i, url] of tried.entries()) {
+    step?.(i + 1, tried.length);
+    const c = await check({ url, method: 'hirify' }, base, title);
+    if (!c || !confident(c) || siteOf(c.finalUrl) === siteOf(page.url)) continue;
+    const shown = (await browser.tabs.get(tabId).catch(() => null))?.url ?? '';
+    if (canonicalUrl(shown) !== canonicalUrl(c.finalUrl)) await browser.tabs.update(tabId, { url: c.finalUrl });
+    await setOpenedFrom(tabId, { id, via: hostOf(page.url), similarity: pct(c.similarity), url: c.finalUrl, at: new Date().toISOString() });
+    return { status: 'found', method: c.method, url: c.finalUrl, similarity: pct(c.similarity), titleSimilarity: pct(c.titleSimilarity), checkedAt: new Date().toISOString() };
   }
+  return null;
 }
 
 /**
@@ -223,16 +224,6 @@ export async function openHirifyOriginal(tabId: number, links: string[], id: str
 const toFront = async (tab: { windowId?: number }) => {
   if (tab.windowId !== undefined) await browser.windows.update(tab.windowId, { focused: true }).catch(() => {});
 };
-
-/** A tab whose original posting is being checked (`openHirifyOriginal`): its panel waits before it analyses. */
-const pendingKey = (tabId: number) => `pendingFrom:${tabId}`;
-
-/** Waits while this tab's posting is being checked (the reveal, then up to three links of 20 s), at most 3 minutes: then what it was opened from is known. True when it waited. */
-export async function waitForOrigin(tabId: number): Promise<boolean> {
-  let i = 0;
-  for (; i < 180 && (await browser.storage.session.get(pendingKey(tabId)))[pendingKey(tabId)]; i++) await new Promise((r) => setTimeout(r, 1000));
-  return i > 0;
-}
 
 /** A tab opened for an original posting. */
 export interface OpenedFrom {

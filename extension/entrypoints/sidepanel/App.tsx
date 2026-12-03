@@ -48,9 +48,10 @@ import { logProblem, withDetails } from '../../lib/problems.ts';
 import { BUILD_ID } from '../../lib/version.ts';
 import { type PageCapture, capturePage } from '../../lib/extract.ts';
 import { type History as HistoryList, type KnownStatus, type LocalAnswer, OldBackground, analyzeDirect, backgroundIsOld, checkRepeat, history, knownStatus, recall, saveDirect, saveForm, saveSource, setMark, syncMemory } from '../../lib/engine-client.ts';
-import { type OpenedFrom, findSource, openSourceTab, openedFrom, waitForOrigin } from '../../lib/source.ts';
+import { type OpenedFrom, findSource, openSourceTab, openedFrom, originalJob } from '../../lib/source.ts';
+import { type OriginalOutcome, runOriginalJob } from '../../lib/original-job.ts';
 import { hirifySlug } from '../../lib/hirify.ts';
-import { HirifyOriginal } from '../../lib/HirifyOriginal.tsx';
+import { HirifyOriginal, RevealedInfo } from '../../lib/HirifyOriginal.tsx';
 import { fromLocal } from '../../lib/analyze-page.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { Mail } from '../../lib/Mail.tsx';
@@ -60,7 +61,7 @@ import { canonicalUrl, hostOf } from '../../../shared/urls.ts';
 import { loadSettings } from '../../lib/settings.ts';
 
 /** What an analysis is doing. companion: it asks Claude (with a key only when the API refused the browser). */
-export type LoadingStep = 'page' | 'repeat' | 'claude' | 'companion';
+export type LoadingStep = 'page' | 'repeat' | 'claude' | 'companion' | 'reveal' | 'check';
 
 const stepText = (step: LoadingStep): string =>
   ({
@@ -68,6 +69,8 @@ const stepText = (step: LoadingStep): string =>
     repeat: tr('Ищу эту вакансию среди прошлых анализов…', 'Looking for this vacancy among the earlier analyses…'),
     claude: tr('Claude анализирует вакансию…', 'Claude is analysing the vacancy…'),
     companion: tr('Companion проверяет повторы, и Claude анализирует вакансию…', 'The companion checks for a repeat, and Claude analyses the vacancy…'),
+    reveal: tr('Hirify раскрывает ссылку на оригинал…', 'Hirify reveals the link to the original…'),
+    check: tr('Сверяю текст оригинала с вакансией Hirify…', 'Checking the original\'s text against the Hirify vacancy…'),
   })[step];
 
 export type State =
@@ -347,6 +350,8 @@ export default function App() {
   // The whole panel re-renders in the new language when it is changed in the settings.
   useLang();
   const [state, setState] = useState<State>({ kind: 'idle' });
+  /** What Hirify gave when this tab was opened as a Hirify original (`runOriginalJob`). */
+  const [revealed, setRevealed] = useState<OriginalOutcome | null>(null);
   const [view, setView] = useState<'analysis' | 'history' | 'mail'>('analysis');
   // Each click on the icon over Gmail checks the mail again.
   const [mailCheck, setMailCheck] = useState(0);
@@ -389,9 +394,12 @@ export default function App() {
     };
     try {
       let tab = await panelTab();
-      // A Hirify original: the tab waits for the reveal, and what it was opened from is known after the check; then
-      // the page it was led to, loaded.
-      if (tab?.id && (await waitForOrigin(tab.id))) {
+      // A Hirify original's tab: its panel reveals, follows the link and checks it first; then the page it was led to.
+      const job = tab?.id ? await originalJob(tab.id) : undefined;
+      if (tab?.id && job) {
+        const outcome = await runOriginalJob(tab.id, job, (s) => no === runNo.current && setState({ kind: 'loading', url: '', step: s }));
+        setRevealed(outcome);
+        if (outcome.error || !outcome.revealed?.links.length) return setState({ kind: 'idle' });
         await waitTabComplete(tab.id);
         tab = await browser.tabs.get(tab.id);
       }
@@ -538,7 +546,12 @@ export default function App() {
         </div>
       )}
       <FormsLine forms={forms} error={formsError} />
-      {view === 'history' ? <History onApplied={onApplication} /> : view === 'mail' ? <Mail key={mailCheck} onChanged={onApplication} /> : <Analysis state={state} onForce={() => run(true)} live={live} setLive={setLive} />}
+      {view === 'history' ? <History onApplied={onApplication} /> : view === 'mail' ? <Mail key={mailCheck} onChanged={onApplication} /> : (
+        <>
+          {revealed && <RevealedInfo o={revealed} />}
+          <Analysis state={state} onForce={() => run(true)} live={live} setLive={setLive} />
+        </>
+      )}
     </div>
   );
 }
@@ -757,11 +770,10 @@ function OfflineStatus({ d }: { d: AnalyzeResponse }) {
   );
 }
 
-/** The analysis as the panel shows it; also in the Hirify queue's window (`onRevealed`: its "Open the original" was used). */
-export function Analysis({ state, onForce, live, setLive, onRevealed, noOriginal }: {
+/** The analysis as the panel shows it; also in the Hirify queue's window. */
+export function Analysis({ state, onForce, live, setLive, noOriginal }: {
   state: State;
   onForce: () => void;
-  onRevealed?: () => void;
   /** "Open the original" is shown elsewhere (the Hirify queue's row of actions). */
   noOriginal?: boolean;
   /** Application status changed in this panel, by session id: kept in App so it survives History (☰). */
@@ -857,7 +869,7 @@ export function Analysis({ state, onForce, live, setLive, onRevealed, noOriginal
         </div>
       )}
       <SourceBar d={d} page={state.page} link={state.link} from={state.from} />
-      {!noOriginal && !state.from && d.source?.status !== 'found' && <HirifyOriginal key={d.clientId ?? d.sessionId} d={d} page={state.page} onRevealed={onRevealed} />}
+      {!noOriginal && !state.from && d.source?.status !== 'found' && <HirifyOriginal key={d.clientId ?? d.sessionId} d={d} page={state.page} />}
       {d.template === 'not_mine' ? (
         // Why it is not mine (filter 1), open at once: the first thing to read on such a vacancy.
         <details className="banner error" open>
