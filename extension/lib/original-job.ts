@@ -29,12 +29,12 @@ export async function runOriginalJob(tabId: number, key: string, job: OriginalJo
 export const outcomeKey = (key: string) => `${key}:outcome`;
 
 /** A tab still on the waiting page whose job is done: what it gave, and the job. */
-export async function doneOriginalJob(tab: { url?: string; pendingUrl?: string }): Promise<(OriginalOutcome & { job: OriginalJob }) | undefined> {
+export async function doneOriginalJob(tab: { url?: string; pendingUrl?: string }): Promise<(OriginalOutcome & { job?: OriginalJob }) | undefined> {
   const url = tab.pendingUrl || tab.url || '';
   const key = url.startsWith(waitingPage()) ? new URL(url).searchParams.get('job') : null;
   if (!key) return undefined;
   const k = outcomeKey(key);
-  return (await browser.storage.session.get(k))[k] as (OriginalOutcome & { job: OriginalJob }) | undefined;
+  return (await browser.storage.session.get(k))[k] as (OriginalOutcome & { job?: OriginalJob }) | undefined;
 }
 
 async function revealAndCheck(tabId: number, job: OriginalJob, step: (s: 'reveal' | 'check') => void): Promise<OriginalOutcome> {

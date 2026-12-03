@@ -414,7 +414,7 @@ export default function App() {
         if (done) {
           setRevealed(done);
           if (done.error) return setState({ kind: 'idle' });
-          if (!done.revealed?.links.length) hirifyPage = done.job.page;
+          if (!done.revealed?.links.length) hirifyPage = done.job?.page; // none in an outcome saved by an older build
         }
       }
       if (hirifyPage) {
