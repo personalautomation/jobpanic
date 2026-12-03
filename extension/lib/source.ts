@@ -6,7 +6,7 @@ import { tr } from '../../shared/i18n.ts';
 import type { SourceResult } from '../../shared/source.ts';
 import { CompanionOffline, insteadOfBrowser, searchWebThere } from './companion.ts';
 import { type LocalAnswer, searchBoards, searchWebDirect } from './engine-client.ts';
-import { logProblem } from './problems.ts';
+import { logProblem, withDetails } from './problems.ts';
 import { type PageCapture, capturePage } from './extract.ts';
 import type { Settings } from './settings.ts';
 
@@ -165,7 +165,7 @@ export async function findSource(
     : { status: 'not_found', companyWebsite, checkedAt: now() };
 }
 
-/** What the panel of an original's tab does first: the reveal, the link, the check (`lib/original-job.ts`). */
+/** What the panel of an original's tab does first: the reveal, the link, the check (`lib/original-job.ts`). Kept in storage.session under the key in the tab's address. */
 export interface OriginalJob {
   slug: string;
   /** The analysis of Hirify's page (its session id or clientId). */
@@ -181,24 +181,28 @@ export interface OriginalJob {
  * (a panel belongs to its tab, and this tab takes the front). Chrome opens a panel only right after the click.
  */
 export async function openOriginalTab(job: OriginalJob): Promise<void> {
-  // In the back until its job and panel are set: the panel clicked may go away once another tab is in front.
-  const tab = await browser.tabs.create({ url: waitingPage(), active: false });
-  const saved = browser.storage.session.set({ [jobKey(tab.id!)]: { ...job, page: { ...job.page, html: undefined } } });
-  // No await before open(): it must run inside the click's user gesture. Without it the waiting page says to click the icon.
+  // The job goes first and is named in the page's address: whatever happens to the panel clicked once the tab is in
+  // front, the tab's own panel finds it, also when the user has to click the icon there.
+  const key = `originalJob:${crypto.randomUUID()}`;
+  void browser.storage.session.set({ [key]: { ...job, page: { ...job.page, html: undefined } } });
+  const tab = await browser.tabs.create({ url: `${waitingPage()}?job=${encodeURIComponent(key)}`, active: true });
+  // No await before open() but the tab's: it must run inside the click's user gesture.
   void browser.sidePanel.setOptions({ tabId: tab.id!, path: `sidepanel.html?tabId=${tab.id}`, enabled: true });
-  await browser.sidePanel.open({ tabId: tab.id! }).catch(() => {});
-  await saved;
-  await browser.tabs.update(tab.id!, { active: true });
+  void browser.sidePanel.open({ tabId: tab.id! }).catch((e) => logProblem('original tab panel not opened', withDetails(e as Error, { expected: true })));
   await toFront(tab);
 }
 
 /** The page an original's tab shows until its panel leads it to the link. */
 export const waitingPage = () => browser.runtime.getURL('/waiting.html');
 
-const jobKey = (tabId: number) => `originalJob:${tabId}`;
-/** The job of this tab, when it is an original's tab not dealt with yet. */
-export const originalJob = async (tabId: number): Promise<OriginalJob | undefined> => (await browser.storage.session.get(jobKey(tabId)))[jobKey(tabId)] as OriginalJob | undefined;
-export const originalJobDone = (tabId: number) => browser.storage.session.remove(jobKey(tabId));
+/** The job of a tab still on the waiting page (by its address: `pendingUrl` while it loads), not dealt with yet. */
+export async function originalJob(tab: { url?: string; pendingUrl?: string }): Promise<{ key: string; job: OriginalJob } | undefined> {
+  const url = tab.pendingUrl || tab.url || '';
+  const key = url.startsWith(waitingPage()) ? new URL(url).searchParams.get('job') : null;
+  const job = key ? ((await browser.storage.session.get(key))[key] as OriginalJob | undefined) : undefined;
+  return key && job ? { key, job } : undefined;
+}
+export const originalJobDone = (key: string) => browser.storage.session.remove(key);
 
 /**
  * Leads the tab to the first link, and links the page to the analysis only when its text is confirmed, as any other

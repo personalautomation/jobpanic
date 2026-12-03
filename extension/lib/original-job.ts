@@ -16,7 +16,7 @@ export interface OriginalOutcome {
   error?: string;
 }
 
-export async function runOriginalJob(tabId: number, job: OriginalJob, step: (s: 'reveal' | 'check') => void): Promise<OriginalOutcome> {
+export async function runOriginalJob(tabId: number, key: string, job: OriginalJob, step: (s: 'reveal' | 'check') => void): Promise<OriginalOutcome> {
   try {
     step('reveal');
     const s = await loadSettings();
@@ -35,6 +35,6 @@ export async function runOriginalJob(tabId: number, job: OriginalJob, step: (s: 
     void logProblem('Hirify original not opened', e, { sessionId: job.id });
     return { linked: false, error: messageOf(e) };
   } finally {
-    await originalJobDone(tabId);
+    await originalJobDone(key);
   }
 }

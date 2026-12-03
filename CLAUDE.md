@@ -200,7 +200,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   only on a click (100 a day, carried over up to 200; the same vacancy again is free). The API takes the slug of the address as the id.
 - Hirify rewrites the texts, so the page is compared with the employer's text (`/original`, its field is not documented: the longest text).
   The click only opens a tab (`openOriginalTab`, on `waiting.html`: an icon click there opens the panel, not the dashboard) with its panel and
-  its job in `storage.session` (the user's decisions, 2026-12-02/03: at once; and its panel does the work, since the panel clicked goes away
+  its job in `storage.session`, under a key named in its address (the user's decisions, 2026-12-02/03: at once; and its panel does the work, since the panel clicked goes away
   with its tab in the back): that panel reveals, follows the first link and links it only when `confident`, as any original (`runOriginalJob`,
   `lib/original-job.ts`), shows what Hirify gave, then analyses the page. Chats and e-mails are shown; its Telegram
   contacts are also saved as `hirify.json` in the analysis (`/sessions/:id/hirify`; skipped when the companion is off or lacks it) and linked by themselves (Telegram section).

@@ -79,12 +79,13 @@ it('opens the tab with its panel and its job, then leads it to the page Hirify n
   const opened: any[] = [];
   const moved: string[] = [];
   const panels: number[] = [];
+  vi.stubGlobal('crypto', { randomUUID: () => 'u1' });
   let final = 'https://acme.com/jobs/1';
   vi.stubGlobal('browser', {
     tabs: {
       create: async (o: any) => (opened.push(o), { id: opened.length, windowId: 1 }),
       get: async () => ({ url: final }),
-      update: async (_: number, o: { url?: string }) => void (o.url && moved.push(o.url)),
+      update: async (_: number, o: { url: string }) => void moved.push(o.url),
       remove: async () => {},
       onUpdated: { addListener: () => {}, removeListener: () => {} },
     },
@@ -96,9 +97,11 @@ it('opens the tab with its panel and its job, then leads it to the page Hirify n
   });
   const page = { url: 'https://hirify.me/jobs/7-pm', description: words('rewritten'), html: '<html>' } as PageCapture;
   await openOriginalTab({ slug: '7-pm', id: 'S1', title: 'PM', page });
-  expect(opened).toEqual([{ url: 'ext:/waiting.html', active: false }]);
+  // The job is named in the address, and found there also while the page loads.
+  expect(opened).toEqual([{ url: 'ext:/waiting.html?job=originalJob%3Au1', active: true }]);
   expect(panels).toEqual([1]);
-  expect(await originalJob(1)).toMatchObject({ slug: '7-pm', id: 'S1', page: { url: page.url, html: undefined } });
+  expect(await originalJob({ url: '', pendingUrl: opened[0].url })).toMatchObject({ key: 'originalJob:u1', job: { slug: '7-pm', id: 'S1', page: { url: page.url, html: undefined } } });
+  expect(await originalJob({ url: 'https://other.com/job' })).toBeUndefined();
   const open = async (text: string | null, links = ['https://go.example/1']) => {
     const r = openHirifyOriginal(1, links, 'S1', 'PM', page, Promise.resolve(text));
     await vi.runAllTimersAsync();

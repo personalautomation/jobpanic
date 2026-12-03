@@ -48,7 +48,7 @@ import { logProblem, withDetails } from '../../lib/problems.ts';
 import { BUILD_ID } from '../../lib/version.ts';
 import { type PageCapture, capturePage } from '../../lib/extract.ts';
 import { type History as HistoryList, type KnownStatus, type LocalAnswer, OldBackground, analyzeDirect, backgroundIsOld, checkRepeat, history, knownStatus, recall, saveDirect, saveForm, saveSource, setMark, syncMemory } from '../../lib/engine-client.ts';
-import { type OpenedFrom, findSource, openSourceTab, openedFrom, originalJob, originalJobDone, waitingPage } from '../../lib/source.ts';
+import { type OpenedFrom, findSource, openSourceTab, openedFrom, originalJob } from '../../lib/source.ts';
 import { type OriginalOutcome, runOriginalJob } from '../../lib/original-job.ts';
 import { hirifySlug } from '../../lib/hirify.ts';
 import { HirifyOriginal, RevealedInfo } from '../../lib/HirifyOriginal.tsx';
@@ -395,16 +395,15 @@ export default function App() {
     try {
       let tab = await panelTab();
       // A Hirify original's tab: its panel reveals, follows the link and checks it first; then the page it was led to.
-      const job = tab?.id ? await originalJob(tab.id) : undefined;
-      // Only while the tab still waits for it: one taken to another page meanwhile is analysed as it is.
-      if (tab?.id && job && !tab.url?.startsWith(waitingPage())) void originalJobDone(tab.id);
-      if (tab?.id && job && tab.url?.startsWith(waitingPage())) {
-        const outcome = await runOriginalJob(tab.id, job, (s) => no === runNo.current && setState({ kind: 'loading', url: '', step: s }));
+      // Kept for the tab's later runs: what the reveal gave is shown nowhere else.
+      const job = tab?.id ? await originalJob(tab) : undefined;
+      if (tab?.id && job) {
+        const outcome = await runOriginalJob(tab.id, job.key, job.job, (s) => no === runNo.current && setState({ kind: 'loading', url: '', step: s }));
         setRevealed(outcome);
         if (outcome.error || !outcome.revealed?.links.length) return setState({ kind: 'idle' });
         await waitTabComplete(tab.id);
         tab = await browser.tabs.get(tab.id);
-      } else setRevealed(null);
+      }
       if (!tab?.id || !tab.url?.startsWith('http')) throw withDetails(new Error(tr('Откройте страницу вакансии и нажмите на иконку ещё раз.', 'Open a job page and click the icon again.')), { expected: true });
       analyzedUrl.current = tab.url;
       onTabUrl(tab.url);
