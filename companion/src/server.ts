@@ -506,11 +506,9 @@ function applyMarks(marks: Mark[], settings: Folders): { settled: Mark[]; applic
  * the same mark again changes nothing.
  */
 function hirifyMarks(list: HirifyApplication[], settings: Folders): Mark[] {
-  const sessions = savedSessions(sessionsDirOf(settings)).filter((x) => x.ok);
   const { apps } = scanApplications(rootDirOf(settings));
   return list.flatMap((h) => {
-    const url = canonicalUrl(h.url);
-    const ids = sessions.filter((x) => canonicalUrl(x.url) === url).map((x) => x.id).sort();
+    const ids = h.sessionIds ?? [];
     const id = ids.at(-1);
     if (!id) return [];
     // A mark set already stays as it is: its time links the letters ("sent"), and the first date stays.
@@ -871,7 +869,11 @@ const withWindowsFolders = (refs: ApplicationRef[]) => refs.map(({ folder, app }
 /** Reads the new letters in Gmail and links them to the applications (slow: several calls of Claude). */
 app.post('/mail/check', async (c) => {
   const { settings, sentOnSite: given } = await c.req.json<{ settings: Settings; sentOnSite?: unknown }>();
-  const hirify = Array.isArray(given) ? given.filter(isHirifyApplication) : [];
+  // Each with this companion's analyses of its page (newest last).
+  const sessions = Array.isArray(given) && given.length ? savedSessions(sessionsDirOf(settings)).filter((x) => x.ok) : [];
+  const hirify = (Array.isArray(given) ? given.filter(isHirifyApplication) : []).map((h) => ({
+    ...h, sessionIds: sessions.filter((x) => canonicalUrl(x.url) === canonicalUrl(h.url)).map((x) => x.id).sort(),
+  }));
   try {
     // Hirify's marks first: then its letters find the folders they make.
     const marked = hirify.length ? applyMarks(hirifyMarks(hirify, settings), settings).applications : [];

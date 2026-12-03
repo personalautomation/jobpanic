@@ -270,14 +270,15 @@ export interface Known {
 
 /**
  * The Hirify application a thread is about: a letter of Hirify links to hirify.me/applications/<id>. Its vacancy is then
- * certain, without the model: the one whose addresses have its page.
+ * certain, without the model: the one that lists an analysis of its page, or has its page. Letters naming different
+ * applications (Gmail threads Hirify's letters of one subject): none, the usual way decides.
  */
-export function hirifyOf(letters: Letter[], list: HirifyApplication[] = []): { item: HirifyApplication; ref?: (apps: ApplicationRef[]) => ApplicationRef | undefined } | undefined {
-  const id = letters.filter((l) => !l.sent && /@hirify\.me\b/i.test(l.from)).map((l) => l.text.match(/hirify\.me\/applications\/(\d+)/)?.[1]).find(Boolean);
-  const item = id ? list.find((a) => a.applicationId === Number(id)) : undefined;
+export function hirifyOf(letters: Letter[], list: HirifyApplication[] = []): { item: HirifyApplication; ref: (apps: ApplicationRef[]) => ApplicationRef | undefined } | undefined {
+  const ids = new Set(letters.filter((l) => !l.sent && /@hirify\.me\b/i.test(l.from)).flatMap((l) => l.text.match(/hirify\.me\/applications\/(\d+)/)?.[1] ?? []));
+  const item = ids.size === 1 ? list.find((a) => a.applicationId === Number([...ids][0])) : undefined;
   if (!item) return undefined;
   const url = canonicalUrl(item.url);
-  return { item, ref: (apps) => apps.find((a) => a.app.urls?.some((u) => canonicalUrl(u) === url)) };
+  return { item, ref: (apps) => apps.find((a) => a.app.sessionIds.some((id) => item.sessionIds?.includes(id)) || a.app.urls?.some((u) => canonicalUrl(u) === url)) };
 }
 
 const isNew = (l: Letter, app?: Application) => !app?.mail?.some((m) => m.id === l.id);
@@ -511,7 +512,10 @@ const toTrash = (l: JudgedLetter, thread: number) => !l.sent && ((l.kind === 're
 
 /** Hirify's refusal of an application that is no vacancy here (the letters the model calls refusals): saved in <root>/mail/hirify, then to the trash. */
 function trashLoose(rootDir: string, letters: Letter[]): void {
-  const mine = letters.filter((l) => !l.sent && /@hirify\.me\b/i.test(l.from));
+  // One saved before was dealt with: taken back from the trash, it stays there.
+  const dir = path.join(rootDir, 'mail', 'hirify');
+  const saved = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
+  const mine = letters.filter((l) => !l.sent && /@hirify\.me\b/i.test(l.from) && !saved.some((f) => f.endsWith(`_${l.id}.md`)));
   const refs = mine.map((l) => writeLetter(path.join(rootDir, 'mail'), { ...l, kind: 'rejected', sure: true }, true, 'hirify'));
   changeState(rootDir, (s) => void (s.trashLoose = [...(s.trashLoose ?? []).filter((m) => !refs.some((r) => r.id === m.id)), ...refs]));
 }
@@ -786,7 +790,8 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
         if (decided?.certain) changed.add(decided.ref);
         // A refusal of Hirify for an application that is no vacancy here: saved and to the trash (the user's decision).
         const hirify = !decided && hirifyOf(letters, d.hirify);
-        if (hirify && /reject/i.test(hirify.item.stage)) trashLoose(rootDir, letters.filter((l, n) => judgement.letters.some((x) => x.letter === n + 1 && x.kind === 'rejected')));
+        if (hirify && !hirify.item.sessionIds?.length && /reject/i.test(hirify.item.stage))
+          trashLoose(rootDir, letters.filter((l, n) => judgement.letters.some((x) => x.letter === n + 1 && x.kind === 'rejected' && x.sure && !!x.quote && mentions(`${l.subject}\n${l.text}`, x.quote))));
         const pairs = [...(addressed.get(threadId) ?? []).map((ref) => pair(threadId, ref.app.sessionIds[0]!)), ...(d.hirify?.length && /@hirify\.me\b/i.test(letters[0]!.from) ? [pair(threadId, 'hirify')] : [])];
         if (pairs.length) changeState(rootDir, (s) => void (s.revisited = [...new Set([...(s.revisited ?? []), ...pairs])]));
         done([...(threads.get(threadId)?.ids ?? []), ...letters.map((l) => l.id)]);

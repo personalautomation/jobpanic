@@ -221,11 +221,12 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   speaks against it (a failed filter, q9), green what speaks for it (a passed filter, a strength found, q10). ← → count as read (`seen`) for a vacancy whose analysis was shown. The window is a Chrome tab of its own; its address names the vacancy shown (`?job=<Hirify's slug>`), and opens on it. Decisions wait in `hirifyDecided` (`lib/hirify-queue.ts`); a message is marked read (`/hirify/read`, audited
   as `read`, channel telegram) once every one before it is decided too (`readUpTo`): Telegram keeps one "read up to" per chat.
 - Applications sent through Hirify (the user's decisions, 2026-12-03): on each mail check the extension reads them (`hirifyApplications`, free:
-  `/applications?source=hirify`, and the history of a refused or invited one for its dates) and sends them with `/mail/check` (`sentOnSite`).
+  `/applications?source=hirify`, and each one's history: only its times count, never a date alone or "now") and sends them with `/mail/check` (`sentOnSite`).
   The companion first sets their marks (sent, interview, refused, by Hirify's dates, as waiting marks, never over a mark set already: its time
   links letters) only for vacancies analysed here, by the Hirify page (`hirifyMarks`); the others are not added. A letter of no-reply@hirify.me
-  names `hirify.me/applications/<id>`: it is linked with certainty to the folder that has that vacancy's page (`hirifyOf` in mail.ts); a
-  refusal of an application that is no vacancy here (Hirify's stage refused, and the model calls it a refusal) is saved to
+  names `hirify.me/applications/<id>`: it is linked with certainty to the folder that lists an analysis of that page or has it (`hirifyOf` in
+  mail.ts; letters of one thread naming two ids: the usual way); a refusal of an application never analysed here (Hirify's stage refused,
+  and the model calls it a refusal with its quote in the letter; one saved before is not moved again) is saved to
   `<root>\mail\hirify\` and moved to the trash (`trashLoose` in state.json, audited without a vacancy). Hirify's letters are read once more
   when the list came (`revisited` "<thread> hirify").
 Never judge its API by a headless test: headless Chromium gets ERR_HTTP2_PROTOCOL_ERROR, the same build in a window an answer (2026-12-01).

@@ -83,22 +83,29 @@ it('reads the text of the API as plain text: tags out, lines kept, entities deco
   expect(await hirifyOriginalText('k', '1-pm')).toMatch(/^R&D > 3 years!\n\n- Jira & Confluence\nx x/);
 });
 
-it('reads the applications sent through Hirify, with the dates of their history for the refused ones', async () => {
+it('reads the applications sent through Hirify with the times of their history, never a made-up one', async () => {
   const asked: string[] = [];
+  const history: Record<string, object[]> = {
+    56195: [{ stage: 'Applied', at: '2026-11-27T16:01:21+04:00' }, { stage: 'Rejected', at: '2026-12-03T14:13:37+04:00' }],
+    // Refused, but the history has no time for it: no mark.
+    56786: [{ stage: 'Applied', at: '2026-11-30T09:00:00Z' }],
+    // No time of sending: left out.
+    56805: [],
+  };
   vi.stubGlobal('fetch', async (url: string) => {
     asked.push(url.replace(/^.*\/agent/, ''));
-    if (url.includes('/application?'))
-      return Response.json({ ok: true, data: { history: [{ stage: 'Applied', at: '2026-11-27T16:01:21+04:00' }, { stage: 'Rejected', at: '2026-12-03T14:13:37+04:00' }] } });
+    const id = url.match(/application_id=(\d+)/)?.[1];
+    if (id) return Response.json({ ok: true, data: { history: history[id] } });
     return Response.json({ ok: true, data: [
       { application_id: 56195, url: 'https://hirify.me/jobs/1-pm', date_applied: '2026-11-27', stage: 'Rejected' },
-      { application_id: 56786, url: 'https://hirify.me/jobs/2-pm', date_applied: '2026-11-30', stage: 'Applied' },
+      { application_id: 56786, url: 'https://hirify.me/jobs/2-pm', date_applied: '2026-11-30', stage: 'Rejected' },
+      { application_id: 56805, url: 'https://hirify.me/jobs/3-pm', date_applied: '2026-11-30', stage: 'Viewed' },
       { tracker_id: 5, url: 'https://x.com', stage: 'Applied' },
     ] });
   });
   expect(await hirifyApplications('k')).toEqual([
     { applicationId: 56195, url: 'https://hirify.me/jobs/1-pm', stage: 'Rejected', appliedAt: '2026-11-27T12:01:21.000Z', rejectedAt: '2026-12-03T10:13:37.000Z' },
-    { applicationId: 56786, url: 'https://hirify.me/jobs/2-pm', stage: 'Applied', appliedAt: '2026-11-30T12:00:00.000Z' },
+    { applicationId: 56786, url: 'https://hirify.me/jobs/2-pm', stage: 'Rejected', appliedAt: '2026-11-30T09:00:00.000Z' },
   ]);
-  // One page, and the history only of the one that moved on.
-  expect(asked).toEqual(['/applications?source=hirify&per_page=50&page=1', '/application?application_id=56195']);
+  expect(asked).toEqual(['/applications?source=hirify&per_page=50&page=1', '/application?application_id=56195', '/application?application_id=56786', '/application?application_id=56805']);
 });

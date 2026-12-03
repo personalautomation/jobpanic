@@ -919,3 +919,23 @@ it('links a letter of Hirify by the application it names; a refusal of one that 
   await checkMail(root, { ...deps, hirify });
   expect(trashed()).toEqual([]);
 });
+
+it('never links or moves a Hirify thread whose letters name two applications, nor a refusal whose quote is not in it', async () => {
+  const folder = application('Acme', 'Project Manager');
+  updateApplication(folder, (a) => void (a.urls = ['https://hirify.me/jobs/1-pm']));
+  const hirify = [
+    { applicationId: 11, url: 'https://hirify.me/jobs/1-pm', stage: 'Rejected', appliedAt: '2026-11-30T11:00:00.000Z' },
+    { applicationId: 22, url: 'https://hirify.me/jobs/2-pm', stage: 'Rejected', appliedAt: '2026-11-27T12:00:00.000Z' },
+  ];
+  const from = 'Hirify <no-reply@hirify.me>';
+  box.two = [
+    { id: 'two1', from, subject: 'Отказ', text: 'Отказ. https://hirify.me/applications/11' },
+    { id: 'two2', from, subject: 'Отказ', text: 'Отказ. https://hirify.me/applications/22' },
+  ];
+  says.two = { letters: [{ kind: 'rejected', quote: 'Отказ' }, { kind: 'rejected', quote: 'Отказ' }] };
+  box.made = [{ id: 'made', from, subject: 'Новости', text: 'Подборка. https://hirify.me/applications/22' }];
+  says.made = { letters: [{ kind: 'rejected', quote: 'not in the letter' }] };
+  await checkMail(root, { ...deps, hirify });
+  expect(readApplication(folder)!.mail).toBeUndefined();
+  expect(trashed()).toEqual([]);
+});

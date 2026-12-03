@@ -39,8 +39,9 @@ async function call(key: string, path: string, method: 'GET' | 'POST' = 'GET'): 
 }
 
 /**
- * The applications sent through Hirify, with their dates (free to read): the list, and the history of those that moved
- * on (refused, invited). A stage is Hirify's word: Applied, Viewed, Rejected, Interview…
+ * The applications sent through Hirify, with the times of their history (free to read). A stage is Hirify's word:
+ * Applied, Viewed, Rejected, Interview… Only a time the history gives counts: "sent" links letters by its time, and a
+ * mark dated "now" would come back on every check after the user took it away.
  */
 export async function hirifyApplications(key: string): Promise<HirifyApplication[]> {
   const all: any[] = [];
@@ -50,21 +51,19 @@ export async function hirifyApplications(key: string): Promise<HirifyApplication
     all.push(...got);
     if (got.length < 50) break;
   }
-  const day = (d: unknown) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d) ? new Date(d.length === 10 ? `${d}T12:00:00Z` : d).toISOString() : '');
+  const time = (t: unknown) => (typeof t === 'string' && /T\d{2}:\d{2}/.test(t) && !Number.isNaN(Date.parse(t)) ? new Date(t).toISOString() : undefined);
   const list: HirifyApplication[] = [];
   for (const a of all) {
     const applicationId = Number(a.application_id);
     if (!Number.isSafeInteger(applicationId) || typeof a.url !== 'string') continue;
     const stage = String(a.stage ?? '');
-    const item: HirifyApplication = { applicationId, url: a.url, stage, appliedAt: day(a.date_applied) };
-    if (/reject|interview/i.test(stage)) {
-      const full = await call(key, `/application?application_id=${applicationId}`).catch(() => null);
-      const at = (re: RegExp) => day([...(full?.history ?? [])].reverse().find((h: any) => re.test(String(h?.stage)))?.at);
-      item.appliedAt = at(/^applied$/i) || item.appliedAt;
-      if (/reject/i.test(stage)) item.rejectedAt = at(/reject/i) || new Date().toISOString();
-      if (/interview/i.test(stage)) item.interviewAt = at(/interview/i) || new Date().toISOString();
-    }
-    if (item.appliedAt) list.push(item);
+    const { history } = await call(key, `/application?application_id=${applicationId}`);
+    const at = (re: RegExp) => time([...(Array.isArray(history) ? history : [])].reverse().find((h: any) => re.test(String(h?.stage)))?.at);
+    const appliedAt = at(/^applied$/i);
+    if (!appliedAt) continue;
+    const rejectedAt = /reject/i.test(stage) ? at(/reject/i) : undefined;
+    const interviewAt = /interview/i.test(stage) ? at(/interview/i) : undefined;
+    list.push({ applicationId, url: a.url, stage, appliedAt, ...(rejectedAt && { rejectedAt }), ...(interviewAt && { interviewAt }) });
   }
   return list;
 }
@@ -134,7 +133,7 @@ const codePoint = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(
 function plain(html: string): string {
   const named: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', laquo: '«', raquo: '»', hellip: '…' };
   return html
-    .replace(/<li[^>]*>/gi, '\n- ')
+    .replace(/<li\b[^>]*>/gi, '\n- ')
     .replace(/<h\d[^>]*>/gi, '\n\n')
     .replace(/<br\s*\/?>|<\/(p|div|h\d|ul|ol)>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')

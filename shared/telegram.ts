@@ -125,6 +125,8 @@ export interface HirifyApplication {
   appliedAt: string;
   rejectedAt?: string;
   interviewAt?: string;
+  /** Set by the companion: its analyses of this page. None: the vacancy is not here. */
+  sessionIds?: string[];
 }
 
 export const isHirifyApplication = (x: unknown): x is HirifyApplication => {
