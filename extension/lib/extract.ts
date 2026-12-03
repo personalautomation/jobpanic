@@ -97,7 +97,7 @@ export function capturePage(withHtml = false): PageCapture {
     '.posting-page', '.section-wrapper.page-full-width', // Lever
     '.ashby-job-posting-right-pane', // Ashby
   ]) ?? [...document.querySelectorAll('[class*="job-description"], [id*="job-description"]')].find((el) => text(el).length >= 200);
-  if (ats) return { ...base, title, company: '', header: '', description: text(ats), source: 'ats' };
+  if (ats) return { ...base, title, company: '', header: '', description: text(ats).slice(0, 60000), source: 'ats' };
 
   const main = first(['main', 'article', '[role="main"]']) ?? document.body;
   return { ...base, title, company: '', header: '', description: text(main).slice(0, 60000), source: 'page' };

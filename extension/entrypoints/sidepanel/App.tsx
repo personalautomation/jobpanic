@@ -350,8 +350,10 @@ export default function App() {
   // The whole panel re-renders in the new language when it is changed in the settings.
   useLang();
   const [state, setState] = useState<State>({ kind: 'idle' });
-  /** What Hirify gave when this tab was opened as a Hirify original (`runOriginalJob`). */
-  /** `url`: the page the tab was led to; kept while the tab shows it (and on the waiting page, read again from there). */
+  /**
+   * What Hirify gave when this tab was opened as a Hirify original (`runOriginalJob`). `url`: the page the tab was led to;
+   * kept while the tab shows it (on the waiting page it is read again from there).
+   */
   const [revealed, setRevealed] = useState<(OriginalOutcome & { url?: string }) | null>(null);
   const [view, setView] = useState<'analysis' | 'history' | 'mail'>('analysis');
   // Each click on the icon over Gmail checks the mail again.
@@ -412,7 +414,7 @@ export default function App() {
         else {
           await waitTabComplete(tab.id);
           tab = await browser.tabs.get(tab.id);
-          setRevealed({ ...outcome, url: tab.url });
+          setRevealed({ ...outcome, url: tab.pendingUrl || tab.url });
         }
       } else if (tab) {
         const done = await doneOriginalJob(tab);
