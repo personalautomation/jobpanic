@@ -19,6 +19,8 @@ import { GMAIL_MODEL, type Gmail, gmail, unaskedLines } from './gmail.ts';
 import { type LlmSettings, runStructured } from './llm.ts';
 import { type Contacts, addEmails, contactsIn, ownWords, readTexts, saveEmails, withAddress } from './mail-contacts.ts';
 import { stamp } from './sessions.ts';
+import type { HirifyApplication } from '../../shared/telegram.ts';
+import { canonicalUrl } from '../../shared/urls.ts';
 import { isMissing, mustBeComplete } from './vacancy-match.ts';
 
 /** Every letter from them is an advertisement of other jobs. Never a sender that also writes about applications (jobs-noreply@linkedin.com). */
@@ -81,6 +83,11 @@ interface State {
    */
   toLabel?: (string | MailBrief)[];
   workLabel?: string;
+  /**
+   * Hirify's refusals of applications that are no vacancy here (sent on Hirify without an analysis): to the trash in Gmail
+   * (the user's decision, 2026-12-03), their texts in <root>/mail/hirify first; tried again by each check.
+   */
+  trashLoose?: MailRef[];
   /** The threads linked before labels were set have been given theirs. */
   labeledOld?: boolean;
 }
@@ -103,6 +110,8 @@ export interface MailDeps {
   ask: Ask;
   now: () => Date;
   sessionsDir: string;
+  /** The applications sent through Hirify (read by the extension with its key): its letters name them. */
+  hirify?: HirifyApplication[];
 }
 
 export const mailDeps = (s: LlmSettings, sessionsDir: string): MailDeps => ({
@@ -256,6 +265,19 @@ export interface Known {
   words: Map<ApplicationRef, string>;
   own: string[];
   refused: (threadId: string, ref: ApplicationRef) => boolean;
+  hirify?: HirifyApplication[];
+}
+
+/**
+ * The Hirify application a thread is about: a letter of Hirify links to hirify.me/applications/<id>. Its vacancy is then
+ * certain, without the model: the one whose addresses have its page.
+ */
+export function hirifyOf(letters: Letter[], list: HirifyApplication[] = []): { item: HirifyApplication; ref?: (apps: ApplicationRef[]) => ApplicationRef | undefined } | undefined {
+  const id = letters.filter((l) => !l.sent && /@hirify\.me\b/i.test(l.from)).map((l) => l.text.match(/hirify\.me\/applications\/(\d+)/)?.[1]).find(Boolean);
+  const item = id ? list.find((a) => a.applicationId === Number(id)) : undefined;
+  if (!item) return undefined;
+  const url = canonicalUrl(item.url);
+  return { item, ref: (apps) => apps.find((a) => a.app.urls?.some((u) => canonicalUrl(u) === url)) };
 }
 
 const isNew = (l: Letter, app?: Application) => !app?.mail?.some((m) => m.id === l.id);
@@ -363,7 +385,7 @@ function choose(letters: Letter[], chosen: ApplicationRef | undefined, sure: boo
  * What to do with a thread: a linked one stays with its application, else see `choose`. A kind is sure only when its quote is in the letter. Null: about no application.
  */
 export function decide(letters: Letter[], j: Judgement, apps: ApplicationRef[], known: Known, given?: ApplicationRef): { ref: ApplicationRef; certain: boolean; letters: JudgedLetter[] } | null {
-  const linked = linkedTo(apps, letters[0]!.threadId) ?? given;
+  const linked = linkedTo(apps, letters[0]!.threadId) ?? given ?? hirifyOf(letters, known.hirify)?.ref?.(apps);
   const vacancy = linked ? { ref: linked, certain: true } : choose(letters, apps[j.application - 1], j.sure, apps, known);
   if (!vacancy) return null;
   const judged = letters.flatMap((l, n): JudgedLetter[] => {
@@ -426,10 +448,10 @@ export function addLetterEmails(a: Application, texts: string[], own: string[]):
 export const linkedLetters = ({ app }: ApplicationRef, ids: Set<string>, marked: Set<string>): LinkedLetter[] =>
   (app.mail ?? []).filter((m) => ids.has(m.id)).map((letter) => ({ application: shownSession(app), company: app.company, title: app.title, letter, marked: marked.has(letter.id) }));
 
-function writeLetter(folder: string, l: JudgedLetter, toTrash: boolean): MailRef {
+function writeLetter(folder: string, l: JudgedLetter, toTrash: boolean, dir = 'mail'): MailRef {
   const site = l.from.replace(/^.*@/, '').replace(/[^\w.-]/g, '');
-  const file = `mail/${stamp(new Date(l.date))}_${site}_${l.id}.md`;
-  fs.mkdirSync(path.join(folder, 'mail'), { recursive: true });
+  const file = `${dir}/${stamp(new Date(l.date))}_${site}_${l.id}.md`;
+  fs.mkdirSync(path.join(folder, dir), { recursive: true });
   const head = [
     `# ${l.subject}`, '', `From: ${l.from}`, `To: ${l.to.join(', ')}`, `Date: ${l.date}`, `Gmail: ${l.url}`,
     ...(l.attachments.length ? [`Attachments: ${l.attachments.join(', ')}`] : []),
@@ -487,6 +509,13 @@ export function settle(rootDir: string, threadId: string, thread: number, decide
  */
 const toTrash = (l: JudgedLetter, thread: number) => !l.sent && ((l.kind === 'received' && thread === 1) || l.kind === 'rejected');
 
+/** Hirify's refusal of an application that is no vacancy here (the letters the model calls refusals): saved in <root>/mail/hirify, then to the trash. */
+function trashLoose(rootDir: string, letters: Letter[]): void {
+  const mine = letters.filter((l) => !l.sent && /@hirify\.me\b/i.test(l.from));
+  const refs = mine.map((l) => writeLetter(path.join(rootDir, 'mail'), { ...l, kind: 'rejected', sure: true }, true, 'hirify'));
+  changeState(rootDir, (s) => void (s.trashLoose = [...(s.trashLoose ?? []).filter((m) => !refs.some((r) => r.id === m.id)), ...refs]));
+}
+
 export interface Trashed {
   changed: ApplicationRef[];
   moved: number;
@@ -502,7 +531,9 @@ export const trashReceipts = (rootDir: string, d: MailDeps): Promise<Trashed> =>
 async function moveReceipts(rootDir: string, d: MailDeps): Promise<Trashed> {
   const { apps } = scanApplications(rootDir);
   // Never one whose text is not here.
-  const wanted = apps.flatMap((ref) => (ref.app.mail ?? []).filter((m) => m.trash === 'wanted' && fs.existsSync(path.join(ref.folder, m.file))).map((m) => ({ ref, id: m.id, brief: briefly(m) })));
+  const wanted: { ref?: ApplicationRef; id: string; brief: MailBrief }[] = apps.flatMap((ref) => (ref.app.mail ?? []).filter((m) => m.trash === 'wanted' && fs.existsSync(path.join(ref.folder, m.file))).map((m) => ({ ref, id: m.id, brief: briefly(m) })));
+  // Of no vacancy: Hirify's refusals (trashLoose), their texts in <root>/mail.
+  for (const m of readState(rootDir).trashLoose ?? []) if (fs.existsSync(path.join(rootDir, 'mail', m.file))) wanted.push({ id: m.id, brief: briefly(m) });
   if (!wanted.length) return { changed: [], moved: 0, letters: [], problems: [], costUsd: 0 };
   const letters: MailBrief[] = [];
   const trashRun = await d.gmail('trash_message', wanted.map(({ id }) => ({ messageId: id })));
@@ -511,11 +542,12 @@ async function moveReceipts(rootDir: string, d: MailDeps): Promise<Trashed> {
   let failed = '';
   let moved = 0;
   const at = d.now().toISOString();
-  audit(rootDir, [...results.map((r, i): AuditEntry => ({ at, action: 'trash', ok: !('error' in r), ...('error' in r && { error: r.error }), letter: wanted[i]!.brief, vacancy: vacancyOf(wanted[i]!.ref) })), ...unaskedLines(trashRun, 'trash', at)]);
+  audit(rootDir, [...results.map((r, i): AuditEntry => ({ at, action: 'trash', ok: !('error' in r), ...('error' in r && { error: r.error }), letter: wanted[i]!.brief, ...(wanted[i]!.ref && { vacancy: vacancyOf(wanted[i]!.ref!) }) })), ...unaskedLines(trashRun, 'trash', at)]);
   results.forEach((r, i) => {
     const { ref, id, brief } = wanted[i]!;
     if ('error' in r) return void (failed = r.error);
     letters.push(brief);
+    if (!ref) return void (moved++, changeState(rootDir, (s) => void (s.trashLoose = s.trashLoose?.filter((m) => m.id !== id))));
     ref.app = updateApplication(ref.folder, (a) => a.mail?.filter((m) => m.id === id).forEach((m) => (m.trash = d.now().toISOString())));
     changed.add(ref);
     moved++;
@@ -638,6 +670,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     words: ownWords(texts),
     own,
     refused: (threadId, ref) => isIn(refused, threadId, ref),
+    hirify: d.hirify,
   };
   // Asked about by older rules, or before "sent" was clicked: what they say now. (The model's "sure" is not kept.)
   for (const q of state.questions.filter((q) => !q.linked)) {
@@ -694,8 +727,11 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
       if (refs.length && !linkedTo(apps, id)) addressed.set(id, refs);
     }
   }
+  // Hirify's letters name the application only in their text: read once more when the extension gave its applications.
+  const fromHirify = (id: string, t: Listed) => !!d.hirify?.length && /@hirify\.me\b/i.test(t.from) && !linkedTo(apps, id) && !revisited.has(pair(id, 'hirify'));
+  for (const [id, t] of threads) if (fromHirify(id, t)) addressed.set(id, addressed.get(id) ?? []);
   for (const [id, t] of threads) {
-    const again = !asking.has(id) && addressed.get(id)?.some((ref) => !isIn(revisited, id, ref));
+    const again = !asking.has(id) && (addressed.get(id)?.some((ref) => !isIn(revisited, id, ref)) || fromHirify(id, t));
     if (!t.ids.length && !again) threads.delete(id);
   }
 
@@ -748,7 +784,10 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
         if (!decided && judgement.work) changeState(rootDir, (s) => void (s.toLabel = toLabel(s, letters.map((l) => briefly({ ...l, kind: 'other' })))));
         linked.push(...settle(rootDir, threadId, letters.length, decided));
         if (decided?.certain) changed.add(decided.ref);
-        const pairs = (addressed.get(threadId) ?? []).map((ref) => pair(threadId, ref.app.sessionIds[0]!));
+        // A refusal of Hirify for an application that is no vacancy here: saved and to the trash (the user's decision).
+        const hirify = !decided && hirifyOf(letters, d.hirify);
+        if (hirify && /reject/i.test(hirify.item.stage)) trashLoose(rootDir, letters.filter((l, n) => judgement.letters.some((x) => x.letter === n + 1 && x.kind === 'rejected')));
+        const pairs = [...(addressed.get(threadId) ?? []).map((ref) => pair(threadId, ref.app.sessionIds[0]!)), ...(d.hirify?.length && /@hirify\.me\b/i.test(letters[0]!.from) ? [pair(threadId, 'hirify')] : [])];
         if (pairs.length) changeState(rootDir, (s) => void (s.revisited = [...new Set([...(s.revisited ?? []), ...pairs])]));
         done([...(threads.get(threadId)?.ids ?? []), ...letters.map((l) => l.id)]);
       });

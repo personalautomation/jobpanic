@@ -890,3 +890,32 @@ it('does not ask whether a letter is a refusal when the refusal is marked alread
   expect(readApplication(folder)!.mail).toMatchObject([{ id: 't1', kind: 'other' }]);
   expect(trashed()).toEqual([]);
 });
+
+it('links a letter of Hirify by the application it names; a refusal of one that is no vacancy here is saved and moved to the trash', async () => {
+  const folder = application('Acme', 'Project Manager');
+  updateApplication(folder, (a) => void (a.urls = ['https://hirify.me/jobs/1-pm']));
+  const hirify = [
+    { applicationId: 11, url: 'https://hirify.me/jobs/1-pm?utm_source=x', stage: 'Rejected', appliedAt: '2026-11-30T11:00:00.000Z' },
+    { applicationId: 22, url: 'https://hirify.me/jobs/2-pm', stage: 'Rejected', appliedAt: '2026-11-27T12:00:00.000Z' },
+    { applicationId: 33, url: 'https://hirify.me/jobs/3-pm', stage: 'Applied', appliedAt: '2026-11-27T12:00:00.000Z' },
+  ];
+  const letter = (id: string, n: number) => [{ id, from: 'Hirify <no-reply@hirify.me>', subject: `Отказ ${id}`, text: `Компания решила не продолжать. https://hirify.me/applications/${n}` }];
+  box.a = letter('a', 11);
+  box.b = letter('b', 22);
+  box.c = letter('c', 33);
+  const no = { kind: 'rejected' as const, quote: 'решила не продолжать' };
+  says.a = { letters: [no] };
+  says.b = { letters: [no] };
+  says.c = { letters: [no] };
+  const r = await checkMail(root, { ...deps, hirify });
+  expect(readApplication(folder)).toMatchObject({ rejectedAt: '2026-12-01T10:00:00.000Z', mail: [{ id: 'a', kind: 'rejected' }] });
+  expect(r.report.unlinked.map((l) => l.id)).toEqual(['b', 'c']);
+  // Only the refusal of an application that Hirify says was refused, its text kept; journaled.
+  expect(trashed().sort()).toEqual(['a', 'b']);
+  expect(texts(path.join(root, 'mail', 'hirify'))).toHaveLength(1);
+  expect(readAudit(root).filter((e) => e.action === 'trash').map((e) => [e.letter?.id, e.ok, !!e.vacancy])).toEqual(expect.arrayContaining([['a', true, true], ['b', true, false]]));
+  // Not moved again.
+  calls = [];
+  await checkMail(root, { ...deps, hirify });
+  expect(trashed()).toEqual([]);
+});

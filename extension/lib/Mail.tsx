@@ -4,6 +4,7 @@ import { tr } from '../../shared/i18n.ts';
 import { type MailAnswer, type MailCheck, type MailProgress, type MailQuestion, type MailRef, type MailReport, addLinked, addReported, mailKindLabel } from '../../shared/mail.ts';
 import { usd } from '../../shared/price.ts';
 import { type Application, answerMail, checkMail, mailProgress } from './companion.ts';
+import { hirifyApplications } from './hirify.ts';
 import { ApplicationLink, Letters, fmtDate } from './ApplicationInfo.tsx';
 import { CopyForClaude } from './CopyForClaude.tsx';
 import { storeApplication } from './engine-client.ts';
@@ -26,7 +27,8 @@ export function Mail({ onChanged }: { onChanged: (a: Application) => void }) {
   }, []);
   useEffect(() => {
     loadSettings()
-      .then(checkMail)
+      // With a Hirify key: its applications first, so that Hirify's letters find their vacancy and its marks are set.
+      .then(async (s) => checkMail(s, s.hirifyKey ? await hirifyApplications(s.hirifyKey).catch((e) => (void logProblem('Hirify applications not read', e), [])) : []))
       .then((r) => {
         // Their texts name letters: the log says only how many.
         const failed = r.report.problems.length;

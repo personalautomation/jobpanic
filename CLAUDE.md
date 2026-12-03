@@ -220,6 +220,14 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   text and shown itself in a frame on the left. In the API's text the analysis's quotes are marked (`lib/highlight.ts`): red what
   speaks against it (a failed filter, q9), green what speaks for it (a passed filter, a strength found, q10). ← → count as read (`seen`) for a vacancy whose analysis was shown. The window is a Chrome tab of its own; its address names the vacancy shown (`?job=<Hirify's slug>`), and opens on it. Decisions wait in `hirifyDecided` (`lib/hirify-queue.ts`); a message is marked read (`/hirify/read`, audited
   as `read`, channel telegram) once every one before it is decided too (`readUpTo`): Telegram keeps one "read up to" per chat.
+- Applications sent through Hirify (the user's decisions, 2026-12-03): on each mail check the extension reads them (`hirifyApplications`, free:
+  `/applications?source=hirify`, and the history of a refused or invited one for its dates) and sends them with `/mail/check` (`sentOnSite`).
+  The companion first sets their marks (sent, interview, refused, by Hirify's dates, as waiting marks, never over a mark set already: its time
+  links letters) only for vacancies analysed here, by the Hirify page (`hirifyMarks`); the others are not added. A letter of no-reply@hirify.me
+  names `hirify.me/applications/<id>`: it is linked with certainty to the folder that has that vacancy's page (`hirifyOf` in mail.ts); a
+  refusal of an application that is no vacancy here (Hirify's stage refused, and the model calls it a refusal) is saved to
+  `<root>\mail\hirify\` and moved to the trash (`trashLoose` in state.json, audited without a vacancy). Hirify's letters are read once more
+  when the list came (`revisited` "<thread> hirify").
 Never judge its API by a headless test: headless Chromium gets ERR_HTTP2_PROTOCOL_ERROR, the same build in a window an answer (2026-12-01).
 
 ## Dashboard, notes, applications added by hand (the user's decisions)
@@ -373,7 +381,7 @@ page it has read, before anything is sent (a tab still loading has its old addre
 5. Marks: `rejected` (`rejectedAt`, `rejectedChangedAt`) and `interview`, by the letter's date, so the user's later click wins; a yes always
    applies; the first date stays. History shows the letters and takes a mark back ("✓ Отказ" only then).
 6. Only an automatic "received" letter that asks for nothing and is its whole thread, and a refusal (that letter only; 2026-12-02, also
-   those saved before), go to the trash in Gmail, once the text is in the folder (the user's decisions; `toTrash`). Never a letter of the user;
+   those saved before; and Hirify's refusals of applications that are no vacancy here, see Hirify), go to the trash in Gmail, once the text is in the folder (the user's decisions; `toTrash`). Never a letter of the user;
    no other letter is ever moved. `trash: 'wanted'` is tried again by each check.
    Every letter about work gets the user's label «B Work» (`labelWork`, before the trash; letter by letter: Gmail refuses `label_thread` for many
    threads, "The caller does not have permission", never `label_message`; made when missing, its id in `workLabel` of state.json;

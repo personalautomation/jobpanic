@@ -111,3 +111,25 @@ export interface HirifyQueue {
   /** The bot's messages not read, those without a vacancy too. */
   unread: number;
 }
+
+/**
+ * An application sent through Hirify (its `/applications`), as the companion needs it: which vacancy and how far.
+ * Marks it sets are dated by Hirify, so a later click of the user wins (as any waiting mark).
+ */
+export interface HirifyApplication {
+  /** Hirify's id: its letters link to hirify.me/applications/<id>. */
+  applicationId: number;
+  /** The vacancy's page on Hirify (hirify.me/jobs/<slug>). */
+  url: string;
+  stage: string;
+  appliedAt: string;
+  rejectedAt?: string;
+  interviewAt?: string;
+}
+
+export const isHirifyApplication = (x: unknown): x is HirifyApplication => {
+  const a = x as HirifyApplication;
+  const time = (t: unknown) => t === undefined || (typeof t === 'string' && !Number.isNaN(Date.parse(t)));
+  return !!a && Number.isSafeInteger(a.applicationId) && typeof a.url === 'string' && /^https:\/\/hirify\.me\//.test(a.url) && typeof a.stage === 'string'
+    && typeof a.appliedAt === 'string' && time(a.appliedAt) && time(a.rejectedAt) && time(a.interviewAt);
+};

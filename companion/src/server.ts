@@ -32,7 +32,7 @@ import { answerMail, checkMail, mailDeps, mailProgress, mailQuestions, readLette
 import { mailAudit } from './mail-audit.ts';
 import { audit } from './audit.ts';
 import type { AuditEntry } from '../../shared/mail.ts';
-import { type TelegramLogin, telegramUsername } from '../../shared/telegram.ts';
+import { type HirifyApplication, type TelegramLogin, isHirifyApplication, telegramUsername } from '../../shared/telegram.ts';
 import { TelegramError, HIRIFY_BOT, hirifyQueue, markHirifyRead, telegramChats, telegramLogin, telegramThreads, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
 import { HIRIFY_FILE, autoTelegram, caption, sendApplication, telegramContacts, vacancyFileText } from './telegram-send.ts';
 import { draftLetter, emailContacts, makeDraft, userEmails } from './mail-draft.ts';
@@ -460,8 +460,12 @@ app.post('/handoff', async (c) => {
 app.post('/marks', async (c) => {
   const { marks, settings } = await c.req.json<{ marks: unknown[]; settings: Folders }>();
   if (!Array.isArray(marks) || !marks.every(isMark)) return c.json({ error: 'bad marks' }, 400);
+  if (!fs.existsSync(sessionsDirOf(settings))) return noSessions(c);
+  return c.json(applyMarks(marks, settings));
+});
+
+function applyMarks(marks: Mark[], settings: Folders): { settled: Mark[]; applications: (Application & { folder: string })[] } {
   const sessionsDir = sessionsDirOf(settings);
-  if (!fs.existsSync(sessionsDir)) return noSessions(c);
   const now = Date.now();
   const settled: Mark[] = [];
   const marked = new Set<ApplicationRef>();
@@ -493,8 +497,33 @@ app.post('/marks', async (c) => {
     }
   }
   if (marked.size) takeForms(settings, scan?.apps);
-  return c.json({ settled, applications: [...marked].map(({ folder, app }) => ({ ...app, folder: toWindowsPath(folder) })) });
-});
+  return { settled, applications: [...marked].map(({ folder, app }) => ({ ...app, folder: toWindowsPath(folder) })) };
+}
+
+/**
+ * The applications sent through Hirify as marks dated by Hirify, for the vacancies analysed here (by their page on
+ * Hirify; the user's decision, 2026-12-03: others are not added). As waiting marks: a later change of the user wins, and
+ * the same mark again changes nothing.
+ */
+function hirifyMarks(list: HirifyApplication[], settings: Folders): Mark[] {
+  const sessions = savedSessions(sessionsDirOf(settings)).filter((x) => x.ok);
+  const { apps } = scanApplications(rootDirOf(settings));
+  return list.flatMap((h) => {
+    const url = canonicalUrl(h.url);
+    const ids = sessions.filter((x) => canonicalUrl(x.url) === url).map((x) => x.id).sort();
+    const id = ids.at(-1);
+    if (!id) return [];
+    // A mark set already stays as it is: its time links the letters ("sent"), and the first date stays.
+    const app = apps.find((a) => ids.some((x) => a.app.sessionIds.includes(x)))?.app;
+    const set = (k: Mark['kind']) => (k === 'applied' ? app?.status === 'applied' : !!app?.[`${k}At`]);
+    const at = (t?: string) => (t && !Number.isNaN(Date.parse(t)) ? t : '');
+    return [
+      { id, kind: 'applied' as const, value: true, at: at(h.appliedAt) },
+      { id, kind: 'interview' as const, value: true, at: at(h.interviewAt) },
+      { id, kind: 'rejected' as const, value: true, at: at(h.rejectedAt) },
+    ].filter((m) => m.at && !set(m.kind));
+  });
+}
 
 /** What the extension needs to chat about these sessions; null when a session has no prompt or answer. */
 app.post('/contexts', async (c) => {
@@ -841,10 +870,14 @@ const withWindowsFolders = (refs: ApplicationRef[]) => refs.map(({ folder, app }
 
 /** Reads the new letters in Gmail and links them to the applications (slow: several calls of Claude). */
 app.post('/mail/check', async (c) => {
-  const { settings } = await c.req.json<{ settings: Settings }>();
+  const { settings, sentOnSite: given } = await c.req.json<{ settings: Settings; sentOnSite?: unknown }>();
+  const hirify = Array.isArray(given) ? given.filter(isHirifyApplication) : [];
   try {
-    const r = await checkMail(rootDirOf(settings), mailDeps(settings, sessionsDirOf(settings)));
-    return c.json({ ...r, applications: withWindowsFolders(r.applications) });
+    // Hirify's marks first: then its letters find the folders they make.
+    const marked = hirify.length ? applyMarks(hirifyMarks(hirify, settings), settings).applications : [];
+    const r = await checkMail(rootDirOf(settings), { ...mailDeps(settings, sessionsDirOf(settings)), hirify });
+    const applications = withWindowsFolders(r.applications);
+    return c.json({ ...r, applications: [...marked.filter((m) => !applications.some((a) => a.folder === m.folder)), ...applications] });
   } catch (e) {
     return c.json({ error: e instanceof Error ? e.message : String(e) }, 500);
   }

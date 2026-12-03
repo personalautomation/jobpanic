@@ -6,6 +6,7 @@ import { hostOf } from '../../shared/urls.ts';
 import { withLog } from '../../shared/problems.ts';
 import { logProblem, withDetails } from './problems.ts';
 import type { PageCapture } from './extract.ts';
+import type { HirifyApplication } from '../../shared/telegram.ts';
 
 const API = 'https://api.hirify.me/api/agent';
 /** For Claude, not for the extension: the sign-in is in the browser, there is no key. */
@@ -35,6 +36,37 @@ async function call(key: string, path: string, method: 'GET' | 'POST' = 'GET'): 
   if (r.status === 401) throw fail(tr('Hirify не принимает ключ: он неверный или отозван.', 'Hirify does not accept the key: it is wrong or revoked.'), 'key refused', 401);
   const why = d?.error?.notice?.message ?? d?.error?.message;
   throw fail(`${tr('Hirify ответил ошибкой', 'Hirify answered with an error')}: HTTP ${r.status}${why ? `, ${why}` : ''}`, 'error answer', r.status);
+}
+
+/**
+ * The applications sent through Hirify, with their dates (free to read): the list, and the history of those that moved
+ * on (refused, invited). A stage is Hirify's word: Applied, Viewed, Rejected, Interview…
+ */
+export async function hirifyApplications(key: string): Promise<HirifyApplication[]> {
+  const all: any[] = [];
+  for (let page = 1; page <= 10; page++) {
+    const got = (await call(key, `/applications?source=hirify&per_page=50&page=${page}`)) as any[];
+    if (!Array.isArray(got)) break;
+    all.push(...got);
+    if (got.length < 50) break;
+  }
+  const day = (d: unknown) => (typeof d === 'string' && /^\d{4}-\d{2}-\d{2}/.test(d) ? new Date(d.length === 10 ? `${d}T12:00:00Z` : d).toISOString() : '');
+  const list: HirifyApplication[] = [];
+  for (const a of all) {
+    const applicationId = Number(a.application_id);
+    if (!Number.isSafeInteger(applicationId) || typeof a.url !== 'string') continue;
+    const stage = String(a.stage ?? '');
+    const item: HirifyApplication = { applicationId, url: a.url, stage, appliedAt: day(a.date_applied) };
+    if (/reject|interview/i.test(stage)) {
+      const full = await call(key, `/application?application_id=${applicationId}`).catch(() => null);
+      const at = (re: RegExp) => day([...(full?.history ?? [])].reverse().find((h: any) => re.test(String(h?.stage)))?.at);
+      item.appliedAt = at(/^applied$/i) || item.appliedAt;
+      if (/reject/i.test(stage)) item.rejectedAt = at(/reject/i) || new Date().toISOString();
+      if (/interview/i.test(stage)) item.interviewAt = at(/interview/i) || new Date().toISOString();
+    }
+    if (item.appliedAt) list.push(item);
+  }
+  return list;
 }
 
 /** Says whether Hirify accepts the key and what is left. Spends none of the allowances. Never throws. */
