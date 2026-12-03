@@ -12,7 +12,7 @@ import { useLang } from '../../lib/lang.ts';
 import { Question } from '../../lib/Mail.tsx';
 import { MarkButton } from '../../lib/MarkButton.tsx';
 import { duplicateKey, loadDuplicates, loadNotMine, setDuplicate, setNotMine } from '../../lib/duplicates.ts';
-import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
+import { HirifySite } from '../../lib/HirifyOriginal.tsx';
 import { hirifySlug } from '../../lib/hirify.ts';
 import { mount } from '../../lib/mount.tsx';
 import { logProblem } from '../../lib/problems.ts';
@@ -239,9 +239,8 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
   // Only "sent" makes the folder the others need.
   const kinds: Mark['kind'][] = app ? ['applied', 'interview', 'rejected'] : ['applied'];
   const [main] = v.analyses;
-  // On Hirify's page: the page to apply on, as in the panel and the Hirify window.
+  // Its page on Hirify, whose panel has "Open the original": here the analysis of that page is not known.
   const hirifyUrl = vacancyLinks(app, v.url).find((u) => hirifySlug(u));
-  const hirify = main && hirifyUrl ? { id: main.clientId ?? main.id, page: { url: hirifyUrl, pageTitle: v.title, title: v.title, company: v.company, header: v.header, description: v.description, source: 'page' as const } } : null;
   return (
     <div className="row marks">
       {app?.folder && here && (
@@ -296,7 +295,6 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
         </>
       )}
       {hirifyUrl && <HirifySite url={hirifyUrl} />}
-      {hirify && app?.status !== 'applied' && <HirifyOriginal id={hirify.id} title={app?.title || v.title} page={hirify.page} inRow />}
     </div>
   );
 }

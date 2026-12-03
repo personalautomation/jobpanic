@@ -539,7 +539,7 @@ function Row({ v, online, waiting, onChanged, onCompany }: RowProps & { v: Vacan
         <button className="linklike" title={tr('Показать все вакансии этой компании', 'Show all vacancies of this company')} onClick={() => onCompany(v.company)}>{v.company || '—'}</button>
         {v.sameCompany > 0 && <div className="sub"><button className="linklike more" title={tr('Другие отклики в эту компанию', 'Other applications to this company')} onClick={() => onCompany(v.company)}>{applications(v.sameCompany)}</button></div>}
       </td>
-      <td title={v.stage === 'unfit' ? `${tr('Не прошла', 'Did not pass')}: ${v.failed.map(shortQuestion).join(', ')}` : undefined}>
+      <td title={v.stage === 'unfit' && v.failed.length ? `${tr('Не прошла', 'Did not pass')}: ${v.failed.map(shortQuestion).join(', ')}` : undefined}>
         <b className={v.stage === 'rejected' ? 'no' : v.stage === 'interview' || v.stage === 'talk' ? 'yes' : undefined}>{stageLabel(v.stage)}</b>
         {v.todo && v.todo !== v.stage && <div className="sub todo" title={todoText(v.todo).hint}>{todoText(v.todo).label}</div>}
       </td>

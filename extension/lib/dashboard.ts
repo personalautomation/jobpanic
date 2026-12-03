@@ -11,7 +11,7 @@ import type { Application, SessionMeta } from './companion.ts';
 
 /**
  * How far a vacancy is; each has one. sent: no answer but an automatic one; talk: somebody wrote; draft: not sent; fits, unfit: only
- * analysed; duplicate: marked so by the user (applied before, nothing to do), unless it was sent after all.
+ * analysed (unfit also when the user marked it "Not mine"); duplicate: marked so by the user (applied before, nothing to do), unless it was sent after all.
  */
 export type Stage = 'interview' | 'talk' | 'sent' | 'duplicate' | 'draft' | 'fits' | 'rejected' | 'unfit';
 /** What the user can do about it. Never "mark it as sent": what proves it was sent marks it (shared/marks.ts sentByProof). reply: the last letter is a person's, and there is neither an answer (as far as is saved) nor a later note; quiet: nothing for a week. */

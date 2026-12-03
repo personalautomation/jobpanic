@@ -20,7 +20,7 @@ export async function runOriginalJob(tabId: number, key: string, job: OriginalJo
   const outcome = await revealAndCheck(tabId, job, step);
   // For the waiting page: without a link the tab stays on it, and must not seem to wait for ever.
   // With the job: without a link the panel analyses Hirify's page here, also on its later runs (`doneOriginalJob`).
-  await browser.storage.session.set({ [outcomeKey(key)]: { ...outcome, job } }).catch(() => {});
+  await browser.storage.session.set({ [outcomeKey(key)]: outcome.revealed?.links.length ? outcome : { ...outcome, job } }).catch(() => {});
   await originalJobDone(key);
   return outcome;
 }

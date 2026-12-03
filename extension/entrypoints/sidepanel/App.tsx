@@ -377,6 +377,7 @@ export default function App() {
     if (busy.current) return;
     busy.current = true;
     const no = ++runNo.current;
+    setRevealed(null); // another page may be shown now; the waiting tab's own outcome is read again below
     // Loading at once, in the same render: coming from ☰, the old answer must not be shown again, or its
     // unfinished search, let go here, would start for a vacancy the tab has left.
     setView('analysis');

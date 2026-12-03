@@ -202,7 +202,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   The click only opens a tab (`openOriginalTab`, on `waiting.html`: an icon click there opens the panel, not the dashboard) with its panel and
   its job in `storage.session`, under a key named in its address (the user's decisions, 2026-12-02/03: at once; and its panel does the work, since the panel clicked goes away
   with its tab in the back): that panel reveals, follows the first link and links it only when `confident`, as any original (`runOriginalJob`,
-  `lib/original-job.ts`), shows what Hirify gave, then analyses the page. Without a link (only contacts) the tab stays on `waiting.html`, which shows what the reveal gave, and its panel shows the analysis of Hirify's page (a repeat: `analyzePage` with the job's page, kept with the outcome in `storage.session` for later runs, `doneOriginalJob`), for the resume and the message to the contact. Chats and e-mails are shown; its Telegram
+  `lib/original-job.ts`), shows what Hirify gave, then analyses the page. Without a link (only contacts) the tab stays on `waiting.html`, which shows what the reveal gave, and its panel shows the analysis of Hirify's page (a repeat: `analyzePage` with the job's page, kept with the outcome in `storage.session` for later runs, `doneOriginalJob`), for the resume and the message to the contact; "Open the original" is not offered there, the yellow "Hirify ↗" is. Chats and e-mails are shown; its Telegram
   contacts are also saved as `hirify.json` in the analysis (`/sessions/:id/hirify`; skipped when the companion is off or lacks it) and linked by themselves (Telegram section).
 - MCP is for Claude only (OAuth, no key): the options page just shows its address. A webhook needs a public address, which the companion does not have.
 - The queue (the user's decisions, 2026-12-02): new vacancies are the messages of Hirify's bot (@hirifyme_bot, alerts of the saved
@@ -212,7 +212,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   tab): the employer's own text (`/original`, its own 1000 a day; the user's decision, 2026-12-03: Hirify's `description` is its AI's
   retelling, shown folded, and the text only when there is no original), shown and analysed, so the original posting found later is
   usually a repeat; above it Hirify's facts, skills and the salary against its market; on the right the side panel's `Analysis` (exported from App.tsx; a little wider), analysed when shown (`lib/analyze-page.ts`), with
-  ← → through the queue. The user: "↗ Открыть оригинал" in the row of actions (`HirifyOriginal.tsx`; the reveal in the new tab, `original-job.ts`), "Дубль" (applied to already; also
+  ← → through the queue. The user: the yellow "Hirify ↗" (`HirifySite`: its page on hirify.me, no reveal), "↗ Контакты" (= "Открыть оригинал", short to keep the row on one line) in the row of actions (`HirifyOriginal.tsx`; the reveal in the new tab, `original-job.ts`), "Дубль" (applied to already; also
   kept as a duplicate, below),
   "Не моё" or "Позже" (the browser's list `hirifyLater`). A vacancy the API does not know is read from its page (the bot's link, no cookies; `fromSite`): taken
   down only on Hirify's own word (410 "Job no longer available" for that id, or the page's banner «Подозрительная вакансия… сняли её с
@@ -248,7 +248,8 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   on the vacancy's page (a toggle until it is sent), kept in the browser by the vacancy's canonical addresses and analysis ids (`lib/duplicates.ts`; a repeat found by its text has another address); the row is grey with
   the stage `duplicate`, no todo and no buttons to apply, unless the vacancy was sent after all.
 - The vacancy's page has its buttons at the top (the user's decision, 2026-12-03): 📂, the marks, 📄 Резюме (no folder), Дубль, "Не моё"
-  (kept like Дубль, `notMine` in `lib/duplicates.ts`: the stage `unfit`, no todo, unless sent) and, for a Hirify page, "↗ Открыть оригинал".
+  (kept like Дубль, `notMine` in `lib/duplicates.ts`: the stage `unfit`, no todo, unless sent; "Не моё" of the Hirify window sets it too) and, with a Hirify link,
+  the yellow "Hirify ↗" (its page there, whose panel has "Open the original": the page does not know which analysis is of Hirify's page).
 - `Stage` = how far it is, `Todo` = what to do: reply (a person, not a no-reply address, wrote the last letter; a later letter of the
   user or a later note ends it), draft, quiet (`QUIET_DAYS`), fits. Numbers are filters too. Never "mark it as sent" (the user's decision, 2026-12-02):
   what proves it was sent marks it, below.

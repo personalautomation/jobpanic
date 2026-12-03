@@ -97,7 +97,7 @@ export function RevealedInfo({ o }: { o: OriginalOutcome }) {
           {!r.links.length && r.contacts.some((c) => telegramUsername(c)) && (
             <div>
               <b>{tr('Откликнуться в Telegram:', 'To apply in Telegram:')}</b>{' '}
-              {tr('нажмите ответ в строке 8 (резюме откроется в Word), затем «Принять все правки» и «✈ Отправить в Telegram» — контакт уже отмечен.', 'click the answer in line 8 (the resume opens in Word), then “Accept all changes” and “✈ Send in Telegram”: the contact is already ticked.')}
+              {tr('в анализе в панели нажмите ответ в строке 8 (резюме откроется в Word), затем «Принять все правки» и «✈ Отправить в Telegram»: контакт будет предложен там.', 'in the panel’s analysis click the answer in line 8 (the resume opens in Word), then “Accept all changes” and “✈ Send in Telegram”: the contact is offered there.')}
             </div>
           )}
           {!r.links.length && !r.contacts.length && <div>{tr('Hirify не дал ни ссылки, ни контактов.', 'Hirify gave no link and no contacts.')}</div>}
