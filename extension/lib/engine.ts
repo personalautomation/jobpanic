@@ -409,7 +409,7 @@ async function readDashboard(s: Settings, refresh: boolean): Promise<Dashboard> 
   const answerOf = new Map(answers.map((a) => [a.sessionId, a]));
   const analyses = rows.flatMap(({ id, clientId, url, createdAt }) => {
     const a = answerOf.get(id);
-    return a ? [{ id, clientId, url, createdAt, result: a.result, template: a.template }] : [];
+    return a ? [{ id, clientId, url, createdAt, result: a.result, template: a.template, sourceUrl: a.source?.status === 'found' ? a.source.url : undefined }] : [];
   });
   const costs = (saved?.rows ?? []).map(({ id, clientId, costUsd, applicationCostUsd, application, provider }) => ({ id, clientId, costUsd, applicationCostUsd, application, provider }));
   return { applications, analyses, notes: saved?.notes ?? {}, costs, at: saved?.at ?? '', link, waiting: marks.length };

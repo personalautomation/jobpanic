@@ -232,7 +232,8 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   lists all its vacancies (`sameCompany`), "+N откликов" = the other ones sent to it. Columns include its cost (`costOf`: the application's `applicationCostUsd` from the browser's
   copy of `/history`, else the sum of its analyses'; `?` when any is unknown) and its actions, icons in one column (the three marks, 📂 the folder, 📄 the resume for one
   without an application; the last two need the companion). Under the list: what the rows shown cost together. An analysis belongs to the application that lists it, else has its address; the
-  rest are one vacancy only with the same address and company (an address can be of a list of jobs: none may be hidden).
+  rest are one vacancy only with the same address and company (an address can be of a list of jobs: none may be hidden), or when one is
+  the original posting found from another (its `source.json`, `sourceUrl`).
   The site under the position is the main link's (`links`, the main first; the search looks in them too); the "Site" share keeps where it was found (`site`).
 - "Дубль" (the user's decision, 2026-12-02: it fits, but an application was sent before, so nothing to do): set in the Hirify window or
   on the vacancy's page (a toggle until it is sent), kept in the browser by the vacancy's canonical addresses and analysis ids (`lib/duplicates.ts`; a repeat found by its text has another address); the row is grey with
@@ -302,7 +303,8 @@ whichever page it was made from. `vacancyGroup` = the analyses joined by links a
 lists it, else has its address, lists one of its group, has its text, lists a copy of one of the group. (History rows
 only use the lists in application.json.) Unconfirmed candidates are plain links, never linked. What a tab was opened from is in `storage.session` by its id (`openedFrom`), not in the panel's path (a click on
 the icon sets that again), and counts only while the tab shows that posting. An analysis made since the tab was opened (`since`,
-in the browser and in `/analyze`, `/repeat`) is a repeat, and one on its way is joined, so opening the panel again pays nothing; ↻ has no `sourceOf`. Result
+in the browser and in `/analyze`, `/repeat`) is a repeat (any earlier one too when the analysis it was found from was made from the
+employer's own text, a Hirify original: `sameText`, the user's decision, 2026-12-03), and one on its way is joined, so opening the panel again pays nothing; ↻ has no `sourceOf`. Result
 saved as `source.json` in the session and shown again on repeats. What is found in the browser waits in its own queue
 (`searches` in IndexedDB): the paid web search as soon as the model answers (closing the panel does not lose it, and it
 is not paid for twice), the result when the candidates are checked; `/sessions/:id/source` takes either, more than once.

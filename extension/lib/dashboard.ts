@@ -29,6 +29,8 @@ export interface Analysis {
   createdAt: string;
   result: AnalysisResult;
   template: Template;
+  /** The original posting found from it (its `source.json`): an analysis of that page is the same vacancy. */
+  sourceUrl?: string;
 }
 
 export interface Vacancy {
@@ -116,6 +118,15 @@ export function vacancies({ applications, analyses, notes, costs = [], duplicate
     if (app) groups.get(app)!.push(x);
     else if (same) same.push(x);
     else loose.push([x]);
+  }
+  // An analysis of an original posting found from another one joins that one's vacancy, also without a folder.
+  const origins = (list: Analysis[]) => list.flatMap((y) => (y.sourceUrl ? [canonicalUrl(y.sourceUrl)] : []));
+  for (const g of [...loose]) {
+    const home = [...groups.values(), ...loose].find((h) => h !== g && g.some((x) => origins(h).includes(canonicalUrl(x.url))));
+    if (!home) continue;
+    home.push(...g);
+    home.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+    loose.splice(loose.indexOf(g), 1);
   }
   const notesOf = (list: Analysis[], app?: Application) => mergeNotes(...[...list.map((x) => x.id), ...(app?.sessionIds ?? [])].map((id) => (Object.hasOwn(notes, id) ? notes[id] : [])), app?.notes);
   const all = [

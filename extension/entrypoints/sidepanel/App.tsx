@@ -433,7 +433,8 @@ export default function App() {
       // 1. A repeat, found in the browser: shown at once, the companion adds its status when it answers.
       // On the original posting one made before its tab was opened is not enough: its text may be newer than the
       // aggregator's, and only a new analysis is linked to that one. Once made, it is a repeat as any other.
-      const since = from?.at;
+      // Found from an analysis of the employer's own text: that one is the repeat, Claude is not asked again.
+      const since = from?.sameText ? undefined : from?.at;
       if (!force) step('repeat');
       const known = force ? null : await recall(page, since);
       if (known) {

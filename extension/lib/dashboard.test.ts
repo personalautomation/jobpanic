@@ -119,3 +119,13 @@ it('shows a vacancy marked "Duplicate" as such, with nothing to do, unless it wa
   // By an analysis's id too: a repeat found by its text has another address.
   expect(vacancies({ applications: [], analyses: [analysis('s1')], notes: {}, duplicates: ['s1'] }, now)[0]).toMatchObject({ stage: 'duplicate' });
 });
+
+it('joins the analysis of an original posting to the one it was found from, also without a folder', () => {
+  const hirify = analysis('h1', 'Acme', { url: 'https://hirify.me/jobs/1-pm', sourceUrl: 'https://acme.com/jobs/7?utm_source=x' });
+  const own = analysis('o1', 'Acme Inc', { url: 'https://acme.com/jobs/7', createdAt: at(2) });
+  const list = vacancies({ applications: [], analyses: [hirify, own, analysis('z', 'Zeta')], notes: {} }, now);
+  expect(list.map((v) => v.ids)).toEqual([['o1', 'h1'], ['z']]);
+  // With a folder that lists only the first one.
+  const [v] = vacancies({ applications: [app({ sessionIds: ['h1'] })], analyses: [hirify, own], notes: {} }, now);
+  expect(v!.ids).toEqual(['o1', 'h1']);
+});

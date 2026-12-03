@@ -215,6 +215,7 @@ export async function openHirifyOriginal(tabId: number, links: string[], id: str
   await browser.tabs.update(tabId, { url: links[0] });
   const employer = await text;
   const base = employer ? { ...page, description: employer } : page;
+  const sameText = !!employer && employer.trim() === page.description.trim();
   const tried = links.slice(0, 3);
   for (const [i, url] of tried.entries()) {
     step?.(i + 1, tried.length);
@@ -222,7 +223,7 @@ export async function openHirifyOriginal(tabId: number, links: string[], id: str
     if (!c || !confident(c) || siteOf(c.finalUrl) === siteOf(page.url)) continue;
     const shown = (await browser.tabs.get(tabId).catch(() => null))?.url ?? '';
     if (canonicalUrl(shown) !== canonicalUrl(c.finalUrl)) await browser.tabs.update(tabId, { url: c.finalUrl });
-    await setOpenedFrom(tabId, { id, via: hostOf(page.url), similarity: pct(c.similarity), url: c.finalUrl, at: new Date().toISOString() });
+    await setOpenedFrom(tabId, { id, via: hostOf(page.url), similarity: pct(c.similarity), url: c.finalUrl, at: new Date().toISOString(), sameText });
     return { status: 'found', method: c.method, url: c.finalUrl, similarity: pct(c.similarity), titleSimilarity: pct(c.titleSimilarity), checkedAt: new Date().toISOString() };
   }
   return null;
@@ -246,6 +247,11 @@ export interface OpenedFrom {
   /** The original posting's address, and when the tab was opened. */
   url: string;
   at: string;
+  /**
+   * That analysis was made from the employer's own text (Hirify's original): the page is then a repeat of it, not
+   * analysed again (the user's decision, 2026-12-03).
+   */
+  sameText?: boolean;
 }
 
 // By tab, until Chrome is closed. Not in the panel's path: a click on the icon sets that again, and cannot read it
