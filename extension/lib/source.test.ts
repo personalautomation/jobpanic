@@ -90,6 +90,7 @@ it('opens the tab with its panel before the reveal, leads it to the page Hirify 
       onUpdated: { addListener: () => {}, removeListener: () => {} },
     },
     windows: { update: async () => {} },
+    runtime: { getURL: (p: string) => `ext:${p}` },
     scripting: { executeScript: async () => [{ result: { description: words('employer'), title: 'PM' } }] },
     sidePanel: { setOptions: async () => {}, open: async ({ tabId }: { tabId: number }) => void panels.push(tabId) },
     storage: { session: { set: async (v: object) => void Object.assign(session, v), remove: async (k: string) => void delete session[k] } },
@@ -103,7 +104,7 @@ it('opens the tab with its panel before the reveal, leads it to the page Hirify 
   try {
     expect(await open(words('employer'))).toMatchObject({ status: 'found', method: 'hirify', url: final, similarity: 100 });
     // The empty tab first, with its panel; led to the link; then the check's own tab in the background.
-    expect(opened).toEqual([{ url: 'about:blank', active: true }, { url: 'https://go.example/1', active: false }]);
+    expect(opened).toEqual([{ url: 'ext:/waiting.html', active: true }, { url: 'https://go.example/1', active: false }]);
     expect(moved[0]).toBe('https://go.example/1');
     expect(panels).toEqual([1]);
     expect(session).toEqual({ 'openedFrom:1': expect.objectContaining({ id: 'S1', via: 'hirify.me', url: final }) });
@@ -116,7 +117,7 @@ it('opens the tab with its panel before the reveal, leads it to the page Hirify 
     closed.length = 0;
     expect(await open(null, [])).toBeNull();
     expect(closed).toEqual([opened.length]);
-    expect(opened.at(-1)).toEqual({ url: 'about:blank', active: true });
+    expect(opened.at(-1)).toEqual({ url: 'ext:/waiting.html', active: true });
     expect(Object.keys(session)).toEqual(['openedFrom:1']); // nothing waits
   } finally {
     vi.useRealTimers();

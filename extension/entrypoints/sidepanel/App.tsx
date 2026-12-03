@@ -389,8 +389,12 @@ export default function App() {
     };
     try {
       let tab = await panelTab();
-      // A Hirify original: the tab is empty until the reveal, and what it was opened from is known after the check.
-      if (tab?.id && (await waitForOrigin(tab.id))) tab = await browser.tabs.get(tab.id);
+      // A Hirify original: the tab waits for the reveal, and what it was opened from is known after the check; then
+      // the page it was led to, loaded.
+      if (tab?.id && (await waitForOrigin(tab.id))) {
+        await waitTabComplete(tab.id);
+        tab = await browser.tabs.get(tab.id);
+      }
       if (!tab?.id || !tab.url?.startsWith('http')) throw withDetails(new Error(tr('Откройте страницу вакансии и нажмите на иконку ещё раз.', 'Open a job page and click the icon again.')), { expected: true });
       analyzedUrl.current = tab.url;
       onTabUrl(tab.url);

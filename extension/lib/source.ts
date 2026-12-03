@@ -171,7 +171,7 @@ export async function findSource(
  * The panel waits (`waitForOrigin`) until `openHirifyOriginal` has led the tab to the page and checked it.
  */
 export async function openOriginalTab(): Promise<number> {
-  const tab = await browser.tabs.create({ url: 'about:blank', active: true });
+  const tab = await browser.tabs.create({ url: browser.runtime.getURL('/waiting.html'), active: true });
   await browser.storage.session.set({ [pendingKey(tab.id!)]: true });
   await browser.sidePanel.setOptions({ tabId: tab.id!, path: `sidepanel.html?tabId=${tab.id}`, enabled: true });
   await browser.sidePanel.open({ tabId: tab.id! }).catch(() => {}); // without the gesture: the user clicks the icon there

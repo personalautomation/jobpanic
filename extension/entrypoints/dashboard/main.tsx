@@ -17,7 +17,7 @@ import type { Mark } from '../../../shared/marks.ts';
 import { useLang } from '../../lib/lang.ts';
 import { Mail, Question } from '../../lib/Mail.tsx';
 import { mount } from '../../lib/mount.tsx';
-import { logProblem } from '../../lib/problems.ts';
+import { logProblem, withDetails } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { SettingsForm } from '../../lib/SettingsForm.tsx';
 import { loadDecisions, undecided } from '../../lib/hirify-queue.ts';
@@ -142,7 +142,8 @@ function DashboardPage() {
       if (settings.hirifyKey)
         void Promise.all([hirifyQueue(settings), loadDecisions()])
           .then(([q, decided]) => n === asked.current && setHirify(undecided(q.items, decided).length))
-          .catch((e) => void logProblem('Hirify queue not read', e));
+          // Optional here (Telegram may be signed out): the window of the queue shows why.
+          .catch((e) => void logProblem('Hirify queue not read', withDetails(e as Error, { expected: true })));
       const questions = await mailQuestions(settings);
       if (n === asked.current) setMail(questions);
     } catch (e) {

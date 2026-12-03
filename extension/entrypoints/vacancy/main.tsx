@@ -113,7 +113,7 @@ function Vacancy() {
             ))}
           </div>
         )}
-        <Marks app={a} here={here} keys={[...vacancyLinks(a, v.url), ID, ...(a?.sessionIds ?? [])]} onChange={(application) => (setV({ ...v, application }), here && void load())} />
+        <Marks app={a} here={here} keys={[...vacancyLinks(a, v.url), ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])]} onChange={(application) => (setV({ ...v, application }), here && void load())} />
         {main && <AnalysisButtons analysis={main} here={here} />}
       </section>
       {problems.map((p) => <div key={p} className="banner warn small">{p}</div>)}
