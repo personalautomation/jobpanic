@@ -88,18 +88,16 @@ export function capturePage(withHtml = false): PageCapture {
   // analysis is refused before the model call (tooShort).
   if (icims) return { ...base, title, company: '', header: '', description: text(frame?.querySelector('.iCIMS_JobContent') ?? frame?.body).slice(0, 60000), source: 'ats' };
 
-  // A heading stands for its section: on Recruitee `job-description` is the class of the heading alone (2026-12-03).
-  // A block still short (a page not rendered yet) is taken as it is and refused before the model call, never the page around it.
+  // A known ATS block is taken as it is (when short, refused before the model call); the generic ones only with the text itself:
+  // on Recruitee `job-description` is the class of the heading alone (2026-12-03).
   const ats = first([
     '[data-automation-id="jobPostingPage"]', // Workday
     '[data-automation-id="jobPostingDescription"]',
     '.job__description', '#content .job-post', '#app_body', // Greenhouse
     '.posting-page', '.section-wrapper.page-full-width', // Lever
     '.ashby-job-posting-right-pane', // Ashby
-    '[class*="job-description"]', '[id*="job-description"]',
-  ]);
-  const block = ats && /^H[1-6]$/.test(ats.tagName) ? ats.parentElement : ats;
-  if (block) return { ...base, title, company: '', header: '', description: text(block), source: 'ats' };
+  ]) ?? [...document.querySelectorAll('[class*="job-description"], [id*="job-description"]')].find((el) => text(el).length >= 200);
+  if (ats) return { ...base, title, company: '', header: '', description: text(ats), source: 'ats' };
 
   const main = first(['main', 'article', '[role="main"]']) ?? document.body;
   return { ...base, title, company: '', header: '', description: text(main).slice(0, 60000), source: 'page' };

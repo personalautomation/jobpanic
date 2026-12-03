@@ -351,7 +351,8 @@ export default function App() {
   useLang();
   const [state, setState] = useState<State>({ kind: 'idle' });
   /** What Hirify gave when this tab was opened as a Hirify original (`runOriginalJob`). */
-  const [revealed, setRevealed] = useState<OriginalOutcome | null>(null);
+  /** `url`: the page the tab was led to; kept while the tab shows it (and on the waiting page, read again from there). */
+  const [revealed, setRevealed] = useState<(OriginalOutcome & { url?: string }) | null>(null);
   const [view, setView] = useState<'analysis' | 'history' | 'mail'>('analysis');
   // Each click on the icon over Gmail checks the mail again.
   const [mailCheck, setMailCheck] = useState(0);
@@ -377,7 +378,6 @@ export default function App() {
     if (busy.current) return;
     busy.current = true;
     const no = ++runNo.current;
-    setRevealed(null); // another page may be shown now; the waiting tab's own outcome is read again below
     // Loading at once, in the same render: coming from ☰, the old answer must not be shown again, or its
     // unfinished search, let go here, would start for a vacancy the tab has left.
     setView('analysis');
@@ -395,6 +395,9 @@ export default function App() {
     };
     try {
       let tab = await panelTab();
+      // Another page now: what the reveal gave was for the one before.
+      const at = tab?.pendingUrl || tab?.url || '';
+      setRevealed((r) => (r?.url && canonicalUrl(r.url) === canonicalUrl(at) ? r : null));
       // A Hirify original's tab: its panel reveals, follows the link and checks it first; then the page it was led to.
       // Kept for the tab's later runs: what the reveal gave is shown nowhere else.
       const job = tab?.id ? await originalJob(tab) : undefined;
@@ -409,6 +412,7 @@ export default function App() {
         else {
           await waitTabComplete(tab.id);
           tab = await browser.tabs.get(tab.id);
+          setRevealed({ ...outcome, url: tab.url });
         }
       } else if (tab) {
         const done = await doneOriginalJob(tab);
