@@ -181,12 +181,19 @@ export interface OriginalJob {
  * (a panel belongs to its tab, and this tab takes the front). Chrome opens a panel only right after the click.
  */
 export async function openOriginalTab(job: OriginalJob): Promise<void> {
-  const tab = await browser.tabs.create({ url: browser.runtime.getURL('/waiting.html'), active: true });
-  await browser.storage.session.set({ [jobKey(tab.id!)]: { ...job, page: { ...job.page, html: undefined } } });
-  await browser.sidePanel.setOptions({ tabId: tab.id!, path: `sidepanel.html?tabId=${tab.id}`, enabled: true });
-  await browser.sidePanel.open({ tabId: tab.id! }).catch(() => {}); // without the gesture: the user clicks the icon there
+  // In the back until its job and panel are set: the panel clicked may go away once another tab is in front.
+  const tab = await browser.tabs.create({ url: waitingPage(), active: false });
+  const saved = browser.storage.session.set({ [jobKey(tab.id!)]: { ...job, page: { ...job.page, html: undefined } } });
+  // No await before open(): it must run inside the click's user gesture. Without it the waiting page says to click the icon.
+  void browser.sidePanel.setOptions({ tabId: tab.id!, path: `sidepanel.html?tabId=${tab.id}`, enabled: true });
+  await browser.sidePanel.open({ tabId: tab.id! }).catch(() => {});
+  await saved;
+  await browser.tabs.update(tab.id!, { active: true });
   await toFront(tab);
 }
+
+/** The page an original's tab shows until its panel leads it to the link. */
+export const waitingPage = () => browser.runtime.getURL('/waiting.html');
 
 const jobKey = (tabId: number) => `originalJob:${tabId}`;
 /** The job of this tab, when it is an original's tab not dealt with yet. */

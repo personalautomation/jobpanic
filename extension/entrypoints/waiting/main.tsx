@@ -3,4 +3,9 @@
 import { tr } from '../../../shared/i18n.ts';
 import { mount } from '../../lib/mount.tsx';
 
-mount(<p className="muted" style={{ padding: 24 }}>{tr('Открываю оригинал вакансии…', 'Opening the original posting…')}</p>);
+mount(
+  <div className="muted" style={{ padding: 24 }}>
+    <p>{tr('Вкладка для оригинала вакансии из Hirify: панель JobPanic справа раскрывает ссылку и переходит по ней; что нашлось, показано там.', 'The tab for the original of a Hirify vacancy: the JobPanic panel on the right reveals the link and follows it; what was found is shown there.')}</p>
+    <p>{tr('Если панели нет, нажмите на иконку JobPanic.', 'If there is no panel, click the JobPanic icon.')}</p>
+  </div>,
+);

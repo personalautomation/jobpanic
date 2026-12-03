@@ -210,7 +210,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   their logic is not known; read back to the last one read, all of them: the "read" mark covers every older one). "Разобрать Hirify" in the dashboard's "What to do" (the number not decided) opens its window
   (`entrypoints/hirify`): on the left the vacancy to read, as on Hirify, from the API (`readHirifyVacancy`, one of 1000 reads a day; no
   tab); on the right the side panel's `Analysis` (exported from App.tsx; a little wider), analysed when shown (`lib/analyze-page.ts`), with
-  ← → through the queue. The user: "↗ Открыть оригинал" in the analysis (the reveal, `HirifyOriginal.tsx`), "Дубль" (applied to already; also
+  ← → through the queue. The user: "↗ Открыть оригинал" in the row of actions (`HirifyOriginal.tsx`; the reveal in the new tab, `original-job.ts`), "Дубль" (applied to already; also
   kept as a duplicate, below),
   "Не моё" or "Позже" (the browser's list `hirifyLater`). A vacancy the API does not know is read from its page (the bot's link, no cookies; `fromSite`): taken
   down only on Hirify's own word (410 "Job no longer available" for that id, or the page's banner «Подозрительная вакансия… сняли её с
