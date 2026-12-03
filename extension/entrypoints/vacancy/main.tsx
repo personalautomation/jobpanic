@@ -12,7 +12,7 @@ import { useLang } from '../../lib/lang.ts';
 import { Question } from '../../lib/Mail.tsx';
 import { MarkButton } from '../../lib/MarkButton.tsx';
 import { duplicateKey, loadDuplicates, loadNotMine, setDuplicate, setNotMine } from '../../lib/duplicates.ts';
-import { HirifyOriginal } from '../../lib/HirifyOriginal.tsx';
+import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
 import { hirifySlug } from '../../lib/hirify.ts';
 import { mount } from '../../lib/mount.tsx';
 import { logProblem } from '../../lib/problems.ts';
@@ -295,6 +295,7 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
           </button>
         </>
       )}
+      {hirifyUrl && <HirifySite url={hirifyUrl} />}
       {hirify && app?.status !== 'applied' && <HirifyOriginal id={hirify.id} title={app?.title || v.title} page={hirify.page} inRow />}
     </div>
   );

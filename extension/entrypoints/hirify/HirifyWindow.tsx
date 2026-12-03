@@ -11,7 +11,7 @@ import type { HirifyQueueItem } from '../../../shared/telegram.ts';
 import { messageOf } from '../../lib/action.ts';
 import { analyzePage } from '../../lib/analyze-page.ts';
 import { ApplicationLink, fmtDate } from '../../lib/ApplicationInfo.tsx';
-import { HirifyOriginal } from '../../lib/HirifyOriginal.tsx';
+import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
 import { type Application, hirifyQueue, markHirifyRead } from '../../lib/companion.ts';
 import type { PageCapture } from '../../lib/extract.ts';
 import { HirifyGone, type HirifyVacancy, readHirifyVacancy } from '../../lib/hirify.ts';
@@ -230,6 +230,7 @@ export function HirifyWindow() {
               {decision !== 'read' && waiting > 0 && <span className="muted small"> · {tr(`в Telegram пометится, когда решите предыдущие (${waiting})`, `marked read in Telegram once the earlier ones are decided (${waiting})`)}</span>}
             </span>
           ) : <span className="muted small">{fmtDate(item!.at)}</span>}
+          {item && <HirifySite url={hirifyPage(item.slug)} />}
           {entry?.state.kind === 'done' && entry.state.data.source?.status !== 'found' && (
             <HirifyOriginal key={entry.state.data.clientId ?? entry.state.data.sessionId} id={entry.state.data.clientId ?? entry.state.data.sessionId} title={entry.state.data.result.vacancy.position || entry.state.data.result.vacancy.title} page={entry.state.page} onRevealed={() => void decide('revealed')} inRow />
           )}

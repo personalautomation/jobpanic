@@ -51,7 +51,7 @@ import { type History as HistoryList, type KnownStatus, type LocalAnswer, OldBac
 import { type OpenedFrom, findSource, openSourceTab, openedFrom, originalJob } from '../../lib/source.ts';
 import { type OriginalOutcome, doneOriginalJob, runOriginalJob } from '../../lib/original-job.ts';
 import { hirifySlug } from '../../lib/hirify.ts';
-import { HirifyOriginal, RevealedInfo } from '../../lib/HirifyOriginal.tsx';
+import { HirifyOriginal, HirifySite, RevealedInfo } from '../../lib/HirifyOriginal.tsx';
 import { analyzePage, fromLocal } from '../../lib/analyze-page.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { Mail } from '../../lib/Mail.tsx';
@@ -572,6 +572,8 @@ export default function App() {
       {view === 'history' ? <History onApplied={onApplication} /> : view === 'mail' ? <Mail key={mailCheck} onChanged={onApplication} /> : (
         <>
           {revealed && <RevealedInfo o={revealed} />}
+          {/* The tab is not on Hirify (its waiting page): its vacancy there, without a reveal. */}
+          {revealed && state.kind === 'done' && hirifySlug(state.page.url) && <p><HirifySite url={state.page.url} /></p>}
           {/* Without a link there is no page to analyse: "open a job page" would only confuse. */}
           {/* Hirify gave no link here: "Open the original" would only reveal the same again. */}
           {!(revealed && state.kind === 'idle') && <Analysis state={state} onForce={() => run(true)} live={live} setLive={setLive} noOriginal={!!revealed && !revealed.revealed?.links.length} />}

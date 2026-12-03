@@ -58,6 +58,18 @@ export function HirifyOriginal({ id, title, page, onRevealed, inRow }: {
   );
 }
 
+/**
+ * The vacancy on Hirify's own site, in a new tab: a plain link, no reveal spent (the user's request, 2026-12-03). Yellow,
+ * in Hirify's style. Not shown on that very page.
+ */
+export function HirifySite({ url }: { url: string }) {
+  return (
+    <a className="hirify-site" href={url} target="_blank" rel="noreferrer" title={tr('Открыть вакансию на сайте Hirify; раскрытие не тратится', 'Open the vacancy on Hirify’s site; no reveal is spent')}>
+      Hirify ↗
+    </a>
+  );
+}
+
 /** In the panel of an original's tab, and on its waiting page: what the reveal gave. */
 export function RevealedInfo({ o }: { o: OriginalOutcome }) {
   const r = o.revealed;

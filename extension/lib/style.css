@@ -307,3 +307,7 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .hirify-vacancy mark { color: inherit; border-radius: 3px; padding: 0 1px; }
 .hirify-vacancy mark.good { background: color-mix(in srgb, var(--yes) 30%, transparent); }
 .hirify-vacancy mark.bad { background: color-mix(in srgb, var(--no) 30%, transparent); }
+
+/* Hirify's own yellow: the vacancy on its site (HirifySite). */
+.hirify-site { display: inline-block; background: #ffdd2d; color: #1a1a1a; font-weight: 600; text-decoration: none; border-radius: 6px; padding: 4px 10px; border: 1px solid #e6c200; }
+.hirify-site:hover { background: #ffe55c; text-decoration: none; }
