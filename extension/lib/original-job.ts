@@ -17,6 +17,17 @@ export interface OriginalOutcome {
 }
 
 export async function runOriginalJob(tabId: number, key: string, job: OriginalJob, step: (s: 'reveal' | 'check') => void): Promise<OriginalOutcome> {
+  const outcome = await revealAndCheck(tabId, job, step);
+  // For the waiting page: without a link the tab stays on it, and must not seem to wait for ever.
+  await browser.storage.session.set({ [outcomeKey(key)]: outcome }).catch(() => {});
+  await originalJobDone(key);
+  return outcome;
+}
+
+/** Where the outcome of a job is kept for its waiting page. */
+export const outcomeKey = (key: string) => `${key}:outcome`;
+
+async function revealAndCheck(tabId: number, job: OriginalJob, step: (s: 'reveal' | 'check') => void): Promise<OriginalOutcome> {
   try {
     step('reveal');
     const s = await loadSettings();
@@ -34,7 +45,5 @@ export async function runOriginalJob(tabId: number, key: string, job: OriginalJo
   } catch (e) {
     void logProblem('Hirify original not opened', e, { sessionId: job.id });
     return { linked: false, error: messageOf(e) };
-  } finally {
-    await originalJobDone(key);
   }
 }

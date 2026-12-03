@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
 import type { PageCapture } from '../../shared/prompt.ts';
+import { telegramUsername } from '../../shared/telegram.ts';
 import { hostOf } from '../../shared/urls.ts';
 import type { AnalyzeResponse } from './companion.ts';
 import { hirifySlug } from './hirify.ts';
@@ -58,9 +59,15 @@ export function HirifyOriginal({ d, page, onRevealed, inRow }: {
   );
 }
 
-/** In the panel of an original's tab: what the reveal gave. */
+/** In the panel of an original's tab, and on its waiting page: what the reveal gave. */
 export function RevealedInfo({ o }: { o: OriginalOutcome }) {
   const r = o.revealed;
+  // What the reveal cost is news only for a moment (the user's request, 2026-12-03).
+  const [costShown, setCostShown] = useState(true);
+  useEffect(() => {
+    const t = setTimeout(() => setCostShown(false), 8000);
+    return () => clearTimeout(t);
+  }, [o]);
   return (
     <div className="banner info small">
       <b>Hirify</b>
@@ -70,7 +77,11 @@ export function RevealedInfo({ o }: { o: OriginalOutcome }) {
           {r.links.map((url) => (
             <div key={url}><a href={url} target="_blank" rel="noreferrer">{hostOf(url)}</a></div>
           ))}
-          {r.contacts.map((c) => <div key={c}>{c}</div>)}
+          {!r.links.length && r.contacts.length > 0 && <div>{tr('Ссылки на оригинал Hirify не дал, только контакты:', 'Hirify gave no link to the original, only contacts:')}</div>}
+          {r.contacts.map((c) => {
+            const tg = telegramUsername(c);
+            return <div key={c}>{tg ? <a href={`https://t.me/${tg}`} target="_blank" rel="noreferrer">✈ @{tg}</a> : c}</div>;
+          })}
           {!r.links.length && !r.contacts.length && <div>{tr('Hirify не дал ни ссылки, ни контактов.', 'Hirify gave no link and no contacts.')}</div>}
           {r.links.length > 0 && (
             <div>
@@ -79,10 +90,12 @@ export function RevealedInfo({ o }: { o: OriginalOutcome }) {
                 : tr('Совпадение текста не подтвердилось: страница разбирается как отдельная вакансия.', 'The text match is not confirmed: the page is analysed as a vacancy of its own.')}
             </div>
           )}
-          <div className="muted">
-            {r.charged ? tr('Потрачено одно раскрытие', 'One reveal was spent') : tr('Раскрытие не потрачено', 'No reveal was spent')}
-            {r.left !== undefined && `, ${tr('осталось', 'left')}: ${r.left}`}
-          </div>
+          {costShown && (
+            <div className="muted">
+              {r.charged ? tr('Потрачено одно раскрытие', 'One reveal was spent') : tr('Раскрытие не потрачено', 'No reveal was spent')}
+              {r.left !== undefined && `, ${tr('осталось', 'left')}: ${r.left}`}
+            </div>
+          )}
         </div>
       )}
     </div>

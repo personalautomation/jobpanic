@@ -553,7 +553,8 @@ export default function App() {
       {view === 'history' ? <History onApplied={onApplication} /> : view === 'mail' ? <Mail key={mailCheck} onChanged={onApplication} /> : (
         <>
           {revealed && <RevealedInfo o={revealed} />}
-          <Analysis state={state} onForce={() => run(true)} live={live} setLive={setLive} />
+          {/* Without a link there is no page to analyse: "open a job page" would only confuse. */}
+          {!(revealed && state.kind === 'idle') && <Analysis state={state} onForce={() => run(true)} live={live} setLive={setLive} />}
         </>
       )}
     </div>
