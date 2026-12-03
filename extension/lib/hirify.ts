@@ -4,7 +4,7 @@
 import { tr } from '../../shared/i18n.ts';
 import { hostOf } from '../../shared/urls.ts';
 import { withLog } from '../../shared/problems.ts';
-import { withDetails } from './problems.ts';
+import { logProblem, withDetails } from './problems.ts';
 import type { PageCapture } from './extract.ts';
 
 const API = 'https://api.hirify.me/api/agent';
@@ -102,11 +102,14 @@ const codePoint = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(
 function plain(html: string): string {
   const named: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', laquo: '«', raquo: '»', hellip: '…' };
   return html
-    .replace(/<br\s*\/?>|<\/(p|li|div|h\d)>/gi, '\n')
+    .replace(/<li[^>]*>/gi, '\n- ')
+    .replace(/<h\d[^>]*>/gi, '\n\n')
+    .replace(/<br\s*\/?>|<\/(p|div|h\d|ul|ol)>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (_, e: string) => (e[0] === '#' ? codePoint(parseInt(e.slice(e[1] === 'x' || e[1] === 'X' ? 2 : 1), e[1] === 'x' || e[1] === 'X' ? 16 : 10)) : (named[e.toLowerCase()] ?? ' ')))
     .replace(/[ \t]+/g, ' ')
-    .replace(/ *\n\s*\n\s*/g, '\n\n')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
 
@@ -126,6 +129,8 @@ export interface HirifyVacancy {
   english_level?: string;
   skills?: string[];
   salary?: { min?: number | null; max?: number | null; currency?: string } | null;
+  /** How the salary stands on its market: Hirify's statistics of similar vacancies. */
+  salary_stats?: { primary?: { period?: string; currency?: string; median?: number; p25?: number; p75?: number; sufficient?: boolean } | null } | null;
   created_at?: string;
 }
 
@@ -183,7 +188,10 @@ async function fromSite(slug: string): Promise<PageCapture> {
  * The vacancy, and its page as if captured from it: its title, company and text from the API (one of the day's 1000
  * reads). `vacancy` is missing when only Hirify's page has it (`fromSite`).
  */
-export async function readHirifyVacancy(key: string, slug: string): Promise<{ vacancy?: HirifyVacancy; page: PageCapture }> {
+export async function readHirifyVacancy(key: string, slug: string): Promise<{ vacancy?: HirifyVacancy; page: PageCapture; original?: boolean }> {
+  // The employer's own text is what is shown and analysed (the user's decision, 2026-12-03): Hirify's is its AI's
+  // retelling. Asked together; one of the day's 1000 original texts, no reveal.
+  const own = hirifyOriginalText(key, slug).catch((e) => (void logProblem('Hirify original text not read', e), null));
   const vacancy = (await call(key, `/vacancies/${slug.match(/^\d+/)?.[0] ?? slug}`).catch((e) => {
     if ((e as { status?: number }).status !== 404) throw e;
     return null;
@@ -192,7 +200,8 @@ export async function readHirifyVacancy(key: string, slug: string): Promise<{ va
   const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
   const title = str(vacancy.title);
   const company = vacancy.company_masked ? '' : str(vacancy.company);
-  const description = plain(str(vacancy.description));
+  const employer = await own;
+  const description = employer ?? plain(str(vacancy.description));
   if (!description) throw withLog(new Error(tr('Hirify не дал текста вакансии.', 'Hirify gave no text of the vacancy.')), 'no vacancy text');
-  return { vacancy, page: { url: `https://hirify.me/jobs/${slug}`, pageTitle: title, title, company, header: [title, company].filter(Boolean).join('\n'), description, source: 'page' } };
+  return { vacancy, original: !!employer, page: { url: `https://hirify.me/jobs/${slug}`, pageTitle: title, title, company, header: [title, company].filter(Boolean).join('\n'), description, source: 'page' } };
 }

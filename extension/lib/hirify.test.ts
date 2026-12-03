@@ -80,5 +80,5 @@ it('reads the original text whatever its field, and nothing when there is none',
 
 it('reads the text of the API as plain text: tags out, lines kept, entities decoded', async () => {
   vi.stubGlobal('fetch', async () => Response.json({ ok: true, data: { text: `<p>R&amp;D &gt; 3 years&#33;</p><ul><li>Jira &#x26; Confluence</li></ul>${'x '.repeat(120)}` } }));
-  expect(await hirifyOriginalText('k', '1-pm')).toMatch(/^R&D > 3 years!\n Jira & Confluence/);
+  expect(await hirifyOriginalText('k', '1-pm')).toMatch(/^R&D > 3 years!\n\n- Jira & Confluence\nx x/);
 });

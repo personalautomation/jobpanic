@@ -26,6 +26,8 @@ import { Analysis, type State } from '../sidepanel/App.tsx';
 interface Entry {
   vacancy?: HirifyVacancy;
   page?: PageCapture;
+  /** The text is the employer's own; otherwise Hirify's retelling (it had no original). */
+  original?: boolean;
   state: State;
 }
 
@@ -78,7 +80,7 @@ export function HirifyWindow() {
     try {
       const had = known.current[item.messageId];
       // Read once: each read is one of the day's allowance.
-      const read = had?.page ? { vacancy: had.vacancy, page: had.page } : await readHirifyVacancy((await loadSettings()).hirifyKey, item.slug);
+      const read = had?.page ? { vacancy: had.vacancy, page: had.page, original: had.original } : await readHirifyVacancy((await loadSettings()).hirifyKey, item.slug);
       set(read);
       const { data, link } = await analyzePage(read.page, (step) => set({ state: { kind: 'loading', url, step } }), force);
       set({ state: { kind: 'done', data, page: read.page, link } });
@@ -204,7 +206,7 @@ export function HirifyWindow() {
     <div className="hirify-page">
       <article className="hirify-vacancy">
         {entry?.vacancy ? (
-          <VacancyView v={entry.vacancy} text={entry.page?.description ?? ''} slug={item!.slug} result={entry.state.kind === 'done' ? entry.state.data.result : undefined} />
+          <VacancyView v={entry.vacancy} text={entry.page?.description ?? ''} original={!!entry.original} slug={item!.slug} result={entry.state.kind === 'done' ? entry.state.data.result : undefined} />
         ) : entry?.page ? (
           // The API does not give it: Hirify's own page, as on the site.
           <iframe className="hirify-frame" src={hirifyPage(item!.slug)} title={item!.title} />
@@ -257,13 +259,20 @@ export function HirifyWindow() {
 type Read = HirifyQueueItem & { read?: boolean; gone?: boolean };
 
 /** The vacancy as Hirify shows it, from its API. */
-/** `text`: the description as the model got it (tags and entities taken out), so that its quotes are found in it. */
-function VacancyView({ v, text, slug, result }: { v: HirifyVacancy; text: string; slug: string; result?: AnalysisResult }) {
+/**
+ * `text`: the description as the model got it (the employer's own when `original`), so that its quotes are found in it.
+ * From Hirify: the facts it took out of the text, the skills, the salary against its market, and its retelling (folded).
+ */
+function VacancyView({ v, text, original, slug, result }: { v: HirifyVacancy; text: string; original: boolean; slug: string; result?: AnalysisResult }) {
   const pieces = useMemo(() => highlight(text, result ? quotesOf(result) : []), [text, result]);
   const en = locale().startsWith('en');
   const names = (list?: { name?: string; name_en?: string }[]) => (list ?? []).map((x) => (en ? x.name_en || x.name : x.name || x.name_en)).filter(Boolean).join(', ');
+  const num = (n: number) => n.toLocaleString(locale());
   const [min, max] = [v.salary?.min, v.salary?.max];
-  const salary = min || max ? `${min && max ? `${min.toLocaleString(locale())} – ${max.toLocaleString(locale())}` : min ? `${tr('от', 'from')} ${min.toLocaleString(locale())}` : `${tr('до', 'up to')} ${max!.toLocaleString(locale())}`} ${v.salary?.currency ?? ''}`.trim() : '';
+  const salary = min || max ? `${min && max ? `${num(min)} – ${num(max)}` : min ? `${tr('от', 'from')} ${num(min)}` : `${tr('до', 'up to')} ${num(max!)}`} ${v.salary?.currency ?? ''}`.trim() : '';
+  const m = v.salary_stats?.primary;
+  const period = m?.period === 'year' ? tr('в год', 'a year') : m?.period === 'month' ? tr('в месяц', 'a month') : '';
+  const market = m?.sufficient && m.median ? `${tr('медиана рынка', 'market median')} ${num(m.median)} ${m.currency ?? ''} ${period}${m.p25 && m.p75 ? ` (${num(m.p25)} – ${num(m.p75)})` : ''}`.replace(/\s+/g, ' ').trim() : '';
   const facts = [
     [...(v.cities ?? []).map((c) => c.replace(/_/g, ' ')), names(v.regions)].filter(Boolean).join(', '),
     (v.work_format ?? []).join(', '),
@@ -276,9 +285,16 @@ function VacancyView({ v, text, slug, result }: { v: HirifyVacancy; text: string
     <>
       <h1>{v.title}</h1>
       <div className="company">{v.company_masked ? tr('Компания скрыта', 'Company hidden') : v.company}</div>
-      {salary && <div className="salary">{salary}</div>}
+      {salary && <div className="salary">{salary}{market && <span className="muted small"> · {market}</span>}</div>}
       <div className="facts">{facts.join(' · ')}</div>
       {!!v.skills?.length && <div className="skills">{v.skills.map((s) => <span key={s} className="chip">{s}</span>)}</div>}
+      {original && v.description && (
+        <details className="retelling">
+          <summary>{tr('Пересказ Hirify', 'Hirify\'s retelling')}</summary>
+          <div className="text">{v.description}</div>
+        </details>
+      )}
+      <div className="muted small source">{original ? tr('Текст работодателя', 'The employer\'s text') : tr('Пересказ Hirify: текста работодателя у Hirify нет', 'Hirify\'s retelling: Hirify has no text of the employer')}</div>
       {/* The analysis's quotes: red against the vacancy, green for it. */}
       <div className="text">{pieces.map((p, i) => (p.tone ? <mark key={i} className={p.tone}>{p.text}</mark> : p.text))}</div>
       <p className="muted small">

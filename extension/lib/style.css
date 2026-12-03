@@ -285,6 +285,10 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .hirify-vacancy .skills { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
 .hirify-vacancy .text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; line-height: 1.6; margin-top: 16px; }
 .hirify-vacancy a { color: var(--accent); }
+.hirify-vacancy .retelling { margin: 12px 0; color: var(--muted); }
+.hirify-vacancy .retelling .text { margin-top: 6px; font-size: 14px; }
+.hirify-vacancy .source { margin-top: 16px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.hirify-vacancy .source + .text { margin-top: 8px; }
 .hirify-vacancy:has(.hirify-frame) { padding: 0; overflow: hidden; }
 .hirify-frame { width: 100%; height: 100%; border: 0; display: block; }
 .hirify-vacancy > .hirify-frame { max-width: none; }

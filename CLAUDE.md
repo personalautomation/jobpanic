@@ -208,8 +208,10 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
 - The queue (the user's decisions, 2026-12-02): new vacancies are the messages of Hirify's bot (@hirifyme_bot, alerts of the saved
   searches) not read yet in Telegram, the oldest first (`hirifyQueue` in telegram.ts, `/hirify/queue`; never by Hirify's ids or the feed:
   their logic is not known; read back to the last one read, all of them: the "read" mark covers every older one). "Разобрать Hirify" in the dashboard's "What to do" (the number not decided) opens its window
-  (`entrypoints/hirify`): on the left the vacancy to read, as on Hirify, from the API (`readHirifyVacancy`, one of 1000 reads a day; no
-  tab); on the right the side panel's `Analysis` (exported from App.tsx; a little wider), analysed when shown (`lib/analyze-page.ts`), with
+  (`entrypoints/hirify`): on the left the vacancy to read, from the API (`readHirifyVacancy`, one of 1000 reads a day; no
+  tab): the employer's own text (`/original`, its own 1000 a day; the user's decision, 2026-12-03: Hirify's `description` is its AI's
+  retelling, shown folded, and the text only when there is no original), shown and analysed, so the original posting found later is
+  usually a repeat; above it Hirify's facts, skills and the salary against its market; on the right the side panel's `Analysis` (exported from App.tsx; a little wider), analysed when shown (`lib/analyze-page.ts`), with
   ← → through the queue. The user: "↗ Открыть оригинал" in the row of actions (`HirifyOriginal.tsx`; the reveal in the new tab, `original-job.ts`), "Дубль" (applied to already; also
   kept as a duplicate, below),
   "Не моё" or "Позже" (the browser's list `hirifyLater`). A vacancy the API does not know is read from its page (the bot's link, no cookies; `fromSite`): taken
