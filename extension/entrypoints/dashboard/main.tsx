@@ -21,7 +21,7 @@ import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { SettingsForm } from '../../lib/SettingsForm.tsx';
 import { loadDecisions, undecided } from '../../lib/hirify-queue.ts';
-import { loadDuplicates } from '../../lib/duplicates.ts';
+import { loadDuplicates, loadNotMine } from '../../lib/duplicates.ts';
 import { Audit } from './Audit.tsx';
 import { ManualForm } from './ManualForm.tsx';
 
@@ -131,9 +131,10 @@ function DashboardPage() {
     const n = ++asked.current;
     setBusy(refresh);
     try {
-      const [d, dups] = await Promise.all([dashboard(refresh), loadDuplicates()]);
+      const [d, dups, no] = await Promise.all([dashboard(refresh), loadDuplicates(), loadNotMine()]);
       if (n !== asked.current) return;
       setDuplicates(dups);
+      setNotMine(no);
       setData(d);
       setError('');
       if (d.link !== 'ok') return;
@@ -181,7 +182,8 @@ function DashboardPage() {
   }, [load]);
 
   const [duplicates, setDuplicates] = useState<string[]>([]);
-  const all = useMemo(() => (data ? vacancies({ ...data, duplicates }) : []), [data, duplicates]);
+  const [notMine, setNotMine] = useState<string[]>([]);
+  const all = useMemo(() => (data ? vacancies({ ...data, duplicates, notMine }) : []), [data, duplicates, notMine]);
   const shown = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const text = (v: Vacancy) => [v.company, v.title, v.location, v.site, v.note?.text, ...v.emails, ...v.links].join(' ').toLowerCase();

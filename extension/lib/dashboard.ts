@@ -101,12 +101,14 @@ export interface Source {
   costs?: CostRow[];
   /** The canonical addresses and analysis ids the user marked "Duplicate" (`lib/duplicates.ts`). */
   duplicates?: string[];
+  /** Those the user marked "Not mine" (`lib/duplicates.ts`): unfit, whatever the analysis said, unless sent after all. */
+  notMine?: string[];
 }
 
 const newest = <T extends { at: string }>(list: T[]): T | undefined => [...list].sort((a, b) => b.at.localeCompare(a.at))[0];
 
 /** An analysis belongs to the application that lists it, else has its address. The rest with one address and company are one vacancy. */
-export function vacancies({ applications, analyses, notes, costs = [], duplicates = [] }: Source, now = Date.now()): Vacancy[] {
+export function vacancies({ applications, analyses, notes, costs = [], duplicates = [], notMine = [] }: Source, now = Date.now()): Vacancy[] {
   const groups = new Map<Application, Analysis[]>(applications.map((a) => [a, []]));
   const loose: Analysis[][] = [];
   for (const x of [...analyses].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
@@ -130,8 +132,8 @@ export function vacancies({ applications, analyses, notes, costs = [], duplicate
   }
   const notesOf = (list: Analysis[], app?: Application) => mergeNotes(...[...list.map((x) => x.id), ...(app?.sessionIds ?? [])].map((id) => (Object.hasOwn(notes, id) ? notes[id] : [])), app?.notes);
   const all = [
-    ...[...groups].map(([app, list]) => ({ ...vacancy(list, notesOf(list, app), now, app, duplicates), ...costOf(costs, list, app) })),
-    ...loose.map((list) => ({ ...vacancy(list, notesOf(list), now, undefined, duplicates), ...costOf(costs, list) })),
+    ...[...groups].map(([app, list]) => ({ ...vacancy(list, notesOf(list, app), now, app, duplicates, notMine), ...costOf(costs, list, app) })),
+    ...loose.map((list) => ({ ...vacancy(list, notesOf(list), now, undefined, duplicates, notMine), ...costOf(costs, list) })),
   ];
   for (const v of all) v.sameCompany = all.filter((x) => x !== v && x.sent && sameCompany(x.company, v.company)).length;
   return all;
@@ -152,7 +154,7 @@ export function costOf(rows: CostRow[], analyses: Analysis[], app?: Application)
   return { costUsd: sumCosts(analyses.map((x) => rowOf(x.id)?.costUsd ?? (x.clientId ? rowOf(x.clientId)?.costUsd : undefined))), costApprox };
 }
 
-function vacancy(analyses: Analysis[], notes: Note[], now: number, app?: Application, duplicates: string[] = []): Omit<Vacancy, 'costUsd' | 'costApprox'> {
+function vacancy(analyses: Analysis[], notes: Note[], now: number, app?: Application, duplicates: string[] = [], notMine: string[] = []): Omit<Vacancy, 'costUsd' | 'costApprox'> {
   const main = analyses.find((x) => x.id === app?.cvSessionId) ?? analyses[0];
   const about = main?.result.vacancy;
   const mail = [...(app?.mail ?? [])].sort((a, b) => a.date.localeCompare(b.date));
@@ -163,12 +165,15 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, app?: Applica
   const sent = marked || !!rejectedAt || !!interviewAt || mail.some((m) => m.kind === 'received' || writerOf(m) === 'me');
   const failed = main ? failedFilters(main.result) : [];
   const talked = mail.some(fromPerson);
+  /** What the user's marks in the browser are kept by. */
+  const keys = [...analyses.flatMap((x) => [x.url && canonicalUrl(x.url), x.id, x.clientId]), ...(app?.urls ?? []).map(canonicalUrl), ...(app?.sessionIds ?? [])];
   const stage: Stage =
     rejectedAt && !(interviewAt && interviewAt > rejectedAt) ? 'rejected'
     : interviewAt ? 'interview'
     : talked ? 'talk'
     : sent ? 'sent'
-    : [...analyses.flatMap((x) => [x.url && canonicalUrl(x.url), x.id, x.clientId]), ...(app?.urls ?? []).map(canonicalUrl), ...(app?.sessionIds ?? [])].some((k) => k && duplicates.includes(k)) ? 'duplicate'
+    : keys.some((k) => k && duplicates.includes(k)) ? 'duplicate'
+    : keys.some((k) => k && notMine.includes(k)) ? 'unfit'
     : app ? 'draft'
     : failed.length ? 'unfit' : 'fits';
   const events: Vacancy['last'][] = [

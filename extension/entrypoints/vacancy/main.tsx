@@ -5,13 +5,15 @@ import { mailboxOf } from '../../../shared/mail-address.ts';
 import type { Mark } from '../../../shared/marks.ts';
 import type { OpenTarget } from '../../../shared/open.ts';
 import { CopyPath, GmailLink, Letters, ResumeChanges, fmtDate, statusLabel } from '../../lib/ApplicationInfo.tsx';
-import { type Application, CompanionOffline, type SavedAnalysis, type SavedVacancy, openThing, saveNote, savedVacancy } from '../../lib/companion.ts';
+import { type Application, CompanionOffline, type SavedAnalysis, type SavedVacancy, openFolder, openThing, prepareCv, saveNote, savedVacancy } from '../../lib/companion.ts';
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
 import { history, rememberedVacancy, setMark, storeApplication } from '../../lib/engine-client.ts';
 import { useLang } from '../../lib/lang.ts';
 import { Question } from '../../lib/Mail.tsx';
 import { MarkButton } from '../../lib/MarkButton.tsx';
-import { duplicateKey, loadDuplicates, setDuplicate } from '../../lib/duplicates.ts';
+import { duplicateKey, loadDuplicates, loadNotMine, setDuplicate, setNotMine } from '../../lib/duplicates.ts';
+import { HirifyOriginal } from '../../lib/HirifyOriginal.tsx';
+import { hirifySlug } from '../../lib/hirify.ts';
 import { mount } from '../../lib/mount.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
@@ -81,6 +83,8 @@ function Vacancy() {
     <main className="vacancy-page">
       <h1>{v.title}</h1>
       <div className="muted">{v.company}</div>
+      {/* At the top, as in the Hirify window (the user's decision, 2026-12-03). */}
+      <Marks v={v} here={here} keys={[...vacancyLinks(a, v.url), ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])]} onChange={(application) => (setV({ ...v, application }), here && void load())} reload={() => void load()} />
       {error && <div className="banner error">{error}</div>}
       <section className="facts">
         {a ? (
@@ -113,7 +117,6 @@ function Vacancy() {
             ))}
           </div>
         )}
-        <Marks app={a} here={here} keys={[...vacancyLinks(a, v.url), ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])]} onChange={(application) => (setV({ ...v, application }), here && void load())} />
         {main && <AnalysisButtons analysis={main} here={here} />}
       </section>
       {problems.map((p) => <div key={p} className="banner warn small">{p}</div>)}
@@ -222,16 +225,28 @@ const eventLabel = (kind: 'interview' | 'rejected' | 'applied' | 'ready' | 'fold
 
 /** The same marks as in the panel and in History: a click sets one or takes it back. */
 /** `keys`: the vacancy's addresses and analyses, any of which may carry the "Duplicate" mark. */
-function Marks({ app, here, keys, onChange }: { app: Application | null; here: boolean; keys: string[]; onChange: (a: Application | null) => void }) {
+function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boolean; keys: string[]; onChange: (a: Application | null) => void; reload: () => void }) {
+  const app = v.application;
   const [duplicate, setDup] = useState(false);
+  const [notMine, setNo] = useState(false);
   const key = keys.join(' ');
-  useEffect(() => void loadDuplicates().then((list) => setDup(keys.some((k) => list.includes(duplicateKey(k))))), [key]);
+  useEffect(() => {
+    void loadDuplicates().then((list) => setDup(keys.some((k) => list.includes(duplicateKey(k)))));
+    void loadNotMine().then((list) => setNo(keys.some((k) => list.includes(duplicateKey(k)))));
+  }, [key]);
   const on = { applied: app?.status === 'applied', interview: !!app?.interviewAt, rejected: !!app?.rejectedAt };
   const label = { applied: `📨 ${tr('Отклик отправлен', 'Application sent')}`, interview: `🎤 ${tr('Собес', 'Interview')}`, rejected: `❌ ${tr('Отказ', 'Rejected')}` };
   // Only "sent" makes the folder the others need.
   const kinds: Mark['kind'][] = app ? ['applied', 'interview', 'rejected'] : ['applied'];
+  const [main] = v.analyses;
+  // On Hirify's page: the page to apply on, as in the panel and the Hirify window.
+  const hirifyUrl = vacancyLinks(app, v.url).find((u) => hirifySlug(u));
+  const hirify = main && hirifyUrl ? { id: main.clientId ?? main.id, page: { url: hirifyUrl, pageTitle: v.title, title: v.title, company: v.company, header: v.header, description: v.description, source: 'page' as const } } : null;
   return (
     <div className="row marks">
+      {app?.folder && here && (
+        <MarkButton id={ID} failed="vacancy folder not opened" on={false} label={`📂 ${tr('Папка', 'Folder')}`} title={tr('Открыть папку вакансии с резюме', 'Open the vacancy folder with the resume')} toggle={async () => void (await openFolder(await loadSettings(), ID))} />
+      )}
       {kinds.map((kind) => (
         <MarkButton
           key={kind}
@@ -247,16 +262,40 @@ function Marks({ app, here, keys, onChange }: { app: Application | null; here: b
           }}
         />
       ))}
-      {app?.status !== 'applied' && (
-        <button
-          className={duplicate ? 'active' : ''}
-          aria-pressed={duplicate}
-          title={duplicate ? tr('Снять отметку «дубль»', 'Take the "duplicate" mark back') : tr('Подходит, но уже подавался: на дашборде серой строкой со стадией «дубль»', 'It fits, but you applied before: a grey row with the stage "duplicate" on the dashboard')}
-          onClick={() => void setDuplicate(keys, !duplicate).then(() => setDup(!duplicate))}
-        >
-          {duplicate ? '✓' : '⧉'} {tr('Дубль', 'Duplicate')}
-        </button>
+      {!app?.folder && main && here && !notMine && !duplicate && (
+        <MarkButton
+          id={ID}
+          failed="resume not prepared"
+          on={false}
+          label={`📄 ${tr('Резюме', 'Resume')}`}
+          title={tr('Создать папку вакансии, подготовить резюме под неё и открыть в Word', 'Create the vacancy folder, tailor the resume to it and open it in Word')}
+          toggle={async () => {
+            await prepareCv(await loadSettings(), ID);
+            reload();
+          }}
+        />
       )}
+      {app?.status !== 'applied' && (
+        <>
+          <button
+            className={duplicate ? 'active' : ''}
+            aria-pressed={duplicate}
+            title={duplicate ? tr('Снять отметку «дубль»', 'Take the "duplicate" mark back') : tr('Подходит, но уже подавался: на дашборде серой строкой со стадией «дубль»', 'It fits, but you applied before: a grey row with the stage "duplicate" on the dashboard')}
+            onClick={() => void setDuplicate(keys, !duplicate).then(() => setDup(!duplicate))}
+          >
+            {duplicate ? '✓' : '⧉'} {tr('Дубль', 'Duplicate')}
+          </button>
+          <button
+            className={notMine ? 'active' : ''}
+            aria-pressed={notMine}
+            title={notMine ? tr('Снять отметку «не моё»', 'Take the "not mine" mark back') : tr('Не подходит: на дашборде со стадией «не подходит», без дел по ней', 'Not a fit: on the dashboard with the stage "unfit", nothing to do about it')}
+            onClick={() => void setNotMine(keys, !notMine).then(() => setNo(!notMine))}
+          >
+            {notMine ? '✓' : '✕'} {tr('Не моё', 'Not mine')}
+          </button>
+        </>
+      )}
+      {hirify && app?.status !== 'applied' && <HirifyOriginal id={hirify.id} title={app?.title || v.title} page={hirify.page} inRow />}
     </div>
   );
 }

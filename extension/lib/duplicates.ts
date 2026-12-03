@@ -5,15 +5,21 @@
 import { canonicalUrl } from '../../shared/urls.ts';
 
 const KEY = 'duplicates';
+/** "Not mine" (the user's decision, 2026-12-03): set on the vacancy's page; the dashboard shows it as unfit. */
+const NOT_MINE = 'notMine';
 
 /** An address by its canonical form, an analysis by its id. */
 export const duplicateKey = (k: string) => (/^https?:/.test(k) ? canonicalUrl(k) : k);
 
-export const loadDuplicates = async (): Promise<string[]> => ((await browser.storage.local.get(KEY))[KEY] as string[] | undefined) ?? [];
+const load = async (key: string): Promise<string[]> => ((await browser.storage.local.get(key))[key] as string[] | undefined) ?? [];
+export const loadDuplicates = () => load(KEY);
+export const loadNotMine = () => load(NOT_MINE);
 
 /** On: every key is added; off: every one is taken away, so no other key of the vacancy keeps it marked. */
-export async function setDuplicate(keys: string[], on: boolean): Promise<void> {
+async function set(key: string, keys: string[], on: boolean): Promise<void> {
   const mine = new Set(keys.filter(Boolean).map(duplicateKey));
-  const list = (await loadDuplicates()).filter((k) => !mine.has(k));
-  await browser.storage.local.set({ [KEY]: on ? [...list, ...mine] : list });
+  const list = (await load(key)).filter((k) => !mine.has(k));
+  await browser.storage.local.set({ [key]: on ? [...list, ...mine] : list });
 }
+export const setDuplicate = (keys: string[], on: boolean) => set(KEY, keys, on);
+export const setNotMine = (keys: string[], on: boolean) => set(NOT_MINE, keys, on);

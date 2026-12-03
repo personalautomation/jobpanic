@@ -247,6 +247,8 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
 - "Дубль" (the user's decision, 2026-12-02: it fits, but an application was sent before, so nothing to do): set in the Hirify window or
   on the vacancy's page (a toggle until it is sent), kept in the browser by the vacancy's canonical addresses and analysis ids (`lib/duplicates.ts`; a repeat found by its text has another address); the row is grey with
   the stage `duplicate`, no todo and no buttons to apply, unless the vacancy was sent after all.
+- The vacancy's page has its buttons at the top (the user's decision, 2026-12-03): 📂, the marks, 📄 Резюме (no folder), Дубль, "Не моё"
+  (kept like Дубль, `notMine` in `lib/duplicates.ts`: the stage `unfit`, no todo, unless sent) and, for a Hirify page, "↗ Открыть оригинал".
 - `Stage` = how far it is, `Todo` = what to do: reply (a person, not a no-reply address, wrote the last letter; a later letter of the
   user or a later note ends it), draft, quiet (`QUIET_DAYS`), fits. Numbers are filters too. Never "mark it as sent" (the user's decision, 2026-12-02):
   what proves it was sent marks it, below.

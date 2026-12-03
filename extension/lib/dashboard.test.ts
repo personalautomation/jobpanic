@@ -120,6 +120,15 @@ it('shows a vacancy marked "Duplicate" as such, with nothing to do, unless it wa
   expect(vacancies({ applications: [], analyses: [analysis('s1')], notes: {}, duplicates: ['s1'] }, now)[0]).toMatchObject({ stage: 'duplicate' });
 });
 
+it('shows a vacancy marked "Not mine" as unfit, with nothing to do, unless it was sent after all', () => {
+  const notMine = ['s1'];
+  const loose = vacancies({ applications: [], analyses: [analysis('s1')], notes: {}, notMine }, now)[0]!;
+  expect(loose).toMatchObject({ stage: 'unfit' });
+  expect(loose.todo).toBeUndefined();
+  expect(one({ status: 'ready', appliedAt: undefined }, { notMine: ['https://jobs.com/s1'] })).toMatchObject({ stage: 'unfit' });
+  expect(one({}, { notMine })).toMatchObject({ stage: 'sent' });
+});
+
 it('joins the analysis of an original posting to the one it was found from, also without a folder', () => {
   const hirify = analysis('h1', 'Acme', { url: 'https://hirify.me/jobs/1-pm', sourceUrl: 'https://acme.com/jobs/7?utm_source=x' });
   const own = analysis('o1', 'Acme Inc', { url: 'https://acme.com/jobs/7', createdAt: at(2) });
