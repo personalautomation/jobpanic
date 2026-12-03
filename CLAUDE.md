@@ -202,7 +202,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   The click only opens a tab (`openOriginalTab`, on `waiting.html`: an icon click there opens the panel, not the dashboard) with its panel and
   its job in `storage.session`, under a key named in its address (the user's decisions, 2026-12-02/03: at once; and its panel does the work, since the panel clicked goes away
   with its tab in the back): that panel reveals, follows the first link and links it only when `confident`, as any original (`runOriginalJob`,
-  `lib/original-job.ts`), shows what Hirify gave, then analyses the page. Chats and e-mails are shown; its Telegram
+  `lib/original-job.ts`), shows what Hirify gave, then analyses the page. Without a link (only contacts) the tab stays on `waiting.html`, which shows what the reveal gave, and its panel shows the analysis of Hirify's page (a repeat: `analyzePage` with the job's page, kept with the outcome in `storage.session` for later runs, `doneOriginalJob`), for the resume and the message to the contact. Chats and e-mails are shown; its Telegram
   contacts are also saved as `hirify.json` in the analysis (`/sessions/:id/hirify`; skipped when the companion is off or lacks it) and linked by themselves (Telegram section).
 - MCP is for Claude only (OAuth, no key): the options page just shows its address. A webhook needs a public address, which the companion does not have.
 - The queue (the user's decisions, 2026-12-02): new vacancies are the messages of Hirify's bot (@hirifyme_bot, alerts of the saved

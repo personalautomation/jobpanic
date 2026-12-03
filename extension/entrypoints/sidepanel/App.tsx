@@ -49,10 +49,10 @@ import { BUILD_ID } from '../../lib/version.ts';
 import { type PageCapture, capturePage } from '../../lib/extract.ts';
 import { type History as HistoryList, type KnownStatus, type LocalAnswer, OldBackground, analyzeDirect, backgroundIsOld, checkRepeat, history, knownStatus, recall, saveDirect, saveForm, saveSource, setMark, syncMemory } from '../../lib/engine-client.ts';
 import { type OpenedFrom, findSource, openSourceTab, openedFrom, originalJob } from '../../lib/source.ts';
-import { type OriginalOutcome, runOriginalJob } from '../../lib/original-job.ts';
+import { type OriginalOutcome, doneOriginalJob, runOriginalJob } from '../../lib/original-job.ts';
 import { hirifySlug } from '../../lib/hirify.ts';
 import { HirifyOriginal, RevealedInfo } from '../../lib/HirifyOriginal.tsx';
-import { fromLocal } from '../../lib/analyze-page.ts';
+import { analyzePage, fromLocal } from '../../lib/analyze-page.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { Mail } from '../../lib/Mail.tsx';
 import { MarkButton } from '../../lib/MarkButton.tsx';
@@ -397,12 +397,31 @@ export default function App() {
       // A Hirify original's tab: its panel reveals, follows the link and checks it first; then the page it was led to.
       // Kept for the tab's later runs: what the reveal gave is shown nowhere else.
       const job = tab?.id ? await originalJob(tab) : undefined;
+      // Without a link (Hirify gave only contacts) the vacancy is Hirify's page: its analysis is shown here (a repeat,
+      // nothing paid), with the resume and the message to the contact (the user's decision, 2026-12-03).
+      let hirifyPage: PageCapture | undefined;
       if (tab?.id && job) {
         const outcome = await runOriginalJob(tab.id, job.key, job.job, (s) => no === runNo.current && setState({ kind: 'loading', url: '', step: s }));
         setRevealed(outcome);
-        if (outcome.error || !outcome.revealed?.links.length) return setState({ kind: 'idle' });
-        await waitTabComplete(tab.id);
-        tab = await browser.tabs.get(tab.id);
+        if (outcome.error) return setState({ kind: 'idle' });
+        if (!outcome.revealed?.links.length) hirifyPage = job.job.page;
+        else {
+          await waitTabComplete(tab.id);
+          tab = await browser.tabs.get(tab.id);
+        }
+      } else if (tab) {
+        const done = await doneOriginalJob(tab);
+        if (done) {
+          setRevealed(done);
+          if (done.error) return setState({ kind: 'idle' });
+          if (!done.revealed?.links.length) hirifyPage = done.job.page;
+        }
+      }
+      if (hirifyPage) {
+        const page = hirifyPage;
+        analyzedUrl.current = ''; // the tab stays on the waiting page: never "another page" there
+        const { data, link } = await analyzePage(page, (step) => no === runNo.current && setState({ kind: 'loading', url: page.url, step }), force);
+        return show(page, data, link);
       }
       if (!tab?.id || !tab.url?.startsWith('http')) throw withDetails(new Error(tr('Откройте страницу вакансии и нажмите на иконку ещё раз.', 'Open a job page and click the icon again.')), { expected: true });
       analyzedUrl.current = tab.url;
