@@ -88,14 +88,15 @@ export function capturePage(withHtml = false): PageCapture {
   // analysis is refused before the model call (tooShort).
   if (icims) return { ...base, title, company: '', header: '', description: text(frame?.querySelector('.iCIMS_JobContent') ?? frame?.body).slice(0, 60000), source: 'ats' };
 
-  const ats = first([
+  // Only a block with the text itself: on Recruitee `job-description` is the class of its heading alone (2026-12-03).
+  const ats = [
     '[data-automation-id="jobPostingPage"]', // Workday
     '[data-automation-id="jobPostingDescription"]',
     '.job__description', '#content .job-post', '#app_body', // Greenhouse
     '.posting-page', '.section-wrapper.page-full-width', // Lever
     '.ashby-job-posting-right-pane', // Ashby
     '[class*="job-description"]', '[id*="job-description"]',
-  ]);
+  ].flatMap((sel) => [...document.querySelectorAll(sel)]).find((el) => text(el).length >= 200);
   if (ats) return { ...base, title, company: '', header: '', description: text(ats), source: 'ats' };
 
   const main = first(['main', 'article', '[role="main"]']) ?? document.body;
