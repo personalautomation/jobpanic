@@ -12,7 +12,7 @@ import { useLang } from '../../lib/lang.ts';
 import { Question } from '../../lib/Mail.tsx';
 import { MarkButton } from '../../lib/MarkButton.tsx';
 import { duplicateKey, loadDuplicates, loadNotMine, setDuplicate, setNotMine } from '../../lib/duplicates.ts';
-import { HirifySite } from '../../lib/HirifyOriginal.tsx';
+import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
 import { hirifySlug } from '../../lib/hirify.ts';
 import { mount } from '../../lib/mount.tsx';
 import { logProblem } from '../../lib/problems.ts';
@@ -239,8 +239,11 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
   // Only "sent" makes the folder the others need.
   const kinds: Mark['kind'][] = app ? ['applied', 'interview', 'rejected'] : ['applied'];
   const [main] = v.analyses;
-  // Its page on Hirify, whose panel has "Open the original": here the analysis of that page is not known.
   const hirifyUrl = vacancyLinks(app, v.url).find((u) => hirifySlug(u));
+  // "Open the original" with the analysis made from Hirify's page, while no other page of the vacancy was analysed and its
+  // original was not found: then the original is known, and a reveal would be spent for nothing.
+  const fromHirify = v.analyses.find((x) => x.url && hirifySlug(x.url));
+  const original = fromHirify && !fromHirify.sourceFound && v.analyses.every((x) => x.url && hirifySlug(x.url)) && app?.status !== 'applied';
   return (
     <div className="row marks">
       {app?.folder && here && (
@@ -295,6 +298,13 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
         </>
       )}
       {hirifyUrl && <HirifySite url={hirifyUrl} />}
+      {original && (
+        <HirifyOriginal
+          d={{ sessionId: fromHirify.id, clientId: fromHirify.clientId, result: { vacancy: { title: app?.title || v.title } } }}
+          page={{ url: fromHirify.url!, pageTitle: v.title, title: v.title, company: v.company, header: v.header, description: v.description, source: 'page' }}
+          inRow
+        />
+      )}
     </div>
   );
 }

@@ -249,7 +249,8 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   the stage `duplicate`, no todo and no buttons to apply, unless the vacancy was sent after all.
 - The vacancy's page has its buttons at the top (the user's decision, 2026-12-03): 📂, the marks, 📄 Резюме (no folder), Дубль, "Не моё"
   (kept like Дубль, `notMine` in `lib/duplicates.ts`: the stage `unfit`, no todo, unless sent; "Не моё" of the Hirify window sets it too) and, with a Hirify link,
-  the yellow "Hirify ↗" (its page there, whose panel has "Open the original": the page does not know which analysis is of Hirify's page).
+  the yellow "Hirify ↗" (its page there); "↗ Контакты" (Open the original) with the analysis made from Hirify's page (each analysis
+  carries its `url` and `sourceFound`), only while no other page of the vacancy was analysed and no original was found.
 - `Stage` = how far it is, `Todo` = what to do: reply (a person, not a no-reply address, wrote the last letter; a later letter of the
   user or a later note ends it), draft, quiet (`QUIET_DAYS`), fits. Numbers are filters too. Never "mark it as sent" (the user's decision, 2026-12-02):
   what proves it was sent marks it, below.

@@ -17,7 +17,8 @@ import { openOriginalTab } from './source.ts';
  * one reveal of the day's allowance, so only on a click; a second click on the same vacancy is free.
  */
 export function HirifyOriginal({ d, page, onRevealed, inRow }: {
-  d: AnalyzeResponse;
+  /** The analysis of Hirify's page: its ids and the position. */
+  d: Pick<AnalyzeResponse, 'clientId' | 'sessionId'> & { result: { vacancy: { title: string; position?: string } } };
   page: PageCapture;
   onRevealed?: () => void;
   /** In the Hirify queue's row of actions (the user's decision, 2026-12-02): the button highlighted, what it says under the row. */

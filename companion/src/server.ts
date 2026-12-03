@@ -248,6 +248,7 @@ function savedAnswer(sessionsDir: string, id: string) {
   const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));
   return {
     createdAt: meta.createdAt as string,
+    url: meta.url as string,
     data: {
       sessionId: id,
       sessionPath: toWindowsPath(dir),
@@ -1136,7 +1137,7 @@ app.post('/sessions/:id/vacancy', async (c) => {
       company: ref?.app.company ?? analysis?.data.result.vacancy.company ?? '',
       title: ref?.app.title ?? analysis?.data.result.vacancy.title ?? '',
       ...v,
-      analyses: analyses.map(({ createdAt, data }) => ({ id: data.sessionId, clientId: data.clientId, createdAt, report: renderReport(data) })), // in the interface language
+      analyses: analyses.map(({ createdAt, url, data }) => ({ id: data.sessionId, clientId: data.clientId, createdAt, url, sourceFound: data.source?.status === 'found', report: renderReport(data) })), // in the interface language
       letters,
       notes: notesOf(rootDirOf(s), ref, idsOfVacancy(s, id, ref)),
       questions: ref ? mailQuestions(rootDirOf(s), apps).questions.filter((q) => ref.app.sessionIds.includes(q.application)) : [],

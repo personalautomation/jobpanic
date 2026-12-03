@@ -256,6 +256,10 @@ export interface SavedAnalysis {
   id: string;
   clientId?: string;
   createdAt: string;
+  /** The page it was made from (older companions: none). */
+  url?: string;
+  /** Its original posting was found (`source.json`). */
+  sourceFound?: boolean;
   /** In the interface language. */
   report: string;
 }
