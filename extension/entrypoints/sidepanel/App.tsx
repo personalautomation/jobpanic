@@ -573,7 +573,8 @@ export default function App() {
         <>
           {revealed && <RevealedInfo o={revealed} />}
           {/* Without a link there is no page to analyse: "open a job page" would only confuse. */}
-          {!(revealed && state.kind === 'idle') && <Analysis state={state} onForce={() => run(true)} live={live} setLive={setLive} />}
+          {/* Hirify gave no link here: "Open the original" would only reveal the same again. */}
+          {!(revealed && state.kind === 'idle') && <Analysis state={state} onForce={() => run(true)} live={live} setLive={setLive} noOriginal={!!revealed && !revealed.revealed?.links.length} />}
         </>
       )}
     </div>
@@ -828,7 +829,8 @@ export function Analysis({ state, onForce, live, setLive, noOriginal }: {
       <AcceptButton sessionId={d.sessionId} app={app!} onChange={setApp} />
       {app!.readyAt && <CopyCvPathButton app={app!} />}
       <AppliedButton sessionId={d.sessionId} app={app} onChange={setApp} />
-      {app!.readyAt && (!!r.contacts?.length || !!app!.telegram?.contacts?.length || !!app!.emails?.some((e) => e.source === 'user')) && <TelegramSend sessionId={d.sessionId} onChange={setApp} />}
+      {/* The companion knows every contact (also those Hirify gave); it shows nothing when there is none. */}
+      {app!.readyAt && <TelegramSend sessionId={d.sessionId} onChange={setApp} />}
     </div>
   ) : null;
   // The copy may have been made from another template since the answer came.
