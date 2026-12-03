@@ -128,6 +128,8 @@ export interface HirifyApplication {
   interviewAt?: string;
   /** Set by the companion: its analyses of this page. None: the vacancy is not here. */
   sessionIds?: string[];
+  /** Set by the companion: an analysis here (with a folder or not) is of a vacancy of this company. */
+  companyHere?: boolean;
 }
 
 export const isHirifyApplication = (x: unknown): x is HirifyApplication => {

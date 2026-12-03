@@ -14,7 +14,7 @@ import { sessionCost } from './cost.ts';
 import { findMatches, findSession, mustBeComplete, parseVacancyMd, savedSessions, scanSessions, vacancyGroup } from './vacancy-match.ts';
 import { once } from '../../shared/once.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
-import { type SentBefore, isNamed, sentTo } from '../../shared/company.ts';
+import { type SentBefore, isNamed, sameCompany, sentTo } from '../../shared/company.ts';
 import { type ChatContext, type SavedTurn, isSavedTurn, mergeTurns, savedTurn } from '../../shared/chat.ts';
 import { isSavedForm } from '../../shared/forms.ts';
 import { type ManualChoice, isManual } from '../../shared/manual.ts';
@@ -873,6 +873,7 @@ app.post('/mail/check', async (c) => {
   const sessions = Array.isArray(given) && given.length ? savedSessions(sessionsDirOf(settings)).filter((x) => x.ok) : [];
   const hirify = (Array.isArray(given) ? given.filter(isHirifyApplication) : []).map((h) => ({
     ...h, sessionIds: sessions.filter((x) => canonicalUrl(x.url) === canonicalUrl(h.url)).map((x) => x.id).sort(),
+    companyHere: sessions.some((x) => sameCompany(x.company, h.company)),
   }));
   try {
     // Hirify's marks first: then its letters find the folders they make.

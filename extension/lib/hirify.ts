@@ -63,7 +63,7 @@ export async function hirifyApplications(key: string): Promise<HirifyApplication
     if (!appliedAt) continue;
     const rejectedAt = /reject/i.test(stage) ? at(/reject/i) : undefined;
     const interviewAt = /interview/i.test(stage) ? at(/interview/i) : undefined;
-    list.push({ applicationId, url: a.url, company: String(a.company ?? ''), stage, appliedAt, ...(rejectedAt && { rejectedAt }), ...(interviewAt && { interviewAt }) });
+    list.push({ applicationId, url: a.url, company: a.company_masked || typeof a.company !== 'string' ? '' : a.company.trim(), stage, appliedAt, ...(rejectedAt && { rejectedAt }), ...(interviewAt && { interviewAt }) });
   }
   return list;
 }

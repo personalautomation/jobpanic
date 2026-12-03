@@ -792,10 +792,12 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
         if (decided?.certain) changed.add(decided.ref);
         // A refusal of Hirify for an application that is no vacancy here: saved and to the trash (the user's decision).
         const hirify = !decided && hirifyOf(letters, d.hirify);
-        // Only when no application here is to that company (the user's decision, 2026-12-03): one may be this vacancy,
-        // analysed from another page; then the letter stays unlinked, to be linked by hand. A name that may be no name: kept.
+        // Only when no application or analysis here is of that company (the user's decision, 2026-12-03): one may be this
+        // vacancy, analysed from another page; then the letter stays unlinked, to be linked by hand. A name that may be no
+        // name, or in Cyrillic (the analyses name companies in Latin letters): kept.
         const { company } = hirify ? hirify.item : { company: '' };
-        if (hirify && !hirify.item.sessionIds?.length && !hirify.ref(apps) && sameCompany(company, company) && !apps.some((a) => sameCompany(a.app.company, company)) && /reject/i.test(hirify.item.stage))
+        const sure = sameCompany(company, company) && !/[а-яё]/i.test(company);
+        if (hirify && !hirify.item.sessionIds?.length && !hirify.ref(apps) && sure && !hirify.item.companyHere && !apps.some((a) => sameCompany(a.app.company, company)) && /reject/i.test(hirify.item.stage))
           trashLoose(rootDir, letters.filter((l, n) => judgement.letters.some((x) => x.letter === n + 1 && x.kind === 'rejected' && x.sure && !!x.quote && mentions(`${l.subject}\n${l.text}`, x.quote))));
         const pairs = [...(addressed.get(threadId) ?? []).map((ref) => pair(threadId, ref.app.sessionIds[0]!)), ...(hirifyRead.has(threadId) ? [pair(threadId, 'hirify')] : [])];
         if (pairs.length) changeState(rootDir, (s) => void (s.revisited = [...new Set([...(s.revisited ?? []), ...pairs])]));

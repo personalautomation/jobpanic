@@ -900,20 +900,30 @@ it('links a letter of Hirify by the application it names; a refusal of one that 
     { applicationId: 33, company: 'Beta Labs', url: 'https://hirify.me/jobs/3-pm', stage: 'Applied', appliedAt: '2026-11-27T12:00:00.000Z' },
     // Another vacancy of a company applied to here: may be one analysed from another page, so left alone.
     { applicationId: 44, company: 'Acme', url: 'https://hirify.me/jobs/4-pm', stage: 'Rejected', appliedAt: '2026-11-27T12:00:00.000Z' },
+    // A name hidden, in Cyrillic, or of an analysis without a folder: kept too.
+    { applicationId: 55, company: '', url: 'https://hirify.me/jobs/5-pm', stage: 'Rejected', appliedAt: '2026-11-27T12:00:00.000Z' },
+    { applicationId: 66, company: 'Яндекс', url: 'https://hirify.me/jobs/6-pm', stage: 'Rejected', appliedAt: '2026-11-27T12:00:00.000Z' },
+    { applicationId: 77, company: 'Gamma', companyHere: true, url: 'https://hirify.me/jobs/7-pm', stage: 'Rejected', appliedAt: '2026-11-27T12:00:00.000Z' },
   ];
   const letter = (id: string, n: number) => [{ id, from: 'Hirify <no-reply@hirify.me>', subject: `Отказ ${id}`, text: `Компания решила не продолжать. https://hirify.me/applications/${n}` }];
   box.a = letter('a', 11);
   box.b = letter('b', 22);
   box.c = letter('c', 33);
   box.d = letter('d', 44);
+  box.e = letter('e', 55);
+  box.f = letter('f', 66);
+  box.g = letter('g', 77);
   const no = { kind: 'rejected' as const, quote: 'решила не продолжать' };
   says.a = { letters: [no] };
   says.b = { letters: [no] };
   says.c = { letters: [no] };
   says.d = { letters: [no] };
+  says.e = { letters: [no] };
+  says.f = { letters: [no] };
+  says.g = { letters: [no] };
   const r = await checkMail(root, { ...deps, hirify });
   expect(readApplication(folder)).toMatchObject({ rejectedAt: '2026-12-01T10:00:00.000Z', mail: [{ id: 'a', kind: 'rejected' }] });
-  expect(r.report.unlinked.map((l) => l.id)).toEqual(['b', 'c', 'd']);
+  expect(r.report.unlinked.map((l) => l.id)).toEqual(['b', 'c', 'd', 'e', 'f', 'g']);
   // Only the refusal of an application that Hirify says was refused, its text kept; journaled.
   expect(trashed().sort()).toEqual(['a', 'b']);
   expect(texts(path.join(root, 'mail', 'hirify'))).toHaveLength(1);
