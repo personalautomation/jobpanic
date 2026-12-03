@@ -512,8 +512,9 @@ function hirifyMarks(list: HirifyApplication[], settings: Folders): Mark[] {
     const id = ids.at(-1);
     if (!id) return [];
     // A mark set already stays as it is: its time links the letters ("sent"), and the first date stays.
-    const app = apps.find((a) => ids.some((x) => a.app.sessionIds.includes(x)))?.app;
-    const set = (k: Mark['kind']) => (k === 'applied' ? app?.status === 'applied' : !!app?.[`${k}At`]);
+    const app = apps.find((a) => ids.some((x) => a.app.sessionIds.includes(x)) || a.app.urls?.some((u) => canonicalUrl(u) === canonicalUrl(h.url)))?.app;
+    // Nor one the user clicked either way: theirs.
+    const set = (k: Mark['kind']) => !!app?.[`${k}ChangedAt`] || (k === 'applied' ? app?.status === 'applied' : !!app?.[`${k}At`]);
     const at = (t?: string) => (t && !Number.isNaN(Date.parse(t)) ? t : '');
     return [
       { id, kind: 'applied' as const, value: true, at: at(h.appliedAt) },

@@ -40,7 +40,7 @@ export function mailAudit(rootDir: string): MailAudit {
   return {
     since: journal[0]?.at,
     events: [...journal, ...restored].sort((a, b) => b.at.localeCompare(a.at)),
-    waiting: { trash: letters.filter((l) => l.letter.trash === 'wanted'), label },
+    waiting: { trash: letters.filter((l) => l.letter.trash === 'wanted'), label, loose: (state.trashLoose ?? []).map(briefly) },
     letters: letters.sort((a, b) => b.letter.date.localeCompare(a.letter.date)),
     emails: apps.filter((a) => a.app.emails?.length).map((a) => ({ ...vacancyOf(a), emails: a.app.emails! })),
     unlinked: [...(state.unlinked ?? [])].sort((a, b) => b.date.localeCompare(a.date)),

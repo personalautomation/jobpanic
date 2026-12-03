@@ -99,7 +99,7 @@ function Journal({ data, query }: { data: AuditData; query: string }) {
     [data, only, query],
   );
   const count = (f: typeof only) => data.events.filter((e) => (f === 'all' ? true : f === 'failed' ? failed(e) : e.action === f)).length;
-  const waiting = data.waiting.trash.length + data.waiting.label.length;
+  const waiting = data.waiting.trash.length + data.waiting.label.length + data.waiting.loose.length;
   return (
     <>
       <p className="muted small">
@@ -122,6 +122,7 @@ function Journal({ data, query }: { data: AuditData; query: string }) {
         <details className="card small">
           <summary>{tr(`Ждут следующей проверки почты: ${waiting}`, `Waiting for the next mail check: ${waiting}`)}</summary>
           {data.waiting.trash.map((l) => <div key={l.letter.id}>🗑 <Letter m={l.letter} /> · <Vacancy v={l} /></div>)}
+          {data.waiting.loose.map((m) => <div key={m.id}>🗑 <Letter m={m} /> · {tr('отказ Hirify, вакансии нет в JobPanic', 'a refusal from Hirify, the vacancy is not in JobPanic')}</div>)}
           {data.waiting.label.map((m) => <div key={m.id}>🏷 <Letter m={m} /></div>)}
         </details>
       )}

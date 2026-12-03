@@ -271,10 +271,10 @@ export interface Known {
 /**
  * The Hirify application a thread is about: a letter of Hirify links to hirify.me/applications/<id>. Its vacancy is then
  * certain, without the model: the one that lists an analysis of its page, or has its page. Letters naming different
- * applications (Gmail threads Hirify's letters of one subject): none, the usual way decides.
+ * applications (Gmail threads Hirify's letters of one subject), or a vacancy the user said no to for this thread: none, the usual way decides.
  */
 export function hirifyOf(letters: Letter[], list: HirifyApplication[] = []): { item: HirifyApplication; ref: (apps: ApplicationRef[]) => ApplicationRef | undefined } | undefined {
-  const ids = new Set(letters.filter((l) => !l.sent && /@hirify\.me\b/i.test(l.from)).flatMap((l) => l.text.match(/hirify\.me\/applications\/(\d+)/)?.[1] ?? []));
+  const ids = new Set(letters.filter((l) => !l.sent && /@hirify\.me\b/i.test(l.from)).flatMap((l) => [...l.text.matchAll(/hirify\.me\/applications\/(\d+)/g)].map((m) => m[1]!)));
   const item = ids.size === 1 ? list.find((a) => a.applicationId === Number([...ids][0])) : undefined;
   if (!item) return undefined;
   const url = canonicalUrl(item.url);
@@ -386,7 +386,8 @@ function choose(letters: Letter[], chosen: ApplicationRef | undefined, sure: boo
  * What to do with a thread: a linked one stays with its application, else see `choose`. A kind is sure only when its quote is in the letter. Null: about no application.
  */
 export function decide(letters: Letter[], j: Judgement, apps: ApplicationRef[], known: Known, given?: ApplicationRef): { ref: ApplicationRef; certain: boolean; letters: JudgedLetter[] } | null {
-  const linked = linkedTo(apps, letters[0]!.threadId) ?? given ?? hirifyOf(letters, known.hirify)?.ref?.(apps);
+  const byHirify = hirifyOf(letters, known.hirify)?.ref(apps);
+  const linked = linkedTo(apps, letters[0]!.threadId) ?? given ?? (byHirify && !known.refused(letters[0]!.threadId, byHirify) ? byHirify : undefined);
   const vacancy = linked ? { ref: linked, certain: true } : choose(letters, apps[j.application - 1], j.sure, apps, known);
   if (!vacancy) return null;
   const judged = letters.flatMap((l, n): JudgedLetter[] => {
@@ -733,7 +734,8 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   }
   // Hirify's letters name the application only in their text: read once more when the extension gave its applications.
   const fromHirify = (id: string, t: Listed) => !!d.hirify?.length && /@hirify\.me\b/i.test(t.from) && !linkedTo(apps, id) && !revisited.has(pair(id, 'hirify'));
-  for (const [id, t] of threads) if (fromHirify(id, t)) addressed.set(id, addressed.get(id) ?? []);
+  const hirifyRead = new Set([...threads].filter(([id, t]) => fromHirify(id, t)).map(([id]) => id));
+  for (const id of hirifyRead) addressed.set(id, addressed.get(id) ?? []);
   for (const [id, t] of threads) {
     const again = !asking.has(id) && (addressed.get(id)?.some((ref) => !isIn(revisited, id, ref)) || fromHirify(id, t));
     if (!t.ids.length && !again) threads.delete(id);
@@ -792,7 +794,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
         const hirify = !decided && hirifyOf(letters, d.hirify);
         if (hirify && !hirify.item.sessionIds?.length && /reject/i.test(hirify.item.stage))
           trashLoose(rootDir, letters.filter((l, n) => judgement.letters.some((x) => x.letter === n + 1 && x.kind === 'rejected' && x.sure && !!x.quote && mentions(`${l.subject}\n${l.text}`, x.quote))));
-        const pairs = [...(addressed.get(threadId) ?? []).map((ref) => pair(threadId, ref.app.sessionIds[0]!)), ...(d.hirify?.length && /@hirify\.me\b/i.test(letters[0]!.from) ? [pair(threadId, 'hirify')] : [])];
+        const pairs = [...(addressed.get(threadId) ?? []).map((ref) => pair(threadId, ref.app.sessionIds[0]!)), ...(hirifyRead.has(threadId) ? [pair(threadId, 'hirify')] : [])];
         if (pairs.length) changeState(rootDir, (s) => void (s.revisited = [...new Set([...(s.revisited ?? []), ...pairs])]));
         done([...(threads.get(threadId)?.ids ?? []), ...letters.map((l) => l.id)]);
       });
