@@ -502,8 +502,8 @@ function applyMarks(marks: Mark[], settings: Folders): { settled: Mark[]; applic
 
 /**
  * The applications sent through Hirify as marks dated by Hirify, for the vacancies analysed here (by their page on
- * Hirify; the user's decision, 2026-12-03: others are not added). As waiting marks: a later change of the user wins, and
- * the same mark again changes nothing.
+ * Hirify; the user's decision, 2026-12-03: others are not added). As waiting marks: a later change of the user wins; one
+ * set already, or older than the user's last click, is not sent (nothing to change).
  */
 function hirifyMarks(list: HirifyApplication[], settings: Folders): Mark[] {
   const { apps } = scanApplications(rootDirOf(settings));
@@ -512,15 +512,14 @@ function hirifyMarks(list: HirifyApplication[], settings: Folders): Mark[] {
     const id = ids.at(-1);
     if (!id) return [];
     // A mark set already stays as it is: its time links the letters ("sent"), and the first date stays.
-    const app = apps.find((a) => ids.some((x) => a.app.sessionIds.includes(x)) || a.app.urls?.some((u) => canonicalUrl(u) === canonicalUrl(h.url)))?.app;
-    // Nor one the user clicked either way: theirs.
-    const set = (k: Mark['kind']) => !!app?.[`${k}ChangedAt`] || (k === 'applied' ? app?.status === 'applied' : !!app?.[`${k}At`]);
+    const app = (apps.find((a) => ids.some((x) => a.app.sessionIds.includes(x))) ?? apps.find((a) => a.app.urls?.some((u) => canonicalUrl(u) === canonicalUrl(h.url))))?.app;
+    const set = (k: Mark['kind'], at: string) => (app?.[`${k}ChangedAt`] ?? '') >= at || (k === 'applied' ? app?.status === 'applied' : !!app?.[`${k}At`]);
     const at = (t?: string) => (t && !Number.isNaN(Date.parse(t)) ? t : '');
     return [
       { id, kind: 'applied' as const, value: true, at: at(h.appliedAt) },
       { id, kind: 'interview' as const, value: true, at: at(h.interviewAt) },
       { id, kind: 'rejected' as const, value: true, at: at(h.rejectedAt) },
-    ].filter((m) => m.at && !set(m.kind));
+    ].filter((m) => m.at && !set(m.kind, m.at));
   });
 }
 

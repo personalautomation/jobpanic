@@ -792,7 +792,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
         if (decided?.certain) changed.add(decided.ref);
         // A refusal of Hirify for an application that is no vacancy here: saved and to the trash (the user's decision).
         const hirify = !decided && hirifyOf(letters, d.hirify);
-        if (hirify && !hirify.item.sessionIds?.length && /reject/i.test(hirify.item.stage))
+        if (hirify && !hirify.item.sessionIds?.length && !hirify.ref(apps) && /reject/i.test(hirify.item.stage))
           trashLoose(rootDir, letters.filter((l, n) => judgement.letters.some((x) => x.letter === n + 1 && x.kind === 'rejected' && x.sure && !!x.quote && mentions(`${l.subject}\n${l.text}`, x.quote))));
         const pairs = [...(addressed.get(threadId) ?? []).map((ref) => pair(threadId, ref.app.sessionIds[0]!)), ...(hirifyRead.has(threadId) ? [pair(threadId, 'hirify')] : [])];
         if (pairs.length) changeState(rootDir, (s) => void (s.revisited = [...new Set([...(s.revisited ?? []), ...pairs])]));
