@@ -304,7 +304,8 @@ lists it, else has its address, lists one of its group, has its text, lists a co
 only use the lists in application.json.) Unconfirmed candidates are plain links, never linked. What a tab was opened from is in `storage.session` by its id (`openedFrom`), not in the panel's path (a click on
 the icon sets that again), and counts only while the tab shows that posting. An analysis made since the tab was opened (`since`,
 in the browser and in `/analyze`, `/repeat`) is a repeat (any earlier one too when the analysis it was found from was made from the
-employer's own text, a Hirify original: `sameText`, the user's decision, 2026-12-03), and one on its way is joined, so opening the panel again pays nothing; ↻ has no `sourceOf`. Result
+employer's own text, a Hirify original: `sameText`, the user's decisions, 2026-12-03: then that analysis is the repeat, looked up by its
+address whatever the texts' similarity, since Hirify says they are one), and one on its way is joined, so opening the panel again pays nothing; ↻ has no `sourceOf`. Result
 saved as `source.json` in the session and shown again on repeats. What is found in the browser waits in its own queue
 (`searches` in IndexedDB): the paid web search as soon as the model answers (closing the panel does not lose it, and it
 is not paid for twice), the result when the candidates are checked; `/sessions/:id/source` takes either, more than once.
