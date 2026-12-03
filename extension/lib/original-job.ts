@@ -7,7 +7,7 @@ import { type Revealed, hirifyOriginalText, revealHirify } from './hirify.ts';
 import { messageOf } from './action.ts';
 import { logProblem } from './problems.ts';
 import { loadSettings } from './settings.ts';
-import { type OriginalJob, openHirifyOriginal, originalJobDone, waitingPage } from './source.ts';
+import { type OriginalJob, openHirifyOriginal, originalJobDone, waitingJobKey } from './source.ts';
 
 /** What the reveal gave and whether the page was linked to the analysis; or why it failed. */
 export interface OriginalOutcome {
@@ -30,8 +30,7 @@ export const outcomeKey = (key: string) => `${key}:outcome`;
 
 /** A tab still on the waiting page whose job is done: what it gave, and the job. */
 export async function doneOriginalJob(tab: { url?: string; pendingUrl?: string }): Promise<(OriginalOutcome & { job?: OriginalJob }) | undefined> {
-  const url = tab.pendingUrl || tab.url || '';
-  const key = url.startsWith(waitingPage()) ? new URL(url).searchParams.get('job') : null;
+  const key = waitingJobKey(tab);
   if (!key) return undefined;
   const k = outcomeKey(key);
   return (await browser.storage.session.get(k))[k] as (OriginalOutcome & { job?: OriginalJob }) | undefined;

@@ -405,30 +405,24 @@ export default function App() {
       const job = tab?.id ? await originalJob(tab) : undefined;
       // Without a link (Hirify gave only contacts) the vacancy is Hirify's page: its analysis is shown here (a repeat,
       // nothing paid), with the resume and the message to the contact (the user's decision, 2026-12-03).
-      let hirifyPage: PageCapture | undefined;
-      if (tab?.id && job) {
-        const outcome = await runOriginalJob(tab.id, job.key, job.job, (s) => no === runNo.current && setState({ kind: 'loading', url: '', step: s }));
+      const outcome = tab?.id && job
+        ? { ...(await runOriginalJob(tab.id, job.key, job.job, (s) => no === runNo.current && setState({ kind: 'loading', url: '', step: s }))), job: job.job }
+        : tab && (await doneOriginalJob(tab));
+      if (outcome) {
         setRevealed(outcome);
         if (outcome.error) return setState({ kind: 'idle' });
-        if (!outcome.revealed?.links.length) hirifyPage = job.job.page;
-        else {
-          await waitTabComplete(tab.id);
-          tab = await browser.tabs.get(tab.id);
-          setRevealed({ ...outcome, url: tab.pendingUrl || tab.url });
-        }
-      } else if (tab) {
-        const done = await doneOriginalJob(tab);
-        if (done) {
-          setRevealed(done);
-          if (done.error) return setState({ kind: 'idle' });
-          if (!done.revealed?.links.length) hirifyPage = done.job?.page; // none in an outcome saved by an older build
-        }
       }
+      if (outcome && tab?.id && job && outcome.revealed?.links.length) {
+        await waitTabComplete(tab.id);
+        tab = await browser.tabs.get(tab.id);
+        setRevealed({ ...outcome, url: tab.pendingUrl || tab.url });
+      }
+      // None in an outcome saved by an older build.
+      const hirifyPage = outcome && !outcome.revealed?.links.length ? outcome.job?.page : undefined;
       if (hirifyPage) {
-        const page = hirifyPage;
         analyzedUrl.current = ''; // the tab stays on the waiting page: never "another page" there
-        const { data, link } = await analyzePage(page, (step) => no === runNo.current && setState({ kind: 'loading', url: page.url, step }), force);
-        return show(page, data, link);
+        const { data, link } = await analyzePage(hirifyPage, (step) => no === runNo.current && setState({ kind: 'loading', url: hirifyPage.url, step }), force);
+        return show(hirifyPage, data, link);
       }
       if (!tab?.id || !tab.url?.startsWith('http')) throw withDetails(new Error(tr('Откройте страницу вакансии и нажмите на иконку ещё раз.', 'Open a job page and click the icon again.')), { expected: true });
       analyzedUrl.current = tab.url;
@@ -904,7 +898,7 @@ export function Analysis({ state, onForce, live, setLive, noOriginal }: {
         </div>
       )}
       <SourceBar d={d} page={state.page} link={state.link} from={state.from} />
-      {!noOriginal && !state.from && d.source?.status !== 'found' && <HirifyOriginal key={d.clientId ?? d.sessionId} id={d.clientId ?? d.sessionId} title={d.result.vacancy.position || d.result.vacancy.title} page={state.page} />}
+      {!noOriginal && !state.from && d.source?.status !== 'found' && <HirifyOriginal key={d.clientId ?? d.sessionId} d={d} page={state.page} />}
       {d.template === 'not_mine' ? (
         // Why it is not mine (filter 1), open at once: the first thing to read on such a vacancy.
         <details className="banner error" open>

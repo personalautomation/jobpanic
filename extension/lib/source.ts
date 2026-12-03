@@ -197,10 +197,14 @@ export const waitingPage = () => browser.runtime.getURL('/waiting.html');
 
 /** The job of a tab still on the waiting page (by its address: `pendingUrl` while it loads), not dealt with yet. */
 export async function originalJob(tab: { url?: string; pendingUrl?: string }): Promise<{ key: string; job: OriginalJob } | undefined> {
-  const url = tab.pendingUrl || tab.url || '';
-  const key = url.startsWith(waitingPage()) ? new URL(url).searchParams.get('job') : null;
+  const key = waitingJobKey(tab);
   const job = key ? ((await browser.storage.session.get(key))[key] as OriginalJob | undefined) : undefined;
   return key && job ? { key, job } : undefined;
+}
+/** The key of the job named in a waiting page's address (`pendingUrl` while it loads); null on any other page. */
+export function waitingJobKey(tab: { url?: string; pendingUrl?: string }): string | null {
+  const url = tab.pendingUrl || tab.url || '';
+  return url.startsWith(waitingPage()) ? new URL(url).searchParams.get('job') : null;
 }
 export const originalJobDone = (key: string) => browser.storage.session.remove(key);
 

@@ -5,6 +5,7 @@ import { tr } from '../../shared/i18n.ts';
 import type { PageCapture } from '../../shared/prompt.ts';
 import { telegramUsername } from '../../shared/telegram.ts';
 import { hostOf } from '../../shared/urls.ts';
+import type { AnalyzeResponse } from './companion.ts';
 import { hirifySlug } from './hirify.ts';
 import type { OriginalOutcome } from './original-job.ts';
 import { logProblem } from './problems.ts';
@@ -15,15 +16,14 @@ import { openOriginalTab } from './source.ts';
  * On a vacancy's page on Hirify, with its API key: the page to apply on, instead of "Show contacts" there. It takes
  * one reveal of the day's allowance, so only on a click; a second click on the same vacancy is free.
  */
-export function HirifyOriginal({ id, title, page, onRevealed, inRow }: {
-  /** The analysis of Hirify's page (its session id or clientId), and the position. */
-  id: string;
-  title: string;
+export function HirifyOriginal({ d, page, onRevealed, inRow }: {
+  d: AnalyzeResponse;
   page: PageCapture;
   onRevealed?: () => void;
   /** In the Hirify queue's row of actions (the user's decision, 2026-12-02): the button highlighted, what it says under the row. */
   inRow?: boolean;
 }) {
+  const id = d.clientId ?? d.sessionId;
   const slug = hirifySlug(page.url);
   const [apiKey, setApiKey] = useState('');
   const [opened, setOpened] = useState(false);
@@ -34,7 +34,8 @@ export function HirifyOriginal({ id, title, page, onRevealed, inRow }: {
   const open = async () => {
     setError('');
     try {
-      await openOriginalTab({ slug, id, title, page });
+      const v = d.result.vacancy;
+      await openOriginalTab({ slug, id, title: v.position || v.title, page });
       setOpened(true);
       onRevealed?.();
     } catch (e) {
