@@ -895,21 +895,25 @@ it('links a letter of Hirify by the application it names; a refusal of one that 
   const folder = application('Acme', 'Project Manager');
   updateApplication(folder, (a) => void (a.urls = ['https://hirify.me/jobs/1-pm']));
   const hirify = [
-    { applicationId: 11, url: 'https://hirify.me/jobs/1-pm?utm_source=x', stage: 'Rejected', appliedAt: '2026-11-30T11:00:00.000Z' },
-    { applicationId: 22, url: 'https://hirify.me/jobs/2-pm', stage: 'Rejected', appliedAt: '2026-11-27T12:00:00.000Z' },
-    { applicationId: 33, url: 'https://hirify.me/jobs/3-pm', stage: 'Applied', appliedAt: '2026-11-27T12:00:00.000Z' },
+    { applicationId: 11, company: 'Beta Labs', url: 'https://hirify.me/jobs/1-pm?utm_source=x', stage: 'Rejected', appliedAt: '2026-11-30T11:00:00.000Z' },
+    { applicationId: 22, company: 'Beta Labs', url: 'https://hirify.me/jobs/2-pm', stage: 'Rejected', appliedAt: '2026-11-27T12:00:00.000Z' },
+    { applicationId: 33, company: 'Beta Labs', url: 'https://hirify.me/jobs/3-pm', stage: 'Applied', appliedAt: '2026-11-27T12:00:00.000Z' },
+    // Another vacancy of a company applied to here: may be one analysed from another page, so left alone.
+    { applicationId: 44, company: 'Acme', url: 'https://hirify.me/jobs/4-pm', stage: 'Rejected', appliedAt: '2026-11-27T12:00:00.000Z' },
   ];
   const letter = (id: string, n: number) => [{ id, from: 'Hirify <no-reply@hirify.me>', subject: `Отказ ${id}`, text: `Компания решила не продолжать. https://hirify.me/applications/${n}` }];
   box.a = letter('a', 11);
   box.b = letter('b', 22);
   box.c = letter('c', 33);
+  box.d = letter('d', 44);
   const no = { kind: 'rejected' as const, quote: 'решила не продолжать' };
   says.a = { letters: [no] };
   says.b = { letters: [no] };
   says.c = { letters: [no] };
+  says.d = { letters: [no] };
   const r = await checkMail(root, { ...deps, hirify });
   expect(readApplication(folder)).toMatchObject({ rejectedAt: '2026-12-01T10:00:00.000Z', mail: [{ id: 'a', kind: 'rejected' }] });
-  expect(r.report.unlinked.map((l) => l.id)).toEqual(['b', 'c']);
+  expect(r.report.unlinked.map((l) => l.id)).toEqual(['b', 'c', 'd']);
   // Only the refusal of an application that Hirify says was refused, its text kept; journaled.
   expect(trashed().sort()).toEqual(['a', 'b']);
   expect(texts(path.join(root, 'mail', 'hirify'))).toHaveLength(1);
@@ -924,8 +928,8 @@ it('never links or moves a Hirify thread whose letters name two applications, no
   const folder = application('Acme', 'Project Manager');
   updateApplication(folder, (a) => void (a.urls = ['https://hirify.me/jobs/1-pm']));
   const hirify = [
-    { applicationId: 11, url: 'https://hirify.me/jobs/1-pm', stage: 'Rejected', appliedAt: '2026-11-30T11:00:00.000Z' },
-    { applicationId: 22, url: 'https://hirify.me/jobs/2-pm', stage: 'Rejected', appliedAt: '2026-11-27T12:00:00.000Z' },
+    { applicationId: 11, company: 'Beta Labs', url: 'https://hirify.me/jobs/1-pm', stage: 'Rejected', appliedAt: '2026-11-30T11:00:00.000Z' },
+    { applicationId: 22, company: 'Beta Labs', url: 'https://hirify.me/jobs/2-pm', stage: 'Rejected', appliedAt: '2026-11-27T12:00:00.000Z' },
   ];
   const from = 'Hirify <no-reply@hirify.me>';
   box.two = [
@@ -945,7 +949,7 @@ it('never links or moves a Hirify thread whose letters name two applications, no
 it('does not link a Hirify thread again to a vacancy the user said no to for it', async () => {
   const folder = application('Acme', 'Project Manager');
   updateApplication(folder, (a) => void (a.urls = ['https://hirify.me/jobs/1-pm']));
-  const hirify = [{ applicationId: 11, url: 'https://hirify.me/jobs/1-pm', stage: 'Viewed', appliedAt: '2026-11-30T11:00:00.000Z' }];
+  const hirify = [{ applicationId: 11, company: 'Beta Labs', url: 'https://hirify.me/jobs/1-pm', stage: 'Viewed', appliedAt: '2026-11-30T11:00:00.000Z' }];
   box.t = [{ id: 't', from: 'Hirify <no-reply@hirify.me>', subject: 'Просмотрено', text: 'Ваш отклик просмотрен. https://hirify.me/applications/11' }];
   says.t = { letters: [{}] };
   await checkMail(root, { ...deps, hirify });

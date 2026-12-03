@@ -97,15 +97,15 @@ it('reads the applications sent through Hirify with the times of their history, 
     const id = url.match(/application_id=(\d+)/)?.[1];
     if (id) return Response.json({ ok: true, data: { history: history[id] } });
     return Response.json({ ok: true, data: [
-      { application_id: 56195, url: 'https://hirify.me/jobs/1-pm', date_applied: '2026-11-27', stage: 'Rejected' },
-      { application_id: 56786, url: 'https://hirify.me/jobs/2-pm', date_applied: '2026-11-30', stage: 'Rejected' },
+      { application_id: 56195, company: 'Andersen', url: 'https://hirify.me/jobs/1-pm', date_applied: '2026-11-27', stage: 'Rejected' },
+      { application_id: 56786, company: 'VL', url: 'https://hirify.me/jobs/2-pm', date_applied: '2026-11-30', stage: 'Rejected' },
       { application_id: 56805, url: 'https://hirify.me/jobs/3-pm', date_applied: '2026-11-30', stage: 'Viewed' },
       { tracker_id: 5, url: 'https://x.com', stage: 'Applied' },
     ] });
   });
   expect(await hirifyApplications('k')).toEqual([
-    { applicationId: 56195, url: 'https://hirify.me/jobs/1-pm', stage: 'Rejected', appliedAt: '2026-11-27T12:01:21.000Z', rejectedAt: '2026-12-03T10:13:37.000Z' },
-    { applicationId: 56786, url: 'https://hirify.me/jobs/2-pm', stage: 'Rejected', appliedAt: '2026-11-30T09:00:00.000Z' },
+    { applicationId: 56195, url: 'https://hirify.me/jobs/1-pm', company: 'Andersen', stage: 'Rejected', appliedAt: '2026-11-27T12:01:21.000Z', rejectedAt: '2026-12-03T10:13:37.000Z' },
+    { applicationId: 56786, url: 'https://hirify.me/jobs/2-pm', company: 'VL', stage: 'Rejected', appliedAt: '2026-11-30T09:00:00.000Z' },
   ]);
   expect(asked).toEqual(['/applications?source=hirify&per_page=50&page=1', '/application?application_id=56195', '/application?application_id=56786', '/application?application_id=56805']);
 });

@@ -502,8 +502,8 @@ function applyMarks(marks: Mark[], settings: Folders): { settled: Mark[]; applic
 
 /**
  * The applications sent through Hirify as marks dated by Hirify, for the vacancies analysed here (by their page on
- * Hirify; the user's decision, 2026-12-03: others are not added). As waiting marks: a later change of the user wins; one
- * set already, or older than the user's last click, is not sent (nothing to change).
+ * Hirify; the user's decision, 2026-12-03: others are not added). As waiting marks: a later change wins; one set already,
+ * or older than the mark's last change (a click, a letter, an earlier one of Hirify), is not sent (nothing to change).
  */
 function hirifyMarks(list: HirifyApplication[], settings: Folders): Mark[] {
   const { apps } = scanApplications(rootDirOf(settings));

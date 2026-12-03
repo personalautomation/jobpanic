@@ -231,7 +231,7 @@ export interface MailAudit {
   events: AuditEntry[];
   /** Still to be done by the next check. */
   /** `loose`: Hirify's refusals of applications that are no vacancy here, to the trash too. */
-  waiting: { trash: AuditLetter[]; label: MailBrief[]; loose: MailBrief[] };
+  waiting: { trash: AuditLetter[]; label: MailBrief[]; loose?: MailBrief[] };
   letters: AuditLetter[];
   emails: (ReportedApplication & { emails: VacancyEmail[] })[];
   /** Taken away from their vacancies by the user. */
