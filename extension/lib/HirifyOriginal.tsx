@@ -46,8 +46,9 @@ export function HirifyOriginal({ id, title, page, onRevealed, inRow }: {
   const Box = inRow ? 'span' : 'div';
   return (
     <Box className={inRow ? 'hirify-open' : 'banner info small'}>
-      <button className={inRow ? 'primary' : undefined} onClick={open} title={tr('Первый раз для вакансии тратит одно раскрытие контактов Hirify, повторно бесплатно', 'The first time for a vacancy takes one Hirify contact reveal; again it is free')}>
-        ↗ {tr('Открыть оригинал', 'Open the original')}
+      <button className={inRow ? 'primary' : undefined} onClick={open} title={tr('Раскрыть контакты и открыть оригинал вакансии. Первый раз для вакансии тратит одно раскрытие Hirify, повторно бесплатно', 'Reveal the contacts and open the original. The first time for a vacancy takes one Hirify reveal; again it is free')}>
+        {/* Short in the row: it must stay on one line (the user's request, 2026-12-03). */}
+        ↗ {inRow ? tr('Контакты', 'Contacts') : tr('Открыть оригинал', 'Open the original')}
       </button>
       {(opened || error) && (
         <div className={inRow ? 'hirify-found small' : 'sub'}>
