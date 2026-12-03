@@ -151,7 +151,7 @@ function Report({ title, r }: { title: string; r: MailReport }) {
         </details>
       )}
       {(r.newEmails?.length ?? 0) > 0 && (
-        <details className="small">
+        <details className="small" open>
           <summary>{tr('Новые адреса вакансий (письма с них привязываются к вакансии)', 'New addresses of vacancies (letters from them are linked to the vacancy)')}: {r.newEmails!.reduce((n, x) => n + x.addresses.length, 0)}</summary>
           {r.newEmails!.map((x) => (
             <div key={x.application}>
@@ -161,19 +161,19 @@ function Report({ title, r }: { title: string; r: MailReport }) {
         </details>
       )}
       {(r.trashedLetters?.length ?? 0) > 0 && (
-        <details className="small">
+        <details className="small" open>
           <summary>{tr('Убраны в корзину Gmail 🗑', 'Moved to the trash in Gmail 🗑')}: {r.trashedLetters!.length}</summary>
           <Letters mail={r.trashedLetters!} />
         </details>
       )}
       {(r.labeledLetters?.length ?? 0) > 0 && (
-        <details className="small">
+        <details className="small" open>
           <summary>{tr('С ярлыком «B Work»', 'Labelled “B Work”')}: {r.labeledLetters!.length}</summary>
           <Letters mail={r.labeledLetters!} />
         </details>
       )}
       {r.unlinked.length > 0 && (
-        <details className="small">
+        <details className="small" open>
           <summary>{tr('Прочитано, но не об этих вакансиях', 'Read, but not about these vacancies')}: {r.unlinked.length}</summary>
           <Letters mail={r.unlinked} />
         </details>
