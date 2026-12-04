@@ -309,6 +309,9 @@ function DashboardPage() {
             <option value="company">{tr('По компании', 'By company')}</option>
             <option value="cost">{tr('Сначала дорогие', 'Most expensive first')}</option>
           </select>
+          <button title={tr('Перечитать вакансии из companion и памяти браузера', 'Read the vacancies again from the companion and the browser’s memory')} disabled={busy} onClick={() => void load(true)}>
+            ↻ {busy ? tr('Обновляю…', 'Updating…') : tr('Обновить', 'Refresh')}
+          </button>
         </div>
         <div className="row chips">
           <Chip on={filter === 'all'} onClick={() => setFilter('all')}>{tr('Все', 'All')} {all.length}</Chip>
