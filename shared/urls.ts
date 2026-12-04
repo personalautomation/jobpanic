@@ -85,7 +85,7 @@ const ATS_HOSTS = [
 
 /**
  * The address names one vacancy, not a list of them: a LinkedIn job or post; a parameter that names the job; a last path
- * part with its id (5+ digits or a UUID at its start, or an id like R12345 at its end); on an ATS, the part after its
+ * part with its id (5+ digits or a UUID at its start, or at its end 5+ digits or an id like R1234: a year or a postal code is none); on an ATS, the part after its
  * job prefix (Workable /j/, Recruitee /o/, Breezy /p/). Pessimistic: a list linked as a vacancy would join other ones to it.
  */
 export function namesOneJob(url: string): boolean {
@@ -93,10 +93,11 @@ export function namesOneJob(url: string): boolean {
   if (!key || !isLink(url)) return false;
   if (key.startsWith('linkedin:') || /linkedin\.com\/(?:posts|feed\/update)\//.test(key)) return true;
   const u = new URL(url);
-  if ([...u.searchParams.keys()].some((k) => JOB_PARAM.test(k.toLowerCase()))) return true;
+  // The parameters the key kept: a click id (gclid, fbclid) ends in "id" too, but is dropped from it.
+  if ([...new URLSearchParams(key.split('?')[1] ?? '').keys()].some((k) => JOB_PARAM.test(k))) return true;
   const parts = u.pathname.split('/').filter(Boolean);
   const [before = '', last = ''] = parts.slice(-2).length === 2 ? parts.slice(-2) : ['', parts[0] ?? ''];
-  return ID_PART.test(last) || /[-_][a-z]{0,3}\d{4,}$/i.test(last) || (isAtsHost(url) && /^[jop]$/i.test(before) && !!last);
+  return ID_PART.test(last) || /[-_](?:[a-z]{1,3}\d{4,}|\d{5,})$/i.test(last) || (isAtsHost(url) && /^[jop]$/i.test(before) && !!last);
 }
 
 export function hostOf(url: string): string {

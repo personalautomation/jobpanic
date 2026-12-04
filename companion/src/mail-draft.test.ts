@@ -43,16 +43,17 @@ it('lists only the addresses written whole in the vacancy text, each once', () =
 
 it('writes the letter in the vacancy’s language, the title a link in the HTML', () => {
   const l = draftLetter(processed([], 'ru'), 'https://acme.com/jobs/1?a=1&b=2');
-  expect(l.subject).toBe('Отклик на вакансию Project Manager (Fintech)');
+  // The user's own rules/email-message.local.json may add to the subject (their name).
+  expect(l.subject).toMatch(/^Отклик на вакансию Project Manager \(Fintech\)/);
   expect(l.body).toContain('ищете Project Manager (Fintech) (https://acme.com/jobs/1?a=1&b=2).');
   expect(l.htmlBody).toContain('<a href="https://acme.com/jobs/1?a=1&amp;b=2">Project Manager (Fintech)</a>');
-  expect(draftLetter(processed([], 'de'), '').subject).toBe('Application: Project Manager (Fintech)');
+  expect(draftLetter(processed([], 'de'), '').subject).toMatch(/^Application: Project Manager \(Fintech\)/);
 });
 
 it('makes one draft with the resume by reference, records it and audits it; a draft is not sent', async () => {
   const { gmail, calls } = fake();
   const p = processed([email('jobs@acme.com'), email('press@acme.com', 'other')]);
-  const d = await makeDraft(root, { folder, app: readApplication(folder)! }, p, ['Jobs@acme.com', 'press@acme.com'], gmail, () => new Date('2026-12-02T11:00:00Z'));
+  const d = await makeDraft(root, { folder, app: readApplication(folder)! }, p, ['Jobs@acme.com', 'press@acme.com'], gmail, { now: () => new Date('2026-12-02T11:00:00Z') });
   expect(calls.map((c) => c.tool)).toEqual(['create_draft']);
   const input = calls[0].inputs[0];
   expect(input).toMatchObject({ to: ['jobs@acme.com', 'press@acme.com'], includeSignature: true, attachments: [{ filename: 'CV.docx' }] });
@@ -66,11 +67,17 @@ it('makes one draft with the resume by reference, records it and audits it; a dr
 
 it('sends the letter itself when asked: send_message, audited as a send, kept as sent; the copy of the resume is removed', async () => {
   const { gmail, calls } = fake();
-  const d = await makeDraft(root, { folder, app: readApplication(folder)! }, processed([email('jobs@acme.com')]), ['jobs@acme.com'], gmail, () => new Date('2026-12-02T11:00:00Z'), true);
+  const d = await makeDraft(root, { folder, app: readApplication(folder)! }, processed([email('jobs@acme.com')]), ['jobs@acme.com'], gmail, { now: () => new Date('2026-12-02T11:00:00Z'), send: true });
   expect(calls.map((c) => c.tool)).toEqual(['send_message']);
   expect(d).toMatchObject({ to: ['jobs@acme.com'], sent: true });
   expect(fs.existsSync(String(calls[0].inputs[0].attachments[0].content).split(':').slice(2).join(':'))).toBe(false);
   expect(readAudit(root)).toMatchObject([{ channel: 'gmail', action: 'send', ok: true, to: 'jobs@acme.com', file: 'CV.docx' }]);
+  // Never twice to one address: refused and journaled; a draft to it is still made.
+  await expect(makeDraft(root, { folder, app: readApplication(folder)! }, processed([email('jobs@acme.com')]), ['JOBS@acme.com'], gmail, { send: true })).rejects.toThrow(/уже отправлено/);
+  expect(calls).toHaveLength(1);
+  expect(readAudit(root)[1]).toMatchObject({ action: 'send', ok: false });
+  await makeDraft(root, { folder, app: readApplication(folder)! }, processed([email('jobs@acme.com')]), ['jobs@acme.com'], gmail);
+  expect(calls.map((c) => c.tool)).toEqual(['send_message', 'create_draft']);
 });
 
 it('takes the only draft call of its run as the draft, whatever the model retyped, with the recipients it used', async () => {

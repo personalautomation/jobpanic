@@ -3,8 +3,8 @@
 // words: without the tool it makes up calls and answers. Letters are written by strangers, so each run is given
 // one tool (an agent's list is the only one that also removes the tools of the other connectors, as sending mail),
 // the run that moves letters to the trash sees no letter, and a call nobody asked for is never taken as one asked for:
-// a write journals it (`unasked`). `send_message` is never
-// one of them: the application by e-mail is a draft (mail-draft.ts).
+// a write journals it (`unasked`). `create_draft` and `send_message` are used only for the application (mail-draft.ts),
+// each alone in its run, journaled as `draft` / `send`.
 import { isDeepStrictEqual } from 'node:util';
 import { tr } from '../../shared/i18n.ts';
 import type { AuditEntry } from '../../shared/mail.ts';

@@ -135,6 +135,8 @@ export async function sendApplication(
   getSender: () => Promise<TelegramSender>,
   now = () => new Date(),
   sessionsDir = '',
+  /** Once the checks passed (Word saves and closes the resume). */
+  before?: () => Promise<void>,
 ): Promise<SendResult> {
   const wanted = [...new Set(to.map((t) => t.replace(/^@/, '').toLowerCase()))];
   const app = readApplication(ref.folder);
@@ -154,6 +156,7 @@ export async function sendApplication(
   // Confirmed ones only: an unconfirmed one goes again when the user ticks it, after checking the chat.
   const already = new Set((app.telegram?.sent ?? []).filter((s) => !s.unconfirmed).map((s) => s.to.replace(/^@/, '').toLowerCase()));
   const { text: body, entities } = caption(processed, app.mainUrl?.url ?? app.urls[0] ?? '', app.title);
+  await before?.();
 
   const result: SendResult = { sent: [], failed: [] };
   const fail = (name: string, error: string) => {

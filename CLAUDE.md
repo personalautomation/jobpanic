@@ -417,7 +417,7 @@ page it has read, before anything is sent (a tab still loading has its old addre
    While a check goes on the panel asks `/mail/progress` every second (in the companion's memory; `share` is a guess). Analyses show their
    step and the time (`LoadingStep`), no share: how long Claude takes is not known. Both use `Progress.tsx`.
 7. Audit (the dashboard's «🔍 Аудит», `#audit`, `entrypoints/dashboard/Audit.tsx`, `/audit`, `companion/src/mail-audit.ts`): every
-   call that changes Gmail (`trash_message`, `label_message`, `create_label`, `create_draft`), done or failed, and one the model made with
+   call that changes Gmail (`trash_message`, `label_message`, `create_label`, `create_draft`, `send_message`), done or failed, and one the model made with
    an input nobody asked for (`unasked`: it may have changed Gmail all the same; the user's decision, 2026-12-02), is a line of the shared journal `<root>\audit.jsonl`
    (`companion/src/audit.ts`: `audit(root, channel, …)`, only appended to; `channel` gmail or telegram (see Telegram); the older Gmail lines stay in
    `<root>\mail\audit.jsonl`, read first, never written); what was done before it is restored from the trash times in application.json and the last report's labels (↺).
@@ -513,7 +513,7 @@ vacancy's analyses that is in the folder's vacancy.md, and one Hirify gave (`hir
 sending and their messages shown like those linked by hand; one unlinked on the page is kept in `telegram.removed`, never linked or offered again. Every sending, done, failed or refused, is an audit line (channel telegram).
 E-mail: next to it, "✉ Draft in Gmail" makes ONE Gmail DRAFT, and "📨 Send" (the user's decision, 2026-12-04: the text is shown, so the
 user can judge it) sends that letter at once (`send_message`, `/sessions/:id/email/send`; audited as `send`, channel gmail; it marks the
-application sent, as Telegram's does). Before either, and before Telegram's, the resume open in Word is saved and closed (`saveAndClose`).
+application sent, as Telegram's does; an address gets it once, refused after). Before either, and before Telegram's, once their checks passed, the resume open in Word is saved and closed (`saveAndClose`).
 The draft (`companion/src/mail-draft.ts`, `/sessions/:id/email/draft`, connector tool `create_draft` alone in its run), to the ticked
 addresses (the letter sent the same way, its tool `send_message`) of the analysis's `contacts` that are written whole in the folder's vacancy.md, and those linked by hand (never one unlinked, `emailsRemoved`) (`apply` ticked at first): the resume
 attached by a file reference (`sha256:<hash>:<path>`, filled in by Claude Code: its bytes never pass through the model; only a file in

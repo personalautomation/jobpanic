@@ -801,7 +801,7 @@ app.post('/sessions/:id/email/draft', jsonOr400(async (c) => {
   const to = Array.isArray(s.to) ? s.to.filter((t): t is string => typeof t === 'string') : [];
   if (!to.length) throw new Error(tr('Не выбран ни один адрес.', 'No address is ticked.'));
   const { ref, processed } = telegramTarget(s, c.req.param('id')!);
-  const draft = await inFolderOrder(ref.folder, async () => (await saveAndClose(ref), makeDraft(rootDirOf(s), ref, processed, to, gmail)));
+  const draft = await inFolderOrder(ref.folder, () => makeDraft(rootDirOf(s), ref, processed, to, gmail, { before: () => saveAndClose(ref) }));
   return { draft };
 }));
 
@@ -811,7 +811,7 @@ app.post('/sessions/:id/email/send', jsonOr400(async (c) => {
   const to = Array.isArray(s.to) ? s.to.filter((t): t is string => typeof t === 'string') : [];
   if (!to.length) throw new Error(tr('Не выбран ни один адрес.', 'No address is ticked.'));
   const { ref, processed } = telegramTarget(s, c.req.param('id')!);
-  const draft = await inFolderOrder(ref.folder, async () => (await saveAndClose(ref), makeDraft(rootDirOf(s), ref, processed, to, gmail, undefined, true)));
+  const draft = await inFolderOrder(ref.folder, () => makeDraft(rootDirOf(s), ref, processed, to, gmail, { send: true, before: () => saveAndClose(ref) }));
   let app = readApplication(ref.folder)!;
   if (app.status !== 'applied') {
     app = setMark(ref.folder, { kind: 'applied', value: true, at: draft.at });
@@ -831,7 +831,7 @@ app.post('/sessions/:id/telegram/send', jsonOr400(async (c) => {
   const to = Array.isArray(s.to) ? s.to.filter((t): t is string => typeof t === 'string') : [];
   if (!to.length) throw new Error(tr('Не выбран ни один контакт.', 'No contact is ticked.'));
   const { ref, processed } = telegramTarget(s, c.req.param('id')!);
-  const r = await inFolderOrder(ref.folder, async () => (await saveAndClose(ref), sendApplication(rootDirOf(s), ref, processed, to, telegramSender, undefined, sessionsDirOf(s))));
+  const r = await inFolderOrder(ref.folder, () => sendApplication(rootDirOf(s), ref, processed, to, telegramSender, undefined, sessionsDirOf(s), () => saveAndClose(ref)));
   let app = readApplication(ref.folder)!;
   const confirmed = r.sent.find((x) => !x.unconfirmed);
   if (confirmed && app.status !== 'applied') {
@@ -1008,7 +1008,7 @@ app.post('/sessions/:id/edit', jsonOr400(async (c) => {
 /** "The same vacancy as…": the one without a folder joins the other's (`join.ts`). */
 app.post('/sessions/:id/join', jsonOr400(async (c) => {
   const s = await c.req.json<Folders & { other?: string }>().catch(() => ({}) as Folders & { other?: string });
-  if (typeof s.other !== 'string' || !s.other) throw new Error('bad join');
+  if (typeof s.other !== 'string' || !s.other) throw new Error(tr('Не выбрана вакансия, к которой присоединить.', 'No vacancy to join is picked.'));
   const sessionsDir = sessionsDirOf(s);
   const a = vacancyById(s, c.req.param('id')!);
   const b = vacancyById(s, s.other);

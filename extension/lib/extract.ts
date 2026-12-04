@@ -13,7 +13,9 @@ export function capturePage(withHtml = false): PageCapture {
   const text = (el: Element | null | undefined) => ((el as HTMLElement | null)?.innerText ?? '').trim();
   // LinkedIn's new pages (saved posts, 2026-12-04) are shown in a frame of the same site over the feed, which stays in the
   // page unseen: what is shown, and selected, is in the frame.
-  const interop = document.querySelector<HTMLIFrameElement>('iframe[data-testid="interop-iframe"]')?.contentDocument;
+  // Shown only: it stays hidden in the page after a move inside LinkedIn to a job.
+  const interopFrame = document.querySelector<HTMLIFrameElement>('iframe[data-testid="interop-iframe"]');
+  const interop = interopFrame && interopFrame.getClientRects().length && interopFrame.offsetHeight > 0 ? interopFrame.contentDocument : null;
   const doc = interop && text(interop.body) ? interop : document;
   const first = (sels: string[]) => {
     for (const s of sels) {

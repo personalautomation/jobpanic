@@ -70,8 +70,8 @@ const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.doc
  * Makes the Gmail draft to `to` (addresses, checked against the vacancy's contacts). The application must be accepted
  * and have its resume file. A refusal is audited and thrown; Gmail's failure is audited and thrown.
  */
-/** `send`: the letter goes out at once (send_message), else a draft (create_draft). */
-export async function makeDraft(rootDir: string, ref: ApplicationRef, processed: PostProcessed, to: string[], gmail: Gmail, now = () => new Date(), send = false): Promise<EmailDraft> {
+/** `send`: the letter goes out at once (send_message), else a draft (create_draft). `before`: once the checks passed (Word saves and closes the resume). */
+export async function makeDraft(rootDir: string, ref: ApplicationRef, processed: PostProcessed, to: string[], gmail: Gmail, { now = () => new Date(), send = false, before }: { now?: () => Date; send?: boolean; before?: () => Promise<void> } = {}): Promise<EmailDraft> {
   const action = send ? 'send' : 'draft';
   const app = readApplication(ref.folder);
   const wanted = [...new Set(to.map((a) => a.trim().toLowerCase()))];
@@ -87,11 +87,16 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
   const known = new Set(emailContacts(processed, vacancyFileText(ref.folder), userEmails(app), app.emailsRemoved).map((c) => c.address));
   const strangers = wanted.filter((a) => !known.has(a));
   if (!wanted.length || strangers.length) return refuse(tr(`Этих адресов нет в тексте вакансии: ${strangers.join(', ')}`, `These addresses are not in the vacancy text: ${strangers.join(', ')}`));
+  // A letter cannot be taken back: one address gets it once.
+  const sentTo = new Set((app.emailDrafts ?? []).filter((d) => d.sent).flatMap((d) => d.to.map((a) => a.toLowerCase())));
+  const again = send ? wanted.filter((a) => sentTo.has(a)) : [];
+  if (again.length) return refuse(tr(`Письмо уже отправлено: ${again.join(', ')}`, `The letter was sent already: ${again.join(', ')}`));
+  await before?.();
 
   const letter = draftLetter(processed, app.mainUrl?.url ?? app.urls[0] ?? '', app.title);
   // Claude Code puts the file in by this reference when the call runs: its bytes never pass through the model. It attaches
   // only a file it may read, within its working folder (one on /mnt/c is refused, 2026-12-04): a copy there, for the call.
-  const bytes = fs.readFileSync(file);
+  const bytes = fs.readFileSync(file); // after `before`: what Word saved
   const sha = crypto.createHash('sha256').update(bytes).digest('hex');
   const copy = path.join(CLI_WORKDIR, 'attach', sha, app.cvFile);
   fs.mkdirSync(path.dirname(copy), { recursive: true });

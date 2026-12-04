@@ -105,8 +105,8 @@ function Journal({ data, query }: { data: AuditData; query: string }) {
     <>
       <p className="muted small">
         {tr(
-          'Плагин меняет в Gmail только это: убирает в корзину автоответы «резюме получено» (если письмо одно в переписке) и отказы, уже сохранённые в папке вакансии, и ставит ярлык «B Work» на письма о работе. Письма он не удаляет навсегда, не отправляет и не читает те, что не о работе. В Telegram он отправляет только отклик с резюме контакту вакансии, по вашей кнопке; сообщения он не меняет и не удаляет (мост к Telegram этого не умеет), здесь и каждая неудачная попытка.',
-          'The extension changes only this in Gmail: it moves to the trash automatic “application received” letters (when alone in their thread) and refusals already saved in the vacancy folder, and gives letters about work the label “B Work”. It never deletes letters for good, never sends any, and never reads those not about work. In Telegram it sends only the application with the resume to the vacancy’s contact, on your click; it never edits or deletes messages (the Telegram bridge cannot), and every failed attempt is here too.',
+          'Плагин меняет в Gmail только это: убирает в корзину автоответы «резюме получено» (если письмо одно в переписке) и отказы, уже сохранённые в папке вакансии, и ставит ярлык «B Work» на письма о работе. По вашей кнопке он создаёт черновик отклика или отправляет письмо с резюме на адрес вакансии. Письма он не удаляет навсегда и не читает те, что не о работе. В Telegram он отправляет только отклик с резюме контакту вакансии, по вашей кнопке; сообщения он не меняет и не удаляет (мост к Telegram этого не умеет), здесь и каждая неудачная попытка.',
+          'The extension changes only this in Gmail: it moves to the trash automatic “application received” letters (when alone in their thread) and refusals already saved in the vacancy folder, and gives letters about work the label “B Work”. On your click it makes an application draft or sends the letter with the resume to the vacancy’s address. It never deletes letters for good, and never reads those not about work. In Telegram it sends only the application with the resume to the vacancy’s contact, on your click; it never edits or deletes messages (the Telegram bridge cannot), and every failed attempt is here too.',
         )}{' '}
         {data.since
           ? tr(`Журнал ведётся с ${fmtDate(data.since, 'numeric')}; более ранние записи (↺) восстановлены по сохранённым данным: корзина — по времени в application.json, ярлыки — только из последней проверки.`, `The journal is kept since ${fmtDate(data.since, 'numeric')}; earlier entries (↺) are restored from what was saved: the trash by its time in application.json, labels only from the last check.`)
@@ -115,7 +115,7 @@ function Journal({ data, query }: { data: AuditData; query: string }) {
       <div className="row chips">
         {(['all', 'trash', 'label', 'send', 'draft', 'read', 'failed'] as const).filter((f) => (f !== 'send' && f !== 'draft' && f !== 'read') || count(f)).map((f) => (
           <button key={f} className={`chip ${only === f ? 'active' : ''}`} aria-pressed={only === f} onClick={() => setOnly(f)}>
-            {{ all: tr('Все', 'All'), trash: `🗑 ${tr('Корзина', 'Trash')}`, label: `🏷 ${tr('Ярлыки', 'Labels')}`, send: `✈ Telegram`, draft: `✉ ${tr('Черновики', 'Drafts')}`, read: `👁 ${tr('Очередь Hirify', 'Hirify queue')}`, failed: `⚠ ${tr('Не удалось или не по заказу', 'Failed or unasked')}` }[f]} {count(f)}
+            {{ all: tr('Все', 'All'), trash: `🗑 ${tr('Корзина', 'Trash')}`, label: `🏷 ${tr('Ярлыки', 'Labels')}`, send: `📨 ${tr('Отклики (Telegram, письма)', 'Applications (Telegram, letters)')}`, draft: `✉ ${tr('Черновики', 'Drafts')}`, read: `👁 ${tr('Очередь Hirify', 'Hirify queue')}`, failed: `⚠ ${tr('Не удалось или не по заказу', 'Failed or unasked')}` }[f]} {count(f)}
           </button>
         ))}
       </div>

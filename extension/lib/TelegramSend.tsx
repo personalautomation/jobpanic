@@ -98,6 +98,8 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
     });
   };
   const drafted = new Set(drafts.flatMap((d) => d.to));
+  // A letter cannot be taken back: an address it went to is not ticked again (the companion refuses it too).
+  const mailedTo = new Set(drafts.filter((d) => d.sent).flatMap((d) => d.to));
   const emailPart = emails.length > 0 && (
     <div className="telegram-send">
       <div className="row">
@@ -112,7 +114,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
         <label key={m.address} className="small" title={m.quote}>
           <input
             type="checkbox"
-            disabled={mail.busy}
+            disabled={mail.busy || mailedTo.has(m.address)}
             checked={mailTicked.has(m.address)}
             onChange={(e) => setMailTicked((t) => {
               const n = new Set(t);
@@ -122,7 +124,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
             })}
           />{' '}
           {m.address}
-          {drafts.some((d) => d.sent && d.to.includes(m.address)) ? ` ✓ ${tr('отправлено', 'sent')}` : drafted.has(m.address) ? ` ✓ ${tr('черновик есть', 'drafted')}` : !m.apply && <span className="muted"> · {tr('не для откликов', 'not for applications')}</span>}
+          {mailedTo.has(m.address) ? ` ✓ ${tr('отправлено', 'sent')}` : drafted.has(m.address) ? ` ✓ ${tr('черновик есть', 'drafted')}` : !m.apply && <span className="muted"> · {tr('не для откликов', 'not for applications')}</span>}
         </label>
       ))}
       {drafts.map((d) => d.url && <div key={d.draftId} className="small"><a href={d.url} target="_blank" rel="noreferrer">{d.sent ? `📨 ${tr('Открыть отправленное письмо', 'Open the letter sent')}` : `✉ ${tr('Открыть черновик', 'Open the draft')}`}</a> · {d.to.join(', ')}</div>)}

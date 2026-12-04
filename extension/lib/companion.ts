@@ -341,7 +341,8 @@ export const setTitle = (s: Settings, id: string, title: string) => inSession<{ 
 /** One Gmail draft of the application (the resume attached) to the ticked addresses; never sent. */
 export const emailDraft = (s: Settings, id: string, to: string[]) => inSession<{ draft: EmailDraft }>(s, id, 'email/draft', { to }, 300_000);
 /** The letter itself, sent at once; marks the application sent. */
-export const emailSend = (s: Settings, id: string, to: string[]) => inSession<{ draft: EmailDraft; application: Application }>(s, id, 'email/send', { to }, 300_000);
+// No time limit: Word and the Gmail run may take longer than any wait here, and the letter goes out whatever the panel does.
+export const emailSend = (s: Settings, id: string, to: string[]) => inSession<{ draft: EmailDraft; application: Application }>(s, id, 'email/send', { to });
 /** Sends the application (the resume and its caption) to the ticked contacts; marks it sent when one went out (confirmed). */
 export const telegramSend = (s: Settings, id: string, to: string[]) =>
   // No time limit: each contact may take minutes of upload, and the companion goes on whatever the panel does.
