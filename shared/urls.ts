@@ -51,6 +51,9 @@ export function canonicalUrl(url: string): string {
       // The last number: the title before it can have one too.
       const id = u.pathname.match(/\/jobs\/view\/(?:[^/]*-)?(\d{6,})/)?.[1] ?? u.searchParams.get('currentJobId');
       if (id) return `linkedin:${id}`;
+      // Only a post names one thing besides a job; the feed, saved items, searches and the like are lists:
+      // their address would make every vacancy selected there "the same" (the user's report, 2026-12-04).
+      if (!/^\/(posts|feed\/update)\//.test(u.pathname)) return '';
     }
     // Hash routes of single-page career sites (#/job/123, #!/jobs/9) identify the job too.
     let route = '';

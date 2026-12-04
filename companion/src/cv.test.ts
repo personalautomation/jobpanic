@@ -86,7 +86,7 @@ describe('an original posting and its aggregator page', () => {
     return dir;
   };
   const ensure = (sessionDir: string) => ensureApplication({ sessionDir, rootDir, masterCvDir: path.join(rootDir, 'none') });
-  const AGGREGATOR = 'https://www.linkedin.com/jobs/view/5';
+  const AGGREGATOR = 'https://www.linkedin.com/jobs/view/4000000005';
   const ORIGINAL = 'https://jobs.lever.co/acme/1';
 
   it.each(['A', 'O'])('have one folder, whichever it was made from (%s)', (from) => {
@@ -148,15 +148,15 @@ describe('an original posting and its aggregator page', () => {
     const copy = ensure(save('X', 'https://other.example/jobs/7', undefined, 'Hays', 'A')).folder;
     save('A', AGGREGATOR);
     expect(ensure(save('O', ORIGINAL, 'A')).folder).toBe(copy);
-    save('B', 'https://www.linkedin.com/jobs/view/9');
+    save('B', 'https://www.linkedin.com/jobs/view/4000000009');
     save('P1', 'https://jobs.lever.co/b/1', 'B');
-    expect(ensure(save('P2', 'https://jobs.lever.co/b/1?utm_source=x', 'B')).app.urls).toEqual(['https://jobs.lever.co/b/1?utm_source=x', 'https://www.linkedin.com/jobs/view/9']);
+    expect(ensure(save('P2', 'https://jobs.lever.co/b/1?utm_source=x', 'B')).app.urls).toEqual(['https://jobs.lever.co/b/1?utm_source=x', 'https://www.linkedin.com/jobs/view/4000000009']);
   });
 
   it('is one vacancy for every ad with the same confirmed original', () => {
     const a = save('A', AGGREGATOR);
     save('O', ORIGINAL, 'A');
-    const b = save('B', 'https://www.linkedin.com/jobs/view/9');
+    const b = save('B', 'https://www.linkedin.com/jobs/view/4000000009');
     save('O2', ORIGINAL, 'B');
     const { folder } = ensure(a);
     expect(applicationOf(b, rootDir)?.folder).toBe(folder);
@@ -176,7 +176,7 @@ describe('an original posting and its aggregator page', () => {
     const made = ensure(a);
     expect([made.app.company, path.basename(made.folder).startsWith('Acme (PM)')]).toEqual(['Acme', true]);
     const ford = save('F', 'https://jobs.lever.co/ford/1', 'H', 'Ford Motor Company');
-    const hays = save('H', 'https://www.linkedin.com/jobs/view/6', undefined, 'Hays');
+    const hays = save('H', 'https://www.linkedin.com/jobs/view/4000000006', undefined, 'Hays');
     expect([ensure(ford), ensure(hays)].map((x) => x.app.company)).toEqual(['Ford Motor Company', 'Ford Motor Company']);
   });
 

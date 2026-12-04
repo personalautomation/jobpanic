@@ -72,6 +72,12 @@ describe('canonicalUrl: parameters', () => {
     differ('https://acme.com/job?title=a%26b%3D1', 'https://acme.com/job?title=a&b=1');
     differ('https://www.linkedin.com/jobs/view/pm-2026001-at-acme-4123456789', 'https://www.linkedin.com/jobs/view/pm-2026001-at-acme-4987654321');
   });
+  it('gives no key to a LinkedIn list (saved items, the feed, a search without a job): only a job or a post is one thing', () => {
+    for (const u of ['https://www.linkedin.com/my-items/saved-posts/', 'https://www.linkedin.com/feed/', 'https://www.linkedin.com/jobs/search-results/?keywords=pm'])
+      expect(canonicalUrl(u)).toBe('');
+    expect(canonicalUrl('https://www.linkedin.com/posts/sarah-king_ai-share-7532087381005365250-R_-R/')).not.toBe('');
+    expect(canonicalUrl('https://www.linkedin.com/feed/update/urn:li:activity:7532087381005365250/')).not.toBe('');
+  });
   it('reads broken links', () => {
     same('https://acme.com/job?gh_jid=123?utm_source=linkedin', 'https://acme.com/job?gh_jid=123');
     same('https://acme.com/job?gh_jid=123&amp;utm_source=x', 'https://acme.com/job?gh_jid=123');
