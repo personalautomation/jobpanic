@@ -69,6 +69,8 @@ export interface Vacancy {
   analysed: boolean;
   /** The filters it did not pass. */
   failed: QuestionId[];
+  /** The user marked it "Not mine". */
+  notMine: boolean;
   focus: Focus[];
   /** Where it was found (the main link may be the original posting found from there). */
   site: string;
@@ -107,8 +109,12 @@ export interface Source {
   gone?: string[];
 }
 
-/** The user has said what became of it (the user's decision, 2026-12-04): sent, a duplicate, not a fit (also by the filters), taken down. */
-export const isDecided = (v: Pick<Vacancy, 'sent' | 'stage'>): boolean => v.sent || v.stage === 'duplicate' || v.stage === 'unfit' || v.stage === 'gone';
+/**
+ * It has its outcome (the user's decisions, 2026-12-04): sent, a duplicate, taken down, "Not mine" marked by the user, or
+ * the model's "not mine at all" (q1 no). Another filter failed is no outcome: the user is asked (their report, 2026-12-04).
+ */
+export const isDecided = (v: Pick<Vacancy, 'sent' | 'stage' | 'notMine' | 'failed'>): boolean =>
+  v.sent || v.stage === 'duplicate' || v.stage === 'gone' || (v.stage === 'unfit' && (v.notMine || v.failed.includes('q1')));
 
 const newest = <T extends { at: string }>(list: T[]): T | undefined => [...list].sort((a, b) => b.at.localeCompare(a.at))[0];
 
@@ -172,6 +178,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, app?: Applica
   const talked = mail.some(fromPerson);
   /** What the user's marks in the browser are kept by. */
   const keys = [...analyses.flatMap((x) => [x.url && canonicalUrl(x.url), x.id, x.clientId]), ...(app?.urls ?? []).map(canonicalUrl), ...(app?.sessionIds ?? [])];
+  const markedNotMine = keys.some((k) => !!k && notMine.includes(k));
   const stage: Stage =
     rejectedAt && !(interviewAt && interviewAt > rejectedAt) ? 'rejected'
     : interviewAt ? 'interview'
@@ -179,7 +186,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, app?: Applica
     : sent ? 'sent'
     : keys.some((k) => k && gone.includes(k)) ? 'gone'
     : keys.some((k) => k && duplicates.includes(k)) ? 'duplicate'
-    : keys.some((k) => k && notMine.includes(k)) ? 'unfit'
+    : markedNotMine ? 'unfit'
     : app ? 'draft'
     : failed.length ? 'unfit' : 'fits';
   const events: Vacancy['last'][] = [
@@ -219,6 +226,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, app?: Applica
     template: app?.cvFile ? templateOfFile(app.cvFile) : main?.template,
     analysed: !!main,
     failed,
+    notMine: markedNotMine,
     focus: main ? (Object.keys(FOCUS) as Focus[]).filter((f) => main.result.answers[FOCUS[f]]?.answer === 'yes') : [],
     site: hostOf(main?.url.startsWith('linkedin:') ? 'https://linkedin.com' : (main?.url ?? app?.urls?.[0] ?? '')),
     links: vacancyLinks(app, ...analyses.map((x) => x.url)),

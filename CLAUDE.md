@@ -262,7 +262,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   (`lib/JoinVacancy.tsx`, `/sessions/:id/join`, `companion/src/join.ts`: the one without a folder joins the other's folder, its
   analyses and addresses, the folder found as the dashboard groups (`listingFolder`); two folders are not merged, nor two without one;
   it lets the tab go as "Позже" does), or "Позже" (only this time: the next analysis asks again).
-  `isDecided` (dashboard.ts): sent, duplicate, unfit (also by the filters: the model's "not mine at all" needs no answer), gone; an analysis
+  `isDecided` (dashboard.ts): sent, duplicate, "Не моё" marked, the model's "not mine at all" (q1 no: needs no answer; another failed filter does, the user's report 2026-12-04), gone; an analysis
   the browser has no row of yet, by the marks on its keys, and in the panel a sent application it shows. Until then
   the panel shows the outcomes above the analysis and holds its tab (`hold:<tabId>` in `storage.session`): the page's own "Leave site?"
   (`guardPage`, MAIN world; not within 5 s of a click or Enter on the page: a link or a form), and a tab closed all the same opens

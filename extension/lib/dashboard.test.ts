@@ -137,6 +137,12 @@ it('shows a vacancy marked "Taken down" as gone, with nothing to do, unless it w
   for (const marks of [{ gone: ['s1'] }, { notMine: ['s1'] }, { duplicates: ['s1'] }]) expect(isDecided(loose(marks))).toBe(true);
   expect(isDecided(one({}))).toBe(true);
   expect(isDecided(one({ status: 'ready', appliedAt: undefined }))).toBe(false);
+  // The model's "not mine at all" needs no answer; another failed filter does.
+  const failing = (q: string) => vacancies({ applications: [], analyses: [analysis('s1', 'Acme', {}, { [q]: no })], notes: {} }, now)[0]!;
+  expect(failing('q1')).toMatchObject({ stage: 'unfit' });
+  expect(isDecided(failing('q1'))).toBe(true);
+  expect(failing('q2')).toMatchObject({ stage: 'unfit' });
+  expect(isDecided(failing('q2'))).toBe(false);
 });
 
 it('joins the analysis of an original posting to the one it was found from, also without a folder', () => {

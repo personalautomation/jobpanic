@@ -593,7 +593,8 @@ function PanelHold({ tabId, state, app, setLive }: { tabId: number; state: Extra
   const ids = [d.sessionId, d.clientId ?? ''].filter(Boolean);
   const site = /^https?:/.test(state.page.url);
   const urls = [state.page.url, ...(app?.urls ?? [])];
-  const hold = useHold({ ids, urls, reopen: decidePage(d.sessionId), tabId, site, active: true, known: app?.status === 'applied', changed: app });
+  // The model's "not mine at all" (q1 no) needs no answer, also before the browser has its row.
+  const hold = useHold({ ids, urls, reopen: decidePage(d.sessionId), tabId, site, active: d.result.answers.q1?.answer !== 'no', known: app?.status === 'applied', changed: app });
   return (
     <DecisionBar id={d.sessionId} ids={ids} urls={urls} company={d.result.vacancy.company} online={state.link === 'ok'} canSend={state.link === 'ok' || state.link === 'offline'} onApp={(a) => setLive(d.sessionId, a)} hold={hold} />
   );
