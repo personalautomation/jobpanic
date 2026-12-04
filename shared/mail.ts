@@ -184,8 +184,8 @@ export function addReported(old: Pick<MailReport, 'sentMarked' | 'newEmails'>, m
 
 /**
  * What the extension did in an outside service (the only changes it makes there): in the audit journal, one line each.
- * Gmail: trash, label, create-label, draft (the application with the resume, never sent). Telegram: send (the
- * application, a message with the resume file).
+ * Gmail: trash, label, create-label, draft and send (the application letter with the resume: a draft, or sent on the
+ * user's click). Telegram: send (the application, a message with the resume file), read (the Hirify queue).
  */
 export type AuditAction = 'trash' | 'label' | 'create-label' | 'draft' | 'send' | 'read';
 

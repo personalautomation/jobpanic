@@ -156,7 +156,6 @@ export async function sendApplication(
   // Confirmed ones only: an unconfirmed one goes again when the user ticks it, after checking the chat.
   const already = new Set((app.telegram?.sent ?? []).filter((s) => !s.unconfirmed).map((s) => s.to.replace(/^@/, '').toLowerCase()));
   const { text: body, entities } = caption(processed, app.mainUrl?.url ?? app.urls[0] ?? '', app.title);
-  await before?.();
 
   const result: SendResult = { sent: [], failed: [] };
   const fail = (name: string, error: string) => {
@@ -175,6 +174,7 @@ export async function sendApplication(
   let telegram: TelegramSender;
   try {
     telegram = await getSender();
+    await before?.(); // once something will go
   } catch (e) {
     return refuse(sendable, e instanceof Error ? e.message : String(e));
   }

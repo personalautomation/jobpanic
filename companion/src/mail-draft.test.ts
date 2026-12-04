@@ -1,12 +1,15 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import type { PostProcessed, VacancyContact } from '../../shared/analysis.ts';
 import { type Application, readApplication, writeApplication } from './applications.ts';
 import { readAudit } from './audit.ts';
 import type { Gmail } from './gmail.ts';
 import { draftLetter, emailContacts, makeDraft } from './mail-draft.ts';
+
+// The published rule, not the user's own rules/email-message.local.json.
+vi.mock('./config.ts', async (real) => ({ ...(await real<typeof import('./config.ts')>()), ruleFile: (name: string) => path.join(import.meta.dirname, '../../rules', name) }));
 
 let root: string;
 let folder: string;
@@ -43,11 +46,10 @@ it('lists only the addresses written whole in the vacancy text, each once', () =
 
 it('writes the letter in the vacancy’s language, the title a link in the HTML', () => {
   const l = draftLetter(processed([], 'ru'), 'https://acme.com/jobs/1?a=1&b=2');
-  // The user's own rules/email-message.local.json may add to the subject (their name).
-  expect(l.subject).toMatch(/^Отклик на вакансию Project Manager \(Fintech\)/);
+  expect(l.subject).toBe('Отклик на вакансию Project Manager (Fintech)');
   expect(l.body).toContain('ищете Project Manager (Fintech) (https://acme.com/jobs/1?a=1&b=2).');
   expect(l.htmlBody).toContain('<a href="https://acme.com/jobs/1?a=1&amp;b=2">Project Manager (Fintech)</a>');
-  expect(draftLetter(processed([], 'de'), '').subject).toMatch(/^Application: Project Manager \(Fintech\)/);
+  expect(draftLetter(processed([], 'de'), '').subject).toBe('Application: Project Manager (Fintech)');
 });
 
 it('makes one draft with the resume by reference, records it and audits it; a draft is not sent', async () => {
@@ -72,12 +74,11 @@ it('sends the letter itself when asked: send_message, audited as a send, kept as
   expect(d).toMatchObject({ to: ['jobs@acme.com'], sent: true });
   expect(fs.existsSync(String(calls[0].inputs[0].attachments[0].content).split(':').slice(2).join(':'))).toBe(false);
   expect(readAudit(root)).toMatchObject([{ channel: 'gmail', action: 'send', ok: true, to: 'jobs@acme.com', file: 'CV.docx' }]);
-  // Never twice to one address: refused and journaled; a draft to it is still made.
+  // Never twice to one address, nor a draft to it: refused and journaled.
   await expect(makeDraft(root, { folder, app: readApplication(folder)! }, processed([email('jobs@acme.com')]), ['JOBS@acme.com'], gmail, { send: true })).rejects.toThrow(/уже отправлено/);
+  await expect(makeDraft(root, { folder, app: readApplication(folder)! }, processed([email('jobs@acme.com')]), ['jobs@acme.com'], gmail)).rejects.toThrow(/уже отправлено/);
   expect(calls).toHaveLength(1);
-  expect(readAudit(root)[1]).toMatchObject({ action: 'send', ok: false });
-  await makeDraft(root, { folder, app: readApplication(folder)! }, processed([email('jobs@acme.com')]), ['jobs@acme.com'], gmail);
-  expect(calls.map((c) => c.tool)).toEqual(['send_message', 'create_draft']);
+  expect(readAudit(root).slice(1)).toMatchObject([{ action: 'send', ok: false }, { action: 'draft', ok: false }]);
 });
 
 it('takes the only draft call of its run as the draft, whatever the model retyped, with the recipients it used', async () => {

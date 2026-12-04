@@ -9,7 +9,7 @@ import { messageOf, useAction } from '../../lib/action.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { type Application, deleteVacancy, hirifyQueue, mailQuestions, openFolder, prepareCv, setTitle } from '../../lib/companion.ts';
 import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
-import { type Focus, QUIET_DAYS, type Share, type Stage, type Todo, type Vacancy, sentByDay, shares, vacancies } from '../../lib/dashboard.ts';
+import { type Focus, QUIET_DAYS, type Share, type Stage, type Todo, type Vacancy, isDecided, sentByDay, shares, vacancies } from '../../lib/dashboard.ts';
 import { type Dashboard, OldBackground, dashboard, setMark, storeApplication } from '../../lib/engine-client.ts';
 import { MarkButton } from '../../lib/MarkButton.tsx';
 import { sumCosts, usd } from '../../../shared/price.ts';
@@ -81,7 +81,7 @@ type Filter = 'all' | 'mine' | 'sent' | 'received' | 'answered' | 'interviewed' 
 function matches(v: Vacancy, f: Filter): boolean {
   if (f.startsWith('stage:')) return v.stage === f.slice(6);
   if (f.startsWith('todo:')) return v.todo === f.slice(5);
-  return { all: true, mine: v.stage !== 'unfit' && v.stage !== 'duplicate' && v.stage !== 'gone', sent: v.sent, received: v.received, answered: v.answered, interviewed: !!v.interviewAt, refused: !!v.rejectedAt }[f as 'all'] ?? true;
+  return { all: true, mine: !isDecided(v) || v.sent /* also one that failed a filter but has no answer yet: it is asked about */, sent: v.sent, received: v.received, answered: v.answered, interviewed: !!v.interviewAt, refused: !!v.rejectedAt }[f as 'all'] ?? true;
 }
 
 type Sort = 'recent' | 'waiting' | 'applied' | 'company' | 'cost';

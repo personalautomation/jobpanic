@@ -87,11 +87,15 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
   const known = new Set(emailContacts(processed, vacancyFileText(ref.folder), userEmails(app), app.emailsRemoved).map((c) => c.address));
   const strangers = wanted.filter((a) => !known.has(a));
   if (!wanted.length || strangers.length) return refuse(tr(`Этих адресов нет в тексте вакансии: ${strangers.join(', ')}`, `These addresses are not in the vacancy text: ${strangers.join(', ')}`));
-  // A letter cannot be taken back: one address gets it once.
+  // A letter cannot be taken back: one address gets it once (no draft to it either, the panel offers none).
   const sentTo = new Set((app.emailDrafts ?? []).filter((d) => d.sent).flatMap((d) => d.to.map((a) => a.toLowerCase())));
-  const again = send ? wanted.filter((a) => sentTo.has(a)) : [];
+  const again = wanted.filter((a) => sentTo.has(a));
   if (again.length) return refuse(tr(`Письмо уже отправлено: ${again.join(', ')}`, `The letter was sent already: ${again.join(', ')}`));
-  await before?.();
+  try {
+    await before?.();
+  } catch (e) {
+    return refuse(e instanceof Error ? e.message : String(e));
+  }
 
   const letter = draftLetter(processed, app.mainUrl?.url ?? app.urls[0] ?? '', app.title);
   // Claude Code puts the file in by this reference when the call runs: its bytes never pass through the model. It attaches
