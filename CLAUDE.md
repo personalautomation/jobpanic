@@ -251,6 +251,15 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   (kept like Дубль, `notMine` in `lib/duplicates.ts`: the stage `unfit`, no todo, unless sent; "Не моё" of the Hirify window sets it too) and, with a Hirify link,
   the yellow "Hirify ↗" (its page there); "↗ Контакты" (Open the original) with the analysis made from Hirify's page (each analysis
   carries its `url` and `sourceFound`), only while no other page of the vacancy was analysed and no original was found.
+- An outcome for every vacancy analysed (the user's decisions, 2026-12-04; `lib/decision.ts`, `lib/DecisionBar.tsx`): sent, "Не моё",
+  "Дубль", "Снята" (`gone` in `lib/duplicates.ts`, the stage `gone`, also once sent: only marked), "🔗 Дубликат: та же вакансия, что…"
+  (`lib/JoinVacancy.tsx`, `/sessions/:id/join`, `companion/src/join.ts`: the one without a folder joins the other's folder, its
+  analyses and addresses; two folders are not merged, nor two without one), or "Позже" (only this time: the next analysis asks again).
+  `isDecided` (dashboard.ts): sent, duplicate, unfit (also by the filters: the model's "not mine at all" needs no answer), gone. Until then
+  the panel shows the outcomes above the analysis and holds its tab (`hold:<tabId>` in `storage.session`): the page's own "Leave site?"
+  (`guardPage`, MAIN world; not within 5 s of a click or Enter on the page: a link or a form), and a tab closed all the same opens
+  `vacancy.html?id=…&decide=1`, which asks the same and holds itself (the background, `tabs.onRemoved`). The Hirify window holds its
+  vacancy while it has no decision there (a view is none). The vacancy's page always has all the outcomes but "Позже".
 - `Stage` = how far it is, `Todo` = what to do: reply (a person, not a no-reply address, wrote the last letter; a later letter of the
   user or a later note ends it), draft, quiet (`QUIET_DAYS`), fits. Numbers are filters too. Never "mark it as sent" (the user's decision, 2026-12-02):
   what proves it was sent marks it, below.

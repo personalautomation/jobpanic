@@ -12,7 +12,7 @@ import { history, rememberedVacancy, setMark, storeApplication } from '../../lib
 import { useLang } from '../../lib/lang.ts';
 import { Question } from '../../lib/Mail.tsx';
 import { MarkButton } from '../../lib/MarkButton.tsx';
-import { duplicateKey, loadDuplicates, loadNotMine, setDuplicate, setNotMine } from '../../lib/duplicates.ts';
+import { duplicateKey, loadDuplicates, loadGone, loadNotMine, setDuplicate, setGone, setNotMine } from '../../lib/duplicates.ts';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
 import { hirifySlug } from '../../lib/hirify.ts';
 import { mount } from '../../lib/mount.tsx';
@@ -23,9 +23,13 @@ import { type MainUrl, canonicalUrl, hostOf, vacancyLinks } from '../../../share
 import { LinkLetters, type OnLinked, Unlink } from './LinkLetters.tsx';
 import { NewNote, type SaveNote, SavedNote } from './Notes.tsx';
 import { EditVacancy } from './EditVacancy.tsx';
+import { JoinVacancy } from '../../lib/JoinVacancy.tsx';
+import { DecisionBar, useHold } from '../../lib/DecisionBar.tsx';
 import { TelegramItem, TelegramState, useTelegramThreads } from './TelegramThreads.tsx';
 
 const ID = new URLSearchParams(location.search).get('id') ?? '';
+/** Opened again after its tab was closed without an outcome (lib/decision.ts): it asks for one. */
+const DECIDE = new URLSearchParams(location.search).has('decide');
 
 /** A saved vacancy with its analysis and application (opened by 📂 in History, or in a window from the panel): also when the ad is gone. */
 function Vacancy() {
@@ -58,6 +62,8 @@ function Vacancy() {
   useEffect(() => void load(), [load]);
   // With the companion and a folder: the chats and contacts linked to it, read again when they change.
   const linked = v?.statusAt === undefined ? v?.application?.telegram : undefined;
+  const decisionIds = v ? [ID, ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])].filter(Boolean) : [];
+  const hold = useHold({ ids: decisionIds, reopen: location.href, site: false, active: DECIDE && !!v, changed: v?.application });
   const telegram = useTelegramThreads(ID, linked && (linked.chats?.length || linked.contacts?.length) ? JSON.stringify([linked.chats?.map((c) => c.chatId), linked.contacts]) : null);
   if (error && !v) return <div className="vacancy-page"><div className="banner error">{error}</div></div>;
   if (!v) return <div className="vacancy-page muted">{tr('Загружаю…', 'Loading…')}</div>;
@@ -86,6 +92,18 @@ function Vacancy() {
       <div className="muted">{v.company}</div>
       {/* At the top, as in the Hirify window (the user's decision, 2026-12-03). */}
       <Marks v={v} here={here} keys={[...vacancyLinks(a, v.url), ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])]} onChange={(application) => (setV({ ...v, application }), here && void load())} reload={() => void load()} />
+      {DECIDE && (
+        <DecisionBar id={ID} ids={[...decisionIds, ...(a?.sessionIds ?? [])]} urls={vacancyLinks(a, v.url)} company={v.company} online={here} onApp={(application) => void (application && storeApplication(application), load())} hold={hold} />
+      )}
+      {DECIDE && !hold.held && <div className="banner small">{tr('Ответ есть: эту вкладку можно закрыть.', 'Answered: this tab can be closed.')}</div>}
+      {here && (
+        <JoinVacancy
+          id={ID}
+          ids={[ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])].filter(Boolean)}
+          company={v.company}
+          onJoined={async (application) => (storeApplication(application), await load())}
+        />
+      )}
       {error && <div className="banner error">{error}</div>}
       <section className="facts">
         {a ? (
@@ -232,10 +250,12 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
   const app = v.application;
   const [duplicate, setDup] = useState(false);
   const [notMine, setNo] = useState(false);
+  const [gone, setDown] = useState(false);
   const key = keys.join(' ');
   useEffect(() => {
     void loadDuplicates().then((list) => setDup(keys.some((k) => list.includes(duplicateKey(k)))));
     void loadNotMine().then((list) => setNo(keys.some((k) => list.includes(duplicateKey(k)))));
+    void loadGone().then((list) => setDown(keys.some((k) => list.includes(duplicateKey(k)))));
   }, [key]);
   const on = { applied: app?.status === 'applied', interview: !!app?.interviewAt, rejected: !!app?.rejectedAt };
   const label = { applied: `📨 ${tr('Отклик отправлен', 'Application sent')}`, interview: `🎤 ${tr('Собес', 'Interview')}`, rejected: `❌ ${tr('Отказ', 'Rejected')}` };
@@ -300,6 +320,15 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
           </button>
         </>
       )}
+      {/* Also once sent: the posting may be closed while the answer is awaited. */}
+      <button
+        className={gone ? 'active' : ''}
+        aria-pressed={gone}
+        title={gone ? tr('Снять отметку «снята»', 'Take the "taken down" mark back') : tr('Вакансия закрыта: на дашборде со стадией «снята», без дел по ней', 'The vacancy is closed: on the dashboard with the stage "taken down", nothing to do about it')}
+        onClick={() => void setGone(keys, !gone).then(() => setDown(!gone))}
+      >
+        {gone ? '✓' : '🪦'} {tr('Снята', 'Taken down')}
+      </button>
       {hirifyUrl && <HirifySite url={hirifyUrl} />}
       {original && (
         <HirifyOriginal

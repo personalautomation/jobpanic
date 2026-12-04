@@ -1,4 +1,6 @@
+import { decided, getHold, guardPage } from '../lib/decision.ts';
 import { isEmptyTab } from '../lib/empty-tab.ts';
+import type { Dashboard } from '../lib/engine-client.ts';
 import { aboutRequest, handle, serveChat } from '../lib/engine.ts';
 import { logProblem, onProblems, watchErrors } from '../lib/problems.ts';
 import { BUILD_ID } from '../lib/version.ts';
@@ -33,6 +35,24 @@ export default defineBackground(() => {
 
   browser.runtime.onConnect.addListener((port) => {
     if (port.name === 'chat') serveChat(port);
+  });
+
+  // A vacancy analysed must get its outcome (lib/decision.ts): its tab closed without one opens its page again.
+  browser.tabs.onRemoved.addListener(async (tabId) => {
+    const hold = await getHold(tabId).catch(() => undefined);
+    if (!hold) return;
+    await browser.storage.session.remove(`hold:${tabId}`);
+    try {
+      if (await decided((await handle({ op: 'dashboard', refresh: false })) as Dashboard, hold.ids)) return;
+      await browser.tabs.create({ url: hold.reopen, active: true });
+    } catch (e) {
+      void logProblem('vacancy page not opened again', e);
+    }
+  });
+  // Another page in a held tab (a step of the application): "Leave site?" there too.
+  browser.tabs.onUpdated.addListener(async (tabId, info, tab) => {
+    if (info.status !== 'complete' || !/^https?:/.test(tab.url ?? '')) return;
+    if (await getHold(tabId).catch(() => undefined)) void guardPage(tabId, true);
   });
 
   browser.action.onClicked.addListener((tab) => {

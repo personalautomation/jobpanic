@@ -19,6 +19,7 @@ import { type Decision, type Decisions, type Later, loadDecisions, loadLater, re
 import { setDuplicate, setNotMine } from '../../lib/duplicates.ts';
 import { highlight, quotesOf } from '../../lib/highlight.ts';
 import { useLang } from '../../lib/lang.ts';
+import { useHold } from '../../lib/DecisionBar.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { Analysis, type State } from '../sidepanel/App.tsx';
@@ -181,6 +182,18 @@ export function HirifyWindow() {
       if (after >= 0) setAt(after);
     }
   };
+
+  // The vacancy shown, analysed and not decided here (a view is no outcome), holds the window (lib/decision.ts).
+  const shownState = item ? entries[item.messageId]?.state : undefined;
+  const outcome = item ? decided[item.messageId] : undefined;
+  const holdIds = shownState?.kind === 'done' ? [shownState.data.sessionId, shownState.data.clientId ?? ''].filter(Boolean) : [];
+  useHold({
+    ids: holdIds,
+    reopen: item ? `${location.origin}${location.pathname}?job=${encodeURIComponent(item.slug)}` : location.href,
+    site: false,
+    active: holdIds.length > 0 && (!outcome || outcome === 'seen'),
+    changed: live,
+  });
 
   /** ← →: a vacancy left once its analysis (or its error) was shown counts as read (the user's decision, 2026-12-02). */
   const go = (n: number) => {

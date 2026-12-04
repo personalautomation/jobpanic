@@ -291,6 +291,10 @@ export interface SavedVacancy {
   resume?: CvDiff | { problem: string };
 }
 
+/** "The same vacancy as…" another one: the one without a folder joins the other's folder. */
+export const joinVacancy = (s: Settings, id: string, other: string) =>
+  inSession<{ application: Application }>(s, id, 'join', { other });
+
 export const savedVacancy = (s: Settings, id: string) =>
   inSession<SavedVacancy>(s, id, 'vacancy');
 

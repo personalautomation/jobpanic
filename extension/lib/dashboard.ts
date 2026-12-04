@@ -13,7 +13,7 @@ import type { Application, SessionMeta } from './companion.ts';
  * How far a vacancy is; each has one. sent: no answer but an automatic one; talk: somebody wrote; draft: not sent; fits, unfit: only
  * analysed (unfit also when the user marked it "Not mine"); duplicate: marked so by the user (applied before, nothing to do), unless it was sent after all.
  */
-export type Stage = 'interview' | 'talk' | 'sent' | 'duplicate' | 'draft' | 'fits' | 'rejected' | 'unfit';
+export type Stage = 'interview' | 'talk' | 'sent' | 'duplicate' | 'draft' | 'fits' | 'rejected' | 'unfit' | 'gone';
 /** What the user can do about it. Never "mark it as sent": what proves it was sent marks it (shared/marks.ts sentByProof). reply: the last letter is a person's, and there is neither an answer (as far as is saved) nor a later note; quiet: nothing for a week. */
 export type Todo = 'reply' | 'draft' | 'quiet' | 'fits';
 export type Focus = 'ai' | 'dwh' | 'pharma' | 'finance';
@@ -103,12 +103,17 @@ export interface Source {
   duplicates?: string[];
   /** Those the user marked "Not mine" (`lib/duplicates.ts`): unfit, whatever the analysis said, unless sent after all. */
   notMine?: string[];
+  /** Those the user marked "Taken down" (`lib/duplicates.ts`): no longer open, nothing to do, unless sent after all. */
+  gone?: string[];
 }
+
+/** The user has said what became of it (the user's decision, 2026-12-04): sent, a duplicate, not a fit (also by the filters), taken down. */
+export const isDecided = (v: Pick<Vacancy, 'sent' | 'stage'>): boolean => v.sent || v.stage === 'duplicate' || v.stage === 'unfit' || v.stage === 'gone';
 
 const newest = <T extends { at: string }>(list: T[]): T | undefined => [...list].sort((a, b) => b.at.localeCompare(a.at))[0];
 
 /** An analysis belongs to the application that lists it, else has its address. The rest with one address and company are one vacancy. */
-export function vacancies({ applications, analyses, notes, costs = [], duplicates = [], notMine = [] }: Source, now = Date.now()): Vacancy[] {
+export function vacancies({ applications, analyses, notes, costs = [], duplicates = [], notMine = [], gone = [] }: Source, now = Date.now()): Vacancy[] {
   const groups = new Map<Application, Analysis[]>(applications.map((a) => [a, []]));
   const loose: Analysis[][] = [];
   for (const x of [...analyses].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
@@ -132,8 +137,8 @@ export function vacancies({ applications, analyses, notes, costs = [], duplicate
   }
   const notesOf = (list: Analysis[], app?: Application) => mergeNotes(...[...list.map((x) => x.id), ...(app?.sessionIds ?? [])].map((id) => (Object.hasOwn(notes, id) ? notes[id] : [])), app?.notes);
   const all = [
-    ...[...groups].map(([app, list]) => ({ ...vacancy(list, notesOf(list, app), now, app, duplicates, notMine), ...costOf(costs, list, app) })),
-    ...loose.map((list) => ({ ...vacancy(list, notesOf(list), now, undefined, duplicates, notMine), ...costOf(costs, list) })),
+    ...[...groups].map(([app, list]) => ({ ...vacancy(list, notesOf(list, app), now, app, duplicates, notMine, gone), ...costOf(costs, list, app) })),
+    ...loose.map((list) => ({ ...vacancy(list, notesOf(list), now, undefined, duplicates, notMine, gone), ...costOf(costs, list) })),
   ];
   for (const v of all) v.sameCompany = all.filter((x) => x !== v && x.sent && sameCompany(x.company, v.company)).length;
   return all;
@@ -154,7 +159,7 @@ export function costOf(rows: CostRow[], analyses: Analysis[], app?: Application)
   return { costUsd: sumCosts(analyses.map((x) => rowOf(x.id)?.costUsd ?? (x.clientId ? rowOf(x.clientId)?.costUsd : undefined))), costApprox };
 }
 
-function vacancy(analyses: Analysis[], notes: Note[], now: number, app?: Application, duplicates: string[] = [], notMine: string[] = []): Omit<Vacancy, 'costUsd' | 'costApprox'> {
+function vacancy(analyses: Analysis[], notes: Note[], now: number, app?: Application, duplicates: string[] = [], notMine: string[] = [], gone: string[] = []): Omit<Vacancy, 'costUsd' | 'costApprox'> {
   const main = analyses.find((x) => x.id === app?.cvSessionId) ?? analyses[0];
   const about = main?.result.vacancy;
   const mail = [...(app?.mail ?? [])].sort((a, b) => a.date.localeCompare(b.date));
@@ -172,6 +177,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, app?: Applica
     : interviewAt ? 'interview'
     : talked ? 'talk'
     : sent ? 'sent'
+    : keys.some((k) => k && gone.includes(k)) ? 'gone'
     : keys.some((k) => k && duplicates.includes(k)) ? 'duplicate'
     : keys.some((k) => k && notMine.includes(k)) ? 'unfit'
     : app ? 'draft'

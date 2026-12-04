@@ -21,7 +21,7 @@ import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { SettingsForm } from '../../lib/SettingsForm.tsx';
 import { loadDecisions, undecided } from '../../lib/hirify-queue.ts';
-import { loadDuplicates, loadNotMine } from '../../lib/duplicates.ts';
+import { userMarks } from '../../lib/duplicates.ts';
 import { Audit } from './Audit.tsx';
 import { ManualForm } from './ManualForm.tsx';
 
@@ -35,9 +35,10 @@ const stageLabel = (s: Stage): string =>
     duplicate: `⧉ ${tr('дубль: уже подавался', 'duplicate: applied before')}`,
     rejected: mailKindLabel('rejected'),
     unfit: `🚫 ${tr('не подошла', 'does not fit')}`,
+    gone: `🪦 ${tr('снята', 'taken down')}`,
   })[s];
 
-const STAGES: Stage[] = ['interview', 'talk', 'sent', 'draft', 'fits', 'duplicate', 'rejected', 'unfit'];
+const STAGES: Stage[] = ['interview', 'talk', 'sent', 'draft', 'fits', 'duplicate', 'rejected', 'unfit', 'gone'];
 const TODOS: Todo[] = ['reply', 'draft', 'quiet', 'fits'];
 
 /** A tab of its own (the user's decision, 2026-12-02): the originals it opens go next to it, in the same window. */
@@ -80,7 +81,7 @@ type Filter = 'all' | 'mine' | 'sent' | 'received' | 'answered' | 'interviewed' 
 function matches(v: Vacancy, f: Filter): boolean {
   if (f.startsWith('stage:')) return v.stage === f.slice(6);
   if (f.startsWith('todo:')) return v.todo === f.slice(5);
-  return { all: true, mine: v.stage !== 'unfit' && v.stage !== 'duplicate', sent: v.sent, received: v.received, answered: v.answered, interviewed: !!v.interviewAt, refused: !!v.rejectedAt }[f as 'all'] ?? true;
+  return { all: true, mine: v.stage !== 'unfit' && v.stage !== 'duplicate' && v.stage !== 'gone', sent: v.sent, received: v.received, answered: v.answered, interviewed: !!v.interviewAt, refused: !!v.rejectedAt }[f as 'all'] ?? true;
 }
 
 type Sort = 'recent' | 'waiting' | 'applied' | 'company' | 'cost';
@@ -131,10 +132,11 @@ function DashboardPage() {
     const n = ++asked.current;
     setBusy(refresh);
     try {
-      const [d, dups, no] = await Promise.all([dashboard(refresh), loadDuplicates(), loadNotMine()]);
+      const [d, { duplicates: dups, notMine: no, gone: down }] = await Promise.all([dashboard(refresh), userMarks()]);
       if (n !== asked.current) return;
       setDuplicates(dups);
       setNotMine(no);
+      setGone(down);
       setData(d);
       setError('');
       if (d.link !== 'ok') return;
@@ -183,7 +185,8 @@ function DashboardPage() {
 
   const [duplicates, setDuplicates] = useState<string[]>([]);
   const [notMine, setNotMine] = useState<string[]>([]);
-  const all = useMemo(() => (data ? vacancies({ ...data, duplicates, notMine }) : []), [data, duplicates, notMine]);
+  const [gone, setGone] = useState<string[]>([]);
+  const all = useMemo(() => (data ? vacancies({ ...data, duplicates, notMine, gone }) : []), [data, duplicates, notMine, gone]);
   const shown = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     const text = (v: Vacancy) => [v.company, v.title, v.location, v.site, v.note?.text, ...v.emails, ...v.links].join(' ').toLowerCase();
@@ -437,7 +440,7 @@ const markName = (k: Mark['kind']) => ({ applied: tr('Отклик отправ�
 function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolean; waiting: boolean; onChanged: (apps: Application[]) => void }) {
   const on = { applied: v.marked, interview: !!v.interviewAt, rejected: !!v.rejectedAt };
   // Only "sent" makes the application the others need.
-  const kinds: Mark['kind'][] = v.stage === 'duplicate' ? [] : v.application ? ['applied', 'interview', 'rejected'] : v.stage === 'unfit' ? [] : ['applied'];
+  const kinds: Mark['kind'][] = v.stage === 'duplicate' || v.stage === 'gone' ? [] : v.application ? ['applied', 'interview', 'rejected'] : v.stage === 'unfit' ? [] : ['applied'];
   return (
     <div className="row acts">
       {/* The folder first: the user's decision. */}
@@ -459,7 +462,7 @@ function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolea
           }}
         />
       ))}
-      {!v.application && v.analysed && v.stage !== 'unfit' && v.stage !== 'duplicate' && online && (
+      {!v.application && v.analysed && v.stage !== 'unfit' && v.stage !== 'duplicate' && v.stage !== 'gone' && online && (
         <MarkButton
           id={v.id}
           failed="resume not prepared"

@@ -37,6 +37,7 @@ import { TelegramError, HIRIFY_BOT, hirifyQueue, markHirifyRead, telegramChats, 
 import { HIRIFY_FILE, autoTelegram, caption, sendApplication, telegramContacts, vacancyFileText } from './telegram-send.ts';
 import { draftLetter, emailContacts, makeDraft, userEmails } from './mail-draft.ts';
 import { type VacancyEdit, editVacancy } from './edit.ts';
+import { bothHaveFolders, joinVacancy, neitherHasFolder } from './join.ts';
 import { gmail } from './gmail.ts';
 import { removeVacancy } from './remove.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
@@ -981,6 +982,20 @@ app.post('/sessions/:id/edit', jsonOr400(async (c) => {
   const s = await c.req.json<Folders & { edit?: VacancyEdit }>().catch(() => ({}) as Folders & { edit?: VacancyEdit });
   const ref = pageFolder(s, c.req.param('id')!);
   const application = await inFolderOrder(ref.folder, async () => editVacancy(ref, sessionsDirOf(s), s.edit ?? {}));
+  return { application: { ...application, folder: toWindowsPath(ref.folder) } };
+}));
+
+/** "The same vacancy as…": the one without a folder joins the other's (`join.ts`). */
+app.post('/sessions/:id/join', jsonOr400(async (c) => {
+  const s = await c.req.json<Folders & { other?: string }>().catch(() => ({}) as Folders & { other?: string });
+  if (typeof s.other !== 'string' || !s.other) throw new Error('bad join');
+  const a = vacancyById(s, c.req.param('id')!);
+  const b = vacancyById(s, s.other);
+  if (a.ref && b.ref && a.ref.folder !== b.ref.folder) throw bothHaveFolders();
+  const ref = a.ref ?? b.ref;
+  if (!ref) throw neitherHasFolder();
+  const loose = a.ref ? b.id : a.id;
+  const application = a.ref && b.ref ? a.ref.app : await inFolderOrder(ref.folder, async () => joinVacancy(ref, loose, sessionsDirOf(s), a.apps));
   return { application: { ...application, folder: toWindowsPath(ref.folder) } };
 }));
 

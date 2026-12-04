@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { MailKind, MailRef } from '../../shared/mail.ts';
 import type { Application } from './companion.ts';
-import { type Analysis, sentByDay, shares, vacancies } from './dashboard.ts';
+import { type Analysis, isDecided, sentByDay, shares, vacancies } from './dashboard.ts';
 import { isEmptyTab } from './empty-tab.ts';
 
 const at = (day: number, hour = 10) => new Date(Date.UTC(2026, 10, day, hour)).toISOString();
@@ -127,6 +127,16 @@ it('shows a vacancy marked "Not mine" as unfit, with nothing to do, unless it wa
   expect(loose.todo).toBeUndefined();
   expect(one({ status: 'ready', appliedAt: undefined }, { notMine: ['https://jobs.com/s1'] })).toMatchObject({ stage: 'unfit' });
   expect(one({}, { notMine })).toMatchObject({ stage: 'sent' });
+});
+
+it('shows a vacancy marked "Taken down" as gone, with nothing to do, unless it was sent after all; each outcome counts as decided', () => {
+  const loose = (marks: object) => vacancies({ applications: [], analyses: [analysis('s1')], notes: {}, ...marks }, now)[0]!;
+  expect(loose({ gone: ['s1'] })).toMatchObject({ stage: 'gone', todo: undefined });
+  expect(one({}, { gone: ['s1'] })).toMatchObject({ stage: 'sent' });
+  expect(isDecided(loose({}))).toBe(false);
+  for (const marks of [{ gone: ['s1'] }, { notMine: ['s1'] }, { duplicates: ['s1'] }]) expect(isDecided(loose(marks))).toBe(true);
+  expect(isDecided(one({}))).toBe(true);
+  expect(isDecided(one({ status: 'ready', appliedAt: undefined }))).toBe(false);
 });
 
 it('joins the analysis of an original posting to the one it was found from, also without a folder', () => {

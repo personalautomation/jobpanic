@@ -56,6 +56,8 @@ import { analyzePage, fromLocal } from '../../lib/analyze-page.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { Mail } from '../../lib/Mail.tsx';
 import { MarkButton } from '../../lib/MarkButton.tsx';
+import { DecisionBar, useHold } from '../../lib/DecisionBar.tsx';
+import { decidePage } from '../../lib/decision.ts';
 import { watchForms } from '../../lib/forms.ts';
 import { canonicalUrl, hostOf } from '../../../shared/urls.ts';
 import { loadSettings } from '../../lib/settings.ts';
@@ -577,10 +579,22 @@ export default function App() {
           {revealed && state.kind === 'done' && hirifySlug(state.page.url) && <p><HirifySite url={state.page.url} /></p>}
           {/* Without a link there is no page to analyse: "open a job page" would only confuse. */}
           {/* Hirify gave no link here: "Open the original" would only reveal the same again. */}
+          {state.kind === 'done' && TAB_ID && <PanelHold tabId={TAB_ID} state={state} app={(state.data.sessionId in live ? live[state.data.sessionId] : state.data.previous?.application) ?? null} setLive={setLive} />}
           {!(revealed && state.kind === 'idle') && <Analysis state={state} onForce={() => run(true)} live={live} setLive={setLive} noOriginal={!!revealed && !revealed.revealed?.links.length} />}
         </>
       )}
     </div>
+  );
+}
+
+/** The tab is held until the vacancy has its outcome (lib/decision.ts); the outcomes above the analysis. */
+function PanelHold({ tabId, state, app, setLive }: { tabId: number; state: Extract<State, { kind: 'done' }>; app: Application | null; setLive: (id: string, a: Application | null) => void }) {
+  const d = state.data;
+  const ids = [d.sessionId, d.clientId ?? ''].filter(Boolean);
+  const site = /^https?:/.test(state.page.url);
+  const hold = useHold({ ids, reopen: decidePage(d.sessionId), tabId, site, active: true, changed: app });
+  return (
+    <DecisionBar id={d.sessionId} ids={ids} urls={[state.page.url, ...(app?.urls ?? [])]} company={d.result.vacancy.company} online={state.link === 'ok'} onApp={(a) => setLive(d.sessionId, a)} hold={hold} />
   );
 }
 
