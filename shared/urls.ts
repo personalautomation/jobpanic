@@ -85,7 +85,7 @@ const ATS_HOSTS = [
 
 /**
  * The address names one vacancy, not a list of them: a LinkedIn job or post; a parameter that names the job; a last path
- * part with its id (5+ digits or a UUID at its start, or at its end 6+ digits or a requisition id like R1234, JR1234, REQ1234: fewer digits alone may be a year or a postal code); on an ATS, the part after its
+ * part with its id (5+ digits or a UUID at its start, or at its end 6+ digits or a requisition id like R1234, JR1234, REQ1234: fewer digits alone may be a year or a postal code; a 6-digit one, rare here, passes); on an ATS, the part after its
  * job prefix (Workable /j/, Recruitee /o/, Breezy /p/). Pessimistic: a list linked as a vacancy would join other ones to it.
  */
 export function namesOneJob(url: string): boolean {

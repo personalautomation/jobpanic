@@ -174,16 +174,17 @@ export async function sendApplication(
   let telegram: TelegramSender;
   try {
     telegram = await getSender();
-    await before?.(); // once something will go
   } catch (e) {
     return refuse(sendable, e instanceof Error ? e.message : String(e));
   }
+  let closed: Promise<void> | undefined; // `before`, once, right before the first file goes
   for (const username of sendable) {
     let sent: TelegramSent;
     try {
       const chat = await telegram.resolve(username);
       // Posting in a channel is no application, and everyone would see the resume.
       if (chat.chat === 'channel') throw new Error(tr('Это канал: отклики туда не отправляются.', 'This is a channel: applications are not sent there.'));
+      await (closed ??= before?.() ?? Promise.resolve());
       try {
         const { messageId } = await telegram.sendDocument(chat.chatId, file, body, entities);
         sent = { to: `@${username}`, chatId: chat.chatId, messageId, at: now().toISOString() };

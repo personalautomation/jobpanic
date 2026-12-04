@@ -81,7 +81,7 @@ type Filter = 'all' | 'mine' | 'sent' | 'received' | 'answered' | 'interviewed' 
 function matches(v: Vacancy, f: Filter): boolean {
   if (f.startsWith('stage:')) return v.stage === f.slice(6);
   if (f.startsWith('todo:')) return v.todo === f.slice(5);
-  return { all: true, mine: !isDecided(v) || v.sent /* also one that failed a filter but has no answer yet: it is asked about */, sent: v.sent, received: v.received, answered: v.answered, interviewed: !!v.interviewAt, refused: !!v.rejectedAt }[f as 'all'] ?? true;
+  return { all: true, mine: !isDecided(v) /* also one that failed a filter but has no answer yet: it is asked about */ || v.sent, sent: v.sent, received: v.received, answered: v.answered, interviewed: !!v.interviewAt, refused: !!v.rejectedAt }[f as 'all'] ?? true;
 }
 
 type Sort = 'recent' | 'waiting' | 'applied' | 'company' | 'cost';

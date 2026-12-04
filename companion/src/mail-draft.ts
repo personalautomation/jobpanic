@@ -122,7 +122,7 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
     const calls = [...run.results.flatMap((result) => ('data' in result ? [{ input: input as unknown, result }] : [])), ...(run.unasked ?? [])];
     const made = calls.find((c) => 'data' in c.result && typeof c.result.data === 'object' && c.result.data?.id) ?? calls[0];
     returned = made?.result ?? run.results[0];
-    if (made) recipients = recipientsOf(made.input);
+    if (made) recipients = recipientsOf(made.input).map((a) => a.toLowerCase());
     audit(rootDir, 'gmail', unaskedLines({ ...run, unasked: calls.filter((c) => c !== made) }, action, now().toISOString()).map((l) => ({ ...l, vacancy: reportedOf(app), file: app.cvFile })));
   } catch (e) {
     returned = { error: e instanceof Error ? e.message : String(e) };

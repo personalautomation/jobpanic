@@ -56,19 +56,21 @@ export function capturePage(withHtml = false): PageCapture {
   const html = () => ([[frame, '#icims_content_iframe'], [interop, 'interop-iframe']] as const).map(([d, name]) => (d ? `${markup(d)}\n<!-- above: ${name} -->\n` : '')).join('').concat(markup(document)).slice(0, 3_000_000);
   // A list of LinkedIn posts (saved items, the feed) is no vacancy's address: a text selected in one post is analysed
   // with that post's own address (the user's request, 2026-12-04). Each post is a block named by its activity urn.
+  // The selection, from where it is read: the page, the iCIMS frame, the frame of LinkedIn's new pages when shown.
+  const selected = [document, frame, interop].map((d) => d?.getSelection()).find((s) => !!s && !!String(s).trim());
+  const selection = String(selected ?? '').trim();
+  // Only on a list (the feed, saved items, a search): a job's or a post's own page keeps its address, its own key.
   const postUrl = (): string | undefined => {
-    if (!location.hostname.endsWith('linkedin.com') || /\/jobs\/view\/|currentJobId=/.test(location.href)) return undefined;
-    for (const w of [interopFrame?.contentWindow, window]) {
-      const node = w?.getSelection()?.isCollapsed === false ? w.getSelection()!.anchorNode : null;
-      const el = node?.nodeType === Node.ELEMENT_NODE ? (node as Element) : node?.parentElement;
-      const post = el?.closest('[data-chameleon-result-urn^="urn:li:activity:"], [data-urn^="urn:li:activity:"], [data-id^="urn:li:activity:"]');
-      const urn = post && ['data-chameleon-result-urn', 'data-urn', 'data-id'].map((a) => post.getAttribute(a) ?? '').find((v) => v.startsWith('urn:li:activity:'));
-      if (urn) return `https://www.linkedin.com/feed/update/${urn}/`;
-    }
-    return undefined;
+    if (!location.hostname.endsWith('linkedin.com') || /\/jobs\/view\/|currentJobId=|^\/(?:posts|feed\/update)\//.test(location.pathname + location.search)) return undefined;
+    const node = selected?.anchorNode;
+    const el = node?.nodeType === Node.ELEMENT_NODE ? (node as Element) : node?.parentElement;
+    const post = el?.closest('[data-chameleon-result-urn^="urn:li:activity:"], [data-urn^="urn:li:activity:"], [data-id^="urn:li:activity:"]');
+    const urn = post && ['data-chameleon-result-urn', 'data-urn', 'data-id'].map((a) => post.getAttribute(a) ?? '').find((v) => v.startsWith('urn:li:activity:'));
+    return urn ? `https://www.linkedin.com/feed/update/${urn}/` : undefined;
   };
-  const base = { url: postUrl() ?? location.href, pageTitle: document.title, html: withHtml ? html() : undefined, applyUrl: location.hostname.endsWith('linkedin.com') ? findApplyUrl() : undefined };
-  const selection = [window, frame, interop].map((w) => String(w?.getSelection() ?? '').trim()).find(Boolean) ?? '';
+  const post = postUrl();
+  // On a list the "Apply" link of the page may be another post's.
+  const base = { url: post ?? location.href, pageTitle: document.title, html: withHtml ? html() : undefined, applyUrl: location.hostname.endsWith('linkedin.com') && !post ? findApplyUrl() : undefined };
 
   if (location.hostname.endsWith('linkedin.com')) {
     // The description block: one of the known ones can be just the "About the job" heading while the
