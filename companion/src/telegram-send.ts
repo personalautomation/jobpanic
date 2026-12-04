@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { PostProcessed } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
+import { withoutRole } from '../../shared/urls.ts';
 import type { AuditEntry } from '../../shared/mail.ts';
 import { type TelegramChatKind, type TelegramContact, type TelegramSent, telegramUsername } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
@@ -155,7 +156,7 @@ export async function sendApplication(
   const known = new Map(telegramContacts(processed, vacancyFileText(ref.folder), app, auto).map((c) => [c.username.toLowerCase(), c.username]));
   // Confirmed ones only: an unconfirmed one goes again when the user ticks it, after checking the chat.
   const already = new Set((app.telegram?.sent ?? []).filter((s) => !s.unconfirmed).map((s) => s.to.replace(/^@/, '').toLowerCase()));
-  const { text: body, entities } = caption(processed, app.mainUrl?.url ?? app.urls[0] ?? '', app.title);
+  const { text: body, entities } = caption(processed, withoutRole(app.mainUrl?.url ?? app.urls[0] ?? ''), app.title);
 
   const result: SendResult = { sent: [], failed: [] };
   const fail = (name: string, error: string) => {

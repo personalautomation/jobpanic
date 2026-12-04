@@ -351,13 +351,14 @@ app.post('/analyze', async (c) => {
       const answered = Date.now();
       const processed = postProcess(out.result, out.warnings);
       const report = renderReport(processed);
+      const answeredPage = { ...page, url: withRole(page.url, processed.result.vacancy.position || processed.result.vacancy.title) };
       const saved = saveSession({
-        sessionsDir, page: { ...page, url: withRole(page.url, processed.result.vacancy.position || processed.result.vacancy.title) }, system, user, provider: settings.provider, model: out.model, effort: settings.effort,
+        sessionsDir, page: answeredPage, system, user, provider: settings.provider, model: out.model, effort: settings.effort,
         durationMs: answered - started, raw: out.raw, processed, report, sourceOf: sessionIdOf(sessionsDir, sourceOf), costUsd: out.costUsd,
       });
       const apps = joinFolder(saved, settings);
       const stored = Date.now();
-      const previous = await previousInfo(saved.id, findMatches(sessionsDir, page, saved.id), settings, page, processed.result.vacancy.company, apps);
+      const previous = await previousInfo(saved.id, findMatches(sessionsDir, answeredPage, saved.id), settings, answeredPage, processed.result.vacancy.company, apps);
       const cvFile = cvFileFor(settings, processed.result, previous.application);
       const done = Date.now();
       saveTimings(saved.dir, { matchBeforeMs, modelMs: answered - started, saveMs: stored - answered, matchAfterMs: done - stored, totalMs: done - received });

@@ -49,13 +49,17 @@ export function withRole(url: string, role: string): string {
   try {
     const u = new URL(url);
     const slug = role.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
-    if (!u.hostname.endsWith('linkedin.com') || !POST.test(u.pathname) || u.hash.startsWith('#role=') || !slug) return url;
+    // Always the role this analysis named: the link of another role of the post may be the address it was made on.
+    if (!u.hostname.endsWith('linkedin.com') || !POST.test(u.pathname) || !slug) return url;
     u.hash = `role=${slug}`;
     return u.href;
   } catch {
     return url;
   }
 }
+
+/** The link as sent to people (in the application's message or letter): without the role marker. */
+export const withoutRole = (url: string) => url.replace(/#role=[^#]*$/, '');
 
 /**
  * LinkedIn job id when present (search view and job page agree); elsewhere origin + path + the query

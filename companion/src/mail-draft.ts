@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { PostProcessed } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
+import { withoutRole } from '../../shared/urls.ts';
 import { addressKey } from '../../shared/mail-address.ts';
 import type { AuditEntry } from '../../shared/mail.ts';
 import type { EmailContact, EmailDraft } from '../../shared/telegram.ts';
@@ -97,7 +98,7 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
     return refuse(e instanceof Error ? e.message : String(e));
   }
 
-  const letter = draftLetter(processed, app.mainUrl?.url ?? app.urls[0] ?? '', app.title);
+  const letter = draftLetter(processed, withoutRole(app.mainUrl?.url ?? app.urls[0] ?? ''), app.title);
   // Claude Code puts the file in by this reference when the call runs: its bytes never pass through the model. It attaches
   // only a file it may read, within its working folder (one on /mnt/c is refused, 2026-12-04): a copy there, for the call.
   const bytes = fs.readFileSync(file); // after `before`: what Word saved

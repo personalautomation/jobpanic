@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { matchAnalysed } from './match.ts';
-import { canonicalUrl, isCompanySite, namesOneJob, withRole } from './urls.ts';
+import { canonicalUrl, isCompanySite, namesOneJob, withRole, withoutRole } from './urls.ts';
 
 describe('isCompanySite', () => {
   it('matches the company name across subdomains and country domains', () => {
@@ -98,7 +98,8 @@ describe('canonicalUrl: parameters', () => {
     expect(canonicalUrl(withRole(post, 'PMO Lead'))).not.toBe(canonicalUrl(pm));
     expect(canonicalUrl(withRole(post + '?utm_source=share', 'project manager!'))).toBe(canonicalUrl(pm));
     expect(canonicalUrl(post)).not.toBe(canonicalUrl(pm));
-    expect(withRole(pm, 'Other')).toBe(pm);
+    expect(withRole(pm, 'PMO Lead')).toBe(`${post}#role=pmo-lead`);
+    expect(withoutRole(pm)).toBe(post);
     expect(canonicalUrl(withRole(post, 'Руководитель проектов'))).toContain('#role=');
     for (const u of ['https://www.linkedin.com/jobs/view/4123456789', 'https://acme.com/jobs/1']) expect(withRole(u, 'PM')).toBe(u);
   });
