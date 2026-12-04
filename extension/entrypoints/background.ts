@@ -1,4 +1,4 @@
-import { decided, getHold, guardPage } from '../lib/decision.ts';
+import { decided, getHold, guardPage, releaseTab } from '../lib/decision.ts';
 import { isEmptyTab } from '../lib/empty-tab.ts';
 import type { Dashboard } from '../lib/engine-client.ts';
 import { aboutRequest, handle, serveChat } from '../lib/engine.ts';
@@ -41,7 +41,7 @@ export default defineBackground(() => {
   browser.tabs.onRemoved.addListener(async (tabId) => {
     const hold = await getHold(tabId).catch(() => undefined);
     if (!hold) return;
-    await browser.storage.session.remove(`hold:${tabId}`);
+    await releaseTab(tabId, false);
     try {
       if (await decided((await handle({ op: 'dashboard', refresh: false })) as Dashboard, hold)) return;
       await browser.tabs.create({ url: hold.reopen, active: true });
@@ -55,7 +55,7 @@ export default defineBackground(() => {
     const hold = await getHold(tabId).catch(() => undefined);
     // Decided meanwhile elsewhere (the dashboard, the vacancy's page): let it go.
     if (!hold) return;
-    if (await decided((await handle({ op: 'dashboard', refresh: false })) as Dashboard, hold).catch(() => false)) return void browser.storage.session.remove(`hold:${tabId}`);
+    if (await decided((await handle({ op: 'dashboard', refresh: false })) as Dashboard, hold).catch(() => false)) return void releaseTab(tabId, false);
     void guardPage(tabId, true);
   });
 

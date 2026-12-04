@@ -103,7 +103,7 @@ async function analyze(s: Settings, page: PageCapture, sourceOf?: string): Promi
     item.durationMs = Date.now() - started;
     item.at = new Date().toISOString();
     const processed = processRaw(item.raw);
-    item.page = { ...page, url: withRole(page.url, processed.result.vacancy.position || processed.result.vacancy.title) };
+    item.page = { ...page, url: withRole(page.url, processed.result.vacancy) };
     const data = { sessionId: item.clientId, sessionPath: '', model: (item.raw as { model: string }).model, ...processed, report: renderReport(processed) };
     // The answer is shown even when it could not be stored (a full disk).
     const context: ChatContext = {

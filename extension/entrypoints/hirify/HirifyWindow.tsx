@@ -192,7 +192,7 @@ export function HirifyWindow() {
     reopen: item ? `${location.origin}${location.pathname}?job=${encodeURIComponent(item.slug)}` : location.href,
     site: false,
     active: holdIds.length > 0 && (!outcome || outcome === 'seen'),
-    changed: live,
+    changed: shownState?.kind === 'done' ? live[shownState.data.sessionId] : undefined, // only the shown one decides it
   });
 
   /** ← →: a vacancy left once its analysis (or its error) was shown counts as read (the user's decision, 2026-12-02). */

@@ -12,7 +12,7 @@ import { history, rememberedVacancy, setMark, storeApplication } from '../../lib
 import { useLang } from '../../lib/lang.ts';
 import { Question } from '../../lib/Mail.tsx';
 import { MarkButton } from '../../lib/MarkButton.tsx';
-import { USER_MARKS, duplicateKey, loadDuplicates, loadGone, loadNotMine, setDuplicate, setGone, setNotMine } from '../../lib/duplicates.ts';
+import { isMarked, setDuplicate, setGone, setNotMine, userMarks } from '../../lib/duplicates.ts';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
 import { hirifySlug } from '../../lib/hirify.ts';
 import { mount } from '../../lib/mount.tsx';
@@ -24,7 +24,7 @@ import { LinkLetters, type OnLinked, Unlink } from './LinkLetters.tsx';
 import { NewNote, type SaveNote, SavedNote } from './Notes.tsx';
 import { EditVacancy } from './EditVacancy.tsx';
 import { JoinVacancy } from '../../lib/JoinVacancy.tsx';
-import { DecisionBar, useHold } from '../../lib/DecisionBar.tsx';
+import { DecisionBar, useHold, useMarksTick } from '../../lib/DecisionBar.tsx';
 import { TelegramItem, TelegramState, useTelegramThreads } from './TelegramThreads.tsx';
 
 const ID = new URLSearchParams(location.search).get('id') ?? '';
@@ -63,6 +63,8 @@ function Vacancy() {
   // With the companion and a folder: the chats and contacts linked to it, read again when they change.
   const linked = v?.statusAt === undefined ? v?.application?.telegram : undefined;
   const decisionIds = v ? [ID, ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])].filter(Boolean) : [];
+  // All the vacancy's ids: its analyses' and its application's.
+  const vacancyIds = [...decisionIds, ...(v?.application?.sessionIds ?? [])];
   const hold = useHold({ ids: decisionIds, urls: v ? vacancyLinks(v.application, v.url) : [], reopen: location.href, site: false, active: DECIDE && !!v, known: v?.application?.status === 'applied', changed: v?.application });
   const telegram = useTelegramThreads(ID, linked && (linked.chats?.length || linked.contacts?.length) ? JSON.stringify([linked.chats?.map((c) => c.chatId), linked.contacts]) : null);
   if (error && !v) return <div className="vacancy-page"><div className="banner error">{error}</div></div>;
@@ -93,13 +95,13 @@ function Vacancy() {
       {/* At the top, as in the Hirify window (the user's decision, 2026-12-03). */}
       <Marks v={v} here={here} keys={[...vacancyLinks(a, v.url).filter(namesOneJob), ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])]} onChange={(application) => (setV({ ...v, application }), here && void load())} reload={() => void load()} />
       {DECIDE && (
-        <DecisionBar id={ID} ids={[...decisionIds, ...(a?.sessionIds ?? [])]} urls={vacancyLinks(a, v.url)} company={v.company} online={here} onApp={(application) => void (application && storeApplication(application), load())} hold={hold} />
+        <DecisionBar id={ID} ids={vacancyIds} urls={vacancyLinks(a, v.url)} company={v.company} online={here} onApp={(application) => void (application && storeApplication(application), load())} hold={hold} />
       )}
       {DECIDE && hold.free && <div className="banner small">{tr('Ответ есть: эту вкладку можно закрыть.', 'Answered: this tab can be closed.')}</div>}
       {here && !hold.held && (
         <JoinVacancy
           id={ID}
-          ids={[ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])].filter(Boolean)}
+          ids={vacancyIds}
           company={v.company}
           onJoined={async (application) => (storeApplication(application), await load())}
         />
@@ -248,21 +250,12 @@ const eventLabel = (kind: 'interview' | 'rejected' | 'applied' | 'ready' | 'fold
 /** `keys`: the vacancy's addresses and analyses, any of which may carry the "Duplicate" mark. */
 function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boolean; keys: string[]; onChange: (a: Application | null) => void; reload: () => void }) {
   const app = v.application;
-  const [duplicate, setDup] = useState(false);
-  const [notMine, setNo] = useState(false);
-  const [gone, setDown] = useState(false);
+  const [{ duplicate, notMine, gone }, setMarks] = useState({ duplicate: false, notMine: false, gone: false });
   const key = keys.join(' ');
   // Set elsewhere too (the outcomes above, the dashboard): read again.
-  const [marksChanged, setMarksChanged] = useState(0);
+  const marksChanged = useMarksTick();
   useEffect(() => {
-    const on = (changes: Record<string, unknown>, area: string) => area === 'local' && USER_MARKS.some((k) => k in changes) && setMarksChanged((n) => n + 1);
-    browser.storage.onChanged.addListener(on);
-    return () => browser.storage.onChanged.removeListener(on);
-  }, []);
-  useEffect(() => {
-    void loadDuplicates().then((list) => setDup(keys.some((k) => !!duplicateKey(k) && list.includes(duplicateKey(k)))));
-    void loadNotMine().then((list) => setNo(keys.some((k) => !!duplicateKey(k) && list.includes(duplicateKey(k)))));
-    void loadGone().then((list) => setDown(keys.some((k) => !!duplicateKey(k) && list.includes(duplicateKey(k)))));
+    void userMarks().then((m) => setMarks({ duplicate: isMarked(m.duplicates, keys), notMine: isMarked(m.notMine, keys), gone: isMarked(m.gone, keys) }));
   }, [key, marksChanged]);
   const on = { applied: app?.status === 'applied', interview: !!app?.interviewAt, rejected: !!app?.rejectedAt };
   const label = { applied: `📨 ${tr('Отклик отправлен', 'Application sent')}`, interview: `🎤 ${tr('Собес', 'Interview')}`, rejected: `❌ ${tr('Отказ', 'Rejected')}` };
@@ -313,7 +306,7 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
             className={duplicate ? 'active' : ''}
             aria-pressed={duplicate}
             title={duplicate ? tr('Снять отметку «дубль»', 'Take the "duplicate" mark back') : tr('Подходит, но уже подавался: на дашборде серой строкой со стадией «дубль»', 'It fits, but you applied before: a grey row with the stage "duplicate" on the dashboard')}
-            onClick={() => void setDuplicate(keys, !duplicate).then(() => setDup(!duplicate))}
+            onClick={() => void setDuplicate(keys, !duplicate).then(() => setMarks((m) => ({ ...m, duplicate: !duplicate })))}
           >
             {duplicate ? '✓' : '⧉'} {tr('Дубль', 'Duplicate')}
           </button>
@@ -321,7 +314,7 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
             className={notMine ? 'active' : ''}
             aria-pressed={notMine}
             title={notMine ? tr('Снять отметку «не моё»', 'Take the "not mine" mark back') : tr('Не подходит: на дашборде со стадией «не подходит», без дел по ней', 'Not a fit: on the dashboard with the stage "unfit", nothing to do about it')}
-            onClick={() => void setNotMine(keys, !notMine).then(() => setNo(!notMine))}
+            onClick={() => void setNotMine(keys, !notMine).then(() => setMarks((m) => ({ ...m, notMine: !notMine })))}
           >
             {notMine ? '✓' : '✕'} {tr('Не моё', 'Not mine')}
           </button>
@@ -332,7 +325,7 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
         className={gone ? 'active' : ''}
         aria-pressed={gone}
         title={gone ? tr('Снять отметку «снята»', 'Take the "taken down" mark back') : tr('Вакансия закрыта: на дашборде со стадией «снята», без дел по ней', 'The vacancy is closed: on the dashboard with the stage "taken down", nothing to do about it')}
-        onClick={() => void setGone(keys, !gone).then(() => setDown(!gone))}
+        onClick={() => void setGone(keys, !gone).then(() => setMarks((m) => ({ ...m, gone: !gone })))}
       >
         {gone ? '✓' : '🪦'} {tr('Снята', 'Taken down')}
       </button>

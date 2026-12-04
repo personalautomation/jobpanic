@@ -13,11 +13,13 @@ import {
   type ApplicationRef,
   applicationFolderName,
   findApplication,
+  hasAddress,
   listApplications,
+  listing,
   readApplication,
   writeApplication,
 } from './applications.ts';
-import { canonicalUrl } from '../../shared/urls.ts';
+import { canonicalUrl, sameLink } from '../../shared/urls.ts';
 import { findMatches, savedDescription, vacancyGroup } from './vacancy-match.ts';
 import { setMainUrl } from './main-url.ts';
 
@@ -60,8 +62,6 @@ function readSession(sessionDir: string): SessionInfo {
   return { id, sourceOf: meta.sourceOf, group: vacancyGroup(path.dirname(sessionDir), [id]), processed, url: meta.url, description };
 }
 
-const listing = (apps: ApplicationRef[], id: string) => apps.find((a) => a.app.sessionIds.includes(id));
-const hasAddress = ({ app }: ApplicationRef, key: string) => !!key && app.urls.some((u) => canonicalUrl(u) === key);
 
 function folderFor(s: SessionInfo, sessionsDir: string, rootDir: string, apps: ApplicationRef[]): ApplicationRef | null {
   const url = canonicalUrl(s.url);
@@ -101,7 +101,7 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
   const ids = [s.id, ...others.map((x) => x.id)];
   const addUrls = (urls: string[]) => {
     const had = urls.length;
-    for (const url of [s.url, ...others.map((x) => x.address)]) if (url && !urls.some((u) => u === url || (!!canonicalUrl(url) && canonicalUrl(u) === canonicalUrl(url)))) urls.push(url);
+    for (const url of [s.url, ...others.map((x) => x.address)]) if (url && !urls.some((u) => sameLink(u, url))) urls.push(url);
     return urls.length > had;
   };
   // An aggregator can hide the company that the original posting names. Only the original may name it, the last one:

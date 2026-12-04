@@ -92,17 +92,17 @@ describe('canonicalUrl: parameters', () => {
   });
   it('names the role of a LinkedIn post: two roles of one post are two vacancies, one role is one', () => {
     const post = 'https://www.linkedin.com/feed/update/urn:li:activity:7534542812185358336/';
-    const pm = withRole(post, 'Project Manager');
+    const pm = withRole(post, { title: 'Project Manager' });
     expect(pm).toBe(`${post}#role=project-manager`);
     expect(canonicalUrl(pm)).toBe('https://www.linkedin.com/feed/update/urn:li:activity:7534542812185358336#role=project-manager');
-    expect(canonicalUrl(withRole(post, 'PMO Lead'))).not.toBe(canonicalUrl(pm));
-    expect(canonicalUrl(withRole(post + '?utm_source=share', 'project manager!'))).toBe(canonicalUrl(pm));
+    expect(canonicalUrl(withRole(post, { title: 'PMO Lead' }))).not.toBe(canonicalUrl(pm));
+    expect(canonicalUrl(withRole(post + '?utm_source=share', { title: 'project manager!' }))).toBe(canonicalUrl(pm));
     expect(canonicalUrl(post)).not.toBe(canonicalUrl(pm));
-    expect(withRole(pm, 'PMO Lead')).toBe(`${post}#role=pmo-lead`);
+    expect(withRole(pm, { title: 'PMO Lead' })).toBe(`${post}#role=pmo-lead`);
     expect(withoutRole(pm)).toBe(post);
     expect(withoutRole('https://careers.acme.com/#role=4711')).toBe('https://careers.acme.com/#role=4711');
-    expect(canonicalUrl(withRole(post, 'Руководитель проектов'))).toContain('#role=');
-    for (const u of ['https://www.linkedin.com/jobs/view/4123456789', 'https://acme.com/jobs/1']) expect(withRole(u, 'PM')).toBe(u);
+    expect(canonicalUrl(withRole(post, { title: 'Руководитель проектов' }))).toContain('#role=');
+    for (const u of ['https://www.linkedin.com/jobs/view/4123456789', 'https://acme.com/jobs/1']) expect(withRole(u, { title: 'PM' })).toBe(u);
   });
   it('reads broken links', () => {
     same('https://acme.com/job?gh_jid=123?utm_source=linkedin', 'https://acme.com/job?gh_jid=123');

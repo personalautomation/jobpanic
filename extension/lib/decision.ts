@@ -4,9 +4,9 @@
 // for. Chrome lets no extension forbid closing a tab, so: the page's own "Leave site?" (its words cannot be changed, and
 // it comes only after a click on the page), and a tab closed all the same opens the vacancy's page (or the Hirify window)
 // again, which asks the same. The model's "not mine at all" needs no answer.
-import { type Vacancy, isDecided, vacancies } from './dashboard.ts';
+import { isDecided, vacancies } from './dashboard.ts';
 import type { Dashboard } from './engine-client.ts';
-import { userMarks } from './duplicates.ts';
+import { isMarked, userMarks } from './duplicates.ts';
 
 /** A tab held until the vacancy has its outcome: the analysis, and the page to open when the tab is closed all the same. */
 export interface Hold {
@@ -20,18 +20,14 @@ const holdKey = (tabId: number) => `hold:${tabId}`;
 
 export const getHold = async (tabId: number): Promise<Hold | undefined> => (await browser.storage.session.get(holdKey(tabId)))[holdKey(tabId)] as Hold | undefined;
 
-/** The dashboard's row of the analysis; none when it is not known yet (then it has no outcome either). */
-export async function rowOf(data: Dashboard, ids: string[]): Promise<Vacancy | undefined> {
-  const list = vacancies({ ...data, ...(await userMarks()) });
-  return list.find((v) => ids.some((id) => id && v.ids.includes(id)));
-}
-
-/** By its row; without one (not in the browser's copy yet, or never: `unsaved`), by the user's marks on its keys. */
+/**
+ * By the dashboard's row of the analysis; without one (not in the browser's copy yet, or never: `unsaved`), by the
+ * user's marks on its keys.
+ */
 export async function decided(data: Dashboard, hold: Pick<Hold, 'ids' | 'keys'>): Promise<boolean> {
-  const row = await rowOf(data, hold.ids);
-  if (row) return isDecided(row);
   const marks = await userMarks();
-  return [marks.duplicates, marks.notMine, marks.gone].some((list) => hold.keys.some((k) => k && list.includes(k)));
+  const row = vacancies({ ...data, ...marks }).find((v) => hold.ids.some((id) => id && v.ids.includes(id)));
+  return row ? isDecided(row) : Object.values(marks).some((list) => isMarked(list, hold.keys));
 }
 
 /** The vacancy's page that asks for the outcome. */

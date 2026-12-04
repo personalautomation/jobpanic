@@ -15,14 +15,14 @@ export const duplicateKey = (k: string) => (/^https?:/.test(k) ? canonicalUrl(k)
 const GONE = 'gone';
 
 const load = async (key: string): Promise<string[]> => ((await browser.storage.local.get(key))[key] as string[] | undefined) ?? [];
-export const loadDuplicates = () => load(KEY);
-export const loadNotMine = () => load(NOT_MINE);
-export const loadGone = () => load(GONE);
 /** All the user's marks, for `vacancies`. */
 export const userMarks = async () => {
-  const [duplicates, notMine, gone] = await Promise.all([loadDuplicates(), loadNotMine(), loadGone()]);
-  return { duplicates, notMine, gone };
+  const got = await browser.storage.local.get([KEY, NOT_MINE, GONE]);
+  const list = (key: string) => (got[key] as string[] | undefined) ?? [];
+  return { duplicates: list(KEY), notMine: list(NOT_MINE), gone: list(GONE) };
 };
+/** Any of the keys (addresses or ids) is in the list of a mark. */
+export const isMarked = (list: string[], keys: string[]) => keys.some((k) => !!duplicateKey(k) && list.includes(duplicateKey(k)));
 /** The keys whose change changes them, for `storage.onChanged`. */
 export const USER_MARKS = [KEY, NOT_MINE, GONE];
 

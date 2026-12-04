@@ -3,8 +3,8 @@
 // their addresses go into that application.json, so every page of it finds that folder and its status. Two folders are
 // not merged (their resumes, letters and forms would have to be): the user is told to do it by hand.
 import { tr } from '../../shared/i18n.ts';
-import { canonicalUrl } from '../../shared/urls.ts';
-import { type Application, type ApplicationRef, updateApplication } from './applications.ts';
+import { canonicalUrl, sameLink } from '../../shared/urls.ts';
+import { type Application, type ApplicationRef, hasAddress, listing, updateApplication } from './applications.ts';
 import { setMainUrl } from './main-url.ts';
 import { savedSessions, vacancyGroup } from './vacancy-match.ts';
 
@@ -14,20 +14,18 @@ import { savedSessions, vacancyGroup } from './vacancy-match.ts';
  */
 export function listingFolder(apps: ApplicationRef[], sessionsDir: string, id: string): ApplicationRef | undefined {
   const url = savedSessions(sessionsDir).find((s) => s.id === id)?.url ?? '';
-  return apps.find((a) => a.app.sessionIds.includes(id)) ?? (url ? apps.find((a) => a.app.urls.some((u) => canonicalUrl(u) === url)) : undefined);
+  return listing(apps, id) ?? apps.find((a) => hasAddress(a, url));
 }
 
 /** `loose`: the analysis (any of its group) without a folder; `ref`: the folder of the other vacancy; `apps`: all of them. */
 export function joinVacancy(ref: ApplicationRef, loose: string, sessionsDir: string, apps: ApplicationRef[]): Application {
-  const key = (url: string) => canonicalUrl(url);
-  const elsewhere = (id: string, url: string) =>
-    apps.some((a) => a.folder !== ref.folder && (a.app.sessionIds.includes(id) || (!!key(url) && a.app.urls.some((u) => key(u) === key(url)))));
+  const elsewhere = (id: string, url: string) => apps.some((a) => a.folder !== ref.folder && (a.app.sessionIds.includes(id) || hasAddress(a, canonicalUrl(url))));
   const sessions = vacancyGroup(sessionsDir, [loose]).sessions.filter((s) => !elsewhere(s.id, s.url));
   if (!sessions.length) throw new Error(tr('Анализы этой вакансии не найдены или уже в другой папке.', 'The analyses of this vacancy were not found, or are in another folder already.'));
   return updateApplication(ref.folder, (app) => {
     for (const s of sessions) {
       if (!app.sessionIds.includes(s.id)) app.sessionIds.push(s.id);
-      if (s.address && !app.urls.some((u) => canonicalUrl(u) === canonicalUrl(s.address))) app.urls.push(s.address);
+      if (s.address && !app.urls.some((u) => sameLink(u, s.address))) app.urls.push(s.address);
     }
     setMainUrl(ref.folder, app, sessionsDir);
   });

@@ -42,13 +42,13 @@ const POST = /^\/(?:posts|feed\/update)\//;
 
 /**
  * A LinkedIn post may offer several roles (the user's decision, 2026-12-04): the address of an analysis made from one
- * names the role too, `#role=<the position the analysis named>`, so two roles of one post are two vacancies, and two
+ * names the role too, `#role=<the position the analysis named, else its title>`, so two roles of one post are two vacancies, and two
  * analyses of one role are one, whatever part of the post was selected. Other addresses stay as they are.
  */
-export function withRole(url: string, role: string): string {
+export function withRole(url: string, vacancy: { title: string; position?: string }): string {
   try {
     const u = new URL(url);
-    const slug = role.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
+    const slug = (vacancy.position || vacancy.title).toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
     // Always the role this analysis named: the link of another role of the post may be the address it was made on.
     if (!u.hostname.endsWith('linkedin.com') || !POST.test(u.pathname) || !slug) return url;
     u.hash = `role=${slug}`;
@@ -57,6 +57,9 @@ export function withRole(url: string, role: string): string {
     return url;
   }
 }
+
+/** Two addresses of one vacancy: the same canonical key, or, without a key (a list's), the very same address. */
+export const sameLink = (a: string, b: string) => a === b || (!!canonicalUrl(b) && canonicalUrl(a) === canonicalUrl(b));
 
 /** The link as sent to people (in the application's message or letter): without the role marker. */
 export const withoutRole = (url: string) => (/^https:\/\/(?:[\w-]+\.)*linkedin\.com\/(?:posts|feed\/update)\//.test(url) ? url.replace(/#role=[^#]*$/, '') : url);
@@ -181,6 +184,6 @@ export const isLink = (url?: string): url is string => !!url && /^https?:\/\//i.
 export function vacancyLinks(app: { urls?: string[]; mainUrl?: MainUrl } | null | undefined, ...own: string[]): string[] {
   const links: string[] = [];
   for (const url of [app?.mainUrl?.url ?? '', ...(app?.urls ?? []), ...own])
-    if (isLink(url) && !links.some((x) => x === url || (!!canonicalUrl(url) && canonicalUrl(x) === canonicalUrl(url)))) links.push(url);
+    if (isLink(url) && !links.some((x) => sameLink(x, url))) links.push(url);
   return links;
 }

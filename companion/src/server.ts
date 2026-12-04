@@ -351,7 +351,7 @@ app.post('/analyze', async (c) => {
       const answered = Date.now();
       const processed = postProcess(out.result, out.warnings);
       const report = renderReport(processed);
-      const answeredPage = { ...page, url: withRole(page.url, processed.result.vacancy.position || processed.result.vacancy.title) };
+      const answeredPage = { ...page, url: withRole(page.url, processed.result.vacancy) };
       const saved = saveSession({
         sessionsDir, page: answeredPage, system, user, provider: settings.provider, model: out.model, effort: settings.effort,
         durationMs: answered - started, raw: out.raw, processed, report, sourceOf: sessionIdOf(sessionsDir, sourceOf), costUsd: out.costUsd,
@@ -796,50 +796,46 @@ app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
   };
 }));
 
-/** The application by e-mail: one Gmail DRAFT to the ticked addresses, never sent (mail-draft.ts). Marks nothing. */
-app.post('/sessions/:id/email/draft', jsonOr400(async (c) => {
+/** The ticked recipients of a sending, its folder and the analysis's answer (telegramTarget). */
+async function sending(c: Context, none: string): Promise<{ s: Folders; to: string[]; ref: ApplicationRef; processed: PostProcessed }> {
   const s = await c.req.json<Folders & { to?: unknown }>().catch(() => ({}) as Folders & { to?: unknown });
   const to = Array.isArray(s.to) ? s.to.filter((t): t is string => typeof t === 'string') : [];
-  if (!to.length) throw new Error(tr('Не выбран ни один адрес.', 'No address is ticked.'));
-  const { ref, processed } = telegramTarget(s, c.req.param('id')!);
-  const draft = await inFolderOrder(ref.folder, () => makeDraft(rootDirOf(s), ref, processed, to, gmail, { before: () => saveAndClose(ref) }));
-  return { draft };
-}));
+  if (!to.length) throw new Error(none);
+  return { s, to, ...telegramTarget(s, c.req.param('id')!) };
+}
 
-/** The letter itself, sent at once (the user's decision, 2026-12-04); it marks the application sent, as Telegram's does. */
-app.post('/sessions/:id/email/send', jsonOr400(async (c) => {
-  const s = await c.req.json<Folders & { to?: unknown }>().catch(() => ({}) as Folders & { to?: unknown });
-  const to = Array.isArray(s.to) ? s.to.filter((t): t is string => typeof t === 'string') : [];
-  if (!to.length) throw new Error(tr('Не выбран ни один адрес.', 'No address is ticked.'));
-  const { ref, processed } = telegramTarget(s, c.req.param('id')!);
-  const draft = await inFolderOrder(ref.folder, () => makeDraft(rootDirOf(s), ref, processed, to, gmail, { send: true, before: () => saveAndClose(ref) }));
+/** A sending that went out marks the application sent, as its button does; the application as the panel gets it. */
+function markSent(ref: ApplicationRef, at: string | undefined) {
   let app = readApplication(ref.folder)!;
-  if (app.status !== 'applied') {
-    app = setMark(ref.folder, { kind: 'applied', value: true, at: draft.at });
+  if (at && app.status !== 'applied') {
+    app = setMark(ref.folder, { kind: 'applied', value: true, at });
     closeSent(ref.folder);
   }
-  return { draft, application: { ...app, folder: toWindowsPath(ref.folder) } };
-}));
+  return { ...app, folder: toWindowsPath(ref.folder) };
+}
 
 /** The resume open in Word is saved and closed before it is sent (the user's decision, 2026-12-04): what goes out is what was saved. */
 async function saveAndClose(ref: ApplicationRef): Promise<void> {
   if (ref.app.cvFile) await closeDocument(path.join(ref.folder, ref.app.cvFile));
 }
 
+/**
+ * The application by e-mail (mail-draft.ts): a Gmail draft to the ticked addresses, which marks nothing, or the letter
+ * itself sent at once (the user's decision, 2026-12-04), which marks the application sent, as Telegram's does.
+ */
+for (const send of [false, true]) {
+  app.post(`/sessions/:id/email/${send ? 'send' : 'draft'}`, jsonOr400(async (c) => {
+    const { s, to, ref, processed } = await sending(c, tr('Не выбран ни один адрес.', 'No address is ticked.'));
+    const draft = await inFolderOrder(ref.folder, () => makeDraft(rootDirOf(s), ref, processed, to, gmail, { send, before: () => saveAndClose(ref) }));
+    return send ? { draft, application: markSent(ref, draft.at) } : { draft };
+  }));
+}
+
 /** Sends the application in Telegram to the ticked contacts; one that went out (confirmed) marks it sent, as its button. */
 app.post('/sessions/:id/telegram/send', jsonOr400(async (c) => {
-  const s = await c.req.json<Folders & { to?: unknown }>().catch(() => ({}) as Folders & { to?: unknown });
-  const to = Array.isArray(s.to) ? s.to.filter((t): t is string => typeof t === 'string') : [];
-  if (!to.length) throw new Error(tr('Не выбран ни один контакт.', 'No contact is ticked.'));
-  const { ref, processed } = telegramTarget(s, c.req.param('id')!);
+  const { s, to, ref, processed } = await sending(c, tr('Не выбран ни один контакт.', 'No contact is ticked.'));
   const r = await inFolderOrder(ref.folder, () => sendApplication(rootDirOf(s), ref, processed, to, telegramSender, undefined, sessionsDirOf(s), () => saveAndClose(ref)));
-  let app = readApplication(ref.folder)!;
-  const confirmed = r.sent.find((x) => !x.unconfirmed);
-  if (confirmed && app.status !== 'applied') {
-    app = setMark(ref.folder, { kind: 'applied', value: true, at: confirmed.at });
-    closeSent(ref.folder);
-  }
-  return { ...r, application: { ...app, folder: toWindowsPath(ref.folder) } };
+  return { ...r, application: markSent(ref, r.sent.find((x) => !x.unconfirmed)?.at) };
 }));
 
 /** The vacancy folder of an analysis with its resume, and that analysis's answer (its contacts, title, language). */
@@ -1012,7 +1008,7 @@ app.post('/sessions/:id/join', jsonOr400(async (c) => {
   if (typeof s.other !== 'string' || !s.other) throw new Error(tr('Не выбрана вакансия, к которой присоединить.', 'No vacancy to join is picked.'));
   const sessionsDir = sessionsDirOf(s);
   const a = vacancyById(s, c.req.param('id')!);
-  const b = vacancyById(s, s.other);
+  const b = vacancyById(s, s.other, a.apps);
   const [fa, fb] = [a, b].map((x) => listingFolder(a.apps, sessionsDir, x.id));
   if (fa && fb && fa.folder !== fb.folder) throw bothHaveFolders();
   const ref = fa ?? fb;
@@ -1105,9 +1101,8 @@ app.post('/sessions/:id/open-folder', async (c) => {
 });
 
 /** The analysis and the application a page is opened by: by the extension's id too. An application can list an analysis that was deleted. */
-function vacancyById(s: Folders, given: string): { id: string; ref: ApplicationRef | null; apps: ApplicationRef[] } {
+function vacancyById(s: Folders, given: string, apps = listApplications(rootDirOf(s))): { id: string; ref: ApplicationRef | null; apps: ApplicationRef[] } {
   const sessionsDir = sessionsDirOf(s);
-  const apps = listApplications(rootDirOf(s));
   const dir = listedIn(apps, given) ? null : findSession(sessionsDir, given);
   const id = dir ? path.basename(dir) : given;
   return { id, ref: (dir ? shownFolder(dir, rootDirOf(s), apps) : listedIn(apps, id)) ?? null, apps };

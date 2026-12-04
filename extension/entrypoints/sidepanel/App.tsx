@@ -59,7 +59,7 @@ import { MarkButton } from '../../lib/MarkButton.tsx';
 import { DecisionBar, useHold } from '../../lib/DecisionBar.tsx';
 import { decidePage } from '../../lib/decision.ts';
 import { watchForms } from '../../lib/forms.ts';
-import { canonicalUrl, hostOf } from '../../../shared/urls.ts';
+import { canonicalUrl, hostOf, sameLink } from '../../../shared/urls.ts';
 import { loadSettings } from '../../lib/settings.ts';
 
 /** What an analysis is doing. companion: it asks Claude (with a key only when the API refused the browser). */
@@ -525,7 +525,7 @@ export default function App() {
       if (tabId === TAB_ID && info.url) onTabUrl(info.url);
       // Back on the analysed page (e.g. via the banner's link): the analysis is current again.
       // Canonical: LinkedIn rewrites the query of the same job page (refId, origin) after it loads.
-      if (tabId === TAB_ID && info.url && analyzedUrl.current) setMoved(info.url !== analyzedUrl.current && (!canonicalUrl(info.url) || canonicalUrl(info.url) !== canonicalUrl(analyzedUrl.current)));
+      if (tabId === TAB_ID && info.url && analyzedUrl.current) setMoved(!sameLink(analyzedUrl.current, info.url));
     };
     browser.runtime.onMessage.addListener(onMsg);
     browser.tabs.onUpdated.addListener(onUpdated);

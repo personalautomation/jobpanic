@@ -12,6 +12,11 @@ import { isMissing, savedDescription } from './vacancy-match.ts';
 import { tr } from '../../shared/i18n.ts';
 
 /** application.json in each vacancy folder: the folder describes itself, there is no central index. */
+/** The folder that lists the analysis. */
+export const listing = (apps: ApplicationRef[], id: string) => apps.find((a) => a.app.sessionIds.includes(id));
+/** The folder has this canonical address (a list's, '', none). */
+export const hasAddress = ({ app }: ApplicationRef, key: string) => !!key && app.urls.some((u) => canonicalUrl(u) === key);
+
 export interface Application extends Markable {
   createdAt: string;
   company: string;

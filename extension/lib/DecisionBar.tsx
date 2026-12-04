@@ -6,8 +6,20 @@ import type { Application } from './companion.ts';
 import { decided as isDone, holdTab, releaseTab } from './decision.ts';
 import { USER_MARKS, setDuplicate, setGone, setNotMine } from './duplicates.ts';
 import { dashboard, history, setMark, storeApplication } from './engine-client.ts';
+import { useAction } from './action.ts';
 import { logProblem } from './problems.ts';
 import { JoinVacancy } from './JoinVacancy.tsx';
+
+/** Counts the changes of the user's marks, wherever they are set: a dependency that reads them again. */
+export function useMarksTick(): number {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    const on = (changes: Record<string, unknown>, area: string) => area === 'local' && USER_MARKS.some((k) => k in changes) && setN((x) => x + 1);
+    browser.storage.onChanged.addListener(on);
+    return () => browser.storage.onChanged.removeListener(on);
+  }, []);
+  return n;
+}
 
 /** What an outcome is kept by: the analyses' ids and only the addresses of one vacancy (a list's would mark every vacancy on it). */
 const outcomeKeys = (ids: string[], urls: string[]) => [...ids, ...urls.filter(namesOneJob).map(canonicalUrl)].filter(Boolean);
@@ -40,11 +52,7 @@ export function useHold({ ids, urls = [], reopen, tabId, site, active, known, ch
     shown.current = ids;
   }, [key]);
   // A mark set elsewhere (the dashboard, another page) is seen too.
-  useEffect(() => {
-    const on = (changes: Record<string, unknown>, area: string) => area === 'local' && USER_MARKS.some((k) => k in changes) && setTick((t) => t + 1);
-    browser.storage.onChanged.addListener(on);
-    return () => browser.storage.onChanged.removeListener(on);
-  }, []);
+  const marksTick = useMarksTick();
   const keys = outcomeKeys(ids, urls);
   useEffect(() => {
     let gone = false;
@@ -67,7 +75,7 @@ export function useHold({ ids, urls = [], reopen, tabId, site, active, known, ch
       }
     })();
     return () => void (gone = true);
-  }, [key, keys.join(' '), active, known, later, tick, changed, tabId, site, reopen]);
+  }, [key, keys.join(' '), active, known, later, tick, marksTick, changed, tabId, site, reopen]);
   // Our own page: "Leave site?" while it is held.
   const held = active && done === false && !later;
   useEffect(() => {
@@ -78,7 +86,7 @@ export function useHold({ ids, urls = [], reopen, tabId, site, active, known, ch
   }, [site, held]);
   // Let go: decided, or "later" (also after a join) — not while it is still being checked.
   const free = active && done !== null && !held;
-  return { held, done, free, later: () => setLater(true), recheck: useCallback(() => setTick((t) => t + 1), []) };
+  return { held, free, later: () => setLater(true), recheck: useCallback(() => setTick((t) => t + 1), []) };
 }
 
 /** The outcomes, while it is held. `urls`: the vacancy's pages, by which the browser's marks are kept too. */
@@ -94,23 +102,10 @@ export function DecisionBar({ id, ids, urls, company, online, canSend = true, on
   onApp: (a: Application | null) => void;
   hold: ReturnType<typeof useHold>;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const { busy, error, run: act } = useAction(id);
   if (!hold.held) return null;
   const keys = outcomeKeys(ids, urls);
-  const run = (failed: string, job: () => Promise<void>) => async () => {
-    setBusy(true);
-    setError('');
-    try {
-      await job();
-      hold.recheck();
-    } catch (e) {
-      void logProblem(failed, e, { sessionId: id });
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const run = (failed: string, job: () => Promise<void>) => () => act(failed, async () => (await job(), hold.recheck()));
   return (
     <div className="banner warn decision">
       <div>
