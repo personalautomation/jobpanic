@@ -11,9 +11,13 @@ export interface PageCapture extends SharedCapture {
  */
 export function capturePage(withHtml = false): PageCapture {
   const text = (el: Element | null | undefined) => ((el as HTMLElement | null)?.innerText ?? '').trim();
+  // LinkedIn's new pages (saved posts, 2026-12-04) are shown in a frame of the same site over the feed, which stays in the
+  // page unseen: what is shown, and selected, is in the frame.
+  const interop = document.querySelector<HTMLIFrameElement>('iframe[data-testid="interop-iframe"]')?.contentDocument;
+  const doc = interop && text(interop.body) ? interop : document;
   const first = (sels: string[]) => {
     for (const s of sels) {
-      const el = document.querySelector(s);
+      const el = doc.querySelector(s);
       if (el && text(el)) return el;
     }
     return null;
@@ -32,13 +36,13 @@ export function capturePage(withHtml = false): PageCapture {
         return undefined;
       }
     };
-    for (const a of document.querySelectorAll<HTMLAnchorElement>('a[href]')) {
+    for (const a of doc.querySelectorAll<HTMLAnchorElement>('a[href]')) {
       const label = `${a.innerText} ${a.getAttribute('aria-label') ?? ''}`;
       if (!/apply|подать|откликнуться/i.test(label)) continue;
       const url = decode(a.href);
       if (url && !new URL(url).hostname.endsWith('linkedin.com')) return url;
     }
-    const m = document.documentElement.innerHTML.match(/companyApplyUrl&quot;:&quot;(https?:(?:(?!&quot;)[\s\S])+)&quot;|"companyApplyUrl":"(https?:[^"]+)"/);
+    const m = doc.documentElement.innerHTML.match(/companyApplyUrl&quot;:&quot;(https?:(?:(?!&quot;)[\s\S])+)&quot;|"companyApplyUrl":"(https?:[^"]+)"/);
     const raw = m?.[1] ?? m?.[2];
     return raw ? raw.replace(/\\u002F/g, '/').replace(/&amp;/g, '&') : undefined;
   };
@@ -47,23 +51,23 @@ export function capturePage(withHtml = false): PageCapture {
   const icims = document.querySelector<HTMLIFrameElement>('#icims_content_iframe');
   const frame = icims?.contentDocument;
   const markup = (d: Document) => d.documentElement.outerHTML.replace(/<(script|style|svg|code|template)(?=[\s>/])[\s\S]*?<\/\1>/gi, '');
-  const html = () => ((frame ? `${markup(frame)}\n<!-- above: #icims_content_iframe -->\n` : '') + markup(document)).slice(0, 3_000_000);
+  const html = () => ([[frame, '#icims_content_iframe'], [interop, 'interop-iframe']] as const).map(([d, name]) => (d ? `${markup(d)}\n<!-- above: ${name} -->\n` : '')).join('').concat(markup(document)).slice(0, 3_000_000);
   const base = { url: location.href, pageTitle: document.title, html: withHtml ? html() : undefined, applyUrl: location.hostname.endsWith('linkedin.com') ? findApplyUrl() : undefined };
-  const selection = String(window.getSelection() ?? '').trim() || String(frame?.getSelection() ?? '').trim();
+  const selection = [window, frame, interop].map((w) => String(w?.getSelection() ?? '').trim()).find(Boolean) ?? '';
 
   if (location.hostname.endsWith('linkedin.com')) {
     // The description block: one of the known ones can be just the "About the job" heading while the
     // text sits next to it (LinkedIn changes its markup). From that heading, climb until the block holds
     // more than the heading itself, but not the whole page.
     const known = ['#job-details', '.jobs-description__content', '.jobs-description-content__text', '.jobs-box__html-content']
-      .flatMap((s) => [...document.querySelectorAll(s)]);
-    const heading = [...document.querySelectorAll('h1, h2, h3, strong, span')].find((h) => /^(about the job|о вакансии)$/i.test(text(h)));
+      .flatMap((s) => [...doc.querySelectorAll(s)]);
+    const heading = [...doc.querySelectorAll('h1, h2, h3, strong, span')].find((h) => /^(about the job|о вакансии)$/i.test(text(h)));
     let up: Element | null | undefined = heading;
-    while (up && up !== document.body && text(up).length < 300) up = up.parentElement;
+    while (up && up !== doc.body && text(up).length < 300) up = up.parentElement;
     // A known block with real text wins (the climb can reach a pane with "About the company" and perks);
     // the climbed block only when no known block has more than a heading.
     const fullest = (els: Element[]) => els.filter((el) => text(el).length < 30000).sort((a, b) => text(b).length - text(a).length)[0];
-    const desc = fullest(known.filter((el) => text(el).length >= 300)) ?? fullest([...known, ...(up && up !== document.body ? [up] : [])]);
+    const desc = fullest(known.filter((el) => text(el).length >= 300)) ?? fullest([...known, ...(up && up !== doc.body ? [up] : [])]);
     const top = first([
       '.job-details-jobs-unified-top-card__container--two-pane',
       '.jobs-unified-top-card',
@@ -96,9 +100,9 @@ export function capturePage(withHtml = false): PageCapture {
     '.job__description', '#content .job-post', '#app_body', // Greenhouse
     '.posting-page', '.section-wrapper.page-full-width', // Lever
     '.ashby-job-posting-right-pane', // Ashby
-  ]) ?? [...document.querySelectorAll('[class*="job-description"], [id*="job-description"]')].find((el) => text(el).length >= 200);
+  ]) ?? [...doc.querySelectorAll('[class*="job-description"], [id*="job-description"]')].find((el) => text(el).length >= 200);
   if (ats) return { ...base, title, company: '', header: '', description: text(ats).slice(0, 60000), source: 'ats' };
 
-  const main = first(['main', 'article', '[role="main"]']) ?? document.body;
+  const main = first(['main', 'article', '[role="main"]']) ?? doc.body;
   return { ...base, title, company: '', header: '', description: text(main).slice(0, 60000), source: 'page' };
 }
