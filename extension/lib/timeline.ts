@@ -1,4 +1,5 @@
 // What happened to a vacancy, for its page.
+import type { SavedTurn } from '../../shared/chat.ts';
 import type { MailRef } from '../../shared/mail.ts';
 import type { Note } from '../../shared/notes.ts';
 import type { TelegramMessage, TelegramThread } from '../../shared/telegram.ts';
@@ -13,6 +14,8 @@ export type TimelineEvent = { at: string } & (
   | { kind: 'letter'; letter: MailRef }
   | { kind: 'note'; note: Note }
   | { kind: 'analysis'; analysis: SavedAnalysis }
+  /** last: the newest question of its chat, where it is continued. */
+  | { kind: 'chat'; turn: SavedTurn; analysis: SavedAnalysis; last: boolean }
   | { kind: 'telegram'; message: TelegramMessage; thread: TelegramThread }
 );
 
@@ -29,7 +32,11 @@ export function timeline(app: Application | null, analyses: SavedAnalysis[], not
     events.push({ kind: 'ready', at: app.readyAt ?? '', resume: !app.appliedAt });
     events.push({ kind: 'folder', at: app.createdAt });
   }
-  for (const analysis of analyses) events.push({ kind: 'analysis', at: analysis.createdAt, analysis });
+  for (const analysis of analyses) {
+    events.push({ kind: 'analysis', at: analysis.createdAt, analysis });
+    const chat = analysis.chat ?? [];
+    chat.forEach((turn, i) => events.push({ kind: 'chat', at: turn.at, turn, analysis, last: i === chat.length - 1 }));
+  }
   for (const note of notes) events.push({ kind: 'note', at: note.at, note });
   for (const thread of threads) for (const message of thread.messages) events.push({ kind: 'telegram', at: message.at, message, thread });
   return events.filter((e) => e.at).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));

@@ -38,3 +38,9 @@ it('puts notes among the events, also without an application', () => {
   const note = { id: 'n', at: '2026-12-01T10:00:00.000Z', text: 'x' };
   expect(timeline(null, [], [note])).toEqual([{ kind: 'note', at: note.at, note }]);
 });
+
+it('puts every question of an analysis’s chat at its time, the newest one marked to go on with the chat', () => {
+  const turn = (n: number) => ({ at: at(n), question: `q${n}`, text: 'a', model: 'm', costUsd: null });
+  const events = timeline(null, [{ ...analysis('s1', 1), chat: [turn(2), turn(3)] }]);
+  expect(events.map((e) => `${e.kind}${e.kind === 'chat' ? ` ${e.turn.question} ${e.last}` : ''}`)).toEqual(['chat q3 true', 'chat q2 false', 'analysis']);
+});

@@ -1,3 +1,4 @@
+import type { SavedTurn } from '../../shared/chat.ts';
 import type { CvTemplate, PostProcessed } from '../../shared/analysis.ts';
 import type { CvDiff, SentBefore } from '../../shared/company.ts';
 import { LANG_HEADER, type Lang, getLang, tr } from '../../shared/i18n.ts';
@@ -262,6 +263,8 @@ export interface SavedAnalysis {
   sourceFound?: boolean;
   /** In the interface language. */
   report: string;
+  /** Its chat in the browser, as the companion saved it (chat.json); none from the browser's memory. */
+  chat?: SavedTurn[];
 }
 
 /** Saved vacancy text: the application folder's, or an analysis's when that one is only a scrap. */

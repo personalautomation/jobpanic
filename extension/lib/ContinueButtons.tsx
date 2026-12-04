@@ -6,13 +6,13 @@ import { logProblem } from './problems.ts';
 import { loadSettings } from './settings.ts';
 
 /** The chat about the analysis in a new tab, through the API (no companion needed). */
-export function ChatButton({ id }: { id: string }) {
+export function ChatButton({ id, label }: { id: string; label?: string }) {
   return (
     <button
       title={tr('Спросить модель об этом анализе в новой вкладке (через API-ключ)', 'Ask the model about this analysis in a new tab (with the API key)')}
       onClick={() => browser.tabs.create({ url: `${browser.runtime.getURL('/chat.html')}?id=${encodeURIComponent(id)}` })}
     >
-      💬 {tr('Чат', 'Chat')}
+      💬 {label ?? tr('Чат', 'Chat')}
     </button>
   );
 }

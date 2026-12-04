@@ -1105,6 +1105,16 @@ app.post('/sessions/:id/open', async (c) => {
   }
 });
 
+/** The chat in the browser about an analysis, as saved (chat.json); none when it cannot be read: the page goes on without it. */
+const chatOf = (dir: string): SavedTurn[] => {
+  try {
+    const turns: unknown = JSON.parse(fs.readFileSync(path.join(dir, 'chat.json'), 'utf8')).turns;
+    return Array.isArray(turns) ? turns.filter(isSavedTurn).map(savedTurn) : [];
+  } catch {
+    return [];
+  }
+};
+
 /** A saved vacancy for its page: its text (the original may be gone), the analysis, and its application, if there is one. */
 app.post('/sessions/:id/vacancy', async (c) => {
   const s = await c.req.json<Folders>().catch(() => ({}) as Folders);
@@ -1137,7 +1147,7 @@ app.post('/sessions/:id/vacancy', async (c) => {
       company: ref?.app.company ?? analysis?.data.result.vacancy.company ?? '',
       title: ref?.app.title ?? analysis?.data.result.vacancy.title ?? '',
       ...v,
-      analyses: analyses.map(({ createdAt, url, data }) => ({ id: data.sessionId, clientId: data.clientId, createdAt, url, sourceFound: data.source?.status === 'found', report: renderReport(data) })), // in the interface language
+      analyses: analyses.map(({ createdAt, url, data }) => ({ id: data.sessionId, clientId: data.clientId, createdAt, url, sourceFound: data.source?.status === 'found', report: renderReport(data), chat: chatOf(path.join(sessionsDir, data.sessionId)) })), // in the interface language
       letters,
       notes: notesOf(rootDirOf(s), ref, idsOfVacancy(s, id, ref)),
       questions: ref ? mailQuestions(rootDirOf(s), apps).questions.filter((q) => ref.app.sessionIds.includes(q.application)) : [],

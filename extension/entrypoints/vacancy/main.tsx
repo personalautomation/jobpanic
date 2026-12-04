@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import type { SavedTurn } from '../../../shared/chat.ts';
 import { tr } from '../../../shared/i18n.ts';
 import { type MailRef, type SavedLetter, gmailUrl, mailKindLabel } from '../../../shared/mail.ts';
 import { mailboxOf } from '../../../shared/mail-address.ts';
@@ -140,7 +141,7 @@ function Vacancy() {
       <TelegramState {...telegram} />
       <ol className="timeline">
         {events.map((e) => (
-          <li key={`${e.kind} ${'letter' in e ? e.letter.id : 'note' in e ? e.note.id : 'analysis' in e ? e.analysis.id : 'message' in e ? `${e.thread.chatId} ${e.message.id}` : ''}`} className={e.kind}>
+          <li key={`${e.kind} ${'letter' in e ? e.letter.id : 'note' in e ? e.note.id : 'turn' in e ? `${e.analysis.id} ${e.turn.at}` : 'analysis' in e ? e.analysis.id : 'message' in e ? `${e.thread.chatId} ${e.message.id}` : ''}`} className={e.kind}>
             <time className="muted small" dateTime={e.at}>{fmtDate(e.at, 'numeric')}</time>
             {e.kind === 'letter' ? (
               <Letter letter={e.letter} saved={v.letters?.[e.letter.id]} open={e === newest} here={here}>
@@ -148,6 +149,8 @@ function Vacancy() {
               </Letter>
             ) : e.kind === 'telegram' ? (
               <TelegramItem message={e.message} thread={e.thread} />
+            ) : e.kind === 'chat' ? (
+              <ChatTurn turn={e.turn} chatId={e.analysis.clientId ?? e.analysis.id} last={e.last} />
             ) : e.kind === 'note' ? (
               <SavedNote note={e.note} save={save} />
             ) : e.kind === 'analysis' ? (
@@ -370,6 +373,22 @@ function AnalysisButtons({ analysis, here }: { analysis: SavedAnalysis; here: bo
       {here && <ContinueButton id={analysis.id} />}
       <ChatButton id={analysis.clientId ?? analysis.id} />
     </div>
+  );
+}
+
+/** One question of the chat in the browser about an analysis, with its answer; the newest one goes on with the chat. */
+function ChatTurn({ turn, chatId, last }: { turn: SavedTurn; chatId: string; last: boolean }) {
+  return (
+    <details>
+      <summary>
+        <span className="q">
+          <span className="source">💬 {tr('Чат', 'Chat')}</span> · <b>{turn.question.length > 120 ? `${turn.question.slice(0, 120)}…` : turn.question}</b>
+        </span>
+      </summary>
+      <div className="text report"><b>{tr('Вопрос', 'Question')}:</b> {turn.question}</div>
+      <div className="text report">{turn.text}</div>
+      {last && <div className="row"><ChatButton id={chatId} label={tr('Продолжить чат', 'Continue the chat')} /></div>}
+    </details>
   );
 }
 

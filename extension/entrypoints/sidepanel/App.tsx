@@ -683,6 +683,12 @@ function SourceBar({ d, page, link, from }: { d: AnalyzeResponse; page: PageCapt
     });
   }, [key, ready, d.source, from]);
 
+  if (from?.byLink)
+    return (
+      <div className="banner source small">
+        📍 {tr(`Ссылка этой вакансии из ${from.via}; текст на странице другой. Анализ этой страницы привязан к той же вакансии.`, `The link of this vacancy from ${from.via}; the page's text differs. The analysis of this page is linked to the same vacancy.`)}
+      </div>
+    );
   if (from)
     return (
       <div className="banner source">

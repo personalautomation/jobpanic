@@ -230,6 +230,11 @@ export async function openHirifyOriginal(tabId: number, links: string[], id: str
     await setOpenedFrom(tabId, { id, via: hostOf(page.url), similarity: pct(c.similarity), url: c.finalUrl, at: new Date().toISOString(), sameText, page: page.url });
     return { status: 'found', method: c.method, url: c.finalUrl, similarity: pct(c.similarity), titleSimilarity: pct(c.titleSimilarity), checkedAt: new Date().toISOString() };
   }
+  // The texts differ (a recruiter's post, a short page), but Hirify gave this link for this vacancy: the page the tab
+  // shows is still its, and its analysis joins the vacancy (the user's decision, 2026-12-04). Not a found original:
+  // nothing is saved as the search's result. Never a repeat by `sameText`: it is analysed itself.
+  if (siteOf(links[0]) !== siteOf(page.url))
+    await setOpenedFrom(tabId, { id, via: hostOf(page.url), url: links[0], at: new Date().toISOString(), page: page.url, byLink: true });
   return null;
 }
 
@@ -258,6 +263,8 @@ export interface OpenedFrom {
   sameText?: boolean;
   /** The address of the analysis it was found from: with `sameText`, the repeat is looked up by it. */
   page?: string;
+  /** Hirify gave its link, but the texts did not match: the vacancy's page, not a confirmed original. */
+  byLink?: boolean;
 }
 
 // By tab, until Chrome is closed. Not in the panel's path: a click on the icon sets that again, and cannot read it
