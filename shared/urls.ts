@@ -38,6 +38,25 @@ function jobParams(path: string, query: string): string {
   return keep.length ? '?' + keep.join('&') : '';
 }
 
+const POST = /^\/(?:posts|feed\/update)\//;
+
+/**
+ * A LinkedIn post may offer several roles (the user's decision, 2026-12-04): the address of an analysis made from one
+ * names the role too, `#role=<the position the analysis named>`, so two roles of one post are two vacancies, and two
+ * analyses of one role are one, whatever part of the post was selected. Other addresses stay as they are.
+ */
+export function withRole(url: string, role: string): string {
+  try {
+    const u = new URL(url);
+    const slug = role.toLowerCase().normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
+    if (!u.hostname.endsWith('linkedin.com') || !POST.test(u.pathname) || u.hash.startsWith('#role=') || !slug) return url;
+    u.hash = `role=${slug}`;
+    return u.href;
+  } catch {
+    return url;
+  }
+}
+
 /**
  * LinkedIn job id when present (search view and job page agree); elsewhere origin + path + the query
  * parameters that identify the job (see jobParams). Its own result gives itself: saved keys, which older
@@ -53,7 +72,10 @@ export function canonicalUrl(url: string): string {
       if (id) return `linkedin:${id}`;
       // Only a post names one thing besides a job; the feed, saved items, searches and the like are lists:
       // their address would make every vacancy selected there "the same" (the user's report, 2026-12-04).
-      if (!/^\/(posts|feed\/update)\//.test(u.pathname)) return '';
+      if (!POST.test(u.pathname)) return '';
+      // A post may offer several roles: its vacancy is the post and the role (withRole).
+      const role = u.hash.match(/^#role=(.+)/)?.[1];
+      return `${u.origin.toLowerCase()}${u.pathname.replace(/\/+$/, '').toLowerCase()}${role ? `#role=${role}` : ''}`;
     }
     // Hash routes of single-page career sites (#/job/123, #!/jobs/9) identify the job too.
     let route = '';
@@ -91,7 +113,9 @@ const ATS_HOSTS = [
 export function namesOneJob(url: string): boolean {
   const key = canonicalUrl(url);
   if (!key || !isLink(url)) return false;
-  if (key.startsWith('linkedin:') || /linkedin\.com\/(?:posts|feed\/update)\//.test(key)) return true;
+  if (key.startsWith('linkedin:')) return true;
+  // A post is one vacancy only with its role: it may offer several.
+  if (/linkedin\.com\/(?:posts|feed\/update)\//.test(key)) return key.includes('#role=');
   const u = new URL(url);
   // The parameters the key kept: a click id (gclid, fbclid) ends in "id" too, but is dropped from it.
   if ([...new URLSearchParams(key.split('?')[1] ?? '').keys()].some((k) => JOB_PARAM.test(k))) return true;

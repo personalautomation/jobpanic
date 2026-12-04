@@ -17,7 +17,7 @@ import { type Analysed, matchAnalysed, repeatOf, tooShort } from '../../shared/m
 import { RULE_FILES, type Rules, buildPromptFrom, isRules, localRuleName } from '../../shared/prompt.ts';
 import { WEB_SCHEMA, WEB_SYSTEM, type WebAnswer, type WebSearch, type WebVacancy, webPrompt, webSearch } from '../../shared/source.ts';
 import { withLog } from '../../shared/problems.ts';
-import { canonicalUrl, hostOf } from '../../shared/urls.ts';
+import { canonicalUrl, hostOf, withRole } from '../../shared/urls.ts';
 import { type AnalyzeResponse, type Application, CompanionOffline, type HistoryData, type SavedVacancy, type SessionMeta, folders, request } from './companion.ts';
 import type { Analyzed, ChatQuestion, ChatReply, ChatState, Dashboard, Checked, EngineRequest, History, KnownStatus, LocalAnswer, Refused, Saved } from './engine-client.ts';
 import type { PageCapture } from './extract.ts';
@@ -103,6 +103,7 @@ async function analyze(s: Settings, page: PageCapture, sourceOf?: string): Promi
     item.durationMs = Date.now() - started;
     item.at = new Date().toISOString();
     const processed = processRaw(item.raw);
+    item.page = { ...page, url: withRole(page.url, processed.result.vacancy.position || processed.result.vacancy.title) };
     const data = { sessionId: item.clientId, sessionPath: '', model: (item.raw as { model: string }).model, ...processed, report: renderReport(processed) };
     // The answer is shown even when it could not be stored (a full disk).
     const context: ChatContext = {

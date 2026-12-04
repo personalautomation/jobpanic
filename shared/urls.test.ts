@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { matchAnalysed } from './match.ts';
-import { canonicalUrl, isCompanySite, namesOneJob } from './urls.ts';
+import { canonicalUrl, isCompanySite, namesOneJob, withRole } from './urls.ts';
 
 describe('isCompanySite', () => {
   it('matches the company name across subdomains and country domains', () => {
@@ -79,7 +79,7 @@ describe('canonicalUrl: parameters', () => {
     expect(canonicalUrl('https://www.linkedin.com/feed/update/urn:li:activity:7532087381005365250/')).not.toBe('');
   });
   it('tells an address of one vacancy from a list (a Hirify link is linked only then)', () => {
-    for (const u of ['https://www.linkedin.com/jobs/view/4123456789', 'https://www.linkedin.com/posts/sarah-king_ai-share-7532087381005365250-R_-R/',
+    for (const u of ['https://www.linkedin.com/jobs/view/4123456789', 'https://www.linkedin.com/posts/sarah-king_ai-share-7532087381005365250-R_-R/#role=project-manager',
       'https://jobs.lever.co/acme/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d', 'https://boards.greenhouse.io/acme/jobs/5457681008', 'https://acme.com/careers/pm-123456', 'https://acme.com/job?jobId=7', 'https://acme.com/jobs/pm-R1234', 'https://acme.com/jobs/pm_REQ12345'])
       expect(namesOneJob(u)).toBe(true);
     for (const u of ['https://acme.wd3.myworkdayjobs.com/en-US/careers/job/Lisbon/Project-Manager_JR12345', 'https://apply.workable.com/acme/j/AB12CD34EF/', 'https://acme.recruitee.com/o/project-manager'])
@@ -87,8 +87,20 @@ describe('canonicalUrl: parameters', () => {
     for (const u of ['https://acme.com/careers', 'https://boards.greenhouse.io/acme', 'https://www.linkedin.com/my-items/saved-posts/', 'https://acme.com/jobs/project-manager',
       'https://acme.com/jobs?page=2', 'https://jobs.lever.co/acme?team=Engineering', 'https://acme.com/careers/search?q=pm', 'https://x.com/12345/jobs', 'chrome-extension://abc/waiting.html?job=x',
       'https://acme.com/careers?gclid=abc', 'https://acme.com/careers/internships-2025', 'https://acme.com/jobs/lisbon-1000',
-      'https://acme.com/jobs/berlin-10115', 'https://acme.com/jobs/austin-78701', 'https://acme.com/reports/fy2026', 'https://acme.com/news/q12025'])
+      'https://acme.com/jobs/berlin-10115', 'https://www.linkedin.com/feed/update/urn:li:activity:7534542812185358336/', 'https://acme.com/jobs/austin-78701', 'https://acme.com/reports/fy2026', 'https://acme.com/news/q12025'])
       expect(namesOneJob(u)).toBe(false);
+  });
+  it('names the role of a LinkedIn post: two roles of one post are two vacancies, one role is one', () => {
+    const post = 'https://www.linkedin.com/feed/update/urn:li:activity:7534542812185358336/';
+    const pm = withRole(post, 'Project Manager');
+    expect(pm).toBe(`${post}#role=project-manager`);
+    expect(canonicalUrl(pm)).toBe('https://www.linkedin.com/feed/update/urn:li:activity:7534542812185358336#role=project-manager');
+    expect(canonicalUrl(withRole(post, 'PMO Lead'))).not.toBe(canonicalUrl(pm));
+    expect(canonicalUrl(withRole(post + '?utm_source=share', 'project manager!'))).toBe(canonicalUrl(pm));
+    expect(canonicalUrl(post)).not.toBe(canonicalUrl(pm));
+    expect(withRole(pm, 'Other')).toBe(pm);
+    expect(canonicalUrl(withRole(post, 'Руководитель проектов'))).toContain('#role=');
+    for (const u of ['https://www.linkedin.com/jobs/view/4123456789', 'https://acme.com/jobs/1']) expect(withRole(u, 'PM')).toBe(u);
   });
   it('reads broken links', () => {
     same('https://acme.com/job?gh_jid=123?utm_source=linkedin', 'https://acme.com/job?gh_jid=123');

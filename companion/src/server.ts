@@ -13,7 +13,7 @@ import { type Application, type ApplicationRef, findApplication, listApplication
 import { sessionCost } from './cost.ts';
 import { findMatches, findSession, mustBeComplete, parseVacancyMd, savedSessions, scanSessions, vacancyGroup } from './vacancy-match.ts';
 import { once } from '../../shared/once.ts';
-import { canonicalUrl } from '../../shared/urls.ts';
+import { canonicalUrl, withRole } from '../../shared/urls.ts';
 import { type SentBefore, isNamed, sameCompany, sentTo } from '../../shared/company.ts';
 import { type ChatContext, type SavedTurn, isSavedTurn, mergeTurns, savedTurn } from '../../shared/chat.ts';
 import { isSavedForm } from '../../shared/forms.ts';
@@ -352,7 +352,7 @@ app.post('/analyze', async (c) => {
       const processed = postProcess(out.result, out.warnings);
       const report = renderReport(processed);
       const saved = saveSession({
-        sessionsDir, page, system, user, provider: settings.provider, model: out.model, effort: settings.effort,
+        sessionsDir, page: { ...page, url: withRole(page.url, processed.result.vacancy.position || processed.result.vacancy.title) }, system, user, provider: settings.provider, model: out.model, effort: settings.effort,
         durationMs: answered - started, raw: out.raw, processed, report, sourceOf: sessionIdOf(sessionsDir, sourceOf), costUsd: out.costUsd,
       });
       const apps = joinFolder(saved, settings);
