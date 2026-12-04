@@ -43,7 +43,7 @@ export default defineBackground(() => {
     if (!hold) return;
     await browser.storage.session.remove(`hold:${tabId}`);
     try {
-      if (await decided((await handle({ op: 'dashboard', refresh: false })) as Dashboard, hold.ids)) return;
+      if (await decided((await handle({ op: 'dashboard', refresh: false })) as Dashboard, hold)) return;
       await browser.tabs.create({ url: hold.reopen, active: true });
     } catch (e) {
       void logProblem('vacancy page not opened again', e);
@@ -52,7 +52,11 @@ export default defineBackground(() => {
   // Another page in a held tab (a step of the application): "Leave site?" there too.
   browser.tabs.onUpdated.addListener(async (tabId, info, tab) => {
     if (info.status !== 'complete' || !/^https?:/.test(tab.url ?? '')) return;
-    if (await getHold(tabId).catch(() => undefined)) void guardPage(tabId, true);
+    const hold = await getHold(tabId).catch(() => undefined);
+    // Decided meanwhile elsewhere (the dashboard, the vacancy's page): let it go.
+    if (!hold) return;
+    if (await decided((await handle({ op: 'dashboard', refresh: false })) as Dashboard, hold).catch(() => false)) return void browser.storage.session.remove(`hold:${tabId}`);
+    void guardPage(tabId, true);
   });
 
   browser.action.onClicked.addListener((tab) => {

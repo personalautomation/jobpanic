@@ -1,5 +1,5 @@
 // What became of a vacancy analysed (lib/decision.ts): asked in the panel and on the vacancy's page opened again, until answered.
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import type { Application } from './companion.ts';
@@ -12,39 +12,59 @@ import { JoinVacancy } from './JoinVacancy.tsx';
 /**
  * Holds the tab while the vacancy has no outcome and "later" was not pressed. `tabId`: the tab held (the panel's; for one
  * of our pages its own, found here); `site`: the tab shows the vacancy's site (the guard goes into the page), else our
- * page, which asks "Leave site?" itself. `active`: there is something to hold (an analysis shown). `changed`: anything
- * that may decide it (the application), to look again.
+ * page, which asks "Leave site?" itself. `active`: there is something to hold (an analysis shown); when not, the tab is
+ * let go. `urls`: the vacancy's pages, by which the browser's marks are kept too. `known`: the caller knows it is decided
+ * (the application it shows was sent), whatever the browser's copy says yet. `changed`: anything that may decide it.
  */
-export function useHold({ ids, reopen, tabId, site, active, changed }: { ids: string[]; reopen: string; tabId?: number; site: boolean; active: boolean; changed?: unknown }) {
+export function useHold({ ids, urls = [], reopen, tabId, site, active, known, changed }: {
+  ids: string[];
+  urls?: string[];
+  reopen: string;
+  tabId?: number;
+  site: boolean;
+  active: boolean;
+  known?: boolean;
+  changed?: unknown;
+}) {
   const [done, setDone] = useState<boolean | null>(null);
   const [later, setLater] = useState(false);
   const [tick, setTick] = useState(0);
   const key = ids.join(' ');
-  useEffect(() => setLater(false), [key]);
+  // "Later" holds for this vacancy: another analysis (no id in common; a clientId is joined by its session id) asks again.
+  const shown = useRef<string[]>([]);
+  useEffect(() => {
+    if (!ids.some((id) => shown.current.includes(id))) setLater(false);
+    shown.current = ids;
+  }, [key]);
   // A mark set elsewhere (the dashboard, another page) is seen too.
   useEffect(() => {
     const on = (changes: Record<string, unknown>, area: string) => area === 'local' && USER_MARKS.some((k) => k in changes) && setTick((t) => t + 1);
     browser.storage.onChanged.addListener(on);
     return () => browser.storage.onChanged.removeListener(on);
   }, []);
+  const keys = [...ids, ...urls.map(canonicalUrl)].filter(Boolean);
   useEffect(() => {
-    if (!active || !ids.length) return void setDone(null);
     let gone = false;
     void (async () => {
       try {
-        const yes = await isDone(await dashboard(false), ids);
+        const tab = tabId ?? (await browser.tabs.getCurrent())?.id;
+        if (!active || !ids.length) {
+          setDone(null);
+          if (tab !== undefined) await releaseTab(tab, site);
+          return;
+        }
+        const yes = !!known || (await isDone(await dashboard(false), { ids, keys }));
         if (gone) return;
         setDone(yes);
-        const tab = tabId ?? (await browser.tabs.getCurrent())?.id;
         if (tab === undefined) return;
         if (yes || later) await releaseTab(tab, site);
-        else await holdTab(tab, { ids, reopen }, site);
+        else await holdTab(tab, { ids, keys, reopen }, site);
       } catch (e) {
         void logProblem('vacancy outcome not checked', e);
       }
     })();
     return () => void (gone = true);
-  }, [key, active, later, tick, changed, tabId, site, reopen]);
+  }, [key, keys.join(' '), active, known, later, tick, changed, tabId, site, reopen]);
   // Our own page: "Leave site?" while it is held.
   const held = active && done === false && !later;
   useEffect(() => {
@@ -53,17 +73,19 @@ export function useHold({ ids, reopen, tabId, site, active, changed }: { ids: st
     addEventListener('beforeunload', stop);
     return () => removeEventListener('beforeunload', stop);
   }, [site, held]);
-  return { held, later: () => setLater(true), recheck: useCallback(() => setTick((t) => t + 1), []) };
+  return { held, done, later: () => setLater(true), recheck: useCallback(() => setTick((t) => t + 1), []) };
 }
 
 /** The outcomes, while it is held. `urls`: the vacancy's pages, by which the browser's marks are kept too. */
-export function DecisionBar({ id, ids, urls, company, online, onApp, hold }: {
+export function DecisionBar({ id, ids, urls, company, online, canSend = true, onApp, hold }: {
   id: string;
   ids: string[];
   urls: string[];
   company: string;
   /** The companion answers: "the same as…" needs it. */
   online: boolean;
+  /** The sent mark may be set here: in the panel, once the companion has the analysis, or while it is off. */
+  canSend?: boolean;
   onApp: (a: Application | null) => void;
   hold: ReturnType<typeof useHold>;
 }) {
@@ -91,15 +113,15 @@ export function DecisionBar({ id, ids, urls, company, online, onApp, hold }: {
         <span className="small">{tr('Без ответа вкладка откроется снова.', 'Without an answer the tab opens again.')}</span>
       </div>
       <div className="row">
-        <button disabled={busy} onClick={run('sent mark not set', async () => onApp(await setMark(id, 'applied', true, !online || (await history(false)).waiting > 0)))}>
+        {canSend && <button disabled={busy} onClick={run('sent mark not set', async () => onApp(await setMark(id, 'applied', true, !online || (await history(false)).waiting > 0)))}>
           📨 {tr('Отклик отправлен', 'Application sent')}
-        </button>
+        </button>}
         <button disabled={busy} title={tr('Не подходит', 'Not a fit')} onClick={run('not mine not set', () => setNotMine(keys, true))}>✕ {tr('Не моё', 'Not mine')}</button>
         <button disabled={busy} title={tr('Подходит, но уже подавался', 'It fits, but you applied before')} onClick={run('duplicate not set', () => setDuplicate(keys, true))}>⧉ {tr('Дубль', 'Duplicate')}</button>
         <button disabled={busy} title={tr('Вакансия закрыта, откликнуться нельзя', 'The vacancy is closed, no application possible')} onClick={run('taken down not set', () => setGone(keys, true))}>🪦 {tr('Снята', 'Taken down')}</button>
         <button disabled={busy} title={tr('Решу потом: в следующий раз спросит снова', 'Decide later: asked again next time')} onClick={hold.later}>⏸ {tr('Позже', 'Later')}</button>
       </div>
-      {online && <JoinVacancy id={id} ids={ids} company={company} onJoined={async (a) => (storeApplication(a), onApp(a), hold.recheck())} />}
+      {online && <JoinVacancy id={id} ids={ids} company={company} onJoined={async (a) => (await storeApplication(a), onApp(a), hold.later())} />}
       {error && <div className="small">{error}</div>}
     </div>
   );

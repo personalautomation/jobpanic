@@ -12,7 +12,7 @@ import { history, rememberedVacancy, setMark, storeApplication } from '../../lib
 import { useLang } from '../../lib/lang.ts';
 import { Question } from '../../lib/Mail.tsx';
 import { MarkButton } from '../../lib/MarkButton.tsx';
-import { duplicateKey, loadDuplicates, loadGone, loadNotMine, setDuplicate, setGone, setNotMine } from '../../lib/duplicates.ts';
+import { USER_MARKS, duplicateKey, loadDuplicates, loadGone, loadNotMine, setDuplicate, setGone, setNotMine } from '../../lib/duplicates.ts';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
 import { hirifySlug } from '../../lib/hirify.ts';
 import { mount } from '../../lib/mount.tsx';
@@ -63,7 +63,7 @@ function Vacancy() {
   // With the companion and a folder: the chats and contacts linked to it, read again when they change.
   const linked = v?.statusAt === undefined ? v?.application?.telegram : undefined;
   const decisionIds = v ? [ID, ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])].filter(Boolean) : [];
-  const hold = useHold({ ids: decisionIds, reopen: location.href, site: false, active: DECIDE && !!v, changed: v?.application });
+  const hold = useHold({ ids: decisionIds, urls: v ? vacancyLinks(v.application, v.url) : [], reopen: location.href, site: false, active: DECIDE && !!v, known: v?.application?.status === 'applied', changed: v?.application });
   const telegram = useTelegramThreads(ID, linked && (linked.chats?.length || linked.contacts?.length) ? JSON.stringify([linked.chats?.map((c) => c.chatId), linked.contacts]) : null);
   if (error && !v) return <div className="vacancy-page"><div className="banner error">{error}</div></div>;
   if (!v) return <div className="vacancy-page muted">{tr('Загружаю…', 'Loading…')}</div>;
@@ -95,8 +95,8 @@ function Vacancy() {
       {DECIDE && (
         <DecisionBar id={ID} ids={[...decisionIds, ...(a?.sessionIds ?? [])]} urls={vacancyLinks(a, v.url)} company={v.company} online={here} onApp={(application) => void (application && storeApplication(application), load())} hold={hold} />
       )}
-      {DECIDE && !hold.held && <div className="banner small">{tr('Ответ есть: эту вкладку можно закрыть.', 'Answered: this tab can be closed.')}</div>}
-      {here && (
+      {DECIDE && hold.done && <div className="banner small">{tr('Ответ есть: эту вкладку можно закрыть.', 'Answered: this tab can be closed.')}</div>}
+      {here && !hold.held && (
         <JoinVacancy
           id={ID}
           ids={[ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])].filter(Boolean)}
@@ -252,11 +252,18 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
   const [notMine, setNo] = useState(false);
   const [gone, setDown] = useState(false);
   const key = keys.join(' ');
+  // Set elsewhere too (the outcomes above, the dashboard): read again.
+  const [marksChanged, setMarksChanged] = useState(0);
+  useEffect(() => {
+    const on = (changes: Record<string, unknown>, area: string) => area === 'local' && USER_MARKS.some((k) => k in changes) && setMarksChanged((n) => n + 1);
+    browser.storage.onChanged.addListener(on);
+    return () => browser.storage.onChanged.removeListener(on);
+  }, []);
   useEffect(() => {
     void loadDuplicates().then((list) => setDup(keys.some((k) => list.includes(duplicateKey(k)))));
     void loadNotMine().then((list) => setNo(keys.some((k) => list.includes(duplicateKey(k)))));
     void loadGone().then((list) => setDown(keys.some((k) => list.includes(duplicateKey(k)))));
-  }, [key]);
+  }, [key, marksChanged]);
   const on = { applied: app?.status === 'applied', interview: !!app?.interviewAt, rejected: !!app?.rejectedAt };
   const label = { applied: `📨 ${tr('Отклик отправлен', 'Application sent')}`, interview: `🎤 ${tr('Собес', 'Interview')}`, rejected: `❌ ${tr('Отказ', 'Rejected')}` };
   // Only "sent" makes the folder the others need.

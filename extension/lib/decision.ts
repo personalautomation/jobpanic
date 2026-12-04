@@ -1,8 +1,9 @@
 // A vacancy analysed must get an outcome before its tab is closed (the user's decision, 2026-12-04): sent, not mine,
-// a duplicate (applied before), the same vacancy as another one (joined), taken down, or "later" (only for this time:
-// the next analysis asks again). Chrome lets no extension forbid closing a tab, so: the page's own "Leave site?" (its
-// words cannot be changed, and it comes only after a click on the page), and a tab closed all the same opens the
-// vacancy's page (or the Hirify window) again, which asks the same. The model's "not mine at all" needs no answer.
+// a duplicate (applied before), taken down, or "later" (only for this time: the next analysis asks again); "the same
+// vacancy as another one" (joined) lets this tab go as "later" does: the vacancy it joined has the outcome, or is asked
+// for. Chrome lets no extension forbid closing a tab, so: the page's own "Leave site?" (its words cannot be changed, and
+// it comes only after a click on the page), and a tab closed all the same opens the vacancy's page (or the Hirify window)
+// again, which asks the same. The model's "not mine at all" needs no answer.
 import { type Vacancy, isDecided, vacancies } from './dashboard.ts';
 import type { Dashboard } from './engine-client.ts';
 import { userMarks } from './duplicates.ts';
@@ -10,6 +11,8 @@ import { userMarks } from './duplicates.ts';
 /** A tab held until the vacancy has its outcome: the analysis, and the page to open when the tab is closed all the same. */
 export interface Hold {
   ids: string[];
+  /** The ids and canonical addresses the browser's marks are kept by: for an analysis the browser has no row of. */
+  keys: string[];
   reopen: string;
 }
 
@@ -23,10 +26,13 @@ export async function rowOf(data: Dashboard, ids: string[]): Promise<Vacancy | u
   return list.find((v) => ids.some((id) => id && v.ids.includes(id)));
 }
 
-export const decided = async (data: Dashboard, ids: string[]): Promise<boolean> => {
-  const row = await rowOf(data, ids);
-  return !!row && isDecided(row);
-};
+/** By its row; without one (not in the browser's copy yet, or never: `unsaved`), by the user's marks on its keys. */
+export async function decided(data: Dashboard, hold: Pick<Hold, 'ids' | 'keys'>): Promise<boolean> {
+  const row = await rowOf(data, hold.ids);
+  if (row) return isDecided(row);
+  const marks = await userMarks();
+  return [marks.duplicates, marks.notMine, marks.gone].some((list) => hold.keys.some((k) => k && list.includes(k)));
+}
 
 /** The vacancy's page that asks for the outcome. */
 export const decidePage = (id: string) => `${browser.runtime.getURL('/vacancy.html')}?id=${encodeURIComponent(id)}&decide=1`;

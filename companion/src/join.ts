@@ -6,7 +6,16 @@ import { tr } from '../../shared/i18n.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { type Application, type ApplicationRef, updateApplication } from './applications.ts';
 import { setMainUrl } from './main-url.ts';
-import { vacancyGroup } from './vacancy-match.ts';
+import { savedSessions, vacancyGroup } from './vacancy-match.ts';
+
+/**
+ * The folder that lists the analysis or has its address, as the dashboard groups rows: not one found by its text or its
+ * group (the page's own lookup), or a row shown without a folder could not be joined.
+ */
+export function listingFolder(apps: ApplicationRef[], sessionsDir: string, id: string): ApplicationRef | undefined {
+  const url = savedSessions(sessionsDir).find((s) => s.id === id)?.url ?? '';
+  return apps.find((a) => a.app.sessionIds.includes(id) || (!!url && a.app.urls.some((u) => canonicalUrl(u) === url)));
+}
 
 /** `loose`: the analysis (any of its group) without a folder; `ref`: the folder of the other vacancy; `apps`: all of them. */
 export function joinVacancy(ref: ApplicationRef, loose: string, sessionsDir: string, apps: ApplicationRef[]): Application {

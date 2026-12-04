@@ -37,7 +37,7 @@ import { TelegramError, HIRIFY_BOT, hirifyQueue, markHirifyRead, telegramChats, 
 import { HIRIFY_FILE, autoTelegram, caption, sendApplication, telegramContacts, vacancyFileText } from './telegram-send.ts';
 import { draftLetter, emailContacts, makeDraft, userEmails } from './mail-draft.ts';
 import { type VacancyEdit, editVacancy } from './edit.ts';
-import { bothHaveFolders, joinVacancy, neitherHasFolder } from './join.ts';
+import { bothHaveFolders, joinVacancy, listingFolder, neitherHasFolder } from './join.ts';
 import { gmail } from './gmail.ts';
 import { removeVacancy } from './remove.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
@@ -989,13 +989,15 @@ app.post('/sessions/:id/edit', jsonOr400(async (c) => {
 app.post('/sessions/:id/join', jsonOr400(async (c) => {
   const s = await c.req.json<Folders & { other?: string }>().catch(() => ({}) as Folders & { other?: string });
   if (typeof s.other !== 'string' || !s.other) throw new Error('bad join');
+  const sessionsDir = sessionsDirOf(s);
   const a = vacancyById(s, c.req.param('id')!);
   const b = vacancyById(s, s.other);
-  if (a.ref && b.ref && a.ref.folder !== b.ref.folder) throw bothHaveFolders();
-  const ref = a.ref ?? b.ref;
+  const [fa, fb] = [a, b].map((x) => listingFolder(a.apps, sessionsDir, x.id));
+  if (fa && fb && fa.folder !== fb.folder) throw bothHaveFolders();
+  const ref = fa ?? fb;
   if (!ref) throw neitherHasFolder();
-  const loose = a.ref ? b.id : a.id;
-  const application = a.ref && b.ref ? a.ref.app : await inFolderOrder(ref.folder, async () => joinVacancy(ref, loose, sessionsDirOf(s), a.apps));
+  const application = fa && fb ? fa.app : await inFolderOrder(ref.folder, async () => joinVacancy(ref, fa ? b.id : a.id, sessionsDir, a.apps));
+  takeForms(s); // a form of the joined page waits for a folder
   return { application: { ...application, folder: toWindowsPath(ref.folder) } };
 }));
 

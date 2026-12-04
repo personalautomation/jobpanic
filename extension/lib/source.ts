@@ -1,7 +1,7 @@
 // Original posting search: gather candidate URLs (apply link, ATS boards, web search), open each in a
 // background tab, compare its text with the current vacancy, decide. The texts decide, not the model.
 import { similarity, titleSimilarity } from '../../shared/similarity.ts';
-import { canonicalUrl, hostOf, isAtsHost, isCompanySite, siteOf } from '../../shared/urls.ts';
+import { canonicalUrl, hostOf, isAtsHost, isCompanySite, namesOneJob, siteOf } from '../../shared/urls.ts';
 import { tr } from '../../shared/i18n.ts';
 import type { SourceResult } from '../../shared/source.ts';
 import { CompanionOffline, insteadOfBrowser, searchWebThere } from './companion.ts';
@@ -231,10 +231,13 @@ export async function openHirifyOriginal(tabId: number, links: string[], id: str
     return { status: 'found', method: c.method, url: c.finalUrl, similarity: pct(c.similarity), titleSimilarity: pct(c.titleSimilarity), checkedAt: new Date().toISOString() };
   }
   // The texts differ (a recruiter's post, a short page), but Hirify gave this link for this vacancy: the page the tab
-  // shows is still its, and its analysis joins the vacancy (the user's decision, 2026-12-04). Not a found original:
-  // nothing is saved as the search's result. Never a repeat by `sameText`: it is analysed itself.
-  if (siteOf(links[0]) !== siteOf(page.url))
-    await setOpenedFrom(tabId, { id, via: hostOf(page.url), url: links[0], at: new Date().toISOString(), page: page.url, byLink: true });
+  // shows is still its, and its analysis joins the vacancy as its original, main link and company included (the user's
+  // decisions, 2026-12-04), only when the address names one vacancy: a list of jobs would join other vacancies to it.
+  // Nothing is saved as the search's result. Never a repeat by `sameText`: it is analysed itself. By the address the tab
+  // came to: a link that redirects is known by that one.
+  const shown = (await browser.tabs.get(tabId).catch(() => null))?.url || links[0];
+  if (siteOf(shown) !== siteOf(page.url) && namesOneJob(shown))
+    await setOpenedFrom(tabId, { id, via: hostOf(page.url), url: shown, at: new Date().toISOString(), page: page.url, byLink: true });
   return null;
 }
 

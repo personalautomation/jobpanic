@@ -83,6 +83,17 @@ const ATS_HOSTS = [
   'oraclecloud.com', 'avature.net', 'phenompeople.com',
 ];
 
+/**
+ * The address names one vacancy, not a list of them: a LinkedIn job or post, a path part with its id (5+ digits or a
+ * UUID), or a parameter that names the job. Pessimistic: a list linked as a vacancy would join other vacancies to it.
+ */
+export function namesOneJob(url: string): boolean {
+  const key = canonicalUrl(url);
+  if (!key) return false;
+  if (key.startsWith('linkedin:') || /linkedin\.com\/(?:posts|feed\/update)\//.test(key)) return true;
+  return key.includes('?') || new URL(url).pathname.split('/').some((p) => ID_PART.test(p) || /[-_]\d{5,}$/.test(p));
+}
+
 export function hostOf(url: string): string {
   try {
     return new URL(url).hostname.toLowerCase().replace(/^www\./, '');

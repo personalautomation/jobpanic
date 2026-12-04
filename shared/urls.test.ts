@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { matchAnalysed } from './match.ts';
-import { canonicalUrl, isCompanySite } from './urls.ts';
+import { canonicalUrl, isCompanySite, namesOneJob } from './urls.ts';
 
 describe('isCompanySite', () => {
   it('matches the company name across subdomains and country domains', () => {
@@ -77,6 +77,13 @@ describe('canonicalUrl: parameters', () => {
       expect(canonicalUrl(u)).toBe('');
     expect(canonicalUrl('https://www.linkedin.com/posts/sarah-king_ai-share-7532087381005365250-R_-R/')).not.toBe('');
     expect(canonicalUrl('https://www.linkedin.com/feed/update/urn:li:activity:7532087381005365250/')).not.toBe('');
+  });
+  it('tells an address of one vacancy from a list (a Hirify link is linked only then)', () => {
+    for (const u of ['https://www.linkedin.com/jobs/view/4123456789', 'https://www.linkedin.com/posts/sarah-king_ai-share-7532087381005365250-R_-R/',
+      'https://jobs.lever.co/acme/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d', 'https://boards.greenhouse.io/acme/jobs/5457681008', 'https://acme.com/careers/pm-123456', 'https://acme.com/job?jobId=7'])
+      expect(namesOneJob(u)).toBe(true);
+    for (const u of ['https://acme.com/careers', 'https://boards.greenhouse.io/acme', 'https://www.linkedin.com/my-items/saved-posts/', 'https://acme.com/jobs/project-manager'])
+      expect(namesOneJob(u)).toBe(false);
   });
   it('reads broken links', () => {
     same('https://acme.com/job?gh_jid=123?utm_source=linkedin', 'https://acme.com/job?gh_jid=123');

@@ -592,9 +592,10 @@ function PanelHold({ tabId, state, app, setLive }: { tabId: number; state: Extra
   const d = state.data;
   const ids = [d.sessionId, d.clientId ?? ''].filter(Boolean);
   const site = /^https?:/.test(state.page.url);
-  const hold = useHold({ ids, reopen: decidePage(d.sessionId), tabId, site, active: true, changed: app });
+  const urls = [state.page.url, ...(app?.urls ?? [])];
+  const hold = useHold({ ids, urls, reopen: decidePage(d.sessionId), tabId, site, active: true, known: app?.status === 'applied', changed: app });
   return (
-    <DecisionBar id={d.sessionId} ids={ids} urls={[state.page.url, ...(app?.urls ?? [])]} company={d.result.vacancy.company} online={state.link === 'ok'} onApp={(a) => setLive(d.sessionId, a)} hold={hold} />
+    <DecisionBar id={d.sessionId} ids={ids} urls={urls} company={d.result.vacancy.company} online={state.link === 'ok'} canSend={state.link === 'ok' || state.link === 'offline'} onApp={(a) => setLive(d.sessionId, a)} hold={hold} />
   );
 }
 

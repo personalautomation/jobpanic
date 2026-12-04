@@ -18,6 +18,12 @@ Matching letters to vacancies need not cover every case either, but is pessimist
 asks the user rather than links. Wherever else a review keeps going deeper (the same class again, cases inside
 cases), stop and ask the user, with ways to make it simpler: every case cannot be covered, and the tool must stay simple.
 
+## When code cannot tell, ask the model in the analysis (the user's rule, 2026-12-04)
+What the code cannot determine by itself (is this page's address this one vacancy's own, or a list's; is the company named;
+…) may become one more question of the analysis (`shared/analysis.ts` schema, `rules/*.md`), its answer used by the code and
+not shown to the user. Only about this vacancy: the context gets nothing from outside it (never other vacancies to compare,
+"are these the same?"): the page as captured, its address and the rules, as now.
+
 ## Layout
 - `extension/` WXT + React MV3. The side panel is per tab (disabled globally, enabled for the clicked
   tab with `?tabId=`; other tabs show no panel). Click on the icon opens it and captures the page
@@ -202,7 +208,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   The click only opens a tab (`openOriginalTab`, on `waiting.html`: an icon click there opens the panel, not the dashboard) with its panel and
   its job in `storage.session`, under a key named in its address (the user's decisions, 2026-12-02/03: at once; and its panel does the work, since the panel clicked goes away
   with its tab in the back): that panel reveals, follows the first link and links it only when `confident`, as any original (`runOriginalJob`,
-  `lib/original-job.ts`); when no link is confident, the tab still knows the vacancy it was opened for (`byLink` in `openedFrom`: its analysis gets `sourceOf`, no source.json; the user's decision, 2026-12-04), shows what Hirify gave, then analyses the page. Without a link (only contacts) the tab stays on `waiting.html`, which shows what the reveal gave, and its panel shows the analysis of Hirify's page (a repeat: `analyzePage` with the job's page, kept with the outcome in `storage.session` for later runs, `doneOriginalJob`), for the resume and the message to the contact; "Open the original" is not offered there, the yellow "Hirify ↗" is. Chats and e-mails are shown; its Telegram
+  `lib/original-job.ts`); when no link is confident, the tab still knows the vacancy it was opened for, by the address it came to, when that names one vacancy (`namesOneJob`; `byLink` in `openedFrom`: its analysis gets `sourceOf` and counts as the original, main link and company too, no source.json; the user's decisions, 2026-12-04), shows what Hirify gave, then analyses the page. Without a link (only contacts) the tab stays on `waiting.html`, which shows what the reveal gave, and its panel shows the analysis of Hirify's page (a repeat: `analyzePage` with the job's page, kept with the outcome in `storage.session` for later runs, `doneOriginalJob`), for the resume and the message to the contact; "Open the original" is not offered there, the yellow "Hirify ↗" is. Chats and e-mails are shown; its Telegram
   contacts are also saved as `hirify.json` in the analysis (`/sessions/:id/hirify`; skipped when the companion is off or lacks it) and linked by themselves (Telegram section).
 - MCP is for Claude only (OAuth, no key): the options page just shows its address. A webhook needs a public address, which the companion does not have.
 - The queue (the user's decisions, 2026-12-02): new vacancies are the messages of Hirify's bot (@hirifyme_bot, alerts of the saved
@@ -254,8 +260,10 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
 - An outcome for every vacancy analysed (the user's decisions, 2026-12-04; `lib/decision.ts`, `lib/DecisionBar.tsx`): sent, "Не моё",
   "Дубль", "Снята" (`gone` in `lib/duplicates.ts`, the stage `gone`, also once sent: only marked), "🔗 Дубликат: та же вакансия, что…"
   (`lib/JoinVacancy.tsx`, `/sessions/:id/join`, `companion/src/join.ts`: the one without a folder joins the other's folder, its
-  analyses and addresses; two folders are not merged, nor two without one), or "Позже" (only this time: the next analysis asks again).
-  `isDecided` (dashboard.ts): sent, duplicate, unfit (also by the filters: the model's "not mine at all" needs no answer), gone. Until then
+  analyses and addresses, the folder found as the dashboard groups (`listingFolder`); two folders are not merged, nor two without one;
+  it lets the tab go as "Позже" does), or "Позже" (only this time: the next analysis asks again).
+  `isDecided` (dashboard.ts): sent, duplicate, unfit (also by the filters: the model's "not mine at all" needs no answer), gone; an analysis
+  the browser has no row of yet, by the marks on its keys, and in the panel a sent application it shows. Until then
   the panel shows the outcomes above the analysis and holds its tab (`hold:<tabId>` in `storage.session`): the page's own "Leave site?"
   (`guardPage`, MAIN world; not within 5 s of a click or Enter on the page: a link or a form), and a tab closed all the same opens
   `vacancy.html?id=…&decide=1`, which asks the same and holds itself (the background, `tabs.onRemoved`). The Hirify window holds its
@@ -323,7 +331,7 @@ fresh analysis linked by `sourceOf` to the aggregator session: one application f
 whichever page it was made from. `vacancyGroup` = the analyses joined by links and equal addresses, in any number of steps;
 `applicationOf` is the only lookup of an analysis's folder, for the panel, its buttons and the vacancy's page: the one that
 lists it, else has its address, lists one of its group, has its text, lists a copy of one of the group. (History rows
-only use the lists in application.json.) Unconfirmed candidates are plain links, never linked. What a tab was opened from is in `storage.session` by its id (`openedFrom`), not in the panel's path (a click on
+only use the lists in application.json.) Unconfirmed candidates are plain links, never linked (but a link Hirify gave for the vacancy, below its `byLink`). What a tab was opened from is in `storage.session` by its id (`openedFrom`), not in the panel's path (a click on
 the icon sets that again), and counts only while the tab shows that posting. An analysis made since the tab was opened (`since`,
 in the browser and in `/analyze`, `/repeat`) is a repeat (any earlier one too when the analysis it was found from was made from the
 employer's own text, a Hirify original: `sameText`, the user's decisions, 2026-12-03: then that analysis is the repeat, looked up by its

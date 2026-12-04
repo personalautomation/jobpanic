@@ -149,7 +149,7 @@ export async function setMark(id: string, kind: Mark['kind'], value: boolean, qu
     try {
       const s = await loadSettings();
       const { application } = await markNow(s, id, kind, value);
-      storeApplication(application);
+      await storeApplication(application); // before it returns: the outcome is read from the browser's copy (lib/decision.ts)
       return application;
     } catch (e) {
       if (!(e instanceof CompanionOffline)) throw e;
