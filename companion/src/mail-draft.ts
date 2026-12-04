@@ -1,9 +1,9 @@
-// The application by e-mail: a Gmail DRAFT, never a sent letter (the user's decision: a Telegram message can be deleted
-// afterwards, a letter cannot be taken back). One draft to the vacancy's e-mail addresses the user ticked, with the
-// resume attached and the user's Gmail signature, on the same "Send" button as Telegram (after "Принять все правки").
-// The text is made here from rules/email-message.json: nothing of the model's or the page's own words goes into it but
-// the title and the link. The draft, made, failed or refused, is a line of the audit (channel gmail). It marks nothing:
-// the letter the user sends is found by the next mail check, and that marks the application sent.
+// The application by e-mail: a Gmail draft, or (the user's decision, 2026-12-04: the text is shown, so the user can judge
+// it) the letter sent at once. One to the vacancy's e-mail addresses the user ticked, with the resume attached and the
+// user's Gmail signature, on the same "Send" button as Telegram (after "Принять все правки"). The text is made here from
+// rules/email-message.json: nothing of the model's or the page's own words goes into it but the title and the link.
+// Made, failed or refused, it is a line of the audit (channel gmail, draft or send). A draft marks nothing (the letter the
+// user sends is found by the next mail check); a letter sent marks the application sent, as Telegram's does.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,6 +16,7 @@ import { audit } from './audit.ts';
 import { type Application, type ApplicationRef, readApplication, reportedOf, updateApplication } from './applications.ts';
 import { ruleFile } from './config.ts';
 import { type Gmail, type Returned, recipientsOf, unaskedLines } from './gmail.ts';
+import { CLI_WORKDIR } from './llm.ts';
 import { titleOf, vacancyFileText } from './telegram-send.ts';
 
 const ADDRESS = /^[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[A-Za-z]{2,}$/;
@@ -69,10 +70,12 @@ const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.doc
  * Makes the Gmail draft to `to` (addresses, checked against the vacancy's contacts). The application must be accepted
  * and have its resume file. A refusal is audited and thrown; Gmail's failure is audited and thrown.
  */
-export async function makeDraft(rootDir: string, ref: ApplicationRef, processed: PostProcessed, to: string[], gmail: Gmail, now = () => new Date()): Promise<EmailDraft> {
+/** `send`: the letter goes out at once (send_message), else a draft (create_draft). */
+export async function makeDraft(rootDir: string, ref: ApplicationRef, processed: PostProcessed, to: string[], gmail: Gmail, now = () => new Date(), send = false): Promise<EmailDraft> {
+  const action = send ? 'send' : 'draft';
   const app = readApplication(ref.folder);
   const wanted = [...new Set(to.map((a) => a.trim().toLowerCase()))];
-  const line = (error?: string): AuditEntry => ({ at: now().toISOString(), action: 'draft', ok: false, to: wanted.join(', '), ...(app && { vacancy: reportedOf(app), file: app.cvFile }), ...(error && { error }) });
+  const line = (error?: string): AuditEntry => ({ at: now().toISOString(), action, ok: false, to: wanted.join(', '), ...(app && { vacancy: reportedOf(app), file: app.cvFile }), ...(error && { error }) });
   const refuse = (error: string): never => {
     audit(rootDir, 'gmail', [line(error)]);
     throw new Error(error);
@@ -86,39 +89,46 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
   if (!wanted.length || strangers.length) return refuse(tr(`Этих адресов нет в тексте вакансии: ${strangers.join(', ')}`, `These addresses are not in the vacancy text: ${strangers.join(', ')}`));
 
   const letter = draftLetter(processed, app.mainUrl?.url ?? app.urls[0] ?? '', app.title);
-  // Claude Code puts the file in by this reference when the call runs: its bytes never pass through the model.
-  const sha = crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  // Claude Code puts the file in by this reference when the call runs: its bytes never pass through the model. It attaches
+  // only a file it may read, within its working folder (one on /mnt/c is refused, 2026-12-04): a copy there, for the call.
+  const bytes = fs.readFileSync(file);
+  const sha = crypto.createHash('sha256').update(bytes).digest('hex');
+  const copy = path.join(CLI_WORKDIR, 'attach', sha, app.cvFile);
+  fs.mkdirSync(path.dirname(copy), { recursive: true });
+  fs.writeFileSync(copy, bytes);
   const input = {
     to: wanted,
     subject: letter.subject,
     body: letter.body,
     htmlBody: letter.htmlBody,
     includeSignature: true,
-    attachments: [{ content: `sha256:${sha}:${file}`, filename: app.cvFile, mimeType: DOCX }],
+    attachments: [{ content: `sha256:${sha}:${copy}`, filename: app.cvFile, mimeType: DOCX }],
   };
   // One draft is asked for, so every create_draft call of the run is it, whatever the model retyped (the user's decision):
   // the one that made a draft, journaled with the recipients it really used; any other is journaled as unasked.
   let returned: Returned | undefined;
   let recipients = wanted;
   try {
-    const run = await gmail('create_draft', [input]);
+    const run = await gmail(send ? 'send_message' : 'create_draft', [input]);
     const calls = [...run.results.flatMap((result) => ('data' in result ? [{ input: input as unknown, result }] : [])), ...(run.unasked ?? [])];
     const made = calls.find((c) => 'data' in c.result && typeof c.result.data === 'object' && c.result.data?.id) ?? calls[0];
     returned = made?.result ?? run.results[0];
     if (made) recipients = recipientsOf(made.input);
-    audit(rootDir, 'gmail', unaskedLines({ ...run, unasked: calls.filter((c) => c !== made) }, 'draft', now().toISOString()).map((l) => ({ ...l, vacancy: reportedOf(app), file: app.cvFile })));
+    audit(rootDir, 'gmail', unaskedLines({ ...run, unasked: calls.filter((c) => c !== made) }, action, now().toISOString()).map((l) => ({ ...l, vacancy: reportedOf(app), file: app.cvFile })));
   } catch (e) {
     returned = { error: e instanceof Error ? e.message : String(e) };
+  } finally {
+    fs.rmSync(path.dirname(copy), { recursive: true, force: true });
   }
   // The connector answers with the draft (id, viewUrl); a note instead is journaled as it is, as a failure.
   const data = returned && 'data' in returned && typeof returned.data === 'object' ? (returned.data as { id?: string; viewUrl?: string }) : null;
   if (!data?.id) {
     const note = returned && 'data' in returned && typeof returned.data === 'string' ? returned.data.slice(0, 300) : '';
-    const error = returned && 'error' in returned ? returned.error : note ? tr(`Gmail ответил без черновика: ${note}`, `Gmail answered without a draft: ${note}`) : tr('Gmail не вернул черновик.', 'Gmail returned no draft.');
+    const error = returned && 'error' in returned ? returned.error : note ? tr(`Gmail ответил без ${send ? 'письма' : 'черновика'}: ${note}`, `Gmail answered without a ${send ? 'letter' : 'draft'}: ${note}`) : tr(`Gmail не вернул ${send ? 'письмо' : 'черновик'}.`, `Gmail returned no ${send ? 'letter' : 'draft'}.`);
     audit(rootDir, 'gmail', [line(error)]);
     throw new Error(error);
   }
-  const draft: EmailDraft = { to: recipients, draftId: data.id, url: data.viewUrl ?? '', at: now().toISOString() };
+  const draft: EmailDraft = { to: recipients, draftId: data.id, url: data.viewUrl ?? '', at: now().toISOString(), ...(send && { sent: true as const }) };
   audit(rootDir, 'gmail', [{ ...line(), at: draft.at, ok: true, url: draft.url, to: recipients.join(', ') }]);
   try {
     updateApplication(ref.folder, (a) => {

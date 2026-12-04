@@ -1,7 +1,7 @@
 // Original posting search: gather candidate URLs (apply link, ATS boards, web search), open each in a
 // background tab, compare its text with the current vacancy, decide. The texts decide, not the model.
 import { similarity, titleSimilarity } from '../../shared/similarity.ts';
-import { canonicalUrl, hostOf, isAtsHost, isCompanySite, namesOneJob, siteOf } from '../../shared/urls.ts';
+import { canonicalUrl, hostOf, isAtsHost, isCompanySite, isLink, namesOneJob, siteOf } from '../../shared/urls.ts';
 import { tr } from '../../shared/i18n.ts';
 import type { SourceResult } from '../../shared/source.ts';
 import { CompanionOffline, insteadOfBrowser, searchWebThere } from './companion.ts';
@@ -216,6 +216,13 @@ export const originalJobDone = (key: string) => browser.storage.session.remove(k
  */
 export async function openHirifyOriginal(tabId: number, links: string[], id: string, title: string, page: PageCapture, text: Promise<string | null>, step?: (n: number, of: number) => void): Promise<SourceResult | null> {
   if (!links[0]) return null;
+  // Where the first link led (after its redirects), read once when it commits: not later, when the user may have moved on.
+  const arrived = new Promise<string>((resolve) => {
+    const done = (url: string) => (browser.webNavigation.onCommitted.removeListener(on), clearTimeout(timer), resolve(url));
+    const on = (d: { tabId: number; frameId: number; url: string }) => d.tabId === tabId && d.frameId === 0 && isLink(d.url) && done(d.url);
+    const timer = setTimeout(() => done(''), 20_000);
+    browser.webNavigation.onCommitted.addListener(on);
+  });
   await browser.tabs.update(tabId, { url: links[0] });
   const employer = await text;
   const base = employer ? { ...page, description: employer } : page;
@@ -233,10 +240,10 @@ export async function openHirifyOriginal(tabId: number, links: string[], id: str
   // The texts differ (a recruiter's post, a short page), but Hirify gave this link for this vacancy: the page the tab
   // shows is still its, and its analysis joins the vacancy as its original, main link and company included (the user's
   // decisions, 2026-12-04), only when the address names one vacancy: a list of jobs would join other vacancies to it.
-  // Nothing is saved as the search's result. Never a repeat by `sameText`: it is analysed itself. By the address the tab
-  // came to: a link that redirects is known by that one.
-  const shown = (await browser.tabs.get(tabId).catch(() => null))?.url || links[0];
-  if (siteOf(shown) !== siteOf(page.url) && namesOneJob(shown))
+  // Nothing is saved as the search's result. Never a repeat by `sameText`: it is analysed itself. By the address the first
+  // link came to (`arrived`): a link that redirects is known by that one.
+  const shown = await arrived;
+  if (shown && siteOf(shown) !== siteOf(page.url) && namesOneJob(shown))
     await setOpenedFrom(tabId, { id, via: hostOf(page.url), url: shown, at: new Date().toISOString(), page: page.url, byLink: true });
   return null;
 }

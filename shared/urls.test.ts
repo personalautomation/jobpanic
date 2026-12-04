@@ -82,7 +82,10 @@ describe('canonicalUrl: parameters', () => {
     for (const u of ['https://www.linkedin.com/jobs/view/4123456789', 'https://www.linkedin.com/posts/sarah-king_ai-share-7532087381005365250-R_-R/',
       'https://jobs.lever.co/acme/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d', 'https://boards.greenhouse.io/acme/jobs/5457681008', 'https://acme.com/careers/pm-123456', 'https://acme.com/job?jobId=7'])
       expect(namesOneJob(u)).toBe(true);
-    for (const u of ['https://acme.com/careers', 'https://boards.greenhouse.io/acme', 'https://www.linkedin.com/my-items/saved-posts/', 'https://acme.com/jobs/project-manager'])
+    for (const u of ['https://acme.wd3.myworkdayjobs.com/en-US/careers/job/Lisbon/Project-Manager_JR12345', 'https://apply.workable.com/acme/j/AB12CD34EF/', 'https://acme.recruitee.com/o/project-manager'])
+      expect(namesOneJob(u)).toBe(true);
+    for (const u of ['https://acme.com/careers', 'https://boards.greenhouse.io/acme', 'https://www.linkedin.com/my-items/saved-posts/', 'https://acme.com/jobs/project-manager',
+      'https://acme.com/jobs?page=2', 'https://jobs.lever.co/acme?team=Engineering', 'https://acme.com/careers/search?q=pm', 'https://x.com/12345/jobs', 'chrome-extension://abc/waiting.html?job=x'])
       expect(namesOneJob(u)).toBe(false);
   });
   it('reads broken links', () => {

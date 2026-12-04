@@ -14,7 +14,7 @@ import { savedSessions, vacancyGroup } from './vacancy-match.ts';
  */
 export function listingFolder(apps: ApplicationRef[], sessionsDir: string, id: string): ApplicationRef | undefined {
   const url = savedSessions(sessionsDir).find((s) => s.id === id)?.url ?? '';
-  return apps.find((a) => a.app.sessionIds.includes(id) || (!!url && a.app.urls.some((u) => canonicalUrl(u) === url)));
+  return apps.find((a) => a.app.sessionIds.includes(id)) ?? (url ? apps.find((a) => a.app.urls.some((u) => canonicalUrl(u) === url)) : undefined);
 }
 
 /** `loose`: the analysis (any of its group) without a folder; `ref`: the folder of the other vacancy; `apps`: all of them. */

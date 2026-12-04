@@ -67,12 +67,13 @@ export interface EmailContact {
   quote: string;
 }
 
-/** A Gmail draft of the application: in application.json (`emailDrafts`). Never sent by JobPanic. */
+/** A Gmail draft of the application, or the letter itself sent at once (`sent`; `draftId` is then the message's id): in application.json (`emailDrafts`). */
 export interface EmailDraft {
   to: string[];
   draftId: string;
   url: string;
   at: string;
+  sent?: true;
 }
 
 /** A message of a chat linked to the vacancy, as its page shows it (read on opening, not saved). */

@@ -81,14 +81,17 @@ it('opens the tab with its panel and its job, then leads it to the page Hirify n
   const panels: number[] = [];
   vi.stubGlobal('crypto', { randomUUID: () => 'u1' });
   let final = 'https://acme.com/jobs/1';
+  const committed = new Set<(d: object) => void>();
   vi.stubGlobal('browser', {
     tabs: {
       create: async (o: any) => (opened.push(o), { id: opened.length, windowId: 1 }),
       get: async () => ({ url: final }),
-      update: async (_: number, o: { url: string }) => void moved.push(o.url),
+      update: async (_: number, o: { url: string }) => (moved.push(o.url), committed.forEach((on) => on({ tabId: 1, frameId: 0, url: final }))),
       remove: async () => {},
       onUpdated: { addListener: () => {}, removeListener: () => {} },
     },
+    // The first link commits at the page it redirects to.
+    webNavigation: { onCommitted: { addListener: (on: (d: object) => void) => committed.add(on), removeListener: (on: (d: object) => void) => committed.delete(on) } },
     windows: { update: async () => {} },
     runtime: { getURL: (p: string) => `ext:${p}` },
     scripting: { executeScript: async () => [{ result: { description: words('employer'), title: 'PM' } }] },
@@ -116,6 +119,16 @@ it('opens the tab with its panel and its job, then leads it to the page Hirify n
       final = url;
       expect(await open(text)).toBeNull();
     }
+    // Not confirmed, but Hirify's own link to one vacancy: the tab knows the vacancy (byLink), by where the link led.
+    delete session['openedFrom:1'];
+    final = 'https://acme.com/jobs/123456';
+    expect(await open(null)).toBeNull();
+    expect(session['openedFrom:1']).toMatchObject({ id: 'S1', url: final, byLink: true });
+    // A list of jobs is not linked.
+    delete session['openedFrom:1'];
+    final = 'https://acme.com/careers';
+    expect(await open(null)).toBeNull();
+    expect(session['openedFrom:1']).toBeUndefined();
     moved.length = 0;
     expect(await open(null, [])).toBeNull();
     expect(moved).toEqual([]);

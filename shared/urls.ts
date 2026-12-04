@@ -84,14 +84,19 @@ const ATS_HOSTS = [
 ];
 
 /**
- * The address names one vacancy, not a list of them: a LinkedIn job or post, a path part with its id (5+ digits or a
- * UUID), or a parameter that names the job. Pessimistic: a list linked as a vacancy would join other vacancies to it.
+ * The address names one vacancy, not a list of them: a LinkedIn job or post; a parameter that names the job; a last path
+ * part with its id (5+ digits or a UUID at its start, or an id like R12345 at its end); on an ATS, the part after its
+ * job prefix (Workable /j/, Recruitee /o/, Breezy /p/). Pessimistic: a list linked as a vacancy would join other ones to it.
  */
 export function namesOneJob(url: string): boolean {
   const key = canonicalUrl(url);
-  if (!key) return false;
+  if (!key || !isLink(url)) return false;
   if (key.startsWith('linkedin:') || /linkedin\.com\/(?:posts|feed\/update)\//.test(key)) return true;
-  return key.includes('?') || new URL(url).pathname.split('/').some((p) => ID_PART.test(p) || /[-_]\d{5,}$/.test(p));
+  const u = new URL(url);
+  if ([...u.searchParams.keys()].some((k) => JOB_PARAM.test(k.toLowerCase()))) return true;
+  const parts = u.pathname.split('/').filter(Boolean);
+  const [before = '', last = ''] = parts.slice(-2).length === 2 ? parts.slice(-2) : ['', parts[0] ?? ''];
+  return ID_PART.test(last) || /[-_][a-z]{0,3}\d{4,}$/i.test(last) || (isAtsHost(url) && /^[jop]$/i.test(before) && !!last);
 }
 
 export function hostOf(url: string): string {
@@ -147,6 +152,6 @@ export const isLink = (url?: string): url is string => !!url && /^https?:\/\//i.
 export function vacancyLinks(app: { urls?: string[]; mainUrl?: MainUrl } | null | undefined, ...own: string[]): string[] {
   const links: string[] = [];
   for (const url of [app?.mainUrl?.url ?? '', ...(app?.urls ?? []), ...own])
-    if (isLink(url) && !links.some((x) => canonicalUrl(x) === canonicalUrl(url))) links.push(url);
+    if (isLink(url) && !links.some((x) => x === url || (!!canonicalUrl(url) && canonicalUrl(x) === canonicalUrl(url)))) links.push(url);
   return links;
 }

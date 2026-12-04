@@ -65,7 +65,7 @@ async function runApi<T>(s: LlmSettings, system: string, user: string, schema: o
 
 // Empty working dir so Claude Code picks up no project CLAUDE.md; flags strip tools, MCP servers,
 // settings and slash commands, which cuts the request from ~55k to ~1k overhead tokens.
-const CLI_WORKDIR = path.join(os.tmpdir(), 'jobpanic-claude');
+export const CLI_WORKDIR = path.join(os.tmpdir(), 'jobpanic-claude');
 
 function runSubscription<T>(s: LlmSettings, system: string, user: string, schema: object, opts: CallOptions): Promise<Structured<T>> {
   const tools = opts.web ? ['--tools', 'WebSearch,WebFetch', '--allowedTools', 'WebSearch', 'WebFetch'] : ['--tools', ''];

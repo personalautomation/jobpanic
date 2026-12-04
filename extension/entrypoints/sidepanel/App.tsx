@@ -296,7 +296,7 @@ function useForms() {
   const onAnalysis = useCallback((url: string, owner?: FormOwner) => {
     const analysed = canonicalUrl(url);
     // ↻ on the same page: the analysis shown before still counts until the new one comes.
-    if (owner || analysed !== now.current.analysed) now.current.owner = owner;
+    if (owner || !analysed || analysed !== now.current.analysed) now.current.owner = owner;
     now.current.analysed = analysed;
     if (owner) now.current.forms.filter((f) => !f.owner && f.tabUrl === analysed).forEach((f) => save({ ...f, owner }));
   }, [save]);
@@ -525,7 +525,7 @@ export default function App() {
       if (tabId === TAB_ID && info.url) onTabUrl(info.url);
       // Back on the analysed page (e.g. via the banner's link): the analysis is current again.
       // Canonical: LinkedIn rewrites the query of the same job page (refId, origin) after it loads.
-      if (tabId === TAB_ID && info.url && analyzedUrl.current) setMoved(canonicalUrl(info.url) !== canonicalUrl(analyzedUrl.current));
+      if (tabId === TAB_ID && info.url && analyzedUrl.current) setMoved(info.url !== analyzedUrl.current && (!canonicalUrl(info.url) || canonicalUrl(info.url) !== canonicalUrl(analyzedUrl.current)));
     };
     browser.runtime.onMessage.addListener(onMsg);
     browser.tabs.onUpdated.addListener(onUpdated);

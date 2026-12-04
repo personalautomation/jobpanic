@@ -14,7 +14,8 @@ type Tab = 'journal' | 'letters' | 'emails' | 'unlinked';
 const failed = (e: AuditEntry) => !e.ok || !!e.unasked;
 
 const actionLabel = (e: AuditEntry): string =>
-  e.action === 'send' ? `✈ ${tr('отклик в Telegram', 'application in Telegram')}`
+  e.action === 'send' && e.channel === 'telegram' ? `✈ ${tr('отклик в Telegram', 'application in Telegram')}`
+  : e.action === 'send' ? `📨 ${tr('отклик письмом из Gmail', 'application letter from Gmail')}`
   : e.action === 'draft' ? `✉ ${tr('черновик отклика в Gmail', 'application draft in Gmail')}`
   : e.action === 'read' ? `👁 ${tr('прочитано в Telegram (очередь Hirify)', 'marked read in Telegram (the Hirify queue)')}`
   : e.action === 'trash' ? `🗑 ${tr('в корзину', 'to the trash')}`
@@ -133,7 +134,7 @@ function Journal({ data, query }: { data: AuditData; query: string }) {
             <tr key={i} className={e.ok ? undefined : 'failed'}>
               <td title={e.restored ? tr('Восстановлено по сохранённым данным', 'Restored from what was saved') : undefined}>{fmtDate(e.at, 'numeric')}{e.restored && ' ↺'}</td>
               <td>{actionLabel(e)}{e.unasked && <div className="no">⚠ {tr('модель сделала вызов, о котором не просили', 'the model made a call nobody asked for')}: <code>{e.unasked}</code></div>}{!e.ok && <div className="no">⚠ {tr('не удалось', 'failed')}{e.error && `: ${e.error}`}</div>}</td>
-              <td>{e.to ? <>{e.action === 'draft' ? (e.url ? <a href={e.url} target="_blank" rel="noreferrer">{e.to}</a> : e.to) : <a href={`https://t.me/${e.to.replace(/^@/, '')}`} target="_blank" rel="noreferrer">{e.to}</a>}{e.chat && <span className="muted"> · {e.chat}</span>}{e.file && <div className="muted">📎 {e.file}</div>}</> : e.letter ? <><Letter m={e.letter} />{e.letter.date && <div className="muted">{fmtDate(e.letter.date, 'numeric')} · {mailKindLabel(e.letter.kind)}</div>}</> : '—'}</td>
+              <td>{e.to ? <>{e.action === 'draft' || (e.action === 'send' && e.channel !== 'telegram') ? (e.url ? <a href={e.url} target="_blank" rel="noreferrer">{e.to}</a> : e.to) : <a href={`https://t.me/${e.to.replace(/^@/, '')}`} target="_blank" rel="noreferrer">{e.to}</a>}{e.chat && <span className="muted"> · {e.chat}</span>}{e.file && <div className="muted">📎 {e.file}</div>}</> : e.letter ? <><Letter m={e.letter} />{e.letter.date && <div className="muted">{fmtDate(e.letter.date, 'numeric')} · {mailKindLabel(e.letter.kind)}</div>}</> : '—'}</td>
               <td>{e.action === 'create-label' ? '—' : <Vacancy v={e.vacancy} />}</td>
             </tr>
           ))}

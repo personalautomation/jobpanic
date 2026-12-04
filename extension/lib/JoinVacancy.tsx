@@ -11,7 +11,8 @@ import { type Vacancy, vacancies } from './dashboard.ts';
 import { dashboard } from './engine-client.ts';
 import { loadSettings } from './settings.ts';
 
-export function JoinVacancy({ id, ids, company, onJoined }: { id: string; ids: string[]; company: string; onJoined: (a: Application) => Promise<void> }) {
+/** `short`: a chip among the outcomes. */
+export function JoinVacancy({ id, ids, company, short, onJoined }: { id: string; ids: string[]; company: string; short?: boolean; onJoined: (a: Application) => Promise<void> }) {
   const [all, setAll] = useState<Vacancy[] | null>(null);
   const [query, setQuery] = useState('');
   const load = useAction();
@@ -29,7 +30,7 @@ export function JoinVacancy({ id, ids, company, onJoined }: { id: string; ids: s
         title={tr('Это та же вакансия, что другая строка (например, копия на LinkedIn и страница работодателя): объединить их', 'This is the same vacancy as another row (a LinkedIn copy and the employer’s page, say): join them')}
         onClick={() => void load.run('vacancies not listed', async () => setAll(vacancies(await dashboard(false))))}
       >
-        🔗 {load.busy ? tr('Загружаю…', 'Loading…') : tr('Дубликат: та же вакансия, что…', 'Duplicate: the same vacancy as…')}
+        🔗 {load.busy ? tr('Загружаю…', 'Loading…') : short ? tr('Та же, что…', 'Same as…') : tr('Дубликат: та же вакансия, что…', 'Duplicate: the same vacancy as…')}
         {load.error && <span className="muted small"> {load.error}</span>}
       </button>
     );

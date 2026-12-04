@@ -50,6 +50,12 @@ h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: v
 .banner { padding: 6px 10px; border-radius: 8px; margin-bottom: 8px; font-weight: 600; }
 .banner.error { background: var(--err-bg); color: var(--err-fg); }
 .banner.warn { background: var(--warn-bg); color: var(--warn-fg); }
+/* The outcome of a vacancy (lib/DecisionBar.tsx): one line of small chips. */
+.decision { font-weight: 400; }
+.decision .note { opacity: 0.75; font-size: 12px; }
+.decision .outcomes { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.decision .outcomes button { border-radius: 999px; padding: 1px 10px; font-size: 13px; line-height: 1.6; }
+.decision .outcomes .chat-picker { flex-basis: 100%; }
 .vacancy .title { font-size: 18px; font-weight: 600; }
 .template { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: var(--card); }
 .template.t-not_mine { background: var(--err-bg); color: var(--err-fg); }

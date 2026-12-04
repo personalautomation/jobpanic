@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
 import type { EmailContact, EmailDraft, TelegramContact, TelegramSent } from '../../shared/telegram.ts';
 import { messageOf, useAction } from './action.ts';
-import { type Application, emailDraft, telegramContacts, telegramSend } from './companion.ts';
+import { type Application, emailDraft, emailSend, telegramContacts, telegramSend } from './companion.ts';
 import { storeApplication } from './engine-client.ts';
 import { logProblem } from './problems.ts';
 import { loadSettings } from './settings.ts';
@@ -30,6 +30,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
   const [letter, setLetter] = useState('');
   const [mailTicked, setMailTicked] = useState<Set<string>>(new Set());
   const mail = useAction(sessionId);
+  const [mailing, setMailing] = useState<'draft' | 'send'>('draft');
 
   useEffect(() => {
     let live = true;
@@ -80,18 +81,31 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
       void storeApplication(r.application);
       onChange(r.application);
     });
-  const draft = () =>
-    mail.run('email draft not made', async () => {
-      const r = await emailDraft(await loadSettings(), sessionId, [...mailTicked]);
-      setDrafts((d) => [...d, r.draft]);
+  const draft = (how: 'draft' | 'send') => {
+    setMailing(how);
+    return mail.run(how === 'send' ? 'email not sent' : 'email draft not made', async () => {
+      const s = await loadSettings();
+      if (how === 'send') {
+        const r = await emailSend(s, sessionId, [...mailTicked]);
+        setDrafts((d) => [...d, r.draft]);
+        void storeApplication(r.application);
+        onChange(r.application);
+      } else {
+        const r = await emailDraft(s, sessionId, [...mailTicked]);
+        setDrafts((d) => [...d, r.draft]);
+      }
       setMailTicked(new Set());
     });
+  };
   const drafted = new Set(drafts.flatMap((d) => d.to));
   const emailPart = emails.length > 0 && (
     <div className="telegram-send">
       <div className="row">
-        <button className="primary" disabled={mail.busy || !mailTicked.size} onClick={() => void draft()} title={tr('Создать в Gmail черновик письма с резюме отмеченным адресам. Отправляете его вы сами.', 'Make a Gmail draft with the resume to the ticked addresses. You send it yourself.')}>
-          {mail.busy ? tr('Создаю черновик…', 'Making the draft…') : `✉ ${tr('Черновик в Gmail', 'Draft in Gmail')}`}
+        <button className="primary" disabled={mail.busy || !mailTicked.size} onClick={() => void draft('draft')} title={tr('Создать в Gmail черновик письма с резюме отмеченным адресам. Отправляете его вы сами.', 'Make a Gmail draft with the resume to the ticked addresses. You send it yourself.')}>
+          {mail.busy && mailing === 'draft' ? tr('Создаю черновик…', 'Making the draft…') : `✉ ${tr('Черновик в Gmail', 'Draft in Gmail')}`}
+        </button>
+        <button className="primary" disabled={mail.busy || !mailTicked.size} onClick={() => void draft('send')} title={tr('Сразу отправить это письмо с резюме отмеченным адресам. Отменить нельзя; отклик отметится отправленным.', 'Send this letter with the resume to the ticked addresses at once. It cannot be taken back; the application is marked sent.')}>
+          {mail.busy && mailing === 'send' ? tr('Отправляю…', 'Sending…') : `📨 ${tr('Отправить', 'Send')}`}
         </button>
       </div>
       {emails.map((m) => (
@@ -108,10 +122,10 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
             })}
           />{' '}
           {m.address}
-          {drafted.has(m.address) ? ` ✓ ${tr('черновик есть', 'drafted')}` : !m.apply && <span className="muted"> · {tr('не для откликов', 'not for applications')}</span>}
+          {drafts.some((d) => d.sent && d.to.includes(m.address)) ? ` ✓ ${tr('отправлено', 'sent')}` : drafted.has(m.address) ? ` ✓ ${tr('черновик есть', 'drafted')}` : !m.apply && <span className="muted"> · {tr('не для откликов', 'not for applications')}</span>}
         </label>
       ))}
-      {drafts.map((d) => d.url && <div key={d.draftId} className="small"><a href={d.url} target="_blank" rel="noreferrer">✉ {tr('Открыть черновик', 'Open the draft')}</a> · {d.to.join(', ')}</div>)}
+      {drafts.map((d) => d.url && <div key={d.draftId} className="small"><a href={d.url} target="_blank" rel="noreferrer">{d.sent ? `📨 ${tr('Открыть отправленное письмо', 'Open the letter sent')}` : `✉ ${tr('Открыть черновик', 'Open the draft')}`}</a> · {d.to.join(', ')}</div>)}
       <pre className="caption small">{letter}</pre>
       {mail.error && <div className="no small">⚠ {mail.error}</div>}
     </div>

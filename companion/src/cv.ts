@@ -101,7 +101,7 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
   const ids = [s.id, ...others.map((x) => x.id)];
   const addUrls = (urls: string[]) => {
     const had = urls.length;
-    for (const url of [s.url, ...others.map((x) => x.address)]) if (url && !urls.some((u) => canonicalUrl(u) === canonicalUrl(url))) urls.push(url);
+    for (const url of [s.url, ...others.map((x) => x.address)]) if (url && !urls.some((u) => u === url || (!!canonicalUrl(url) && canonicalUrl(u) === canonicalUrl(url)))) urls.push(url);
     return urls.length > had;
   };
   // An aggregator can hide the company that the original posting names. Only the original may name it, the last one:

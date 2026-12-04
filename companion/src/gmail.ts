@@ -12,7 +12,7 @@ import { withLog } from '../../shared/problems.ts';
 import { rawCost } from '../../shared/price.ts';
 import { runClaude } from './llm.ts';
 
-export type GmailTool = 'search_threads' | 'get_thread' | 'trash_message' | 'list_labels' | 'create_label' | 'label_message' | 'create_draft';
+export type GmailTool = 'search_threads' | 'get_thread' | 'trash_message' | 'list_labels' | 'create_label' | 'label_message' | 'create_draft' | 'send_message';
 type Input = Record<string, string | number | boolean | string[] | Record<string, string>[]>;
 /** One call's result: what the tool returned, or why there is none. */
 export type Returned = { data: any } | { error: string };
@@ -64,8 +64,8 @@ export function readCalls(output: string, tool: string, inputs: Input[]): GmailR
         } catch {
           result = { data: text }; // a note instead of a result: the caller looks for what it needs
         }
-      // A repeat of a trash or a label asked for and done changes nothing more; a repeated draft is a second draft.
-      const repeat = tool !== 'create_draft' && inputs.some((input) => sameCall(input, calls.get(c.tool_use_id)));
+      // A repeat of a trash or a label asked for and done changes nothing more; a repeated draft or letter is a second one.
+      const repeat = tool !== 'create_draft' && tool !== 'send_message' && inputs.some((input) => sameCall(input, calls.get(c.tool_use_id)));
       if (i >= 0) results[i] = result;
       else if (!repeat) unasked.push({ input: calls.get(c.tool_use_id), result });
     }

@@ -29,9 +29,9 @@ To services you set up yourself:
   you sent through Hirify (which vacancy and its stage, to mark your vacancies and to know Hirify's letters). The key is never
   sent anywhere else. The Telegram contacts Hirify gives for a vacancy are kept with its analysis on your computer.
 - **Gmail**, only when you ask for it (✉, or the extension's icon or ↻ on a Gmail page): through your own Claude's
-  Gmail connector. JobPanic never sends a letter: on your click it can make a draft of the application (your resume
-  attached) for you to send. Every change made in your mailbox (a label, a move to the trash, a draft) is written to a
-  local journal you can read (🔍 Audit).
+  Gmail connector. JobPanic sends a letter only on your click: the application (your resume attached, the text shown
+  to you first) as a draft for you to send, or sent at once with "Send". Every change made in your mailbox (a label, a
+  move to the trash, a draft, a letter sent) is written to a local journal you can read (🔍 Audit).
 - **Telegram**, only when you sign in to it in the settings: directly, with Telegram's own library (TDLib), as your own
   account. JobPanic sends only one kind of message: the application, your resume with a short caption, to a Telegram
   contact the vacancy names or you linked to it, when you press "Send in Telegram". It cannot edit or delete messages,

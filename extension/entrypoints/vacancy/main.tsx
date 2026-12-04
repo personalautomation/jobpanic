@@ -19,7 +19,7 @@ import { mount } from '../../lib/mount.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { timeline } from '../../lib/timeline.ts';
-import { type MainUrl, canonicalUrl, hostOf, vacancyLinks } from '../../../shared/urls.ts';
+import { type MainUrl, canonicalUrl, hostOf, namesOneJob, vacancyLinks } from '../../../shared/urls.ts';
 import { LinkLetters, type OnLinked, Unlink } from './LinkLetters.tsx';
 import { NewNote, type SaveNote, SavedNote } from './Notes.tsx';
 import { EditVacancy } from './EditVacancy.tsx';
@@ -91,11 +91,11 @@ function Vacancy() {
       <h1>{v.title}</h1>
       <div className="muted">{v.company}</div>
       {/* At the top, as in the Hirify window (the user's decision, 2026-12-03). */}
-      <Marks v={v} here={here} keys={[...vacancyLinks(a, v.url), ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])]} onChange={(application) => (setV({ ...v, application }), here && void load())} reload={() => void load()} />
+      <Marks v={v} here={here} keys={[...vacancyLinks(a, v.url).filter(namesOneJob), ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])]} onChange={(application) => (setV({ ...v, application }), here && void load())} reload={() => void load()} />
       {DECIDE && (
         <DecisionBar id={ID} ids={[...decisionIds, ...(a?.sessionIds ?? [])]} urls={vacancyLinks(a, v.url)} company={v.company} online={here} onApp={(application) => void (application && storeApplication(application), load())} hold={hold} />
       )}
-      {DECIDE && hold.done && <div className="banner small">{tr('Ответ есть: эту вкладку можно закрыть.', 'Answered: this tab can be closed.')}</div>}
+      {DECIDE && hold.free && <div className="banner small">{tr('Ответ есть: эту вкладку можно закрыть.', 'Answered: this tab can be closed.')}</div>}
       {here && !hold.held && (
         <JoinVacancy
           id={ID}
@@ -260,9 +260,9 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
     return () => browser.storage.onChanged.removeListener(on);
   }, []);
   useEffect(() => {
-    void loadDuplicates().then((list) => setDup(keys.some((k) => list.includes(duplicateKey(k)))));
-    void loadNotMine().then((list) => setNo(keys.some((k) => list.includes(duplicateKey(k)))));
-    void loadGone().then((list) => setDown(keys.some((k) => list.includes(duplicateKey(k)))));
+    void loadDuplicates().then((list) => setDup(keys.some((k) => !!duplicateKey(k) && list.includes(duplicateKey(k)))));
+    void loadNotMine().then((list) => setNo(keys.some((k) => !!duplicateKey(k) && list.includes(duplicateKey(k)))));
+    void loadGone().then((list) => setDown(keys.some((k) => !!duplicateKey(k) && list.includes(duplicateKey(k)))));
   }, [key, marksChanged]);
   const on = { applied: app?.status === 'applied', interview: !!app?.interviewAt, rejected: !!app?.rejectedAt };
   const label = { applied: `📨 ${tr('Отклик отправлен', 'Application sent')}`, interview: `🎤 ${tr('Собес', 'Interview')}`, rejected: `❌ ${tr('Отказ', 'Rejected')}` };

@@ -801,9 +801,29 @@ app.post('/sessions/:id/email/draft', jsonOr400(async (c) => {
   const to = Array.isArray(s.to) ? s.to.filter((t): t is string => typeof t === 'string') : [];
   if (!to.length) throw new Error(tr('Не выбран ни один адрес.', 'No address is ticked.'));
   const { ref, processed } = telegramTarget(s, c.req.param('id')!);
-  const draft = await inFolderOrder(ref.folder, () => makeDraft(rootDirOf(s), ref, processed, to, gmail));
+  const draft = await inFolderOrder(ref.folder, async () => (await saveAndClose(ref), makeDraft(rootDirOf(s), ref, processed, to, gmail)));
   return { draft };
 }));
+
+/** The letter itself, sent at once (the user's decision, 2026-12-04); it marks the application sent, as Telegram's does. */
+app.post('/sessions/:id/email/send', jsonOr400(async (c) => {
+  const s = await c.req.json<Folders & { to?: unknown }>().catch(() => ({}) as Folders & { to?: unknown });
+  const to = Array.isArray(s.to) ? s.to.filter((t): t is string => typeof t === 'string') : [];
+  if (!to.length) throw new Error(tr('Не выбран ни один адрес.', 'No address is ticked.'));
+  const { ref, processed } = telegramTarget(s, c.req.param('id')!);
+  const draft = await inFolderOrder(ref.folder, async () => (await saveAndClose(ref), makeDraft(rootDirOf(s), ref, processed, to, gmail, undefined, true)));
+  let app = readApplication(ref.folder)!;
+  if (app.status !== 'applied') {
+    app = setMark(ref.folder, { kind: 'applied', value: true, at: draft.at });
+    closeSent(ref.folder);
+  }
+  return { draft, application: { ...app, folder: toWindowsPath(ref.folder) } };
+}));
+
+/** The resume open in Word is saved and closed before it is sent (the user's decision, 2026-12-04): what goes out is what was saved. */
+async function saveAndClose(ref: ApplicationRef): Promise<void> {
+  if (ref.app.cvFile) await closeDocument(path.join(ref.folder, ref.app.cvFile));
+}
 
 /** Sends the application in Telegram to the ticked contacts; one that went out (confirmed) marks it sent, as its button. */
 app.post('/sessions/:id/telegram/send', jsonOr400(async (c) => {
@@ -811,7 +831,7 @@ app.post('/sessions/:id/telegram/send', jsonOr400(async (c) => {
   const to = Array.isArray(s.to) ? s.to.filter((t): t is string => typeof t === 'string') : [];
   if (!to.length) throw new Error(tr('Не выбран ни один контакт.', 'No contact is ticked.'));
   const { ref, processed } = telegramTarget(s, c.req.param('id')!);
-  const r = await inFolderOrder(ref.folder, () => sendApplication(rootDirOf(s), ref, processed, to, telegramSender, undefined, sessionsDirOf(s)));
+  const r = await inFolderOrder(ref.folder, async () => (await saveAndClose(ref), sendApplication(rootDirOf(s), ref, processed, to, telegramSender, undefined, sessionsDirOf(s))));
   let app = readApplication(ref.folder)!;
   const confirmed = r.sent.find((x) => !x.unconfirmed);
   if (confirmed && app.status !== 'applied') {

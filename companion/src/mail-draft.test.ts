@@ -49,18 +49,28 @@ it('writes the letter in the vacancy’s language, the title a link in the HTML'
   expect(draftLetter(processed([], 'de'), '').subject).toBe('Application: Project Manager (Fintech)');
 });
 
-it('makes one draft with the resume by reference, records it and audits it; never a send', async () => {
+it('makes one draft with the resume by reference, records it and audits it; a draft is not sent', async () => {
   const { gmail, calls } = fake();
   const p = processed([email('jobs@acme.com'), email('press@acme.com', 'other')]);
   const d = await makeDraft(root, { folder, app: readApplication(folder)! }, p, ['Jobs@acme.com', 'press@acme.com'], gmail, () => new Date('2026-12-02T11:00:00Z'));
   expect(calls.map((c) => c.tool)).toEqual(['create_draft']);
   const input = calls[0].inputs[0];
   expect(input).toMatchObject({ to: ['jobs@acme.com', 'press@acme.com'], includeSignature: true, attachments: [{ filename: 'CV.docx' }] });
-  expect(input.attachments[0].content).toMatch(new RegExp(`^sha256:[0-9a-f]{64}:${path.join(folder, 'CV.docx').replace(/[.()]/g, '\\$&')}$`));
+  // A copy in claude -p's own folder (it attaches only what it may read), named as the resume, removed after the call.
+  expect(input.attachments[0].content).toMatch(/^sha256:[0-9a-f]{64}:.*jobpanic-claude\/attach\/[0-9a-f]{64}\/CV\.docx$/);
   expect(d).toEqual({ to: ['jobs@acme.com', 'press@acme.com'], draftId: 'r-1', url: 'https://mail.google.com/d/r-1', at: '2026-12-02T11:00:00.000Z' });
   expect(readApplication(folder)!.emailDrafts).toEqual([d]);
   expect(readApplication(folder)!.status).toBe('ready');
   expect(readAudit(root)).toMatchObject([{ channel: 'gmail', action: 'draft', ok: true, to: 'jobs@acme.com, press@acme.com', url: d.url, file: 'CV.docx' }]);
+});
+
+it('sends the letter itself when asked: send_message, audited as a send, kept as sent; the copy of the resume is removed', async () => {
+  const { gmail, calls } = fake();
+  const d = await makeDraft(root, { folder, app: readApplication(folder)! }, processed([email('jobs@acme.com')]), ['jobs@acme.com'], gmail, () => new Date('2026-12-02T11:00:00Z'), true);
+  expect(calls.map((c) => c.tool)).toEqual(['send_message']);
+  expect(d).toMatchObject({ to: ['jobs@acme.com'], sent: true });
+  expect(fs.existsSync(String(calls[0].inputs[0].attachments[0].content).split(':').slice(2).join(':'))).toBe(false);
+  expect(readAudit(root)).toMatchObject([{ channel: 'gmail', action: 'send', ok: true, to: 'jobs@acme.com', file: 'CV.docx' }]);
 });
 
 it('takes the only draft call of its run as the draft, whatever the model retyped, with the recipients it used', async () => {

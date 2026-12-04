@@ -28,7 +28,7 @@ export const USER_MARKS = [KEY, NOT_MINE, GONE];
 
 /** On: every key is added; off: every one is taken away, so no other key of the vacancy keeps it marked. */
 async function set(key: string, keys: string[], on: boolean): Promise<void> {
-  const mine = new Set(keys.filter(Boolean).map(duplicateKey));
+  const mine = new Set(keys.map(duplicateKey).filter(Boolean)); // a list's address has no key ('')
   const list = (await load(key)).filter((k) => !mine.has(k));
   await browser.storage.local.set({ [key]: on ? [...list, ...mine] : list });
 }

@@ -149,7 +149,7 @@ then re-run old vacancies to compare (POST the saved `vacancy.md` content to `/a
   thrown in an effect removes the whole panel, with that button; see `lib/forms.ts`).
 
 ## Vacancies, repeats and application status
-- Same vacancy = same canonical URL (`shared/urls.ts`: LinkedIn job id from /jobs/view/<id> or currentJobId; elsewhere
+- Same vacancy = same canonical URL (`shared/urls.ts`: LinkedIn job id from /jobs/view/<id> or currentJobId; other LinkedIn pages but a post (feed, saved items, searches) have no key, never the same; elsewhere
   known tracking parameters are dropped, those that name a job (any ...id, jobCode, token) are kept, then those that look
   like the visitor's source by name or whole value are dropped; unknown ones are dropped only when the path names the
   job itself (a job part such as /jobs/, and a last part that starts with a 5+ digit id or a UUID): merging two jobs is
@@ -511,12 +511,16 @@ folder's vacancy.md, or are linked by hand on the vacancy's page (`telegram.cont
 Linked by themselves (the user's decision, 2026-12-02; `autoTelegram`): only a contact to apply to (`apply`) in the text of one of the
 vacancy's analyses that is in the folder's vacancy.md, and one Hirify gave (`hirify.json`); all others only by hand. They are offered for
 sending and their messages shown like those linked by hand; one unlinked on the page is kept in `telegram.removed`, never linked or offered again. Every sending, done, failed or refused, is an audit line (channel telegram).
-E-mail (the user's decision: a letter cannot be taken back): next to it, "✉ Draft in Gmail" makes ONE Gmail DRAFT, never a sent
-letter (`companion/src/mail-draft.ts`, `/sessions/:id/email/draft`, connector tool `create_draft` alone in its run), to the ticked
-addresses of the analysis's `contacts` that are written whole in the folder's vacancy.md, and those linked by hand (never one unlinked, `emailsRemoved`) (`apply` ticked at first): the resume
-attached by a file reference (`sha256:<hash>:<path>`, filled in by Claude Code: its bytes never pass through the model), the
+E-mail: next to it, "✉ Draft in Gmail" makes ONE Gmail DRAFT, and "📨 Send" (the user's decision, 2026-12-04: the text is shown, so the
+user can judge it) sends that letter at once (`send_message`, `/sessions/:id/email/send`; audited as `send`, channel gmail; it marks the
+application sent, as Telegram's does). Before either, and before Telegram's, the resume open in Word is saved and closed (`saveAndClose`).
+The draft (`companion/src/mail-draft.ts`, `/sessions/:id/email/draft`, connector tool `create_draft` alone in its run), to the ticked
+addresses (the letter sent the same way, its tool `send_message`) of the analysis's `contacts` that are written whole in the folder's vacancy.md, and those linked by hand (never one unlinked, `emailsRemoved`) (`apply` ticked at first): the resume
+attached by a file reference (`sha256:<hash>:<path>`, filled in by Claude Code: its bytes never pass through the model; only a file in
+claude -p's own folder is attached, so a copy goes there for the call), the
 text of `rules/email-message.json` by `vacancy.language` (the title as in the caption), the user's signature. One draft is asked for, so
 every `create_draft` call of the run is it (the user's decision: the model retypes the text): the one that made it is journaled with the
-recipients it really used (to, cc, bcc), any other as unasked. Listed as `emailDrafts` in application.json;
-audited (channel gmail, action draft, done or failed or refused). It marks nothing: the letter sent is found by the mail check.
+recipients it really used (to, cc, bcc), any other as unasked. Listed as `emailDrafts` in application.json
+(a letter sent with `sent: true`); audited (channel gmail, action draft or send, done or failed or refused). A draft marks nothing: the
+letter the user sends from it is found by the mail check.
 Chats are linked by hand and their latest messages shown on the vacancy's page (Dashboard section). Next (the plan): saving them to the folder.
