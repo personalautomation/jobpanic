@@ -100,6 +100,7 @@ describe('canonicalUrl: parameters', () => {
     expect(canonicalUrl(post)).not.toBe(canonicalUrl(pm));
     expect(withRole(pm, 'PMO Lead')).toBe(`${post}#role=pmo-lead`);
     expect(withoutRole(pm)).toBe(post);
+    expect(withoutRole('https://careers.acme.com/#role=4711')).toBe('https://careers.acme.com/#role=4711');
     expect(canonicalUrl(withRole(post, 'Руководитель проектов'))).toContain('#role=');
     for (const u of ['https://www.linkedin.com/jobs/view/4123456789', 'https://acme.com/jobs/1']) expect(withRole(u, 'PM')).toBe(u);
   });

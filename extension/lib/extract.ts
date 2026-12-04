@@ -71,7 +71,7 @@ export function capturePage(withHtml = false): PageCapture {
   const post = postUrl();
   // On a list the "Apply" link of the page may be another post's.
   // A post's link opened from here may carry the role of an earlier analysis (withRole): the capture is the post.
-  const base = { url: post ?? location.href.replace(/#role=[^#]*$/, ''), pageTitle: document.title, html: withHtml ? html() : undefined, applyUrl: location.hostname.endsWith('linkedin.com') && !post ? findApplyUrl() : undefined };
+  const base = { url: post ?? (location.hostname.endsWith('linkedin.com') ? location.href.replace(/#role=[^#]*$/, '') : location.href), pageTitle: document.title, html: withHtml ? html() : undefined, applyUrl: location.hostname.endsWith('linkedin.com') && !post ? findApplyUrl() : undefined };
 
   if (location.hostname.endsWith('linkedin.com')) {
     // The description block: one of the known ones can be just the "About the job" heading while the

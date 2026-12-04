@@ -59,7 +59,7 @@ export function withRole(url: string, role: string): string {
 }
 
 /** The link as sent to people (in the application's message or letter): without the role marker. */
-export const withoutRole = (url: string) => url.replace(/#role=[^#]*$/, '');
+export const withoutRole = (url: string) => (/^https:\/\/(?:[\w-]+\.)*linkedin\.com\/(?:posts|feed\/update)\//.test(url) ? url.replace(/#role=[^#]*$/, '') : url);
 
 /**
  * LinkedIn job id when present (search view and job page agree); elsewhere origin + path + the query
