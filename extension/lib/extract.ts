@@ -54,7 +54,20 @@ export function capturePage(withHtml = false): PageCapture {
   const frame = icims?.contentDocument;
   const markup = (d: Document) => d.documentElement.outerHTML.replace(/<(script|style|svg|code|template)(?=[\s>/])[\s\S]*?<\/\1>/gi, '');
   const html = () => ([[frame, '#icims_content_iframe'], [interop, 'interop-iframe']] as const).map(([d, name]) => (d ? `${markup(d)}\n<!-- above: ${name} -->\n` : '')).join('').concat(markup(document)).slice(0, 3_000_000);
-  const base = { url: location.href, pageTitle: document.title, html: withHtml ? html() : undefined, applyUrl: location.hostname.endsWith('linkedin.com') ? findApplyUrl() : undefined };
+  // A list of LinkedIn posts (saved items, the feed) is no vacancy's address: a text selected in one post is analysed
+  // with that post's own address (the user's request, 2026-12-04). Each post is a block named by its activity urn.
+  const postUrl = (): string | undefined => {
+    if (!location.hostname.endsWith('linkedin.com') || /\/jobs\/view\/|currentJobId=/.test(location.href)) return undefined;
+    for (const w of [interopFrame?.contentWindow, window]) {
+      const node = w?.getSelection()?.isCollapsed === false ? w.getSelection()!.anchorNode : null;
+      const el = node?.nodeType === Node.ELEMENT_NODE ? (node as Element) : node?.parentElement;
+      const post = el?.closest('[data-chameleon-result-urn^="urn:li:activity:"], [data-urn^="urn:li:activity:"], [data-id^="urn:li:activity:"]');
+      const urn = post && ['data-chameleon-result-urn', 'data-urn', 'data-id'].map((a) => post.getAttribute(a) ?? '').find((v) => v.startsWith('urn:li:activity:'));
+      if (urn) return `https://www.linkedin.com/feed/update/${urn}/`;
+    }
+    return undefined;
+  };
+  const base = { url: postUrl() ?? location.href, pageTitle: document.title, html: withHtml ? html() : undefined, applyUrl: location.hostname.endsWith('linkedin.com') ? findApplyUrl() : undefined };
   const selection = [window, frame, interop].map((w) => String(w?.getSelection() ?? '').trim()).find(Boolean) ?? '';
 
   if (location.hostname.endsWith('linkedin.com')) {

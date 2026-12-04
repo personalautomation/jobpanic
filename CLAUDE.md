@@ -149,7 +149,7 @@ then re-run old vacancies to compare (POST the saved `vacancy.md` content to `/a
   thrown in an effect removes the whole panel, with that button; see `lib/forms.ts`).
 
 ## Vacancies, repeats and application status
-- Same vacancy = same canonical URL (`shared/urls.ts`: LinkedIn job id from /jobs/view/<id> or currentJobId; other LinkedIn pages but a post (feed, saved items, searches) have no key, never the same; elsewhere
+- Same vacancy = same canonical URL (`shared/urls.ts`: LinkedIn job id from /jobs/view/<id> or currentJobId; other LinkedIn pages but a post (feed, saved items, searches) have no key, never the same; a text selected in a post of such a list is analysed with that post's own address, `/feed/update/<urn>/` from the post's block (`postUrl` in extract.ts); elsewhere
   known tracking parameters are dropped, those that name a job (any ...id, jobCode, token) are kept, then those that look
   like the visitor's source by name or whole value are dropped; unknown ones are dropped only when the path names the
   job itself (a job part such as /jobs/, and a last part that starts with a 5+ digit id or a UUID): merging two jobs is
