@@ -100,6 +100,8 @@ describe('canonicalUrl: parameters', () => {
     expect(canonicalUrl(post)).not.toBe(canonicalUrl(pm));
     expect(withRole(pm, { title: 'PMO Lead' })).toBe(`${post}#role=pmo-lead`);
     expect(withoutRole(pm)).toBe(post);
+    // The clean position first: one role worded differently in the title is still one key.
+    expect(withRole(post, { title: 'Senior PM (Remote)', position: 'Project Manager' })).toBe(pm);
     expect(withoutRole('https://careers.acme.com/#role=4711')).toBe('https://careers.acme.com/#role=4711');
     expect(canonicalUrl(withRole(post, { title: 'Руководитель проектов' }))).toContain('#role=');
     for (const u of ['https://www.linkedin.com/jobs/view/4123456789', 'https://acme.com/jobs/1']) expect(withRole(u, { title: 'PM' })).toBe(u);

@@ -62,7 +62,6 @@ function readSession(sessionDir: string): SessionInfo {
   return { id, sourceOf: meta.sourceOf, group: vacancyGroup(path.dirname(sessionDir), [id]), processed, url: meta.url, description };
 }
 
-
 function folderFor(s: SessionInfo, sessionsDir: string, rootDir: string, apps: ApplicationRef[]): ApplicationRef | null {
   const url = canonicalUrl(s.url);
   const found =
