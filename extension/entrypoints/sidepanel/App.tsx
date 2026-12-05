@@ -1,4 +1,5 @@
 import { TelegramSend } from '../../lib/TelegramSend.tsx';
+import { StateBadge, useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   type Answer,
@@ -641,6 +642,7 @@ function PreviousBanner({ d, app, onForce }: { d: AnalyzeResponse; app: Applicat
 
 /** The other applications sent to this company or for this vacancy; each with its company's name, which may be another. */
 function SentToCompany({ sent }: { sent: SentBefore[] }) {
+  const stateOf = useVacancyStates(sent);
   return (
     <>
       <div>🏢 {tr('В эту компанию или на эту вакансию уже откликались', 'Already applied to this company or for this vacancy')}{sent.length > 1 && ` (${sent.length})`}:</div>
@@ -648,7 +650,7 @@ function SentToCompany({ sent }: { sent: SentBefore[] }) {
         <div key={`${a.folder} ${a.title} ${a.appliedAt}`} className="sub sent" title={a.folder}>
           <div>
             📨 {fmtDate(a.appliedAt)} · <ApplicationLink id={a.id}>{a.title}</ApplicationLink> · {a.company}
-            {answerLabel(a)}
+            {stateOf(a.id) ? <> · <StateBadge v={stateOf(a.id)!} /></> : answerLabel(a)}
           </div>
           {a.resume && <ResumeChanges resume={a.resume} />}
         </div>
@@ -797,6 +799,7 @@ function AppliedButton({ sessionId, app, queued, onChange }: {
 /** Without the companion: the last status it gave, always with its date, and the mark that can be made now. */
 function OfflineStatus({ d }: { d: AnalyzeResponse }) {
   const [known, setKnown] = useState<KnownStatus | null>(null);
+  const stateOf = useVacancyStates(known);
   useEffect(() => {
     knownStatus(d.sessionId).then(setKnown, (e) => logProblem('status not read', e));
   }, [d.sessionId]);
@@ -805,8 +808,8 @@ function OfflineStatus({ d }: { d: AnalyzeResponse }) {
     <div className="sub">
       {known.at && (known.application || known.sent.length > 0) && (
         <div>
-          {tr(`По данным на ${fmtDate(known.at)} и вашим отметкам после этого`, `As of ${fmtDate(known.at)}, with your marks since then`)}{known.application && `: ${statusLabel(known.application.status)}`}
-          {known.application && answerLabel(known.application)}
+          {tr(`По данным на ${fmtDate(known.at)} и вашим отметкам после этого`, `As of ${fmtDate(known.at)}, with your marks since then`)}
+          {known.application && (stateOf(d.sessionId) ? <>: <StateBadge v={stateOf(d.sessionId)!} /></> : <>: {statusLabel(known.application.status)}{answerLabel(known.application)}</>)}
         </div>
       )}
       <AppliedButton sessionId={d.sessionId} app={known.application} queued={!d.sessionPath} onChange={(application) => setKnown({ ...known, application })} />
@@ -1092,6 +1095,7 @@ function ResumeButton({ s, onDone }: { s: SessionMeta; onDone: () => void }) {
 
 function History({ onApplied }: { onApplied: (a: Application) => void }) {
   const [list, setList] = useState<HistoryList | null>(null);
+  const stateOf = useVacancyStates(list);
   const [error, setError] = useState('');
   // Only the newest answer counts: one asked for before a click would show the old mark again.
   const asked = useRef(0);
@@ -1150,9 +1154,15 @@ function History({ onApplied }: { onApplied: (a: Application) => void }) {
           <div className="muted small">
             {s.company} · {new Date(s.createdAt).toLocaleString(locale())} ·{' '}
             {s.status === 'error' ? tr('ошибка', 'error') : s.template ? templateLabel(s.template as Template) : ''}
-            {s.applicationStatus && <b className={s.applicationStatus === 'applied' ? 'yes' : 'neutral'}> · {statusLabel(s.applicationStatus)}</b>}
-            {s.interviewAt && <b className="yes">{answerLabel({ interviewAt: s.interviewAt })}</b>}
-            {s.rejectedAt && <b className="no">{answerLabel({ rejectedAt: s.rejectedAt })}</b>}
+            {stateOf(s.id) ? (
+              <> · <StateBadge v={stateOf(s.id)!} /></>
+            ) : (
+              <>
+                {s.applicationStatus && <b className={s.applicationStatus === 'applied' ? 'yes' : 'neutral'}> · {statusLabel(s.applicationStatus)}</b>}
+                {s.interviewAt && <b className="yes">{answerLabel({ interviewAt: s.interviewAt })}</b>}
+                {s.rejectedAt && <b className="no">{answerLabel({ rejectedAt: s.rejectedAt })}</b>}
+              </>
+            )}
             <CostLabel s={s} />
           </div>
           {!!s.mail?.length && (

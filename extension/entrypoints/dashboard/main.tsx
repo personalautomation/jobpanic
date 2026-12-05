@@ -538,6 +538,9 @@ function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolea
   );
 }
 
+/** The last event is what the first line says already (a refusal under "Rejected"): only its date is left. */
+const lastIsState = (v: Vacancy): boolean => !v.last.mine && (v.resolution ? v.last.what === v.resolution : v.last.what === v.phase);
+
 /** What the one column leaves out: the step a finished one got to, the date of sending, the filters failed. */
 const stateHint = (v: Vacancy): string =>
   [
@@ -602,7 +605,7 @@ function Row({ v, online, waiting, onChanged, onCompany }: RowProps & { v: Vacan
         <div className="sub">
           {v.todo && v.todo !== v.phase && <span className="todo" title={todoText(v.todo).hint}>{todoText(v.todo).label} · </span>}
           <span className="muted">
-            {lastLabel(v.last)} {fmtDate(v.last.at)}
+            {!lastIsState(v) && `${lastLabel(v.last)} `}{fmtDate(v.last.at)}
             {v.letters > 0 && ` · ✉ ${v.letters}`}
             {!!v.waitingDays && ` · ${tr(`тишина ${v.waitingDays} дн.`, `silent ${v.waitingDays} d`)}`}
           </span>

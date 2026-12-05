@@ -280,7 +280,8 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   refusal too; an interview after it reopens it (but an offer), and a sending after notMine/duplicate/gone. The funnel (sent → answered → interview, an interview counted
   once held, then a step for each round) draws in colour how the vacancies ended at each step; the chips count the open ones by
   phase, the others by resolution. The table has one column for it (its outcome, else its phase; under it what to do and the last
-  event), and so has the top of the vacancy's page, whose timeline has the steps and the outcome by date (`lib/stage.ts`).
+  event, only its date when it is what the first line says), and so have the top of the vacancy's page (its timeline has the steps
+  and the outcome by date), the side panel's History and its earlier applications to the company (`lib/stage.ts`, `lib/vacancy-state.tsx`).
 - `Todo` = what to do (only while unresolved): reply (a person, not a no-reply address, wrote the last letter; a later letter of the
   user or a later note ends it), draft, quiet (`QUIET_DAYS`), fits. Numbers are filters too. Never "mark it as sent" (the user's decision, 2026-12-02):
   what proves it was sent marks it, below.
