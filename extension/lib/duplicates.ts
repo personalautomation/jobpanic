@@ -55,7 +55,9 @@ export async function setOutcome(keys: string[], kind: UserOutcome, on: boolean)
 /** Takes the vacancy's outcome and rounds away from the browser: they are in its folder now. */
 export async function forget(keys: string[]): Promise<void> {
   const { outcomes, rounds } = await userMarks();
-  for (const k of keysOf(keys)) delete outcomes[k], delete rounds[k];
+  const mine = keysOf(keys).filter((k) => k in outcomes || k in rounds);
+  if (!mine.length) return; // nothing kept here: no write, no tick in every open page, no copy to the disk
+  for (const k of mine) delete outcomes[k], delete rounds[k];
   await browser.storage.local.set({ [OUTCOMES]: outcomes, [ROUNDS]: rounds });
   await changed();
 }

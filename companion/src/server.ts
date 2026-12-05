@@ -18,8 +18,8 @@ import { type SentBefore, isNamed, sameCompany, sentTo } from '../../shared/comp
 import { type ChatContext, type SavedTurn, isSavedTurn, mergeTurns, savedTurn } from '../../shared/chat.ts';
 import { isSavedForm } from '../../shared/forms.ts';
 import { type ManualChoice, isManual } from '../../shared/manual.ts';
-import { isUserMarks, syncUserMarks } from './user-marks.ts';
-import { type Mark, type Outcome, type UserOutcome, USER_OUTCOMES, inOrder, isMark } from '../../shared/marks.ts';
+import { syncUserMarks } from './user-marks.ts';
+import { type Mark, inOrder, isMark, isOutcome, isUserMarks } from '../../shared/marks.ts';
 import { isNoteChange } from '../../shared/notes.ts';
 import type { BoardRef, SourceResult, WebSearch, WebVacancy } from '../../shared/source.ts';
 import { isHandoff, type MemoryEntry, processRaw } from '../../shared/handoff.ts';
@@ -1094,8 +1094,8 @@ app.post('/user-marks', jsonOr400(async (c) => {
 /** The user's outcome and interview rounds (the extension's `lib/outcome.ts`); each field given replaces the old, null takes it away. */
 app.post('/sessions/:id/outcome', jsonOr400(async (c) => {
   const s = await c.req.json<Folders & { outcome?: unknown; rounds?: unknown }>().catch(() => ({}) as Folders & { outcome?: unknown; rounds?: unknown });
-  const o = s.outcome as Partial<Outcome> | null | undefined;
-  if (o !== undefined && o !== null && !(USER_OUTCOMES.includes(o.kind as UserOutcome) && typeof o.at === 'string' && (o.at === '' || !Number.isNaN(Date.parse(o.at)))))
+  const o = s.outcome;
+  if (o !== undefined && o !== null && !isOutcome(o))
     throw new Error(tr('Непонятный исход вакансии.', 'An unknown outcome of the vacancy.'));
   const rounds = s.rounds;
   if (rounds !== undefined && rounds !== null && !(Number.isInteger(rounds) && (rounds as number) > 0 && (rounds as number) <= 50))
@@ -1105,7 +1105,7 @@ app.post('/sessions/:id/outcome', jsonOr400(async (c) => {
   const app = await inFolderOrder(folder, async () =>
     updateApplication(folder, (a) => {
       if (o === null) delete a.outcome;
-      else if (o) a.outcome = { kind: o.kind!, at: o.at! };
+      else if (o) a.outcome = { kind: o.kind, at: o.at };
       if (rounds === null) delete a.interviewRounds;
       else if (rounds !== undefined) a.interviewRounds = rounds as number;
     }));

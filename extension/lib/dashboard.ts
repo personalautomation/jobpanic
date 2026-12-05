@@ -8,7 +8,7 @@ import { writerOf } from '../../shared/mail-address.ts';
 import { type Note, mergeNotes } from '../../shared/notes.ts';
 import { canonicalUrl, hostOf, vacancyLinks } from '../../shared/urls.ts';
 import type { Application, SessionMeta } from './companion.ts';
-import type { Outcome } from '../../shared/marks.ts';
+import type { Outcome, UserOutcome } from '../../shared/marks.ts';
 import { type UserMarks, outcomeOf, roundsOf } from './marks-of.ts';
 
 /**
@@ -22,7 +22,7 @@ export type Phase = 'fits' | 'unfit' | 'draft' | 'sent' | 'talk' | 'interview';
  * user's (`lib/duplicates.ts`). The newest wins; an interview after it reopens it (but an offer), and so does a sending after
  * "Not mine", "Duplicate" or "Taken down" set before it.
  */
-export type Resolution = 'rejected' | 'offer' | 'withdrawn' | 'gone' | 'duplicate' | 'notMine';
+export type Resolution = 'rejected' | UserOutcome;
 /** What the user can do about it. Never "mark it as sent": what proves it was sent marks it (shared/marks.ts sentByProof). reply: the last letter is a person's, and there is neither an answer (as far as is saved) nor a later note; quiet: nothing for a week. */
 export type Todo = 'reply' | 'draft' | 'quiet' | 'fits';
 export type Focus = 'ai' | 'dwh' | 'pharma' | 'finance';
@@ -55,10 +55,10 @@ export interface Vacancy {
   rounds: number;
   /** What the user's outcome and rounds are kept by in the browser (lib/duplicates.ts): its addresses and analyses. */
   keys: string[];
-  /** The user's outcome in its folder, and those the browser keeps (to be moved there: lib/outcome.ts). */
-  savedOutcome?: Outcome;
-  browserOutcome?: Outcome;
-  browserRounds: number;
+  /** The user's own outcome, the newer of the folder's and the browser's (in effect only when it is `resolution`). */
+  userOutcome?: Outcome;
+  /** The browser keeps an outcome or rounds of it, to be moved to its folder (lib/outcome.ts). */
+  pending: boolean;
   todo?: Todo;
   /** Marked as sent, or known to be: the company confirmed, invited or refused, or the user wrote to it. */
   sent: boolean;
@@ -196,7 +196,8 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const browserRounds = roundsOf(marks, keys);
   const byHand = browserRounds || (app?.interviewRounds ?? 0);
   const phase: Phase = interviewAt || byHand ? 'interview' : talked ? 'talk' : sent ? 'sent' : app ? 'draft' : failed.length ? 'unfit' : 'fits';
-  const resolution = resolve([browserOutcome, app?.outcome, rejectedAt ? { kind: 'rejected', at: rejectedAt } : undefined], interviewAt, sent ? (appliedAt ?? mail[0]?.date) : undefined);
+  const userOutcome = newest([browserOutcome, app?.outcome].filter((o) => !!o));
+  const resolution = resolve(newest([userOutcome, rejectedAt ? { kind: 'rejected' as const, at: rejectedAt } : undefined].filter((o) => !!o)), interviewAt, sent ? (appliedAt ?? mail[0]?.date) : undefined);
   const events: Vacancy['last'][] = [
     ...mail.map((m) => ({ at: m.date, what: m.kind, mine: writerOf(m) === 'me' })),
     // After the letters: of the same moment the mark's letter is named, with who wrote it.
@@ -221,9 +222,8 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     resolution,
     rounds: phase === 'interview' ? Math.max(1, byHand) : 0,
     keys: keys.filter((k): k is string => !!k),
-    savedOutcome: app?.outcome,
-    browserOutcome,
-    browserRounds,
+    userOutcome,
+    pending: !!browserOutcome || browserRounds > 0,
     todo: resolution ? undefined : reply ? 'reply' : phase === 'draft' || phase === 'fits' ? phase : (waitingDays ?? 0) >= QUIET_DAYS ? 'quiet' : undefined,
     sent,
     answered: sent && (talked || !!interviewAt || !!rejectedAt),
@@ -285,7 +285,7 @@ export function shares(list: Vacancy[], keysOf: (v: Vacancy) => string[]): Share
 }
 
 export interface FunnelStep {
-  step: 'all' | 'sent' | 'answered' | 'interview';
+  step: 'sent' | 'answered' | 'interview';
   /** Of an interview: the round, from 1 (the user's decision, 2026-12-05: a step for each). */
   round?: number;
   count: number;
@@ -305,7 +305,6 @@ export function funnel(list: Vacancy[]): FunnelStep[] {
     return out;
   };
   return [
-    { step: 'all', count: list.length, ended: {} },
     { step: 'sent', count: sent.length, ended: ended(sent, answered) },
     { step: 'answered', count: answered.length, ended: ended(answered, reached(1)) },
     ...Array.from({ length: Math.max(1, rounds) }, (_, i) => ({ step: 'interview' as const, round: i + 1, count: reached(i + 1).length, ended: ended(reached(i + 1), reached(i + 2)) })),
@@ -313,11 +312,10 @@ export function funnel(list: Vacancy[]): FunnelStep[] {
 }
 
 /**
- * The outcome in effect: the newest; an interview after it takes it back (not an offer), and so does a sending after an
+ * The newest outcome, if it is still in effect: an interview after it takes it back (not an offer), and so does a sending after an
  * outcome that is no answer to one ("Not mine", "Duplicate", "Taken down": the user applied after all).
  */
-function resolve(list: ({ kind: Resolution; at: string } | undefined)[], interviewAt?: string, sentAt?: string): Resolution | undefined {
-  const last = list.filter((x) => !!x).sort((a, b) => b.at.localeCompare(a.at))[0];
+function resolve(last: { kind: Resolution; at: string } | undefined, interviewAt?: string, sentAt?: string): Resolution | undefined {
   if (!last) return undefined;
   if (last.kind !== 'offer' && interviewAt && interviewAt > last.at) return undefined;
   if ((last.kind === 'notMine' || last.kind === 'duplicate' || last.kind === 'gone') && sentAt && sentAt > last.at) return undefined;

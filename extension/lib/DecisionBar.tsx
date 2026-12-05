@@ -5,6 +5,7 @@ import { canonicalUrl, namesOneJob } from '../../shared/urls.ts';
 import type { Application } from './companion.ts';
 import { decided as isDone, holdTab, releaseTab } from './decision.ts';
 import { USER_MARKS, setOutcome } from './duplicates.ts';
+import { OUTCOME } from './stage.ts';
 import { dashboard, history, setMark, storeApplication } from './engine-client.ts';
 import { useAction } from './action.ts';
 import { logProblem } from './problems.ts';
@@ -116,9 +117,9 @@ export function DecisionBar({ id, ids, urls, company, online, canSend = true, on
         {canSend && <button disabled={busy} title={tr('Отклик отправлен', 'Application sent')} onClick={run('sent mark not set', async () => onApp(await setMark(id, 'applied', true, !online || (await history(false)).waiting > 0)))}>
           📨 {tr('Отправлен', 'Sent')}
         </button>}
-        <button disabled={busy} title={tr('Не подходит', 'Not a fit')} onClick={run('not mine not set', () => setOutcome(keys, 'notMine', true))}>✕ {tr('Не моё', 'Not mine')}</button>
-        <button disabled={busy} title={tr('Подходит, но уже подавался', 'It fits, but you applied before')} onClick={run('duplicate not set', () => setOutcome(keys, 'duplicate', true))}>⧉ {tr('Дубль', 'Duplicate')}</button>
-        <button disabled={busy} title={tr('Вакансия закрыта, откликнуться нельзя', 'The vacancy is closed, no application possible')} onClick={run('taken down not set', () => setOutcome(keys, 'gone', true))}>🪦 {tr('Снята', 'Taken down')}</button>
+        {(['notMine', 'duplicate', 'gone'] as const).map((kind) => (
+          <button key={kind} disabled={busy} title={OUTCOME[kind].hint()} onClick={run(`outcome ${kind} not set`, () => setOutcome(keys, kind, true))}>{OUTCOME[kind].icon} {OUTCOME[kind].label()}</button>
+        ))}
         <button disabled={busy} title={tr('Решу потом: в следующий раз спросит снова', 'Decide later: asked again next time')} onClick={hold.later}>⏸ {tr('Позже', 'Later')}</button>
         {online && <JoinVacancy id={id} ids={ids} company={company} short onJoined={async (a) => (await storeApplication(a), onApp(a), hold.later())} />}
       </div>

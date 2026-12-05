@@ -1,5 +1,5 @@
 import { TelegramSend } from '../../lib/TelegramSend.tsx';
-import { StateBadge, useVacancyStates } from '../../lib/vacancy-state.tsx';
+import { StateOr, useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   type Answer,
@@ -650,7 +650,7 @@ function SentToCompany({ sent }: { sent: SentBefore[] }) {
         <div key={`${a.folder} ${a.title} ${a.appliedAt}`} className="sub sent" title={a.folder}>
           <div>
             📨 {fmtDate(a.appliedAt)} · <ApplicationLink id={a.id}>{a.title}</ApplicationLink> · {a.company}
-            {stateOf(a.id) ? <> · <StateBadge v={stateOf(a.id)!} /></> : answerLabel(a)}
+            <StateOr v={stateOf(a.id)} before=" · ">{answerLabel(a)}</StateOr>
           </div>
           {a.resume && <ResumeChanges resume={a.resume} />}
         </div>
@@ -809,7 +809,7 @@ function OfflineStatus({ d }: { d: AnalyzeResponse }) {
       {known.at && (known.application || known.sent.length > 0) && (
         <div>
           {tr(`По данным на ${fmtDate(known.at)} и вашим отметкам после этого`, `As of ${fmtDate(known.at)}, with your marks since then`)}
-          {known.application && (stateOf(d.sessionId) ? <>: <StateBadge v={stateOf(d.sessionId)!} /></> : <>: {statusLabel(known.application.status)}{answerLabel(known.application)}</>)}
+          {known.application && <StateOr v={stateOf(d.sessionId)} before=": ">: {statusLabel(known.application.status)}{answerLabel(known.application)}</StateOr>}
         </div>
       )}
       <AppliedButton sessionId={d.sessionId} app={known.application} queued={!d.sessionPath} onChange={(application) => setKnown({ ...known, application })} />
@@ -1154,15 +1154,11 @@ function History({ onApplied }: { onApplied: (a: Application) => void }) {
           <div className="muted small">
             {s.company} · {new Date(s.createdAt).toLocaleString(locale())} ·{' '}
             {s.status === 'error' ? tr('ошибка', 'error') : s.template ? templateLabel(s.template as Template) : ''}
-            {stateOf(s.id) ? (
-              <> · <StateBadge v={stateOf(s.id)!} /></>
-            ) : (
-              <>
-                {s.applicationStatus && <b className={s.applicationStatus === 'applied' ? 'yes' : 'neutral'}> · {statusLabel(s.applicationStatus)}</b>}
-                {s.interviewAt && <b className="yes">{answerLabel({ interviewAt: s.interviewAt })}</b>}
-                {s.rejectedAt && <b className="no">{answerLabel({ rejectedAt: s.rejectedAt })}</b>}
-              </>
-            )}
+            <StateOr v={stateOf(s.id)} before=" · ">
+              {s.applicationStatus && <b className={s.applicationStatus === 'applied' ? 'yes' : 'neutral'}> · {statusLabel(s.applicationStatus)}</b>}
+              {s.interviewAt && <b className="yes">{answerLabel({ interviewAt: s.interviewAt })}</b>}
+              {s.rejectedAt && <b className="no">{answerLabel({ rejectedAt: s.rejectedAt })}</b>}
+            </StateOr>
             <CostLabel s={s} />
           </div>
           {!!s.mail?.length && (

@@ -9,12 +9,13 @@ import { CopyPath, GmailLink, Letters, ResumeChanges, fmtDate, statusLabel } fro
 import { type Application, CompanionOffline, type SavedAnalysis, type SavedVacancy, openFolder, openThing, prepareCv, saveNote, savedVacancy } from '../../lib/companion.ts';
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
 import { dashboard, history, rememberedVacancy, setMark, storeApplication } from '../../lib/engine-client.ts';
-import { type Vacancy, vacancies } from '../../lib/dashboard.ts';
-import { resolutionLabel, stateClass, stateLabel } from '../../lib/stage.ts';
+import type { Vacancy } from '../../lib/dashboard.ts';
+import { OUTCOME, resolutionLabel } from '../../lib/stage.ts';
+import { StateOr, useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { useLang } from '../../lib/lang.ts';
 import { Question } from '../../lib/Mail.tsx';
 import { MarkButton } from '../../lib/MarkButton.tsx';
-import { type UserOutcome, outcomeOf, roundsOf, userMarks } from '../../lib/duplicates.ts';
+import type { UserOutcome } from '../../lib/duplicates.ts';
 import { saveOutcome, saveRounds } from '../../lib/outcome.ts';
 import { useAction } from '../../lib/action.ts';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
@@ -28,7 +29,7 @@ import { LinkLetters, type OnLinked, Unlink } from './LinkLetters.tsx';
 import { NewNote, type SaveNote, SavedNote } from './Notes.tsx';
 import { EditVacancy } from './EditVacancy.tsx';
 import { JoinVacancy } from '../../lib/JoinVacancy.tsx';
-import { DecisionBar, useHold, useMarksTick } from '../../lib/DecisionBar.tsx';
+import { DecisionBar, useHold } from '../../lib/DecisionBar.tsx';
 import { TelegramItem, TelegramState, useTelegramThreads } from './TelegramThreads.tsx';
 
 const ID = new URLSearchParams(location.search).get('id') ?? '';
@@ -71,15 +72,8 @@ function Vacancy() {
   const vacancyIds = [...decisionIds, ...(v?.application?.sessionIds ?? [])];
   const hold = useHold({ ids: decisionIds, urls: v ? vacancyLinks(v.application, v.url) : [], reopen: location.href, site: false, active: DECIDE && !!v, known: v?.application?.status === 'applied', changed: v?.application });
   // Its outcome and phase, as the dashboard has them (the browser's copy with the user's marks).
-  // undefined: not read yet; null: the browser has no row of it.
-  const [state, setState] = useState<Vacancy | null>();
-  const marksTick = useMarksTick();
-  useEffect(() => {
-    if (!v) return;
-    void Promise.all([dashboard(false), userMarks()])
-      .then(([d, m]) => setState(vacancies({ ...d, ...m }).find((x) => vacancyIds.some((id) => x.ids.includes(id))) ?? null))
-      .catch((e) => void logProblem('vacancy state not read', e, { sessionId: ID }));
-  }, [v, marksTick]);
+  const stateOf = useVacancyStates(v);
+  const state = v ? stateOf(...vacancyIds) : undefined;
   const telegram = useTelegramThreads(ID, linked && (linked.chats?.length || linked.contacts?.length) ? JSON.stringify([linked.chats?.map((c) => c.chatId), linked.contacts]) : null);
   if (error && !v) return <div className="vacancy-page"><div className="banner error">{error}</div></div>;
   if (!v) return <div className="vacancy-page muted">{tr('Загружаю…', 'Loading…')}</div>;
@@ -89,9 +83,8 @@ function Vacancy() {
   const [main] = v.analyses;
   // From the browser's memory: the companion, which opens Claude, is off or does not have the analysis.
   const here = v.statusAt === undefined;
-  // Only the one in effect (a sending or an interview after it takes it back), as far as the browser's row says; without one, as it is.
-  const lastOutcome = [state?.browserOutcome, a?.outcome].filter((o) => !!o).sort((x, y) => y.at.localeCompare(x.at))[0];
-  const outcome = lastOutcome && state !== undefined && (!state || state.resolution === lastOutcome.kind) ? lastOutcome : undefined;
+  // Only the one in effect (a sending or an interview after it takes it back), as far as the browser's row says; without one, the folder's.
+  const outcome = state ? (state.resolution === state.userOutcome?.kind ? state.userOutcome : undefined) : state === null ? a?.outcome : undefined;
   const events = timeline(a, v.analyses, v.notes, telegram.threads, outcome);
   const save: SaveNote | undefined = here ? async (note) => {
     const { notes, application } = await saveNote(await loadSettings(), ID, note);
@@ -110,7 +103,7 @@ function Vacancy() {
       <h1>{v.title}</h1>
       <div className="muted">{v.company}</div>
       {/* At the top, as in the Hirify window (the user's decision, 2026-12-03). */}
-      <Marks v={v} here={here} keys={[...vacancyLinks(a, v.url).filter(namesOneJob), ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])]} onChange={(application) => (setV({ ...v, application }), here && void load())} reload={() => void load()} />
+      <Marks v={v} state={state} here={here} keys={[...vacancyLinks(a, v.url).filter(namesOneJob), ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])]} onChange={(application) => (setV({ ...v, application }), here && void load())} reload={() => void load()} />
       {DECIDE && (
         <DecisionBar id={ID} ids={vacancyIds} urls={vacancyLinks(a, v.url)} company={v.company} online={here} onApp={(application) => void (application && storeApplication(application), load())} hold={hold} />
       )}
@@ -130,13 +123,13 @@ function Vacancy() {
             {!here && `${tr(`По данным на ${fmtDate(v.statusAt, 'numeric')} и вашим отметкам после этого`, `As of ${fmtDate(v.statusAt, 'numeric')}, with your marks since then`)}: `}
             <span className="statuses">
               {/* Its outcome, else where it is now (the user's decision, 2026-12-05); the steps are in the timeline below. */}
-              {state ? <b className={stateClass(state)}>{stateLabel(state)}</b> : <b className={a.status === 'applied' ? 'yes' : 'neutral'}>📨 {statusLabel(a.status)}</b>}
+              <StateOr v={state}><b className={a.status === 'applied' ? 'yes' : 'neutral'}>📨 {statusLabel(a.status)}</b></StateOr>
               {a.manual && <span className="muted">✍ {tr('добавлен вручную', 'added by hand')}</span>}
             </span>
           </div>
         ) : (
           <div>
-            {state && <b className={stateClass(state)}>{stateLabel(state)}</b>}{' '}
+            <StateOr v={state} />{' '}
             {here
               ? tr('Отклика нет: вакансию только анализировали.', 'No application: the vacancy was only analysed.')
               : tr('Об отклике ничего не известно: companion не дал данных.', 'Nothing is known about an application: the companion gave no data.')}
@@ -266,33 +259,16 @@ const eventLabel = (kind: 'interview' | 'rejected' | 'applied' | 'ready' | 'fold
       : mailKindLabel(kind);
 
 /** The same marks as in the panel and in History: a click sets one or takes it back. */
-/** The user's outcomes (lib/duplicates.ts): one at a time, a new one replaces the old. */
-const OUTCOME: Record<UserOutcome, { icon: string; label: () => string; hint: () => string }> = {
-  duplicate: { icon: '⧉', label: () => tr('Дубль', 'Duplicate'), hint: () => tr('Подходит, но уже подавался: на дашборде серой строкой, без дел по ней', 'It fits, but you applied before: a grey row on the dashboard, nothing to do about it') },
-  notMine: { icon: '✕', label: () => tr('Не моё', 'Not mine'), hint: () => tr('Не подходит: на дашборде без дел по ней', 'Not a fit: nothing to do about it on the dashboard') },
-  // Also once sent: the posting may be closed while the answer is awaited.
-  gone: { icon: '🪦', label: () => tr('Снята', 'Taken down'), hint: () => tr('Вакансия закрыта: на дашборде без дел по ней', 'The vacancy is closed: nothing to do about it on the dashboard') },
-  offer: { icon: '🎉', label: () => tr('Оффер', 'Offer'), hint: () => tr('Предложили работу: конец воронки', 'A job offer: the end of the funnel') },
-  withdrawn: { icon: '↩', label: () => tr('Отказался сам', 'Withdrew'), hint: () => tr('Вы сами сняли кандидатуру', 'You withdrew yourself') },
-};
 const OPEN_OUTCOMES: UserOutcome[] = ['duplicate', 'notMine', 'gone'];
 const SENT_OUTCOMES: UserOutcome[] = ['gone', 'withdrawn', 'offer'];
 
 /** `keys`: the vacancy's addresses and analyses, any of which may carry the user's outcome. */
-function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boolean; keys: string[]; onChange: (a: Application | null) => void; reload: () => void }) {
+function Marks({ v, state, here, keys, onChange, reload }: { v: SavedVacancy; state: Vacancy | null | undefined; here: boolean; keys: string[]; onChange: (a: Application | null) => void; reload: () => void }) {
   const app = v.application;
-  const [{ outcome, rounds }, setMarks] = useState<{ outcome?: UserOutcome; rounds: number }>({ rounds: 0 });
-  const key = keys.join(' ');
-  // Set elsewhere too (the outcomes above, the dashboard): read again.
-  const marksChanged = useMarksTick();
-  useEffect(() => {
-    void userMarks().then((m) => {
-      // The newer of the browser's and the folder's.
-      const mine = outcomeOf(m, keys);
-      const saved = app?.outcome;
-      setMarks({ outcome: (mine && (!saved || mine.at > saved.at) ? mine : saved)?.kind, rounds: roundsOf(m, keys) || (app?.interviewRounds ?? 0) });
-    });
-  }, [key, marksChanged, app?.outcome?.at, app?.interviewRounds]);
+  // The browser's row, else the folder's; a click shows its own at once, until the row is read again.
+  const known = state ? { outcome: state.userOutcome?.kind, rounds: state.rounds } : { outcome: app?.outcome?.kind, rounds: app?.interviewRounds ?? 0 };
+  const [{ outcome, rounds }, setMarks] = useState<{ outcome?: UserOutcome; rounds: number }>(known);
+  useEffect(() => setMarks(known), [known.outcome, known.rounds]);
   const target = { id: ID, keys, folder: !!app?.folder, online: here, saved: app?.outcome };
   const outcomeAction = useAction(ID);
   const on = { applied: app?.status === 'applied', interview: !!app?.interviewAt, rejected: !!app?.rejectedAt };
@@ -364,14 +340,15 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
             min={1}
             max={20}
             value={Math.max(1, rounds)}
-            onChange={(e) => {
-              const n = Math.max(1, Math.min(20, Number(e.target.value) || 1));
-              setMarks((m) => ({ ...m, rounds: n }));
+            onChange={(e) => setMarks((m) => ({ ...m, rounds: Math.max(1, Math.min(20, Number(e.target.value) || 1)) }))}
+            // Saved when left, not on every key: each save reads every folder in the companion.
+            onBlur={() =>
+              Math.max(1, rounds) !== Math.max(1, known.rounds) &&
               void outcomeAction.run('rounds not changed', async () => {
-                const changed = await saveRounds(target, n);
+                const changed = await saveRounds(target, rounds);
                 if (changed) onChange(changed);
-              });
-            }}
+              })
+            }
           />
         </label>
       )}

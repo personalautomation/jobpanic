@@ -3,15 +3,8 @@
 // the browser's or this one, wins whole (one user, one browser: no merging).
 import fs from 'node:fs';
 import path from 'node:path';
-import type { Outcome } from '../../shared/marks.ts';
-
-export interface UserMarks {
-  /** When the browser last changed any of it; '' for a copy made before it was kept. */
-  changedAt: string;
-  outcomes: Record<string, Outcome>;
-  rounds: Record<string, number>;
-  hirifyLater: unknown[];
-}
+import type { UserMarks } from '../../shared/marks.ts';
+import { isMissing } from './vacancy-match.ts';
 
 const fileOf = (rootDir: string) => path.join(rootDir, 'user-marks.json');
 
@@ -20,15 +13,10 @@ export function readUserMarks(rootDir: string): UserMarks | null {
   try {
     return JSON.parse(fs.readFileSync(fileOf(rootDir), 'utf8')) as UserMarks;
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    if (isMissing(e)) return null;
     throw e;
   }
 }
-
-export const isUserMarks = (x: unknown): x is UserMarks => {
-  const d = x as UserMarks;
-  return !!d && typeof d.changedAt === 'string' && typeof d.outcomes === 'object' && !!d.outcomes && typeof d.rounds === 'object' && !!d.rounds && Array.isArray(d.hirifyLater);
-};
 
 /** The browser's copy is kept when it is newer (or there is none here); the one in effect is returned. */
 export function syncUserMarks(rootDir: string, theirs?: UserMarks): UserMarks | null {

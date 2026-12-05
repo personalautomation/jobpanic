@@ -23,7 +23,8 @@ import { SettingsForm } from '../../lib/SettingsForm.tsx';
 import { loadDecisions, undecided } from '../../lib/hirify-queue.ts';
 import { userMarks } from '../../lib/duplicates.ts';
 import { moveToFolders } from '../../lib/outcome.ts';
-import { phaseLabel, resolutionLabel, stateClass, stateLabel } from '../../lib/stage.ts';
+import { phaseLabel, resolutionLabel } from '../../lib/stage.ts';
+import { StateBadge } from '../../lib/vacancy-state.tsx';
 import { Audit } from './Audit.tsx';
 import { ManualForm } from './ManualForm.tsx';
 
@@ -357,15 +358,15 @@ const endColor = (r: Resolution) => (r === 'rejected' ? 'no' : r === 'offer' ? '
 
 /** How far the vacancies got; in colour, those that ended at each step, by how. */
 function Funnel({ list }: { list: Vacancy[] }) {
-  const [all, ...steps] = funnel(list);
+  const steps = funnel(list);
   const sent = steps[0]!.count;
   const max = Math.max(1, sent);
-  const name = { all: '', sent: tr('Отклики', 'Applications'), answered: tr('Ответили', 'Answered'), interview: tr('Собеседования', 'Interviews') };
+  const name = { sent: tr('Отклики', 'Applications'), answered: tr('Ответили', 'Answered'), interview: tr('Собеседования', 'Interviews') };
   const present = RESOLUTIONS.filter((r) => steps.some((s) => s.ended[r]));
   return (
     <div className="card">
       <h3>{tr('Воронка', 'Funnel')}</h3>
-      <div className="small">{tr(`Из ${all!.count} вакансий`, `Of ${all!.count} vacancies`)}</div>
+      <div className="small">{tr(`Из ${list.length} вакансий`, `Of ${list.length} vacancies`)}</div>
       <ol className="funnel">
         {steps.map(({ step, round, count, ended }) => {
           const label = round && round > 1 ? tr(`${round}-й раунд`, `Round ${round}`) : name[step];
@@ -601,7 +602,7 @@ function Row({ v, online, waiting, onChanged, onCompany }: RowProps & { v: Vacan
       </td>
       {/* One column (the user's decision, 2026-12-05): how it ended, else where it is; then what to do and the last event. */}
       <td className="state" title={stateHint(v)}>
-        <b className={stateClass(v)}>{stateLabel(v)}</b>
+        <StateBadge v={v} />
         <div className="sub">
           {v.todo && v.todo !== v.phase && <span className="todo" title={todoText(v.todo).hint}>{todoText(v.todo).label} · </span>}
           <span className="muted">

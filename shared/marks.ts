@@ -24,6 +24,28 @@ export interface Outcome {
   at: string;
 }
 
+export const isOutcome = (o: unknown): o is Outcome => {
+  const x = o as Outcome;
+  return !!x && USER_OUTCOMES.includes(x.kind) && typeof x.at === 'string' && (x.at === '' || !Number.isNaN(Date.parse(x.at)));
+};
+
+/**
+ * The user's marks of no folder, kept in the browser and as <root>/user-marks.json (the extension's lib/user-data.ts, the
+ * companion's user-marks.ts): outcomes and rounds by the vacancy's keys (canonical addresses, analysis ids), Hirify's "Later".
+ */
+export interface UserMarks {
+  /** When the browser last changed any of it; '' for a copy made before it was kept. */
+  changedAt: string;
+  outcomes: Record<string, Outcome>;
+  rounds: Record<string, number>;
+  hirifyLater: unknown[];
+}
+
+export const isUserMarks = (x: unknown): x is UserMarks => {
+  const d = x as UserMarks;
+  return !!d && typeof d.changedAt === 'string' && typeof d.outcomes === 'object' && !!d.outcomes && Object.values(d.outcomes).every(isOutcome) && typeof d.rounds === 'object' && !!d.rounds && Array.isArray(d.hirifyLater);
+};
+
 export interface Markable {
   status: ApplicationStatus;
   readyAt?: string;

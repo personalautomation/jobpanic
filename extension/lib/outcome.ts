@@ -48,10 +48,10 @@ export async function saveRounds(t: Target, n: number): Promise<Application | nu
 /** The outcomes and rounds the browser keeps for vacancies that have a folder now go there (the newer outcome wins); one that fails is logged and stays. */
 export async function moveToFolders(list: Vacancy[]): Promise<Application[]> {
   const moved: Application[] = [];
-  for (const v of list.filter((x) => x.folder && (x.browserOutcome || x.browserRounds))) {
-    const newer = v.browserOutcome && (!v.savedOutcome || v.browserOutcome.at > v.savedOutcome.at) ? v.browserOutcome : undefined;
+  for (const v of list.filter((x) => x.folder && x.pending)) {
     try {
-      moved.push(await inFolder({ id: v.id, keys: v.keys, folder: true, online: true }, { ...(newer && { outcome: newer }), ...(v.browserRounds > 1 && { rounds: v.browserRounds }) }));
+      // The newer of the two goes (the folder's own again changes nothing); rounds over one are set by hand.
+      moved.push(await inFolder({ id: v.id, keys: v.keys, folder: true, online: true }, { ...(v.userOutcome && { outcome: v.userOutcome }), ...(v.rounds > 1 && { rounds: v.rounds }) }));
     } catch (e) {
       void logProblem('outcome not moved to the folder', e, { sessionId: v.id });
     }

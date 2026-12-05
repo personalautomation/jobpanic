@@ -104,10 +104,10 @@ it('draws the funnel: a refusal counts at the step it stopped at, an interview o
     ],
     analyses: [], notes: {},
   }, now);
-  expect(funnel(list).map(({ count, ended }) => [count, ended])).toEqual([[6, {}], [5, {}], [4, { rejected: 1 }], [3, { rejected: 1 }]]);
+  expect(funnel(list).map(({ count, ended }) => [count, ended])).toEqual([[5, {}], [4, { rejected: 1 }], [3, { rejected: 1 }]]);
   // Each round a step of its own.
   const more = vacancies({ applications: [app({ interviewAt: at(5) }), app({ folder: 'b', sessionIds: ['s2'], interviewAt: at(5), rejectedAt: at(9) })], analyses: [], notes: {}, rounds: { s2: 3 } }, now);
-  expect(funnel(more).slice(3).map(({ round, count, ended }) => [round, count, ended])).toEqual([[1, 2, {}], [2, 1, {}], [3, 1, { rejected: 1 }]]);
+  expect(funnel(more).slice(2).map(({ round, count, ended }) => [round, count, ended])).toEqual([[1, 2, {}], [2, 1, {}], [3, 1, { rejected: 1 }]]);
 });
 
 it('knows an empty tab, but not one on its way to a page', () => {
@@ -160,8 +160,8 @@ it('keeps one outcome, the newest; an interview after it reopens it, but an offe
   expect(one({ interviewAt: at(8) }, { ...mark('offer', at(12)), rounds: { s1: 3 } })).toMatchObject({ phase: 'interview', rounds: 3, resolution: 'offer' });
   expect(one({ interviewAt: at(14) }, mark('offer', at(12)))).toMatchObject({ resolution: 'offer' });
   // Kept in the folder, or in the browser (set while the companion was off): the newer wins; the rounds of either.
-  expect(one({ interviewAt: at(8), outcome: { kind: 'offer', at: at(12) }, interviewRounds: 2 })).toMatchObject({ resolution: 'offer', rounds: 2, savedOutcome: { kind: 'offer' }, browserOutcome: undefined });
-  expect(one({ outcome: { kind: 'gone', at: at(12) } }, mark('withdrawn', at(13)))).toMatchObject({ resolution: 'withdrawn', browserOutcome: { kind: 'withdrawn' } });
+  expect(one({ interviewAt: at(8), outcome: { kind: 'offer', at: at(12) }, interviewRounds: 2 })).toMatchObject({ resolution: 'offer', rounds: 2, userOutcome: { kind: 'offer' }, pending: false });
+  expect(one({ outcome: { kind: 'gone', at: at(12) } }, mark('withdrawn', at(13)))).toMatchObject({ resolution: 'withdrawn', userOutcome: { kind: 'withdrawn' }, pending: true });
   expect(one({ outcome: { kind: 'withdrawn', at: at(13) } }, mark('gone', at(12)))).toMatchObject({ resolution: 'withdrawn' });
 });
 

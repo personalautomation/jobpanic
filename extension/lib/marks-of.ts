@@ -1,11 +1,8 @@
 // Reading the user's marks (lib/duplicates.ts) by a vacancy's keys: pure, for lib/dashboard.ts.
-import type { Outcome } from '../../shared/marks.ts';
+import type { Outcome, UserMarks as Kept } from '../../shared/marks.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 
-export interface UserMarks {
-  outcomes: Record<string, Outcome>;
-  rounds: Record<string, number>;
-}
+export type UserMarks = Pick<Kept, 'outcomes' | 'rounds'>;
 
 /** An address by its canonical form, an analysis by its id. */
 export const duplicateKey = (k: string) => (/^https?:/.test(k) ? canonicalUrl(k) : k);
