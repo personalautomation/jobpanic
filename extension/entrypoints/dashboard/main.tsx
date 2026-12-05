@@ -9,7 +9,7 @@ import { messageOf, useAction } from '../../lib/action.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { type Application, deleteVacancy, hirifyQueue, mailQuestions, openFolder, prepareCv, setTitle } from '../../lib/companion.ts';
 import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
-import { type Focus, QUIET_DAYS, type Share, type Stage, type Todo, type Vacancy, funnel, isDecided, sentByDay, shares, vacancies } from '../../lib/dashboard.ts';
+import { type Focus, QUIET_DAYS, type Phase, type Resolution, type Share, type Todo, type Vacancy, funnel, isDecided, sentByDay, shares, vacancies } from '../../lib/dashboard.ts';
 import { type Dashboard, OldBackground, dashboard, setMark, storeApplication } from '../../lib/engine-client.ts';
 import { MarkButton } from '../../lib/MarkButton.tsx';
 import { sumCosts, usd } from '../../../shared/price.ts';
@@ -25,20 +25,29 @@ import { userMarks } from '../../lib/duplicates.ts';
 import { Audit } from './Audit.tsx';
 import { ManualForm } from './ManualForm.tsx';
 
-const stageLabel = (s: Stage): string =>
+const phaseLabel = (p: Phase, rounds = 0): string =>
   ({
-    interview: mailKindLabel('interview'),
+    interview: `${mailKindLabel('interview')}${rounds > 1 ? ` ×${rounds}` : ''}`,
     talk: `💬 ${tr('переписка', 'in touch')}`,
     sent: `📨 ${tr('ждём ответа', 'waiting for an answer')}`,
     draft: `📄 ${tr('не отправлено', 'not sent')}`,
     fits: `🔎 ${tr('подходит, отклика нет', 'fits, no application')}`,
-    duplicate: `⧉ ${tr('дубль: уже подавался', 'duplicate: applied before')}`,
-    rejected: mailKindLabel('rejected'),
-    unfit: `🚫 ${tr('не подошла', 'does not fit')}`,
-    gone: `🪦 ${tr('снята', 'taken down')}`,
-  })[s];
+    unfit: `🚫 ${tr('не прошла фильтры', 'failed a filter')}`,
+  })[p];
 
-const STAGES: Stage[] = ['interview', 'talk', 'sent', 'draft', 'fits', 'duplicate', 'rejected', 'unfit', 'gone'];
+const resolutionLabel = (r: Resolution): string =>
+  ({
+    rejected: mailKindLabel('rejected'),
+    offer: `🎉 ${tr('оффер', 'offer')}`,
+    withdrawn: `↩ ${tr('отказался сам', 'withdrew')}`,
+    gone: `🪦 ${tr('снята', 'taken down')}`,
+    duplicate: `⧉ ${tr('дубль: уже подавался', 'duplicate: applied before')}`,
+    notMine: `✕ ${tr('не моё', 'not mine')}`,
+  })[r];
+
+/** In progress, where they are now; then how the others ended. */
+const PHASES: Phase[] = ['interview', 'talk', 'sent', 'draft', 'fits', 'unfit'];
+const RESOLUTIONS: Resolution[] = ['offer', 'rejected', 'withdrawn', 'gone', 'duplicate', 'notMine'];
 const TODOS: Todo[] = ['reply', 'draft', 'quiet', 'fits'];
 
 /** A tab of its own (the user's decision, 2026-12-02): the originals it opens go next to it, in the same window. */
@@ -76,12 +85,13 @@ const lastLabel = ({ what, mine }: Vacancy['last']): string => {
 };
 
 /** What the numbers count, and the list shows after a click on one. */
-type Filter = 'all' | 'mine' | 'sent' | 'received' | 'answered' | 'interviewed' | 'refused' | `stage:${Stage}` | `todo:${Todo}`;
+type Filter = 'all' | 'mine' | 'sent' | 'received' | 'answered' | 'interviewed' | 'refused' | 'offer' | `phase:${Phase}` | `res:${Resolution}` | `todo:${Todo}`;
 
 function matches(v: Vacancy, f: Filter): boolean {
-  if (f.startsWith('stage:')) return v.stage === f.slice(6);
+  if (f.startsWith('phase:')) return !v.resolution && v.phase === f.slice(6);
+  if (f.startsWith('res:')) return v.resolution === f.slice(4);
   if (f.startsWith('todo:')) return v.todo === f.slice(5);
-  return { all: true, mine: !isDecided(v) /* also one that failed a filter but has no answer yet: it is asked about */ || v.sent, sent: v.sent, received: v.received, answered: v.answered, interviewed: v.stage === 'interview', refused: !!v.rejectedAt }[f as 'all'] ?? true;
+  return { all: true, mine: !isDecided(v) /* also one that failed a filter but has no answer yet: it is asked about */ || v.sent, sent: v.sent, received: v.received, answered: v.answered, interviewed: !v.resolution && v.phase === 'interview', refused: v.resolution === 'rejected', offer: v.resolution === 'offer' }[f as 'all'] ?? true;
 }
 
 type Sort = 'recent' | 'waiting' | 'applied' | 'company' | 'cost';
@@ -181,7 +191,7 @@ function DashboardPage() {
     void load(true);
   }, [load]);
 
-  const [marks, setMarks] = useState<Awaited<ReturnType<typeof userMarks>>>({ duplicates: [], notMine: [], gone: [] });
+  const [marks, setMarks] = useState<Awaited<ReturnType<typeof userMarks>>>({ outcomes: {}, rounds: {} });
   const all = useMemo(() => (data ? vacancies({ ...data, ...marks }) : []), [data, marks]);
   const shown = useMemo(() => {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -287,8 +297,9 @@ function DashboardPage() {
           {tile('sent', tr('Отклики', 'Applications'))}
           {tile('received', tr('Получение подтверждено', 'Confirmed as received'), percent(count('received'), sent), tr('Пришёл автоответ «резюме получено»', 'An automatic “application received” came'))}
           {tile('answered', tr('Ответили', 'Answered'), percent(count('answered'), sent), tr('Написал человек, позвали на собеседование или отказали. Автоответы не считаются', 'A person wrote, invited or refused. Automatic letters do not count'))}
-          {tile('interviewed', tr('Собеседования', 'Interviews'), percent(count('interviewed'), sent))}
+          {tile('interviewed', tr('Идут собеседования', 'Interviewing'), percent(count('interviewed'), sent), tr('Позвали на собеседование, и исхода пока нет', 'Invited to an interview, and no outcome yet'))}
           {tile('refused', tr('Отказы', 'Rejections'), percent(count('refused'), sent))}
+          {count('offer') > 0 && tile('offer', tr('Офферы', 'Offers'), percent(count('offer'), sent))}
         </div>
         <div className="muted small">{tr('Проценты считаются от числа откликов. Ответы известны из привязанных писем и ваших отметок.', 'Percentages are of the applications sent. Answers are known from the linked letters and your marks.')}</div>
         <div className="columns">
@@ -315,8 +326,11 @@ function DashboardPage() {
         </div>
         <div className="row chips">
           <Chip on={filter === 'all'} onClick={() => setFilter('all')}>{tr('Все', 'All')} {all.length}</Chip>
-          {STAGES.filter((s) => count(`stage:${s}`)).map((s) => (
-            <Chip key={s} on={filter === `stage:${s}`} onClick={() => setFilter(`stage:${s}`)}>{stageLabel(s)} {count(`stage:${s}`)}</Chip>
+          {PHASES.filter((p) => count(`phase:${p}`)).map((p) => (
+            <Chip key={p} on={filter === `phase:${p}`} onClick={() => setFilter(`phase:${p}`)}>{phaseLabel(p)} {count(`phase:${p}`)}</Chip>
+          ))}
+          {RESOLUTIONS.filter((r) => count(`res:${r}`)).map((r) => (
+            <Chip key={r} on={filter === `res:${r}`} onClick={() => setFilter(`res:${r}`)}>{resolutionLabel(r)} {count(`res:${r}`)}</Chip>
           ))}
         </div>
         {company && (
@@ -352,39 +366,45 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 const DAYS = 14;
 
 /** The applications sent on each of the last days. */
-/** How far the vacancies got; in red, those refused at each step. */
+/** How the ended ones are drawn in the funnel: a refusal red, an offer green, the rest grey. */
+const endColor = (r: Resolution) => (r === 'rejected' ? 'no' : r === 'offer' ? 'yes' : 'other');
+
+/** How far the vacancies got; in colour, those that ended at each step, by how. */
 function Funnel({ list }: { list: Vacancy[] }) {
   const [all, ...steps] = funnel(list);
   const sent = steps[0]!.count;
   const max = Math.max(1, sent);
   const name = { all: '', sent: tr('Отклики', 'Applications'), answered: tr('Ответили', 'Answered'), interview: tr('Собеседования', 'Interviews') };
-  const refusals = (n: number) => tr(`отказов: ${n}`, `rejected: ${n}`);
+  const present = RESOLUTIONS.filter((r) => steps.some((s) => s.ended[r]));
   return (
     <div className="card">
       <h3>{tr('Воронка', 'Funnel')}</h3>
       <div className="small">{tr(`Из ${all!.count} вакансий`, `Of ${all!.count} vacancies`)}</div>
       <ol className="funnel">
-        {steps.map(({ step, count, refused }) => {
+        {steps.map(({ step, count, ended }) => {
           const share = step === 'sent' ? '' : percent(count, sent);
-          const text = `${name[step]}: ${count}${share ? ` (${share})` : ''}${refused ? `, ${refusals(refused)}` : ''}`;
+          const done = RESOLUTIONS.filter((r) => ended[r]);
+          const endedCount = done.reduce((n, r) => n + ended[r]!, 0);
+          const text = [`${name[step]}: ${count}${share ? ` (${share})` : ''}`, ...done.map((r) => `${resolutionLabel(r)}: ${ended[r]}`)].join(', ');
           return (
             <li key={step} tabIndex={0} aria-label={text} title={text}>
               <span className="label">{name[step]} <b>{count}</b>{share && <span className="muted"> · {share}</span>}</span>
               <span className="track">
                 <span className="bar" style={{ width: `${(100 * count) / max}%` }}>
-                  {count > refused && <span className="on" style={{ flexGrow: count - refused }} />}
-                  {refused > 0 && <span className="off" style={{ flexGrow: refused }} />}
+                  {count > endedCount && <span className="on" style={{ flexGrow: count - endedCount }} />}
+                  {done.map((r) => <span key={r} className={endColor(r)} style={{ flexGrow: ended[r] }} />)}
                 </span>
               </span>
-              <span className="refused">{refused > 0 && <>✕ {refused}</>}</span>
+              <span className="refused">{ended.rejected ? <>✕ {ended.rejected}</> : ''}</span>
             </li>
           );
         })}
       </ol>
-      <div className="muted small">
-        <span className="swatch off" /> {tr('отказали на этом этапе', 'rejected at this step')}.{' '}
-        {tr('Проценты от числа откликов. Собеседование считается, даже если потом пришёл отказ.', 'Percentages are of the applications sent. An interview counts even if a rejection came after it.')}
+      <div className="muted small legend">
+        <span><span className="swatch on" /> {tr('в работе или дошли дальше', 'in progress or got further')}</span>
+        {present.map((r) => <span key={r}><span className={`swatch ${endColor(r)}`} /> {resolutionLabel(r)}</span>)}
       </div>
+      <div className="muted small">{tr('Цветом — чем закончилось на этом этапе. Проценты от числа откликов. Собеседование считается, даже если потом пришёл отказ.', 'In colour: how it ended at this step. Percentages are of the applications sent. An interview counts even if a rejection came after it.')}</div>
     </div>
   );
 }
@@ -474,7 +494,8 @@ const markName = (k: Mark['kind']) => ({ applied: tr('Отклик отправ�
 function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolean; waiting: boolean; onChanged: (apps: Application[]) => void }) {
   const on = { applied: v.marked, interview: !!v.interviewAt, rejected: !!v.rejectedAt };
   // Only "sent" makes the application the others need.
-  const kinds: Mark['kind'][] = v.stage === 'duplicate' || v.stage === 'gone' ? [] : v.application ? ['applied', 'interview', 'rejected'] : v.stage === 'unfit' ? [] : ['applied'];
+  const closed = !v.sent && !!v.resolution; // "Not mine", "Duplicate", "Taken down" before sending
+  const kinds: Mark['kind'][] = closed ? [] : v.application ? ['applied', 'interview', 'rejected'] : v.phase === 'unfit' ? [] : ['applied'];
   return (
     <div className="row acts">
       {/* The folder first: the user's decision. */}
@@ -496,7 +517,7 @@ function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolea
           }}
         />
       ))}
-      {!v.application && v.analysed && v.stage !== 'unfit' && v.stage !== 'duplicate' && v.stage !== 'gone' && online && (
+      {!v.application && v.analysed && v.phase !== 'unfit' && !closed && online && (
         <MarkButton
           id={v.id}
           failed="resume not prepared"
@@ -552,7 +573,7 @@ function Row({ v, online, waiting, onChanged, onCompany }: RowProps & { v: Vacan
     });
   return (
     <tr
-      className={v.stage}
+      className={v.resolution ?? v.phase}
       onClick={(e) => {
         if (!(e.target as HTMLElement).closest('a, button, input, form')) void browser.tabs.create({ url: page });
       }}
@@ -579,9 +600,16 @@ function Row({ v, online, waiting, onChanged, onCompany }: RowProps & { v: Vacan
         <button className="linklike" title={tr('Показать все вакансии этой компании', 'Show all vacancies of this company')} onClick={() => onCompany(v.company)}>{v.company || '—'}</button>
         {v.sameCompany > 0 && <div className="sub"><button className="linklike more" title={tr('Другие отклики в эту компанию', 'Other applications to this company')} onClick={() => onCompany(v.company)}>{applications(v.sameCompany)}</button></div>}
       </td>
-      <td title={v.stage === 'unfit' && v.failed.length ? `${tr('Не прошла', 'Did not pass')}: ${v.failed.map(shortQuestion).join(', ')}` : undefined}>
-        <b className={v.stage === 'rejected' ? 'no' : v.stage === 'interview' || v.stage === 'talk' ? 'yes' : undefined}>{stageLabel(v.stage)}</b>
-        {v.todo && v.todo !== v.stage && <div className="sub todo" title={todoText(v.todo).hint}>{todoText(v.todo).label}</div>}
+      <td title={v.phase === 'unfit' && v.failed.length ? `${tr('Не прошла', 'Did not pass')}: ${v.failed.map(shortQuestion).join(', ')}` : undefined}>
+        {v.resolution ? (
+          <>
+            <b className={v.resolution === 'rejected' ? 'no' : v.resolution === 'offer' ? 'yes' : undefined}>{resolutionLabel(v.resolution)}</b>
+            {v.sent && <div className="sub muted">{tr('дошла до', 'got to')}: {phaseLabel(v.phase, v.rounds)}</div>}
+          </>
+        ) : (
+          <b className={v.phase === 'interview' || v.phase === 'talk' ? 'yes' : undefined}>{phaseLabel(v.phase, v.rounds)}</b>
+        )}
+        {v.todo && v.todo !== v.phase && <div className="sub todo" title={todoText(v.todo).hint}>{todoText(v.todo).label}</div>}
       </td>
       <td className="when">
         {v.appliedAt && <div>{fmtDate(v.appliedAt)}</div>}

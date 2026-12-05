@@ -16,7 +16,7 @@ import { type Application, hirifyQueue, markHirifyRead } from '../../lib/compani
 import type { PageCapture } from '../../lib/extract.ts';
 import { HirifyGone, type HirifyVacancy, readHirifyVacancy } from '../../lib/hirify.ts';
 import { type Decision, type Decisions, type Later, loadDecisions, loadLater, readUpTo, saveDecisions, saveLater } from '../../lib/hirify-queue.ts';
-import { setDuplicate, setNotMine } from '../../lib/duplicates.ts';
+import { setOutcome } from '../../lib/duplicates.ts';
 import { highlight, quotesOf } from '../../lib/highlight.ts';
 import { useLang } from '../../lib/lang.ts';
 import { useHold } from '../../lib/DecisionBar.tsx';
@@ -168,7 +168,7 @@ export function HirifyWindow() {
     // Shown on the dashboard and the vacancy's page too (stage "Duplicate", or "unfit").
     if (kind === 'duplicate' || kind === 'no') {
       const st = entries[item.messageId]?.state;
-      void (kind === 'no' ? setNotMine : setDuplicate)([hirifyPage(item.slug), ...(st?.kind === 'done' ? [st.data.sessionId, st.data.clientId ?? ''] : [])], true);
+      void setOutcome([hirifyPage(item.slug), ...(st?.kind === 'done' ? [st.data.sessionId, st.data.clientId ?? ''] : [])], kind === 'no' ? 'notMine' : 'duplicate', true);
     }
     if (kind === 'later') {
       const d = entries[item.messageId]?.state;

@@ -34,40 +34,40 @@ it('joins analyses to their application by id and address, and repeats of one ad
     ],
     notes: { r1: [{ id: 'n', at: at(6), text: 'old analysis' }], s2: [{ id: 'm', at: at(6), text: 'before the folder' }] },
   }, now);
-  expect(list.map((v) => [v.id, v.company, v.stage, v.note?.text])).toEqual([
+  expect(list.map((v) => [v.id, v.company, v.phase, v.note?.text])).toEqual([
     ['s1', 'Acme', 'sent', 'before the folder'], ['r2', 'Beta GmbH', 'fits', 'old analysis'], ['r3', 'Gamma', 'fits', undefined],
   ]);
 });
 
 it('says how far a vacancy is, and what can be done', () => {
-  expect(one({})).toMatchObject({ stage: 'sent', todo: 'quiet', waitingDays: 17, answered: false, template: 'pmo', last: { what: 'applied' } });
-  expect(one({ appliedAt: at(14) })).toMatchObject({ stage: 'sent', waitingDays: 6 });
+  expect(one({})).toMatchObject({ phase: 'sent', todo: 'quiet', waitingDays: 17, answered: false, template: 'pmo', last: { what: 'applied' } });
+  expect(one({ appliedAt: at(14) })).toMatchObject({ phase: 'sent', waitingDays: 6 });
   expect(one({ appliedAt: at(14) }).todo).toBeUndefined();
-  expect(one({ status: 'ready', appliedAt: undefined, readyAt: at(4) })).toMatchObject({ stage: 'draft', todo: 'draft', sent: false, last: { what: 'ready' } });
-  expect(one({ mail: [letter('received', 18, 'no-reply@ats.com')] })).toMatchObject({ stage: 'sent', received: true, answered: false, waitingDays: 2 });
-  expect(one({ mail: [letter('rejected', 18)], rejectedAt: at(18) })).toMatchObject({ stage: 'rejected', answered: true, last: { what: 'rejected', mine: false } });
+  expect(one({ status: 'ready', appliedAt: undefined, readyAt: at(4) })).toMatchObject({ phase: 'draft', todo: 'draft', sent: false, last: { what: 'ready' } });
+  expect(one({ mail: [letter('received', 18, 'no-reply@ats.com')] })).toMatchObject({ phase: 'sent', received: true, answered: false, waitingDays: 2 });
+  expect(one({ mail: [letter('rejected', 18)], rejectedAt: at(18) })).toMatchObject({ resolution: 'rejected', answered: true, last: { what: 'rejected', mine: false } });
   expect(one({ rejectedAt: at(18) })).not.toHaveProperty('todo', 'quiet');
   // Refused, then invited after all.
-  expect(one({ rejectedAt: at(10), interviewAt: at(18) })).toMatchObject({ stage: 'interview', waitingDays: 2 });
+  expect(one({ rejectedAt: at(10), interviewAt: at(18) })).toMatchObject({ phase: 'interview', waitingDays: 2 });
   const loose = (answers: object) => vacancies({ applications: [], analyses: [analysis('s1', 'A', {}, answers)], notes: {} }, now)[0]!;
-  expect(loose({})).toMatchObject({ stage: 'fits', todo: 'fits' });
-  expect(loose({ q2: no, q4: yes })).toMatchObject({ stage: 'unfit', failed: ['q2'], focus: ['ai'] });
+  expect(loose({})).toMatchObject({ phase: 'fits', todo: 'fits' });
+  expect(loose({ q2: no, q4: yes })).toMatchObject({ phase: 'unfit', failed: ['q2'], focus: ['ai'] });
 });
 
 it('counts an application as sent by its letters, and never asks to mark it', () => {
   const ready = { status: 'ready', appliedAt: undefined } as const;
-  expect(one({ ...ready, mail: [letter('rejected', 18)], rejectedAt: at(18) })).toMatchObject({ stage: 'rejected', sent: true, answered: true, todo: undefined });
-  expect(one({ ...ready, mail: [letter('other', 5, me), letter('other', 6), letter('other', 7, me)] })).toMatchObject({ stage: 'talk', sent: true, todo: 'quiet', waitingDays: 13 });
-  expect(one({ ...ready, mail: [letter('received', 5, 'no-reply@ats.com')] })).toMatchObject({ stage: 'sent', todo: 'quiet' });
+  expect(one({ ...ready, mail: [letter('rejected', 18)], rejectedAt: at(18) })).toMatchObject({ resolution: 'rejected', sent: true, answered: true, todo: undefined });
+  expect(one({ ...ready, mail: [letter('other', 5, me), letter('other', 6), letter('other', 7, me)] })).toMatchObject({ phase: 'talk', sent: true, todo: 'quiet', waitingDays: 13 });
+  expect(one({ ...ready, mail: [letter('received', 5, 'no-reply@ats.com')] })).toMatchObject({ phase: 'sent', todo: 'quiet' });
   // Somebody wrote first.
-  expect(one({ ...ready, mail: [letter('other', 6)] })).toMatchObject({ stage: 'talk', sent: false, todo: 'reply' });
+  expect(one({ ...ready, mail: [letter('other', 6)] })).toMatchObject({ phase: 'talk', sent: false, todo: 'reply' });
 });
 
 it('asks for an answer only to a person, until the user writes a letter or a note', () => {
-  expect(one({ mail: [letter('other', 5)] })).toMatchObject({ stage: 'talk', todo: 'reply', waitingDays: undefined });
-  expect(one({ mail: [letter('other', 5), letter('other', 19, me)] })).toMatchObject({ stage: 'talk', todo: undefined, waitingDays: 1, last: { mine: true } });
-  expect(one({ mail: [letter('other', 5, me)] })).toMatchObject({ stage: 'sent', answered: false });
-  expect(one({ mail: [letter('other', 5, 'noreply@ats.com')] }).stage).toBe('sent');
+  expect(one({ mail: [letter('other', 5)] })).toMatchObject({ phase: 'talk', todo: 'reply', waitingDays: undefined });
+  expect(one({ mail: [letter('other', 5), letter('other', 19, me)] })).toMatchObject({ phase: 'talk', todo: undefined, waitingDays: 1, last: { mine: true } });
+  expect(one({ mail: [letter('other', 5, me)] })).toMatchObject({ phase: 'sent', answered: false });
+  expect(one({ mail: [letter('other', 5, 'noreply@ats.com')] }).phase).toBe('sent');
   const mail = [letter('other', 19)];
   expect(one({ mail, notes: [{ id: 'n', at: at(18), text: 'x' }] }).todo).toBe('reply');
   expect(one({ mail, notes: [{ id: 'n', at: at(19, 12), text: 'called back' }] }).todo).toBeUndefined();
@@ -75,7 +75,7 @@ it('asks for an answer only to a person, until the user writes a letter or a not
 
 it('shows an application added by hand, without an analysis', () => {
   const [v] = vacancies({ applications: [app({ sessionIds: ['manual-1'], manual: 'manual-1', cvFile: '', urls: ['https://www.acme.com/jobs'] })], analyses: [], notes: {} }, now);
-  expect(v).toMatchObject({ id: 'manual-1', company: 'Acme', stage: 'sent', manual: true, site: 'acme.com', template: undefined, failed: [], focus: [] });
+  expect(v).toMatchObject({ id: 'manual-1', company: 'Acme', phase: 'sent', manual: true, site: 'acme.com', template: undefined, failed: [], focus: [] });
 });
 
 it('counts the other applications to the company, the days and the shares', () => {
@@ -104,7 +104,7 @@ it('draws the funnel: a refusal counts at the step it stopped at, an interview o
     ],
     analyses: [], notes: {},
   }, now);
-  expect(funnel(list).map(({ count, refused }) => [count, refused])).toEqual([[6, 0], [5, 0], [4, 1], [3, 1]]);
+  expect(funnel(list).map(({ count, ended }) => [count, ended])).toEqual([[6, {}], [5, {}], [4, { rejected: 1 }], [3, { rejected: 1 }]]);
 });
 
 it('knows an empty tab, but not one on its way to a page', () => {
@@ -124,40 +124,38 @@ it('costs a vacancy as History does: the whole application, else its analyses; u
   expect(vacancies({ applications: [app({ sessionIds: ['manual-1'], manual: 'manual-1' })], analyses: [], notes: {}, costs: [] }, now)[0]!.costUsd).toBe(0);
 });
 
-it('shows a vacancy marked "Duplicate" as such, with nothing to do, unless it was sent after all', () => {
-  const duplicates = ['https://jobs.com/s1'];
-  const loose = vacancies({ applications: [], analyses: [analysis('s1')], notes: {}, duplicates }, now)[0]!;
-  expect(loose).toMatchObject({ stage: 'duplicate' });
-  expect(loose.todo).toBeUndefined();
-  expect(one({ status: 'ready', appliedAt: undefined }, { duplicates })).toMatchObject({ stage: 'duplicate' });
-  expect(one({}, { duplicates })).toMatchObject({ stage: 'sent' });
-  // By an analysis's id too: a repeat found by its text has another address.
-  expect(vacancies({ applications: [], analyses: [analysis('s1')], notes: {}, duplicates: ['s1'] }, now)[0]).toMatchObject({ stage: 'duplicate' });
-});
+const mark = (kind: string, at = '', ...keys: string[]) => ({ outcomes: Object.fromEntries((keys.length ? keys : ['s1']).map((k) => [k, { kind, at }])) });
 
-it('shows a vacancy marked "Not mine" as unfit, with nothing to do, unless it was sent after all', () => {
-  const notMine = ['s1'];
-  const loose = vacancies({ applications: [], analyses: [analysis('s1')], notes: {}, notMine }, now)[0]!;
-  expect(loose).toMatchObject({ stage: 'unfit' });
-  expect(loose.todo).toBeUndefined();
-  expect(one({ status: 'ready', appliedAt: undefined }, { notMine: ['https://jobs.com/s1'] })).toMatchObject({ stage: 'unfit' });
-  expect(one({}, { notMine })).toMatchObject({ stage: 'sent' });
-});
-
-it('shows a vacancy marked "Taken down" as gone, with nothing to do, unless it was sent after all; each outcome counts as decided', () => {
+it('shows the user\'s outcome, with nothing to do, unless it was sent after it; each outcome counts as decided', () => {
   const loose = (marks: object) => vacancies({ applications: [], analyses: [analysis('s1')], notes: {}, ...marks }, now)[0]!;
-  expect(loose({ gone: ['s1'] })).toMatchObject({ stage: 'gone', todo: undefined });
-  expect(one({}, { gone: ['s1'] })).toMatchObject({ stage: 'sent' });
+  for (const kind of ['duplicate', 'notMine', 'gone']) {
+    expect(loose(mark(kind))).toMatchObject({ phase: 'fits', resolution: kind, todo: undefined });
+    expect(isDecided(loose(mark(kind)))).toBe(true);
+    expect(one({ status: 'ready', appliedAt: undefined }, mark(kind))).toMatchObject({ phase: 'draft', resolution: kind, todo: undefined });
+    // Sent after it: in progress again; set after the sending, it holds.
+    expect(one({}, mark(kind))).toMatchObject({ phase: 'sent', resolution: undefined, todo: 'quiet' });
+    expect(one({}, mark(kind, at(5)))).toMatchObject({ phase: 'sent', resolution: kind, todo: undefined, waitingDays: undefined });
+  }
+  // By an address or an analysis's id: a repeat found by its text has another address.
+  expect(loose(mark('duplicate', '', 'https://jobs.com/s1'))).toMatchObject({ resolution: 'duplicate' });
   expect(isDecided(loose({}))).toBe(false);
-  for (const marks of [{ gone: ['s1'] }, { notMine: ['s1'] }, { duplicates: ['s1'] }]) expect(isDecided(loose(marks))).toBe(true);
   expect(isDecided(one({}))).toBe(true);
   expect(isDecided(one({ status: 'ready', appliedAt: undefined }))).toBe(false);
   // The model's "not mine at all" needs no answer; another failed filter does.
   const failing = (q: string) => vacancies({ applications: [], analyses: [analysis('s1', 'Acme', {}, { [q]: no })], notes: {} }, now)[0]!;
-  expect(failing('q1')).toMatchObject({ stage: 'unfit' });
+  expect(failing('q1')).toMatchObject({ phase: 'unfit' });
   expect(isDecided(failing('q1'))).toBe(true);
-  expect(failing('q2')).toMatchObject({ stage: 'unfit' });
+  expect(failing('q2')).toMatchObject({ phase: 'unfit' });
   expect(isDecided(failing('q2'))).toBe(false);
+});
+
+it('keeps one outcome, the newest; an interview after it reopens it, but an offer', () => {
+  expect(one({ rejectedAt: at(10) }, mark('withdrawn', at(12)))).toMatchObject({ resolution: 'withdrawn' });
+  expect(one({ rejectedAt: at(12) }, mark('gone', at(10)))).toMatchObject({ resolution: 'rejected' });
+  expect(one({ interviewAt: at(8), rejectedAt: at(10) })).toMatchObject({ phase: 'interview', rounds: 1, resolution: 'rejected', todo: undefined });
+  expect(one({ interviewAt: at(12) }, mark('withdrawn', at(10)))).toMatchObject({ resolution: undefined });
+  expect(one({ interviewAt: at(8) }, { ...mark('offer', at(12)), rounds: { s1: 3 } })).toMatchObject({ phase: 'interview', rounds: 3, resolution: 'offer' });
+  expect(one({ interviewAt: at(14) }, mark('offer', at(12)))).toMatchObject({ resolution: 'offer' });
 });
 
 it('joins the analysis of an original posting to the one it was found from, also without a folder', () => {

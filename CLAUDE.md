@@ -252,23 +252,30 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   The site under the position is the main link's (`links`, the main first; the search looks in them too); the "Site" share keeps where it was found (`site`).
 - "Дубль" (the user's decision, 2026-12-02: it fits, but an application was sent before, so nothing to do): set in the Hirify window or
   on the vacancy's page (a toggle until it is sent), kept in the browser by the vacancy's canonical addresses and analysis ids (`lib/duplicates.ts`; a repeat found by its text has another address); the row is grey with
-  the stage `duplicate`, no todo and no buttons to apply, unless the vacancy was sent after all.
+  the outcome `duplicate`, no todo and no buttons to apply, unless the vacancy was sent after it.
 - The vacancy's page has its buttons at the top (the user's decision, 2026-12-03): 📂, the marks, 📄 Резюме (no folder), Дубль, "Не моё"
-  (kept like Дубль, `notMine` in `lib/duplicates.ts`: the stage `unfit`, no todo, unless sent; "Не моё" of the Hirify window sets it too) and, with a Hirify link,
+  (kept like Дубль, the outcome `notMine`: no todo, unless sent after it; "Не моё" of the Hirify window sets it too) and, with a Hirify link,
   the yellow "Hirify ↗" (its page there); "↗ Контакты" (Open the original) with the analysis made from Hirify's page (each analysis
   carries its `url` and `sourceFound`), only while no other page of the vacancy was analysed and no original was found.
 - An outcome for every vacancy analysed (the user's decisions, 2026-12-04; `lib/decision.ts`, `lib/DecisionBar.tsx`): sent, "Не моё",
-  "Дубль", "Снята" (`gone` in `lib/duplicates.ts`, the stage `gone`, also once sent: only marked), "🔗 Дубликат: та же вакансия, что…"
+  "Дубль", "Снята" (the outcome `gone`; set after the sending it holds), "🔗 Дубликат: та же вакансия, что…"
   (`lib/JoinVacancy.tsx`, `/sessions/:id/join`, `companion/src/join.ts`: the one without a folder joins the other's folder, its
   analyses and addresses, the folder found as the dashboard groups (`listingFolder`); two folders are not merged, nor two without one;
   it lets the tab go as "Позже" does), or "Позже" (only this time: the next analysis asks again).
-  `isDecided` (dashboard.ts): sent, duplicate, "Не моё" marked, the model's "not mine at all" (q1 no: needs no answer; another failed filter does, the user's report 2026-12-04), gone; an analysis
+  `isDecided` (dashboard.ts): sent, any outcome (resolution), the model's "not mine at all" (q1 no: needs no answer; another failed filter does, the user's report 2026-12-04), gone; an analysis
   the browser has no row of yet, by the marks on its keys, and in the panel a sent application it shows. Until then
   the panel shows the outcomes above the analysis and holds its tab (`hold:<tabId>` in `storage.session`): the page's own "Leave site?"
   (`guardPage`, MAIN world; not within 5 s of a click or Enter on the page: a link or a form), and a tab closed all the same opens
   `vacancy.html?id=…&decide=1`, which asks the same and holds itself (the background, `tabs.onRemoved`). The Hirify window holds its
   vacancy while it has no decision there (a view is none). The vacancy's page always has all the outcomes but "Позже".
-- `Stage` = how far it is, `Todo` = what to do: reply (a person, not a no-reply address, wrote the last letter; a later letter of the
+- A vacancy has a `Phase` (how far it got: fits/unfit, draft, sent, talk, interview with its `rounds`) and at most one `Resolution`
+  (how it ended; none = in progress; the user's decision, 2026-12-05): rejected (the company: letter or mark), and the user's own,
+  kept in the browser by the vacancy's keys with their time (`outcomes` in `storage.local`, `lib/duplicates.ts`; one per vacancy,
+  a new one replaces the old): notMine, duplicate, gone, offer, withdrawn (the last two once sent, on the vacancy's page). The newest
+  wins; an interview after it reopens it (but an offer), and a sending after notMine/duplicate/gone. Interview rounds: one with the
+  mark, more set by hand on the vacancy's page (`interviewRounds`). The funnel (sent → answered → interview, an interview counted
+  once held) draws in colour how the vacancies ended at each step; the chips count the open ones by phase, the others by resolution.
+- `Todo` = what to do (only while unresolved): reply (a person, not a no-reply address, wrote the last letter; a later letter of the
   user or a later note ends it), draft, quiet (`QUIET_DAYS`), fits. Numbers are filters too. Never "mark it as sent" (the user's decision, 2026-12-02):
   what proves it was sent marks it, below.
 - An application counts as sent also when a refusal, an interview (a letter or a click on the mark), a receipt or the user's own letter says so: it is then

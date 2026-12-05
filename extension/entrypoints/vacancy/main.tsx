@@ -12,7 +12,7 @@ import { history, rememberedVacancy, setMark, storeApplication } from '../../lib
 import { useLang } from '../../lib/lang.ts';
 import { Question } from '../../lib/Mail.tsx';
 import { MarkButton } from '../../lib/MarkButton.tsx';
-import { isMarked, setDuplicate, setGone, setNotMine, userMarks } from '../../lib/duplicates.ts';
+import { type UserOutcome, outcomeOf, roundsOf, setOutcome, setRounds, userMarks } from '../../lib/duplicates.ts';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
 import { hirifySlug } from '../../lib/hirify.ts';
 import { mount } from '../../lib/mount.tsx';
@@ -247,15 +247,27 @@ const eventLabel = (kind: 'interview' | 'rejected' | 'applied' | 'ready' | 'fold
       : mailKindLabel(kind);
 
 /** The same marks as in the panel and in History: a click sets one or takes it back. */
-/** `keys`: the vacancy's addresses and analyses, any of which may carry the "Duplicate" mark. */
+/** The user's outcomes (lib/duplicates.ts): one at a time, a new one replaces the old. */
+const OUTCOME: Record<UserOutcome, { icon: string; label: () => string; hint: () => string }> = {
+  duplicate: { icon: '⧉', label: () => tr('Дубль', 'Duplicate'), hint: () => tr('Подходит, но уже подавался: на дашборде серой строкой, без дел по ней', 'It fits, but you applied before: a grey row on the dashboard, nothing to do about it') },
+  notMine: { icon: '✕', label: () => tr('Не моё', 'Not mine'), hint: () => tr('Не подходит: на дашборде без дел по ней', 'Not a fit: nothing to do about it on the dashboard') },
+  // Also once sent: the posting may be closed while the answer is awaited.
+  gone: { icon: '🪦', label: () => tr('Снята', 'Taken down'), hint: () => tr('Вакансия закрыта: на дашборде без дел по ней', 'The vacancy is closed: nothing to do about it on the dashboard') },
+  offer: { icon: '🎉', label: () => tr('Оффер', 'Offer'), hint: () => tr('Предложили работу: конец воронки', 'A job offer: the end of the funnel') },
+  withdrawn: { icon: '↩', label: () => tr('Отказался сам', 'Withdrew'), hint: () => tr('Вы сами сняли кандидатуру', 'You withdrew yourself') },
+};
+const OPEN_OUTCOMES: UserOutcome[] = ['duplicate', 'notMine', 'gone'];
+const SENT_OUTCOMES: UserOutcome[] = ['gone', 'withdrawn', 'offer'];
+
+/** `keys`: the vacancy's addresses and analyses, any of which may carry the user's outcome. */
 function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boolean; keys: string[]; onChange: (a: Application | null) => void; reload: () => void }) {
   const app = v.application;
-  const [{ duplicate, notMine, gone }, setMarks] = useState({ duplicate: false, notMine: false, gone: false });
+  const [{ outcome, rounds }, setMarks] = useState<{ outcome?: UserOutcome; rounds: number }>({ rounds: 0 });
   const key = keys.join(' ');
   // Set elsewhere too (the outcomes above, the dashboard): read again.
   const marksChanged = useMarksTick();
   useEffect(() => {
-    void userMarks().then((m) => setMarks({ duplicate: isMarked(m.duplicates, keys), notMine: isMarked(m.notMine, keys), gone: isMarked(m.gone, keys) }));
+    void userMarks().then((m) => setMarks({ outcome: outcomeOf(m, keys)?.kind, rounds: roundsOf(m, keys) }));
   }, [key, marksChanged]);
   const on = { applied: app?.status === 'applied', interview: !!app?.interviewAt, rejected: !!app?.rejectedAt };
   const label = { applied: `📨 ${tr('Отклик отправлен', 'Application sent')}`, interview: `🎤 ${tr('Собес', 'Interview')}`, rejected: `❌ ${tr('Отказ', 'Rejected')}` };
@@ -287,7 +299,7 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
           }}
         />
       ))}
-      {!app?.folder && main && here && !notMine && !duplicate && (
+      {!app?.folder && main && here && outcome !== 'notMine' && outcome !== 'duplicate' && (
         <MarkButton
           id={ID}
           failed="resume not prepared"
@@ -300,35 +312,32 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
           }}
         />
       )}
-      {app?.status !== 'applied' && (
-        <>
-          <button
-            className={duplicate ? 'active' : ''}
-            aria-pressed={duplicate}
-            title={duplicate ? tr('Снять отметку «дубль»', 'Take the "duplicate" mark back') : tr('Подходит, но уже подавался: на дашборде серой строкой со стадией «дубль»', 'It fits, but you applied before: a grey row with the stage "duplicate" on the dashboard')}
-            onClick={() => void setDuplicate(keys, !duplicate).then(() => setMarks((m) => ({ ...m, duplicate: !duplicate })))}
-          >
-            {duplicate ? '✓' : '⧉'} {tr('Дубль', 'Duplicate')}
-          </button>
-          <button
-            className={notMine ? 'active' : ''}
-            aria-pressed={notMine}
-            title={notMine ? tr('Снять отметку «не моё»', 'Take the "not mine" mark back') : tr('Не подходит: на дашборде со стадией «не подходит», без дел по ней', 'Not a fit: on the dashboard with the stage "unfit", nothing to do about it')}
-            onClick={() => void setNotMine(keys, !notMine).then(() => setMarks((m) => ({ ...m, notMine: !notMine })))}
-          >
-            {notMine ? '✓' : '✕'} {tr('Не моё', 'Not mine')}
-          </button>
-        </>
+      {(app?.status === 'applied' ? SENT_OUTCOMES : OPEN_OUTCOMES).map((kind) => (
+        <button
+          key={kind}
+          className={outcome === kind ? 'active' : ''}
+          aria-pressed={outcome === kind}
+          title={outcome === kind ? tr('Снять отметку', 'Take the mark back') : OUTCOME[kind].hint()}
+          onClick={() => void setOutcome(keys, kind, outcome !== kind).then(() => setMarks((m) => ({ ...m, outcome: outcome === kind ? undefined : kind })))}
+        >
+          {outcome === kind ? '✓' : OUTCOME[kind].icon} {OUTCOME[kind].label()}
+        </button>
+      ))}
+      {app?.interviewAt && (
+        <label className="rounds" title={tr('Сколько было собеседований (по умолчанию одно)', 'How many interviews there were (one by default)')}>
+          {tr('раундов', 'rounds')}{' '}
+          <input
+            type="number"
+            min={1}
+            max={20}
+            value={Math.max(1, rounds)}
+            onChange={(e) => {
+              const n = Math.max(1, Math.min(20, Number(e.target.value) || 1));
+              void setRounds(keys, n === 1 ? 0 : n).then(() => setMarks((m) => ({ ...m, rounds: n })));
+            }}
+          />
+        </label>
       )}
-      {/* Also once sent: the posting may be closed while the answer is awaited. */}
-      <button
-        className={gone ? 'active' : ''}
-        aria-pressed={gone}
-        title={gone ? tr('Снять отметку «снята»', 'Take the "taken down" mark back') : tr('Вакансия закрыта: на дашборде со стадией «снята», без дел по ней', 'The vacancy is closed: on the dashboard with the stage "taken down", nothing to do about it')}
-        onClick={() => void setGone(keys, !gone).then(() => setMarks((m) => ({ ...m, gone: !gone })))}
-      >
-        {gone ? '✓' : '🪦'} {tr('Снята', 'Taken down')}
-      </button>
       {hirifyUrl && <HirifySite url={hirifyUrl} />}
       {original && (
         <HirifyOriginal

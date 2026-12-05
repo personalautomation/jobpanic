@@ -6,7 +6,7 @@
 // again, which asks the same. The model's "not mine at all" needs no answer.
 import { isDecided, vacancies } from './dashboard.ts';
 import type { Dashboard } from './engine-client.ts';
-import { isMarked, userMarks } from './duplicates.ts';
+import { outcomeOf, userMarks } from './duplicates.ts';
 
 /** A tab held until the vacancy has its outcome: the analysis, and the page to open when the tab is closed all the same. */
 export interface Hold {
@@ -27,7 +27,7 @@ export const getHold = async (tabId: number): Promise<Hold | undefined> => (awai
 export async function decided(data: Dashboard, hold: Pick<Hold, 'ids' | 'keys'>): Promise<boolean> {
   const marks = await userMarks();
   const row = vacancies({ ...data, ...marks }).find((v) => hold.ids.some((id) => id && v.ids.includes(id)));
-  return row ? isDecided(row) : Object.values(marks).some((list) => isMarked(list, hold.keys));
+  return row ? isDecided(row) : !!outcomeOf(marks, hold.keys);
 }
 
 /** The vacancy's page that asks for the outcome. */

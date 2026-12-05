@@ -8,12 +8,20 @@ import { writerOf } from '../../shared/mail-address.ts';
 import { type Note, mergeNotes } from '../../shared/notes.ts';
 import { canonicalUrl, hostOf, vacancyLinks } from '../../shared/urls.ts';
 import type { Application, SessionMeta } from './companion.ts';
+import { type UserMarks, outcomeOf, roundsOf } from './duplicates.ts';
 
 /**
- * How far a vacancy is; each has one. sent: no answer but an automatic one; talk: somebody wrote; draft: not sent; fits, unfit: only
- * analysed (unfit also when the user marked it "Not mine"); duplicate: marked so by the user (applied before, nothing to do), unless it was sent after all.
+ * How far a vacancy got (the user's decision, 2026-12-05: the step and the outcome apart). fits, unfit: only analysed (unfit: a
+ * filter failed); draft: a folder, not sent; sent: no answer but an automatic one; talk: somebody wrote; interview: invited, once
+ * at least (`rounds`).
  */
-export type Stage = 'interview' | 'talk' | 'sent' | 'duplicate' | 'draft' | 'fits' | 'rejected' | 'unfit' | 'gone';
+export type Phase = 'fits' | 'unfit' | 'draft' | 'sent' | 'talk' | 'interview';
+/**
+ * How it ended, one at most; none = still in progress. rejected: the company's refusal (a letter or the mark); the others the
+ * user's (`lib/duplicates.ts`). The newest wins; an interview after it reopens it (but an offer), and so does a sending after
+ * "Not mine", "Duplicate" or "Taken down" set before it.
+ */
+export type Resolution = 'rejected' | 'offer' | 'withdrawn' | 'gone' | 'duplicate' | 'notMine';
 /** What the user can do about it. Never "mark it as sent": what proves it was sent marks it (shared/marks.ts sentByProof). reply: the last letter is a person's, and there is neither an answer (as far as is saved) nor a later note; quiet: nothing for a week. */
 export type Todo = 'reply' | 'draft' | 'quiet' | 'fits';
 export type Focus = 'ai' | 'dwh' | 'pharma' | 'finance';
@@ -40,7 +48,10 @@ export interface Vacancy {
   ids: string[];
   company: string;
   title: string;
-  stage: Stage;
+  phase: Phase;
+  resolution?: Resolution;
+  /** Interview rounds: those set by hand, else one when invited. */
+  rounds: number;
   todo?: Todo;
   /** Marked as sent, or known to be: the company confirmed, invited or refused, or the user wrote to it. */
   sent: boolean;
@@ -69,8 +80,6 @@ export interface Vacancy {
   analysed: boolean;
   /** The filters it did not pass. */
   failed: QuestionId[];
-  /** The user marked it "Not mine". */
-  notMine: boolean;
   focus: Focus[];
   /** Where it was found (the main link may be the original posting found from there). */
   site: string;
@@ -101,25 +110,23 @@ export interface Source {
   notes: Record<string, Note[]>;
   /** The history's rows, for the costs; older backgrounds send none. */
   costs?: CostRow[];
-  /** The canonical addresses and analysis ids the user marked "Duplicate" (`lib/duplicates.ts`). */
-  duplicates?: string[];
-  /** Those the user marked "Not mine" (`lib/duplicates.ts`): unfit, whatever the analysis said, unless sent after all. */
-  notMine?: string[];
-  /** Those the user marked "Taken down" (`lib/duplicates.ts`): no longer open, nothing to do, unless sent after all. */
-  gone?: string[];
+  /** The user's outcomes and rounds, by the canonical addresses and analysis ids (`lib/duplicates.ts`). */
+  outcomes?: UserMarks['outcomes'];
+  rounds?: UserMarks['rounds'];
 }
 
 /**
- * It has its outcome (the user's decisions, 2026-12-04): sent, a duplicate, taken down, "Not mine" marked by the user, or
- * the model's "not mine at all" (q1 no). Another filter failed is no outcome: the user is asked (their report, 2026-12-04).
+ * It needs no outcome from the user (the user's decisions, 2026-12-04): sent, resolved, or the model's "not mine at all"
+ * (q1 no). Another filter failed is no outcome: the user is asked (their report, 2026-12-04).
  */
-export const isDecided = (v: Pick<Vacancy, 'sent' | 'stage' | 'notMine' | 'failed'>): boolean =>
-  v.sent || v.stage === 'duplicate' || v.stage === 'gone' || (v.stage === 'unfit' && (v.notMine || v.failed.includes('q1')));
+export const isDecided = (v: Pick<Vacancy, 'sent' | 'phase' | 'resolution' | 'failed'>): boolean =>
+  v.sent || !!v.resolution || (v.phase === 'unfit' && v.failed.includes('q1'));
 
 const newest = <T extends { at: string }>(list: T[]): T | undefined => [...list].sort((a, b) => b.at.localeCompare(a.at))[0];
 
 /** An analysis belongs to the application that lists it, else has its address. The rest with one address and company are one vacancy. */
-export function vacancies({ applications, analyses, notes, costs = [], duplicates = [], notMine = [], gone = [] }: Source, now = Date.now()): Vacancy[] {
+export function vacancies({ applications, analyses, notes, costs = [], outcomes = {}, rounds = {} }: Source, now = Date.now()): Vacancy[] {
+  const marks = { outcomes, rounds };
   const groups = new Map<Application, Analysis[]>(applications.map((a) => [a, []]));
   const loose: Analysis[][] = [];
   for (const x of [...analyses].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
@@ -143,8 +150,8 @@ export function vacancies({ applications, analyses, notes, costs = [], duplicate
   }
   const notesOf = (list: Analysis[], app?: Application) => mergeNotes(...[...list.map((x) => x.id), ...(app?.sessionIds ?? [])].map((id) => (Object.hasOwn(notes, id) ? notes[id] : [])), app?.notes);
   const all = [
-    ...[...groups].map(([app, list]) => ({ ...vacancy(list, notesOf(list, app), now, app, duplicates, notMine, gone), ...costOf(costs, list, app) })),
-    ...loose.map((list) => ({ ...vacancy(list, notesOf(list), now, undefined, duplicates, notMine, gone), ...costOf(costs, list) })),
+    ...[...groups].map(([app, list]) => ({ ...vacancy(list, notesOf(list, app), now, marks, app), ...costOf(costs, list, app) })),
+    ...loose.map((list) => ({ ...vacancy(list, notesOf(list), now, marks), ...costOf(costs, list) })),
   ];
   for (const v of all) v.sameCompany = all.filter((x) => x !== v && x.sent && sameCompany(x.company, v.company)).length;
   return all;
@@ -165,7 +172,7 @@ export function costOf(rows: CostRow[], analyses: Analysis[], app?: Application)
   return { costUsd: sumCosts(analyses.map((x) => rowOf(x.id)?.costUsd ?? (x.clientId ? rowOf(x.clientId)?.costUsd : undefined))), costApprox };
 }
 
-function vacancy(analyses: Analysis[], notes: Note[], now: number, app?: Application, duplicates: string[] = [], notMine: string[] = [], gone: string[] = []): Omit<Vacancy, 'costUsd' | 'costApprox'> {
+function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMarks, app?: Application): Omit<Vacancy, 'costUsd' | 'costApprox'> {
   const main = analyses.find((x) => x.id === app?.cvSessionId) ?? analyses[0];
   const about = main?.result.vacancy;
   const mail = [...(app?.mail ?? [])].sort((a, b) => a.date.localeCompare(b.date));
@@ -178,17 +185,9 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, app?: Applica
   const talked = mail.some(fromPerson);
   /** What the user's marks in the browser are kept by. */
   const keys = [...analyses.flatMap((x) => [x.url && canonicalUrl(x.url), x.id, x.clientId]), ...(app?.urls ?? []).map(canonicalUrl), ...(app?.sessionIds ?? [])];
-  const markedNotMine = keys.some((k) => !!k && notMine.includes(k));
-  const stage: Stage =
-    rejectedAt && !(interviewAt && interviewAt > rejectedAt) ? 'rejected'
-    : interviewAt ? 'interview'
-    : talked ? 'talk'
-    : sent ? 'sent'
-    : keys.some((k) => k && gone.includes(k)) ? 'gone'
-    : keys.some((k) => k && duplicates.includes(k)) ? 'duplicate'
-    : markedNotMine ? 'unfit'
-    : app ? 'draft'
-    : failed.length ? 'unfit' : 'fits';
+  const byHand = roundsOf(marks, keys);
+  const phase: Phase = interviewAt || byHand ? 'interview' : talked ? 'talk' : sent ? 'sent' : app ? 'draft' : failed.length ? 'unfit' : 'fits';
+  const resolution = resolve([outcomeOf(marks, keys), rejectedAt ? { kind: 'rejected', at: rejectedAt } : undefined], interviewAt, sent ? (appliedAt ?? mail[0]?.date) : undefined);
   const events: Vacancy['last'][] = [
     ...mail.map((m) => ({ at: m.date, what: m.kind, mine: writerOf(m) === 'me' })),
     // After the letters: of the same moment the mark's letter is named, with who wrote it.
@@ -200,8 +199,8 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, app?: Applica
     ...notes.map((n) => ({ at: n.at, what: 'note' as const })),
   ];
   const lastLetter = mail.at(-1);
-  const open = sent && (stage === 'sent' || stage === 'talk' || stage === 'interview');
-  const reply = (stage === 'talk' || stage === 'interview') && !!lastLetter && fromPerson(lastLetter) && !(notes[0] && notes[0].at > lastLetter.date);
+  const open = sent && !resolution;
+  const reply = !resolution && (phase === 'talk' || phase === 'interview') && !!lastLetter && fromPerson(lastLetter) && !(notes[0] && notes[0].at > lastLetter.date);
   const heard = newest([{ at: appliedAt ?? '' }, { at: interviewAt ?? '' }, ...mail.map((m) => ({ at: m.date }))])!.at;
   const waitingDays = open && !reply && heard ? Math.max(0, Math.floor((now - Date.parse(heard)) / DAY)) : undefined;
   return {
@@ -209,8 +208,10 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, app?: Applica
     ids: [...new Set([...analyses.map((x) => x.id), ...(app?.sessionIds ?? [])])],
     company: app?.company || about?.company || '',
     title: app?.title || about?.title || '',
-    stage,
-    todo: reply ? 'reply' : stage === 'draft' || stage === 'fits' ? stage : (waitingDays ?? 0) >= QUIET_DAYS ? 'quiet' : undefined,
+    phase,
+    resolution,
+    rounds: phase === 'interview' ? Math.max(1, byHand) : 0,
+    todo: resolution ? undefined : reply ? 'reply' : phase === 'draft' || phase === 'fits' ? phase : (waitingDays ?? 0) >= QUIET_DAYS ? 'quiet' : undefined,
     sent,
     answered: sent && (talked || !!interviewAt || !!rejectedAt),
     received: sent && mail.some((m) => m.kind === 'received'),
@@ -226,7 +227,6 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, app?: Applica
     template: app?.cvFile ? templateOfFile(app.cvFile) : main?.template,
     analysed: !!main,
     failed,
-    notMine: markedNotMine,
     focus: main ? (Object.keys(FOCUS) as Focus[]).filter((f) => main.result.answers[FOCUS[f]]?.answer === 'yes') : [],
     site: hostOf(main?.url.startsWith('linkedin:') ? 'https://linkedin.com' : (main?.url ?? app?.urls?.[0] ?? '')),
     links: vacancyLinks(app, ...analyses.map((x) => x.url)),
@@ -264,8 +264,8 @@ export function shares(list: Vacancy[], keysOf: (v: Vacancy) => string[]): Share
       const s = all.get(key) ?? { key, sent: 0, answered: 0, interview: 0, rejected: 0 };
       s.sent++;
       s.answered += Number(v.answered);
-      s.interview += Number(v.stage === 'interview');
-      s.rejected += Number(!!v.rejectedAt);
+      s.interview += Number(v.phase === 'interview');
+      s.rejected += Number(v.resolution === 'rejected');
       all.set(key, s);
     }
   return [...all.values()].sort((a, b) => b.sent - a.sent || a.key.localeCompare(b.key));
@@ -274,19 +274,36 @@ export function shares(list: Vacancy[], keysOf: (v: Vacancy) => string[]): Share
 export interface FunnelStep {
   step: 'all' | 'sent' | 'answered' | 'interview';
   count: number;
-  /** Refused at this step: it got this far and no further. */
-  refused: number;
+  /** Those that ended at this step, by how: they got this far and no further. */
+  ended: Partial<Record<Resolution, number>>;
 }
 
-/** How far the vacancies got, each step a part of the one before; an interview counts once held, refused after or not. */
+/** How far the vacancies got, each step a part of the one before; an interview counts once held, whatever came after. */
 export function funnel(list: Vacancy[]): FunnelStep[] {
   const sent = list.filter((v) => v.sent);
   const answered = sent.filter((v) => v.answered);
-  const interview = sent.filter((v) => v.interviewAt);
+  const interview = sent.filter((v) => v.phase === 'interview');
+  const ended = (at: Vacancy[], next: Vacancy[]) => {
+    const out: FunnelStep['ended'] = {};
+    for (const v of at) if (v.resolution && !next.includes(v)) out[v.resolution] = (out[v.resolution] ?? 0) + 1;
+    return out;
+  };
   return [
-    { step: 'all', count: list.length, refused: 0 },
-    { step: 'sent', count: sent.length, refused: sent.filter((v) => v.rejectedAt && !v.answered).length },
-    { step: 'answered', count: answered.length, refused: answered.filter((v) => v.rejectedAt && !v.interviewAt).length },
-    { step: 'interview', count: interview.length, refused: interview.filter((v) => v.stage === 'rejected').length },
+    { step: 'all', count: list.length, ended: {} },
+    { step: 'sent', count: sent.length, ended: ended(sent, answered) },
+    { step: 'answered', count: answered.length, ended: ended(answered, interview) },
+    { step: 'interview', count: interview.length, ended: ended(interview, []) },
   ];
+}
+
+/**
+ * The outcome in effect: the newest; an interview after it takes it back (not an offer), and so does a sending after an
+ * outcome that is no answer to one ("Not mine", "Duplicate", "Taken down": the user applied after all).
+ */
+function resolve(list: ({ kind: Resolution; at: string } | undefined)[], interviewAt?: string, sentAt?: string): Resolution | undefined {
+  const last = list.filter((x) => !!x).sort((a, b) => b.at.localeCompare(a.at))[0];
+  if (!last) return undefined;
+  if (last.kind !== 'offer' && interviewAt && interviewAt > last.at) return undefined;
+  if ((last.kind === 'notMine' || last.kind === 'duplicate' || last.kind === 'gone') && sentAt && sentAt > last.at) return undefined;
+  return last.kind;
 }

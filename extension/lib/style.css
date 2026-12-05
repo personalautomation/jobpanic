@@ -205,9 +205,12 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .funnel li:hover, .funnel li:focus-visible { background: var(--card); }
 .funnel .track { display: flex; justify-content: center; }
 .funnel .bar { display: flex; gap: 2px; min-width: 4px; height: 22px; }
-.funnel .on, .funnel .off { flex-basis: 0; min-width: 4px; border-radius: 4px; }
-.funnel .on { background: var(--accent); }
-.funnel .off, .swatch.off { background: var(--no); }
+.funnel .bar > span { flex-basis: 0; min-width: 4px; border-radius: 4px; }
+.funnel .on, .swatch.on { background: var(--accent); }
+.funnel .no, .swatch.no { background: var(--no); }
+.funnel .yes, .swatch.yes { background: var(--yes); }
+.funnel .other, .swatch.other { background: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .funnel .refused { color: var(--fg); font-size: 14px; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: baseline; }
 .days { display: flex; align-items: flex-end; gap: 2px; height: 120px; margin: 34px 0 0; padding: 0; list-style: none; border-bottom: 1px solid var(--line); }
@@ -241,8 +244,8 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .dashboard table.vacancies .when, .dashboard table.vacancies .last { white-space: nowrap; }
 .dashboard table.vacancies tbody tr { cursor: pointer; }
 .dashboard table.vacancies tbody tr:hover { background: var(--card); }
-.dashboard table.vacancies tr.unfit, .dashboard table.vacancies tr.rejected, .dashboard table.vacancies tr.duplicate { opacity: .75; }
-.dashboard table.vacancies tr.duplicate { color: var(--muted); }
+.dashboard table.vacancies :is(tr.unfit, tr.rejected, tr.duplicate, tr.notMine, tr.gone, tr.withdrawn) { opacity: .75; }
+.dashboard table.vacancies :is(tr.duplicate, tr.notMine, tr.gone) { color: var(--muted); }
 .dashboard table.vacancies .todo { color: var(--warn-fg); font-weight: 600; }
 .vacancies .acts { justify-content: flex-start; gap: 4px; }
 .vacancies .acts button { font-size: 14px; padding: 1px 6px; }
@@ -327,3 +330,4 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 /* Hirify's own yellow: the vacancy on its site (HirifySite). */
 .hirify-site { display: inline-block; background: #ffdd2d; color: #1a1a1a; font-weight: 600; text-decoration: none; border-radius: 6px; padding: 4px 10px; border: 1px solid #e6c200; }
 .hirify-site:hover { background: #ffe55c; text-decoration: none; }
+.marks .rounds input { width: 3.5em; margin-left: 4px; }

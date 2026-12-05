@@ -1,37 +1,72 @@
-// Vacancies the user marked "Duplicate" (the user's decision, 2026-12-02: it fits, but an application was sent already,
-// so there is nothing to do): in the Hirify queue's window and on the vacancy's page. Kept in the browser by the
-// canonical addresses and the analyses' ids of the vacancy (a repeat found by its text has another address); the
-// dashboard shows them grey, stage "Duplicate".
+// The user's own outcomes of a vacancy, kept in the browser by the canonical addresses and the analyses' ids of the
+// vacancy (a repeat found by its text has another address). One outcome a vacancy (the user's decision, 2026-12-05):
+// a new one replaces the old, and the dashboard weighs it by its time against the refusal and the interview
+// (lib/dashboard.ts). "Duplicate" (2026-12-02): it fits, but an application was sent already; "Not mine" (2026-12-03);
+// "Taken down" (2026-12-04): the vacancy is closed; "Offer" and "Withdrawn" (2026-12-05): once sent. Also the number of
+// interview rounds, set by hand (one when only the mark is there).
 import { canonicalUrl } from '../../shared/urls.ts';
 
-const KEY = 'duplicates';
-/** "Not mine" (the user's decision, 2026-12-03): set on the vacancy's page; the dashboard shows it as unfit. */
-const NOT_MINE = 'notMine';
+export type UserOutcome = 'duplicate' | 'notMine' | 'gone' | 'offer' | 'withdrawn';
+export interface Outcome {
+  kind: UserOutcome;
+  /** When it was set; '' for the marks made before outcomes had times (older than anything). */
+  at: string;
+}
+export interface UserMarks {
+  outcomes: Record<string, Outcome>;
+  rounds: Record<string, number>;
+}
+
+const OUTCOMES = 'outcomes';
+const ROUNDS = 'interviewRounds';
+/** The lists of the older builds, moved into `outcomes` when read. */
+const OLD = { duplicates: 'duplicate', notMine: 'notMine', gone: 'gone' } as const;
 
 /** An address by its canonical form, an analysis by its id. */
 export const duplicateKey = (k: string) => (/^https?:/.test(k) ? canonicalUrl(k) : k);
+const keysOf = (keys: string[]) => [...new Set(keys.map(duplicateKey).filter(Boolean))]; // a list's address has no key ('')
 
-/** "Taken down" (the user's decision, 2026-12-04): the vacancy is closed; the dashboard shows it with the stage "gone". */
-const GONE = 'gone';
-
-const load = async (key: string): Promise<string[]> => ((await browser.storage.local.get(key))[key] as string[] | undefined) ?? [];
 /** All the user's marks, for `vacancies`. */
-export const userMarks = async () => {
-  const got = await browser.storage.local.get([KEY, NOT_MINE, GONE]);
-  const list = (key: string) => (got[key] as string[] | undefined) ?? [];
-  return { duplicates: list(KEY), notMine: list(NOT_MINE), gone: list(GONE) };
-};
-/** Any of the keys (addresses or ids) is in the list of a mark. */
-export const isMarked = (list: string[], keys: string[]) => keys.some((k) => !!duplicateKey(k) && list.includes(duplicateKey(k)));
-/** The keys whose change changes them, for `storage.onChanged`. */
-export const USER_MARKS = [KEY, NOT_MINE, GONE];
-
-/** On: every key is added; off: every one is taken away, so no other key of the vacancy keeps it marked. */
-async function set(key: string, keys: string[], on: boolean): Promise<void> {
-  const mine = new Set(keys.map(duplicateKey).filter(Boolean)); // a list's address has no key ('')
-  const list = (await load(key)).filter((k) => !mine.has(k));
-  await browser.storage.local.set({ [key]: on ? [...list, ...mine] : list });
+export async function userMarks(): Promise<UserMarks> {
+  const got = await browser.storage.local.get([OUTCOMES, ROUNDS, ...Object.keys(OLD)]);
+  const outcomes = { ...((got[OUTCOMES] as Record<string, Outcome> | undefined) ?? {}) };
+  const old = Object.keys(OLD).filter((k) => k in got);
+  if (old.length) {
+    // "Taken down" was also set after sending, so it counts as newer than the application; the others were not.
+    const at = new Date().toISOString();
+    for (const k of old) for (const key of (got[k] as string[]) ?? []) outcomes[key] ??= { kind: OLD[k as keyof typeof OLD], at: k === 'gone' ? at : '' };
+    await browser.storage.local.set({ [OUTCOMES]: outcomes });
+    await browser.storage.local.remove(old);
+  }
+  return { outcomes, rounds: (got[ROUNDS] as Record<string, number> | undefined) ?? {} };
 }
-export const setDuplicate = (keys: string[], on: boolean) => set(KEY, keys, on);
-export const setNotMine = (keys: string[], on: boolean) => set(NOT_MINE, keys, on);
-export const setGone = (keys: string[], on: boolean) => set(GONE, keys, on);
+
+/** The newest outcome on any of the keys. */
+export const outcomeOf = (m: Pick<UserMarks, 'outcomes'>, keys: (string | undefined)[]): Outcome | undefined =>
+  keys.map((k) => (k ? m.outcomes[duplicateKey(k)] : undefined)).filter((o): o is Outcome => !!o).sort((a, b) => b.at.localeCompare(a.at))[0];
+/** The rounds set by hand on any of the keys (0: none set). */
+export const roundsOf = (m: Pick<UserMarks, 'rounds'>, keys: (string | undefined)[]): number =>
+  Math.max(0, ...keys.map((k) => (k ? (m.rounds[duplicateKey(k)] ?? 0) : 0)));
+
+/** The keys whose change changes them, for `storage.onChanged`. */
+export const USER_MARKS = [OUTCOMES, ROUNDS];
+
+/** On: the outcome on every key, in place of any other; off: taken away from every key that has it. */
+export async function setOutcome(keys: string[], kind: UserOutcome, on: boolean): Promise<void> {
+  const { outcomes } = await userMarks();
+  const at = new Date().toISOString();
+  for (const k of keysOf(keys)) {
+    if (on) outcomes[k] = { kind, at };
+    else if (outcomes[k]?.kind === kind) delete outcomes[k];
+  }
+  await browser.storage.local.set({ [OUTCOMES]: outcomes });
+}
+
+export async function setRounds(keys: string[], n: number): Promise<void> {
+  const { rounds } = await userMarks();
+  for (const k of keysOf(keys)) {
+    if (n > 0) rounds[k] = n;
+    else delete rounds[k];
+  }
+  await browser.storage.local.set({ [ROUNDS]: rounds });
+}
