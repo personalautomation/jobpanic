@@ -8,7 +8,7 @@ import { writerOf } from '../../shared/mail-address.ts';
 import { type Note, mergeNotes } from '../../shared/notes.ts';
 import { canonicalUrl, hostOf, vacancyLinks } from '../../shared/urls.ts';
 import type { Application, SessionMeta } from './companion.ts';
-import { type UserMarks, outcomeOf, roundsOf } from './duplicates.ts';
+import { type Outcome, type UserMarks, outcomeOf, roundsOf } from './duplicates.ts';
 
 /**
  * How far a vacancy got (the user's decision, 2026-12-05: the step and the outcome apart). fits, unfit: only analysed (unfit: a
@@ -52,6 +52,12 @@ export interface Vacancy {
   resolution?: Resolution;
   /** Interview rounds: those set by hand, else one when invited. */
   rounds: number;
+  /** What the user's outcome and rounds are kept by in the browser (lib/duplicates.ts): its addresses and analyses. */
+  keys: string[];
+  /** The user's outcome in its folder, and those the browser keeps (to be moved there: lib/outcome.ts). */
+  savedOutcome?: Outcome;
+  browserOutcome?: Outcome;
+  browserRounds: number;
   todo?: Todo;
   /** Marked as sent, or known to be: the company confirmed, invited or refused, or the user wrote to it. */
   sent: boolean;
@@ -185,9 +191,11 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const talked = mail.some(fromPerson);
   /** What the user's marks in the browser are kept by. */
   const keys = [...analyses.flatMap((x) => [x.url && canonicalUrl(x.url), x.id, x.clientId]), ...(app?.urls ?? []).map(canonicalUrl), ...(app?.sessionIds ?? [])];
-  const byHand = roundsOf(marks, keys);
+  const browserOutcome = outcomeOf(marks, keys);
+  const browserRounds = roundsOf(marks, keys);
+  const byHand = browserRounds || (app?.interviewRounds ?? 0);
   const phase: Phase = interviewAt || byHand ? 'interview' : talked ? 'talk' : sent ? 'sent' : app ? 'draft' : failed.length ? 'unfit' : 'fits';
-  const resolution = resolve([outcomeOf(marks, keys), rejectedAt ? { kind: 'rejected', at: rejectedAt } : undefined], interviewAt, sent ? (appliedAt ?? mail[0]?.date) : undefined);
+  const resolution = resolve([browserOutcome, app?.outcome, rejectedAt ? { kind: 'rejected', at: rejectedAt } : undefined], interviewAt, sent ? (appliedAt ?? mail[0]?.date) : undefined);
   const events: Vacancy['last'][] = [
     ...mail.map((m) => ({ at: m.date, what: m.kind, mine: writerOf(m) === 'me' })),
     // After the letters: of the same moment the mark's letter is named, with who wrote it.
@@ -211,6 +219,10 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     phase,
     resolution,
     rounds: phase === 'interview' ? Math.max(1, byHand) : 0,
+    keys: keys.filter((k): k is string => !!k),
+    savedOutcome: app?.outcome,
+    browserOutcome,
+    browserRounds,
     todo: resolution ? undefined : reply ? 'reply' : phase === 'draft' || phase === 'fits' ? phase : (waitingDays ?? 0) >= QUIET_DAYS ? 'quiet' : undefined,
     sent,
     answered: sent && (talked || !!interviewAt || !!rejectedAt),

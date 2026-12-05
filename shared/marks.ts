@@ -15,6 +15,15 @@ export interface Mark {
   at: string;
 }
 
+/** The user's own outcomes of a vacancy (the user's decisions, 2026-12-05): one at a time, a new one replaces the old. */
+export const USER_OUTCOMES = ['duplicate', 'notMine', 'gone', 'offer', 'withdrawn'] as const;
+export type UserOutcome = (typeof USER_OUTCOMES)[number];
+export interface Outcome {
+  kind: UserOutcome;
+  /** When it was set; '' for the marks made before outcomes had times (older than anything). */
+  at: string;
+}
+
 export interface Markable {
   status: ApplicationStatus;
   readyAt?: string;
@@ -29,6 +38,10 @@ export interface Markable {
   appliedChangedAt?: string;
   interviewChangedAt?: string;
   rejectedChangedAt?: string;
+  /** The user's outcome (the extension weighs it against the refusal and the interview by time). */
+  outcome?: Outcome;
+  /** Interview rounds set by hand (none: one with the interview mark). */
+  interviewRounds?: number;
 }
 
 /** A mark that waited: applied unless a later change is there already; returns whether it was applied. */

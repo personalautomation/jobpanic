@@ -270,10 +270,12 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   vacancy while it has no decision there (a view is none). The vacancy's page always has all the outcomes but "Позже".
 - A vacancy has a `Phase` (how far it got: fits/unfit, draft, sent, talk, interview with its `rounds`) and at most one `Resolution`
   (how it ended; none = in progress; the user's decision, 2026-12-05): rejected (the company: letter or mark), and the user's own,
-  kept in the browser by the vacancy's keys with their time (`outcomes` in `storage.local`, `lib/duplicates.ts`; one per vacancy,
-  a new one replaces the old): notMine, duplicate, gone, offer, withdrawn (the last two once sent, on the vacancy's page). The newest
-  wins; an interview after it reopens it (but an offer), and a sending after notMine/duplicate/gone. Interview rounds: one with the
-  mark, more set by hand on the vacancy's page (`interviewRounds`). The funnel (sent → answered → interview, an interview counted
+  with their time, one per vacancy (a new one replaces the old): notMine, duplicate, gone, offer, withdrawn (the last two once sent,
+  on the vacancy's page). Interview rounds: one with the mark, more set by hand on the vacancy's page. Both are kept in the folder's
+  application.json (`outcome`, `interviewRounds`; `/sessions/:id/outcome`) when there is a folder and the companion answers
+  (`lib/outcome.ts`), else in the browser by the vacancy's keys (`outcomes`, `interviewRounds` in `storage.local`, `lib/duplicates.ts`),
+  moved to the folder by the dashboard once there is one (`moveToFolders`); the newer of the two counts. The newest wins against the
+  refusal too; an interview after it reopens it (but an offer), and a sending after notMine/duplicate/gone. The funnel (sent → answered → interview, an interview counted
   once held) draws in colour how the vacancies ended at each step; the chips count the open ones by phase, the others by resolution.
 - `Todo` = what to do (only while unresolved): reply (a person, not a no-reply address, wrote the last letter; a later letter of the
   user or a later note ends it), draft, quiet (`QUIET_DAYS`), fits. Numbers are filters too. Never "mark it as sent" (the user's decision, 2026-12-02):

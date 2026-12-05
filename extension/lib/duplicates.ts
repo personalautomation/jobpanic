@@ -4,14 +4,12 @@
 // (lib/dashboard.ts). "Duplicate" (2026-12-02): it fits, but an application was sent already; "Not mine" (2026-12-03);
 // "Taken down" (2026-12-04): the vacancy is closed; "Offer" and "Withdrawn" (2026-12-05): once sent. Also the number of
 // interview rounds, set by hand (one when only the mark is there).
+// With a folder, they are kept in its application.json instead (`lib/outcome.ts`); here only those of vacancies without one,
+// and those set while the companion was off, until they are moved there.
+import type { Outcome, UserOutcome } from '../../shared/marks.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 
-export type UserOutcome = 'duplicate' | 'notMine' | 'gone' | 'offer' | 'withdrawn';
-export interface Outcome {
-  kind: UserOutcome;
-  /** When it was set; '' for the marks made before outcomes had times (older than anything). */
-  at: string;
-}
+export type { Outcome, UserOutcome };
 export interface UserMarks {
   outcomes: Record<string, Outcome>;
   rounds: Record<string, number>;
@@ -60,6 +58,13 @@ export async function setOutcome(keys: string[], kind: UserOutcome, on: boolean)
     else if (outcomes[k]?.kind === kind) delete outcomes[k];
   }
   await browser.storage.local.set({ [OUTCOMES]: outcomes });
+}
+
+/** Takes the vacancy's outcome and rounds away from the browser: they are in its folder now. */
+export async function forget(keys: string[]): Promise<void> {
+  const { outcomes, rounds } = await userMarks();
+  for (const k of keysOf(keys)) delete outcomes[k], delete rounds[k];
+  await browser.storage.local.set({ [OUTCOMES]: outcomes, [ROUNDS]: rounds });
 }
 
 export async function setRounds(keys: string[], n: number): Promise<void> {

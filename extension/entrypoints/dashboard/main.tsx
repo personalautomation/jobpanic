@@ -22,6 +22,7 @@ import { loadSettings } from '../../lib/settings.ts';
 import { SettingsForm } from '../../lib/SettingsForm.tsx';
 import { loadDecisions, undecided } from '../../lib/hirify-queue.ts';
 import { userMarks } from '../../lib/duplicates.ts';
+import { moveToFolders } from '../../lib/outcome.ts';
 import { Audit } from './Audit.tsx';
 import { ManualForm } from './ManualForm.tsx';
 
@@ -148,6 +149,11 @@ function DashboardPage() {
       setData(d);
       setError('');
       if (d.link !== 'ok') return;
+      // What the browser keeps for vacancies that have a folder goes there (lib/outcome.ts).
+      if (refresh)
+        void moveToFolders(vacancies({ ...d, ...m }))
+          .then((moved) => void (moved.length && n === asked.current && load(false)))
+          .catch((e) => void logProblem('outcomes not moved to the folders', e));
       const settings = await loadSettings();
       // The Telegram part takes a few seconds: the rest does not wait for it.
       if (settings.hirifyKey)

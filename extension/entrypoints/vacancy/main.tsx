@@ -12,7 +12,9 @@ import { history, rememberedVacancy, setMark, storeApplication } from '../../lib
 import { useLang } from '../../lib/lang.ts';
 import { Question } from '../../lib/Mail.tsx';
 import { MarkButton } from '../../lib/MarkButton.tsx';
-import { type UserOutcome, outcomeOf, roundsOf, setOutcome, setRounds, userMarks } from '../../lib/duplicates.ts';
+import { type UserOutcome, outcomeOf, roundsOf, userMarks } from '../../lib/duplicates.ts';
+import { saveOutcome, saveRounds } from '../../lib/outcome.ts';
+import { useAction } from '../../lib/action.ts';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
 import { hirifySlug } from '../../lib/hirify.ts';
 import { mount } from '../../lib/mount.tsx';
@@ -267,8 +269,15 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
   // Set elsewhere too (the outcomes above, the dashboard): read again.
   const marksChanged = useMarksTick();
   useEffect(() => {
-    void userMarks().then((m) => setMarks({ outcome: outcomeOf(m, keys)?.kind, rounds: roundsOf(m, keys) }));
-  }, [key, marksChanged]);
+    void userMarks().then((m) => {
+      // The newer of the browser's and the folder's.
+      const mine = outcomeOf(m, keys);
+      const saved = app?.outcome;
+      setMarks({ outcome: (mine && (!saved || mine.at > saved.at) ? mine : saved)?.kind, rounds: roundsOf(m, keys) || (app?.interviewRounds ?? 0) });
+    });
+  }, [key, marksChanged, app?.outcome?.at, app?.interviewRounds]);
+  const target = { id: ID, keys, folder: !!app?.folder, online: here, saved: app?.outcome };
+  const outcomeAction = useAction(ID);
   const on = { applied: app?.status === 'applied', interview: !!app?.interviewAt, rejected: !!app?.rejectedAt };
   const label = { applied: `📨 ${tr('Отклик отправлен', 'Application sent')}`, interview: `🎤 ${tr('Собес', 'Interview')}`, rejected: `❌ ${tr('Отказ', 'Rejected')}` };
   // Only "sent" makes the folder the others need.
@@ -318,7 +327,14 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
           className={outcome === kind ? 'active' : ''}
           aria-pressed={outcome === kind}
           title={outcome === kind ? tr('Снять отметку', 'Take the mark back') : OUTCOME[kind].hint()}
-          onClick={() => void setOutcome(keys, kind, outcome !== kind).then(() => setMarks((m) => ({ ...m, outcome: outcome === kind ? undefined : kind })))}
+          disabled={outcomeAction.busy}
+          onClick={() =>
+            outcomeAction.run('outcome not changed', async () => {
+              const changed = await saveOutcome(target, kind, outcome !== kind);
+              setMarks((m) => ({ ...m, outcome: outcome === kind ? undefined : kind }));
+              if (changed) onChange(changed);
+            })
+          }
         >
           {outcome === kind ? '✓' : OUTCOME[kind].icon} {OUTCOME[kind].label()}
         </button>
@@ -333,11 +349,16 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
             value={Math.max(1, rounds)}
             onChange={(e) => {
               const n = Math.max(1, Math.min(20, Number(e.target.value) || 1));
-              void setRounds(keys, n === 1 ? 0 : n).then(() => setMarks((m) => ({ ...m, rounds: n })));
+              setMarks((m) => ({ ...m, rounds: n }));
+              void outcomeAction.run('rounds not changed', async () => {
+                const changed = await saveRounds(target, n);
+                if (changed) onChange(changed);
+              });
             }}
           />
         </label>
       )}
+      {outcomeAction.error && <span className="no">⚠ {outcomeAction.error}</span>}
       {hirifyUrl && <HirifySite url={hirifyUrl} />}
       {original && (
         <HirifyOriginal

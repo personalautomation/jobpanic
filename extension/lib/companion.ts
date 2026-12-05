@@ -5,7 +5,7 @@ import { LANG_HEADER, type Lang, getLang, tr } from '../../shared/i18n.ts';
 import type { EmailContact, HirifyApplication, HirifyQueue, EmailDraft, TelegramChatLink, TelegramContact, TelegramThread, TelegramLogin, TelegramSent, TelegramStatus } from '../../shared/telegram.ts';
 import type { MailAnswer, MailAudit, MailCheck, MailProgress, MailQuestion, MailQuestions, MailRef, MailSearch, SavedLetter, VacancyEmail } from '../../shared/mail.ts';
 import type { ManualAdded, ManualApplication, ManualChoice } from '../../shared/manual.ts';
-import type { ApplicationStatus, Mark, Markable } from '../../shared/marks.ts';
+import type { ApplicationStatus, Mark, Markable, Outcome } from '../../shared/marks.ts';
 import type { Note } from '../../shared/notes.ts';
 import type { OpenTarget } from '../../shared/open.ts';
 import type { SeenMatch } from '../../shared/match.ts';
@@ -338,6 +338,9 @@ export const markHirifyRead = (s: Settings, messageId: number, title: string) =>
 export const telegramChats = (s: Settings) => request<{ chats: TelegramChatLink[] }>(s, '/telegram/chats', {}, getLang(), TELEGRAM_MS);
 /** The position written by hand: the application's title. */
 export const setTitle = (s: Settings, id: string, title: string) => inSession<{ application: Application }>(s, id, 'title', { title });
+/** The user's outcome and interview rounds in application.json: a field given replaces the old, null takes it away. */
+export const setOutcomeIn = (s: Settings, id: string, change: { outcome?: Outcome | null; rounds?: number | null }) =>
+  inSession<{ application: Application }>(s, id, 'outcome', change);
 /** One Gmail draft of the application (the resume attached) to the ticked addresses; never sent. */
 export const emailDraft = (s: Settings, id: string, to: string[]) => inSession<{ draft: EmailDraft }>(s, id, 'email/draft', { to }, 300_000);
 /** The letter itself, sent at once; marks the application sent. */

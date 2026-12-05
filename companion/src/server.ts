@@ -18,7 +18,7 @@ import { type SentBefore, isNamed, sameCompany, sentTo } from '../../shared/comp
 import { type ChatContext, type SavedTurn, isSavedTurn, mergeTurns, savedTurn } from '../../shared/chat.ts';
 import { isSavedForm } from '../../shared/forms.ts';
 import { type ManualChoice, isManual } from '../../shared/manual.ts';
-import { type Mark, inOrder, isMark } from '../../shared/marks.ts';
+import { type Mark, type Outcome, type UserOutcome, USER_OUTCOMES, inOrder, isMark } from '../../shared/marks.ts';
 import { isNoteChange } from '../../shared/notes.ts';
 import type { BoardRef, SourceResult, WebSearch, WebVacancy } from '../../shared/source.ts';
 import { isHandoff, type MemoryEntry, processRaw } from '../../shared/handoff.ts';
@@ -1080,6 +1080,26 @@ app.post('/sessions/:id/title', jsonOr400(async (c) => {
   if (!title) throw new Error(tr('Позиция не может быть пустой.', 'The position cannot be empty.'));
   const { folder } = folderOfSession(s, c.req.param('id')!);
   const app = await inFolderOrder(folder, async () => updateApplication(folder, (a) => void (a.title = title)));
+  return { application: { ...app, folder: toWindowsPath(folder) } };
+}));
+
+/** The user's outcome and interview rounds (the extension's `lib/outcome.ts`); each field given replaces the old, null takes it away. */
+app.post('/sessions/:id/outcome', jsonOr400(async (c) => {
+  const s = await c.req.json<Folders & { outcome?: unknown; rounds?: unknown }>().catch(() => ({}) as Folders & { outcome?: unknown; rounds?: unknown });
+  const o = s.outcome as Partial<Outcome> | null | undefined;
+  if (o !== undefined && o !== null && !(USER_OUTCOMES.includes(o.kind as UserOutcome) && typeof o.at === 'string' && (o.at === '' || !Number.isNaN(Date.parse(o.at)))))
+    throw new Error(tr('Непонятный исход вакансии.', 'An unknown outcome of the vacancy.'));
+  const rounds = s.rounds;
+  if (rounds !== undefined && rounds !== null && !(Number.isInteger(rounds) && (rounds as number) > 0 && (rounds as number) <= 50))
+    throw new Error(tr('Число раундов должно быть от 1 до 50.', 'The rounds must be from 1 to 50.'));
+  const { folder } = folderOfSession(s, c.req.param('id')!);
+  const app = await inFolderOrder(folder, async () =>
+    updateApplication(folder, (a) => {
+      if (o === null) delete a.outcome;
+      else if (o) a.outcome = { kind: o.kind!, at: o.at! };
+      if (rounds === null) delete a.interviewRounds;
+      else if (rounds !== undefined) a.interviewRounds = rounds as number;
+    }));
   return { application: { ...app, folder: toWindowsPath(folder) } };
 }));
 
