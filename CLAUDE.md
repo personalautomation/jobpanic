@@ -226,6 +226,11 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   text and shown itself in a frame on the left. In the API's text the analysis's quotes are marked (`lib/highlight.ts`): red what
   speaks against it (a failed filter, q9), green what speaks for it (a passed filter, a strength found, q10). ← → count as read (`seen`) for a vacancy whose analysis was shown. The window is a Chrome tab of its own; its address names the vacancy shown (`?job=<Hirify's slug>`), and opens on it. Decisions wait in `hirifyDecided` (`lib/hirify-queue.ts`); a message is marked read (`/hirify/read`, audited
   as `read`, channel telegram) once every one before it is decided too (`readUpTo`): Telegram keeps one "read up to" per chat.
+  One message may name several vacancies (a list of a new company's): each is an item of its own (`vacanciesOf` in telegram.ts),
+  decisions are kept by `itemKey` (message:slug), and the message is marked read once all of them are decided. A vacancy decided
+  anywhere else (`isDecided`: sent, an outcome, q1 no; `decidedPages`) is decided in the queue too (`elsewhere`, the user's decision
+  2026-12-05), when the window opens and when it is shown again. The bot's unread messages without a vacancy are shown whole under
+  the window (`skipped`), so that one the code missed is seen.
 - Applications sent through Hirify (the user's decisions, 2026-12-03): on each mail check the extension reads them (`hirifyApplications`, free:
   `/applications?source=hirify`, and each one's history: only its times count, never a date alone or "now") and sends them with `/mail/check` (`sentOnSite`).
   The companion first sets their marks (sent, interview, refused, by Hirify's dates, as waiting marks, never over a mark set already: its time
@@ -438,6 +443,10 @@ page it has read, before anything is sent (a tab still loading has its old addre
    Tabs: the changes in Gmail and the sendings in Telegram (with what waits for the next check), the linked letters, the vacancies' addresses, the unlinked letters and the no's.
 8. The report of a check (`MailReport`) says what was done. The last one that did something is kept in `state.json` with the answers given
    since, and shown as `previous` when there was nothing to do (or the panel was closed during that check).
+Hirify's bot in Telegram (the user's decision, 2026-12-05): each check also reads its messages that name no vacancy (`hirifyNotices`,
+read or not; the first time since the first application, then since the check's first day; reading only) as letters of their own threads (`telegramLetter`, ids `tg-<message>`, url
+t.me/hirifyme_bot, links in the text): judged, linked (a refusal's button names hirify.me/applications/<id>: `hirifyOf`), asked about and
+marked as any letter, saved to the folder, but never trashed or labelled in Gmail (`inTelegram`). When Telegram fails the days are not moved on.
 No letter is dealt with twice: `seen`; a check on its way is joined (`once`); a letter in application.json is never saved or marked
 again, even when `state.json` is lost (its text, entry and mark are one write, after its question is saved); the applications are
 read again right before they are changed (a question can be answered during a check); a thread is linked to one vacancy; a no holds for

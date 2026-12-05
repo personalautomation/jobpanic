@@ -470,7 +470,7 @@ function Letter({ letter, saved, open, here, children }: { letter: MailRef; save
       <summary>
         <span className="q">
           {/* A click on the link opens Gmail, one beside it opens or closes the letter here. */}
-          <span className="source">✉ Gmail</span> · <b>{mailKindLabel(letter.kind)}</b> · <GmailLink m={letter}>{letter.subject || letter.from}</GmailLink>
+          <span className="source">{letter.url.startsWith('https://t.me/') ? '✈ Telegram · Hirify' : '✉ Gmail'}</span> · <b>{mailKindLabel(letter.kind)}</b> · <GmailLink m={letter}>{letter.subject || letter.from}</GmailLink>
           <span className="muted small who">{letter.from}{saved.to && ` → ${saved.to}`}</span>
         </span>
       </summary>

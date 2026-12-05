@@ -22,7 +22,8 @@ You can delete any of it at any time: remove the extension and the folder.
 To services you set up yourself:
 
 - **Claude (Anthropic):** the text of the vacancy you analyse, your profile and rules (the prompt), chat questions,
-  and, when you check letters, their senders, subjects and texts (and the words of a letter search you type). It goes
+  and, when you check letters, their senders, subjects and texts (and the words of a letter search you type), and the
+  messages of Hirify's bot in Telegram that name no vacancy (its news of your applications, such as a refusal). It goes
   with your own API key or your own Claude subscription, under Anthropic's terms.
 - **Hirify**, only when you enter its key: the vacancy's address, when you ask to open its original or go through the
   Hirify queue on the dashboard (its text is read from Hirify then), and, when you check your mail, the list of applications
@@ -39,7 +40,7 @@ To services you set up yourself:
   there) or join chats. Every sending and "read" mark, and every failed attempt, is written to the same journal (🔍 Audit).
   To link a chat to a vacancy it lists your newest chats, and a vacancy's page reads the latest messages of the chats
   and contacts linked to it, and the Hirify queue reads the unread messages of Hirify's bot; they are shown on your
-  computer and sent nowhere.
+  computer and sent nowhere, except the bot's messages that name no vacancy, which the mail check reads as letters (to Claude, above).
 
 On by default, to find a vacancy's original posting (the setting "Look for the original posting" turns it off):
 

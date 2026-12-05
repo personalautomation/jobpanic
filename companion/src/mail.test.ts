@@ -970,3 +970,43 @@ it('does not link a Hirify thread again to a vacancy the user said no to for it'
   await checkMail(root, { ...deps, hirify });
   expect(readApplication(folder)!.mail ?? []).toEqual([]);
 });
+
+it("reads Hirify's bot in Telegram as letters: a refusal naming its application is linked, marked, and never goes to Gmail", async () => {
+  const folder = application('Andersen', 'Project Manager');
+  updateApplication(folder, (a) => void (a.urls = ['https://hirify.me/jobs/1500000-project-manager']));
+  const text = 'Отказ по отклику на Project Manager\n\nUnfortunately, we are not able to invite you to the next stage at this time.\n\nОткрыть на сайте';
+  const notice = { messageId: 30023876608, at: '2026-12-01T10:17:38.000Z', text, links: ['https://hirify.me/applications/56195'] };
+  const asked: Date[] = [];
+  const d: MailDeps = {
+    ...deps,
+    hirify: [{ applicationId: 56195, url: 'https://hirify.me/jobs/1500000-project-manager', company: 'Andersen', stage: 'rejected', appliedAt: '2026-11-30T11:00:00.000Z' }],
+    telegram: async (since) => (asked.push(since), [notice]),
+    ask: async (system, user) => {
+      if (!user.includes('Hirify (Telegram')) return deps.ask(system, user, {});
+      prompts.push(user);
+      expect(user).toContain('hirify.me/applications/56195');
+      return { costUsd: 0.01, result: { threads: [{ thread: 1, application: 0, sure: false, letters: [{ letter: 1, kind: 'rejected', sure: true, quote: 'not able to invite you' }] }] } as any };
+    },
+  };
+  const r = await checkMail(root, d);
+  expect(asked).toHaveLength(1);
+  expect(r.report).toMatchObject({ read: 1, problems: [], linked: [{ company: 'Andersen', marked: true, letter: { id: 'tg-30023876608', kind: 'rejected', url: 'https://t.me/hirifyme_bot' } }] });
+  const app = readApplication(folder)!;
+  expect(app.rejectedAt).toBe('2026-12-01T10:17:38.000Z');
+  expect(app.mail![0]!.trash).toBeUndefined();
+  expect(readLetter(folder, app.mail![0]!)!.text).toContain('not able to invite you');
+  // Nothing of it in Gmail: neither the trash nor the label.
+  expect(calls.filter((c) => c.tool !== 'search_threads')).toEqual([]);
+  // Dealt with once.
+  prompts = [];
+  await checkMail(root, d);
+  expect(prompts).toEqual([]);
+});
+
+it('does not move the checked days on when Telegram failed', async () => {
+  application('Perle', 'Operations Specialist');
+  const r = await checkMail(root, { ...deps, telegram: async () => { throw new Error('bridge down'); } });
+  expect(r.report.problems).toEqual([expect.stringContaining('bridge down')]);
+  const state = JSON.parse(fs.readFileSync(path.join(root, 'mail', 'state.json'), 'utf8'));
+  expect(state.until).toBeUndefined();
+});

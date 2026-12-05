@@ -34,7 +34,7 @@ import { mailAudit } from './mail-audit.ts';
 import { audit } from './audit.ts';
 import type { AuditEntry } from '../../shared/mail.ts';
 import { type HirifyApplication, type TelegramLogin, isHirifyApplication, telegramUsername } from '../../shared/telegram.ts';
-import { TelegramError, HIRIFY_BOT, hirifyQueue, markHirifyRead, telegramChats, telegramLogin, telegramThreads, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
+import { TelegramError, HIRIFY_BOT, hirifyNotices, hirifyQueue, markHirifyRead, telegramChats, telegramLogin, telegramThreads, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
 import { HIRIFY_FILE, autoTelegram, caption, sendApplication, telegramContacts, vacancyFileText } from './telegram-send.ts';
 import { draftLetter, emailContacts, makeDraft, userEmails } from './mail-draft.ts';
 import { type VacancyEdit, editVacancy } from './edit.ts';
@@ -898,7 +898,7 @@ app.post('/mail/check', async (c) => {
   try {
     // Hirify's marks first: then its letters find the folders they make.
     const marked = hirify.length ? applyMarks(hirifyMarks(hirify, settings), settings).applications : [];
-    const r = await checkMail(rootDirOf(settings), { ...mailDeps(settings, sessionsDirOf(settings)), hirify });
+    const r = await checkMail(rootDirOf(settings), { ...mailDeps(settings, sessionsDirOf(settings)), hirify, telegram: hirifyNotices });
     const applications = withWindowsFolders(r.applications);
     return c.json({ ...r, applications: [...marked.filter((m) => !applications.some((a) => a.folder === m.folder)), ...applications] });
   } catch (e) {

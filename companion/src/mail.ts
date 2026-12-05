@@ -19,7 +19,7 @@ import { GMAIL_MODEL, type Gmail, gmail, unaskedLines } from './gmail.ts';
 import { type LlmSettings, runStructured } from './llm.ts';
 import { type Contacts, addEmails, contactsIn, ownWords, readTexts, saveEmails, withAddress } from './mail-contacts.ts';
 import { stamp } from './sessions.ts';
-import type { HirifyApplication } from '../../shared/telegram.ts';
+import type { HirifyApplication, HirifySkipped } from '../../shared/telegram.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { isMissing, mustBeComplete } from './vacancy-match.ts';
 
@@ -90,6 +90,8 @@ interface State {
   trashLoose?: MailRef[];
   /** The threads linked before labels were set have been given theirs. */
   labeledOld?: boolean;
+  /** Hirify's bot in Telegram was read once from the first application: then from the check's first day, as Gmail. */
+  telegramRead?: boolean;
 }
 
 /** The model's answer about one thread. */
@@ -112,7 +114,29 @@ export interface MailDeps {
   sessionsDir: string;
   /** The applications sent through Hirify (read by the extension with its key): its letters name them. */
   hirify?: HirifyApplication[];
+  /** The messages of Hirify's bot in Telegram that name no vacancy, since a time; null: Telegram is not set up. */
+  telegram?: (since: Date) => Promise<HirifySkipped[] | null>;
 }
+
+/**
+ * A message of Hirify's bot read as a letter (its news of an application: a refusal, an invitation), the user's decision,
+ * 2026-12-05. Its own thread; it never goes to Gmail: no trash, no label. Its links are in its text: a refusal names
+ * hirify.me/applications/<id>, so its vacancy is found as for Hirify's letters (`hirifyOf`).
+ */
+export const TELEGRAM_LETTER = 'tg-';
+export const inTelegram = (id: string) => id.startsWith(TELEGRAM_LETTER);
+export const HIRIFY_BOT_URL = 'https://t.me/hirifyme_bot';
+
+export function telegramLetter(m: HirifySkipped): Letter {
+  const id = `${TELEGRAM_LETTER}${m.messageId}`;
+  const links = (m.links ?? []).filter((u) => !m.text.includes(u));
+  return {
+    id, threadId: id, url: HIRIFY_BOT_URL, date: m.at, from: 'Hirify (Telegram @hirifyme_bot)', to: [],
+    subject: m.text.split('\n')[0]!.trim(), text: [m.text, ...links].join('\n'), attachments: [], sent: false,
+  };
+}
+
+const isHirify = (l: Letter) => /@hirify\.me\b/i.test(l.from) || inTelegram(l.id);
 
 export const mailDeps = (s: LlmSettings, sessionsDir: string): MailDeps => ({
   gmail,
@@ -274,7 +298,7 @@ export interface Known {
  * applications (Gmail threads Hirify's letters of one subject), or a vacancy the user said no to for this thread: none, the usual way decides.
  */
 export function hirifyOf(letters: Letter[], list: HirifyApplication[] = []): { item: HirifyApplication; ref: (apps: ApplicationRef[]) => ApplicationRef | undefined } | undefined {
-  const ids = new Set(letters.filter((l) => !l.sent && /@hirify\.me\b/i.test(l.from)).flatMap((l) => [...l.text.matchAll(/hirify\.me\/applications\/(\d+)/g)].map((m) => m[1]!)));
+  const ids = new Set(letters.filter((l) => !l.sent && isHirify(l)).flatMap((l) => [...l.text.matchAll(/hirify\.me\/applications\/(\d+)/g)].map((m) => m[1]!)));
   const item = ids.size === 1 ? list.find((a) => a.applicationId === Number([...ids][0])) : undefined;
   if (!item) return undefined;
   const url = canonicalUrl(item.url);
@@ -509,7 +533,7 @@ export function settle(rootDir: string, threadId: string, thread: number, decide
  * Once saved: an automatic receipt only when it is the whole thread (a conversation is never moved), and a refusal (the
  * user's decision, 2026-12-02), that letter only. Never one the user wrote.
  */
-const toTrash = (l: JudgedLetter, thread: number) => !l.sent && ((l.kind === 'received' && thread === 1) || l.kind === 'rejected');
+const toTrash = (l: JudgedLetter, thread: number) => !l.sent && !inTelegram(l.id) && ((l.kind === 'received' && thread === 1) || l.kind === 'rejected');
 
 /** Hirify's refusal of an application that is no vacancy here (the letters the model calls refusals): saved in <root>/mail/hirify, then to the trash. */
 function trashLoose(rootDir: string, letters: Letter[]): void {
@@ -536,7 +560,7 @@ export const trashReceipts = (rootDir: string, d: MailDeps): Promise<Trashed> =>
 async function moveReceipts(rootDir: string, d: MailDeps): Promise<Trashed> {
   const { apps } = scanApplications(rootDir);
   // Never one whose text is not here.
-  const wanted: { ref?: ApplicationRef; id: string; brief: MailBrief }[] = apps.flatMap((ref) => (ref.app.mail ?? []).filter((m) => m.trash === 'wanted' && fs.existsSync(path.join(ref.folder, m.file))).map((m) => ({ ref, id: m.id, brief: briefly(m) })));
+  const wanted: { ref?: ApplicationRef; id: string; brief: MailBrief }[] = apps.flatMap((ref) => (ref.app.mail ?? []).filter((m) => m.trash === 'wanted' && !inTelegram(m.id) && fs.existsSync(path.join(ref.folder, m.file))).map((m) => ({ ref, id: m.id, brief: briefly(m) })));
   // Of no vacancy: Hirify's refusals (trashLoose), their texts in <root>/mail.
   for (const m of readState(rootDir).trashLoose ?? []) if (fs.existsSync(path.join(rootDir, 'mail', m.file))) wanted.push({ id: m.id, brief: briefly(m) });
   if (!wanted.length) return { changed: [], moved: 0, letters: [], problems: [], costUsd: 0 };
@@ -566,7 +590,8 @@ export const WORK_LABEL = 'B Work';
 const writerIsMe = (m: MailRef) => writerOf(m) === 'me';
 
 const idOf = (x: string | MailBrief) => (typeof x === 'string' ? x : x.id);
-const toLabel = (s: State, letters: MailBrief[]) => [...(s.toLabel ?? []).filter((x) => !letters.some((l) => l.id === idOf(x))), ...letters];
+// Never a message of Telegram: Gmail does not have it.
+const toLabel = (s: State, letters: MailBrief[]) => [...(s.toLabel ?? []).filter((x) => !letters.some((l) => l.id === idOf(x))), ...letters.filter((l) => !inTelegram(l.id))];
 
 type Labeled = { labeled: MailBrief[]; problems: string[]; costUsd: number | null };
 
@@ -575,7 +600,7 @@ export const labelWork = (rootDir: string, d: MailDeps): Promise<Labeled> =>
   putLabel(rootDir, d).catch((e) => ({ labeled: [], costUsd: null, problems: [`${tr('Ярлык Gmail не поставлен', 'The Gmail label was not set')}: ${e instanceof Error ? e.message : String(e)}`] }));
 
 async function putLabel(rootDir: string, d: MailDeps): Promise<Labeled> {
-  const wanted = readState(rootDir).toLabel ?? [];
+  const wanted = (readState(rootDir).toLabel ?? []).filter((x) => !inTelegram(idOf(x)));
   if (!wanted.length) return { labeled: [], problems: [], costUsd: 0 };
   const costs: (number | null)[] = [];
   let label = readState(rootDir).workLabel;
@@ -760,6 +785,29 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
 
   let read = 0;
   let passed = 0;
+  /** What one thread's judgement does: linked, asked about, or left; then it is dealt with. */
+  const take = (letters: Letter[], judgement: Judgement | undefined) => {
+    const threadId = letters[0]!.threadId;
+    if (!judgement) return void problems.push(`${tr('Письмо не разобрано', 'A letter was not understood')}: ${letters[0]!.subject}`);
+    read++;
+    const decided = decide(letters, judgement, apps, known);
+    if (!decided) unlinked.push(briefly({ ...letters.at(-1)!, kind: 'other' }));
+    if (!decided && judgement.work) changeState(rootDir, (s) => void (s.toLabel = toLabel(s, letters.map((l) => briefly({ ...l, kind: 'other' })))));
+    linked.push(...settle(rootDir, threadId, letters.length, decided));
+    if (decided?.certain) changed.add(decided.ref);
+    // A refusal of Hirify for an application that is no vacancy here: saved and to the trash (the user's decision).
+    const hirify = !decided && hirifyOf(letters, d.hirify);
+    // Only when no application or analysis here is of that company (the user's decision, 2026-12-03): one may be this
+    // vacancy, analysed from another page; then the letter stays unlinked, to be linked by hand. A name that may be no
+    // name, or in Cyrillic (the analyses name companies in Latin letters): kept.
+    const { company } = hirify ? hirify.item : { company: '' };
+    const sure = sameCompany(company, company) && !/[а-яё]/i.test(company);
+    if (hirify && !hirify.item.sessionIds?.length && !hirify.ref(apps) && sure && !hirify.item.companyHere && !apps.some((a) => sameCompany(a.app.company, company)) && /reject/i.test(hirify.item.stage))
+      trashLoose(rootDir, letters.filter((l, n) => judgement.letters.some((x) => x.letter === n + 1 && x.kind === 'rejected' && x.sure && !!x.quote && mentions(`${l.subject}\n${l.text}`, x.quote))));
+    const pairs = [...(addressed.get(threadId) ?? []).map((ref) => pair(threadId, ref.app.sessionIds[0]!)), ...(hirifyRead.has(threadId) ? [pair(threadId, 'hirify')] : [])];
+    if (pairs.length) changeState(rootDir, (s) => void (s.revisited = [...new Set([...(s.revisited ?? []), ...pairs])]));
+    done([...(threads.get(threadId)?.ids ?? []), ...letters.map((l) => l.id)]);
+  };
   // Reading a part takes about a half of its time, judging it the other.
   const reached = (step: 'read' | 'judge', done: number) => progress(step, 0.2 + (0.7 * done) / toRead.length, passed, toRead.length);
   for (const ids of chunks(toRead, THREADS_PER_RUN)) {
@@ -780,29 +828,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
       // A question may have been answered, or a mark clicked, since they were read; from here nothing waits.
       for (const ref of apps) ref.app = readApplication(ref.folder) ?? ref.app;
       refused = refusedPairs();
-      got.forEach((letters, t) => {
-        const threadId = letters[0]!.threadId;
-        const judgement = result.threads.find((j) => j.thread === t + 1);
-        if (!judgement) return void problems.push(`${tr('Письмо не разобрано', 'A letter was not understood')}: ${letters[0]!.subject}`);
-        read++;
-        const decided = decide(letters, judgement, apps, known);
-        if (!decided) unlinked.push(briefly({ ...letters.at(-1)!, kind: 'other' }));
-        if (!decided && judgement.work) changeState(rootDir, (s) => void (s.toLabel = toLabel(s, letters.map((l) => briefly({ ...l, kind: 'other' })))));
-        linked.push(...settle(rootDir, threadId, letters.length, decided));
-        if (decided?.certain) changed.add(decided.ref);
-        // A refusal of Hirify for an application that is no vacancy here: saved and to the trash (the user's decision).
-        const hirify = !decided && hirifyOf(letters, d.hirify);
-        // Only when no application or analysis here is of that company (the user's decision, 2026-12-03): one may be this
-        // vacancy, analysed from another page; then the letter stays unlinked, to be linked by hand. A name that may be no
-        // name, or in Cyrillic (the analyses name companies in Latin letters): kept.
-        const { company } = hirify ? hirify.item : { company: '' };
-        const sure = sameCompany(company, company) && !/[а-яё]/i.test(company);
-        if (hirify && !hirify.item.sessionIds?.length && !hirify.ref(apps) && sure && !hirify.item.companyHere && !apps.some((a) => sameCompany(a.app.company, company)) && /reject/i.test(hirify.item.stage))
-          trashLoose(rootDir, letters.filter((l, n) => judgement.letters.some((x) => x.letter === n + 1 && x.kind === 'rejected' && x.sure && !!x.quote && mentions(`${l.subject}\n${l.text}`, x.quote))));
-        const pairs = [...(addressed.get(threadId) ?? []).map((ref) => pair(threadId, ref.app.sessionIds[0]!)), ...(hirifyRead.has(threadId) ? [pair(threadId, 'hirify')] : [])];
-        if (pairs.length) changeState(rootDir, (s) => void (s.revisited = [...new Set([...(s.revisited ?? []), ...pairs])]));
-        done([...(threads.get(threadId)?.ids ?? []), ...letters.map((l) => l.id)]);
-      });
+      got.forEach((letters, t) => take(letters, result.threads.find((j) => j.thread === t + 1)));
     } catch (e) {
       // The others are still read; these are tried again by the next check.
       console.warn(`mail: letters not read: ${errorText(e)}`);
@@ -810,6 +836,27 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     } finally {
       passed += ids.length;
     }
+  }
+  // Hirify's bot in Telegram: its messages without a vacancy (news of the applications), as letters of their own threads.
+  const fromGmail = read;
+  let telegramDone = true;
+  try {
+    const since = state.telegramRead ? from : new Date(first);
+    const notices = await d.telegram?.(since);
+    const fresh = (notices ?? []).map(telegramLetter).filter((l) => !seen.has(l.id) && !linkedTo(apps, l.threadId));
+    for (const part of chunks(fresh, THREADS_PER_RUN)) {
+      const got = part.map((l) => [l]);
+      const { result, costUsd } = await judge(d, got, apps, known);
+      costs.push(costUsd);
+      for (const ref of apps) ref.app = readApplication(ref.folder) ?? ref.app;
+      refused = refusedPairs();
+      got.forEach((letters, t) => take(letters, result.threads.find((j) => j.thread === t + 1)));
+    }
+    if (notices && !state.telegramRead) changeState(rootDir, (s) => void (s.telegramRead = true));
+  } catch (e) {
+    telegramDone = false;
+    console.warn(`mail: Hirify's messages in Telegram not read: ${errorText(e)}`);
+    problems.push(`${tr('Сообщения Hirify в Telegram не разобраны', "Hirify's messages in Telegram were not read")}: ${e instanceof Error ? e.message : String(e)}`);
   }
   progress('trash', 0.9, passed, toRead.length);
   const labeled = await labelWork(rootDir, d);
@@ -832,7 +879,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   const didSomething = read > 0 || linked.length > 0 || unlinked.length > 0 || trashed.moved > 0 || labeled.labeled.length > 0 || since.sentMarked.length > 0 || since.newEmails.length > 0;
   const { questions } = changeState(rootDir, (s) => {
     // Otherwise the same days again: what was dealt with is known.
-    if (listedAll && read === reading.size) {
+    if (listedAll && telegramDone && fromGmail === reading.size) {
       s.until = now.toISOString();
       if (known.own.length) s.rules = RULES; // else the addresses in the list were not looked at
     }
