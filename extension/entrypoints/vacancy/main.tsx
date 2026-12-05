@@ -71,12 +71,13 @@ function Vacancy() {
   const vacancyIds = [...decisionIds, ...(v?.application?.sessionIds ?? [])];
   const hold = useHold({ ids: decisionIds, urls: v ? vacancyLinks(v.application, v.url) : [], reopen: location.href, site: false, active: DECIDE && !!v, known: v?.application?.status === 'applied', changed: v?.application });
   // Its outcome and phase, as the dashboard has them (the browser's copy with the user's marks).
-  const [state, setState] = useState<Vacancy>();
+  // undefined: not read yet; null: the browser has no row of it.
+  const [state, setState] = useState<Vacancy | null>();
   const marksTick = useMarksTick();
   useEffect(() => {
     if (!v) return;
     void Promise.all([dashboard(false), userMarks()])
-      .then(([d, m]) => setState(vacancies({ ...d, ...m }).find((x) => vacancyIds.some((id) => x.ids.includes(id)))))
+      .then(([d, m]) => setState(vacancies({ ...d, ...m }).find((x) => vacancyIds.some((id) => x.ids.includes(id))) ?? null))
       .catch((e) => void logProblem('vacancy state not read', e, { sessionId: ID }));
   }, [v, marksTick]);
   const telegram = useTelegramThreads(ID, linked && (linked.chats?.length || linked.contacts?.length) ? JSON.stringify([linked.chats?.map((c) => c.chatId), linked.contacts]) : null);
@@ -90,7 +91,7 @@ function Vacancy() {
   const here = v.statusAt === undefined;
   // Only the one in effect (a sending or an interview after it takes it back), as far as the browser's row says; without one, as it is.
   const lastOutcome = [state?.browserOutcome, a?.outcome].filter((o) => !!o).sort((x, y) => y.at.localeCompare(x.at))[0];
-  const outcome = lastOutcome && (!state || state.resolution === lastOutcome.kind) ? lastOutcome : undefined;
+  const outcome = lastOutcome && state !== undefined && (!state || state.resolution === lastOutcome.kind) ? lastOutcome : undefined;
   const events = timeline(a, v.analyses, v.notes, telegram.threads, outcome);
   const save: SaveNote | undefined = here ? async (note) => {
     const { notes, application } = await saveNote(await loadSettings(), ID, note);
