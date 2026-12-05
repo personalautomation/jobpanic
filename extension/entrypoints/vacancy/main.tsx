@@ -17,7 +17,7 @@ import { Question } from '../../lib/Mail.tsx';
 import { MarkButton } from '../../lib/MarkButton.tsx';
 import { type UserOutcome, outcomeOf, roundsOf, userMarks } from '../../lib/duplicates.ts';
 import { saveOutcome, saveRounds } from '../../lib/outcome.ts';
-import { useAction } from '../../lib/action.ts';
+import { messageOf, useAction } from '../../lib/action.ts';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
 import { hirifySlug } from '../../lib/hirify.ts';
 import { mount } from '../../lib/mount.tsx';
@@ -268,10 +268,25 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
   const app = v.application;
   // The folder's at once; the browser's, when newer, once read.
   const [{ outcome, rounds }, setMarks] = useState<{ outcome?: UserOutcome; rounds: number }>({ outcome: app?.outcome?.kind, rounds: app?.interviewRounds ?? 0 });
-  const [roundsText, setRoundsText] = useState('');
-  useEffect(() => setRoundsText(String(Math.max(1, rounds))), [rounds]);
-  // The newest number, saved a moment after the last change, the saves one after another: none is dropped or overtaken.
-  const roundsSave = useRef({ timer: 0, chain: Promise.resolve() });
+  // Each click saved at once, one save after another (none dropped or overtaken); a failed one shown and taken back.
+  const roundsSave = useRef(Promise.resolve());
+  const [roundsError, setRoundsError] = useState('');
+  const stepRounds = (by: number) => {
+    const before = Math.max(1, rounds);
+    const n = before + by;
+    setMarks((m) => ({ ...m, rounds: n }));
+    setRoundsError('');
+    roundsSave.current = roundsSave.current
+      .then(async () => {
+        const changed = await saveRounds(target, n);
+        if (changed) onChange(changed);
+      })
+      .catch((e) => {
+        setMarks((m) => ({ ...m, rounds: before }));
+        setRoundsError(messageOf(e));
+        void logProblem('rounds not changed', e, { sessionId: ID });
+      });
+  };
   const key = keys.join(' ');
   // Set elsewhere too (the outcomes above, the dashboard): read again.
   const marksChanged = useMarksTick();
@@ -347,30 +362,12 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
         </button>
       ))}
       {app?.interviewAt && (
-        <label className="rounds" title={tr('Сколько было собеседований (по умолчанию одно)', 'How many interviews there were (one by default)')}>
-          {tr('раундов', 'rounds')}{' '}
-          <input
-            type="number"
-            min={1}
-            max={20}
-            value={roundsText}
-            onChange={(e) => {
-              setRoundsText(e.target.value);
-              const n = Number(e.target.value);
-              if (!Number.isInteger(n) || n < 1 || n > 20) return; // an empty field while typing: nothing saved
-              const save = roundsSave.current;
-              clearTimeout(save.timer);
-              save.timer = window.setTimeout(() => {
-                save.chain = save.chain
-                  .then(async () => {
-                    const changed = await saveRounds(target, n);
-                    if (changed) onChange(changed);
-                  })
-                  .catch((err) => void logProblem('rounds not changed', err, { sessionId: ID }));
-              }, 600);
-            }}
-          />
-        </label>
+        <span className="rounds" title={tr('Сколько было собеседований (по умолчанию одно)', 'How many interviews there were (one by default)')}>
+          {tr('раундов', 'rounds')} <b>{Math.max(1, rounds)}</b>{' '}
+          <button disabled={rounds <= 1} aria-label={tr('На раунд меньше', 'One round less')} onClick={() => stepRounds(-1)}>−</button>
+          <button disabled={rounds >= 20} aria-label={tr('На раунд больше', 'One round more')} onClick={() => stepRounds(1)}>+</button>
+          {roundsError && <span className="no"> ⚠ {roundsError}</span>}
+        </span>
       )}
       {outcomeAction.error && <span className="no">⚠ {outcomeAction.error}</span>}
       {hirifyUrl && <HirifySite url={hirifyUrl} />}

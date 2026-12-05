@@ -329,4 +329,4 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 /* Hirify's own yellow: the vacancy on its site (HirifySite). */
 .hirify-site { display: inline-block; background: #ffdd2d; color: #1a1a1a; font-weight: 600; text-decoration: none; border-radius: 6px; padding: 4px 10px; border: 1px solid #e6c200; }
 .hirify-site:hover { background: #ffe55c; text-decoration: none; }
-.marks .rounds input { width: 3.5em; margin-left: 4px; }
+.marks .rounds button { padding: 0 8px; }
