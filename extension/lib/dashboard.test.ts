@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { MailKind, MailRef } from '../../shared/mail.ts';
 import type { Application } from './companion.ts';
-import { type Analysis, isDecided, sentByDay, shares, vacancies } from './dashboard.ts';
+import { type Analysis, funnel, isDecided, sentByDay, shares, vacancies } from './dashboard.ts';
 import { isEmptyTab } from './empty-tab.ts';
 
 const at = (day: number, hour = 10) => new Date(Date.UTC(2026, 10, day, hour)).toISOString();
@@ -90,6 +90,21 @@ it('counts the other applications to the company, the days and the shares', () =
   ]);
   const days = sentByDay([...list, { sent: false, appliedAt: at(4) }], 3, new Date(at(4)));
   expect(days.map((d) => d.count)).toEqual([0, 2, 0]);
+});
+
+it('draws the funnel: a refusal counts at the step it stopped at, an interview once held', () => {
+  const list = vacancies({
+    applications: [
+      app(), // sent, no answer
+      app({ folder: 'b', sessionIds: ['s2'], rejectedAt: at(5) }), // refused after the application
+      app({ folder: 'c', sessionIds: ['s3'], interviewAt: at(5), rejectedAt: at(6) }), // refused after the interview
+      app({ folder: 'd', sessionIds: ['s4'], interviewAt: at(5) }),
+      app({ folder: 'e', sessionIds: ['s5'], rejectedAt: at(5), interviewAt: at(6) }), // invited after a refusal: still on
+      app({ folder: 'f', sessionIds: ['s6'], status: 'ready', appliedAt: undefined }), // not sent
+    ],
+    analyses: [], notes: {},
+  }, now);
+  expect(funnel(list).map(({ count, refused }) => [count, refused])).toEqual([[6, 0], [5, 0], [4, 1], [3, 1]]);
 });
 
 it('knows an empty tab, but not one on its way to a page', () => {

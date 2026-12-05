@@ -9,7 +9,7 @@ import { messageOf, useAction } from '../../lib/action.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { type Application, deleteVacancy, hirifyQueue, mailQuestions, openFolder, prepareCv, setTitle } from '../../lib/companion.ts';
 import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
-import { type Focus, QUIET_DAYS, type Share, type Stage, type Todo, type Vacancy, isDecided, sentByDay, shares, vacancies } from '../../lib/dashboard.ts';
+import { type Focus, QUIET_DAYS, type Share, type Stage, type Todo, type Vacancy, funnel, isDecided, sentByDay, shares, vacancies } from '../../lib/dashboard.ts';
 import { type Dashboard, OldBackground, dashboard, setMark, storeApplication } from '../../lib/engine-client.ts';
 import { MarkButton } from '../../lib/MarkButton.tsx';
 import { sumCosts, usd } from '../../../shared/price.ts';
@@ -292,6 +292,7 @@ function DashboardPage() {
         </div>
         <div className="muted small">{tr('Проценты считаются от числа откликов. Ответы известны из привязанных писем и ваших отметок.', 'Percentages are of the applications sent. Answers are known from the linked letters and your marks.')}</div>
         <div className="columns">
+          <Funnel list={all} />
           <Days list={all} />
           <Breakdown list={all} />
         </div>
@@ -351,6 +352,43 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 const DAYS = 14;
 
 /** The applications sent on each of the last days. */
+/** How far the vacancies got; in red, those refused at each step. */
+function Funnel({ list }: { list: Vacancy[] }) {
+  const [all, ...steps] = funnel(list);
+  const sent = steps[0]!.count;
+  const max = Math.max(1, sent);
+  const name = { all: '', sent: tr('Отклики', 'Applications'), answered: tr('Ответили', 'Answered'), interview: tr('Собеседования', 'Interviews') };
+  const refusals = (n: number) => tr(`отказов: ${n}`, `rejected: ${n}`);
+  return (
+    <div className="card">
+      <h3>{tr('Воронка', 'Funnel')}</h3>
+      <div className="small">{tr(`Из ${all!.count} вакансий`, `Of ${all!.count} vacancies`)}</div>
+      <ol className="funnel">
+        {steps.map(({ step, count, refused }) => {
+          const share = step === 'sent' ? '' : percent(count, sent);
+          const text = `${name[step]}: ${count}${share ? ` (${share})` : ''}${refused ? `, ${refusals(refused)}` : ''}`;
+          return (
+            <li key={step} tabIndex={0} aria-label={text} title={text}>
+              <span className="label">{name[step]} <b>{count}</b>{share && <span className="muted"> · {share}</span>}</span>
+              <span className="track">
+                <span className="bar" style={{ width: `${(100 * count) / max}%` }}>
+                  {count > refused && <span className="on" style={{ flexGrow: count - refused }} />}
+                  {refused > 0 && <span className="off" style={{ flexGrow: refused }} />}
+                </span>
+              </span>
+              <span className="refused">{refused > 0 && <>✕ {refused}</>}</span>
+            </li>
+          );
+        })}
+      </ol>
+      <div className="muted small">
+        <span className="swatch off" /> {tr('отказали на этом этапе', 'rejected at this step')}.{' '}
+        {tr('Проценты от числа откликов. Собеседование считается, даже если потом пришёл отказ.', 'Percentages are of the applications sent. An interview counts even if a rejection came after it.')}
+      </div>
+    </div>
+  );
+}
+
 function Days({ list }: { list: Vacancy[] }) {
   const days = sentByDay(list, DAYS);
   const max = Math.max(1, ...days.map((d) => d.count));

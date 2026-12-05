@@ -270,3 +270,23 @@ export function shares(list: Vacancy[], keysOf: (v: Vacancy) => string[]): Share
     }
   return [...all.values()].sort((a, b) => b.sent - a.sent || a.key.localeCompare(b.key));
 }
+
+export interface FunnelStep {
+  step: 'all' | 'sent' | 'answered' | 'interview';
+  count: number;
+  /** Refused at this step: it got this far and no further. */
+  refused: number;
+}
+
+/** How far the vacancies got, each step a part of the one before; an interview counts once held, refused after or not. */
+export function funnel(list: Vacancy[]): FunnelStep[] {
+  const sent = list.filter((v) => v.sent);
+  const answered = sent.filter((v) => v.answered);
+  const interview = sent.filter((v) => v.interviewAt);
+  return [
+    { step: 'all', count: list.length, refused: 0 },
+    { step: 'sent', count: sent.length, refused: sent.filter((v) => v.rejectedAt && !v.answered).length },
+    { step: 'answered', count: answered.length, refused: answered.filter((v) => v.rejectedAt && !v.interviewAt).length },
+    { step: 'interview', count: interview.length, refused: interview.filter((v) => v.stage === 'rejected').length },
+  ];
+}
