@@ -122,8 +122,8 @@ export interface MailDeps {
 }
 
 /**
- * A message of Hirify's bot read as a letter (its news of an application: a refusal, an invitation), the user's decision,
- * 2026-12-05. Its own thread; it never goes to Gmail: no trash, no label. Its links are in its text: a refusal names
+ * A message of Hirify's bot as a letter (its news of an application: a refusal, an invitation), the user's decision,
+ * 2026-12-05: its own thread, `tg-<message id>` (`inTelegram`). Its links are put in its text: a refusal names
  * hirify.me/applications/<id>, so its vacancy is found as for Hirify's letters (`hirifyOf`). One linked to nothing cannot
  * be linked by hand (the user's decision, 2026-12-05: it links by itself or through a question; the rest stays in Telegram).
  */
@@ -600,7 +600,8 @@ export const labelWork = (rootDir: string, d: MailDeps): Promise<Labeled> =>
   putLabel(rootDir, d).catch((e) => ({ labeled: [], costUsd: null, problems: [`${tr('Ярлык Gmail не поставлен', 'The Gmail label was not set')}: ${e instanceof Error ? e.message : String(e)}`] }));
 
 async function putLabel(rootDir: string, d: MailDeps): Promise<Labeled> {
-  const wanted = readState(rootDir).toLabel ?? [];
+  // Where Gmail is called: a message of Telegram is never labelled there, whoever put it in the list.
+  const wanted = (readState(rootDir).toLabel ?? []).filter((x) => !inTelegram(idOf(x)));
   if (!wanted.length) return { labeled: [], problems: [], costUsd: 0 };
   const costs: (number | null)[] = [];
   let label = readState(rootDir).workLabel;
