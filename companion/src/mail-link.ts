@@ -9,7 +9,7 @@ import { applyMark } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
 import { errorText } from '../../shared/problems.ts';
 import { type Application, type ApplicationRef, scanApplications, shownSession, updateApplication } from './applications.ts';
-import { type Letter, type MailDeps, addLetterEmails, changeState, decide, isStatus, judge, linkedLetters, linkedTo, pair, readLetter, readState, readThread, refreshed, settle, shown, trashReceipts } from './mail.ts';
+import { type Letter, type MailDeps, addLetterEmails, changeState, decide, inTelegram, isStatus, judge, linkedLetters, linkedTo, pair, readLetter, readState, readThread, refreshed, settle, shown, trashReceipts } from './mail.ts';
 import { contactsIn, keepEmails } from './mail-contacts.ts';
 import { isMissing, mustBeComplete } from './vacancy-match.ts';
 
@@ -131,7 +131,9 @@ async function link(rootDir: string, folder: string, threadId: string, d: MailDe
   let judgement;
   const problems: string[] = [];
   const known = () => ({ contacts: contactsIn(apps), words: new Map(), own: [], refused: () => false });
-  if (!linkedTo(apps, threadId))
+  // A message of Telegram is not in Gmail: only one taken away before can be linked, from its saved copy.
+  if (inTelegram(threadId) && !linkedTo(apps, threadId) && !stored().length) throw new Error(tr('Это сообщение Telegram не сохранено: привязать его нельзя.', 'This Telegram message is not saved: it cannot be linked.'));
+  if (!linkedTo(apps, threadId) && !inTelegram(threadId))
     try {
       const [r] = (await d.gmail('get_thread', [{ threadId }])).results;
       letters = (r && 'data' in r && readThread(r.data)) || [];

@@ -6,7 +6,7 @@ import { type AuditEntry, type AuditLetter, type MailAudit, type MailBrief, gmai
 import { mailboxOf } from '../../shared/mail-address.ts';
 import { type ApplicationRef, reportedOf, scanApplications } from './applications.ts';
 import { readAudit } from './audit.ts';
-import { WORK_LABEL, briefly, readState } from './mail.ts';
+import { HIRIFY_BOT_URL, WORK_LABEL, briefly, inTelegram, readState } from './mail.ts';
 
 const vacancyOf = ({ app }: ApplicationRef) => reportedOf(app);
 const isTime = (t?: string) => !!t && t !== 'wanted';
@@ -35,7 +35,7 @@ export function mailAudit(rootDir: string): MailAudit {
   const refused = (state.refused ?? []).flatMap((p) => {
     const [threadId = '', id = ''] = p.split(' ');
     const ref = apps.find((a) => a.app.sessionIds.includes(id));
-    return ref ? [{ ...vacancyOf(ref), threadId, url: gmailUrl(own, `all/${threadId}`) }] : [];
+    return ref ? [{ ...vacancyOf(ref), threadId, url: inTelegram(threadId) ? HIRIFY_BOT_URL : gmailUrl(own, `all/${threadId}`) }] : [];
   });
   return {
     since: journal[0]?.at,

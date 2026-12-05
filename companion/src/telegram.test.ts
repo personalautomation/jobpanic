@@ -25,4 +25,8 @@ describe('vacanciesOf', () => {
   it('gives none for a message without a vacancy, a search link too', () => {
     expect(vacanciesOf(text('Остальные можно посмотреть здесь: https://hirify.me/?search=Staffworx&params=title,company'))).toEqual([]);
   });
+  it("gives none for news of an application, also when it links to the vacancy: the mail check reads it", () => {
+    const m = { ...text('Отказ по отклику на Project Manager'), reply_markup: { rows: [[{ text: 'Открыть на сайте', type: { url: 'https://hirify.me/applications/56195' } }, { text: 'Вакансия', type: { url: 'https://hirify.me/jobs/1500000-project-manager' } }]] } };
+    expect(vacanciesOf(m)).toEqual([]);
+  });
 });

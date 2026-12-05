@@ -444,9 +444,9 @@ page it has read, before anything is sent (a tab still loading has its old addre
 8. The report of a check (`MailReport`) says what was done. The last one that did something is kept in `state.json` with the answers given
    since, and shown as `previous` when there was nothing to do (or the panel was closed during that check).
 Hirify's bot in Telegram (the user's decision, 2026-12-05): each check also reads its messages that name no vacancy (`hirifyNotices`,
-read or not; the first time since the first application, then since the check's first day; reading only) as letters of their own threads (`telegramLetter`, ids `tg-<message>`, url
+read or not; the first time since the first application, then from a day before its own last full reading, `telegramUntil`; reading only) as letters of their own threads (`telegramLetter`, ids `tg-<message>`, url
 t.me/hirifyme_bot, links in the text): judged, linked (a refusal's button names hirify.me/applications/<id>: `hirifyOf`), asked about and
-marked as any letter, saved to the folder, but never trashed or labelled in Gmail (`inTelegram`). When Telegram fails the days are not moved on.
+marked as any letter, saved to the folder, but never trashed or labelled in Gmail (`inTelegram`); one linked to nothing is not linked by hand. A message that links to hirify.me/applications/ is such news, never a vacancy of the queue.
 No letter is dealt with twice: `seen`; a check on its way is joined (`once`); a letter in application.json is never saved or marked
 again, even when `state.json` is lost (its text, entry and mark are one write, after its question is saved); the applications are
 read again right before they are changed (a question can be answered during a check); a thread is linked to one vacancy; a no holds for

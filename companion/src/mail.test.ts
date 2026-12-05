@@ -1003,10 +1003,18 @@ it("reads Hirify's bot in Telegram as letters: a refusal naming its application 
   expect(prompts).toEqual([]);
 });
 
-it('does not move the checked days on when Telegram failed', async () => {
+it("keeps Telegram's own date: a broken Telegram does not hold Gmail's days back, one the model left out is read again", async () => {
   application('Perle', 'Operations Specialist');
+  const state = () => JSON.parse(fs.readFileSync(path.join(root, 'mail', 'state.json'), 'utf8'));
   const r = await checkMail(root, { ...deps, telegram: async () => { throw new Error('bridge down'); } });
   expect(r.report.problems).toEqual([expect.stringContaining('bridge down')]);
-  const state = JSON.parse(fs.readFileSync(path.join(root, 'mail', 'state.json'), 'utf8'));
-  expect(state.until).toBeUndefined();
+  expect(state()).toMatchObject({ until: '2026-12-01T18:00:00.000Z' });
+  expect(state().telegramUntil).toBeUndefined();
+  // Left out of the model's answer: not dealt with, and Telegram's date stays.
+  const notice = { messageId: 1, at: '2026-12-01T10:00:00.000Z', text: 'Отказ по отклику', links: ['https://hirify.me/applications/1'] };
+  const since: Date[] = [];
+  const d: MailDeps = { ...deps, telegram: async (s) => (since.push(s), [notice]), ask: async (system, user) => (user.includes('Hirify (Telegram') ? { costUsd: 0, result: { threads: [] } as any } : deps.ask(system, user, {})) };
+  await checkMail(root, d);
+  expect(state().telegramUntil).toBeUndefined();
+  expect(since[0]!.toISOString()).toBe('2026-11-30T10:00:00.000Z');
 });

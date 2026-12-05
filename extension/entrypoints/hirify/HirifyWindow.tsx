@@ -135,7 +135,7 @@ export function HirifyWindow() {
         if (!upTo) return;
         await markHirifyRead(await loadSettings(), upTo, all?.find((i) => i.messageId === upTo)?.title ?? '');
         setMarkError('');
-        const rest = Object.fromEntries(Object.entries(now.current.decided).filter(([id]) => Number(id) > upTo)) as Decisions;
+        const rest = Object.fromEntries(Object.entries(now.current.decided).filter(([key]) => Number(key.split(':')[0]) > upTo)) as Decisions;
         // The read ones stay in the window until it is opened again, shown as read.
         const items = now.current.items?.map((i) => (i.messageId <= upTo ? { ...i, read: true } : i)) ?? null;
         now.current = { decided: rest, items };

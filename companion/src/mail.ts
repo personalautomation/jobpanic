@@ -90,8 +90,11 @@ interface State {
   trashLoose?: MailRef[];
   /** The threads linked before labels were set have been given theirs. */
   labeledOld?: boolean;
-  /** Hirify's bot in Telegram was read once from the first application: then from the check's first day, as Gmail. */
-  telegramRead?: boolean;
+  /**
+   * When Hirify's bot in Telegram was last read with every message judged: the next reading starts a day before it
+   * (the first one at the first application). Its own: a broken Telegram does not hold Gmail's days back.
+   */
+  telegramUntil?: string;
 }
 
 /** The model's answer about one thread. */
@@ -121,7 +124,8 @@ export interface MailDeps {
 /**
  * A message of Hirify's bot read as a letter (its news of an application: a refusal, an invitation), the user's decision,
  * 2026-12-05. Its own thread; it never goes to Gmail: no trash, no label. Its links are in its text: a refusal names
- * hirify.me/applications/<id>, so its vacancy is found as for Hirify's letters (`hirifyOf`).
+ * hirify.me/applications/<id>, so its vacancy is found as for Hirify's letters (`hirifyOf`). One linked to nothing cannot
+ * be linked by hand (the user's decision, 2026-12-05: it links by itself or through a question; the rest stays in Telegram).
  */
 export const TELEGRAM_LETTER = 'tg-';
 export const inTelegram = (id: string) => id.startsWith(TELEGRAM_LETTER);
@@ -839,11 +843,14 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   }
   // Hirify's bot in Telegram: its messages without a vacancy (news of the applications), as letters of their own threads.
   const fromGmail = read;
-  let telegramDone = true;
+  let fromTelegram = 0;
   try {
-    const since = state.telegramRead ? from : new Date(first);
+    const since = new Date(state.telegramUntil ?? first);
+    if (state.telegramUntil) since.setDate(since.getDate() - 1);
     const notices = await d.telegram?.(since);
     const fresh = (notices ?? []).map(telegramLetter).filter((l) => !seen.has(l.id) && !linkedTo(apps, l.threadId));
+    fromTelegram = fresh.length;
+    progress('judge', 0.85, passed, toRead.length);
     for (const part of chunks(fresh, THREADS_PER_RUN)) {
       const got = part.map((l) => [l]);
       const { result, costUsd } = await judge(d, got, apps, known);
@@ -852,9 +859,9 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
       refused = refusedPairs();
       got.forEach((letters, t) => take(letters, result.threads.find((j) => j.thread === t + 1)));
     }
-    if (notices && !state.telegramRead) changeState(rootDir, (s) => void (s.telegramRead = true));
+    // One the model left out is read again next time.
+    if (notices && read - fromGmail === fresh.length) changeState(rootDir, (s) => void (s.telegramUntil = now.toISOString()));
   } catch (e) {
-    telegramDone = false;
     console.warn(`mail: Hirify's messages in Telegram not read: ${errorText(e)}`);
     problems.push(`${tr('Сообщения Hirify в Telegram не разобраны', "Hirify's messages in Telegram were not read")}: ${e instanceof Error ? e.message : String(e)}`);
   }
@@ -872,14 +879,14 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   linked = refreshed(linked, apps);
   const since = changesSince(before, scanApplications(rootDir).apps);
   const report: MailReport = {
-    at: now.toISOString(), found: count([...threads.values()]), digests, notWork: count(unread) - digests, read, linked, unlinked,
+    at: now.toISOString(), found: count([...threads.values()]) + fromTelegram, digests, notWork: count(unread) - digests, read, linked, unlinked,
     trashed: trashed.moved, trashedLetters: trashed.letters, labeled: labeled.labeled.length, labeledLetters: labeled.labeled, ...since,
     problems: [...problems, ...trashed.problems], costUsd: sumCosts(costs),
   };
   const didSomething = read > 0 || linked.length > 0 || unlinked.length > 0 || trashed.moved > 0 || labeled.labeled.length > 0 || since.sentMarked.length > 0 || since.newEmails.length > 0;
   const { questions } = changeState(rootDir, (s) => {
     // Otherwise the same days again: what was dealt with is known.
-    if (listedAll && telegramDone && fromGmail === reading.size) {
+    if (listedAll && fromGmail === reading.size) {
       s.until = now.toISOString();
       if (known.own.length) s.rules = RULES; // else the addresses in the list were not looked at
     }
