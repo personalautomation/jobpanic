@@ -339,7 +339,7 @@ export async function telegramThreads(chats: TelegramChatLink[], usernames: stri
 
 /** Hirify's bot: its alerts of new vacancies are the queue of vacancies to go through (the user's decision, 2026-12-02). */
 export const HIRIFY_BOT = 'hirifyme_bot';
-const HIRIFY_APPLICATION = /^https?:\/\/(?:www\.)?hirify\.me\/applications\/\d+/;
+const HIRIFY_APPLICATION = /^https?:\/\/(?:www\.)?hirify\.me\/(?:[a-z]{2}\/)?applications\/\d+/;
 const HIRIFY_JOB = /^https?:\/\/(?:www\.)?hirify\.me\/(?:[a-z]{2}\/)?jobs\/(\d+-[\w-]+)/;
 
 /** Every address a message holds, with the words it stands on (a link's text, a button's), in their order. */
@@ -414,10 +414,9 @@ export async function hirifyQueue(limit = 500): Promise<HirifyQueue> {
       break;
     }
   }
-  const mine = !whole ? [] : all.filter((m) => Number(m.id) > lastRead && !m.is_outgoing).reverse();
   // Whole messages: a message is marked read once all its vacancies are decided.
+  const mine = !whole ? [] : all.filter((m) => Number(m.id) > lastRead && !m.is_outgoing).reverse().slice(0, limit);
   const items = mine
-    .slice(0, limit)
     .flatMap((m) => vacanciesOf(m).map((v) => ({ messageId: Number(m.id), at: new Date(Number(m.date) * 1000).toISOString(), ...v })));
   // Shown whole to the user, so that one the code missed is seen (never logged: the bot's texts).
   const skipped = mine

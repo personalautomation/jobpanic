@@ -302,7 +302,7 @@ export interface Known {
  * applications (Gmail threads Hirify's letters of one subject), or a vacancy the user said no to for this thread: none, the usual way decides.
  */
 export function hirifyOf(letters: Letter[], list: HirifyApplication[] = []): { item: HirifyApplication; ref: (apps: ApplicationRef[]) => ApplicationRef | undefined } | undefined {
-  const ids = new Set(letters.filter((l) => !l.sent && isHirify(l)).flatMap((l) => [...l.text.matchAll(/hirify\.me\/applications\/(\d+)/g)].map((m) => m[1]!)));
+  const ids = new Set(letters.filter((l) => !l.sent && isHirify(l)).flatMap((l) => [...l.text.matchAll(/hirify\.me\/(?:[a-z]{2}\/)?applications\/(\d+)/g)].map((m) => m[1]!)));
   const item = ids.size === 1 ? list.find((a) => a.applicationId === Number([...ids][0])) : undefined;
   if (!item) return undefined;
   const url = canonicalUrl(item.url);
