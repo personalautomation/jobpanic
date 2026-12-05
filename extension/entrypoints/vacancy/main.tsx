@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import type { SavedTurn } from '../../../shared/chat.ts';
 import { tr } from '../../../shared/i18n.ts';
 import { type MailRef, type SavedLetter, gmailUrl, mailKindLabel } from '../../../shared/mail.ts';
@@ -266,7 +266,12 @@ const SENT_OUTCOMES: UserOutcome[] = ['gone', 'withdrawn', 'offer'];
 /** `keys`: the vacancy's addresses and analyses, any of which may carry the user's outcome. */
 function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boolean; keys: string[]; onChange: (a: Application | null) => void; reload: () => void }) {
   const app = v.application;
-  const [{ outcome, rounds }, setMarks] = useState<{ outcome?: UserOutcome; rounds: number }>({ rounds: 0 });
+  // The folder's at once; the browser's, when newer, once read.
+  const [{ outcome, rounds }, setMarks] = useState<{ outcome?: UserOutcome; rounds: number }>({ outcome: app?.outcome?.kind, rounds: app?.interviewRounds ?? 0 });
+  const [roundsText, setRoundsText] = useState('');
+  useEffect(() => setRoundsText(String(Math.max(1, rounds))), [rounds]);
+  // The newest number, saved a moment after the last change, the saves one after another: none is dropped or overtaken.
+  const roundsSave = useRef({ timer: 0, chain: Promise.resolve() });
   const key = keys.join(' ');
   // Set elsewhere too (the outcomes above, the dashboard): read again.
   const marksChanged = useMarksTick();
@@ -276,7 +281,7 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
       const mine = outcomeOf(m, keys);
       const saved = app?.outcome;
       setMarks({ outcome: (mine && (!saved || mine.at > saved.at) ? mine : saved)?.kind, rounds: roundsOf(m, keys) || (app?.interviewRounds ?? 0) });
-    });
+    }, (e) => void logProblem('vacancy marks not read', e, { sessionId: ID }));
   }, [key, marksChanged, app?.outcome?.at, app?.interviewRounds]);
   const target = { id: ID, keys, folder: !!app?.folder, online: here, saved: app?.outcome };
   const outcomeAction = useAction(ID);
@@ -348,14 +353,21 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
             type="number"
             min={1}
             max={20}
-            value={Math.max(1, rounds)}
+            value={roundsText}
             onChange={(e) => {
-              const n = Math.max(1, Math.min(20, Number(e.target.value) || 1));
-              setMarks((m) => ({ ...m, rounds: n }));
-              void outcomeAction.run('rounds not changed', async () => {
-                const changed = await saveRounds(target, n);
-                if (changed) onChange(changed);
-              });
+              setRoundsText(e.target.value);
+              const n = Number(e.target.value);
+              if (!Number.isInteger(n) || n < 1 || n > 20) return; // an empty field while typing: nothing saved
+              const save = roundsSave.current;
+              clearTimeout(save.timer);
+              save.timer = window.setTimeout(() => {
+                save.chain = save.chain
+                  .then(async () => {
+                    const changed = await saveRounds(target, n);
+                    if (changed) onChange(changed);
+                  })
+                  .catch((err) => void logProblem('rounds not changed', err, { sessionId: ID }));
+              }, 600);
             }}
           />
         </label>
