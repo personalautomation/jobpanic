@@ -264,7 +264,7 @@ export function shares(list: Vacancy[], keysOf: (v: Vacancy) => string[]): Share
       const s = all.get(key) ?? { key, sent: 0, answered: 0, interview: 0, rejected: 0 };
       s.sent++;
       s.answered += Number(v.answered);
-      s.interview += Number(!!v.interviewAt);
+      s.interview += Number(v.stage === 'interview');
       s.rejected += Number(!!v.rejectedAt);
       all.set(key, s);
     }
