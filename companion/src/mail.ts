@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { mentions, mentionsCompany, sameCompany } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
-import { type AuditEntry, type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplication, type MailCheck, type MailKind, MAIL_KINDS, type MailProgress, type MailQuestion, type MailQuestions, type MailRef, type MailReport, type SavedLetter, addLinked, addReported } from '../../shared/mail.ts';
+import { type AuditEntry, type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplication, type MailCheck, type MailKind, MAIL_KINDS, type MailProgress, type MailQuestion, type MailQuestions, type MailRef, type MailReport, type SavedLetter, HIRIFY_BOT_URL, TELEGRAM_LETTER, addLinked, addReported, inTelegram } from '../../shared/mail.ts';
 import { addressKey, addressesIn, ownAddresses, writerOf } from '../../shared/mail-address.ts';
 import { applyClick, applyMark, sentByProof } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
@@ -19,7 +19,7 @@ import { GMAIL_MODEL, type Gmail, gmail, unaskedLines } from './gmail.ts';
 import { type LlmSettings, runStructured } from './llm.ts';
 import { type Contacts, addEmails, contactsIn, ownWords, readTexts, saveEmails, withAddress } from './mail-contacts.ts';
 import { stamp } from './sessions.ts';
-import type { HirifyApplication, HirifySkipped } from '../../shared/telegram.ts';
+import { type HirifyApplication, type HirifySkipped, hirifyApplicationIds } from '../../shared/telegram.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { isMissing, mustBeComplete } from './vacancy-match.ts';
 
@@ -127,13 +127,9 @@ export interface MailDeps {
  * hirify.me/applications/<id>, so its vacancy is found as for Hirify's letters (`hirifyOf`). One linked to nothing cannot
  * be linked by hand (the user's decision, 2026-12-05: it links by itself or through a question; the rest stays in Telegram).
  */
-export const TELEGRAM_LETTER = 'tg-';
-export const inTelegram = (id: string) => id.startsWith(TELEGRAM_LETTER);
-export const HIRIFY_BOT_URL = 'https://t.me/hirifyme_bot';
-
 export function telegramLetter(m: HirifySkipped): Letter {
   const id = `${TELEGRAM_LETTER}${m.messageId}`;
-  const links = (m.links ?? []).filter((u) => !m.text.includes(u));
+  const links = m.links.filter((u) => !m.text.includes(u));
   return {
     id, threadId: id, url: HIRIFY_BOT_URL, date: m.at, from: 'Hirify (Telegram @hirifyme_bot)', to: [],
     subject: m.text.split('\n')[0]!.trim(), text: [m.text, ...links].join('\n'), attachments: [], sent: false,
@@ -302,7 +298,7 @@ export interface Known {
  * applications (Gmail threads Hirify's letters of one subject), or a vacancy the user said no to for this thread: none, the usual way decides.
  */
 export function hirifyOf(letters: Letter[], list: HirifyApplication[] = []): { item: HirifyApplication; ref: (apps: ApplicationRef[]) => ApplicationRef | undefined } | undefined {
-  const ids = new Set(letters.filter((l) => !l.sent && isHirify(l)).flatMap((l) => [...l.text.matchAll(/hirify\.me\/(?:[a-z]{2}\/)?applications\/(\d+)/g)].map((m) => m[1]!)));
+  const ids = new Set(letters.filter((l) => !l.sent && isHirify(l)).flatMap((l) => hirifyApplicationIds(l.text)));
   const item = ids.size === 1 ? list.find((a) => a.applicationId === Number([...ids][0])) : undefined;
   if (!item) return undefined;
   const url = canonicalUrl(item.url);
@@ -604,7 +600,7 @@ export const labelWork = (rootDir: string, d: MailDeps): Promise<Labeled> =>
   putLabel(rootDir, d).catch((e) => ({ labeled: [], costUsd: null, problems: [`${tr('Ярлык Gmail не поставлен', 'The Gmail label was not set')}: ${e instanceof Error ? e.message : String(e)}`] }));
 
 async function putLabel(rootDir: string, d: MailDeps): Promise<Labeled> {
-  const wanted = (readState(rootDir).toLabel ?? []).filter((x) => !inTelegram(idOf(x)));
+  const wanted = readState(rootDir).toLabel ?? [];
   if (!wanted.length) return { labeled: [], problems: [], costUsd: 0 };
   const costs: (number | null)[] = [];
   let label = readState(rootDir).workLabel;
@@ -812,6 +808,14 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     if (pairs.length) changeState(rootDir, (s) => void (s.revisited = [...new Set([...(s.revisited ?? []), ...pairs])]));
     done([...(threads.get(threadId)?.ids ?? []), ...letters.map((l) => l.id)]);
   };
+  const judgeAndTake = async (got: Letter[][]) => {
+    const { result, costUsd } = await judge(d, got, apps, known);
+    costs.push(costUsd);
+    // A question may have been answered, or a mark clicked, since they were read; from here nothing waits.
+    for (const ref of apps) ref.app = readApplication(ref.folder) ?? ref.app;
+    refused = refusedPairs();
+    got.forEach((letters, t) => take(letters, result.threads.find((j) => j.thread === t + 1)));
+  };
   // Reading a part takes about a half of its time, judging it the other.
   const reached = (step: 'read' | 'judge', done: number) => progress(step, 0.2 + (0.7 * done) / toRead.length, passed, toRead.length);
   for (const ids of chunks(toRead, THREADS_PER_RUN)) {
@@ -827,12 +831,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
       });
       if (!got.length) continue;
       reached('judge', passed + ids.length / 2);
-      const { result, costUsd } = await judge(d, got, apps, known);
-      costs.push(costUsd);
-      // A question may have been answered, or a mark clicked, since they were read; from here nothing waits.
-      for (const ref of apps) ref.app = readApplication(ref.folder) ?? ref.app;
-      refused = refusedPairs();
-      got.forEach((letters, t) => take(letters, result.threads.find((j) => j.thread === t + 1)));
+      await judgeAndTake(got);
     } catch (e) {
       // The others are still read; these are tried again by the next check.
       console.warn(`mail: letters not read: ${errorText(e)}`);
@@ -853,11 +852,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     progress('judge', 0.85, passed, toRead.length);
     for (const part of chunks(fresh, THREADS_PER_RUN)) {
       const got = part.map((l) => [l]);
-      const { result, costUsd } = await judge(d, got, apps, known);
-      costs.push(costUsd);
-      for (const ref of apps) ref.app = readApplication(ref.folder) ?? ref.app;
-      refused = refusedPairs();
-      got.forEach((letters, t) => take(letters, result.threads.find((j) => j.thread === t + 1)));
+      await judgeAndTake(got);
     }
     // One the model left out is read again next time.
     if (notices && read - fromGmail === fresh.length) changeState(rootDir, (s) => void (s.telegramUntil = now.toISOString()));

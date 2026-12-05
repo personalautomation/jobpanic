@@ -107,13 +107,16 @@ export interface HirifyQueueItem {
   title: string;
 }
 
+/** The ids of Hirify's applications a text links to (hirify.me/applications/<id>, maybe with a language before it). */
+export const hirifyApplicationIds = (text: string): string[] => [...text.matchAll(/hirify\.me\/(?:[a-z]{2}\/)?applications\/(\d+)/g)].map((m) => m[1]!);
+
 /** A message of the bot without a vacancy (a greeting, a reminder): its whole text, shown to the user. */
 export interface HirifySkipped {
   messageId: number;
   at: string;
   text: string;
-  /** Its links and buttons' addresses (older companions send none). */
-  links?: string[];
+  /** Its links and buttons' addresses. */
+  links: string[];
 }
 
 export interface HirifyQueue {

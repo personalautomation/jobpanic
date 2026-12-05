@@ -1,7 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import type { SavedTurn } from '../../../shared/chat.ts';
 import { tr } from '../../../shared/i18n.ts';
-import { type MailRef, type SavedLetter, gmailUrl, mailKindLabel } from '../../../shared/mail.ts';
+import { type MailRef, type SavedLetter, gmailUrl, inTelegram, mailKindLabel } from '../../../shared/mail.ts';
 import { mailboxOf } from '../../../shared/mail-address.ts';
 import type { Mark } from '../../../shared/marks.ts';
 import type { OpenTarget } from '../../../shared/open.ts';
@@ -470,7 +470,7 @@ function Letter({ letter, saved, open, here, children }: { letter: MailRef; save
       <summary>
         <span className="q">
           {/* A click on the link opens Gmail, one beside it opens or closes the letter here. */}
-          <span className="source">{letter.url.startsWith('https://t.me/') ? '✈ Telegram · Hirify' : '✉ Gmail'}</span> · <b>{mailKindLabel(letter.kind)}</b> · <GmailLink m={letter}>{letter.subject || letter.from}</GmailLink>
+          <span className="source">{inTelegram(letter.id) ? '✈ Telegram · Hirify' : '✉ Gmail'}</span> · <b>{mailKindLabel(letter.kind)}</b> · <GmailLink m={letter}>{letter.subject || letter.from}</GmailLink>
           <span className="muted small who">{letter.from}{saved.to && ` → ${saved.to}`}</span>
         </span>
       </summary>

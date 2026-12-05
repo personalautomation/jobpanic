@@ -133,7 +133,7 @@ export const isDecided = (v: Pick<Vacancy, 'sent' | 'phase' | 'resolution' | 'fa
  * The canonical addresses of the vacancies that need no outcome (`isDecided`), and every key the user gave an outcome
  * by (one may be of a page never analysed: the Hirify window's "Not mine" keeps its page too).
  */
-export const decidedPages = (vs: Vacancy[], outcomes: UserMarks['outcomes'] = {}): Set<string> =>
+export const decidedPages = (vs: Vacancy[], outcomes: UserMarks['outcomes'] | undefined = {}): Set<string> =>
   new Set([...vs.filter(isDecided).flatMap((v) => v.links.map(canonicalUrl)), ...Object.keys(outcomes)].filter(Boolean));
 
 const newest = <T extends { at: string }>(list: T[]): T | undefined => [...list].sort((a, b) => b.at.localeCompare(a.at))[0];

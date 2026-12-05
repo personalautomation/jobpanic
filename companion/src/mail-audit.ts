@@ -2,11 +2,11 @@
 // the audit journal (audit.ts), and what is linked where (letters, addresses, the user's no's), to check it.
 // What was done before the journal existed is made from what was saved: the trash time of each letter in
 // application.json and in the letters taken away, the labels of the last check's report.
-import { type AuditEntry, type AuditLetter, type MailAudit, type MailBrief, gmailUrl } from '../../shared/mail.ts';
+import { type AuditEntry, type AuditLetter, type MailAudit, type MailBrief, HIRIFY_BOT_URL, gmailUrl, inTelegram } from '../../shared/mail.ts';
 import { mailboxOf } from '../../shared/mail-address.ts';
 import { type ApplicationRef, reportedOf, scanApplications } from './applications.ts';
 import { readAudit } from './audit.ts';
-import { HIRIFY_BOT_URL, WORK_LABEL, briefly, inTelegram, readState } from './mail.ts';
+import { WORK_LABEL, briefly, readState } from './mail.ts';
 
 const vacancyOf = ({ app }: ApplicationRef) => reportedOf(app);
 const isTime = (t?: string) => !!t && t !== 'wanted';

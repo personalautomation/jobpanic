@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { elsewhere, keptDecisions, readUpTo } from './hirify-queue.ts';
+import { elsewhere, readUpTo, settled } from './hirify-queue.ts';
 
 const at = '2026-12-05T10:00:00.000Z';
 const item = (messageId: number, slug = `${messageId}-job`) => ({ messageId, slug, at, title: '' });
@@ -24,10 +24,10 @@ describe('readUpTo', () => {
   });
 });
 
-describe('keptDecisions', () => {
-  it('keeps those of the items still queued, and gives one kept by the message alone to its first vacancy', () => {
+describe('settled', () => {
+  it('keeps the decisions of the items still queued, and decides those decided elsewhere', () => {
     const list = [item(20, 'a'), item(20, 'b'), item(30)];
-    expect(keptDecisions(list, { 20: 'no', '30:30-job': 'seen', '40:x': 'no' })).toEqual({ '20:a': 'no', '30:30-job': 'seen' });
+    expect(settled(list, { '20:a': 'no', '40:x': 'no' }, new Set(['https://hirify.me/jobs/30-job']))).toEqual({ '20:a': 'no', '30:30-job': 'elsewhere' });
   });
 });
 

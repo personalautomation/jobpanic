@@ -3,13 +3,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
-import { type FoundThread, gmailUrl, type LinkedLetter, type MailAnswer, type MailRef, type MailSearch, addLinked } from '../../shared/mail.ts';
+import { type FoundThread, gmailUrl, type LinkedLetter, type MailAnswer, type MailRef, type MailSearch, addLinked, inTelegram } from '../../shared/mail.ts';
 import { mailboxOf, ownAddresses } from '../../shared/mail-address.ts';
 import { applyMark } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
 import { errorText } from '../../shared/problems.ts';
 import { type Application, type ApplicationRef, scanApplications, shownSession, updateApplication } from './applications.ts';
-import { type Letter, type MailDeps, addLetterEmails, changeState, decide, inTelegram, isStatus, judge, linkedLetters, linkedTo, pair, readLetter, readState, readThread, refreshed, settle, shown, trashReceipts } from './mail.ts';
+import { type Letter, type MailDeps, addLetterEmails, changeState, decide, isStatus, judge, linkedLetters, linkedTo, pair, readLetter, readState, readThread, refreshed, settle, shown, trashReceipts } from './mail.ts';
 import { contactsIn, keepEmails } from './mail-contacts.ts';
 import { isMissing, mustBeComplete } from './vacancy-match.ts';
 

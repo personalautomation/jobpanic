@@ -15,11 +15,10 @@ import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
 import { type Application, hirifyQueue, markHirifyRead } from '../../lib/companion.ts';
 import type { PageCapture } from '../../lib/extract.ts';
 import { HirifyGone, type HirifyVacancy, readHirifyVacancy } from '../../lib/hirify.ts';
-import { type Decision, type Decisions, type Later, elsewhere, hirifyPage, itemKey, keptDecisions, loadDecisions, loadLater, readUpTo, saveDecisions, saveLater } from '../../lib/hirify-queue.ts';
+import { type Decision, type Decisions, type Later, elsewhere, hirifyPage, itemKey, loadDecisions, loadLater, messageOfKey, readUpTo, saveDecisions, saveLater, settled } from '../../lib/hirify-queue.ts';
 import { decidedPages, vacancies } from '../../lib/dashboard.ts';
 import { dashboard } from '../../lib/engine-client.ts';
-import { userMarks } from '../../lib/duplicates.ts';
-import { setOutcome } from '../../lib/duplicates.ts';
+import { setOutcome, userMarks } from '../../lib/duplicates.ts';
 import { highlight, quotesOf } from '../../lib/highlight.ts';
 import { useLang } from '../../lib/lang.ts';
 import { useHold } from '../../lib/DecisionBar.tsx';
@@ -59,13 +58,14 @@ export function HirifyWindow() {
   useEffect(() => {
     void (async () => {
       try {
-        const [queue, stored] = await Promise.all([hirifyQueue(await loadSettings()), loadDecisions()]);
+        const [queue, stored, pages] = await Promise.all([
+          hirifyQueue(await loadSettings()),
+          loadDecisions(),
+          // Decided outside this window (sent, an outcome, "not mine at all"): needs nothing here.
+          pagesDecided().catch((e) => (void logProblem('Hirify queue: decided vacancies not read', e), new Set<string>())),
+        ]);
         setSkipped(queue.skipped ?? []);
-        // A decision of a message read meanwhile (here or in Telegram) is done with.
-        const kept = keptDecisions(queue.items, stored);
-        // Decided outside this window (sent, an outcome, "not mine at all"): needs nothing here.
-        const pages = await pagesDecided().catch((e) => (void logProblem('Hirify queue: decided vacancies not read', e), new Set<string>()));
-        for (const i of elsewhere(queue.items, kept, pages)) kept[itemKey(i)] = 'elsewhere';
+        const kept = settled(queue.items, stored, pages);
         void saveDecisions(kept);
         setDecided(kept);
         // Taken down, found last time: not shown again.
@@ -135,7 +135,7 @@ export function HirifyWindow() {
         if (!upTo) return;
         await markHirifyRead(await loadSettings(), upTo, all?.find((i) => i.messageId === upTo)?.title ?? '');
         setMarkError('');
-        const rest = Object.fromEntries(Object.entries(now.current.decided).filter(([key]) => Number(key.split(':')[0]) > upTo)) as Decisions;
+        const rest = Object.fromEntries(Object.entries(now.current.decided).filter(([key]) => messageOfKey(key) > upTo)) as Decisions;
         // The read ones stay in the window until it is opened again, shown as read.
         const items = now.current.items?.map((i) => (i.messageId <= upTo ? { ...i, read: true } : i)) ?? null;
         now.current = { decided: rest, items };

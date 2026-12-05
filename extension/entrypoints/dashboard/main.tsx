@@ -20,7 +20,7 @@ import { mount } from '../../lib/mount.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { SettingsForm } from '../../lib/SettingsForm.tsx';
-import { elsewhere, keptDecisions, loadDecisions, undecided } from '../../lib/hirify-queue.ts';
+import { loadDecisions, settled, undecided } from '../../lib/hirify-queue.ts';
 import { userMarks } from '../../lib/duplicates.ts';
 import { moveToFolders } from '../../lib/outcome.ts';
 import { phaseLabel, resolutionLabel } from '../../lib/stage.ts';
@@ -131,22 +131,18 @@ function DashboardPage() {
       setData(d);
       setError('');
       if (d.link !== 'ok') return;
+      const vs = vacancies({ ...d, ...m });
       // What the browser keeps for vacancies that have a folder goes there (lib/outcome.ts).
       if (refresh)
-        void moveToFolders(vacancies({ ...d, ...m }))
+        void moveToFolders(vs)
           .then((moved) => void (moved.length && n === asked.current && load(false)))
           .catch((e) => void logProblem('outcomes not moved to the folders', e));
       const settings = await loadSettings();
       // The Telegram part takes a few seconds: the rest does not wait for it.
       if (settings.hirifyKey)
         void Promise.all([hirifyQueue(settings), loadDecisions()])
-          .then(([q, stored]) => {
-            if (n !== asked.current) return;
-            // Those decided outside the Hirify window need nothing there either (the window marks them when opened).
-            const decided = keptDecisions(q.items, stored);
-            const pages = decidedPages(vacancies({ ...d, ...m }), m.outcomes);
-            setHirify(undecided(q.items, decided).length - elsewhere(q.items, decided, pages).length);
-          })
+          // Those decided outside the Hirify window need nothing there either (the window marks them when opened).
+          .then(([q, stored]) => n === asked.current && setHirify(undecided(q.items, settled(q.items, stored, decidedPages(vs, m.outcomes))).length))
           .catch((e) => void logProblem('Hirify queue not read', e));
       const questions = await mailQuestions(settings);
       if (n === asked.current) setMail(questions);

@@ -13,17 +13,15 @@ export type Decisions = Record<string, Decision>;
 
 /** A vacancy of the queue: its message and its slug. */
 export const itemKey = (i: Pick<HirifyQueueItem, 'messageId' | 'slug'>) => `${i.messageId}:${i.slug}`;
+export const messageOfKey = (key: string) => Number(key.split(':')[0]);
 
 /**
- * The stored decisions of the items still in the queue. One kept by the message's id alone (before a message could name
- * several vacancies) is of its first vacancy, the one that was shown.
+ * The stored decisions of the items still in the queue (one of a message read meanwhile, here or in Telegram, is done
+ * with), and 'elsewhere' for those decided outside the window: by `pages` (`decidedPages` in dashboard.ts).
  */
-export function keptDecisions(items: Pick<HirifyQueueItem, 'messageId' | 'slug'>[], stored: Decisions): Decisions {
-  const out: Decisions = {};
-  items.forEach((i, n) => {
-    const d = stored[itemKey(i)] ?? (items.findIndex((x) => x.messageId === i.messageId) === n ? stored[String(i.messageId)] : undefined);
-    if (d) out[itemKey(i)] = d;
-  });
+export function settled(items: HirifyQueueItem[], stored: Decisions, pages: Set<string>): Decisions {
+  const out = Object.fromEntries(items.flatMap((i) => (stored[itemKey(i)] ? [[itemKey(i), stored[itemKey(i)]!]] : []))) as Decisions;
+  for (const i of elsewhere(items, out, pages)) out[itemKey(i)] = 'elsewhere';
   return out;
 }
 

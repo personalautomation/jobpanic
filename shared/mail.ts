@@ -6,6 +6,14 @@ export const GMAIL = 'https://mail.google.com';
 
 /** A page of Gmail in the user's mailbox (`mailboxOf`; account 0 of the browser may be another one). */
 export const gmailUrl = (mailbox: string, hash: string): string => `${GMAIL}/mail/${mailbox ? `?authuser=${encodeURIComponent(mailbox)}` : ''}#${hash}`;
+/**
+ * A message of Hirify's bot in Telegram, read by the mail check as a letter of its own thread (`tg-<message id>`): never
+ * in Gmail, so never trashed, labelled or read there.
+ */
+export const TELEGRAM_LETTER = 'tg-';
+export const inTelegram = (id: string): boolean => id.startsWith(TELEGRAM_LETTER);
+export const HIRIFY_BOT_URL = 'https://t.me/hirifyme_bot';
+
 export const isGmail = (url: string): boolean => url === GMAIL || url.startsWith(`${GMAIL}/`);
 
 /** received: an automatic "we got your application" that asks for nothing. */
