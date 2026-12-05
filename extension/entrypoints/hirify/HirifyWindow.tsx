@@ -168,7 +168,7 @@ export function HirifyWindow() {
     // Shown on the dashboard and the vacancy's page too (stage "Duplicate", or "unfit").
     if (kind === 'duplicate' || kind === 'no') {
       const st = entries[item.messageId]?.state;
-      void setOutcome([hirifyPage(item.slug), ...(st?.kind === 'done' ? [st.data.sessionId, st.data.clientId ?? ''] : [])], kind === 'no' ? 'notMine' : 'duplicate', true);
+      void setOutcome([hirifyPage(item.slug), ...(st?.kind === 'done' ? [st.data.sessionId, st.data.clientId ?? ''] : [])], kind === 'no' ? 'notMine' : 'duplicate', true).catch((e) => logProblem('Hirify outcome not saved', e));
     }
     if (kind === 'later') {
       const d = entries[item.messageId]?.state;

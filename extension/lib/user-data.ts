@@ -28,13 +28,36 @@ async function local(): Promise<UserMarks> {
   };
 }
 
-/** Sends the browser's copy; takes the disk's when it is newer. False: the companion did not answer. */
+const SYNCED = 'userMarksSynced';
+
+const write = (d: UserMarks) =>
+  browser.storage.local.set({ [CHANGED]: d.changedAt, [KEYS.outcomes]: d.outcomes, [KEYS.rounds]: d.rounds, [KEYS.hirifyLater]: d.hirifyLater });
+
+/** The disk's with the browser's on top: by key, the newer outcome; "Later" by its vacancy. */
+function merge(disk: UserMarks, mine: UserMarks): UserMarks {
+  const outcomes = { ...disk.outcomes };
+  for (const [k, o] of Object.entries(mine.outcomes)) if (!outcomes[k] || o.at >= outcomes[k].at) outcomes[k] = o;
+  const slug = (x: unknown) => (x as { slug?: string })?.slug;
+  const later = [...mine.hirifyLater, ...disk.hirifyLater.filter((x) => !mine.hirifyLater.some((y) => slug(y) === slug(x)))];
+  const any = Object.keys(mine.outcomes).length + Object.keys(mine.rounds).length + mine.hirifyLater.length > 0;
+  return { changedAt: any ? new Date().toISOString() : disk.changedAt, outcomes, rounds: { ...disk.rounds, ...mine.rounds }, hirifyLater: later };
+}
+
+/**
+ * Sends the browser's copy; takes the disk's when it is newer. Before the first sync of this browser (a new one, or the
+ * first build that keeps them) the disk's is taken first and the browser's put on top: a mark set meanwhile must not
+ * replace them all. False: the companion did not answer.
+ */
 export async function syncUserData(s: Settings): Promise<boolean> {
   try {
-    const mine = await local();
+    let mine = await local();
+    if (!(await browser.storage.local.get(SYNCED))[SYNCED]) {
+      const { data } = await request<{ data: UserMarks | null }>(s, '/user-marks', { settings: folders(s) });
+      if (data) await write((mine = merge(data, mine)));
+      await browser.storage.local.set({ [SYNCED]: true });
+    }
     const { data } = await request<{ data: UserMarks | null }>(s, '/user-marks', { settings: folders(s), data: mine });
-    if (data && data.changedAt > mine.changedAt)
-      await browser.storage.local.set({ [CHANGED]: data.changedAt, [KEYS.outcomes]: data.outcomes, [KEYS.rounds]: data.rounds, [KEYS.hirifyLater]: data.hirifyLater });
+    if (data && data.changedAt > mine.changedAt) await write(data);
     return true;
   } catch (e) {
     if (e instanceof CompanionOffline) return false;

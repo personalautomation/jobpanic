@@ -251,7 +251,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   the original posting found from another (its `source.json`, `sourceUrl`).
   The site under the position is the main link's (`links`, the main first; the search looks in them too); the "Site" share keeps where it was found (`site`).
 - "Дубль" (the user's decision, 2026-12-02: it fits, but an application was sent before, so nothing to do): set in the Hirify window or
-  on the vacancy's page (a toggle until it is sent), kept in the browser by the vacancy's canonical addresses and analysis ids (`lib/duplicates.ts`; a repeat found by its text has another address); the row is grey with
+  on the vacancy's page (a toggle until it is sent), an outcome kept as the others are (below: the folder, else the browser by the vacancy's canonical addresses and analysis ids; a repeat found by its text has another address); the row is grey with
   the outcome `duplicate`, no todo and no buttons to apply, unless the vacancy was sent after it.
 - The vacancy's page has its buttons at the top (the user's decision, 2026-12-03): 📂, the marks, 📄 Резюме (no folder), Дубль, "Не моё"
   (kept like Дубль, the outcome `notMine`: no todo, unless sent after it; "Не моё" of the Hirify window sets it too) and, with a Hirify link,
@@ -262,7 +262,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   (`lib/JoinVacancy.tsx`, `/sessions/:id/join`, `companion/src/join.ts`: the one without a folder joins the other's folder, its
   analyses and addresses, the folder found as the dashboard groups (`listingFolder`); two folders are not merged, nor two without one;
   it lets the tab go as "Позже" does), or "Позже" (only this time: the next analysis asks again).
-  `isDecided` (dashboard.ts): sent, any outcome (resolution), the model's "not mine at all" (q1 no: needs no answer; another failed filter does, the user's report 2026-12-04), gone; an analysis
+  `isDecided` (dashboard.ts): sent, any outcome (resolution), the model's "not mine at all" (q1 no: needs no answer; another failed filter does, the user's report 2026-12-04); an analysis
   the browser has no row of yet, by the marks on its keys, and in the panel a sent application it shows. Until then
   the panel shows the outcomes above the analysis and holds its tab (`hold:<tabId>` in `storage.session`): the page's own "Leave site?"
   (`guardPage`, MAIN world; not within 5 s of a click or Enter on the page: a link or a form), and a tab closed all the same opens

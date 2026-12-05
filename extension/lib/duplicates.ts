@@ -4,8 +4,9 @@
 // (lib/dashboard.ts). "Duplicate" (2026-12-02): it fits, but an application was sent already; "Not mine" (2026-12-03);
 // "Taken down" (2026-12-04): the vacancy is closed; "Offer" and "Withdrawn" (2026-12-05): once sent. Also the number of
 // interview rounds, set by hand (one when only the mark is there).
-// With a folder, they are kept in its application.json instead (`lib/outcome.ts`); here only those of vacancies without one,
-// and those set while the companion was off, until they are moved there.
+// With a folder, they are kept in its application.json instead (`lib/outcome.ts`); here those of vacancies without one, those
+// set while the companion was off, and those of the decision bar and the Hirify window (which do not know the folder), until
+// the dashboard moves them there.
 import type { Outcome, UserOutcome } from '../../shared/marks.ts';
 import { changed } from './user-data.ts';
 
@@ -16,8 +17,8 @@ export { duplicateKey, outcomeOf, roundsOf } from './marks-of.ts';
 
 const OUTCOMES = 'outcomes';
 const ROUNDS = 'interviewRounds';
-/** The lists of the older builds, moved into `outcomes` when read. */
-const OLD = { duplicates: 'duplicate', notMine: 'notMine', gone: 'gone' } as const;
+/** The lists of the older builds, moved into `outcomes` when read; in the order they counted (a key on two keeps the first). */
+const OLD = { gone: 'gone', duplicates: 'duplicate', notMine: 'notMine' } as const;
 
 const keysOf = (keys: string[]) => [...new Set(keys.map(duplicateKey).filter(Boolean))]; // a list's address has no key ('')
 
@@ -27,9 +28,8 @@ export async function userMarks(): Promise<UserMarks> {
   const outcomes = { ...((got[OUTCOMES] as Record<string, Outcome> | undefined) ?? {}) };
   const old = Object.keys(OLD).filter((k) => k in got);
   if (old.length) {
-    // "Taken down" was also set after sending, so it counts as newer than the application; the others were not.
-    const at = new Date().toISOString();
-    for (const k of old) for (const key of (got[k] as string[]) ?? []) outcomes[key] ??= { kind: OLD[k as keyof typeof OLD], at: k === 'gone' ? at : '' };
+    // Older than anything, as they counted: a refusal, an interview or a sending wins over them.
+    for (const k of Object.keys(OLD).filter((x) => old.includes(x))) for (const key of (got[k] as string[]) ?? []) outcomes[key] ??= { kind: OLD[k as keyof typeof OLD], at: '' };
     await browser.storage.local.set({ [OUTCOMES]: outcomes });
     await browser.storage.local.remove(old);
     await changed();

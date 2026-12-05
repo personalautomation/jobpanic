@@ -8,6 +8,7 @@ import type { Vacancy } from './dashboard.ts';
 import { forget, setOutcome, setRounds } from './duplicates.ts';
 import { storeApplication } from './engine-client.ts';
 import { loadSettings } from './settings.ts';
+import { logProblem } from './problems.ts';
 
 export interface Target {
   /** The analysis (or manual application) the companion finds the folder by. */
@@ -44,12 +45,16 @@ export async function saveRounds(t: Target, n: number): Promise<Application | nu
   return null;
 }
 
-/** The outcomes and rounds the browser keeps for vacancies that have a folder now go there (the newer outcome wins). */
+/** The outcomes and rounds the browser keeps for vacancies that have a folder now go there (the newer outcome wins); one that fails is logged and stays. */
 export async function moveToFolders(list: Vacancy[]): Promise<Application[]> {
   const moved: Application[] = [];
   for (const v of list.filter((x) => x.folder && (x.browserOutcome || x.browserRounds))) {
     const newer = v.browserOutcome && (!v.savedOutcome || v.browserOutcome.at > v.savedOutcome.at) ? v.browserOutcome : undefined;
-    moved.push(await inFolder({ id: v.id, keys: v.keys, folder: true, online: true }, { ...(newer && { outcome: newer }), ...(v.browserRounds > 1 && { rounds: v.browserRounds }) }));
+    try {
+      moved.push(await inFolder({ id: v.id, keys: v.keys, folder: true, online: true }, { ...(newer && { outcome: newer }), ...(v.browserRounds > 1 && { rounds: v.browserRounds }) }));
+    } catch (e) {
+      void logProblem('outcome not moved to the folder', e, { sessionId: v.id });
+    }
   }
   return moved;
 }

@@ -1100,7 +1100,8 @@ app.post('/sessions/:id/outcome', jsonOr400(async (c) => {
   const rounds = s.rounds;
   if (rounds !== undefined && rounds !== null && !(Number.isInteger(rounds) && (rounds as number) > 0 && (rounds as number) <= 50))
     throw new Error(tr('Число раундов должно быть от 1 до 50.', 'The rounds must be from 1 to 50.'));
-  const { folder } = folderOfSession(s, c.req.param('id')!);
+  // Found as the vacancy's page finds it (by its address or group too), not only by the analyses it lists.
+  const { folder } = pageFolder(s, c.req.param('id')!);
   const app = await inFolderOrder(folder, async () =>
     updateApplication(folder, (a) => {
       if (o === null) delete a.outcome;

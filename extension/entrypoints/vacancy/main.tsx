@@ -88,7 +88,9 @@ function Vacancy() {
   const [main] = v.analyses;
   // From the browser's memory: the companion, which opens Claude, is off or does not have the analysis.
   const here = v.statusAt === undefined;
-  const outcome = [state?.browserOutcome, a?.outcome].filter((o) => !!o).sort((x, y) => y.at.localeCompare(x.at))[0];
+  // Only the one in effect: a sending or an interview after it takes it back.
+  const lastOutcome = [state?.browserOutcome, a?.outcome].filter((o) => !!o).sort((x, y) => y.at.localeCompare(x.at))[0];
+  const outcome = lastOutcome && state?.resolution === lastOutcome.kind ? lastOutcome : undefined;
   const events = timeline(a, v.analyses, v.notes, telegram.threads, outcome);
   const save: SaveNote | undefined = here ? async (note) => {
     const { notes, application } = await saveNote(await loadSettings(), ID, note);

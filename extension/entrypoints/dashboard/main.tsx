@@ -352,7 +352,6 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
 
 const DAYS = 14;
 
-/** The applications sent on each of the last days. */
 /** How the ended ones are drawn in the funnel: a refusal red, an offer green, the rest grey. */
 const endColor = (r: Resolution) => (r === 'rejected' ? 'no' : r === 'offer' ? 'yes' : 'other');
 
@@ -397,6 +396,7 @@ function Funnel({ list }: { list: Vacancy[] }) {
   );
 }
 
+/** The applications sent on each of the last days. */
 function Days({ list }: { list: Vacancy[] }) {
   const days = sentByDay(list, DAYS);
   const max = Math.max(1, ...days.map((d) => d.count));
