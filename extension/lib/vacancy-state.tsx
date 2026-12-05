@@ -20,7 +20,8 @@ export function useVacancyStates(changed?: unknown): (...ids: (string | undefine
       .then(([d, m]) => setList(vacancies({ ...d, ...m })))
       .catch((e) => void logProblem('vacancy states not read', e));
   }, [tick, changed]);
-  const byId = useMemo(() => new Map(list?.flatMap((v) => v.ids.map((id) => [id, v] as const))), [list]);
+  // The first row of an id wins, as a search of the list would find it.
+  const byId = useMemo(() => new Map(list?.flatMap((v) => v.ids.map((id) => [id, v] as const)).reverse()), [list]);
   return (...ids) => (list ? (ids.map((id) => id && byId.get(id)).find((v) => !!v) ?? null) : undefined);
 }
 

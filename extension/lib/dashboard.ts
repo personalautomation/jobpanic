@@ -57,8 +57,8 @@ export interface Vacancy {
   keys: string[];
   /** The user's own outcome, the newer of the folder's and the browser's (in effect only when it is `resolution`). */
   userOutcome?: Outcome;
-  /** The browser keeps an outcome or rounds of it, to be moved to its folder (lib/outcome.ts). */
-  pending: boolean;
+  /** What the browser keeps of it, to be moved to its folder (lib/outcome.ts). */
+  pending?: { outcome?: Outcome; rounds: number };
   todo?: Todo;
   /** Marked as sent, or known to be: the company confirmed, invited or refused, or the user wrote to it. */
   sent: boolean;
@@ -223,7 +223,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     rounds: phase === 'interview' ? Math.max(1, byHand) : 0,
     keys: keys.filter((k): k is string => !!k),
     userOutcome,
-    pending: !!browserOutcome || browserRounds > 0,
+    pending: browserOutcome || browserRounds ? { outcome: browserOutcome, rounds: browserRounds } : undefined,
     todo: resolution ? undefined : reply ? 'reply' : phase === 'draft' || phase === 'fits' ? phase : (waitingDays ?? 0) >= QUIET_DAYS ? 'quiet' : undefined,
     sent,
     answered: sent && (talked || !!interviewAt || !!rejectedAt),

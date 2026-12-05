@@ -15,7 +15,7 @@ import { StateOr, useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { useLang } from '../../lib/lang.ts';
 import { Question } from '../../lib/Mail.tsx';
 import { MarkButton } from '../../lib/MarkButton.tsx';
-import type { UserOutcome } from '../../lib/duplicates.ts';
+import { type UserOutcome, outcomeOf, roundsOf, userMarks } from '../../lib/duplicates.ts';
 import { saveOutcome, saveRounds } from '../../lib/outcome.ts';
 import { useAction } from '../../lib/action.ts';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
@@ -29,7 +29,7 @@ import { LinkLetters, type OnLinked, Unlink } from './LinkLetters.tsx';
 import { NewNote, type SaveNote, SavedNote } from './Notes.tsx';
 import { EditVacancy } from './EditVacancy.tsx';
 import { JoinVacancy } from '../../lib/JoinVacancy.tsx';
-import { DecisionBar, useHold } from '../../lib/DecisionBar.tsx';
+import { DecisionBar, useHold, useMarksTick } from '../../lib/DecisionBar.tsx';
 import { TelegramItem, TelegramState, useTelegramThreads } from './TelegramThreads.tsx';
 
 const ID = new URLSearchParams(location.search).get('id') ?? '';
@@ -83,8 +83,9 @@ function Vacancy() {
   const [main] = v.analyses;
   // From the browser's memory: the companion, which opens Claude, is off or does not have the analysis.
   const here = v.statusAt === undefined;
-  // Only the one in effect (a sending or an interview after it takes it back), as far as the browser's row says; without one, the folder's.
-  const outcome = state ? (state.resolution === state.userOutcome?.kind ? state.userOutcome : undefined) : state === null ? a?.outcome : undefined;
+  // The newer of the row's and the folder's (the row may lag behind it); only the one in effect, as far as the row says.
+  const lastOutcome = [state?.userOutcome, a?.outcome].filter((o) => !!o).sort((x, y) => y.at.localeCompare(x.at))[0];
+  const outcome = lastOutcome && state !== undefined && (!state || state.resolution === lastOutcome.kind) ? lastOutcome : undefined;
   const events = timeline(a, v.analyses, v.notes, telegram.threads, outcome);
   const save: SaveNote | undefined = here ? async (note) => {
     const { notes, application } = await saveNote(await loadSettings(), ID, note);
@@ -103,7 +104,7 @@ function Vacancy() {
       <h1>{v.title}</h1>
       <div className="muted">{v.company}</div>
       {/* At the top, as in the Hirify window (the user's decision, 2026-12-03). */}
-      <Marks v={v} state={state} here={here} keys={[...vacancyLinks(a, v.url).filter(namesOneJob), ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])]} onChange={(application) => (setV({ ...v, application }), here && void load())} reload={() => void load()} />
+      <Marks v={v} here={here} keys={[...vacancyLinks(a, v.url).filter(namesOneJob), ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])]} onChange={(application) => (setV({ ...v, application }), here && void load())} reload={() => void load()} />
       {DECIDE && (
         <DecisionBar id={ID} ids={vacancyIds} urls={vacancyLinks(a, v.url)} company={v.company} online={here} onApp={(application) => void (application && storeApplication(application), load())} hold={hold} />
       )}
@@ -263,12 +264,20 @@ const OPEN_OUTCOMES: UserOutcome[] = ['duplicate', 'notMine', 'gone'];
 const SENT_OUTCOMES: UserOutcome[] = ['gone', 'withdrawn', 'offer'];
 
 /** `keys`: the vacancy's addresses and analyses, any of which may carry the user's outcome. */
-function Marks({ v, state, here, keys, onChange, reload }: { v: SavedVacancy; state: Vacancy | null | undefined; here: boolean; keys: string[]; onChange: (a: Application | null) => void; reload: () => void }) {
+function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boolean; keys: string[]; onChange: (a: Application | null) => void; reload: () => void }) {
   const app = v.application;
-  // The browser's row, else the folder's; a click shows its own at once, until the row is read again.
-  const known = state ? { outcome: state.userOutcome?.kind, rounds: state.rounds } : { outcome: app?.outcome?.kind, rounds: app?.interviewRounds ?? 0 };
-  const [{ outcome, rounds }, setMarks] = useState<{ outcome?: UserOutcome; rounds: number }>(known);
-  useEffect(() => setMarks(known), [known.outcome, known.rounds]);
+  const [{ outcome, rounds }, setMarks] = useState<{ outcome?: UserOutcome; rounds: number }>({ rounds: 0 });
+  const key = keys.join(' ');
+  // Set elsewhere too (the outcomes above, the dashboard): read again.
+  const marksChanged = useMarksTick();
+  useEffect(() => {
+    void userMarks().then((m) => {
+      // The newer of the browser's and the folder's.
+      const mine = outcomeOf(m, keys);
+      const saved = app?.outcome;
+      setMarks({ outcome: (mine && (!saved || mine.at > saved.at) ? mine : saved)?.kind, rounds: roundsOf(m, keys) || (app?.interviewRounds ?? 0) });
+    });
+  }, [key, marksChanged, app?.outcome?.at, app?.interviewRounds]);
   const target = { id: ID, keys, folder: !!app?.folder, online: here, saved: app?.outcome };
   const outcomeAction = useAction(ID);
   const on = { applied: app?.status === 'applied', interview: !!app?.interviewAt, rejected: !!app?.rejectedAt };
@@ -340,15 +349,14 @@ function Marks({ v, state, here, keys, onChange, reload }: { v: SavedVacancy; st
             min={1}
             max={20}
             value={Math.max(1, rounds)}
-            onChange={(e) => setMarks((m) => ({ ...m, rounds: Math.max(1, Math.min(20, Number(e.target.value) || 1)) }))}
-            // Saved when left, not on every key: each save reads every folder in the companion.
-            onBlur={() =>
-              Math.max(1, rounds) !== Math.max(1, known.rounds) &&
+            onChange={(e) => {
+              const n = Math.max(1, Math.min(20, Number(e.target.value) || 1));
+              setMarks((m) => ({ ...m, rounds: n }));
               void outcomeAction.run('rounds not changed', async () => {
-                const changed = await saveRounds(target, rounds);
+                const changed = await saveRounds(target, n);
                 if (changed) onChange(changed);
-              })
-            }
+              });
+            }}
           />
         </label>
       )}

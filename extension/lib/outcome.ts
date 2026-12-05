@@ -50,8 +50,9 @@ export async function moveToFolders(list: Vacancy[]): Promise<Application[]> {
   const moved: Application[] = [];
   for (const v of list.filter((x) => x.folder && x.pending)) {
     try {
-      // The newer of the two goes (the folder's own again changes nothing); rounds over one are set by hand.
-      moved.push(await inFolder({ id: v.id, keys: v.keys, folder: true, online: true }, { ...(v.userOutcome && { outcome: v.userOutcome }), ...(v.rounds > 1 && { rounds: v.rounds }) }));
+      // Only the browser's own: its outcome when it is the newer one, its rounds when it has some.
+      const { outcome, rounds } = v.pending!;
+      moved.push(await inFolder({ id: v.id, keys: v.keys, folder: true, online: true }, { ...(outcome && v.userOutcome === outcome && { outcome }), ...(rounds > 1 && { rounds }) }));
     } catch (e) {
       void logProblem('outcome not moved to the folder', e, { sessionId: v.id });
     }
