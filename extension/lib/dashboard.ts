@@ -8,7 +8,8 @@ import { writerOf } from '../../shared/mail-address.ts';
 import { type Note, mergeNotes } from '../../shared/notes.ts';
 import { canonicalUrl, hostOf, vacancyLinks } from '../../shared/urls.ts';
 import type { Application, SessionMeta } from './companion.ts';
-import { type Outcome, type UserMarks, outcomeOf, roundsOf } from './duplicates.ts';
+import type { Outcome } from '../../shared/marks.ts';
+import { type UserMarks, outcomeOf, roundsOf } from './marks-of.ts';
 
 /**
  * How far a vacancy got (the user's decision, 2026-12-05: the step and the outcome apart). fits, unfit: only analysed (unfit: a
@@ -285,16 +286,19 @@ export function shares(list: Vacancy[], keysOf: (v: Vacancy) => string[]): Share
 
 export interface FunnelStep {
   step: 'all' | 'sent' | 'answered' | 'interview';
+  /** Of an interview: the round, from 1 (the user's decision, 2026-12-05: a step for each). */
+  round?: number;
   count: number;
   /** Those that ended at this step, by how: they got this far and no further. */
   ended: Partial<Record<Resolution, number>>;
 }
 
-/** How far the vacancies got, each step a part of the one before; an interview counts once held, whatever came after. */
+/** How far the vacancies got, each step a part of the one before; an interview counts once held, whatever came after; then each round. */
 export function funnel(list: Vacancy[]): FunnelStep[] {
   const sent = list.filter((v) => v.sent);
   const answered = sent.filter((v) => v.answered);
-  const interview = sent.filter((v) => v.phase === 'interview');
+  const rounds = Math.max(0, ...sent.map((v) => v.rounds));
+  const reached = (n: number) => sent.filter((v) => v.rounds >= n);
   const ended = (at: Vacancy[], next: Vacancy[]) => {
     const out: FunnelStep['ended'] = {};
     for (const v of at) if (v.resolution && !next.includes(v)) out[v.resolution] = (out[v.resolution] ?? 0) + 1;
@@ -303,8 +307,8 @@ export function funnel(list: Vacancy[]): FunnelStep[] {
   return [
     { step: 'all', count: list.length, ended: {} },
     { step: 'sent', count: sent.length, ended: ended(sent, answered) },
-    { step: 'answered', count: answered.length, ended: ended(answered, interview) },
-    { step: 'interview', count: interview.length, ended: ended(interview, []) },
+    { step: 'answered', count: answered.length, ended: ended(answered, reached(1)) },
+    ...Array.from({ length: Math.max(1, rounds) }, (_, i) => ({ step: 'interview' as const, round: i + 1, count: reached(i + 1).length, ended: ended(reached(i + 1), reached(i + 2)) })),
   ];
 }
 

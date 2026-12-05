@@ -105,6 +105,9 @@ it('draws the funnel: a refusal counts at the step it stopped at, an interview o
     analyses: [], notes: {},
   }, now);
   expect(funnel(list).map(({ count, ended }) => [count, ended])).toEqual([[6, {}], [5, {}], [4, { rejected: 1 }], [3, { rejected: 1 }]]);
+  // Each round a step of its own.
+  const more = vacancies({ applications: [app({ interviewAt: at(5) }), app({ folder: 'b', sessionIds: ['s2'], interviewAt: at(5), rejectedAt: at(9) })], analyses: [], notes: {}, rounds: { s2: 3 } }, now);
+  expect(funnel(more).slice(3).map(({ round, count, ended }) => [round, count, ended])).toEqual([[1, 2, {}], [2, 1, {}], [3, 1, { rejected: 1 }]]);
 });
 
 it('knows an empty tab, but not one on its way to a page', () => {

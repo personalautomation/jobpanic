@@ -52,6 +52,7 @@ beforeEach(async () => {
   searches = [];
   apiReply = () => sse(JSON.stringify(ANSWER));
   companion = {
+    '/user-marks': () => ({ data: null }),
     '/handoff': ({ item }) => {
       handoffs.push(item);
       const data = { sessionId: `S-${item.page.url}`, sessionPath: 'C:\\s', clientId: item.clientId, model: 'm', result: ANSWER, template: 'standard', warnings: [], report: 'r', source: null };

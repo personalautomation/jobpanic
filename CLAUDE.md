@@ -274,9 +274,13 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   on the vacancy's page). Interview rounds: one with the mark, more set by hand on the vacancy's page. Both are kept in the folder's
   application.json (`outcome`, `interviewRounds`; `/sessions/:id/outcome`) when there is a folder and the companion answers
   (`lib/outcome.ts`), else in the browser by the vacancy's keys (`outcomes`, `interviewRounds` in `storage.local`, `lib/duplicates.ts`),
-  moved to the folder by the dashboard once there is one (`moveToFolders`); the newer of the two counts. The newest wins against the
+  moved to the folder by the dashboard once there is one (`moveToFolders`); the newer of the two counts. What the browser keeps of
+  no folder (those, and Hirify's "Later" list) is on the disk too, `<root>\user-marks.json` (`lib/user-data.ts`, `/user-marks`,
+  `companion/src/user-marks.ts`): every change and every sync sends the browser's copy, and the newer copy wins whole. The newest wins against the
   refusal too; an interview after it reopens it (but an offer), and a sending after notMine/duplicate/gone. The funnel (sent → answered → interview, an interview counted
-  once held) draws in colour how the vacancies ended at each step; the chips count the open ones by phase, the others by resolution.
+  once held, then a step for each round) draws in colour how the vacancies ended at each step; the chips count the open ones by
+  phase, the others by resolution. The table has one column for it (its outcome, else its phase; under it what to do and the last
+  event), and so has the top of the vacancy's page, whose timeline has the steps and the outcome by date (`lib/stage.ts`).
 - `Todo` = what to do (only while unresolved): reply (a person, not a no-reply address, wrote the last letter; a later letter of the
   user or a later note ends it), draft, quiet (`QUIET_DAYS`), fits. Numbers are filters too. Never "mark it as sent" (the user's decision, 2026-12-02):
   what proves it was sent marks it, below.

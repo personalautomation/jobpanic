@@ -8,7 +8,9 @@ import type { OpenTarget } from '../../../shared/open.ts';
 import { CopyPath, GmailLink, Letters, ResumeChanges, fmtDate, statusLabel } from '../../lib/ApplicationInfo.tsx';
 import { type Application, CompanionOffline, type SavedAnalysis, type SavedVacancy, openFolder, openThing, prepareCv, saveNote, savedVacancy } from '../../lib/companion.ts';
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
-import { history, rememberedVacancy, setMark, storeApplication } from '../../lib/engine-client.ts';
+import { dashboard, history, rememberedVacancy, setMark, storeApplication } from '../../lib/engine-client.ts';
+import { type Vacancy, vacancies } from '../../lib/dashboard.ts';
+import { resolutionLabel, stateClass, stateLabel } from '../../lib/stage.ts';
 import { useLang } from '../../lib/lang.ts';
 import { Question } from '../../lib/Mail.tsx';
 import { MarkButton } from '../../lib/MarkButton.tsx';
@@ -68,6 +70,15 @@ function Vacancy() {
   // All the vacancy's ids: its analyses' and its application's.
   const vacancyIds = [...decisionIds, ...(v?.application?.sessionIds ?? [])];
   const hold = useHold({ ids: decisionIds, urls: v ? vacancyLinks(v.application, v.url) : [], reopen: location.href, site: false, active: DECIDE && !!v, known: v?.application?.status === 'applied', changed: v?.application });
+  // Its outcome and phase, as the dashboard has them (the browser's copy with the user's marks).
+  const [state, setState] = useState<Vacancy>();
+  const marksTick = useMarksTick();
+  useEffect(() => {
+    if (!v) return;
+    void Promise.all([dashboard(false), userMarks()])
+      .then(([d, m]) => setState(vacancies({ ...d, ...m }).find((x) => vacancyIds.some((id) => x.ids.includes(id)))))
+      .catch((e) => void logProblem('vacancy state not read', e, { sessionId: ID }));
+  }, [v, marksTick]);
   const telegram = useTelegramThreads(ID, linked && (linked.chats?.length || linked.contacts?.length) ? JSON.stringify([linked.chats?.map((c) => c.chatId), linked.contacts]) : null);
   if (error && !v) return <div className="vacancy-page"><div className="banner error">{error}</div></div>;
   if (!v) return <div className="vacancy-page muted">{tr('Загружаю…', 'Loading…')}</div>;
@@ -77,7 +88,8 @@ function Vacancy() {
   const [main] = v.analyses;
   // From the browser's memory: the companion, which opens Claude, is off or does not have the analysis.
   const here = v.statusAt === undefined;
-  const events = timeline(a, v.analyses, v.notes, telegram.threads);
+  const outcome = [state?.browserOutcome, a?.outcome].filter((o) => !!o).sort((x, y) => y.at.localeCompare(x.at))[0];
+  const events = timeline(a, v.analyses, v.notes, telegram.threads, outcome);
   const save: SaveNote | undefined = here ? async (note) => {
     const { notes, application } = await saveNote(await loadSettings(), ID, note);
     if (application) storeApplication(application);
@@ -114,14 +126,14 @@ function Vacancy() {
           <div>
             {!here && `${tr(`По данным на ${fmtDate(v.statusAt, 'numeric')} и вашим отметкам после этого`, `As of ${fmtDate(v.statusAt, 'numeric')}, with your marks since then`)}: `}
             <span className="statuses">
-              <b className={a.status === 'applied' ? 'yes' : 'neutral'}>📨 {statusLabel(a.status)}</b>
-              {a.interviewAt && <b className="yes">{mailKindLabel('interview')}</b>}
-              {a.rejectedAt && <b className="no">{mailKindLabel('rejected')}</b>}
+              {/* Its outcome, else where it is now (the user's decision, 2026-12-05); the steps are in the timeline below. */}
+              {state ? <b className={stateClass(state)}>{stateLabel(state)}</b> : <b className={a.status === 'applied' ? 'yes' : 'neutral'}>📨 {statusLabel(a.status)}</b>}
               {a.manual && <span className="muted">✍ {tr('добавлен вручную', 'added by hand')}</span>}
             </span>
           </div>
         ) : (
           <div>
+            {state && <b className={stateClass(state)}>{stateLabel(state)}</b>}{' '}
             {here
               ? tr('Отклика нет: вакансию только анализировали.', 'No application: the vacancy was only analysed.')
               : tr('Об отклике ничего не известно: companion не дал данных.', 'Nothing is known about an application: the companion gave no data.')}
@@ -188,13 +200,15 @@ function Vacancy() {
             ) : (
               <>
                 <div>
-                  <b className={e.kind === 'rejected' ? 'no' : e.kind === 'interview' || e.kind === 'applied' ? 'yes' : undefined}>
+                  <b className={e.kind === 'rejected' ? 'no' : e.kind === 'interview' || e.kind === 'applied' || (e.kind === 'outcome' && e.outcome === 'offer') ? 'yes' : undefined}>
                     {e.kind === 'folder' ? (
                       <OpenLink id={ID} here={here} what="folder" title={tr('Открыть папку в Проводнике', 'Open the folder in Explorer')}>{eventLabel(e.kind)}</OpenLink>
                     ) : e.kind === 'ready' || e.kind === 'applied' ? (
                       <OpenLink id={ID} here={here && !!a?.cvFile} what="resume" title={tr('Открыть резюме в Word', 'Open the resume in Word')}>{eventLabel(e.kind)}</OpenLink>
                     ) : 'letterId' in e && e.letterId ? (
                       <a href="#" title={tr('Показать письмо, из которого эта отметка', 'Show the letter this mark comes from')} onClick={(ev) => (ev.preventDefault(), showLetter(e.letterId!))}>{eventLabel(e.kind)}</a>
+                    ) : e.kind === 'outcome' ? (
+                      resolutionLabel(e.outcome)
                     ) : (
                       eventLabel(e.kind)
                     )}

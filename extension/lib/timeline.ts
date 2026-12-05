@@ -1,6 +1,7 @@
 // What happened to a vacancy, for its page.
 import type { SavedTurn } from '../../shared/chat.ts';
 import type { MailRef } from '../../shared/mail.ts';
+import type { Outcome, UserOutcome } from '../../shared/marks.ts';
 import type { Note } from '../../shared/notes.ts';
 import type { TelegramMessage, TelegramThread } from '../../shared/telegram.ts';
 import type { Application, SavedAnalysis } from './companion.ts';
@@ -9,6 +10,8 @@ export type TimelineEvent = { at: string } & (
   /** letter: the one the mark comes from; none when the user clicked it. */
   | { kind: 'interview' | 'rejected'; letterId?: string }
   | { kind: 'folder' }
+  /** The user's outcome in effect (an older one replaced by it is not kept). */
+  | { kind: 'outcome'; outcome: UserOutcome }
   /** resume: the latest of them, where the changes made in the resume belong. */
   | { kind: 'applied' | 'ready'; resume: boolean }
   | { kind: 'letter'; letter: MailRef }
@@ -20,8 +23,9 @@ export type TimelineEvent = { at: string } & (
 );
 
 /** The newest first. Of the same moment: a mark above the letter it comes from. What has no date (a folder that does not exist yet) is left out. */
-export function timeline(app: Application | null, analyses: SavedAnalysis[], notes: Note[] = [], threads: TelegramThread[] = []): TimelineEvent[] {
+export function timeline(app: Application | null, analyses: SavedAnalysis[], notes: Note[] = [], threads: TelegramThread[] = [], outcome?: Outcome): TimelineEvent[] {
   const events: TimelineEvent[] = [];
+  if (outcome) events.push({ kind: 'outcome', at: outcome.at, outcome: outcome.kind });
   if (app) {
     for (const kind of ['rejected', 'interview'] as const) {
       const at = app[`${kind}At`] ?? '';

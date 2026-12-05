@@ -7,21 +7,18 @@
 // With a folder, they are kept in its application.json instead (`lib/outcome.ts`); here only those of vacancies without one,
 // and those set while the companion was off, until they are moved there.
 import type { Outcome, UserOutcome } from '../../shared/marks.ts';
-import { canonicalUrl } from '../../shared/urls.ts';
+import { changed } from './user-data.ts';
 
-export type { Outcome, UserOutcome };
-export interface UserMarks {
-  outcomes: Record<string, Outcome>;
-  rounds: Record<string, number>;
-}
+import { type UserMarks, duplicateKey } from './marks-of.ts';
+
+export type { Outcome, UserOutcome, UserMarks };
+export { duplicateKey, outcomeOf, roundsOf } from './marks-of.ts';
 
 const OUTCOMES = 'outcomes';
 const ROUNDS = 'interviewRounds';
 /** The lists of the older builds, moved into `outcomes` when read. */
 const OLD = { duplicates: 'duplicate', notMine: 'notMine', gone: 'gone' } as const;
 
-/** An address by its canonical form, an analysis by its id. */
-export const duplicateKey = (k: string) => (/^https?:/.test(k) ? canonicalUrl(k) : k);
 const keysOf = (keys: string[]) => [...new Set(keys.map(duplicateKey).filter(Boolean))]; // a list's address has no key ('')
 
 /** All the user's marks, for `vacancies`. */
@@ -35,16 +32,10 @@ export async function userMarks(): Promise<UserMarks> {
     for (const k of old) for (const key of (got[k] as string[]) ?? []) outcomes[key] ??= { kind: OLD[k as keyof typeof OLD], at: k === 'gone' ? at : '' };
     await browser.storage.local.set({ [OUTCOMES]: outcomes });
     await browser.storage.local.remove(old);
+    await changed();
   }
   return { outcomes, rounds: (got[ROUNDS] as Record<string, number> | undefined) ?? {} };
 }
-
-/** The newest outcome on any of the keys. */
-export const outcomeOf = (m: Pick<UserMarks, 'outcomes'>, keys: (string | undefined)[]): Outcome | undefined =>
-  keys.map((k) => (k ? m.outcomes[duplicateKey(k)] : undefined)).filter((o): o is Outcome => !!o).sort((a, b) => b.at.localeCompare(a.at))[0];
-/** The rounds set by hand on any of the keys (0: none set). */
-export const roundsOf = (m: Pick<UserMarks, 'rounds'>, keys: (string | undefined)[]): number =>
-  Math.max(0, ...keys.map((k) => (k ? (m.rounds[duplicateKey(k)] ?? 0) : 0)));
 
 /** The keys whose change changes them, for `storage.onChanged`. */
 export const USER_MARKS = [OUTCOMES, ROUNDS];
@@ -58,6 +49,7 @@ export async function setOutcome(keys: string[], kind: UserOutcome, on: boolean)
     else if (outcomes[k]?.kind === kind) delete outcomes[k];
   }
   await browser.storage.local.set({ [OUTCOMES]: outcomes });
+  await changed();
 }
 
 /** Takes the vacancy's outcome and rounds away from the browser: they are in its folder now. */
@@ -65,6 +57,7 @@ export async function forget(keys: string[]): Promise<void> {
   const { outcomes, rounds } = await userMarks();
   for (const k of keysOf(keys)) delete outcomes[k], delete rounds[k];
   await browser.storage.local.set({ [OUTCOMES]: outcomes, [ROUNDS]: rounds });
+  await changed();
 }
 
 export async function setRounds(keys: string[], n: number): Promise<void> {
@@ -74,4 +67,5 @@ export async function setRounds(keys: string[], n: number): Promise<void> {
     else delete rounds[k];
   }
   await browser.storage.local.set({ [ROUNDS]: rounds });
+  await changed();
 }

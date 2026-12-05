@@ -15,7 +15,8 @@ const LATER = 'hirifyLater';
 export const loadDecisions = async (): Promise<Decisions> => ((await browser.storage.local.get(DECIDED))[DECIDED] as Decisions | undefined) ?? {};
 export const saveDecisions = (d: Decisions) => browser.storage.local.set({ [DECIDED]: d });
 export const loadLater = async (): Promise<Later[]> => ((await browser.storage.local.get(LATER))[LATER] as Later[] | undefined) ?? [];
-export const saveLater = (list: Later[]) => browser.storage.local.set({ [LATER]: list });
+/** Kept on the disk too (lib/user-data.ts; imported when used: the rest of this file is pure, tested without the companion's client). */
+export const saveLater = async (list: Later[]) => (await browser.storage.local.set({ [LATER]: list }), await (await import('./user-data.ts')).changed());
 
 /**
  * The newest message that may be marked read, 0 for none: Telegram keeps one "read up to" per chat, so a message is

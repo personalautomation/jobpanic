@@ -210,6 +210,7 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .funnel .no, .swatch.no { background: var(--no); }
 .funnel .yes, .swatch.yes { background: var(--yes); }
 .funnel .other, .swatch.other { background: var(--muted); }
+.funnel li.round .label { padding-left: 1.2em; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .funnel .refused { color: var(--fg); font-size: 14px; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: baseline; }
@@ -241,7 +242,7 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .dashboard table.vacancies .company .linklike { text-align: left; color: var(--fg); text-decoration: none; }
 .dashboard table.vacancies .company .linklike:hover { text-decoration: underline; }
 .dashboard table.vacancies .company .more { color: var(--accent); }
-.dashboard table.vacancies .when, .dashboard table.vacancies .last { white-space: nowrap; }
+.dashboard table.vacancies td.state { width: 22%; }
 .dashboard table.vacancies tbody tr { cursor: pointer; }
 .dashboard table.vacancies tbody tr:hover { background: var(--card); }
 .dashboard table.vacancies :is(tr.unfit, tr.rejected, tr.duplicate, tr.notMine, tr.gone, tr.withdrawn) { opacity: .75; }
@@ -250,8 +251,6 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .vacancies .acts { justify-content: flex-start; gap: 4px; }
 .vacancies .acts button { font-size: 14px; padding: 1px 6px; }
 /* Narrower screens: the least important columns go, never a horizontal scroll. */
-@media (max-width: 1250px) { .dashboard table.vacancies .last { display: none; } }
-@media (max-width: 1000px) { .dashboard table.vacancies .when { display: none; } }
 @media (max-width: 720px) {
   .dashboard table.vacancies thead { display: none; }
   .dashboard table.vacancies tr { display: grid; grid-template-columns: 1fr auto; border-bottom: 1px solid var(--line); }

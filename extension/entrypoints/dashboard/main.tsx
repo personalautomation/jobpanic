@@ -23,28 +23,9 @@ import { SettingsForm } from '../../lib/SettingsForm.tsx';
 import { loadDecisions, undecided } from '../../lib/hirify-queue.ts';
 import { userMarks } from '../../lib/duplicates.ts';
 import { moveToFolders } from '../../lib/outcome.ts';
+import { phaseLabel, resolutionLabel, stateClass, stateLabel } from '../../lib/stage.ts';
 import { Audit } from './Audit.tsx';
 import { ManualForm } from './ManualForm.tsx';
-
-const phaseLabel = (p: Phase, rounds = 0): string =>
-  ({
-    interview: `${mailKindLabel('interview')}${rounds > 1 ? ` ×${rounds}` : ''}`,
-    talk: `💬 ${tr('переписка', 'in touch')}`,
-    sent: `📨 ${tr('ждём ответа', 'waiting for an answer')}`,
-    draft: `📄 ${tr('не отправлено', 'not sent')}`,
-    fits: `🔎 ${tr('подходит, отклика нет', 'fits, no application')}`,
-    unfit: `🚫 ${tr('не прошла фильтры', 'failed a filter')}`,
-  })[p];
-
-const resolutionLabel = (r: Resolution): string =>
-  ({
-    rejected: mailKindLabel('rejected'),
-    offer: `🎉 ${tr('оффер', 'offer')}`,
-    withdrawn: `↩ ${tr('отказался сам', 'withdrew')}`,
-    gone: `🪦 ${tr('снята', 'taken down')}`,
-    duplicate: `⧉ ${tr('дубль: уже подавался', 'duplicate: applied before')}`,
-    notMine: `✕ ${tr('не моё', 'not mine')}`,
-  })[r];
 
 /** In progress, where they are now; then how the others ended. */
 const PHASES: Phase[] = ['interview', 'talk', 'sent', 'draft', 'fits', 'unfit'];
@@ -387,14 +368,15 @@ function Funnel({ list }: { list: Vacancy[] }) {
       <h3>{tr('Воронка', 'Funnel')}</h3>
       <div className="small">{tr(`Из ${all!.count} вакансий`, `Of ${all!.count} vacancies`)}</div>
       <ol className="funnel">
-        {steps.map(({ step, count, ended }) => {
+        {steps.map(({ step, round, count, ended }) => {
+          const label = round && round > 1 ? tr(`${round}-й раунд`, `Round ${round}`) : name[step];
           const share = step === 'sent' ? '' : percent(count, sent);
           const done = RESOLUTIONS.filter((r) => ended[r]);
           const endedCount = done.reduce((n, r) => n + ended[r]!, 0);
-          const text = [`${name[step]}: ${count}${share ? ` (${share})` : ''}`, ...done.map((r) => `${resolutionLabel(r)}: ${ended[r]}`)].join(', ');
+          const text = [`${label}: ${count}${share ? ` (${share})` : ''}`, ...done.map((r) => `${resolutionLabel(r)}: ${ended[r]}`)].join(', ');
           return (
-            <li key={step} tabIndex={0} aria-label={text} title={text}>
-              <span className="label">{name[step]} <b>{count}</b>{share && <span className="muted"> · {share}</span>}</span>
+            <li key={`${step}${round ?? ''}`} tabIndex={0} aria-label={text} title={text} className={round && round > 1 ? 'round' : undefined}>
+              <span className="label">{label} <b>{count}</b>{share && <span className="muted"> · {share}</span>}</span>
               <span className="track">
                 <span className="bar" style={{ width: `${(100 * count) / max}%` }}>
                   {count > endedCount && <span className="on" style={{ flexGrow: count - endedCount }} />}
@@ -556,6 +538,14 @@ function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolea
   );
 }
 
+/** What the one column leaves out: the step a finished one got to, the date of sending, the filters failed. */
+const stateHint = (v: Vacancy): string =>
+  [
+    v.resolution && v.sent && `${tr('Дошла до', 'Got to')}: ${phaseLabel(v.phase, v.rounds)}`,
+    v.appliedAt && `${tr('Отклик', 'Sent')}: ${fmtDate(v.appliedAt)}`,
+    v.phase === 'unfit' && v.failed.length && `${tr('Не прошла', 'Did not pass')}: ${v.failed.map(shortQuestion).join(', ')}`,
+  ].filter(Boolean).join('\n');
+
 const applications = (n: number) => tr(`+${n} ${n % 10 === 1 && n % 100 !== 11 ? 'отклик' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'отклика' : 'откликов'}`, `+${n} application${n === 1 ? '' : 's'}`);
 
 type RowProps = { online: boolean; waiting: boolean; onChanged: (apps: Application[]) => void; onCompany: (company: string) => void };
@@ -606,24 +596,17 @@ function Row({ v, online, waiting, onChanged, onCompany }: RowProps & { v: Vacan
         <button className="linklike" title={tr('Показать все вакансии этой компании', 'Show all vacancies of this company')} onClick={() => onCompany(v.company)}>{v.company || '—'}</button>
         {v.sameCompany > 0 && <div className="sub"><button className="linklike more" title={tr('Другие отклики в эту компанию', 'Other applications to this company')} onClick={() => onCompany(v.company)}>{applications(v.sameCompany)}</button></div>}
       </td>
-      <td title={v.phase === 'unfit' && v.failed.length ? `${tr('Не прошла', 'Did not pass')}: ${v.failed.map(shortQuestion).join(', ')}` : undefined}>
-        {v.resolution ? (
-          <>
-            <b className={v.resolution === 'rejected' ? 'no' : v.resolution === 'offer' ? 'yes' : undefined}>{resolutionLabel(v.resolution)}</b>
-            {v.sent && <div className="sub muted">{tr('дошла до', 'got to')}: {phaseLabel(v.phase, v.rounds)}</div>}
-          </>
-        ) : (
-          <b className={v.phase === 'interview' || v.phase === 'talk' ? 'yes' : undefined}>{phaseLabel(v.phase, v.rounds)}</b>
-        )}
-        {v.todo && v.todo !== v.phase && <div className="sub todo" title={todoText(v.todo).hint}>{todoText(v.todo).label}</div>}
-      </td>
-      <td className="when">
-        {v.appliedAt && <div>{fmtDate(v.appliedAt)}</div>}
-        {!!v.waitingDays && <div className="sub muted">{tr(`тишина ${v.waitingDays} дн.`, `silent ${v.waitingDays} d`)}</div>}
-      </td>
-      <td className="last">
-        <div>{lastLabel(v.last)}</div>
-        <div className="sub muted">{fmtDate(v.last.at)}{v.letters > 0 && ` · ✉ ${v.letters}`}</div>
+      {/* One column (the user's decision, 2026-12-05): how it ended, else where it is; then what to do and the last event. */}
+      <td className="state" title={stateHint(v)}>
+        <b className={stateClass(v)}>{stateLabel(v)}</b>
+        <div className="sub">
+          {v.todo && v.todo !== v.phase && <span className="todo" title={todoText(v.todo).hint}>{todoText(v.todo).label} · </span>}
+          <span className="muted">
+            {lastLabel(v.last)} {fmtDate(v.last.at)}
+            {v.letters > 0 && ` · ✉ ${v.letters}`}
+            {!!v.waitingDays && ` · ${tr(`тишина ${v.waitingDays} дн.`, `silent ${v.waitingDays} d`)}`}
+          </span>
+        </div>
       </td>
       <td className="num"><Cost v={v} /></td>
       <td className="acts-cell"><Actions v={v} online={online} waiting={waiting} onChanged={onChanged} /></td>
@@ -638,9 +621,7 @@ function Table({ list, ...props }: RowProps & { list: Vacancy[] }) {
         <tr>
           <th>{tr('Позиция', 'Position')}</th>
           <th>{tr('Компания', 'Company')}</th>
-          <th>{tr('Стадия', 'Stage')}</th>
-          <th className="when">{tr('Отклик', 'Sent')}</th>
-          <th className="last">{tr('Последнее', 'Last')}</th>
+          <th className="state">{tr('Стадия', 'Stage')}</th>
           <th className="num">{tr('Стоимость', 'Cost')}</th>
           <th className="acts-cell">{tr('Действия', 'Actions')}</th>
         </tr>

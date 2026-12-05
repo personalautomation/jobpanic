@@ -1,6 +1,7 @@
 // Runs in the background, not in the panel: closing the panel must not lose an answer already paid for.
 // The analysis itself needs no companion (Ubuntu): the rules and the earlier analyses are kept here, the
 // model is called directly. The companion gets every analysis afterwards, when it is running.
+import { syncUserData } from './user-data.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { type ModelResult, RESULT_JSON_SCHEMA, renderReport } from '../../shared/analysis.ts';
 import { boardCandidates } from './boards.ts';
@@ -332,6 +333,7 @@ async function sync(s: Settings): Promise<boolean> {
       if (!r.more) break;
     }
     if (!(await fetchHistory(s))) return false;
+    if (!(await syncUserData(s))) return false;
     // For chats without the companion: the prompt and Claude's answer of every saved analysis.
     const have = new Set(await store.listContextIds());
     const missing = (await store.listVacancies()).filter((v) => v.id !== v.clientId && !have.has(store.stableId(v)));
