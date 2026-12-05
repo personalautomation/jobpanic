@@ -9,7 +9,7 @@ import { messageOf, useAction } from '../../lib/action.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { type Application, deleteVacancy, hirifyQueue, mailQuestions, openFolder, prepareCv, setTitle } from '../../lib/companion.ts';
 import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
-import { type Focus, QUIET_DAYS, type Phase, type Resolution, type Share, type Todo, type Vacancy, funnel, isDecided, sentByDay, shares, vacancies } from '../../lib/dashboard.ts';
+import { type Focus, QUIET_DAYS, type Phase, type Resolution, type Share, type Todo, type Vacancy, decidedPages, funnel, isDecided, sentByDay, shares, vacancies } from '../../lib/dashboard.ts';
 import { type Dashboard, OldBackground, dashboard, setMark, storeApplication } from '../../lib/engine-client.ts';
 import { MarkButton } from '../../lib/MarkButton.tsx';
 import { sumCosts, usd } from '../../../shared/price.ts';
@@ -20,7 +20,7 @@ import { mount } from '../../lib/mount.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { SettingsForm } from '../../lib/SettingsForm.tsx';
-import { loadDecisions, undecided } from '../../lib/hirify-queue.ts';
+import { elsewhere, keptDecisions, loadDecisions, undecided } from '../../lib/hirify-queue.ts';
 import { userMarks } from '../../lib/duplicates.ts';
 import { moveToFolders } from '../../lib/outcome.ts';
 import { phaseLabel, resolutionLabel } from '../../lib/stage.ts';
@@ -140,7 +140,13 @@ function DashboardPage() {
       // The Telegram part takes a few seconds: the rest does not wait for it.
       if (settings.hirifyKey)
         void Promise.all([hirifyQueue(settings), loadDecisions()])
-          .then(([q, decided]) => n === asked.current && setHirify(undecided(q.items, decided).length))
+          .then(([q, stored]) => {
+            if (n !== asked.current) return;
+            // Those decided outside the Hirify window need nothing there either (the window marks them when opened).
+            const decided = keptDecisions(q.items, stored);
+            const pages = decidedPages(vacancies({ ...d, ...m }), m.outcomes);
+            setHirify(undecided(q.items, decided).length - elsewhere(q.items, decided, pages).length);
+          })
           .catch((e) => void logProblem('Hirify queue not read', e));
       const questions = await mailQuestions(settings);
       if (n === asked.current) setMail(questions);

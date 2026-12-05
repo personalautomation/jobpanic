@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AnalysisResult } from '../../../shared/analysis.ts';
 import { locale, tr } from '../../../shared/i18n.ts';
-import type { HirifyQueueItem } from '../../../shared/telegram.ts';
+import type { HirifyQueueItem, HirifySkipped } from '../../../shared/telegram.ts';
 import { messageOf } from '../../lib/action.ts';
 import { analyzePage } from '../../lib/analyze-page.ts';
 import { ApplicationLink, fmtDate } from '../../lib/ApplicationInfo.tsx';
@@ -15,7 +15,10 @@ import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
 import { type Application, hirifyQueue, markHirifyRead } from '../../lib/companion.ts';
 import type { PageCapture } from '../../lib/extract.ts';
 import { HirifyGone, type HirifyVacancy, readHirifyVacancy } from '../../lib/hirify.ts';
-import { type Decision, type Decisions, type Later, loadDecisions, loadLater, readUpTo, saveDecisions, saveLater } from '../../lib/hirify-queue.ts';
+import { type Decision, type Decisions, type Later, elsewhere, hirifyPage, itemKey, keptDecisions, loadDecisions, loadLater, readUpTo, saveDecisions, saveLater } from '../../lib/hirify-queue.ts';
+import { decidedPages, vacancies } from '../../lib/dashboard.ts';
+import { dashboard } from '../../lib/engine-client.ts';
+import { userMarks } from '../../lib/duplicates.ts';
 import { setOutcome } from '../../lib/duplicates.ts';
 import { highlight, quotesOf } from '../../lib/highlight.ts';
 import { useLang } from '../../lib/lang.ts';
@@ -32,19 +35,24 @@ interface Entry {
   state: State;
 }
 
-const hirifyPage = (slug: string) => `https://hirify.me/jobs/${slug}`;
+/** The canonical addresses of the vacancies decided anywhere (the dashboard's rule), from the browser's copy. */
+async function pagesDecided(): Promise<Set<string>> {
+  const [d, m] = await Promise.all([dashboard(false), userMarks()]);
+  return decidedPages(vacancies({ ...d, ...m }), m.outcomes);
+}
 
 export function HirifyWindow() {
   useLang();
   const [items, setItems] = useState<Read[] | null>(null);
   const [error, setError] = useState('');
   const [at, setAt] = useState(0);
-  const [entries, setEntries] = useState<Record<number, Entry>>({});
+  const [entries, setEntries] = useState<Record<string, Entry>>({});
+  const [skipped, setSkipped] = useState<HirifySkipped[]>([]);
   const [decided, setDecided] = useState<Decisions>({});
   const [later, setLater] = useState<Later[]>([]);
   const [live, setLiveMap] = useState<Record<string, Application | null>>({});
   const [markError, setMarkError] = useState('');
-  const started = useRef(new Set<number>());
+  const started = useRef(new Set<string>());
   const known = useRef(entries);
   known.current = entries;
 
@@ -52,20 +60,24 @@ export function HirifyWindow() {
     void (async () => {
       try {
         const [queue, stored] = await Promise.all([hirifyQueue(await loadSettings()), loadDecisions()]);
+        setSkipped(queue.skipped ?? []);
         // A decision of a message read meanwhile (here or in Telegram) is done with.
-        const kept = Object.fromEntries(Object.entries(stored).filter(([id]) => queue.items.some((i) => i.messageId === Number(id)))) as Decisions;
+        const kept = keptDecisions(queue.items, stored);
+        // Decided outside this window (sent, an outcome, "not mine at all"): needs nothing here.
+        const pages = await pagesDecided().catch((e) => (void logProblem('Hirify queue: decided vacancies not read', e), new Set<string>()));
+        for (const i of elsewhere(queue.items, kept, pages)) kept[itemKey(i)] = 'elsewhere';
         void saveDecisions(kept);
         setDecided(kept);
         // Taken down, found last time: not shown again.
-        const items = queue.items.map((i) => (kept[i.messageId] === 'gone' ? { ...i, gone: true } : i));
+        const items = queue.items.map((i) => (kept[itemKey(i)] === 'gone' ? { ...i, gone: true } : i));
         setItems(items);
         // Decided last time while an earlier one was not: marked now, if nothing before them is left.
         now.current = { decided: kept, items };
         void markDecided();
-        const visible = queue.items.filter((i) => kept[i.messageId] !== 'gone');
+        const visible = queue.items.filter((i) => kept[itemKey(i)] !== 'gone');
         // The vacancy named in the address (a reload, a copied link), else the first one not decided.
         const asked = visible.findIndex((i) => i.slug === new URLSearchParams(location.search).get('job'));
-        setAt(Math.max(0, asked >= 0 ? asked : visible.findIndex((i) => !kept[i.messageId])));
+        setAt(Math.max(0, asked >= 0 ? asked : visible.findIndex((i) => !kept[itemKey(i)])));
       } catch (e) {
         void logProblem('Hirify queue not read', e);
         setError(messageOf(e));
@@ -75,11 +87,12 @@ export function HirifyWindow() {
   }, []);
 
   const analyse = useCallback(async (item: HirifyQueueItem, force = false) => {
-    const set = (e: Partial<Entry>) => setEntries((x) => ({ ...x, [item.messageId]: { ...x[item.messageId]!, ...e } }));
+    const key = itemKey(item);
+    const set = (e: Partial<Entry>) => setEntries((x) => ({ ...x, [key]: { ...x[key]!, ...e } }));
     const url = hirifyPage(item.slug);
-    setEntries((x) => ({ ...x, [item.messageId]: { ...x[item.messageId], state: { kind: 'loading', url, step: 'page' } } }));
+    setEntries((x) => ({ ...x, [key]: { ...x[key], state: { kind: 'loading', url, step: 'page' } } }));
     try {
-      const had = known.current[item.messageId];
+      const had = known.current[key];
       // Read once: each read is one of the day's allowance.
       const read = had?.page ? { vacancy: had.vacancy, page: had.page, original: had.original } : await readHirifyVacancy((await loadSettings()).hirifyKey, item.slug);
       set(read);
@@ -101,8 +114,8 @@ export function HirifyWindow() {
     if (item && new URLSearchParams(location.search).get('job') !== item.slug) history.replaceState(null, '', `?job=${encodeURIComponent(item.slug)}`);
   }, [item]);
   useEffect(() => {
-    if (!item || started.current.has(item.messageId)) return;
-    started.current.add(item.messageId);
+    if (!item || started.current.has(itemKey(item))) return;
+    started.current.add(itemKey(item));
     void analyse(item);
   }, [item, analyse]);
 
@@ -138,11 +151,12 @@ export function HirifyWindow() {
     }
   };
 
-  /** The decision on a vacancy of the queue, kept until its message is marked read. */
-  const record = (i: HirifyQueueItem, kind: Decision) => {
+  /** The decision on vacancies of the queue, kept until their message is marked read. */
+  const record = (list: HirifyQueueItem[], kind: Decision) => {
     // The reveal does not take the place of a decision made before it.
-    if (kind === 'revealed' && now.current.decided[i.messageId]) return now.current.decided;
-    const next = { ...now.current.decided, [i.messageId]: kind };
+    const fresh = list.filter((i) => !(kind === 'revealed' && now.current.decided[itemKey(i)]));
+    if (!fresh.length) return now.current.decided;
+    const next = { ...now.current.decided, ...Object.fromEntries(fresh.map((i) => [itemKey(i), kind])) };
     now.current = { ...now.current, decided: next };
     setDecided(next);
     void saveDecisions(next);
@@ -150,42 +164,57 @@ export function HirifyWindow() {
     return next;
   };
 
+  // Back from another tab (the vacancy sent or given an outcome there): what is decided anywhere now needs nothing here.
+  useEffect(() => {
+    const again = () => {
+      if (document.visibilityState !== 'visible' || !now.current.items) return;
+      void pagesDecided()
+        .then((pages) => {
+          const list = elsewhere(now.current.items ?? [], now.current.decided, pages).filter((i) => !(i as Read).read);
+          if (list.length) record(list, 'elsewhere');
+        })
+        .catch((e) => logProblem('Hirify queue: decided vacancies not read', e));
+    };
+    document.addEventListener('visibilitychange', again);
+    return () => document.removeEventListener('visibilitychange', again);
+  }, []);
+
   // Taken down: decided by itself and left out of the window; the one after it takes its place.
   gone.current = (i) => {
     // One before the vacancy shown leaves the list: the index follows, or the window would jump past one.
     const visible = now.current.items?.filter((x) => !x.gone) ?? [];
-    const was = visible.findIndex((x) => x.messageId === i.messageId);
+    const was = visible.findIndex((x) => itemKey(x) === itemKey(i));
     setAt((n) => (was >= 0 && was < Math.min(n, visible.length - 1) ? n - 1 : n));
-    record(i, 'gone');
-    const items = now.current.items?.map((x) => (x.messageId === i.messageId ? { ...x, gone: true } : x)) ?? null;
+    record([i], 'gone');
+    const items = now.current.items?.map((x) => (itemKey(x) === itemKey(i) ? { ...x, gone: true } : x)) ?? null;
     now.current = { ...now.current, items };
     setItems(items);
   };
 
   const decide = (kind: Decision) => {
     if (!item || !items) return;
-    const next = record(item, kind);
+    const next = record([item], kind);
     // Shown on the dashboard and the vacancy's page too (stage "Duplicate", or "unfit").
     if (kind === 'duplicate' || kind === 'no') {
-      const st = entries[item.messageId]?.state;
+      const st = entries[itemKey(item)]?.state;
       void setOutcome([hirifyPage(item.slug), ...(st?.kind === 'done' ? [st.data.sessionId, st.data.clientId ?? ''] : [])], kind === 'no' ? 'notMine' : 'duplicate', true).catch((e) => logProblem('Hirify outcome not saved', e));
     }
     if (kind === 'later') {
-      const d = entries[item.messageId]?.state;
+      const d = entries[itemKey(item)]?.state;
       const id = d?.kind === 'done' ? (d.data.clientId ?? d.data.sessionId) : '';
       const list = [...later.filter((l) => l.slug !== item.slug), { slug: item.slug, title: item.title, id, at: new Date().toISOString() }];
       setLater(list);
       void saveLater(list);
     }
     if (kind !== 'revealed') {
-      const after = shown.findIndex((i, n) => n > at && !next[i.messageId] && !i.read);
+      const after = shown.findIndex((i, n) => n > at && !next[itemKey(i)] && !i.read);
       if (after >= 0) setAt(after);
     }
   };
 
   // The vacancy shown, analysed and not decided here (a view is no outcome), holds the window (lib/decision.ts).
-  const shownState = item ? entries[item.messageId]?.state : undefined;
-  const outcome = item ? decided[item.messageId] : undefined;
+  const shownState = item ? entries[itemKey(item)]?.state : undefined;
+  const outcome = item ? decided[itemKey(item)] : undefined;
   const holdIds = shownState?.kind === 'done' ? [shownState.data.sessionId, shownState.data.clientId ?? ''].filter(Boolean) : [];
   useHold({
     ids: holdIds,
@@ -197,23 +226,23 @@ export function HirifyWindow() {
 
   /** ← →: a vacancy left once its analysis (or its error) was shown counts as read (the user's decision, 2026-12-02). */
   const go = (n: number) => {
-    const state = item && entries[item.messageId]?.state;
-    if (item && !now.current.decided[item.messageId] && !item.read && (state?.kind === 'done' || state?.kind === 'error')) record(item, 'seen');
+    const state = item && entries[itemKey(item)]?.state;
+    if (item && !now.current.decided[itemKey(item)] && !item.read && (state?.kind === 'done' || state?.kind === 'error')) record([item], 'seen');
     setAt(n);
   };
 
   if (error) return <main className="app"><div className="banner error">{error}</div></main>;
   if (!items) return <main className="app"><p className="muted">{tr('Читаю очередь Hirify в Telegram…', 'Reading the Hirify queue in Telegram…')}</p></main>;
-  if (!shown.length) return <main className="app"><p>{tr('В очереди Hirify ничего нет: все сообщения бота прочитаны.', 'The Hirify queue is empty: every message of the bot is read.')}</p><LaterList later={later} setLater={setLater} /></main>;
+  if (!shown.length) return <main className="app"><p>{tr('В очереди Hirify ничего нет: все сообщения бота прочитаны.', 'The Hirify queue is empty: every message of the bot is read.')}</p><SkippedList skipped={skipped} /><LaterList later={later} setLater={setLater} /></main>;
 
-  const entry = item && entries[item.messageId];
-  const decision = item && (decided[item.messageId] ?? (item.read ? 'read' : undefined));
-  const left = shown.filter((i) => !decided[i.messageId] && !i.read).length;
-  /** Earlier vacancies not decided: until they are, this one's message is not marked read. */
-  const waiting = items.filter((i) => i.messageId < (item?.messageId ?? 0) && !i.read && !decided[i.messageId]).length;
+  const entry = item && entries[itemKey(item)];
+  const decision = item && (decided[itemKey(item)] ?? (item.read ? 'read' : undefined));
+  const left = shown.filter((i) => !decided[itemKey(i)] && !i.read).length;
+  /** Earlier vacancies not decided (of its own message too): until they are, this one's message is not marked read. */
+  const waiting = items.filter((i) => i.messageId <= (item?.messageId ?? 0) && i !== item && !i.read && !decided[itemKey(i)]).length;
   const label = (d: Decision | 'read') =>
     d === 'gone' ? tr('снята с Hirify', 'taken down from Hirify') : d === 'duplicate' ? tr('⧉ дубль: уже подавался', '⧉ duplicate: applied already') : d === 'seen' ? tr('👁 прочитана', '👁 read') :
-    d === 'no' ? tr('✕ не моё', '✕ not mine') : d === 'later' ? tr('⏸ позже', '⏸ later') : d === 'revealed' ? tr('↗ раскрыта', '↗ revealed') : tr('✓ прочитано в Telegram', '✓ read in Telegram');
+    d === 'no' ? tr('✕ не моё', '✕ not mine') : d === 'later' ? tr('⏸ позже', '⏸ later') : d === 'revealed' ? tr('↗ раскрыта', '↗ revealed') : d === 'elsewhere' ? tr('✓ решена вне окна', '✓ decided elsewhere') : tr('✓ прочитано в Telegram', '✓ read in Telegram');
 
   return (
     <div className="hirify-page">
@@ -263,9 +292,26 @@ export function HirifyWindow() {
             noOriginal
           />
         )}
+        <SkippedList skipped={skipped} />
         <LaterList later={later} setLater={setLater} />
       </aside>
     </div>
+  );
+}
+
+/** The bot's unread messages without a vacancy, whole: one the code missed is seen. */
+function SkippedList({ skipped }: { skipped: HirifySkipped[] }) {
+  if (!skipped.length) return null;
+  return (
+    <details className="small">
+      <summary className="muted">{tr(`Сообщения бота без вакансий: ${skipped.length}`, `The bot's messages without a vacancy: ${skipped.length}`)}</summary>
+      {skipped.map((m) => (
+        <div key={m.messageId}>
+          <div className="muted">{fmtDate(m.at)}</div>
+          <p style={{ whiteSpace: 'pre-wrap' }}>{m.text}</p>
+        </div>
+      ))}
+    </details>
   );
 }
 

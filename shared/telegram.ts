@@ -103,14 +103,25 @@ export interface HirifyQueueItem {
   at: string;
   /** Its name in Hirify's API and in the address of its page. */
   slug: string;
-  /** The first line of the message: the title and the company. */
+  /** The first line of the message (the title and the company); of a message with several vacancies, the words of its link. */
   title: string;
+}
+
+/** A message of the bot without a vacancy (a greeting, a reminder): its whole text, shown to the user. */
+export interface HirifySkipped {
+  messageId: number;
+  at: string;
+  text: string;
+  /** Its links and buttons' addresses (older companions send none). */
+  links?: string[];
 }
 
 export interface HirifyQueue {
   items: HirifyQueueItem[];
   /** The bot's messages not read, those without a vacancy too. */
   unread: number;
+  /** Those without a vacancy; older companions send none. */
+  skipped?: HirifySkipped[];
 }
 
 /**

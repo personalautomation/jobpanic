@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { tr } from '../../shared/i18n.ts';
-import type { HirifyQueue, TelegramChatKind, TelegramChatLink, TelegramLogin, TelegramMessage, TelegramStatus, TelegramThread } from '../../shared/telegram.ts';
+import type { HirifyQueue, HirifySkipped, TelegramChatKind, TelegramChatLink, TelegramLogin, TelegramMessage, TelegramStatus, TelegramThread } from '../../shared/telegram.ts';
 import { type TelegramSender, TelegramUnconfirmed } from './telegram-send.ts';
 
 const BRIDGE = process.env.TG_BRIDGE || path.join(os.homedir(), '.local', 'lib', 'jobpanic', 'tg-bridge');
@@ -341,21 +341,42 @@ export async function telegramThreads(chats: TelegramChatLink[], usernames: stri
 export const HIRIFY_BOT = 'hirifyme_bot';
 const HIRIFY_JOB = /^https?:\/\/(?:www\.)?hirify\.me\/(?:[a-z]{2}\/)?jobs\/(\d+-[\w-]+)/;
 
-/** Every address a message holds: in its text, its links and its buttons. */
-function urlsOf(m: Td): string[] {
+/** Every address a message holds, with the words it stands on (a link's text, a button's), in their order. */
+function linksOf(m: Td): { url: string; label: string }[] {
   const c = m.content as Td | undefined;
   const text = (c?.text ?? c?.caption) as Td | undefined;
-  const found = [...(String(text?.text ?? '').match(/https?:\/\/[^\s<>"')]+/g) ?? [])];
+  const whole = String(text?.text ?? '');
+  const found = [...whole.matchAll(/https?:\/\/[^\s<>"')]+/g)].map((x) => ({ url: x[0], label: '', at: x.index ?? 0 }));
   for (const e of (text?.entities as Td[] | undefined) ?? []) {
     const url = (e.type as Td | undefined)?.url;
-    if (typeof url === 'string') found.push(url);
+    const at = Number(e.offset ?? 0);
+    if (typeof url === 'string') found.push({ url, label: whole.slice(at, at + Number(e.length ?? 0)), at });
   }
+  found.sort((a, b) => a.at - b.at);
   for (const row of ((m.reply_markup as Td | undefined)?.rows as Td[][] | undefined) ?? [])
     for (const b of row) {
       const url = (b.type as Td | undefined)?.url;
-      if (typeof url === 'string') found.push(url);
+      if (typeof url === 'string') found.push({ url, label: String(b.text ?? ''), at: Infinity });
     }
-  return found;
+  return found.map(({ url, label }) => ({ url, label: label.trim() }));
+}
+
+/**
+ * The vacancies a message of the bot names, each once, in their order: one message may hold several (a list of new
+ * companies' vacancies). Its title: of one vacancy the message's first line; of several, the words of its link when
+ * they say more than "open", else the first line.
+ */
+export function vacanciesOf(m: Td): { slug: string; title: string }[] {
+  const first = contentText(m.content as Td).split('\n')[0]!.trim();
+  const out: { slug: string; title: string; label: string }[] = [];
+  for (const { url, label } of linksOf(m)) {
+    const slug = url.match(HIRIFY_JOB)?.[1];
+    if (!slug) continue;
+    const had = out.find((x) => x.slug === slug);
+    if (had) had.label ||= label;
+    else out.push({ slug, title: first, label });
+  }
+  return out.map(({ slug, title, label }) => ({ slug, title: out.length > 1 && label.length > 12 ? label : title }));
 }
 
 async function ready(): Promise<Bridge> {
@@ -389,15 +410,39 @@ export async function hirifyQueue(limit = 500): Promise<HirifyQueue> {
       break;
     }
   }
-  const items = !whole ? [] : all
-    .filter((m) => Number(m.id) > lastRead && !m.is_outgoing)
-    .reverse()
-    .flatMap((m) => {
-      const slug = urlsOf(m).map((u) => u.match(HIRIFY_JOB)?.[1]).find(Boolean);
-      return slug ? [{ messageId: Number(m.id), at: new Date(Number(m.date) * 1000).toISOString(), slug, title: contentText(m.content as Td).split('\n')[0].trim() }] : [];
-    })
+  const mine = !whole ? [] : all.filter((m) => Number(m.id) > lastRead && !m.is_outgoing).reverse();
+  const items = mine
+    .flatMap((m) => vacanciesOf(m).map((v) => ({ messageId: Number(m.id), at: new Date(Number(m.date) * 1000).toISOString(), ...v })))
     .slice(0, limit);
-  return { items, unread };
+  // Shown whole to the user, so that one the code missed is seen (never logged: the bot's texts).
+  const skipped = mine
+    .filter((m) => !vacanciesOf(m).length)
+    .map((m) => ({ messageId: Number(m.id), at: new Date(Number(m.date) * 1000).toISOString(), text: contentText(m.content as Td), links: [...new Set(linksOf(m).map((l) => l.url))] }));
+  return { items, unread, skipped };
+}
+
+/**
+ * The bot's messages since `since` that name no vacancy, read or not: its news of the applications sent through Hirify
+ * (a refusal names hirify.me/applications/<id> in its button), read by the mail check as letters (the user's decision,
+ * 2026-12-05). Reading only: getChatHistory sets no "read" mark. Null when Telegram is not set up here.
+ */
+export async function hirifyNotices(since: Date): Promise<HirifySkipped[] | null> {
+  if ((await telegramStatus()).state !== 'ready') return null;
+  const b = await ready();
+  const chat = await b.call({ '@type': 'searchPublicChat', username: HIRIFY_BOT });
+  const out: HirifySkipped[] = [];
+  let from = 0;
+  for (let tries = 0; tries < 50; tries++) {
+    const r = await b.call({ '@type': 'getChatHistory', chat_id: Number(chat.id), from_message_id: from, offset: 0, limit: 100, only_local: false });
+    const got = ((r.messages as Td[] | undefined) ?? []).filter((m) => Number(m.id) !== from);
+    if (!got.length) break;
+    for (const m of got)
+      if (Number(m.date) * 1000 >= since.getTime() && !m.is_outgoing && !vacanciesOf(m).length)
+        out.push({ messageId: Number(m.id), at: new Date(Number(m.date) * 1000).toISOString(), text: contentText(m.content as Td), links: [...new Set(linksOf(m).map((l) => l.url))] });
+    from = Number(got.at(-1)!.id);
+    if (Number(got.at(-1)!.date) * 1000 < since.getTime()) break;
+  }
+  return out.reverse();
 }
 
 /**
