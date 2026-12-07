@@ -1,5 +1,6 @@
+import { SAME_SIMILARITY } from '../../../shared/match.ts';
 import { TelegramSend } from '../../lib/TelegramSend.tsx';
-import { StateOr, useVacancyStates } from '../../lib/vacancy-state.tsx';
+import { StateBadge, StateOr, useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   type Answer,
@@ -597,7 +598,35 @@ function PanelHold({ tabId, state, app, setLive }: { tabId: number; state: Extra
   // The model's "not mine at all" (q1 no) needs no answer, also before the browser has its row.
   const hold = useHold({ ids, urls, reopen: decidePage(d.sessionId), tabId, site, active: d.result.answers.q1?.answer !== 'no', known: app?.status === 'applied', changed: app });
   return (
-    <DecisionBar id={d.sessionId} ids={ids} urls={urls} company={d.result.vacancy.company} online={state.link === 'ok'} canSend={state.link === 'ok' || state.link === 'offline'} onApp={(a) => setLive(d.sessionId, a)} hold={hold} />
+    <DecisionBar id={d.sessionId} ids={ids} urls={urls} company={d.result.vacancy.company} online={state.link === 'ok'} canSend={state.link === 'ok' || state.link === 'offline'} onApp={(a) => setLive(d.sessionId, a)} hold={hold} repeat={d.cached ? state.page.url : undefined} />
+  );
+}
+
+/**
+ * Of a repeat: how sure it is the same vacancy (the same address, else the text's similarity), and how that vacancy ended
+ * (its outcome, else its phase), so that "Дубль" is pressed knowing it.
+ */
+function RepeatInfo({ d, changed }: { d: AnalyzeResponse; changed?: unknown }) {
+  const stateOf = useVacancyStates(changed);
+  // An older companion does not send it: the match of that analysis among the earlier ones has it.
+  const by = d.cachedBy ?? d.previous?.matches.find((m) => m.same && m.sessionId === d.sessionId);
+  const v = stateOf(d.sessionId, d.clientId);
+  const sure = !!by && (by.sameUrl || by.similarity >= 95);
+  return (
+    <>
+      {by && (
+        <span
+          className={`repeat-by ${sure ? 'sure' : 'unsure'}`}
+          title={tr(
+            `Повтор находится по тому же адресу или по тексту, совпадающему от ${SAME_SIMILARITY * 100}%. Чем ближе к 100%, тем вернее; при сомнении нажмите ↻.`,
+            `A repeat is found by the same address or by a text matching from ${SAME_SIMILARITY * 100}%. The closer to 100%, the surer; when in doubt press ↻.`,
+          )}
+        >
+          {sure ? '✓' : '≈'} {by.sameUrl ? tr(`тот же адрес, текст ${by.similarity}%`, `same address, text ${by.similarity}%`) : tr(`по тексту: ${by.similarity}%`, `by the text: ${by.similarity}%`)}
+        </span>
+      )}
+      {v && <> {tr('Что с той вакансией', 'What became of it')}: <StateBadge v={v} />.</>}
+    </>
   );
 }
 
@@ -617,7 +646,7 @@ function PreviousBanner({ d, app, onForce }: { d: AnalyzeResponse; app: Applicat
       {d.cached ? (
         <div className="sub">
           {tr(`Уже анализировали ${fmtDate(d.cachedAt)}, показан тот анализ без нового запроса к Claude`, `Analysed before on ${fmtDate(d.cachedAt)}; that analysis is shown without a new Claude request`)}
-          {p.sameCount > 1 ? tr(` (всего анализов этой вакансии: ${p.sameCount})`, ` (analyses of this vacancy: ${p.sameCount})`) : ''}.{' '}
+          {p.sameCount > 1 ? tr(` (всего анализов этой вакансии: ${p.sameCount})`, ` (analyses of this vacancy: ${p.sameCount})`) : ''}. <RepeatInfo d={d} changed={app} />{' '}
           <a href="#" onClick={(e) => (e.preventDefault(), onForce())}>↻ {tr('Проанализировать заново', 'Analyse again')}</a>
         </div>
       ) : same.length ? (
@@ -895,7 +924,7 @@ export function Analysis({ state, onForce, live, setLive, noOriginal }: {
         // No status from the browser's memory: it may be old. It and the actions come with the companion.
         <div className={`banner small ${state.link === 'waiting' ? 'info' : 'warn'}`}>
           {state.link === 'waiting' && <span className="spinner-inline" />}{' '}
-          {d.cached ? tr(`Уже анализировали ${fmtDate(d.cachedAt)}, показан тот анализ.`, `Analysed before on ${fmtDate(d.cachedAt)}; that analysis is shown.`) : tr('Анализ готов.', 'The analysis is ready.')}{' '}
+          {d.cached ? <>{tr(`Уже анализировали ${fmtDate(d.cachedAt)}, показан тот анализ.`, `Analysed before on ${fmtDate(d.cachedAt)}; that analysis is shown.`)} <RepeatInfo d={d} /></> : tr('Анализ готов.', 'The analysis is ready.')}{' '}
           {state.link === 'waiting'
             ? tr('Связываюсь с companion…', 'Contacting the companion…')
             : state.link === 'unsaved'

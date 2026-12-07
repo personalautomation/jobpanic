@@ -17,11 +17,11 @@ import type { PageCapture } from '../../lib/extract.ts';
 import { HirifyGone, type HirifyVacancy, readHirifyVacancy } from '../../lib/hirify.ts';
 import { type Decision, type Decisions, type Later, elsewhere, hirifyPage, itemKey, loadDecisions, loadLater, messageOfKey, readUpTo, saveDecisions, saveLater, settled } from '../../lib/hirify-queue.ts';
 import { decidedPages, vacancies } from '../../lib/dashboard.ts';
-import { dashboard } from '../../lib/engine-client.ts';
+import { dashboard, storeApplication } from '../../lib/engine-client.ts';
 import { setOutcome, userMarks } from '../../lib/duplicates.ts';
 import { highlight, quotesOf } from '../../lib/highlight.ts';
 import { useLang } from '../../lib/lang.ts';
-import { useHold } from '../../lib/DecisionBar.tsx';
+import { duplicateOfRepeat, useHold } from '../../lib/DecisionBar.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { Analysis, type State } from '../sidepanel/App.tsx';
@@ -195,8 +195,14 @@ export function HirifyWindow() {
     if (!item || !items) return;
     const next = record([item], kind);
     // Shown on the dashboard and the vacancy's page too (stage "Duplicate", or "unfit").
-    if (kind === 'duplicate' || kind === 'no') {
-      const st = entries[itemKey(item)]?.state;
+    const st = entries[itemKey(item)]?.state;
+    if (kind === 'duplicate' && st?.kind === 'done' && st.data.cached) {
+      // A repeat: that vacancy is the duplicate, and Hirify's page becomes one of its addresses.
+      const id = st.data.sessionId;
+      void duplicateOfRepeat([hirifyPage(item.slug), id, st.data.clientId ?? ''], id, hirifyPage(item.slug), st.link === 'ok')
+        .then((a) => a && (void storeApplication(a), setLiveMap((m) => ({ ...m, [id]: a }))))
+        .catch((e) => logProblem('repeat not marked a duplicate', e));
+    } else if (kind === 'duplicate' || kind === 'no') {
       void setOutcome([hirifyPage(item.slug), ...(st?.kind === 'done' ? [st.data.sessionId, st.data.clientId ?? ''] : [])], kind === 'no' ? 'notMine' : 'duplicate', true).catch((e) => logProblem('Hirify outcome not saved', e));
     }
     if (kind === 'later') {
@@ -277,7 +283,7 @@ export function HirifyWindow() {
             <HirifyOriginal key={entry.state.data.clientId ?? entry.state.data.sessionId} d={entry.state.data} page={entry.state.page} onRevealed={() => void decide('revealed')} inRow />
           )}
           <span>
-            <button onClick={() => void decide('duplicate')} title={tr('Уже подавался на неё: пометить прочитанным в Telegram и перейти к следующей', 'Applied to it already: mark it read in Telegram and go to the next one')}>⧉ {tr('Дубль', 'Duplicate')}</button>{' '}
+            <button className={entry?.state.kind === 'done' && entry.state.data.cached && !decision ? 'pulse' : undefined} onClick={() => void decide('duplicate')} title={tr('Уже подавался на неё: пометить прочитанным в Telegram и перейти к следующей', 'Applied to it already: mark it read in Telegram and go to the next one')}>⧉ {tr('Дубль', 'Duplicate')}</button>{' '}
             <button onClick={() => void decide('no')} title={tr('Не подходит: пометить прочитанным в Telegram и перейти к следующей', 'Not a fit: mark it read in Telegram and go to the next one')}>✕ {tr('Не моё', 'Not mine')}</button>{' '}
             <button onClick={() => void decide('later')} title={tr('В список «Отложенные» и к следующей; в Telegram пометить прочитанным', 'To the "Later" list and on to the next one; marked read in Telegram')}>⏸ {tr('Позже', 'Later')}</button>
           </span>

@@ -28,6 +28,8 @@ export interface AnalyzeResponse extends PostProcessed {
   /** True when the vacancy was analysed before and this is that earlier result (no new LLM call). */
   cached: boolean;
   cachedAt?: string;
+  /** Of a repeat: how it was found (the same address, the text's similarity in %): how sure it is. */
+  cachedBy?: RepeatBy;
   previous: Previous;
   /** Saved result of the original posting search for this session (null if not searched yet). */
   source: SourceResult | null;
@@ -56,6 +58,8 @@ export interface Application extends Markable {
   /** The application sent in Telegram. */
   telegram?: { sent?: TelegramSent[]; contacts?: string[]; removed?: string[]; chats?: TelegramChatLink[] };
 }
+
+export interface RepeatBy { sameUrl: boolean; similarity: number }
 
 export interface Previous {
   /** Earlier analyses of the same vacancy (all of them, matches is capped). */
@@ -294,6 +298,10 @@ export interface SavedVacancy {
 /** "The same vacancy as…" another one: the one without a folder joins the other's folder. */
 export const joinVacancy = (s: Settings, id: string, other: string) =>
   inSession<{ application: Application }>(s, id, 'join', { other });
+
+/** "Дубль" of a repeat: the page shown becomes an address of the vacancy analysed before (its folder; null: none yet). */
+export const addAddress = (s: Settings, id: string, url: string) =>
+  inSession<{ application: Application | null }>(s, id, 'address', { url });
 
 export const savedVacancy = (s: Settings, id: string) =>
   inSession<SavedVacancy>(s, id, 'vacancy');

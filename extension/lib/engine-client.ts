@@ -7,7 +7,7 @@ import type { Mark } from '../../shared/marks.ts';
 import type { MemoryEntry } from '../../shared/handoff.ts';
 import type { SourceResult, WebSearch, WebVacancy } from '../../shared/source.ts';
 import type { Candidate } from './boards.ts';
-import { type AnalyzeResponse, type Application, CompanionOffline, type SavedVacancy, type SessionMeta, markNow } from './companion.ts';
+import { type AnalyzeResponse, type Application, CompanionOffline, type RepeatBy, type SavedVacancy, type SessionMeta, markNow } from './companion.ts';
 import type { Source } from './dashboard.ts';
 import { loadSettings } from './settings.ts';
 import type { PageCapture } from './extract.ts';
@@ -15,7 +15,7 @@ import { logProblem, withDetails } from './problems.ts';
 import { BUILD_ID } from './version.ts';
 
 /** An answer known without the companion: no status, no vacancy folder, no original posting. */
-export type LocalAnswer = MemoryEntry['data'] & { clientId?: string; cached: boolean; cachedAt?: string };
+export type LocalAnswer = MemoryEntry['data'] & { clientId?: string; cached: boolean; cachedAt?: string; cachedBy?: RepeatBy };
 
 /** The API refused a call from the browser (why), the companion can make it. */
 export type Refused = { useCompanion: string };

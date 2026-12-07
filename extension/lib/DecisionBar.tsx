@@ -2,11 +2,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
 import { canonicalUrl, namesOneJob } from '../../shared/urls.ts';
-import type { Application } from './companion.ts';
 import { decided as isDone, holdTab, releaseTab } from './decision.ts';
 import { USER_MARKS, setOutcome } from './duplicates.ts';
 import { OUTCOME } from './stage.ts';
 import { dashboard, history, setMark, storeApplication } from './engine-client.ts';
+import { type Application, addAddress } from './companion.ts';
+import { loadSettings } from './settings.ts';
 import { useAction } from './action.ts';
 import { logProblem } from './problems.ts';
 import { JoinVacancy } from './JoinVacancy.tsx';
@@ -90,8 +91,18 @@ export function useHold({ ids, urls = [], reopen, tabId, site, active, known, ch
   return { held, free, later: () => setLater(true), recheck: useCallback(() => setTick((t) => t + 1), []) };
 }
 
+/**
+ * "Дубль" of a repeat (the user's decision, 2026-12-07): the vacancy analysed before gets the outcome, and the page shown
+ * becomes one of its addresses (its folder's; without one the outcome's keys hold it). Returns its application, null: no folder.
+ */
+export async function duplicateOfRepeat(keys: string[], id: string, url: string, online: boolean): Promise<Application | null | undefined> {
+  await setOutcome(keys, 'duplicate', true);
+  if (!online || !namesOneJob(url)) return undefined;
+  return (await addAddress(await loadSettings(), id, url)).application;
+}
+
 /** The outcomes, while it is held. `urls`: the vacancy's pages, by which the browser's marks are kept too. */
-export function DecisionBar({ id, ids, urls, company, online, canSend = true, onApp, hold }: {
+export function DecisionBar({ id, ids, urls, company, online, canSend = true, onApp, hold, repeat }: {
   id: string;
   ids: string[];
   urls: string[];
@@ -102,6 +113,8 @@ export function DecisionBar({ id, ids, urls, company, online, canSend = true, on
   canSend?: boolean;
   onApp: (a: Application | null) => void;
   hold: ReturnType<typeof useHold>;
+  /** A repeat is shown: the page's address, linked by "Дубль", which pulses to be found. */
+  repeat?: string;
 }) {
   const { busy, error, run: act } = useAction(id);
   if (!hold.held) return null;
@@ -117,9 +130,24 @@ export function DecisionBar({ id, ids, urls, company, online, canSend = true, on
         {canSend && <button disabled={busy} title={tr('Отклик отправлен', 'Application sent')} onClick={run('sent mark not set', async () => onApp(await setMark(id, 'applied', true, !online || (await history(false)).waiting > 0)))}>
           📨 {tr('Отправлен', 'Sent')}
         </button>}
-        {(['notMine', 'duplicate', 'gone'] as const).map((kind) => (
-          <button key={kind} disabled={busy} title={OUTCOME[kind].hint()} onClick={run(`outcome ${kind} not set`, () => setOutcome(keys, kind, true))}>{OUTCOME[kind].icon} {OUTCOME[kind].label()}</button>
-        ))}
+        {(['notMine', 'duplicate', 'gone'] as const).map((kind) =>
+          kind === 'duplicate' && repeat ? (
+            <button
+              key={kind}
+              className="pulse"
+              disabled={busy}
+              title={tr('Та же вакансия, что анализировали раньше: связать эту страницу с ней и пометить дублем', 'The same vacancy as analysed before: link this page to it and mark it a duplicate')}
+              onClick={run('repeat not marked a duplicate', async () => {
+                const a = await duplicateOfRepeat(keys, id, repeat, online);
+                if (a) (await storeApplication(a), onApp(a));
+              })}
+            >
+              {OUTCOME[kind].icon} {OUTCOME[kind].label()}
+            </button>
+          ) : (
+            <button key={kind} disabled={busy} title={OUTCOME[kind].hint()} onClick={run(`outcome ${kind} not set`, () => setOutcome(keys, kind, true))}>{OUTCOME[kind].icon} {OUTCOME[kind].label()}</button>
+          ),
+        )}
         <button disabled={busy} title={tr('Решу потом: в следующий раз спросит снова', 'Decide later: asked again next time')} onClick={hold.later}>⏸ {tr('Позже', 'Later')}</button>
         {online && <JoinVacancy id={id} ids={ids} company={company} short onJoined={async (a) => (await storeApplication(a), onApp(a), hold.later())} />}
       </div>

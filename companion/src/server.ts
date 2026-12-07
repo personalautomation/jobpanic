@@ -13,7 +13,7 @@ import { type Application, type ApplicationRef, findApplication, listApplication
 import { sessionCost } from './cost.ts';
 import { findMatches, findSession, mustBeComplete, parseVacancyMd, savedSessions, scanSessions, vacancyGroup } from './vacancy-match.ts';
 import { once } from '../../shared/once.ts';
-import { canonicalUrl, withRole } from '../../shared/urls.ts';
+import { canonicalUrl, namesOneJob, withRole } from '../../shared/urls.ts';
 import { type SentBefore, isNamed, sameCompany, sentTo } from '../../shared/company.ts';
 import { type ChatContext, type SavedTurn, isSavedTurn, mergeTurns, savedTurn } from '../../shared/chat.ts';
 import { isSavedForm } from '../../shared/forms.ts';
@@ -38,7 +38,7 @@ import { TelegramError, HIRIFY_BOT, hirifyNotices, hirifyQueue, markHirifyRead, 
 import { HIRIFY_FILE, autoTelegram, caption, sendApplication, telegramContacts, vacancyFileText } from './telegram-send.ts';
 import { draftLetter, emailContacts, makeDraft, userEmails } from './mail-draft.ts';
 import { type VacancyEdit, editVacancy } from './edit.ts';
-import { bothHaveFolders, joinVacancy, listingFolder, neitherHasFolder } from './join.ts';
+import { addAddress, bothHaveFolders, joinVacancy, listingFolder, neitherHasFolder } from './join.ts';
 import { gmail } from './gmail.ts';
 import { removeVacancy } from './remove.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
@@ -267,7 +267,9 @@ function savedAnswer(sessionsDir: string, id: string) {
 async function savedResponse(sessionsDir: string, id: string, settings: Folders, page: PageCapture, matches: Match[], apps?: ApplicationRef[]) {
   const { createdAt, data } = savedAnswer(sessionsDir, id);
   const previous = await previousInfo(id, matches, settings, page, data.result.vacancy.company, apps);
-  return { ...data, cvFile: cvFileFor(settings, data.result, previous.application), cached: true, cachedAt: createdAt, previous };
+  const m = matches.find((x) => x.sessionId === id);
+  const cachedBy = m && { sameUrl: m.sameUrl, similarity: Math.round(m.similarity * 100) };
+  return { ...data, cvFile: cvFileFor(settings, data.result, previous.application), cached: true, cachedAt: createdAt, cachedBy, previous };
 }
 
 /** A source tab can name the aggregator's analysis by the extension's id: here it has the session's. */
@@ -450,7 +452,7 @@ app.post('/handoff', async (c) => {
     if (ok) apps = joinFolder(saved, settings);
   }
   if (!ok) return c.json({ sessionId: id });
-  const { cachedAt, ...answer } = await savedResponse(sessionsDir, id, settings, item.page, findMatches(sessionsDir, item.page, id), apps);
+  const { cachedAt, cachedBy, ...answer } = await savedResponse(sessionsDir, id, settings, item.page, findMatches(sessionsDir, item.page, id), apps);
   return c.json({ sessionId: id, answer: { ...answer, cached: false } });
 });
 
@@ -1016,6 +1018,15 @@ app.post('/sessions/:id/join', jsonOr400(async (c) => {
   if (!ref) throw neitherHasFolder();
   const application = fa && fb ? fa.app : await inFolderOrder(ref.folder, async () => joinVacancy(ref, fa ? b.id : a.id, sessionsDir, a.apps));
   takeForms(s); // a form of the joined page waits for a folder
+  return { application: { ...application, folder: toWindowsPath(ref.folder) } };
+}));
+
+/** "Дубль" of a repeat in the panel or the Hirify window: the page shown becomes an address of that vacancy's folder. */
+app.post('/sessions/:id/address', jsonOr400(async (c) => {
+  const s = await c.req.json<Folders & { url?: string }>().catch(() => ({}) as Folders & { url?: string });
+  const { ref } = vacancyById(s, c.req.param('id')!);
+  if (!ref) return { application: null };
+  const application = typeof s.url === 'string' && namesOneJob(s.url) ? await inFolderOrder(ref.folder, async () => addAddress(ref, s.url!, sessionsDirOf(s))) : ref.app;
   return { application: { ...application, folder: toWindowsPath(ref.folder) } };
 }));
 

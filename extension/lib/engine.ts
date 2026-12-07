@@ -48,7 +48,7 @@ async function recall(page: PageCapture, since?: string): Promise<LocalAnswer | 
   if (!match) return null;
   const data = await store.getAnswer(match.sessionId);
   const clientId = rows.find((r) => r.id === match.sessionId)?.clientId;
-  return data ? { ...data, clientId, cached: true, cachedAt: match.createdAt } : null;
+  return data ? { ...data, clientId, cached: true, cachedAt: match.createdAt, cachedBy: { sameUrl: match.sameUrl, similarity: Math.round(match.similarity * 100) } } : null;
 }
 
 const entryOf = (item: Pick<Handoff, 'page' | 'at' | 'clientId'>, data: MemoryEntry['data']): MemoryEntry => ({
