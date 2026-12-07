@@ -104,3 +104,23 @@ it('refuses addresses not in the text, an application not accepted, and audits G
     ['draft', false, 'quota'],
   ]);
 });
+
+it('answers a letter offering the job in its thread: yes, the short answers, the resume', async () => {
+  const threadId = '1a2510457c2aee30';
+  const url = `https://mail.google.com/mail/?authuser=me%40gmail.com#all/${threadId}`;
+  fs.mkdirSync(path.join(root, 'mail'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'mail', 'state.json'), JSON.stringify({ seen: [], questions: [], offers: [{ threadId, messageId: 'm2', url, at: '', from: 'jobs@acme.com', subject: 'PM – 6 months', text: '' }] }));
+  writeApplication(folder, { ...readApplication(folder)!, urls: [url] });
+  const p = processed([email('jobs@acme.com')], 'en');
+  p.result.reply = 'Available from January.\nRate: 600 EUR a day.';
+  const { gmail, calls } = fake();
+  await makeDraft(root, { folder, app: readApplication(folder)! }, p, ['jobs@acme.com'], gmail);
+  const input = calls[0]!.inputs[0];
+  expect(input.replyToMessageId).toBe('m2');
+  expect(input.subject).toBe('Re: PM – 6 months');
+  expect(input.body).toBe('Hello,\n\nYes, I am interested.\n\nAvailable from January.\nRate: 600 EUR a day.\n\nPlease find my resume attached.');
+  // Without questions: no empty lines in the middle; a vacancy of a page is answered as before.
+  p.result.reply = '';
+  expect(draftLetter(p, '', '', JSON.parse(fs.readFileSync(path.join(root, 'mail', 'state.json'), 'utf8')).offers[0]).body).toBe('Hello,\n\nYes, I am interested.\n\nPlease find my resume attached.');
+  expect(draftLetter(p, '', 'PM').subject).toMatch(/^Application/);
+});

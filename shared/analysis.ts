@@ -30,6 +30,11 @@ export interface AnalysisResult {
   q7parts: { crypto: Answer; banking: Answer };
   keywords: string[];
   looking_for: string;
+  /**
+   * Step D: of a letter offering the job (the queue of the Hirify window), the short answers to the questions it asks the
+   * candidate, one per line, in the letter's language: they go into the reply (mail-draft.ts). Empty otherwise; older sessions have none.
+   */
+  reply?: string;
 }
 
 export type Industry = 'crypto' | 'pharma' | 'banking' | 'none';
@@ -247,8 +252,9 @@ export const RESULT_JSON_SCHEMA = {
     },
     keywords: { type: 'array', items: { type: 'string' }, description: 'Step A: ATS keywords from the vacancy text' },
     looking_for: { type: 'string', description: 'Step B: plain English text starting with "The company is looking for a"' },
+    reply: { type: 'string', description: 'Step D: short answers to the questions a letter asks the candidate, one per line; empty when none' },
   },
-  required: ['vacancy', 'answers', 'contacts', 'keywords', 'looking_for'],
+  required: ['vacancy', 'answers', 'contacts', 'keywords', 'looking_for', 'reply'],
   additionalProperties: false,
 };
 

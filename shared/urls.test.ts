@@ -133,3 +133,11 @@ describe('canonicalUrl: parameters', () => {
       expect(matchAnalysed([{ ...saved, url: canonicalUrl(url) }], { url, description: text('b') })[0]?.sameUrl).toBe(true);
   });
 });
+
+describe('canonicalUrl: a letter offering a job', () => {
+  it('is its Gmail thread, one vacancy; other Gmail pages are none', () => {
+    expect(canonicalUrl('https://mail.google.com/mail/?authuser=a%40b.com#all/1a2510457c2aee30')).toBe('gmail:1a2510457c2aee30');
+    expect(namesOneJob('https://mail.google.com/mail/#all/1a2510457c2aee30')).toBe(true);
+    expect(canonicalUrl('https://mail.google.com/mail/u/0/#inbox')).toBe('');
+  });
+});

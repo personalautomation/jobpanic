@@ -7,8 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { mentions, mentionsCompany, sameCompany } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
-import { type AuditEntry, type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplication, type MailCheck, type MailKind, MAIL_KINDS, type MailProgress, type MailQuestion, type MailQuestions, type MailRef, type MailReport, type SavedLetter, HIRIFY_BOT_URL, TELEGRAM_LETTER, addLinked, addReported, inTelegram } from '../../shared/mail.ts';
-import { addressKey, addressesIn, ownAddresses, writerOf } from '../../shared/mail-address.ts';
+import { type AuditEntry, type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplication, type MailCheck, type MailKind, MAIL_KINDS, type MailProgress, type MailQuestion, type MailQuestions, type MailRef, type MailReport, type MailOffer, type SavedLetter, HIRIFY_BOT_URL, offerUrl, TELEGRAM_LETTER, addLinked, addReported, inTelegram } from '../../shared/mail.ts';
+import { NOBODY, addressKey, addressesIn, ownAddresses, writerOf } from '../../shared/mail-address.ts';
 import { applyClick, applyMark, sentByProof } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
 import { sumCosts } from '../../shared/price.ts';
@@ -95,6 +95,8 @@ interface State {
    * (the first one at the first application). Its own: a broken Telegram does not hold Gmail's days back.
    */
   telegramUntil?: string;
+  /** Letters offering a job (the model's `offer`), for the Hirify window's queue; a decided one stays, so it is not added again. */
+  offers?: MailOffer[];
 }
 
 /** The model's answer about one thread. */
@@ -105,6 +107,8 @@ export interface Judgement {
   sure: boolean;
   /** About the job search at all: gets the label, also when it is about no application. */
   work?: boolean;
+  /** A job offered to the user personally (a recruiter's letter): a vacancy of the queue when it is about no application. */
+  offer?: boolean;
   letters: { letter: number; kind: MailKind; sure: boolean; quote: string }[];
 }
 
@@ -189,6 +193,48 @@ export const shown = (questions: Question[], apps: ApplicationRef[]): MailQuesti
       : []; // its folder was deleted
   });
 
+// ---- Letters offering a job (the queue of the Hirify window)
+
+/**
+ * The offer of a thread: its newest letter not from the user, from a person (not a no-reply address), in Gmail. The
+ * text has its sender and subject: the analysis takes the sender's address from it as the contact to answer.
+ */
+export function offerOf(letters: Letter[], own: string[]): MailOffer | null {
+  const last = letters.filter((l) => !l.sent && !inTelegram(l.id)).at(-1);
+  const writer = last && addressesIn(last.from)[0];
+  if (!last || !writer || NOBODY.test(writer) || own.some((a) => addressKey(a) === addressKey(writer))) return null;
+  const threadId = letters[0]!.threadId;
+  const text = letters.map((l) => [`From: ${l.from}`, `Date: ${l.date}`, `Subject: ${l.subject}`, '', l.text.trim()].join('\n')).join('\n\n---\n\n');
+  return { threadId, messageId: last.id, url: offerUrl(own[0] ?? '', threadId), at: last.date, from: last.from, subject: last.subject, text };
+}
+
+/** Added once per thread (a decided one stays decided). True when it is new. */
+function addOffer(rootDir: string, offer: MailOffer): boolean {
+  let added = false;
+  changeState(rootDir, (s) => {
+    if ((s.offers ?? []).some((o) => o.threadId === offer.threadId)) return;
+    s.offers = [...(s.offers ?? []), offer];
+    added = true;
+  });
+  return added;
+}
+
+/** The offers not decided yet, the oldest first. */
+export const mailOffers = (rootDir: string): MailOffer[] =>
+  (readState(rootDir).offers ?? []).filter((o) => !o.decided).sort((a, b) => a.at.localeCompare(b.at));
+
+/** Decided in the queue: not shown there again. */
+export const decideOffer = (rootDir: string, threadId: string, now = new Date()): void =>
+  void changeState(rootDir, (s) => {
+    for (const o of s.offers ?? []) if (o.threadId === threadId && !o.decided) o.decided = now.toISOString();
+  });
+
+/** The offer whose thread is this address (a vacancy analysed from a letter), decided or not. */
+export function offerAt(rootDir: string, url: string): MailOffer | undefined {
+  const key = canonicalUrl(url);
+  return key.startsWith('gmail:') ? (readState(rootDir).offers ?? []).find((o) => canonicalUrl(o.url) === key) : undefined;
+}
+
 // ---- Reading
 
 const day = (d: Date) => `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
@@ -239,6 +285,7 @@ For every thread (a "known" application is certain: give its number; an address 
 - application: the number of the application it is about, 0 when none of them. Compare the company, the position and the time. The same company alone is not enough when the letter names another position; the same position alone never is. A letter from 5 minutes before to 10 minutes after "sent" is likely to be about that application, but many are sent close to each other, so the time alone is not enough either. A company can write under a slightly different name (Cambium Learning for Cambium Assessment). A recruiter offering another job is 0.
 - sure: true only when the letters leave no doubt that it is this application and no other one.
 - work: true when the thread is about the job seeker's job search at all: an application, a recruiter, a job offered to them, an interview, a test task, a job platform's message about their profile or applications. False for anything else, and for lists of new jobs sent to many.
+- offer: true when a person (a recruiter, a company) writes to the job seeker to offer them one specific job or project they did not apply to, describing it. False for a list of several jobs, a newsletter, a job platform's automatic message, and anything about an application they sent.
 For every letter of it that is marked NEW, its kind:
 - received: an automatic confirmation that the application or resume was received, which asks for nothing (no test task, question, form, or step to take; a link to see the status or other jobs is fine).
 - rejected: the company says no to this application (also "we decided to continue with other candidates", or the position was closed).
@@ -254,12 +301,13 @@ const JUDGE_SCHEMA = {
     threads: {
       type: 'array',
       items: {
-        type: 'object', additionalProperties: false, required: ['thread', 'application', 'sure', 'work', 'letters'],
+        type: 'object', additionalProperties: false, required: ['thread', 'application', 'sure', 'work', 'offer', 'letters'],
         properties: {
           thread: { type: 'integer' },
           application: { type: 'integer' },
           sure: { type: 'boolean' },
           work: { type: 'boolean' },
+          offer: { type: 'boolean' },
           letters: {
             type: 'array',
             items: {
@@ -681,6 +729,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   const problems: string[] = [];
   let linked: LinkedLetter[] = [];
   const unlinked: MailReport['unlinked'] = [];
+  const offers: MailBrief[] = [];
   const changed = new Set<ApplicationRef>();
   const state = readState(rootDir);
   const now = d.now();
@@ -794,6 +843,8 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     const decided = decide(letters, judgement, apps, known);
     if (!decided) unlinked.push(briefly({ ...letters.at(-1)!, kind: 'other' }));
     if (!decided && judgement.work) changeState(rootDir, (s) => void (s.toLabel = toLabel(s, letters.map((l) => briefly({ ...l, kind: 'other' })))));
+    const offer = !decided && judgement.offer ? offerOf(letters, own) : null;
+    if (offer && addOffer(rootDir, offer)) offers.push(briefly({ id: offer.messageId, url: offer.url, date: offer.at, from: offer.from, subject: offer.subject, kind: 'other' }));
     linked.push(...settle(rootDir, threadId, letters.length, decided));
     if (decided?.certain) changed.add(decided.ref);
     // A refusal of Hirify for an application that is no vacancy here: saved and to the trash (the user's decision).
@@ -876,10 +927,10 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   const since = changesSince(before, scanApplications(rootDir).apps);
   const report: MailReport = {
     at: now.toISOString(), found: count([...threads.values()]) + fromTelegram, digests, notWork: count(unread) - digests, read, linked, unlinked,
-    trashed: trashed.moved, trashedLetters: trashed.letters, labeled: labeled.labeled.length, labeledLetters: labeled.labeled, ...since,
+    trashed: trashed.moved, trashedLetters: trashed.letters, labeled: labeled.labeled.length, labeledLetters: labeled.labeled, offers, ...since,
     problems: [...problems, ...trashed.problems], costUsd: sumCosts(costs),
   };
-  const didSomething = read > 0 || linked.length > 0 || unlinked.length > 0 || trashed.moved > 0 || labeled.labeled.length > 0 || since.sentMarked.length > 0 || since.newEmails.length > 0;
+  const didSomething = read > 0 || linked.length > 0 || unlinked.length > 0 || trashed.moved > 0 || labeled.labeled.length > 0 || since.sentMarked.length > 0 || since.newEmails.length > 0 || offers.length > 0;
   const { questions } = changeState(rootDir, (s) => {
     // Otherwise the same days again: what was dealt with is known.
     if (listedAll && fromGmail === reading.size) {

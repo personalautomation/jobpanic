@@ -4,18 +4,22 @@
 // analysed when it is shown. The user decides: "Open the original" (in the analysis: one reveal), "Not mine" or "Later"
 // (a list of the browser's own). Decided messages are marked read in the bot's chat as soon as every one before them is
 // decided too: Telegram keeps one "read up to" per chat (`readUpTo`).
+// Letters offering a job, found by the mail check, are vacancies of the queue too (the user's decision, 2026-12-07): the
+// letter on the left, analysed as any vacancy; decided, it leaves the companion's list. The reply (short: yes, interested,
+// answers to its questions, the resume) is made as any application by e-mail, after "Accept all changes" (mail-draft.ts).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AnalysisResult } from '../../../shared/analysis.ts';
 import { locale, tr } from '../../../shared/i18n.ts';
-import type { HirifyQueueItem, HirifySkipped } from '../../../shared/telegram.ts';
+import type { HirifySkipped } from '../../../shared/telegram.ts';
 import { messageOf } from '../../lib/action.ts';
 import { analyzePage } from '../../lib/analyze-page.ts';
 import { ApplicationLink, fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
-import { type Application, hirifyQueue, markHirifyRead } from '../../lib/companion.ts';
+import { type Application, decideMailOffer, hirifyQueue, mailOffers, markHirifyRead } from '../../lib/companion.ts';
+import type { MailOffer } from '../../../shared/mail.ts';
 import type { PageCapture } from '../../lib/extract.ts';
 import { HirifyGone, type HirifyVacancy, readHirifyVacancy } from '../../lib/hirify.ts';
-import { type Decision, type Decisions, type Later, elsewhere, hirifyPage, itemKey, loadDecisions, loadLater, messageOfKey, readUpTo, saveDecisions, saveLater, settled } from '../../lib/hirify-queue.ts';
+import { type Decision, type Decisions, type Later, type QueueItem, elsewhere, hirifyPage, isMailKey, itemKey, loadDecisions, loadLater, mailItem, messageOfKey, pageOf, readUpTo, saveDecisions, saveLater, settled } from '../../lib/hirify-queue.ts';
 import { decidedPages, vacancies } from '../../lib/dashboard.ts';
 import { dashboard } from '../../lib/engine-client.ts';
 import { likelyAction, linkedByDuplicate } from '../../lib/likely.ts';
@@ -60,23 +64,35 @@ export function HirifyWindow() {
   useEffect(() => {
     void (async () => {
       try {
-        const [queue, stored, pages] = await Promise.all([
-          hirifyQueue(await loadSettings()),
+        const settings = await loadSettings();
+        const [queue, offers, stored, pages] = await Promise.all([
+          // Without Telegram (or Hirify) the letters are still shown.
+          hirifyQueue(settings).catch((e) => {
+            void logProblem('Hirify queue not read', e);
+            setError(messageOf(e));
+            return { items: [], unread: 0, skipped: [] } as Awaited<ReturnType<typeof hirifyQueue>>;
+          }),
+          // An older companion has no such list: the queue is Hirify's alone.
+          mailOffers(settings).then((r) => r.offers ?? []).catch((e) => (void logProblem('mail offers not read', e), [] as MailOffer[])),
           loadDecisions(),
           // Decided outside this window (sent, an outcome, "not mine at all"): needs nothing here.
           pagesDecided().catch((e) => (void logProblem('Hirify queue: decided vacancies not read', e), new Set<string>())),
         ]);
         setSkipped(queue.skipped ?? []);
-        const kept = settled(queue.items, stored, pages);
+        // By date: the letters among Hirify's messages.
+        const all: QueueItem[] = [...queue.items, ...offers.map(mailItem)].sort((a, b) => a.at.localeCompare(b.at));
+        const kept = settled(all, stored, pages);
         void saveDecisions(kept);
         setDecided(kept);
+        // Decided elsewhere meanwhile: out of the companion's list too.
+        for (const i of all) if (i.mail && kept[itemKey(i)] && kept[itemKey(i)] !== 'revealed') void forgetOffer(i.mail);
         // Taken down, found last time: not shown again.
-        const items = queue.items.map((i) => (kept[itemKey(i)] === 'gone' ? { ...i, gone: true } : i));
+        const items = all.map((i) => (kept[itemKey(i)] === 'gone' ? { ...i, gone: true } : i));
         setItems(items);
         // Decided last time while an earlier one was not: marked now, if nothing before them is left.
         now.current = { decided: kept, items };
         void markDecided();
-        const visible = queue.items.filter((i) => kept[itemKey(i)] !== 'gone');
+        const visible = items.filter((i) => kept[itemKey(i)] !== 'gone');
         // The vacancy named in the address (a reload, a copied link), else the first one not decided.
         const asked = visible.findIndex((i) => i.slug === new URLSearchParams(location.search).get('job'));
         setAt(Math.max(0, asked >= 0 ? asked : visible.findIndex((i) => !kept[itemKey(i)])));
@@ -88,15 +104,15 @@ export function HirifyWindow() {
     void loadLater().then(setLater);
   }, []);
 
-  const analyse = useCallback(async (item: HirifyQueueItem, force = false) => {
+  const analyse = useCallback(async (item: QueueItem, force = false) => {
     const key = itemKey(item);
     const set = (e: Partial<Entry>) => setEntries((x) => ({ ...x, [key]: { ...x[key]!, ...e } }));
-    const url = hirifyPage(item.slug);
+    const url = pageOf(item);
     setEntries((x) => ({ ...x, [key]: { ...x[key], state: { kind: 'loading', url, step: 'page' } } }));
     try {
       const had = known.current[key];
-      // Read once: each read is one of the day's allowance.
-      const read = had?.page ? { vacancy: had.vacancy, page: had.page, original: had.original } : await readHirifyVacancy((await loadSettings()).hirifyKey, item.slug);
+      // Read once: each read is one of the day's allowance. A letter is here already.
+      const read = had?.page ? { vacancy: had.vacancy, page: had.page, original: had.original } : item.mail ? { page: letterPage(item.mail) } : await readHirifyVacancy((await loadSettings()).hirifyKey, item.slug);
       set(read);
       const { data, link } = await analyzePage(read.page, (step) => set({ state: { kind: 'loading', url, step } }), force);
       set({ state: { kind: 'done', data, page: read.page, link } });
@@ -106,7 +122,7 @@ export function HirifyWindow() {
       set({ state: { kind: 'error', message: messageOf(e) } });
     }
   }, []);
-  const gone = useRef<(item: HirifyQueueItem) => void>(() => {});
+  const gone = useRef<(item: QueueItem) => void>(() => {});
 
   /** The queue without the vacancies taken down. */
   const shown = (items ?? []).filter((i) => !i.gone);
@@ -133,13 +149,13 @@ export function HirifyWindow() {
     try {
       for (;;) {
         const { decided: d, items: all } = now.current;
-        const upTo = readUpTo(all ?? [], d);
+        const upTo = readUpTo(all ?? [], d); // letters are passed: no message in Telegram
         if (!upTo) return;
         await markHirifyRead(await loadSettings(), upTo, all?.find((i) => i.messageId === upTo)?.title ?? '');
         setMarkError('');
-        const rest = Object.fromEntries(Object.entries(now.current.decided).filter(([key]) => messageOfKey(key) > upTo)) as Decisions;
+        const rest = Object.fromEntries(Object.entries(now.current.decided).filter(([key]) => isMailKey(key) || messageOfKey(key) > upTo)) as Decisions;
         // The read ones stay in the window until it is opened again, shown as read.
-        const items = now.current.items?.map((i) => (i.messageId <= upTo ? { ...i, read: true } : i)) ?? null;
+        const items = now.current.items?.map((i) => (!i.mail && i.messageId <= upTo ? { ...i, read: true } : i)) ?? null;
         now.current = { decided: rest, items };
         setDecided(rest);
         void saveDecisions(rest);
@@ -154,10 +170,11 @@ export function HirifyWindow() {
   };
 
   /** The decision on vacancies of the queue, kept until their message is marked read. */
-  const record = (list: HirifyQueueItem[], kind: Decision) => {
+  const record = (list: QueueItem[], kind: Decision) => {
     // The reveal does not take the place of a decision made before it.
     const fresh = list.filter((i) => !(kind === 'revealed' && now.current.decided[itemKey(i)]));
     if (!fresh.length) return now.current.decided;
+    if (kind !== 'revealed') for (const i of fresh) if (i.mail) void forgetOffer(i.mail);
     const next = { ...now.current.decided, ...Object.fromEntries(fresh.map((i) => [itemKey(i), kind])) };
     now.current = { ...now.current, decided: next };
     setDecided(next);
@@ -198,7 +215,7 @@ export function HirifyWindow() {
     const next = record([item], kind);
     // Shown on the dashboard and the vacancy's page too (stage "Duplicate", or "unfit").
     const st = entries[itemKey(item)]?.state;
-    const page = hirifyPage(item.slug);
+    const page = pageOf(item);
     if (kind === 'duplicate' && st?.kind === 'done' && linkedByDuplicate(st.data, page)) {
       // A repeat from another page: that vacancy is the duplicate, and Hirify's page becomes one of its addresses.
       const id = st.data.sessionId;
@@ -211,7 +228,7 @@ export function HirifyWindow() {
     if (kind === 'later') {
       const d = entries[itemKey(item)]?.state;
       const id = d?.kind === 'done' ? (d.data.clientId ?? d.data.sessionId) : '';
-      const list = [...later.filter((l) => l.slug !== item.slug), { slug: item.slug, title: item.title, id, at: new Date().toISOString() }];
+      const list = [...later.filter((l) => l.slug !== item.slug), { slug: item.slug, title: item.title, id, at: new Date().toISOString(), ...(item.mail && { url: item.mail.url }) }];
       setLater(list);
       void saveLater(list);
     }
@@ -243,7 +260,7 @@ export function HirifyWindow() {
     setAt(n);
   };
 
-  if (error) return <main className="app"><div className="banner error">{error}</div></main>;
+  if (error && !items?.length) return <main className="app"><div className="banner error">{error}</div></main>;
   if (!items) return <main className="app"><p className="muted">{tr('Читаю очередь Hirify в Telegram…', 'Reading the Hirify queue in Telegram…')}</p></main>;
   if (!shown.length) return <main className="app"><p>{tr('В очереди Hirify ничего нет: все сообщения бота прочитаны.', 'The Hirify queue is empty: every message of the bot is read.')}</p><SkippedList skipped={skipped} /><LaterList later={later} setLater={setLater} /></main>;
 
@@ -253,7 +270,7 @@ export function HirifyWindow() {
   const likely = !decision && entry?.state.kind === 'done' ? likelyAction(entry.state.data, stateOf(entry.state.data.sessionId, entry.state.data.clientId), appOf(entry.state, live)) : null;
   const left = shown.filter((i) => !decided[itemKey(i)] && !i.read).length;
   /** Earlier vacancies not decided (of its own message too): until they are, this one's message is not marked read. */
-  const waiting = items.filter((i) => i.messageId <= (item?.messageId ?? 0) && i !== item && !i.read && !decided[itemKey(i)]).length;
+  const waiting = item?.mail ? 0 : items.filter((i) => !i.mail && i.messageId <= (item?.messageId ?? 0) && i !== item && !i.read && !decided[itemKey(i)]).length;
   const label = (d: Decision | 'read') =>
     d === 'gone' ? tr('снята с Hirify', 'taken down from Hirify') : d === 'duplicate' ? tr('⧉ дубль: уже подавался', '⧉ duplicate: applied already') : d === 'seen' ? tr('👁 прочитана', '👁 read') :
     d === 'no' ? tr('✕ не моё', '✕ not mine') : d === 'later' ? tr('⏸ позже', '⏸ later') : d === 'revealed' ? tr('↗ раскрыта', '↗ revealed') : d === 'elsewhere' ? tr('✓ решена вне окна', '✓ decided elsewhere') : tr('✓ прочитано в Telegram', '✓ read in Telegram');
@@ -261,7 +278,9 @@ export function HirifyWindow() {
   return (
     <div className="hirify-page">
       <article className="hirify-vacancy">
-        {entry?.vacancy ? (
+        {item?.mail ? (
+          <LetterView o={item.mail} text={entry?.page?.description ?? item.mail.text} result={entry?.state.kind === 'done' ? entry.state.data.result : undefined} />
+        ) : entry?.vacancy ? (
           <VacancyView v={entry.vacancy} text={entry.page?.description ?? ''} original={!!entry.original} slug={item!.slug} result={entry.state.kind === 'done' ? entry.state.data.result : undefined} />
         ) : entry?.page ? (
           // The API does not give it: Hirify's own page, as on the site.
@@ -286,16 +305,17 @@ export function HirifyWindow() {
               {decision !== 'read' && waiting > 0 && <span className="muted small"> · {tr(`в Telegram пометится, когда решите предыдущие (${waiting})`, `marked read in Telegram once the earlier ones are decided (${waiting})`)}</span>}
             </span>
           ) : <span className="muted small">{fmtDate(item!.at)}</span>}
-          {item && <HirifySite url={hirifyPage(item.slug)} />}
-          {entry?.state.kind === 'done' && entry.state.data.source?.status !== 'found' && (
+          {item && !item.mail && <HirifySite url={hirifyPage(item.slug)} />}
+          {!item?.mail && entry?.state.kind === 'done' && entry.state.data.source?.status !== 'found' && (
             <HirifyOriginal key={entry.state.data.clientId ?? entry.state.data.sessionId} d={entry.state.data} page={entry.state.page} onRevealed={() => void decide('revealed')} inRow pulse={likely === 'apply'} />
           )}
           <span>
-            <button className={likely === 'duplicate' ? 'pulse' : undefined} onClick={() => void decide('duplicate')} title={tr('Уже подавался на неё: пометить прочитанным в Telegram и перейти к следующей', 'Applied to it already: mark it read in Telegram and go to the next one')}>⧉ {tr('Дубль', 'Duplicate')}</button>{' '}
-            <button className={likely === 'notMine' ? 'pulse' : undefined} onClick={() => void decide('no')} title={tr('Не подходит: пометить прочитанным в Telegram и перейти к следующей', 'Not a fit: mark it read in Telegram and go to the next one')}>✕ {tr('Не моё', 'Not mine')}</button>{' '}
+            <button className={likely === 'duplicate' ? 'pulse' : undefined} onClick={() => void decide('duplicate')} title={item?.mail ? tr('Уже подавался на неё: убрать из очереди и перейти к следующей', 'Applied to it already: out of the queue, on to the next one') : tr('Уже подавался на неё: пометить прочитанным в Telegram и перейти к следующей', 'Applied to it already: mark it read in Telegram and go to the next one')}>⧉ {tr('Дубль', 'Duplicate')}</button>{' '}
+            <button className={likely === 'notMine' ? 'pulse' : undefined} onClick={() => void decide('no')} title={item?.mail ? tr('Не подходит: убрать из очереди и перейти к следующей (в Gmail ничего не меняется)', 'Not a fit: out of the queue, on to the next one (nothing changes in Gmail)') : tr('Не подходит: пометить прочитанным в Telegram и перейти к следующей', 'Not a fit: mark it read in Telegram and go to the next one')}>✕ {tr('Не моё', 'Not mine')}</button>{' '}
             <button onClick={() => void decide('later')} title={tr('В список «Отложенные» и к следующей; в Telegram пометить прочитанным', 'To the "Later" list and on to the next one; marked read in Telegram')}>⏸ {tr('Позже', 'Later')}</button>
           </span>
         </div>
+        {error && <div className="banner error small">{tr('Очередь Hirify не прочитана, показаны только письма', 'The Hirify queue was not read, only the letters are shown')}: {error}</div>}
         {markError && <div className="banner error small">{tr('Telegram не пометил прочитанным', 'Telegram did not mark it read')}: {markError}</div>}
         {entry && (
           <Analysis
@@ -331,7 +351,29 @@ function SkippedList({ skipped }: { skipped: HirifySkipped[] }) {
 }
 
 /** `read`: marked read in Telegram in this window; `gone`: taken down from Hirify, not shown. */
-type Read = HirifyQueueItem & { read?: boolean; gone?: boolean };
+type Read = QueueItem & { read?: boolean; gone?: boolean };
+
+/** A letter decided: out of the companion's list (a failure only means it is offered again next time). */
+const forgetOffer = async (o: MailOffer) =>
+  decideMailOffer(await loadSettings(), o.threadId).catch((e) => logProblem('mail offer not marked decided', e));
+
+/** The letter as the analysis reads it: its thread, with the senders (the address to answer is one of them). */
+const letterPage = (o: MailOffer): PageCapture => ({ url: o.url, pageTitle: o.subject, title: o.subject, company: '', header: o.subject, description: o.text, source: 'page' });
+
+/** A letter offering a job: who wrote it, its subject, and its text with the analysis's quotes marked (as Hirify's). */
+function LetterView({ o, text, result }: { o: MailOffer; text: string; result?: AnalysisResult }) {
+  const pieces = useMemo(() => highlight(text, result ? quotesOf(result) : []), [text, result]);
+  return (
+    <>
+      <h1>{o.subject}</h1>
+      <div className="company">✉ {o.from}</div>
+      <p className="muted small">
+        {fmtDate(o.at)} · <a href={o.url} target="_blank" rel="noreferrer">{tr('Открыть в Gmail', 'Open in Gmail')}</a>
+      </p>
+      <div className="text">{pieces.map((p, i) => (p.tone ? <mark key={i} className={p.tone}>{p.text}</mark> : p.text))}</div>
+    </>
+  );
+}
 
 /** The vacancy as Hirify shows it, from its API. */
 /**
@@ -392,7 +434,7 @@ function LaterList({ later, setLater }: { later: Later[]; setLater: (l: Later[])
       <summary>{tr(`Отложенные: ${later.length}`, `Later: ${later.length}`)}</summary>
       {later.map((l) => (
         <div key={l.slug} className="row">
-          <a href={hirifyPage(l.slug)} target="_blank" rel="noreferrer">{l.title}</a>
+          <a href={l.url ?? hirifyPage(l.slug)} target="_blank" rel="noreferrer">{l.title}</a>
           {l.id && <ApplicationLink id={l.id}>{tr('разбор', 'analysis')}</ApplicationLink>}
           <button className="linklike" title={tr('Убрать из списка', 'Remove from the list')} onClick={() => forget(l.slug)}>✕</button>
         </div>

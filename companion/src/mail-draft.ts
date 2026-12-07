@@ -4,6 +4,9 @@
 // rules/email-message.json: nothing of the model's or the page's own words goes into it but the title and the link.
 // Made, failed or refused, it is a line of the audit (channel gmail, draft or send). A draft marks nothing (the letter the
 // user sends is found by the next mail check); a letter sent marks the application sent, as Telegram's does.
+// A vacancy that is a letter offering a job (the queue of the Hirify window, the user's decision 2026-12-07) is answered in
+// its thread, briefly (rules/email-reply.json): yes, interested, the analysis's short answers to the letter's questions
+// (step D, `reply`: the one part written by the model), the resume.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,13 +14,14 @@ import type { PostProcessed } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
 import { withoutRole } from '../../shared/urls.ts';
 import { addressKey } from '../../shared/mail-address.ts';
-import type { AuditEntry } from '../../shared/mail.ts';
+import type { AuditEntry, MailOffer } from '../../shared/mail.ts';
 import type { EmailContact, EmailDraft } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
 import { type Application, type ApplicationRef, readApplication, reportedOf, updateApplication } from './applications.ts';
 import { ruleFile } from './config.ts';
 import { type Gmail, type Returned, recipientsOf, unaskedLines } from './gmail.ts';
 import { CLI_WORKDIR } from './llm.ts';
+import { offerAt } from './mail.ts';
 import { titleOf, vacancyFileText } from './telegram-send.ts';
 
 const ADDRESS = /^[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[A-Za-z]{2,}$/;
@@ -48,8 +52,28 @@ export const userEmails = (app: Pick<Application, 'emails'>) => (app.emails ?? [
 
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** Subject, plain body and HTML body in the vacancy's language; in the HTML the title links to the vacancy. */
-export function draftLetter(processed: PostProcessed, url: string, given = ''): { subject: string; body: string; htmlBody: string } {
+/** The letter offering this vacancy, when it is one (its address is the letter's thread): answered in its thread. */
+export const offerOfApplication = (rootDir: string, app: Pick<Application, 'urls'>): MailOffer | undefined =>
+  app.urls.map((u) => offerAt(rootDir, u)).find(Boolean);
+
+const toHtml = (text: string) => escape(text).split('\n').map((l) => `<div>${l || '<br>'}</div>`).join('');
+
+/** The reply to a letter offering a job: "Re:" its subject, yes, the short answers, the resume. */
+export function replyLetter(processed: PostProcessed, offer: MailOffer): { subject: string; body: string; htmlBody: string } {
+  let templates: Record<string, string> = {};
+  try {
+    templates = JSON.parse(fs.readFileSync(ruleFile('email-reply.json'), 'utf8'));
+  } catch {}
+  const lang = (processed.result.vacancy.language ?? '').toLowerCase().slice(0, 2);
+  const t = templates[lang] ?? templates.en ?? 'Hello,\n\nYes, I am interested.{answers}\n\nPlease find my resume attached.';
+  const answers = (processed.result.reply ?? '').trim();
+  const body = t.replace('{answers}', () => (answers ? `\n\n${answers}` : ''));
+  return { subject: /^re:/i.test(offer.subject) ? offer.subject : `Re: ${offer.subject}`, body, htmlBody: toHtml(body) };
+}
+
+/** Subject, plain body and HTML body in the vacancy's language; in the HTML the title links to the vacancy. `offer`: the reply to it. */
+export function draftLetter(processed: PostProcessed, url: string, given = '', offer?: MailOffer): { subject: string; body: string; htmlBody: string } {
+  if (offer) return replyLetter(processed, offer);
   let templates: Record<string, { subject: string; body: string }> = {};
   try {
     templates = JSON.parse(fs.readFileSync(ruleFile('email-message.json'), 'utf8'));
@@ -98,7 +122,8 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
     return refuse(e instanceof Error ? e.message : String(e));
   }
 
-  const letter = draftLetter(processed, withoutRole(app.mainUrl?.url ?? app.urls[0] ?? ''), app.title);
+  const offer = offerOfApplication(rootDir, app);
+  const letter = draftLetter(processed, withoutRole(app.mainUrl?.url ?? app.urls[0] ?? ''), app.title, offer);
   // Claude Code puts the file in by this reference when the call runs: its bytes never pass through the model. It attaches
   // only a file it may read, within its working folder (one on /mnt/c is refused, 2026-12-04): a copy there, for the call.
   const bytes = fs.readFileSync(file); // after `before`: what Word saved
@@ -112,6 +137,7 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
     body: letter.body,
     htmlBody: letter.htmlBody,
     includeSignature: true,
+    ...(offer && { replyToMessageId: offer.messageId }),
     attachments: [{ content: `sha256:${sha}:${copy}`, filename: app.cvFile, mimeType: DOCX }],
   };
   // One draft is asked for, so every create_draft call of the run is it, whatever the model retyped (the user's decision):

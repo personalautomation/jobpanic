@@ -1,4 +1,5 @@
 // What the Hirify queue keeps in the browser: the decisions not yet marked read in Telegram, and the list "Later".
+import type { MailOffer } from '../../shared/mail.ts';
 import type { HirifyQueueItem } from '../../shared/telegram.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 
@@ -19,7 +20,7 @@ export const messageOfKey = (key: string) => Number(key.split(':')[0]);
  * The stored decisions of the items still in the queue (one of a message read meanwhile, here or in Telegram, is done
  * with), and 'elsewhere' for those decided outside the window: by `pages` (`decidedPages` in dashboard.ts).
  */
-export function settled(items: HirifyQueueItem[], stored: Decisions, pages: Set<string>): Decisions {
+export function settled(items: QueueItem[], stored: Decisions, pages: Set<string>): Decisions {
   const out = Object.fromEntries(items.flatMap((i) => (stored[itemKey(i)] ? [[itemKey(i), stored[itemKey(i)]!]] : []))) as Decisions;
   for (const i of elsewhere(items, out, pages)) out[itemKey(i)] = 'elsewhere';
   return out;
@@ -27,7 +28,20 @@ export function settled(items: HirifyQueueItem[], stored: Decisions, pages: Set<
 
 /** The address of a vacancy's page on Hirify. */
 export const hirifyPage = (slug: string) => `https://hirify.me/jobs/${slug}`;
-export interface Later { slug: string; title: string; id: string; at: string }
+/** `url`: of a letter (its Gmail thread); Hirify's vacancies have none (`hirifyPage`). */
+export interface Later { slug: string; title: string; id: string; at: string; url?: string }
+
+/**
+ * A vacancy of the queue: Hirify's (its bot's message in Telegram), or a letter offering a job found by the mail check
+ * (`mail`, the user's decision 2026-12-07): never a message in Telegram, so it is no part of "read up to"; decided, it
+ * leaves the companion's list (`/mail/offers/decide`).
+ */
+export type QueueItem = HirifyQueueItem & { mail?: MailOffer };
+const MAIL = 'mail-';
+export const mailItem = (o: MailOffer): QueueItem => ({ messageId: 0, at: o.at, slug: `${MAIL}${o.threadId}`, title: `${o.subject} · ${o.from}`, mail: o });
+export const isMailKey = (key: string) => key.startsWith(`0:${MAIL}`);
+/** The vacancy's address: the letter's thread, else its page on Hirify. */
+export const pageOf = (i: QueueItem) => i.mail?.url ?? hirifyPage(i.slug);
 
 const DECIDED = 'hirifyDecided';
 const LATER = 'hirifyLater';
@@ -46,6 +60,7 @@ export function readUpTo(items: (Pick<HirifyQueueItem, 'messageId' | 'slug'> & {
   const sorted = [...items].sort((a, b) => a.messageId - b.messageId);
   let upTo = 0;
   for (const [n, i] of sorted.entries()) {
+    if (isMailKey(itemKey(i))) continue; // a letter: no message in Telegram
     // Those marked read already are passed: their decisions are done with.
     if (i.read) continue;
     if (!decided[itemKey(i)]) break;
@@ -62,5 +77,5 @@ export const undecided = (items: HirifyQueueItem[], decided: Decisions) => items
  * The vacancies of the queue decided outside the window, not decided in it: by `decidedPages`, the canonical addresses
  * of the vacancies decided (`decidedPages` in dashboard.ts).
  */
-export const elsewhere = (items: HirifyQueueItem[], decided: Decisions, pages: Set<string>) =>
-  items.filter((i) => !decided[itemKey(i)] && pages.has(canonicalUrl(hirifyPage(i.slug))));
+export const elsewhere = (items: QueueItem[], decided: Decisions, pages: Set<string>) =>
+  items.filter((i) => !decided[itemKey(i)] && pages.has(canonicalUrl(pageOf(i))));

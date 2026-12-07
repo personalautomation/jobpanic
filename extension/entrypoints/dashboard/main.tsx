@@ -7,7 +7,7 @@ import { hostOf, isAtsHost } from '../../../shared/urls.ts';
 import { fmtDate, statusLabel, vacancyPage } from '../../lib/ApplicationInfo.tsx';
 import { messageOf, useAction } from '../../lib/action.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
-import { type Application, deleteVacancy, hirifyQueue, mailQuestions, openFolder, prepareCv, setTitle } from '../../lib/companion.ts';
+import { type Application, deleteVacancy, hirifyQueue, mailOffers, mailQuestions, openFolder, prepareCv, setTitle } from '../../lib/companion.ts';
 import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
 import { type Focus, QUIET_DAYS, type Phase, type Resolution, type Share, type Todo, type Vacancy, decidedPages, funnel, isDecided, sentByDay, shares, vacancies } from '../../lib/dashboard.ts';
 import { type Dashboard, OldBackground, dashboard, setMark, storeApplication } from '../../lib/engine-client.ts';
@@ -20,7 +20,7 @@ import { mount } from '../../lib/mount.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { SettingsForm } from '../../lib/SettingsForm.tsx';
-import { loadDecisions, settled, undecided } from '../../lib/hirify-queue.ts';
+import { loadDecisions, mailItem, settled, undecided } from '../../lib/hirify-queue.ts';
 import { userMarks } from '../../lib/duplicates.ts';
 import { moveToFolders } from '../../lib/outcome.ts';
 import { phaseLabel, resolutionLabel } from '../../lib/stage.ts';
@@ -139,11 +139,18 @@ function DashboardPage() {
           .catch((e) => void logProblem('outcomes not moved to the folders', e));
       const settings = await loadSettings();
       // The Telegram part takes a few seconds: the rest does not wait for it.
-      if (settings.hirifyKey)
-        void Promise.all([hirifyQueue(settings), loadDecisions()])
-          // Those decided outside the Hirify window need nothing there either (the window marks them when opened).
-          .then(([q, stored]) => n === asked.current && setHirify(undecided(q.items, settled(q.items, stored, decidedPages(vs, m.outcomes))).length))
-          .catch((e) => void logProblem('Hirify queue not read', e));
+      // With the letters offering a job (the mail checks found them): the same queue.
+      void Promise.all([
+        settings.hirifyKey ? hirifyQueue(settings).then((q) => q.items).catch((e) => (void logProblem('Hirify queue not read', e), [])) : [],
+        mailOffers(settings).then((r) => (r.offers ?? []).map(mailItem)).catch((e) => (void logProblem('mail offers not read', e), [])),
+        loadDecisions(),
+      ])
+        // Those decided outside the Hirify window need nothing there either (the window marks them when opened).
+        .then(([q, offers, stored]) => {
+          const items = [...q, ...offers];
+          if (n === asked.current) setHirify(undecided(items, settled(items, stored, decidedPages(vs, m.outcomes))).length);
+        })
+        .catch((e) => void logProblem('Hirify queue not read', e));
       const questions = await mailQuestions(settings);
       if (n === asked.current) setMail(questions);
     } catch (e) {
@@ -256,7 +263,7 @@ function DashboardPage() {
         {todos.length > 0 || hirify ? (
           <div className="tiles">
             {!!hirify && (
-              <button className="tile" title={tr('Новые вакансии от бота Hirify в Telegram: разобрать по очереди в отдельной вкладке', 'New vacancies from the Hirify bot in Telegram: go through them one by one in a tab of their own')} onClick={openHirifyQueue}>
+              <button className="tile" title={tr('Новые вакансии от бота Hirify в Telegram и письма с предложениями работы: разобрать по очереди в отдельной вкладке', 'New vacancies from the Hirify bot in Telegram and letters offering a job: go through them one by one in a tab of their own')} onClick={openHirifyQueue}>
                 <span className="value">{hirify}</span>
                 <span>{tr('Разобрать Hirify', 'Go through Hirify')}</span>
               </button>

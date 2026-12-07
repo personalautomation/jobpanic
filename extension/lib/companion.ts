@@ -3,7 +3,7 @@ import type { CvTemplate, PostProcessed } from '../../shared/analysis.ts';
 import type { CvDiff, SentBefore } from '../../shared/company.ts';
 import { LANG_HEADER, type Lang, getLang, tr } from '../../shared/i18n.ts';
 import type { EmailContact, HirifyApplication, HirifyQueue, EmailDraft, TelegramChatLink, TelegramContact, TelegramThread, TelegramLogin, TelegramSent, TelegramStatus } from '../../shared/telegram.ts';
-import type { MailAnswer, MailAudit, MailCheck, MailProgress, MailQuestion, MailQuestions, MailRef, MailSearch, SavedLetter, VacancyEmail } from '../../shared/mail.ts';
+import type { MailAnswer, MailAudit, MailCheck, MailOffer, MailProgress, MailQuestion, MailQuestions, MailRef, MailSearch, SavedLetter, VacancyEmail } from '../../shared/mail.ts';
 import type { ManualAdded, ManualApplication, ManualChoice } from '../../shared/manual.ts';
 import type { ApplicationStatus, Mark, Markable, Outcome } from '../../shared/marks.ts';
 import type { Note } from '../../shared/notes.ts';
@@ -340,6 +340,10 @@ export const saveHirifyContacts = (s: Settings, id: string, contacts: string[]) 
 export const hirifyQueue = (s: Settings) => request<HirifyQueue>(s, '/hirify/queue', {}, getLang(), TELEGRAM_MS);
 /** A vacancy of the queue gone through: its message, with those before it, marked read in the bot's chat. */
 export const markHirifyRead = (s: Settings, messageId: number, title: string) => request<{ read: true }>(s, '/hirify/read', { ...folders(s), messageId, title }, getLang(), TELEGRAM_MS);
+/** The letters offering a job found by the mail checks, not decided yet (the queue of the Hirify window too). */
+export const mailOffers = (s: Settings) => request<{ offers: MailOffer[] }>(s, '/mail/offers', folders(s));
+/** One of them decided in the queue: not offered there again. */
+export const decideMailOffer = (s: Settings, threadId: string) => request<{ decided: true }>(s, '/mail/offers/decide', { ...folders(s), threadId });
 
 export const telegramChats = (s: Settings) => request<{ chats: TelegramChatLink[] }>(s, '/telegram/chats', {}, getLang(), TELEGRAM_MS);
 /** The position written by hand: the application's title. */

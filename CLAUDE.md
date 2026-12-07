@@ -236,6 +236,16 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   anywhere else (`isDecided`: sent, an outcome, q1 no; `decidedPages`) is decided in the queue too (`elsewhere`, the user's decision
   2026-12-05), when the window opens and when it is shown again. The bot's unread messages without a vacancy are shown whole under
   the window (`skipped`), so that one the code missed is seen.
+- Letters offering a job are vacancies of the same queue (the user's decision, 2026-12-07): the mail check's model says `offer` (a person
+  offers one job they did not apply to) of a thread linked to no application; `offerOf` keeps its newest letter of a person (not the
+  user's, not no-reply) in `offers` of `<root>\mail\state.json` (`MailOffer`: its text with From:/Subject: lines; once per thread), `/mail/offers`
+  lists those not decided, `/mail/offers/decide` decides one (Gmail is not touched). The window (`QueueItem.mail`, `mailItem`, `pageOf`) shows
+  the letter on the left and analyses its text with the address of its thread, `offerUrl` = `…#all/<thread id>`, whose key is
+  `gmail:<thread>` (`canonicalUrl`, one vacancy); never part of Telegram's "read up to". Any decision, ← → too, takes it out of the list.
+  The reply (`replyLetter` in mail-draft.ts, `rules/email-reply.json`): the usual "✉ Draft in Gmail" / "📨 Send" after "Принять все правки",
+  for a vacancy whose address is such a thread, goes into that thread (`replyToMessageId`, "Re:" its subject): yes, interested, the
+  analysis's step D `reply` (short answers to the letter's questions, from the profile; empty when it asks none), the resume.
+  The sender's address is `apply` (step C), so it is ticked.
 - Applications sent through Hirify (the user's decisions, 2026-12-03): on each mail check the extension reads them (`hirifyApplications`, free:
   `/applications?source=hirify`, and each one's history: only its times count, never a date alone or "now") and sends them with `/mail/check` (`sentOnSite`).
   The companion first sets their marks (sent, interview, refused, by Hirify's dates, as waiting marks, never over a mark set already: its time
@@ -392,7 +402,7 @@ first when a question came out wrong). Read all of them (`<root>\*\forms\*`, `<r
   `/forms` after its analysis, the whole record each time. The panel lists what was recorded ("📝", ✎ = by the user).
 
 ## Letters in Gmail (the ✉ button, left of ↻)
-Only on a click (the user's decision): on ✉, or on the icon over mail.google.com (`open` in App.tsx), or on ↻ there. Gmail is never analysed, not even a selected text (the user's decision): `run` also looks at the address of the
+Only on a click (the user's decision): on ✉, or on the icon over mail.google.com (`open` in App.tsx), or on ↻ there. Gmail is never analysed in the panel, not even a selected text (the user's decision; a letter offering a job is analysed in the Hirify window's queue, see Hirify): `run` also looks at the address of the
 page it has read, before anything is sent (a tab still loading has its old address). Only with the companion. `companion/src/mail.ts`, types in `shared/mail.ts`. A check:
 1. Lists every new letter of every folder but the trash (the Gmail connector in Claude shows neither it nor its letters), day by day:
    the search gives at most 50 threads, has no next page and no hours. Never search by words or senders. The first check starts a day
@@ -546,7 +556,7 @@ The draft (`companion/src/mail-draft.ts`, `/sessions/:id/email/draft`, connector
 addresses (the letter sent the same way, its tool `send_message`) of the analysis's `contacts` that are written whole in the folder's vacancy.md, and those linked by hand (never one unlinked, `emailsRemoved`) (`apply` ticked at first): the resume
 attached by a file reference (`sha256:<hash>:<path>`, filled in by Claude Code: its bytes never pass through the model; only a file in
 claude -p's own folder is attached, so a copy goes there for the call), the
-text of `rules/email-message.json` by `vacancy.language` (the title as in the caption), the user's signature. One draft is asked for, so
+text of `rules/email-message.json` by `vacancy.language` (the title as in the caption; a letter offering the job is answered in its thread, `rules/email-reply.json`, see Hirify), the user's signature. One draft is asked for, so
 every `create_draft` call of the run is it (the user's decision: the model retypes the text): the one that made it is journaled with the
 recipients it really used (to, cc, bcc), any other as unasked. Listed as `emailDrafts` in application.json
 (a letter sent with `sent: true`); audited (channel gmail, action draft or send, done or failed or refused). A draft marks nothing: the

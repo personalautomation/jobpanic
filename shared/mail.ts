@@ -14,6 +14,26 @@ export const TELEGRAM_LETTER = 'tg-';
 export const inTelegram = (id: string): boolean => id.startsWith(TELEGRAM_LETTER);
 export const HIRIFY_BOT_URL = 'https://t.me/hirifyme_bot';
 
+/**
+ * A letter offering the user one job, written to them (a recruiter's), linked to no application: found by the mail check,
+ * a vacancy of the Hirify window's queue (the user's decision, 2026-12-07). `url` names its thread (canonicalUrl: `gmail:<thread>`),
+ * the vacancy's address; `messageId` is the letter to reply to; `text` the thread as the analysis reads it.
+ */
+export interface MailOffer {
+  threadId: string;
+  messageId: string;
+  url: string;
+  at: string;
+  from: string;
+  subject: string;
+  text: string;
+  /** When the user decided it in the queue (not mine, later, a duplicate, read): no more in it. */
+  decided?: string;
+}
+
+/** The address of a thread as a vacancy's: `#all/<thread id>` (Gmail opens a thread by its first letter's id). */
+export const offerUrl = (mailbox: string, threadId: string): string => gmailUrl(mailbox, `all/${threadId}`);
+
 export const isGmail = (url: string): boolean => url === GMAIL || url.startsWith(`${GMAIL}/`);
 
 /** received: an automatic "we got your application" that asks for nothing. */
@@ -119,6 +139,8 @@ export interface MailReport {
   sentMarked?: (ReportedApplication & { at: string })[];
   /** E-mail addresses newly saved to the vacancies (`emails` in application.json): letters from them are linked there. */
   newEmails?: (ReportedApplication & { addresses: string[] })[];
+  /** Letters offering a job, added to the Hirify window's queue (`MailOffer`); older reports lack it. */
+  offers?: MailBrief[];
   /** What did not work; the next check tries it again. */
   problems: string[];
   /** USD, null when unknown. */

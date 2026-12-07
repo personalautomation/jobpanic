@@ -43,3 +43,13 @@ not in the text. For each say its purpose:
 - other: given for something else: questions about the company, privacy and data requests, support,
   press, accessibility, a general info@ address, a Telegram channel or chat of the company's news.
 When unsure, other. Quote the sentence that names it.
+A letter written to the candidate (the text starts with "From:"): the address it came from is apply.
+
+# Step D: the reply to a letter (internal, used to answer it)
+
+reply: only when the text is a letter written to the candidate personally (it starts with "From:")
+and asks them questions (availability, start date, rate or salary expectations, notice period,
+location, work permit, ...): a short answer to each, one per line, in the language of the letter,
+plain text, from the profile. Leave out what the profile does not tell; never make it up. Not the
+greeting, not "I am interested", not the resume: they are added by themselves. An invitation such as
+"get in touch if you are interested" is no question. Otherwise empty.

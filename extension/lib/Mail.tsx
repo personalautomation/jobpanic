@@ -118,6 +118,7 @@ function Report({ title, r }: { title: string; r: MailReport }) {
     [tr('Убрано в корзину Gmail 🗑', 'Moved to the trash in Gmail 🗑'), r.trashed],
     [tr('Ярлык «B Work» поставлен на письма', 'Letters labelled “B Work”'), r.labeled ?? 0],
     [tr('Новых адресов вакансий', 'New addresses of vacancies'), (r.newEmails ?? []).reduce((n, x) => n + x.addresses.length, 0)],
+    [tr('Писем с предложением работы, в очередь «Разобрать Hirify»', 'Letters offering a job, to the queue "Go through Hirify"'), r.offers?.length ?? 0],
   ];
   return (
     <section>
@@ -128,7 +129,7 @@ function Report({ title, r }: { title: string; r: MailReport }) {
           <CopyForClaude />
         </div>
       )}
-      {r.found || r.linked.length || r.trashed || r.labeled || r.sentMarked?.length || r.newEmails?.length ? (
+      {r.found || r.linked.length || r.trashed || r.labeled || r.sentMarked?.length || r.newEmails?.length || r.offers?.length ? (
         <ul className="small facts">
           {facts.filter(([, n], i) => i === 0 || n > 0).map(([label, n]) => <li key={label}>{label}: <b>{n}</b></li>)}
         </ul>
@@ -141,6 +142,15 @@ function Report({ title, r }: { title: string; r: MailReport }) {
           <Letters mail={[letter]} />
         </div>
       ))}
+      {(r.offers?.length ?? 0) > 0 && (
+        <details className="small" open>
+          <summary>
+            {tr('Предложения работы: в очереди «Разобрать Hirify» на панели', 'Job offers: in the queue "Go through Hirify" of the dashboard')}: {r.offers!.length}{' '}
+            <button className="linklike" onClick={() => void browser.tabs.create({ url: browser.runtime.getURL('/hirify.html') })}>{tr('Разобрать', 'Go through')}</button>
+          </summary>
+          <Letters mail={r.offers!} />
+        </details>
+      )}
       {(r.sentMarked?.length ?? 0) > 0 && (
         <details className="small" open>
           <summary>{tr('Отмечено «📨 отклик отправлен» по письмам', 'Marked “📨 sent” by the letters')}: {r.sentMarked!.length}</summary>

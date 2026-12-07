@@ -29,14 +29,14 @@ import { type PageCapture, buildPromptFrom } from '../../shared/prompt.ts';
 import { type Problem, errorStack, errorText, isProblem, mergeProblems } from '../../shared/problems.ts';
 import { moveForms, saveForm } from './forms.ts';
 import { refreshMainUrl } from './main-url.ts';
-import { answerMail, checkMail, mailDeps, mailProgress, mailQuestions, readLetter } from './mail.ts';
+import { answerMail, checkMail, decideOffer, mailDeps, mailOffers, mailProgress, mailQuestions, readLetter } from './mail.ts';
 import { mailAudit } from './mail-audit.ts';
 import { audit } from './audit.ts';
 import type { AuditEntry } from '../../shared/mail.ts';
 import { type HirifyApplication, type TelegramLogin, isHirifyApplication, telegramUsername } from '../../shared/telegram.ts';
 import { TelegramError, HIRIFY_BOT, hirifyNotices, hirifyQueue, markHirifyRead, telegramChats, telegramLogin, telegramThreads, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
 import { HIRIFY_FILE, autoTelegram, caption, sendApplication, telegramContacts, vacancyFileText } from './telegram-send.ts';
-import { draftLetter, emailContacts, makeDraft, userEmails } from './mail-draft.ts';
+import { draftLetter, emailContacts, makeDraft, offerOfApplication, userEmails } from './mail-draft.ts';
 import { type VacancyEdit, editVacancy } from './edit.ts';
 import { addAddress, bothHaveFolders, joinVacancy, listingFolder, neitherHasFolder } from './join.ts';
 import { gmail } from './gmail.ts';
@@ -792,7 +792,7 @@ app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
     if (sender)
       await Promise.all(contacts.map(async (t) => (t.chat = await brief(sender.resolve(t.username), 8000, slow).then((r) => r.chat, (e) => (e instanceof TelegramError && e.code === 400 ? 'missing' as const : 'unknown' as const)))));
   }
-  const letter = draftLetter(processed, '', ref.app.title);
+  const letter = draftLetter(processed, '', ref.app.title, offerOfApplication(rootDirOf(s), ref.app));
   return {
     contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text,
     emails: emailContacts(processed, vacancyText, userEmails(ref.app), ref.app.emailsRemoved), drafts: ref.app.emailDrafts ?? [], letter: `${letter.subject}\n\n${letter.body}`,
@@ -926,6 +926,16 @@ app.post('/mail/answer', async (c) => {
 
 /** The questions waiting for an answer: no check, nothing is paid. */
 app.post('/mail/questions', async (c) => c.json(mailQuestions(rootDirOf(await c.req.json<Folders>()))));
+
+/** The letters offering a job found by the mail checks, not decided yet: vacancies of the Hirify window's queue (nothing paid, Gmail not asked). */
+app.post('/mail/offers', async (c) => c.json({ offers: mailOffers(rootDirOf(await c.req.json<Folders>())) }));
+/** One of them decided in the queue: not offered there again. Gmail is not touched. */
+app.post('/mail/offers/decide', jsonOr400(async (c) => {
+  const b = await c.req.json<Folders & { threadId?: unknown }>();
+  if (typeof b.threadId !== 'string' || !b.threadId) throw new Error(tr('Нет письма.', 'No letter.'));
+  decideOffer(rootDirOf(b), b.threadId);
+  return { decided: true };
+}));
 
 /** The dashboard's audit page: what was done in Gmail (later Telegram), and what is linked where (nothing paid, Gmail not asked). */
 app.post('/audit', async (c) => c.json(mailAudit(rootDirOf(await c.req.json<Folders>()))));

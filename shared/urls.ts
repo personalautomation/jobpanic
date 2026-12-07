@@ -70,9 +70,14 @@ export const withoutRole = (url: string) => (/^https:\/\/(?:[\w-]+\.)*linkedin\.
  * rules may have made, are compared by the current ones.
  */
 export function canonicalUrl(url: string): string {
-  if (url.startsWith('linkedin:')) return url;
+  if (url.startsWith('linkedin:') || url.startsWith('gmail:')) return url;
   try {
     const u = new URL(url);
+    // A letter offering a job (the queue of the Hirify window, the user's decision 2026-12-07): its thread is the vacancy.
+    if (u.hostname === 'mail.google.com') {
+      const thread = u.hash.match(/^#[a-z]+\/([0-9a-f]{16})$/)?.[1];
+      return thread ? `gmail:${thread}` : '';
+    }
     if (u.hostname.endsWith('linkedin.com')) {
       // The last number: the title before it can have one too.
       const id = u.pathname.match(/\/jobs\/view\/(?:[^/]*-)?(\d{6,})/)?.[1] ?? u.searchParams.get('currentJobId');
@@ -120,7 +125,7 @@ const ATS_HOSTS = [
 export function namesOneJob(url: string): boolean {
   const key = canonicalUrl(url);
   if (!key || !isLink(url)) return false;
-  if (key.startsWith('linkedin:')) return true;
+  if (key.startsWith('linkedin:') || key.startsWith('gmail:')) return true;
   // A post is one vacancy only with its role: it may offer several.
   if (/linkedin\.com\/(?:posts|feed\/update)\//.test(key)) return key.includes('#role=');
   const u = new URL(url);

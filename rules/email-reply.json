@@ -1,0 +1,7 @@
+{
+  "_comment": "The reply to a letter offering a job (the queue of the Hirify window), in its thread, with the resume attached, by the language of the letter (ISO 639-1; others: en). {answers}: the analysis's short answers to the letter's questions (step D), each on its line, after an empty line; nothing when it asked none. The user's Gmail signature is added. Copy to email-reply.local.json to change.",
+  "ru": "Добрый день!\n\nДа, интересует.{answers}\n\nРезюме во вложении.",
+  "en": "Hello,\n\nYes, I am interested.{answers}\n\nPlease find my resume attached.",
+  "pt": "Bom dia,\n\nSim, tenho interesse.{answers}\n\nEnvio o meu currículo em anexo.",
+  "de": "Guten Tag,\n\nja, ich bin interessiert.{answers}\n\nMein Lebenslauf ist angehängt."
+}

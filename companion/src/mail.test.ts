@@ -1,10 +1,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { type Application, readApplication, setMark, updateApplication, writeApplication } from './applications.ts';
 import { type Gmail, readCalls, unaskedLines } from './gmail.ts';
-import { type Judgement, type MailDeps, answerMail, checkMail, daySearches, mailProgress, readLetter } from './mail.ts';
+import { type Judgement, type MailDeps, answerMail, checkMail, daySearches, decideOffer, mailOffers, mailProgress, offerOf, readLetter } from './mail.ts';
 import { readAudit } from './audit.ts';
 import { mailAudit } from './mail-audit.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
@@ -846,7 +846,7 @@ function withWork(ask: MailDeps['ask']): MailDeps['ask'] {
     const threads = (r.result as any).threads.map((t: any, i: number) => {
       const chunk = user.split('=== THREAD ').slice(1)[i]!;
       const id = Object.keys(says).find((k) => chunk.includes(`Subject: ${box[k]!.at(-1)!.subject}`))!;
-      return { ...t, work: !!(says[id] as any).work };
+      return { ...t, work: !!(says[id] as any).work, offer: !!(says[id] as any).offer };
     });
     return { ...r, result: { threads } as any };
   };
@@ -1017,4 +1017,28 @@ it("keeps Telegram's own date: a broken Telegram does not hold Gmail's days back
   await checkMail(root, d);
   expect(state().telegramUntil).toBeUndefined();
   expect(since[0]!.toISOString()).toBe('2026-11-30T10:00:00.000Z');
+});
+
+describe('offerOf: a letter offering a job, for the queue', () => {
+  const l = (id: string, from: string, sent = false) => ({ id, threadId: 't1', url: '', date: '2026-12-07T14:57:44Z', from, to: [], subject: 'PM – Remote', text: `text ${id}`, attachments: [], sent });
+  it('answers the newest letter of a person, never the user nor a no-reply address', () => {
+    const o = offerOf([l('a', 'rec@agency.com'), l('b', 'me@gmail.com', true)], ['me@gmail.com']);
+    expect(o).toMatchObject({ threadId: 't1', messageId: 'a', from: 'rec@agency.com', url: 'https://mail.google.com/mail/?authuser=me%40gmail.com#all/t1' });
+    expect(o!.text).toMatch(/^From: rec@agency\.com\n/);
+    expect(offerOf([l('a', 'no-reply@jobs.com')], [])).toBeNull();
+    expect(offerOf([l('a', 'me@gmail.com')], ['me@gmail.com'])).toBeNull();
+  });
+});
+
+it('puts a letter offering a job, about no application, into the queue once; one about an application never', async () => {
+  application('Perle', 'Operations Specialist');
+  box.o = [{ id: 'o', from: 'rec@agency.com', subject: 'Project Manager – Remote', text: 'For our client we look for a PM. Interested?' }];
+  says.o = { work: true, offer: true, letters: [{}] } as any;
+  box.p = [{ id: 'p', from: 'anna@perle.com', subject: 'Perle: next step', text: 'Perle would like to talk' }];
+  says.p = { application: 'Perle', work: true, offer: true, letters: [{}] } as any;
+  const r = await checkMail(root, { ...deps, ask: withWork(deps.ask) });
+  expect(r.report.offers?.map((o) => o.id)).toEqual(['o']);
+  expect(mailOffers(root).map((o) => [o.threadId, o.from])).toEqual([['o', 'rec@agency.com']]);
+  decideOffer(root, 'o');
+  expect(mailOffers(root)).toEqual([]);
 });
