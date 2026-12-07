@@ -231,7 +231,10 @@ function addOffer(rootDir: string, offer: MailOffer): boolean {
  */
 export const knownMailbox = (state: Pick<State, 'mailbox'>, urls: string[]): string => state.mailbox || mailboxOf(urls.filter(isGmail));
 
-/** The user's own addresses as keys: the mailbox the mail check keeps, and every one these links name (authuser=). Never a contact. */
+/**
+ * The user's own addresses as keys: the mailbox the mail check keeps, and every one these links name (authuser=, any site: a page
+ * captured in the user's browser names the user's account; only the one mailbox kept is taken from Gmail's links alone). Never a contact.
+ */
 export const ownOf = (rootDir: string, urls: string[]): string[] => {
   const { mailbox } = readState(rootDir);
   return [...(mailbox ? [addressKey(mailbox)] : []), ...ownAddresses(urls)];

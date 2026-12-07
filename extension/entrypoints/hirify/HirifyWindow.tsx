@@ -381,8 +381,8 @@ function Highlighted({ text, result }: { text: string; result?: AnalysisResult }
   return <div className="text">{pieces.map((p, i) => (p.tone ? <mark key={i} className={p.tone}>{p.text}</mark> : p.text))}</div>;
 }
 
-/** The vacancy as Hirify shows it, from its API. */
 /**
+ * The vacancy as Hirify shows it, from its API.
  * `text`: the description as the model got it (the employer's own when `original`), so that its quotes are found in it.
  * From Hirify: the facts it took out of the text, the skills, the salary against its market, and its retelling (folded).
  */

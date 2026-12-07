@@ -4,7 +4,7 @@ import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type Application, readApplication, setMark, updateApplication, writeApplication } from './applications.ts';
 import { type Gmail, readCalls, unaskedLines } from './gmail.ts';
-import { type Judgement, type MailDeps, answerMail, checkMail, daySearches, decideOffer, mailOffers, readState, mailProgress, offerOf, readLetter } from './mail.ts';
+import { type Judgement, type MailDeps, answerMail, checkMail, daySearches, decideOffer, mailOffers, ownOf, readState, mailProgress, offerOf, readLetter } from './mail.ts';
 import { readAudit } from './audit.ts';
 import { mailAudit } from './mail-audit.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
@@ -1057,4 +1057,10 @@ it('keeps the mailbox of Gmail\'s links only', async () => {
   await checkMail(root, { ...deps, ask: withWork(deps.ask) });
   expect(readState(root).mailbox).toBe('jane.doe@company.pt');
   expect(mailOffers(root)).toHaveLength(1);
+});
+
+it('ownOf: the mailbox kept, and the account every link names', () => {
+  fs.mkdirSync(path.join(root, 'mail'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'mail', 'state.json'), JSON.stringify({ seen: [], questions: [], mailbox: 'jane.doe@company.pt' }));
+  expect(ownOf(root, ['https://docs.google.com/forms/d/x?authuser=me.other%40gmail.com', 'https://mail.google.com/mail/?authuser=me%40gmail.com#all/x'])).toEqual(['janedoe@company.pt', 'meother@gmail.com', 'me@gmail.com']);
 });
