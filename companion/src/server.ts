@@ -897,7 +897,9 @@ app.post('/sessions/:id/applied', async (c) => {
     const ref = listed ?? ensureApplication({ sessionDir: dir ?? sessionDir(sessionsDirOf(s), id), rootDir, masterCvDir: masterCvDirOf(s), apps });
     takeForms(s, apps);
     const app = setMark(ref.folder, { kind: 'applied', value: s.applied !== false, at: new Date().toISOString() }, false, whenOf(s.when));
-    if (s.applied !== false && !whenOf(s.when)) closeSent(ref.folder);
+    // Sent now (also "＋" with its default time): Word and Explorer close as on a click; not for a sending of another day.
+    const when = whenOf(s.when);
+    if (s.applied !== false && (!when || Math.abs(Date.parse(when) - Date.now()) < 60 * 60_000)) closeSent(ref.folder);
     return c.json({ ok: true, application: { ...app, folder: toWindowsPath(ref.folder) } });
   } catch (e) {
     return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);

@@ -237,3 +237,22 @@ it('takes the two switches by hand: both is waiting for each other, neither the 
   expect(one({ appliedAt: at(14), turn: { kind: 'meeting', at: at(16) } })).toMatchObject({ turn: 'meeting', todo: undefined });
   expect(one({ appliedAt: at(14), turn: { kind: 'both', at: at(16) } })).toMatchObject({ turn: 'both', todo: 'mine', waitingDays: 4 });
 });
+
+it('keeps one interview per moment: a held letter, a moved time, a cancellation and a time that is none', () => {
+  const m = (id: string, day: number, meeting: MailRef['meeting']) => ({ ...letter('interview', day), id, meeting });
+  const times = (...mail: MailRef[]) => meetingsOf(mail).map((x) => `${x.time}${x.held ? ' held' : ''}`);
+  // Set, then "thank you for the interview": one round.
+  expect(times(m('a', 10, { at: at(12) }), m('b', 12, { at: '', held: true }))).toEqual([`${at(12)} held`]);
+  // Moved while it was ahead: the new time only; one moment written two ways is one.
+  expect(times(m('a', 10, { at: at(12) }), m('b', 11, { at: at(14) }))).toEqual([at(14)]);
+  expect(times(m('a', 10, { at: '2026-11-12T10:00:00Z' }), m('b', 11, { at: '2026-11-12T10:00:00+00:00' }))).toEqual(['2026-11-12T10:00:00+00:00']);
+  // A round that took place stays when the next is set.
+  expect(times(m('a', 10, { at: at(12) }), m('b', 13, { at: at(25) }))).toEqual([at(12), at(25)]);
+  // A cancellation with a time unknown removes nothing.
+  expect(times(m('a', 10, { at: at(12) }), m('b', 13, { at: at(25) }), m('c', 14, { at: at(11), cancelled: true }))).toEqual([at(12), at(25)]);
+});
+
+it('takes an interview added by hand for an invitation: an answer, proof of sending, and it reopens a refusal before it', () => {
+  expect(one({ status: 'ready', appliedAt: undefined, meetings: [{ id: 'h', at: at(15) }] })).toMatchObject({ sent: true, answered: true });
+  expect(one({ rejectedAt: at(10), meetings: [{ id: 'h', at: at(15) }] }).resolution).toBeUndefined();
+});

@@ -329,7 +329,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   everywhere (page, marks, letters, notes), but is never a session: not priced, not in analysis-session.txt, not in ☰. An analysed vacancy without
   a folder gets its usual one; a later analysis joins by the address or the text. When there is such an application (address, text, or the same
   company and title) the user is asked: it is this one (then marked as sent, a time the user marked before stays; over a "sent" only the letters set, the form's date counts) or another one.
-- Adding notes, letters and manual applications needs the companion. The page of a vacancy also has the three marks as buttons.
+- Adding notes, letters and manual applications needs the companion. The page of a vacancy has "❌ Отказ" on top and the other marks in its timeline ("＋ Добавить событие", ✎, ✕).
 - 🗑 in a row (the user's decision, 2026-12-02; `companion/src/remove.ts`, `/vacancy/delete`): the vacancy's folder and every analysis of it
   (the application's `sessionIds` and the row's `ids`) leave the lists, moved, never erased, to `<root>\deleted\<date time> <name>\` (the
   folder first: when Word holds it, nothing moves); the browser forgets them by the next sync. Gmail and Telegram are not touched.

@@ -393,7 +393,7 @@ export const linkedTo = (apps: ApplicationRef[], threadId: string) => apps.find(
 
 /** `given`: the vacancy the user chose for these threads, here and in `decide`. */
 export function judgePrompt(threads: Letter[][], apps: ApplicationRef[], known: Known, given?: ApplicationRef): string {
-  const list = apps.map(({ app }, i) => `${i + 1}. ${app.company} | ${app.title}${app.appliedAt && !app.appliedBy ? ` | sent ${app.appliedAt}` : ''}`);
+  const list = apps.map(({ app }, i) => `${i + 1}. ${app.company} | ${app.title}${clickedAt(app) ? ` | sent ${clickedAt(app)}` : ''}`);
   const texts = threads.map((letters, t) => {
     const linked = linkedTo(apps, letters[0]!.threadId) ?? given;
     const address = byAddress(letters, apps, known);
@@ -441,14 +441,22 @@ function byAddress(letters: Letter[], apps: ApplicationRef[], { contacts, own, w
   return { all, ref, own: only.own, ...(unlinked && { unsure: true }) };
 }
 
+/**
+ * When "sent" was clicked, if `appliedAt` is that moment: not the date of a letter (`appliedBy`), nor a date the user typed in the
+ * timeline (the click was made at another time, `appliedChangedAt`).
+ */
+const clickedAt = (app: Application): string | undefined =>
+  app.appliedAt && !app.appliedBy && !(app.appliedChangedAt && Math.abs(Date.parse(app.appliedChangedAt) - Date.parse(app.appliedAt)) > 2 * 60_000) ? app.appliedAt : undefined;
+
 // "Sent" is clicked after the form was sent or the letter written: most receipts are some seconds older than the click.
 const BEFORE_MS = 5 * 60_000;
 const AFTER_MS = 10 * 60_000;
 
 /** Whether the thread began when the application was sent. Most are sent within minutes of another one: it never decides alone. */
 function isNear(letters: Letter[], { app }: ApplicationRef): boolean {
-  if (app.appliedBy) return false; // the date of a letter, not of the click
-  const ms = Date.parse(letters[0]!.date) - Date.parse(app.appliedAt ?? '');
+  const at = clickedAt(app);
+  if (!at) return false;
+  const ms = Date.parse(letters[0]!.date) - Date.parse(at);
   return ms >= -BEFORE_MS && ms <= AFTER_MS; // not sent: NaN
 }
 
@@ -1017,7 +1025,8 @@ async function readOldFacts(apps: ApplicationRef[], d: MailDeps): Promise<{ chan
           if (!lacking(m)) continue;
           const n = mail.findIndex((x) => x.id === m.id);
           const found = result.letters.find((x) => x.letter === n + 1);
-          Object.assign(m, writerIsMe(m) ? { asks: false } : found ? letterFacts(found) : {});
+          // One the model left out keeps the rule of before (a person's letter waits for an answer): never paid for again.
+          Object.assign(m, writerIsMe(m) ? { asks: false } : found ? letterFacts(found) : { asks: writerOf(m) === 'person' });
         }
       });
       out.changed.push(ref);

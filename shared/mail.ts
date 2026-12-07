@@ -84,12 +84,16 @@ export interface LetterMeeting {
 }
 
 /** The model's answer about a letter (companion/src/mail.ts JUDGE_SCHEMA), as kept in application.json. */
-export const letterFacts = (x: { asks: boolean; meeting: string; deadline: boolean; held: boolean; cancelled?: boolean }): Pick<MailRef, 'asks' | 'meeting'> => ({
-  asks: x.asks,
-  ...((x.meeting || x.held || x.cancelled) && {
-    meeting: { at: x.meeting, ...(x.meeting && x.deadline && { by: true }), ...(x.held && { held: true }), ...(x.cancelled && { cancelled: true }) },
-  }),
-});
+export function letterFacts(x: { asks: boolean; meeting: string; deadline: boolean; held: boolean; cancelled?: boolean }): Pick<MailRef, 'asks' | 'meeting'> {
+  // A time that is none ("to be confirmed") is left out.
+  const at = /^\d{4}-\d\d-\d\d$/.test(x.meeting) || (/^\d{4}-\d\d-\d\dT/.test(x.meeting) && !Number.isNaN(Date.parse(x.meeting))) ? x.meeting : '';
+  return {
+    asks: x.asks,
+    ...((at || x.held || x.cancelled) && {
+      meeting: { at, ...(at && x.deadline && { by: true }), ...(x.held && { held: true }), ...(x.cancelled && { cancelled: true }) },
+    }),
+  };
+}
 
 /** An e-mail address of a vacancy: in its text, or only in its letters (then it is the company's, or the recruiter's). */
 export interface VacancyEmail {

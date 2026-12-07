@@ -18,51 +18,56 @@ export interface Meeting {
   hand?: string;
   /** When it was named last (the newest letter's date, or its own time when added by hand): the newest named is the one ahead. */
   named: string;
-  /** A letter after the one that named it says an interview took place. */
-  heldAfter: boolean;
 }
 
 export const isDay = (at: string): boolean => /^\d{4}-\d\d-\d\d$/.test(at);
 /** A time as a moment: a day alone lasts till its end, in the user's time. */
 export const meetingEnd = (at: string): number => Date.parse(isDay(at) ? `${at}T23:59:59` : at);
+/** One moment written two ways ('…Z', '+00:00') is one interview. */
+const keyOf = (time: string) => (isDay(time) ? time : String(Date.parse(time)));
 
 /**
- * One per time named, also ahead; one that took place at its letter's date when it names no time. A last day is left out
- * once a letter after the one that named it says the interview took place; a cancelled one is left out (a letter that names
- * no time cancels the one named last before it).
+ * One per moment named, also ahead. A newer time replaces one of the same kind that was still ahead when its letter came (a
+ * moved interview); a letter that says one took place marks the one named last before it (else it is one of its own, at its
+ * date); a cancellation removes the one at its time, or with no time the one named last before it.
  */
 export function meetingsOf(mail: MailRef[], hand: HandMeeting[] = []): Meeting[] {
-  const sorted = [...mail].sort((a, b) => a.date.localeCompare(b.date));
   const byTime = new Map<string, Meeting>();
-  sorted.forEach((m, i) => {
-    if (!m.meeting) return;
+  const lastNamed = (ok: (x: Meeting) => boolean) => [...byTime].filter(([, x]) => x.time && ok(x)).sort(([, a], [, b]) => b.named.localeCompare(a.named))[0];
+  for (const m of [...mail].sort((a, b) => a.date.localeCompare(b.date))) {
+    if (!m.meeting) continue;
     const { at, by, held, cancelled } = m.meeting;
     if (cancelled) {
-      // Its time, else the one named last before it.
-      const gone = at && byTime.has(at) ? at : [...byTime].filter(([, x]) => x.time && !x.held).sort(([, a], [, b]) => b.named.localeCompare(a.named))[0]?.[0];
+      const gone = at ? keyOf(at) : lastNamed((x) => !x.held)?.[0];
       if (gone) byTime.delete(gone);
-      return;
+      continue;
     }
-    const heldAfter = sorted.slice(i + 1).some((x) => x.meeting?.held);
-    if (by && !held && heldAfter) return;
-    const key = at || `held ${m.date}`;
+    if (!at) {
+      const done = lastNamed((x) => !x.held)?.[1];
+      // A last day is placed where it was done: at the letter that says so.
+      if (done) Object.assign(done, { held: true, letterIds: [...done.letterIds, m.id], ...(done.by && { at: m.date }) });
+      else byTime.set(`held ${m.date}`, { at: m.date, time: '', held: true, letterIds: [m.id], named: m.date });
+      continue;
+    }
+    const key = keyOf(at);
     const was = byTime.get(key);
+    if (!was && !held)
+      for (const [k, x] of byTime) if (x.time && !x.held && !x.by === !by && meetingEnd(x.time) > Date.parse(m.date)) byTime.delete(k);
     byTime.set(key, {
-      at: !at ? m.date : isDay(at) ? `${at}T${by ? '23:59:59' : '12:00:00'}` : at,
+      at: isDay(at) ? `${at}T${by ? '23:59:59' : '12:00:00'}` : at,
       time: at,
       ...(by && { by: true }),
       ...((held || was?.held) && { held: true }),
       letterIds: [...(was?.letterIds ?? []), m.id],
       named: m.date,
-      heldAfter,
     });
-  });
-  return [...byTime.values(), ...hand.map((h) => ({ at: h.at, time: h.at, letterIds: [], hand: h.id, named: h.at, heldAfter: false }))];
+  }
+  return [...byTime.values(), ...hand.map((h) => ({ at: h.at, time: h.at, letterIds: [], hand: h.id, named: h.at }))];
 }
 
 /** It took place: a letter says so, or its time (not a last day) has passed. */
 export const tookPlace = (m: Meeting, now: number): boolean => !!m.held || (!m.by && meetingEnd(m.time) < now);
 
-/** The interview ahead: of those not past (nor followed by one that took place), the one named last. */
+/** The interview ahead: of those not past nor held, the one named last. */
 export const nextMeeting = (list: Meeting[], now: number): Meeting | undefined =>
-  list.filter((m) => m.time && !m.held && !m.heldAfter && meetingEnd(m.time) >= now).sort((a, b) => b.named.localeCompare(a.named))[0];
+  list.filter((m) => m.time && !m.held && meetingEnd(m.time) >= now).sort((a, b) => b.named.localeCompare(a.named))[0];

@@ -306,10 +306,8 @@ export async function telegramThreads(chats: TelegramChatLink[], usernames: stri
     if (await found()) return;
     for (const list of ['chatListMain', 'chatListArchive'])
       for (let part = 0; part < 10; part++) {
-        const more = await b.call({ '@type': 'loadChats', chat_list: { '@type': list }, limit: 100 }).then(() => true, (e) => {
-          if (e instanceof TelegramError && e.code === 404) return false; // all are loaded
-          throw e;
-        });
+        // 404: all are loaded; another error: the history is asked all the same.
+        const more = await b.call({ '@type': 'loadChats', chat_list: { '@type': list }, limit: 100 }).then(() => true, () => false);
         if (await found()) return;
         if (!more) break;
       }

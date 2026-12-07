@@ -214,9 +214,11 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const mail = [...(app?.mail ?? [])].sort((a, b) => a.date.localeCompare(b.date));
   const fromPerson = (m: MailRef) => m.kind !== 'received' && writerOf(m) === 'person';
   const { interviewAt, rejectedAt, appliedAt } = app ?? {};
+  // An interview added by hand is an invitation too: it proves the sending, is an answer and reopens a refusal before it.
+  const invites = [interviewAt, ...(app?.meetings ?? []).map((m) => m.at)].filter((x): x is string => !!x).sort();
   const marked = app?.status === 'applied';
   // Also before the copy has the mark that proof sets (sentByProof).
-  const sent = marked || !!rejectedAt || !!interviewAt || mail.some((m) => m.kind === 'received' || writerOf(m) === 'me');
+  const sent = marked || !!rejectedAt || invites.length > 0 || mail.some((m) => m.kind === 'received' || writerOf(m) === 'me');
   const failed = main ? failedFilters(main.result) : [];
   const talked = mail.some(fromPerson);
   /** What the user's marks in the browser are kept by. */
@@ -227,7 +229,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const meetings = meetingsOf(mail, app?.meetings);
   const phase: Phase = interviewAt || byHand || meetings.length ? 'interview' : talked ? 'talk' : sent ? 'sent' : app ? 'draft' : failed.length ? 'unfit' : 'fits';
   const userOutcome = newest([browserOutcome, app?.outcome].filter((o) => !!o));
-  const resolution = resolve(newest([userOutcome, rejectedAt ? { kind: 'rejected' as const, at: rejectedAt } : undefined].filter((o) => !!o)), interviewAt, sent ? (appliedAt ?? mail[0]?.date) : undefined);
+  const resolution = resolve(newest([userOutcome, rejectedAt ? { kind: 'rejected' as const, at: rejectedAt } : undefined].filter((o) => !!o)), sent ? (appliedAt ?? mail[0]?.date) : undefined, invites.at(-1));
   const events: Vacancy['last'][] = [
     ...mail.map((m) => ({ at: m.date, what: m.kind, mine: writerOf(m) === 'me' })),
     // After the letters: of the same moment the mark's letter is named, with who wrote it.
@@ -276,7 +278,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     pending: browserOutcome || browserRounds ? { outcome: browserOutcome, rounds: browserRounds } : undefined,
     todo,
     sent,
-    answered: sent && (talked || !!interviewAt || !!rejectedAt),
+    answered: sent && (talked || invites.length > 0 || !!rejectedAt),
     received: sent && mail.some((m) => m.kind === 'received'),
     interviewAt, rejectedAt, appliedAt,
     ...(meeting && { meeting }),
@@ -366,7 +368,7 @@ export function funnel(list: Vacancy[]): FunnelStep[] {
  * The newest outcome, if it is still in effect: an interview after it takes it back (not an offer), and so does a sending after an
  * outcome that is no answer to one ("Not mine", "Duplicate", "Taken down": the user applied after all).
  */
-function resolve(last: { kind: Resolution; at: string } | undefined, interviewAt?: string, sentAt?: string): Resolution | undefined {
+function resolve(last: { kind: Resolution; at: string } | undefined, sentAt?: string, interviewAt?: string): Resolution | undefined {
   if (!last) return undefined;
   if (last.kind !== 'offer' && interviewAt && interviewAt > last.at) return undefined;
   if ((last.kind === 'notMine' || last.kind === 'duplicate' || last.kind === 'gone') && sentAt && sentAt > last.at) return undefined;

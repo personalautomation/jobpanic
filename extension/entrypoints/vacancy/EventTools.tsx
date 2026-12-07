@@ -49,13 +49,14 @@ export function EventTools({ at, day, onSave, onRemove, failed }: { at: string; 
 
 export type NewEvent = 'applied' | 'interview';
 
-/** "＋ Add an event": sent (until it is) or an interview, at the time given (ahead too, for an interview). */
-export function AddEvent({ sent, onAdd }: { sent: boolean; onAdd: (kind: NewEvent, when: string) => Promise<void> }) {
-  const kinds: NewEvent[] = sent ? ['interview'] : ['applied', 'interview'];
+/** "＋ Add an event": sent (until it is) or an interview (`interview`: it can be kept), at the time given (ahead too, for an interview). */
+export function AddEvent({ sent, interview, onAdd }: { sent: boolean; interview: boolean; onAdd: (kind: NewEvent, when: string) => Promise<void> }) {
+  const kinds: NewEvent[] = [...(sent ? [] : ['applied' as const]), ...(interview ? ['interview' as const] : [])];
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<NewEvent>(kinds[0]!);
   const [value, setValue] = useState('');
   const { busy, error, run } = useAction();
+  if (!kinds.length) return null;
   if (!open)
     return <button className="linklike" onClick={() => (setKind(kinds[0]!), setValue(toInput(new Date().toISOString())), setOpen(true))}>＋ {tr('Добавить событие', 'Add an event')}</button>;
   return (

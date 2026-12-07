@@ -127,7 +127,8 @@ function Vacancy() {
     );
   };
   const addEvent = async (kind: NewEvent, when: string) => {
-    if (kind === 'applied') return markOn('applied', when);
+    // Without the companion the mark waits in the queue, with the time of the click.
+    if (kind === 'applied') return here ? markOn('applied', when) : changed(await setMark(ID, 'applied', true, true));
     if (!a?.folder) throw new Error(tr('Собес хранится в папке вакансии: сначала отметьте отклик отправленным.', 'An interview is kept in the vacancy folder: mark the application as sent first.'));
     await saveMeetings([...(a.meetings ?? []), { id: `m-${Date.now().toString(36)}`, at: when }]);
   };
@@ -205,10 +206,10 @@ function Vacancy() {
         <div className="muted small">{tr('Добавлять заметки и привязывать письма можно, когда работает companion.', 'Notes and letters can be added when the companion is running.')}</div>
       )}
       <TelegramState {...telegram} />
-      {(editable || (here && !a)) && <div className="add-event"><AddEvent sent={a?.status === 'applied'} onAdd={addEvent} /></div>}
+      {(editable || a?.status !== 'applied') && <div className="add-event"><AddEvent sent={a?.status === 'applied'} interview={editable} onAdd={addEvent} /></div>}
       <ol className="timeline">
         {events.map((e) => (
-          <li key={`${e.kind} ${'letter' in e ? e.letter.id : 'note' in e ? e.note.id : 'turn' in e ? `${e.analysis.id} ${e.turn.at}` : 'analysis' in e ? e.analysis.id : 'message' in e ? `${e.thread.chatId} ${e.message.id}` : ''}`} className={e.kind}>
+          <li key={`${e.kind} ${'letter' in e ? e.letter.id : 'note' in e ? e.note.id : 'turn' in e ? `${e.analysis.id} ${e.turn.at}` : 'analysis' in e ? e.analysis.id : 'message' in e ? `${e.thread.chatId} ${e.message.id}` : 'meeting' in e ? (e.meeting.hand ?? e.meeting.letterIds.join(' ')) : ''}`} className={e.kind}>
             <time className="muted small" dateTime={e.at}>{fmtDate(e.at, 'numeric')}</time>
             {e.kind === 'letter' ? (
               <Letter letter={e.letter} saved={v.letters?.[e.letter.id]} open={e === newest} here={here}>
@@ -388,7 +389,7 @@ function Marks({ v, state, here, keys, onChange, reload }: { v: SavedVacancy; st
         </button>
       )}
       {turnAction.error && <span className="no">⚠ {turnAction.error}</span>}
-      {sent && app && (
+      {app && (
         <MarkButton
           id={ID}
           failed="rejected mark not changed"

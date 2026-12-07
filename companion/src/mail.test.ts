@@ -9,6 +9,7 @@ import { readAudit } from './audit.ts';
 import { mailAudit } from './mail-audit.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
 import { addressesIn } from '../../shared/mail-address.ts';
+import { letterFacts } from '../../shared/mail.ts';
 
 let root: string;
 /** Gmail: threads by id, each with its letters. */
@@ -1109,4 +1110,12 @@ it('reads letters saved before once more from their texts, for whether they wait
   await checkMail(root, deps);
   expect(factPrompts).toEqual([]);
   oldFacts = {};
+});
+
+it('keeps of the model only a time that is one', () => {
+  const f = (meeting: string, more = {}) => letterFacts({ asks: false, meeting, deadline: false, held: false, ...more });
+  expect(f('to be confirmed')).toEqual({ asks: false });
+  expect(f('2026-12-09')).toEqual({ asks: false, meeting: { at: '2026-12-09' } });
+  expect(f('2026-12-09T11:15:00+00:00', { deadline: true })).toEqual({ asks: false, meeting: { at: '2026-12-09T11:15:00+00:00', by: true } });
+  expect(f('soon', { held: true })).toEqual({ asks: false, meeting: { at: '', held: true } });
 });

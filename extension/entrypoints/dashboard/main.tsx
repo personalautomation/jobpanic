@@ -302,7 +302,8 @@ function DashboardPage() {
           {/* Now (the user, 2026-12-07): an interview ahead; one that took place waits for their answer, under "Waiting for them". How many got to one is the funnel's. */}
           {tile('interviewed', tr('Идут собеседования', 'Interviewing'), percent(count('interviewed'), sent), tr('Собес назначен и ещё не прошёл, или вы отметили, что ждёте собеса', 'An interview is set and has not taken place yet, or you marked that you wait for one'))}
           {tile('turn:them', turnLabel('them'), percent(count('turn:them'), sent), tr('Ход за компанией: ждём ответа на отклик, после собеса или на ваше письмо', 'The company’s move: an answer to the application, after an interview or to your letter'))}
-          {tile('turn:me', turnLabel('me'), percent(count('turn:me'), sent), tr('Ход за вами: ответить на письмо, пройти собес до срока, дослать отклик', 'Your move: answer a letter, do an interview by its day, send the application'))}
+          {/* Without a share: it counts the applications not sent yet too. */}
+          {tile('turn:me', turnLabel('me'), '', tr('Ход за вами: ответить на письмо, пройти собес до срока, дослать отклик', 'Your move: answer a letter, do an interview by its day, send the application'))}
           {count('turn:both') > 0 && tile('turn:both', turnLabel('both'), percent(count('turn:both'), sent), tr('Каждый что-то обещал (вы отметили вручную)', 'Each promised something (marked by hand)'))}
           {tile('refused', tr('Отказы', 'Rejections'), percent(count('refused'), sent))}
           {count('offer') > 0 && tile('offer', tr('Офферы', 'Offers'), percent(count('offer'), sent))}
