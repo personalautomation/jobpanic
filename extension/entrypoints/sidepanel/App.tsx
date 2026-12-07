@@ -3,7 +3,7 @@ import { TelegramSend } from '../../lib/TelegramSend.tsx';
 import { StateBadge, StateOr, useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { likelyAction, linkedByDuplicate } from '../../lib/likely.ts';
 import type { Vacancy } from '../../lib/dashboard.ts';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   type Answer,
   type CvTemplate,
@@ -368,8 +368,10 @@ export default function App() {
   const [mailCheck, setMailCheck] = useState(0);
   const [live, setLiveMap] = useState<Record<string, Application | null>>({});
   const setLive = useCallback((id: string, a: Application | null) => setLiveMap((m) => ({ ...m, [id]: a })), []);
-  // The browser's rows of the vacancies, read once for the outcomes and the analysis.
-  const stateOf = useVacancyStates(appOf(state, live));
+  // The browser's rows of the vacancies, read once for the outcomes and the analysis; again for each analysis shown.
+  const shownApp = appOf(state, live);
+  const shownId = state.kind === 'done' ? state.data.sessionId : '';
+  const stateOf = useVacancyStates(useMemo(() => ({}), [shownApp, shownId]));
   // Changed in History (☰) or by a letter (✉): the open analysis of the same vacancy must show it too.
   const onApplication = (a: Application) => {
     if (state.kind === 'done' && a.sessionIds.includes(state.data.sessionId)) setLive(state.data.sessionId, a);

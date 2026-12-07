@@ -142,7 +142,8 @@ export function DecisionBar({ id, ids, urls, company, online, canSend = true, on
           📨 {tr('Отправлен', 'Sent')}
         </button>}
         {(['notMine', 'duplicate', 'gone'] as const).map((kind) => {
-          const link = kind === 'duplicate' && repeat;
+          // The link needs the companion; without it the outcome alone, as the plain button sets it.
+          const link = kind === 'duplicate' && repeat && online;
           return (
             <button
               key={kind}
