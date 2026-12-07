@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { mentions, mentionsCompany, sameCompany } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
-import { type AuditEntry, type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplication, type MailCheck, type MailKind, MAIL_KINDS, type MailProgress, type MailQuestion, type MailQuestions, type MailRef, type MailReport, type MailOffer, type SavedLetter, HIRIFY_BOT_URL, offerUrl, TELEGRAM_LETTER, addLinked, addReported, inTelegram } from '../../shared/mail.ts';
+import { type AuditEntry, type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplication, type MailCheck, type MailKind, MAIL_KINDS, type MailProgress, type MailQuestion, type MailQuestions, type MailRef, type MailReport, type MailOffer, type SavedLetter, HIRIFY_BOT_URL, isGmail, offerUrl, TELEGRAM_LETTER, addLinked, addReported, inTelegram } from '../../shared/mail.ts';
 import { NOBODY, addressKey, addressesIn, mailboxOf, ownAddresses, writerOf } from '../../shared/mail-address.ts';
 import { applyClick, applyMark, sentByProof } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
@@ -201,9 +201,9 @@ export const shown = (questions: Question[], apps: ApplicationRef[]): MailQuesti
  * The offer of a thread: its newest letter not from the user, from a person (not a no-reply address), in Gmail. The
  * text has its sender and subject: the analysis takes the sender's address from it as the contact to answer.
  */
-export function offerOf(letters: Letter[], known: string[]): MailOffer | null {
-  // The mailbox of the letters' own Gmail links (as written: the link needs its dots): known before any application's letter named it.
-  const mailbox = mailboxOf(letters.map((l) => l.url));
+export function offerOf(letters: Letter[], known: string[], knownMailbox = ''): MailOffer | null {
+  // The mailbox of the letters' own Gmail links (as written: the link needs its dots), else the one known.
+  const mailbox = mailboxOf(letters.map((l) => l.url)) || knownMailbox;
   const own = [...ownAddresses(letters.map((l) => l.url)), ...known];
   const last = letters.filter((l) => !l.sent && !inTelegram(l.id)).at(-1);
   const writer = last && addressesIn(last.from)[0];
@@ -521,7 +521,7 @@ function saveLetters(ref: ApplicationRef, letters: JudgedLetter[], thread: numbe
     }
     a.mail = mail.sort((x, y) => x.date.localeCompare(y.date));
     const saved = letters.filter((l) => changed.has(l.id));
-    addLetterEmails(a, saved.map((l) => [l.from, ...l.to, l.text].join('\n')), [...ownAddresses(saved.map((l) => l.url)), ...saved.filter((l) => l.sent).flatMap((l) => addressesIn(l.from))]);
+    addLetterEmails(a, saved.map((l) => [l.from, ...l.to, l.text].join('\n')), [...userMailbox(path.dirname(ref.folder)), ...ownAddresses(saved.map((l) => l.url)), ...saved.filter((l) => l.sent).flatMap((l) => addressesIn(l.from))]);
   });
   return linkedLetters(ref, changed, marked);
 }
@@ -753,10 +753,11 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   const isIn = (pairs: Set<string>, threadId: string, ref: ApplicationRef) => ref.app.sessionIds.some((id) => pairs.has(pair(threadId, id)));
   const texts = readTexts(apps, d.sessionsDir);
   // The user's mailbox (the user's decision, 2026-12-07: one everywhere): from every Gmail link known, kept in state.json.
-  const links = [...apps.flatMap(({ app }) => [...app.urls, ...(app.mail ?? []).map((m) => m.url)]), ...(state.offers ?? []).map((o) => o.url)];
+  // Gmail's own links only: another site's authuser= (Google Forms) names no mailbox of the user's.
+  const links = [...apps.flatMap(({ app }) => [...app.urls, ...(app.mail ?? []).map((m) => m.url)]), ...(state.offers ?? []).map((o) => o.url)].filter(isGmail);
   const mailbox = state.mailbox || mailboxOf(links);
   if (mailbox && !state.mailbox) changeState(rootDir, (s) => void (s.mailbox = mailbox));
-  const own = mailbox ? [addressKey(mailbox)] : [];
+  const own = [...new Set([...(mailbox ? [addressKey(mailbox)] : []), ...ownAddresses(links)])];
   for (const ref of saveEmails(texts, own, (ref) => ref.app.mail!.map((m) => [m.from, ...Object.values(readLetter(ref.folder, m) ?? {})].join('\n')).join('\n'))) changed.add(ref);
   const known: Known = {
     // As they are now: a letter just linked brings its addresses.
@@ -859,7 +860,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     const decided = decide(letters, judgement, apps, known);
     if (!decided) unlinked.push(briefly({ ...letters.at(-1)!, kind: 'other' }));
     if (!decided && judgement.work) changeState(rootDir, (s) => void (s.toLabel = toLabel(s, letters.map((l) => briefly({ ...l, kind: 'other' })))));
-    const offer = !decided && judgement.offer ? offerOf(letters, own) : null;
+    const offer = !decided && judgement.offer ? offerOf(letters, own, mailbox) : null;
     if (offer && addOffer(rootDir, offer)) offers.push(briefly({ id: offer.messageId, url: offer.url, date: offer.at, from: offer.from, subject: offer.subject, kind: 'other' }));
     linked.push(...settle(rootDir, threadId, letters.length, decided));
     if (decided?.certain) changed.add(decided.ref);

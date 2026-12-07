@@ -9,7 +9,7 @@ import { applyMark } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
 import { errorText } from '../../shared/problems.ts';
 import { type Application, type ApplicationRef, scanApplications, shownSession, updateApplication } from './applications.ts';
-import { type Letter, type MailDeps, addLetterEmails, changeState, decide, isStatus, judge, linkedLetters, linkedTo, pair, readLetter, readState, readThread, refreshed, settle, shown, trashReceipts } from './mail.ts';
+import { type Letter, type MailDeps, addLetterEmails, changeState, decide, isStatus, judge, linkedLetters, linkedTo, pair, readLetter, readState, readThread, refreshed, settle, shown, trashReceipts, userMailbox } from './mail.ts';
 import { contactsIn, keepEmails } from './mail-contacts.ts';
 import { isMissing, mustBeComplete } from './vacancy-match.ts';
 
@@ -49,7 +49,7 @@ export async function searchMail(rootDir: string, given: string, d: Pick<MailDep
   };
   const threads = new Map<string, FoundThread>();
   // In the user's mailbox, as the saved letters' links are: account 0 of the browser may be another one.
-  const mailbox = mailboxOf(apps.flatMap(({ app }) => (app.mail ?? []).map((m) => m.url)));
+  const mailbox = readState(rootDir).mailbox || mailboxOf(apps.flatMap(({ app }) => (app.mail ?? []).map((m) => m.url)));
   for (const t of listed) {
     const [first] = t.messages ?? [];
     if (typeof t.id !== 'string' || !first) continue;
@@ -89,7 +89,7 @@ function putIn(ref: ApplicationRef, letters: MailRef[], from: string): LinkedLet
     const added = letters.filter((l) => !a.mail?.some((m) => m.id === l.id));
     a.mail = [...(a.mail ?? []), ...added].sort((x, y) => x.date.localeCompare(y.date));
     for (const l of added) if (isStatus(l.kind) && !a[`${l.kind}At`] && applyMark(a, { kind: l.kind, value: true, at: l.date })) marked.add(l.id);
-    addLetterEmails(a, added.map((m) => textOf(ref.folder, m)), ownAddresses(added.map((m) => m.url)));
+    addLetterEmails(a, added.map((m) => textOf(ref.folder, m)), [...userMailbox(path.dirname(ref.folder)), ...ownAddresses(added.map((m) => m.url))]);
   });
   return linkedLetters(ref, new Set(letters.map((l) => l.id)), marked);
 }

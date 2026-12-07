@@ -31,7 +31,7 @@ export function mailAudit(rootDir: string): MailAudit {
   const saved = new Map(letters.map((l) => [l.letter.id, briefly(l.letter)]));
   const label = (state.toLabel ?? []).map((x): MailBrief => (typeof x !== 'string' ? x : (saved.get(x) ?? { id: x, url: '', date: '', from: '', subject: '', kind: 'other' })));
   // In the user's mailbox, as the saved letters' links are: account 0 of the browser may be another one.
-  const own = mailboxOf(letters.map((l) => l.letter.url));
+  const own = state.mailbox || mailboxOf(letters.map((l) => l.letter.url));
   const refused = (state.refused ?? []).flatMap((p) => {
     const [threadId = '', id = ''] = p.split(' ');
     const ref = apps.find((a) => a.app.sessionIds.includes(id));
