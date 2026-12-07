@@ -10,16 +10,16 @@ import { stateClass, stateLabel } from './stage.ts';
 
 /**
  * Finds the vacancy by any of the ids given: undefined while the browser's copy is not read yet, null when it has no row
- * of it. Read again when the user's marks or `changed` change.
+ * of it. Read again when the user's marks or any of `changed` change (a call site always gives the same number of them).
  */
-export function useVacancyStates(changed?: unknown): (...ids: (string | undefined)[]) => Vacancy | null | undefined {
+export function useVacancyStates(...changed: unknown[]): (...ids: (string | undefined)[]) => Vacancy | null | undefined {
   const [list, setList] = useState<Vacancy[]>();
   const tick = useMarksTick();
   useEffect(() => {
     void Promise.all([dashboard(false), userMarks()])
       .then(([d, m]) => setList(vacancies({ ...d, ...m })))
       .catch((e) => void logProblem('vacancy states not read', e));
-  }, [tick, changed]);
+  }, [tick, ...changed]);
   // The first row of an id wins, as a search of the list would find it.
   const byId = useMemo(() => new Map(list?.flatMap((v) => v.ids.map((id) => [id, v] as const)).reverse()), [list]);
   return (...ids) => (list ? (ids.map((id) => id && byId.get(id)).find((v) => !!v) ?? null) : undefined);

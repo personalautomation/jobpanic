@@ -234,7 +234,7 @@ export function HirifyWindow() {
   });
   // Read again for each vacancy shown and each change of its application.
   const shownApp = shownState ? appOf(shownState, live) : null;
-  const stateOf = useVacancyStates(useMemo(() => ({}), [shownApp, holdIds[0]]));
+  const stateOf = useVacancyStates(shownApp, holdIds[0]);
 
   /** ← →: a vacancy left once its analysis (or its error) was shown counts as read (the user's decision, 2026-12-02). */
   const go = (n: number) => {
