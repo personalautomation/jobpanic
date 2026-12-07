@@ -199,7 +199,9 @@ export const shown = (questions: Question[], apps: ApplicationRef[]): MailQuesti
  * The offer of a thread: its newest letter not from the user, from a person (not a no-reply address), in Gmail. The
  * text has its sender and subject: the analysis takes the sender's address from it as the contact to answer.
  */
-export function offerOf(letters: Letter[], own: string[]): MailOffer | null {
+export function offerOf(letters: Letter[], known: string[]): MailOffer | null {
+  // The mailbox of the letters' own Gmail links: known before any letter of an application named it.
+  const own = [...ownAddresses(letters.map((l) => l.url)), ...known];
   const last = letters.filter((l) => !l.sent && !inTelegram(l.id)).at(-1);
   const writer = last && addressesIn(last.from)[0];
   if (!last || !writer || NOBODY.test(writer) || own.some((a) => addressKey(a) === addressKey(writer))) return null;

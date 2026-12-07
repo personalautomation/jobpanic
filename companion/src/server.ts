@@ -796,7 +796,7 @@ app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
   const letter = draftLetter(processed, vacancyLink(ref.app), ref.app.title, offer);
   return {
     contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text,
-    emails: vacancyEmails(processed, ref.folder, ref.app, offer), drafts: ref.app.emailDrafts ?? [], letter: `${letter.subject}\n\n${letter.body}`,
+    emails: vacancyEmails(processed, vacancyText, ref.app, offer), drafts: ref.app.emailDrafts ?? [], letter: `${letter.subject}\n\n${letter.body}`,
   };
 }));
 

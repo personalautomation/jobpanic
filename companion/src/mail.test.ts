@@ -1028,6 +1028,9 @@ describe('offerOf: a letter offering a job, for the queue', () => {
     expect(o!.text).not.toContain('me@gmail.com'); // the user's own letters: their address is no contact to answer
     expect(offerOf([l('a', 'no-reply@jobs.com')], [])).toBeNull();
     expect(offerOf([l('a', 'me@gmail.com')], ['me@gmail.com'])).toBeNull();
+    // Before any application's letter names the mailbox: the letters' own links do.
+    const linked = { ...l('a', 'rec@agency.com'), url: 'https://mail.google.com/mail/?authuser=me%40gmail.com#all/x' };
+    expect(offerOf([linked], [])!.url).toBe('https://mail.google.com/mail/?authuser=me%40gmail.com#all/t1');
   });
 });
 
