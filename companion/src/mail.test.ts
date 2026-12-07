@@ -4,7 +4,7 @@ import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type Application, readApplication, setMark, updateApplication, writeApplication } from './applications.ts';
 import { type Gmail, readCalls, unaskedLines } from './gmail.ts';
-import { type Judgement, type MailDeps, answerMail, checkMail, daySearches, decideOffer, mailOffers, mailProgress, offerOf, readLetter } from './mail.ts';
+import { type Judgement, type MailDeps, answerMail, checkMail, daySearches, decideOffer, mailOffers, readState, mailProgress, offerOf, readLetter } from './mail.ts';
 import { readAudit } from './audit.ts';
 import { mailAudit } from './mail-audit.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
@@ -1031,6 +1031,8 @@ describe('offerOf: a letter offering a job, for the queue', () => {
     // Before any application's letter names the mailbox: the letters' own links do.
     const linked = { ...l('a', 'rec@agency.com'), url: 'https://mail.google.com/mail/?authuser=jane.doe%40company.pt#all/x' };
     expect(offerOf([linked], [])!.url).toBe('https://mail.google.com/mail/?authuser=jane.doe%40company.pt#all/t1'); // the dots kept
+    // Letters whose links name no mailbox: the one the mail check keeps.
+    expect(offerOf([l('a', 'rec@agency.com')], [], 'jane.doe@company.pt')!.url).toBe('https://mail.google.com/mail/?authuser=jane.doe%40company.pt#all/t1');
   });
 });
 
@@ -1045,4 +1047,14 @@ it('puts a letter offering a job, about no application, into the queue once; one
   expect(mailOffers(root).map((o) => [o.threadId, o.from])).toEqual([['o', 'rec@agency.com']]);
   decideOffer(root, 'o');
   expect(mailOffers(root)).toEqual([]);
+});
+
+it('keeps the mailbox of Gmail\'s links only', async () => {
+  const folder = application('Perle', 'Operations Specialist');
+  writeApplication(folder, { ...readApplication(folder)!, urls: ['https://docs.google.com/forms/d/x?authuser=other%40x.com', 'https://mail.google.com/mail/?authuser=jane.doe%40company.pt#all/1a2510457c2aee30'] });
+  box.o = [{ id: 'o', from: 'rec@agency.com', subject: 'Project Manager – Remote', text: 'For our client we look for a PM.' }];
+  says.o = { work: true, offer: true, letters: [{}] } as any;
+  await checkMail(root, { ...deps, ask: withWork(deps.ask) });
+  expect(readState(root).mailbox).toBe('jane.doe@company.pt');
+  expect(mailOffers(root)).toHaveLength(1);
 });

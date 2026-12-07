@@ -48,7 +48,7 @@ export async function searchMail(rootDir: string, given: string, d: Pick<MailDep
     return app && { application: shownSession(app), company: app.company, title: app.title };
   };
   const threads = new Map<string, FoundThread>();
-  // In the user's mailbox, as the saved letters' links are: account 0 of the browser may be another one.
+  // In the user's mailbox (the one the mail check keeps, else the saved letters' links'): account 0 of the browser may be another one.
   const mailbox = readState(rootDir).mailbox || mailboxOf(apps.flatMap(({ app }) => (app.mail ?? []).map((m) => m.url)));
   for (const t of listed) {
     const [first] = t.messages ?? [];
