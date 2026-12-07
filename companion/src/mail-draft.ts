@@ -20,6 +20,7 @@ import { type Application, type ApplicationRef, readApplication, reportedOf, upd
 import { ruleFile } from './config.ts';
 import { type Gmail, type Returned, recipientsOf, unaskedLines } from './gmail.ts';
 import { CLI_WORKDIR } from './llm.ts';
+import { userMailbox } from './mail.ts';
 import { titleOf, vacancyFileText, vacancyLink } from './telegram-send.ts';
 
 const ADDRESS = /^[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[A-Za-z]{2,}$/;
@@ -31,7 +32,7 @@ const inText = (text: string, address: string) =>
 /** The e-mail addresses of the analysis that are in the vacancy's text: only those may be written to. */
 export function emailContacts(processed: PostProcessed, vacancyText: string, linked: string[] = [], removed: string[] = []): EmailContact[] {
   // Unlinked on the vacancy's page: not offered.
-  const seen = new Set<string>(removed);
+  const seen = new Set<string>(removed.map(addressKey));
   const isSeen = (a: string) => seen.has(addressKey(a));
   const see = (a: string) => seen.add(addressKey(a));
   const found = (processed.result.contacts ?? []).flatMap((c) => {
@@ -49,11 +50,11 @@ export function emailContacts(processed: PostProcessed, vacancyText: string, lin
 export const userEmails = (app: Pick<Application, 'emails'>) => (app.emails ?? []).filter((e) => e.source === 'user').map((e) => e.address);
 
 /**
- * The addresses the application may be written to (`emailContacts` of its folder's text), never the user's own: the mailbox
- * named by its Gmail links (its addresses, letters, the offer: a recruiter's letter can quote the user's, with their address).
+ * The addresses the application may be written to (`emailContacts` of its folder's text), never the user's own: the mailbox the
+ * mail check knows (`userMailbox`), or named by its Gmail links (a recruiter's letter can quote the user's, with their address).
  */
-export const vacancyEmails = (processed: PostProcessed, vacancyText: string, app: Application, offer?: MailOffer): EmailContact[] =>
-  emailContacts(processed, vacancyText, userEmails(app), [...(app.emailsRemoved ?? []), ...ownAddresses([...app.urls, ...(app.mail ?? []).map((m) => m.url), offer?.url ?? ''])]);
+export const vacancyEmails = (rootDir: string, processed: PostProcessed, vacancyText: string, app: Application, offer?: MailOffer): EmailContact[] =>
+  emailContacts(processed, vacancyText, userEmails(app), [...(app.emailsRemoved ?? []), ...userMailbox(rootDir), ...ownAddresses([...app.urls, ...(app.mail ?? []).map((m) => m.url), offer?.url ?? ''])]);
 
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -113,7 +114,7 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
   if (!app.readyAt) return refuse(tr('Сначала нажмите «Принять все правки».', 'Press “Accept all changes” first.'));
   const file = app.cvFile && path.join(ref.folder, app.cvFile);
   if (!file || !fs.existsSync(file)) return refuse(tr('В папке вакансии нет резюме.', 'The vacancy folder has no resume.'));
-  const known = new Set(vacancyEmails(processed, vacancyFileText(ref.folder), app, offer).map((c) => c.address));
+  const known = new Set(vacancyEmails(rootDir, processed, vacancyFileText(ref.folder), app, offer).map((c) => c.address));
   const strangers = wanted.filter((a) => !known.has(a));
   if (!wanted.length || strangers.length) return refuse(tr(`Этих адресов нет в тексте вакансии: ${strangers.join(', ')}`, `These addresses are not in the vacancy text: ${strangers.join(', ')}`));
   // A letter cannot be taken back: one address gets it once (no draft to it either, the panel offers none).

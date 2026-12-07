@@ -1023,14 +1023,14 @@ describe('offerOf: a letter offering a job, for the queue', () => {
   const l = (id: string, from: string, sent = false) => ({ id, threadId: 't1', url: '', date: '2026-12-07T14:57:44Z', from, to: [], subject: 'PM – Remote', text: `text ${id}`, attachments: [], sent });
   it('answers the newest letter of a person, never the user nor a no-reply address', () => {
     const o = offerOf([l('a', 'rec@agency.com'), l('b', 'me@gmail.com', true)], ['me@gmail.com']);
-    expect(o).toMatchObject({ threadId: 't1', messageId: 'a', from: 'rec@agency.com', url: 'https://mail.google.com/mail/?authuser=me%40gmail.com#all/t1' });
+    expect(o).toMatchObject({ threadId: 't1', messageId: 'a', from: 'rec@agency.com', url: 'https://mail.google.com/mail/#all/t1' }); // the link's mailbox only from the letters' own links
     expect(o!.text).toMatch(/^From: rec@agency\.com\n/);
     expect(o!.text).not.toContain('me@gmail.com'); // the user's own letters: their address is no contact to answer
     expect(offerOf([l('a', 'no-reply@jobs.com')], [])).toBeNull();
     expect(offerOf([l('a', 'me@gmail.com')], ['me@gmail.com'])).toBeNull();
     // Before any application's letter names the mailbox: the letters' own links do.
-    const linked = { ...l('a', 'rec@agency.com'), url: 'https://mail.google.com/mail/?authuser=me%40gmail.com#all/x' };
-    expect(offerOf([linked], [])!.url).toBe('https://mail.google.com/mail/?authuser=me%40gmail.com#all/t1');
+    const linked = { ...l('a', 'rec@agency.com'), url: 'https://mail.google.com/mail/?authuser=jane.doe%40company.pt#all/x' };
+    expect(offerOf([linked], [])!.url).toBe('https://mail.google.com/mail/?authuser=jane.doe%40company.pt#all/t1'); // the dots kept
   });
 });
 
