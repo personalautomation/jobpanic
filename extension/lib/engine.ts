@@ -14,7 +14,7 @@ import { once } from '../../shared/once.ts';
 import { rawCost, sumCosts } from '../../shared/price.ts';
 import { type Handoff, type MemoryEntry, processRaw } from '../../shared/handoff.ts';
 import { type Lang, getLang, setLang, tr } from '../../shared/i18n.ts';
-import { type Analysed, matchAnalysed, repeatOf, tooShort } from '../../shared/match.ts';
+import { type Analysed, matchAnalysed, repeatByOf, repeatOf, tooShort } from '../../shared/match.ts';
 import { RULE_FILES, type Rules, buildPromptFrom, isRules, localRuleName } from '../../shared/prompt.ts';
 import { WEB_SCHEMA, WEB_SYSTEM, type WebAnswer, type WebSearch, type WebVacancy, webPrompt, webSearch } from '../../shared/source.ts';
 import { withLog } from '../../shared/problems.ts';
@@ -48,7 +48,7 @@ async function recall(page: PageCapture, since?: string): Promise<LocalAnswer | 
   if (!match) return null;
   const data = await store.getAnswer(match.sessionId);
   const clientId = rows.find((r) => r.id === match.sessionId)?.clientId;
-  return data ? { ...data, clientId, cached: true, cachedAt: match.createdAt, cachedBy: { sameUrl: match.sameUrl, similarity: Math.round(match.similarity * 100) } } : null;
+  return data ? { ...data, clientId, cached: true, cachedAt: match.createdAt, cachedBy: repeatByOf(match) } : null;
 }
 
 const entryOf = (item: Pick<Handoff, 'page' | 'at' | 'clientId'>, data: MemoryEntry['data']): MemoryEntry => ({

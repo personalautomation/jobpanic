@@ -8,7 +8,7 @@ import type { ManualAdded, ManualApplication, ManualChoice } from '../../shared/
 import type { ApplicationStatus, Mark, Markable, Outcome } from '../../shared/marks.ts';
 import type { Note } from '../../shared/notes.ts';
 import type { OpenTarget } from '../../shared/open.ts';
-import type { SeenMatch } from '../../shared/match.ts';
+import type { RepeatBy, SeenMatch } from '../../shared/match.ts';
 import { withLog } from '../../shared/problems.ts';
 import { logProblem, withDetails } from './problems.ts';
 import type { PageCapture } from './extract.ts';
@@ -58,8 +58,6 @@ export interface Application extends Markable {
   /** The application sent in Telegram. */
   telegram?: { sent?: TelegramSent[]; contacts?: string[]; removed?: string[]; chats?: TelegramChatLink[] };
 }
-
-export interface RepeatBy { sameUrl: boolean; similarity: number }
 
 export interface Previous {
   /** Earlier analyses of the same vacancy (all of them, matches is capped). */

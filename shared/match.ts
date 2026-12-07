@@ -49,6 +49,10 @@ export function matchAnalysed(list: Iterable<Analysed>, page: { url: string; des
   return out.sort((a, b) => Number(b.same) - Number(a.same) || b.similarity - a.similarity || b.createdAt.localeCompare(a.createdAt));
 }
 
+/** How a repeat was found, as the panel says it: the same address, the text's similarity in %. */
+export interface RepeatBy { sameUrl: boolean; similarity: number }
+export const repeatByOf = (m: Match): RepeatBy => ({ sameUrl: m.sameUrl, similarity: Math.round(m.similarity * 100) });
+
 /** The analysis a repeat is answered with; `since`: not one made before that (an original posting, see openedFrom). */
 export const repeatOf = (matches: Match[], since = ''): Match | undefined => matches.find((m) => m.same && m.createdAt >= since);
 

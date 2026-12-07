@@ -23,7 +23,7 @@ import { type Mark, inOrder, isMark, isOutcome, isUserMarks } from '../../shared
 import { isNoteChange } from '../../shared/notes.ts';
 import type { BoardRef, SourceResult, WebSearch, WebVacancy } from '../../shared/source.ts';
 import { isHandoff, type MemoryEntry, processRaw } from '../../shared/handoff.ts';
-import { MIN_TEXT, type Match, type SeenMatch, matchAnalysed, repeatOf, tooShort } from '../../shared/match.ts';
+import { MIN_TEXT, type Match, type SeenMatch, matchAnalysed, repeatByOf, repeatOf, tooShort } from '../../shared/match.ts';
 import { rawCost, sumCosts } from '../../shared/price.ts';
 import { type PageCapture, buildPromptFrom } from '../../shared/prompt.ts';
 import { type Problem, errorStack, errorText, isProblem, mergeProblems } from '../../shared/problems.ts';
@@ -268,7 +268,7 @@ async function savedResponse(sessionsDir: string, id: string, settings: Folders,
   const { createdAt, data } = savedAnswer(sessionsDir, id);
   const previous = await previousInfo(id, matches, settings, page, data.result.vacancy.company, apps);
   const m = matches.find((x) => x.sessionId === id);
-  const cachedBy = m && { sameUrl: m.sameUrl, similarity: Math.round(m.similarity * 100) };
+  const cachedBy = m && repeatByOf(m);
   return { ...data, cvFile: cvFileFor(settings, data.result, previous.application), cached: true, cachedAt: createdAt, cachedBy, previous };
 }
 

@@ -1,7 +1,7 @@
 import { SAME_SIMILARITY, SURE_SIMILARITY } from '../../../shared/match.ts';
 import { TelegramSend } from '../../lib/TelegramSend.tsx';
 import { StateBadge, StateOr, useVacancyStates } from '../../lib/vacancy-state.tsx';
-import { likelyAction, linkedByDuplicate, repeatBy } from '../../lib/likely.ts';
+import { likelyAction, linkedByDuplicate } from '../../lib/likely.ts';
 import type { Vacancy } from '../../lib/dashboard.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -368,6 +368,8 @@ export default function App() {
   const [mailCheck, setMailCheck] = useState(0);
   const [live, setLiveMap] = useState<Record<string, Application | null>>({});
   const setLive = useCallback((id: string, a: Application | null) => setLiveMap((m) => ({ ...m, [id]: a })), []);
+  // The browser's rows of the vacancies, read once for the outcomes and the analysis.
+  const stateOf = useVacancyStates(appOf(state, live));
   // Changed in History (☰) or by a letter (✉): the open analysis of the same vacancy must show it too.
   const onApplication = (a: Application) => {
     if (state.kind === 'done' && a.sessionIds.includes(state.data.sessionId)) setLive(state.data.sessionId, a);
@@ -585,8 +587,8 @@ export default function App() {
           {revealed && state.kind === 'done' && hirifySlug(state.page.url) && <p><HirifySite url={state.page.url} /></p>}
           {/* Without a link there is no page to analyse: "open a job page" would only confuse. */}
           {/* Hirify gave no link here: "Open the original" would only reveal the same again. */}
-          {state.kind === 'done' && TAB_ID && <PanelHold tabId={TAB_ID} state={state} app={(state.data.sessionId in live ? live[state.data.sessionId] : state.data.previous?.application) ?? null} setLive={setLive} />}
-          {!(revealed && state.kind === 'idle') && <Analysis state={state} onForce={() => run(true)} live={live} setLive={setLive} noOriginal={!!revealed && !revealed.revealed?.links.length} />}
+          {state.kind === 'done' && TAB_ID && <PanelHold tabId={TAB_ID} state={state} app={appOf(state, live)} setLive={setLive} stateOf={stateOf} />}
+          {!(revealed && state.kind === 'idle') && <Analysis state={state} onForce={() => run(true)} live={live} setLive={setLive} stateOf={stateOf} noOriginal={!!revealed && !revealed.revealed?.links.length} />}
         </>
       )}
     </div>
@@ -594,14 +596,19 @@ export default function App() {
 }
 
 /** The tab is held until the vacancy has its outcome (lib/decision.ts); the outcomes above the analysis. */
-function PanelHold({ tabId, state, app, setLive }: { tabId: number; state: Extract<State, { kind: 'done' }>; app: Application | null; setLive: (id: string, a: Application | null) => void }) {
+/** The application of the analysis shown: as changed in this panel or window (`live`), else as the answer gave it. */
+export const appOf = (state: State, live: Record<string, Application | null>): Application | null =>
+  state.kind !== 'done' ? null : state.data.sessionId in live ? live[state.data.sessionId]! : (state.data.previous?.application ?? null);
+
+type StateOf = ReturnType<typeof useVacancyStates>;
+
+function PanelHold({ tabId, state, app, setLive, stateOf }: { tabId: number; state: Extract<State, { kind: 'done' }>; app: Application | null; setLive: (id: string, a: Application | null) => void; stateOf: StateOf }) {
   const d = state.data;
   const ids = [d.sessionId, d.clientId ?? ''].filter(Boolean);
   const site = /^https?:/.test(state.page.url);
   const urls = [state.page.url, ...(app?.urls ?? [])];
   // The model's "not mine at all" (q1 no) needs no answer, also before the browser has its row.
   const hold = useHold({ ids, urls, reopen: decidePage(d.sessionId), tabId, site, active: d.result.answers.q1?.answer !== 'no', known: app?.status === 'applied', changed: app });
-  const stateOf = useVacancyStates(app);
   return (
     <DecisionBar id={d.sessionId} ids={ids} urls={urls} company={d.result.vacancy.company} online={state.link === 'ok'} canSend={state.link === 'ok' || state.link === 'offline'} onApp={(a) => setLive(d.sessionId, a)} hold={hold} repeat={linkedByDuplicate(d, state.page.url)} likely={likelyAction(d, stateOf(d.sessionId, d.clientId), app)} />
   );
@@ -612,7 +619,7 @@ function PanelHold({ tabId, state, app, setLive }: { tabId: number; state: Extra
  * (its outcome, else its phase), so that "Дубль" is pressed knowing it.
  */
 function RepeatInfo({ d, v }: { d: AnalyzeResponse; /** That vacancy's row in the browser; none without the companion (the copy may be old). */ v?: Vacancy | null }) {
-  const by = repeatBy(d);
+  const by = d.cachedBy;
   const sure = !!by && (by.sameUrl || by.similarity >= SURE_SIMILARITY * 100);
   return (
     <>
@@ -855,7 +862,7 @@ function OfflineStatus({ d }: { d: AnalyzeResponse }) {
 }
 
 /** The analysis as the panel shows it; also in the Hirify queue's window. */
-export function Analysis({ state, onForce, live, setLive, noOriginal }: {
+export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal }: {
   state: State;
   onForce: () => void;
   /** "Open the original" is shown elsewhere (the Hirify queue's row of actions). */
@@ -863,10 +870,11 @@ export function Analysis({ state, onForce, live, setLive, noOriginal }: {
   /** Application status changed in this panel, by session id: kept in App so it survives History (☰). */
   live: Record<string, Application | null>;
   setLive: (id: string, a: Application | null) => void;
+  /** The browser's rows of the vacancies (useVacancyStates), read once by the page. */
+  stateOf: StateOf;
 }) {
-  const app = state.kind !== 'done' ? null : state.data.sessionId in live ? live[state.data.sessionId]! : (state.data.previous?.application ?? null);
+  const app = appOf(state, live);
   const setApp = (a: Application | null) => state.kind === 'done' && setLive(state.data.sessionId, a);
-  const stateOf = useVacancyStates(app);
   if (state.kind === 'idle') return <p className="muted">{tr('Откройте вакансию и нажмите на иконку.', 'Open a job page and click the icon.')}</p>;
   if (state.kind === 'loading')
     return (

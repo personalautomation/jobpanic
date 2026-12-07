@@ -95,17 +95,19 @@ export function useHold({ ids, urls = [], reopen, tabId, site, active, known, ch
 /**
  * "Дубль" of a repeat found by its text on another page (lib/likely.ts linkedByDuplicate; the user's decision, 2026-12-07):
  * the vacancy analysed before gets the outcome, and the page shown becomes one of its folder's addresses. Returns its
- * application; null: no folder; undefined: not linked.
+ * application, stored in the browser's copy too; null: not linked (no folder, no companion, or it failed).
  */
-export async function duplicateOfRepeat(keys: string[], id: string, url: string, online: boolean): Promise<Application | null | undefined> {
+export async function duplicateOfRepeat(keys: string[], id: string, url: string, online: boolean): Promise<Application | null> {
   await setOutcome(keys, 'duplicate', true);
   // Needs the companion: without it only the outcome is kept (not queued, P-5).
-  if (!online) return undefined;
+  if (!online) return null;
   // The outcome is set: a failed link is its own problem, not a failed "Дубль".
-  return addAddress(await loadSettings(), id, url).then(
+  const a = await addAddress(await loadSettings(), id, url).then(
     (r) => r.application,
-    (e) => void logProblem('repeat address not linked', e),
+    (e) => (void logProblem('repeat address not linked', e), null),
   );
+  if (a) await storeApplication(a);
+  return a;
 }
 
 /** The outcomes, while it is held. `urls`: the vacancy's pages, by which the browser's marks are kept too. */
@@ -120,8 +122,8 @@ export function DecisionBar({ id, ids, urls, company, online, canSend = true, on
   canSend?: boolean;
   onApp: (a: Application | null) => void;
   hold: ReturnType<typeof useHold>;
-  /** A repeat is shown: the page's address, linked by "Дубль". */
-  repeat?: string;
+  /** A repeat from another page is shown: "Дубль" links its address (`urls[0]`) to that vacancy (lib/likely.ts linkedByDuplicate). */
+  repeat?: boolean;
   /** The user's likely next step (lib/likely.ts): its button pulses. */
   likely?: Likely | null;
 }) {
@@ -139,24 +141,24 @@ export function DecisionBar({ id, ids, urls, company, online, canSend = true, on
         {canSend && <button disabled={busy} title={tr('Отклик отправлен', 'Application sent')} onClick={run('sent mark not set', async () => onApp(await setMark(id, 'applied', true, !online || (await history(false)).waiting > 0)))}>
           📨 {tr('Отправлен', 'Sent')}
         </button>}
-        {(['notMine', 'duplicate', 'gone'] as const).map((kind) =>
-          kind === 'duplicate' && repeat ? (
+        {(['notMine', 'duplicate', 'gone'] as const).map((kind) => {
+          const link = kind === 'duplicate' && repeat;
+          return (
             <button
               key={kind}
               className={likely === kind ? 'pulse' : undefined}
               disabled={busy}
-              title={tr('Та же вакансия, что анализировали раньше: связать эту страницу с ней и пометить дублем', 'The same vacancy as analysed before: link this page to it and mark it a duplicate')}
-              onClick={run('repeat not marked a duplicate', async () => {
-                const a = await duplicateOfRepeat(keys, id, repeat, online);
-                if (a) (await storeApplication(a), onApp(a));
-              })}
+              title={link ? tr('Та же вакансия, что анализировали раньше: связать эту страницу с ней и пометить дублем', 'The same vacancy as analysed before: link this page to it and mark it a duplicate') : OUTCOME[kind].hint()}
+              onClick={
+                link
+                  ? run('repeat not marked a duplicate', async () => void (await duplicateOfRepeat(keys, id, urls[0]!, online).then((a) => a && onApp(a))))
+                  : run(`outcome ${kind} not set`, () => setOutcome(keys, kind, true))
+              }
             >
               {OUTCOME[kind].icon} {OUTCOME[kind].label()}
             </button>
-          ) : (
-            <button key={kind} className={likely === kind ? 'pulse' : undefined} disabled={busy} title={OUTCOME[kind].hint()} onClick={run(`outcome ${kind} not set`, () => setOutcome(keys, kind, true))}>{OUTCOME[kind].icon} {OUTCOME[kind].label()}</button>
-          ),
-        )}
+          );
+        })}
         <button disabled={busy} title={tr('Решу потом: в следующий раз спросит снова', 'Decide later: asked again next time')} onClick={hold.later}>⏸ {tr('Позже', 'Later')}</button>
         {online && <JoinVacancy id={id} ids={ids} company={company} short onJoined={async (a) => (await storeApplication(a), onApp(a), hold.later())} />}
       </div>
