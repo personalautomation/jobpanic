@@ -625,11 +625,12 @@ function Row({ v, online, waiting, onChanged, onCompany }: RowProps & { v: Vacan
       {/* One column (the user's decision, 2026-12-05): how it ended, else where it is; then what to do and the last event. */}
       <td className="state" title={stateHint(v)}>
         <StateBadge v={v} />
+        {v.doubt && <span title={tr('Собесы из писем: проверьте вручную на странице вакансии', 'Interviews from the letters: check them by hand on the vacancy’s page')}> ⚠</span>}
         <div className="sub">
           {stepDetail(v) ? (
             <span className={v.turn && v.turn !== 'them' ? 'todo' : undefined} title={v.todo ? todoText(v.todo).hint : undefined}>{stepDetail(v)} · </span>
           ) : (
-            v.todo && v.todo !== v.phase && v.todo !== 'mine' && <span className="todo" title={todoText(v.todo).hint}>{todoText(v.todo).label} · </span>
+            v.todo && v.todo !== v.phase && v.todo !== 'mine' && !(v.todo === 'meeting' && v.turn === 'meeting') && <span className="todo" title={todoText(v.todo).hint}>{todoText(v.todo).label} · </span>
           )}
           <span className="muted">
             {!lastIsState(v) && `${lastLabel(v.last)} `}{fmtDate(v.last.at)}

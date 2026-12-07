@@ -81,16 +81,25 @@ export interface LetterMeeting {
   held?: boolean;
   /** The letter cancels it (with no `at`: the one named last before it). */
   cancelled?: boolean;
+  /**
+   * Not clear: to be checked by hand (the user's decision, 2026-12-07: no more rules for the shapes of letters, a flag instead). The
+   * model's word, or a held one with a time after its letter (one held and the next named in one letter). ✎, ✕ or "checked" take it away.
+   */
+  unsure?: boolean;
 }
 
 /** The model's answer about a letter (companion/src/mail.ts JUDGE_SCHEMA), as kept in application.json. */
-export function letterFacts(x: { asks: boolean; meeting: string; deadline: boolean; held: boolean; cancelled?: boolean }): Pick<MailRef, 'asks' | 'meeting'> {
+/** `date`: the letter's. */
+export function letterFacts(x: { asks: boolean; meeting: string; deadline: boolean; held: boolean; cancelled?: boolean; unsure?: boolean }, date: string): Pick<MailRef, 'asks' | 'meeting'> {
+  const day = /^\d{4}-\d\d-\d\d$/.test(x.meeting);
   // A time that is none ("to be confirmed") is left out.
-  const at = /^\d{4}-\d\d-\d\d$/.test(x.meeting) || (/^\d{4}-\d\d-\d\dT/.test(x.meeting) && !Number.isNaN(Date.parse(x.meeting))) ? x.meeting : '';
+  const at = day || (/^\d{4}-\d\d-\d\dT/.test(x.meeting) && !Number.isNaN(Date.parse(x.meeting))) ? x.meeting : '';
+  const later = !!at && (day ? at > date.slice(0, 10) : Date.parse(at) > Date.parse(date));
+  const unsure = !!x.unsure || (x.held && later);
   return {
     asks: x.asks,
     ...((at || x.held || x.cancelled) && {
-      meeting: { at, ...(at && x.deadline && { by: true }), ...(x.held && { held: true }), ...(x.cancelled && { cancelled: true }) },
+      meeting: { at, ...(at && x.deadline && { by: true }), ...(x.held && { held: true }), ...(x.cancelled && { cancelled: true }), ...(unsure && { unsure: true }) },
     }),
   };
 }

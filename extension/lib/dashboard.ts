@@ -87,6 +87,8 @@ export interface Vacancy {
   interviewAt?: string;
   rejectedAt?: string;
   appliedAt?: string;
+  /** What a letter says of an interview is not clear: to be checked by hand (shared/mail.ts LetterMeeting `unsure`). */
+  doubt?: boolean;
   /** The last letter waits for the user's step (also when an interview ahead is the todo). */
   reply?: boolean;
   /** The interview ahead (lib/meetings.ts `nextMeeting`): its time as named, `by` a last day. */
@@ -229,7 +231,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const meetings = meetingsOf(mail, app?.meetings);
   const phase: Phase = interviewAt || byHand || meetings.length ? 'interview' : talked ? 'talk' : sent ? 'sent' : app ? 'draft' : failed.length ? 'unfit' : 'fits';
   const userOutcome = newest([browserOutcome, app?.outcome].filter((o) => !!o));
-  const resolution = resolve(newest([userOutcome, rejectedAt ? { kind: 'rejected' as const, at: rejectedAt } : undefined].filter((o) => !!o)), sent ? (appliedAt ?? mail[0]?.date) : undefined, invites.at(-1));
+  const resolution = resolve(newest([userOutcome, rejectedAt ? { kind: 'rejected' as const, at: rejectedAt } : undefined].filter((o) => !!o)), sent ? (appliedAt ?? mail[0]?.date) : undefined, invites.filter((t) => Date.parse(t) <= now).at(-1));
   const events: Vacancy['last'][] = [
     ...mail.map((m) => ({ at: m.date, what: m.kind, mine: writerOf(m) === 'me' })),
     // After the letters: of the same moment the mark's letter is named, with who wrote it.
@@ -247,7 +249,8 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   // Its own words when the model read them; before, a person's letter was taken to wait for an answer.
   const asks = (m: MailRef) => writerOf(m) !== 'me' && m.kind !== 'received' && (m.asks ?? fromPerson(m));
   // Right after an interview, with nothing new since, the move is the company's (the user, 2026-12-07): what a letter before it asked is done.
-  const past = newest(meetings.filter((m) => m.held || meetingEnd(m.time) < now).map((m) => ({ at: m.held || !m.time ? m.at : new Date(meetingEnd(m.time)).toISOString() })))?.at ?? '';
+  // As an ISO time in UTC, as the letters' dates: compared as text.
+  const past = newest(meetings.filter((m) => m.held || meetingEnd(m.time) < now).map((m) => ({ at: new Date(m.held || !m.time ? Date.parse(m.at) : meetingEnd(m.time)).toISOString() })))?.at ?? '';
   const reply = !resolution && !!lastLetter && asks(lastLetter) && lastLetter.date > past && !(notes[0] && notes[0].at > lastLetter.date);
   const own = meeting ? 'meeting' : reply ? 'reply' : phase === 'draft' ? 'draft' : undefined;
   // The user's word holds until something comes or is marked after it.
@@ -272,6 +275,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     rounds: phase === 'interview' ? Math.max(1, byHand, meetings.filter((m) => tookPlace(m, now)).length) : 0,
     ...(turn && { turn }),
     ...(reply && { reply }),
+    ...(mail.some((m) => m.meeting?.unsure) && { doubt: true }),
     ...(byHandTurn && { turnByHand: true }),
     keys: keys.filter((k): k is string => !!k),
     userOutcome,

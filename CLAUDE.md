@@ -429,7 +429,9 @@ page it has read, before anything is sent (a tab still loading has its old addre
    (5 of the first 7 letters came up to a minute before the click). 56 of 72 applications were sent within 10 minutes of another one, so
    time alone is only asked about. Of each new letter the model also says whether it waits for the user's step (`asks`) and the
    time of an interview it names (`meeting`: its time, or with `by` the last day of a recorded one; `held` when one took place),
-   kept in `MailRef` (`cancelled`: a cancellation, of its time or of the one named last before it); the vacancy's page puts these
+   kept in `MailRef` (`cancelled`: a cancellation, of its time or of the one named last before it; `unsure`: not clear, the model's
+   word or a held one with a later time, flagged ⚠ in the report, the vacancy's page and its row, cleared by ✎, ✕ or "✓ проверено":
+   no more rules for the shapes of letters, the user's decision 2026-12-07); the vacancy's page puts these
    interviews into the timeline at their time, also ahead (`lib/meetings.ts`). Letters saved before these were asked are read once more
    by the next checks from their saved texts, never Gmail (`readOldFacts`, 30 applications a check). Without the company: a sure model, the position and the time together. The position alone is nothing,
    not even a question. Several applications to the company: the position tells them apart, else the time. Open questions are weighed again by

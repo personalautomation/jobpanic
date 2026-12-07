@@ -50,7 +50,8 @@ export function EventTools({ at, day, onSave, onRemove, failed }: { at: string; 
 export type NewEvent = 'applied' | 'interview';
 
 /** "＋ Add an event": sent (until it is) or an interview (`interview`: it can be kept), at the time given (ahead too, for an interview). */
-export function AddEvent({ sent, interview, onAdd }: { sent: boolean; interview: boolean; onAdd: (kind: NewEvent, when: string) => Promise<void> }) {
+/** `now`: without the companion the mark waits with the time of the click: no time to type. */
+export function AddEvent({ sent, interview, now = false, onAdd }: { sent: boolean; interview: boolean; now?: boolean; onAdd: (kind: NewEvent, when: string) => Promise<void> }) {
   const kinds: NewEvent[] = [...(sent ? [] : ['applied' as const]), ...(interview ? ['interview' as const] : [])];
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<NewEvent>(kinds[0]!);
@@ -64,7 +65,7 @@ export function AddEvent({ sent, interview, onAdd }: { sent: boolean; interview:
       <select value={kind} onChange={(e) => setKind(e.target.value as NewEvent)}>
         {kinds.map((k) => <option key={k} value={k}>{k === 'applied' ? `📨 ${tr('Отклик отправлен', 'Application sent')}` : `🎤 ${tr('Собес', 'Interview')}`}</option>)}
       </select>
-      <input type="datetime-local" value={value} required onChange={(e) => setValue(e.target.value)} />
+      {now ? <span className="muted small">{tr('сейчас: без companion время не задать', 'now: without the companion no time can be set')}</span> : <input type="datetime-local" value={value} required onChange={(e) => setValue(e.target.value)} />}
       <button type="submit" disabled={busy || !value}>{tr('Добавить', 'Add')}</button>
       <button type="button" onClick={() => setOpen(false)}>✕</button>
       {busy && <span className="spinner-inline" role="status" />}

@@ -256,3 +256,9 @@ it('takes an interview added by hand for an invitation: an answer, proof of send
   expect(one({ status: 'ready', appliedAt: undefined, meetings: [{ id: 'h', at: at(15) }] })).toMatchObject({ sent: true, answered: true });
   expect(one({ rejectedAt: at(10), meetings: [{ id: 'h', at: at(15) }] }).resolution).toBeUndefined();
 });
+
+it('flags a vacancy whose letters say something unclear of an interview', () => {
+  expect(one({ mail: [{ ...letter('interview', 15), meeting: { at: at(22), unsure: true } }] })).toMatchObject({ doubt: true });
+  expect(meetingsOf([{ ...letter('interview', 15), meeting: { at: at(22), unsure: true } }])).toMatchObject([{ unsure: true }]);
+  expect(one({ mail: [{ ...letter('interview', 15), meeting: { at: at(22) } }] }).doubt).toBeUndefined();
+});

@@ -860,9 +860,9 @@ const whenOf = (w: unknown): string | undefined => {
   return new Date(w).toISOString();
 };
 
-/** The user corrects what the model read in letters (the timeline of the vacancy's page): whether one waits for an answer, an interview's time (null: none). */
+/** The user corrects what the model read in letters (the timeline of the vacancy's page): whether one waits for an answer, an interview's time (null: none), `checked` takes the flag "unsure" away. */
 app.post('/sessions/:id/letters', jsonOr400(async (c) => {
-  const s = await c.req.json<Folders & { letters?: unknown; asks?: unknown; meeting?: unknown }>().catch(() => ({}) as Folders & { letters?: unknown; asks?: unknown; meeting?: unknown });
+  const s = await c.req.json<Folders & { letters?: unknown; asks?: unknown; meeting?: unknown; checked?: unknown }>().catch(() => ({}) as Folders & { letters?: unknown; asks?: unknown; meeting?: unknown; checked?: unknown });
   const ids = s.letters;
   const m = s.meeting as LetterMeeting | null | undefined;
   if (!Array.isArray(ids) || !ids.length || !ids.every((x) => typeof x === 'string')) throw new Error(tr('Не названы письма.', 'No letters named.'));
@@ -876,8 +876,10 @@ app.post('/sessions/:id/letters', jsonOr400(async (c) => {
       if (found.length !== ids.length) throw new Error(tr('Письма нет у этой вакансии.', 'The letter is not of this vacancy.'));
       for (const l of found) {
         if (typeof s.asks === 'boolean') l.asks = s.asks;
+        // Corrected by hand: no more to be checked.
         if (m === null) delete l.meeting;
         else if (m) l.meeting = { at: m.at, ...(m.by && { by: true }), ...(m.held && { held: true }) };
+        if (s.checked === true) delete l.meeting?.unsure;
       }
     }));
   return { application: { ...app, folder: toWindowsPath(folder) } };
@@ -914,7 +916,8 @@ for (const kind of ['interview', 'rejected'] as const)
   app.post(`/sessions/:id/${kind}`, async (c) => {
     const s = await c.req.json<Folders & Partial<Record<typeof kind, boolean>> & { when?: unknown }>().catch(() => ({}) as Folders & Partial<Record<typeof kind, boolean>> & { when?: unknown });
     try {
-      const ref = folderOfSession(s, c.req.param('id')!);
+      // Found as the vacancy's page finds it (it marks from there).
+      const ref = pageFolder(s, c.req.param('id')!);
       const app = setMark(ref.folder, { kind, value: s[kind] !== false, at: new Date().toISOString() }, false, whenOf(s.when));
       return c.json({ ok: true, application: { ...app, folder: toWindowsPath(ref.folder) } });
     } catch (e) {

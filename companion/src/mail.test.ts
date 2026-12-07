@@ -1113,9 +1113,12 @@ it('reads letters saved before once more from their texts, for whether they wait
 });
 
 it('keeps of the model only a time that is one', () => {
-  const f = (meeting: string, more = {}) => letterFacts({ asks: false, meeting, deadline: false, held: false, ...more });
+  const f = (meeting: string, more = {}) => letterFacts({ asks: false, meeting, deadline: false, held: false, ...more }, '2026-12-08T10:00:00Z');
   expect(f('to be confirmed')).toEqual({ asks: false });
   expect(f('2026-12-09')).toEqual({ asks: false, meeting: { at: '2026-12-09' } });
   expect(f('2026-12-09T11:15:00+00:00', { deadline: true })).toEqual({ asks: false, meeting: { at: '2026-12-09T11:15:00+00:00', by: true } });
   expect(f('soon', { held: true })).toEqual({ asks: false, meeting: { at: '', held: true } });
+  // Held, with a time after the letter: one held and the next in one letter, to be checked by hand; and the model's own doubt.
+  expect(f('2026-12-15T14:00:00Z', { held: true })).toEqual({ asks: false, meeting: { at: '2026-12-15T14:00:00Z', held: true, unsure: true } });
+  expect(f('2026-12-09', { cancelled: true, unsure: true })).toEqual({ asks: false, meeting: { at: '2026-12-09', cancelled: true, unsure: true } });
 });

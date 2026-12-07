@@ -220,7 +220,7 @@ export const acceptCv = (s: Settings, id: string) =>
 export const markNow = (s: Settings, id: string, kind: Mark['kind'], value: boolean, when?: string) =>
   inSession<{ application: Application }>(s, id, kind, { [kind]: value, ...(when && { when }) });
 /** Corrects what the model read in these letters of the vacancy: whether they wait for an answer, the interview's time (null: none). */
-export const setLetterFacts = (s: Settings, id: string, letters: string[], change: { asks?: boolean; meeting?: LetterMeeting | null }) =>
+export const setLetterFacts = (s: Settings, id: string, letters: string[], change: { asks?: boolean; meeting?: LetterMeeting | null; checked?: true }) =>
   inSession<{ application: Application }>(s, id, 'letters', { letters, ...change });
 
 /** Reads the new letters in Gmail (with Claude: minutes at first). */

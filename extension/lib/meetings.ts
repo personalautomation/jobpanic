@@ -1,5 +1,7 @@
 // The interviews of a vacancy (the user's decisions, 2026-12-07): the times its letters name (the model's `meeting`, shared/mail.ts)
 // and those the user added by hand, for its timeline, its state and the number of rounds. Pure.
+// No more rules for the shapes of letters (the user's decision, 2026-12-07, after two review rounds of them): what is not clear is
+// flagged `unsure` (by the model, or a held one with a later time) and checked by hand in the timeline (✎, ✕, "✓ проверено").
 import type { MailRef } from '../../shared/mail.ts';
 import type { HandMeeting } from '../../shared/marks.ts';
 
@@ -16,6 +18,8 @@ export interface Meeting {
   letterIds: string[];
   /** Added by hand: its id. */
   hand?: string;
+  /** A letter naming it is not clear (shared/mail.ts LetterMeeting `unsure`): to be checked by hand. */
+  unsure?: boolean;
   /** When it was named last (the newest letter's date, or its own time when added by hand): the newest named is the one ahead. */
   named: string;
 }
@@ -45,8 +49,8 @@ export function meetingsOf(mail: MailRef[], hand: HandMeeting[] = []): Meeting[]
     if (!at) {
       const done = lastNamed((x) => !x.held)?.[1];
       // A last day is placed where it was done: at the letter that says so.
-      if (done) Object.assign(done, { held: true, letterIds: [...done.letterIds, m.id], ...(done.by && { at: m.date }) });
-      else byTime.set(`held ${m.date}`, { at: m.date, time: '', held: true, letterIds: [m.id], named: m.date });
+      if (done) Object.assign(done, { held: true, letterIds: [...done.letterIds, m.id], ...(done.by && { at: m.date }), ...(m.meeting.unsure && { unsure: true }) });
+      else byTime.set(`held ${m.date}`, { at: m.date, time: '', held: true, letterIds: [m.id], named: m.date, ...(m.meeting.unsure && { unsure: true }) });
       continue;
     }
     const key = keyOf(at);
@@ -58,6 +62,7 @@ export function meetingsOf(mail: MailRef[], hand: HandMeeting[] = []): Meeting[]
       time: at,
       ...(by && { by: true }),
       ...((held || was?.held) && { held: true }),
+      ...((m.meeting.unsure || was?.unsure) && { unsure: true }),
       letterIds: [...(was?.letterIds ?? []), m.id],
       named: m.date,
     });

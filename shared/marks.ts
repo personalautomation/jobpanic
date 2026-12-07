@@ -128,10 +128,11 @@ type SavedLetter = { kind: string; from: string; url: string; date: string };
 export const sentLetter = (mail: SavedLetter[] = []): SavedLetter | undefined =>
   [...mail].sort((a, b) => a.date.localeCompare(b.date)).find((m) => m.kind !== 'other' || writerOf(m) === 'me');
 
-/** What says it was sent without its mark: the first such letter, a refusal or an interview (clicked or by a letter); the earliest. */
+/** What says it was sent without its mark: the first such letter, a refusal or an interview (clicked, by a letter or added by hand); the earliest. */
 function proofOf(app: Markable & { mail?: SavedLetter[] }): { at: string; by: 'letter' | 'mark' } | undefined {
   const letter = sentLetter(app.mail);
-  const mark = [app.interviewAt, app.rejectedAt].filter((x): x is string => !!x).sort()[0];
+  // An interview added by hand in the timeline proves it as the mark does.
+  const mark = [app.interviewAt, app.rejectedAt, ...(app.meetings ?? []).map((m) => m.at)].filter((x): x is string => !!x).sort()[0];
   if (letter && !(mark && mark < letter.date)) return { at: letter.date, by: 'letter' };
   return mark ? { at: mark, by: 'mark' } : undefined;
 }

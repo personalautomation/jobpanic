@@ -5,7 +5,7 @@ import { type MailRef, type SavedLetter, gmailUrl, inTelegram, mailKindLabel } f
 import { mailboxOf, writerOf } from '../../../shared/mail-address.ts';
 import type { Mark } from '../../../shared/marks.ts';
 import type { OpenTarget } from '../../../shared/open.ts';
-import { CopyPath, GmailLink, Letters, ResumeChanges, fmtDate, statusLabel } from '../../lib/ApplicationInfo.tsx';
+import { CopyPath, GmailLink, Letters, ResumeChanges, UNSURE_HINT, fmtDate, statusLabel } from '../../lib/ApplicationInfo.tsx';
 import { type Application, CompanionOffline, type SavedAnalysis, type SavedVacancy, markNow, setLetterFacts, setOutcomeIn, openFolder, openThing, prepareCv, saveNote, savedVacancy } from '../../lib/companion.ts';
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
 import { dashboard, history, rememberedVacancy, setMark, storeApplication } from '../../lib/engine-client.ts';
@@ -188,6 +188,9 @@ function Vacancy() {
         {main && <AnalysisButtons analysis={main} here={here} />}
       </section>
       {problems.map((p) => <div key={p} className="banner warn small">{p}</div>)}
+      {a?.mail?.some((m) => m.meeting?.unsure) && (
+        <div className="banner warn small">⚠ {tr('Не всё, что письма говорят о собесах, понятно: проверьте строки с ⚠ в хронологии, поправьте ✎ или ✕ или нажмите «✓ проверено».', 'Not all the letters say of interviews is clear: check the rows with ⚠ in the timeline, correct them with ✎ or ✕, or press “✓ checked”.')}</div>
+      )}
       {v.questions?.map((q) => <section key={`${q.id} ${q.linked}`} className="mail"><Question q={q} onAnswer={(r) => void onLinked(r)} /></section>)}
       {save && a?.folder && (
         <EditVacancy id={ID} v={v} app={a} onSaved={async (application) => (storeApplication(application), await load())} />
@@ -206,7 +209,7 @@ function Vacancy() {
         <div className="muted small">{tr('Добавлять заметки и привязывать письма можно, когда работает companion.', 'Notes and letters can be added when the companion is running.')}</div>
       )}
       <TelegramState {...telegram} />
-      {(editable || a?.status !== 'applied') && <div className="add-event"><AddEvent sent={a?.status === 'applied'} interview={editable} onAdd={addEvent} /></div>}
+      {(editable || a?.status !== 'applied') && <div className="add-event"><AddEvent sent={a?.status === 'applied'} interview={editable} now={!here} onAdd={addEvent} /></div>}
       <ol className="timeline">
         {events.map((e) => (
           <li key={`${e.kind} ${'letter' in e ? e.letter.id : 'note' in e ? e.note.id : 'turn' in e ? `${e.analysis.id} ${e.turn.at}` : 'analysis' in e ? e.analysis.id : 'message' in e ? `${e.thread.chatId} ${e.message.id}` : 'meeting' in e ? (e.meeting.hand ?? e.meeting.letterIds.join(' ')) : ''}`} className={e.kind}>
@@ -214,6 +217,8 @@ function Vacancy() {
             {e.kind === 'letter' ? (
               <Letter letter={e.letter} saved={v.letters?.[e.letter.id]} open={e === newest} here={here}>
                 {here && <Unlink id={ID} threadId={e.letter.threadId} letters={a!.mail!.filter((m) => m.threadId === e.letter.threadId).length} onLinked={onLinked} />}
+                {e.letter.meeting?.unsure && <span className="small" title={UNSURE_HINT()}>⚠ {tr('собес в письме неясен', 'the interview in the letter is not clear')}</span>}
+                {editable && e.letter.meeting?.unsure && <Checked onClick={() => letterFacts([e.letter.id], { checked: true })} />}
                 {editable && writerOf(e.letter) !== 'me' && e.letter.kind !== 'received' && (
                   <AsksToggle asks={e.letter.asks ?? writerOf(e.letter) === 'person'} onChange={(asks) => letterFacts([e.letter.id], { asks })} />
                 )}
@@ -227,7 +232,9 @@ function Vacancy() {
                     `${meetingEvent(e.meeting)} ✍`
                   )}
                 </b>
+                {e.meeting.unsure && <span title={UNSURE_HINT()}> ⚠</span>}
                 {meetingTools(e.meeting)}
+                {editable && e.meeting.unsure && <Checked onClick={() => letterFacts(e.meeting.letterIds, { checked: true })} />}
               </div>
             ) : e.kind === 'telegram' ? (
               <TelegramItem message={e.message} thread={e.thread} />
@@ -306,6 +313,17 @@ function Links({ links, why }: { links: string[]; why?: MainUrl['why'] }) {
         </div>
       )}
     </div>
+  );
+}
+
+/** Takes the flag "not clear" away: the user looked and it is right. */
+function Checked({ onClick }: { onClick: () => Promise<void> }) {
+  const { busy, error, run } = useAction();
+  return (
+    <span className="small">
+      {' '}<button className="linklike" disabled={busy} onClick={() => void run('letter not changed', onClick)}>✓ {tr('проверено', 'checked')}</button>
+      {error && <span className="error-text"> {error}</span>}
+    </span>
   );
 }
 

@@ -57,18 +57,21 @@ export function GmailLink({ m, children }: { m: Pick<MailRef, 'url'> & Pick<Part
 }
 
 /** Letters with links to Gmail. */
-export function Letters({ mail }: { mail: (Pick<MailRef, 'id' | 'url' | 'date' | 'from' | 'subject' | 'kind'> & Pick<Partial<MailRef>, 'trash'>)[] }) {
+export function Letters({ mail }: { mail: (Pick<MailRef, 'id' | 'url' | 'date' | 'from' | 'subject' | 'kind'> & Pick<Partial<MailRef>, 'trash' | 'meeting'>)[] }) {
   return (
     <>
       {mail.map((m) => (
         <div key={m.id} className="small letter" title={m.from}>
           {fmtDate(m.date)} · {mailKindLabel(m.kind)} ·{' '}
           <GmailLink m={m}>{m.subject || m.from}</GmailLink>
+          {m.meeting?.unsure && <span title={UNSURE_HINT()}> ⚠</span>}
         </div>
       ))}
     </>
   );
 }
+
+export const UNSURE_HINT = () => tr('Что письмо говорит о собесе, неясно: проверьте его в хронологии вакансии', 'What the letter says of an interview is not clear: check it in the vacancy’s timeline');
 
 /** A path copied by a click on any part of it. */
 export function CopyPath({ path }: { path: string }) {
