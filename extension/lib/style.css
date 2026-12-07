@@ -329,7 +329,6 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 /* Hirify's own yellow: the vacancy on its site (HirifySite). */
 .hirify-site { display: inline-block; background: #ffdd2d; color: #1a1a1a; font-weight: 600; text-decoration: none; border-radius: 6px; padding: 4px 10px; border: 1px solid #e6c200; }
 .hirify-site:hover { background: #ffe55c; text-decoration: none; }
-.marks .rounds button { padding: 0 8px; }
 
 /* The likely next step (lib/likely.ts): found at a glance. */
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(217, 119, 6, 0.7); } 50% { box-shadow: 0 0 0 5px rgba(217, 119, 6, 0); } }
@@ -338,3 +337,8 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .repeat-by.sure { background: #dcfce7; color: #166534; }
 .repeat-by.unsure { background: #fef3c7; color: #92400e; }
 a.pulse { display: inline-block; border-radius: 4px; padding: 0 3px; }
+
+/* The timeline's corrections (entrypoints/vacancy/EventTools.tsx). */
+.event-tools { margin-left: 4px; }
+.event-tools form.inline { display: inline-flex; gap: 4px; margin-left: 6px; }
+.vacancy-page .add-event { margin: 10px 0 4px; }

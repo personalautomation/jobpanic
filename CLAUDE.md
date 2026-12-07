@@ -275,7 +275,12 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
 - "Дубль" (the user's decision, 2026-12-02: it fits, but an application was sent before, so nothing to do): set in the Hirify window or
   on the vacancy's page (a toggle until it is sent), an outcome kept as the others are (below: the folder, else the browser by the vacancy's canonical addresses and analysis ids; a repeat found by its text has another address); the row is grey with
   the outcome `duplicate`, no todo and no buttons to apply, unless the vacancy was sent after it.
-- The vacancy's page has its buttons at the top (the user's decision, 2026-12-03): 📂, the marks, 📄 Резюме (no folder), Дубль, "Не моё"
+- The vacancy's page has its buttons at the top (the user's decisions, 2026-12-03, 2026-12-07): 📂, once sent "⏳ Ждём их" and "👉 Ждём меня", two switches
+  (whose move by hand, `turn` in application.json: both on = "⇄ Ждём друг друга", both off = "🗓 Ждём собеса"; until a letter or a mark
+  after it, "↺ по письмам" takes it back; with the folder and the companion) and the outcomes
+  with "❌ Отказ" among them; the events (sent, interviews) are not buttons there but in the timeline: "＋ Добавить событие" (sent, or an
+  interview at any time, ahead too: `meetings` in application.json), ✎ the date and ✕ of the marks, the outcome and the interviews
+  (of a letter: `/sessions/:id/letters` corrects its `meeting`, and its `asks` by a toggle under it); 📄 Резюме (no folder), Дубль, "Не моё"
   (kept like Дубль, the outcome `notMine`: no todo, unless sent after it; "Не моё" of the Hirify window sets it too) and, with a Hirify link,
   the yellow "Hirify ↗" (its page there); "↗ Контакты" (Open the original) with the analysis made from Hirify's page (each analysis
   carries its `url` and `sourceFound`), only while no other page of the vacancy was analysed and no original was found.
@@ -293,7 +298,8 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
 - A vacancy has a `Phase` (how far it got: fits/unfit, draft, sent, talk, interview with its `rounds`) and at most one `Resolution`
   (how it ended; none = in progress; the user's decision, 2026-12-05): rejected (the company: letter or mark), and the user's own,
   with their time, one per vacancy (a new one replaces the old): notMine, duplicate, gone, offer, withdrawn (the last two once sent,
-  on the vacancy's page). Interview rounds: one with the mark, more set by hand on the vacancy's page. Both are kept in the folder's
+  on the vacancy's page). Interview rounds are counted (the user, 2026-12-07): the interviews of its timeline that took place (`lib/meetings.ts`: a letter says so,
+  or its time passed; a last day does not count), at least one with the mark, at least the `interviewRounds` set by hand before. Both are kept in the folder's
   application.json (`outcome`, `interviewRounds`; `/sessions/:id/outcome`) when there is a folder and the companion answers
   (`lib/outcome.ts`), else in the browser by the vacancy's keys (`outcomes`, `interviewRounds` in `storage.local`, `lib/duplicates.ts`),
   moved to the folder by the dashboard once there is one (`moveToFolders`); the newer of the two counts. What the browser keeps of
@@ -301,11 +307,15 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   `companion/src/user-marks.ts`): every change and every sync sends the browser's copy, and the newer copy wins whole. The newest wins against the
   refusal too; an interview after it reopens it (but an offer), and a sending after notMine/duplicate/gone. The funnel (sent → answered → interview, an interview counted
   once held, then a step for each round) draws in colour how the vacancies ended at each step; the chips count the open ones by
-  phase, the others by resolution. The table has one column for it (its outcome, else its phase; under it what to do and the last
+  whose move it is (`turn`; the phase only of those only analysed), the others by resolution. The table has one column for it (its outcome, else whose move it is (`turn`: "Ждём меня" with a todo of the user's, "Ждём их" once sent), else its phase; under it what to do and the last
   event, only its date when it is what the first line says), and so have the top of the vacancy's page (its timeline has the steps
   and the outcome by date), the side panel's History and its earlier applications to the company (`lib/stage.ts`, `lib/vacancy-state.tsx`).
-- `Todo` = what to do (only while unresolved): reply (a person, not a no-reply address, wrote the last letter; a later letter of the
-  user or a later note ends it), draft, quiet (`QUIET_DAYS`), fits. Numbers are filters too. Never "mark it as sent" (the user's decision, 2026-12-02):
+- `Todo` = what to do (only while unresolved): meeting (an interview the letters name is ahead: `nextMeeting`), reply (the last letter
+  waits for the user's step, the model's `asks`; of letters judged before 2026-12-07 a person's, not a no-reply address; a later letter of the
+  user or a later note ends it), draft, quiet (`QUIET_DAYS`), fits. Otherwise a sent one waits for the company (`waitingDays`):
+  an interview ahead at a time puts the ball in the middle ("🗓 Собес <time>", `turn: 'meeting'`), and right after it, with nothing new
+  since, the move is the company's (the user, 2026-12-07); `stepDetail` in `lib/stage.ts` says what the move is about, under the state on the vacancy's page and in the dashboard's row (the user's model,
+  2026-12-07: events — sent, interview; outcomes; states — the user's move, waiting, only analysed). Numbers are filters too. Never "mark it as sent" (the user's decision, 2026-12-02):
   what proves it was sent marks it, below.
 - An application counts as sent also when a refusal, an interview (a letter or a click on the mark), a receipt or the user's own letter says so: it is then
   marked as sent too (the user's decisions, 2026-12-02; `sentByProof` in `shared/marks.ts`, in every `updateApplication`, for the old ones at the
@@ -417,7 +427,11 @@ page it has read, before anything is sent (a tab still loading has its old addre
    no vacancy of another company has that word (`ownWords`: "cambium", but not "global" or "siemens"; no list of words to keep), in the letters or
    their addresses; then the model's "sure" or the time is enough. Time (`isNear`): the thread began from 5 minutes before to 10 minutes after "sent" was clicked
    (5 of the first 7 letters came up to a minute before the click). 56 of 72 applications were sent within 10 minutes of another one, so
-   time alone is only asked about. Without the company: a sure model, the position and the time together. The position alone is nothing,
+   time alone is only asked about. Of each new letter the model also says whether it waits for the user's step (`asks`) and the
+   time of an interview it names (`meeting`: its time, or with `by` the last day of a recorded one; `held` when one took place),
+   kept in `MailRef` (`cancelled`: a cancellation, of its time or of the one named last before it); the vacancy's page puts these
+   interviews into the timeline at their time, also ahead (`lib/meetings.ts`). Letters saved before these were asked are read once more
+   by the next checks from their saved texts, never Gmail (`readOldFacts`, 30 applications a check). Without the company: a sure model, the position and the time together. The position alone is nothing,
    not even a question. Several applications to the company: the position tells them apart, else the time. Open questions are weighed again by
    each check. A kind counts only when its quote is in the letter. A thread once linked stays linked.
    Every e-mail address of a vacancy is saved as `emails` in its application.json (the user's decision; `mail-contacts.ts`): those in its text (the folder's

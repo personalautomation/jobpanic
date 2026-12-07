@@ -44,3 +44,16 @@ it('puts every question of an analysis’s chat at its time, the newest one mark
   const events = timeline(null, [{ ...analysis('s1', 1), chat: [turn(2), turn(3)] }]);
   expect(events.map((e) => `${e.kind}${e.kind === 'chat' ? ` ${e.turn.question} ${e.last}` : ''}`)).toEqual(['chat q3 true', 'chat q2 false', 'analysis']);
 });
+
+it('puts the interviews the letters name at their time, once each, and drops a last day once one was held', () => {
+  const m = (id: string, n: number, meeting: MailRef['meeting']) => ({ ...letter(id, n), meeting });
+  const mail = [m('invite', 2, { at: '2026-12-07', by: true }), m('again', 3, { at: '2026-12-07', by: true }), m('call', 4, { at: '2026-12-09T15:00:00+00:00' })];
+  const meetings = (list: MailRef[]) => timeline({ ...app, mail: list }, []).filter((e) => e.kind === 'meeting');
+  expect(meetings(mail)).toMatchObject([
+    { at: '2026-12-09T15:00:00+00:00', meeting: { time: '2026-12-09T15:00:00+00:00', letterIds: ['call'] } },
+    { at: '2026-12-07T23:59:59', meeting: { by: true, letterIds: ['invite', 'again'] } },
+  ]);
+  expect(meetings([...mail.slice(0, 2), m('done', 5, { at: '', held: true })])).toMatchObject([{ at: at(5), meeting: { held: true, letterIds: ['done'] } }]);
+  // One added by hand is there too.
+  expect(timeline({ ...app, meetings: [{ id: 'h', at: at(8) }] }, []).find((e) => e.kind === 'meeting')).toMatchObject({ at: at(8), meeting: { hand: 'h' } });
+});

@@ -1,6 +1,7 @@
 // What happened to a vacancy, for its page.
 import type { SavedTurn } from '../../shared/chat.ts';
 import type { MailRef } from '../../shared/mail.ts';
+import { type Meeting, meetingsOf } from './meetings.ts';
 import type { Outcome, UserOutcome } from '../../shared/marks.ts';
 import type { Note } from '../../shared/notes.ts';
 import type { TelegramMessage, TelegramThread } from '../../shared/telegram.ts';
@@ -15,6 +16,8 @@ export type TimelineEvent = { at: string } & (
   /** resume: the latest of them, where the changes made in the resume belong. */
   | { kind: 'applied' | 'ready'; resume: boolean }
   | { kind: 'letter'; letter: MailRef }
+  /** An interview its letters name, or the user added (lib/meetings.ts). */
+  | { kind: 'meeting'; meeting: Meeting }
   | { kind: 'note'; note: Note }
   | { kind: 'analysis'; analysis: SavedAnalysis }
   /** last: the newest question of its chat, where it is continued. */
@@ -32,6 +35,7 @@ export function timeline(app: Application | null, analyses: SavedAnalysis[], not
       events.push({ kind, at, letterId: app.mail?.find((m) => m.kind === kind && m.date === at)?.id });
     }
     for (const letter of app.mail ?? []) events.push({ kind: 'letter', at: letter.date, letter });
+    events.push(...meetingsOf(app.mail ?? [], app.meetings).map((meeting) => ({ kind: 'meeting' as const, at: meeting.at, meeting })));
     events.push({ kind: 'applied', at: app.appliedAt ?? '', resume: true });
     events.push({ kind: 'ready', at: app.readyAt ?? '', resume: !app.appliedAt });
     events.push({ kind: 'folder', at: app.createdAt });
@@ -45,3 +49,4 @@ export function timeline(app: Application | null, analyses: SavedAnalysis[], not
   for (const thread of threads) for (const message of thread.messages) events.push({ kind: 'telegram', at: message.at, message, thread });
   return events.filter((e) => e.at).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
+

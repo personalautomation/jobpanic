@@ -5,7 +5,7 @@ import { tr } from '../../shared/i18n.ts';
 import type { Outcome, UserOutcome } from '../../shared/marks.ts';
 import { type Application, setOutcomeIn } from './companion.ts';
 import type { Vacancy } from './dashboard.ts';
-import { forget, setOutcome, setRounds } from './duplicates.ts';
+import { forget, setOutcome } from './duplicates.ts';
 import { storeApplication } from './engine-client.ts';
 import { loadSettings } from './settings.ts';
 import { logProblem } from './problems.ts';
@@ -35,13 +35,6 @@ export async function saveOutcome(t: Target, kind: UserOutcome, on: boolean): Pr
   if (t.folder && t.online) return inFolder(t, { outcome: on ? { kind, at: new Date().toISOString() } : null });
   if (!on && t.saved?.kind === kind) throw needsCompanion();
   await setOutcome(t.keys, kind, on);
-  return null;
-}
-
-/** 1 = the default: none kept. */
-export async function saveRounds(t: Target, n: number): Promise<Application | null> {
-  if (t.folder && t.online) return inFolder(t, { rounds: n > 1 ? n : null });
-  await setRounds(t.keys, n > 1 ? n : 0);
   return null;
 }
 

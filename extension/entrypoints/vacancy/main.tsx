@@ -2,21 +2,23 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import type { SavedTurn } from '../../../shared/chat.ts';
 import { tr } from '../../../shared/i18n.ts';
 import { type MailRef, type SavedLetter, gmailUrl, inTelegram, mailKindLabel } from '../../../shared/mail.ts';
-import { mailboxOf } from '../../../shared/mail-address.ts';
+import { mailboxOf, writerOf } from '../../../shared/mail-address.ts';
 import type { Mark } from '../../../shared/marks.ts';
 import type { OpenTarget } from '../../../shared/open.ts';
 import { CopyPath, GmailLink, Letters, ResumeChanges, fmtDate, statusLabel } from '../../lib/ApplicationInfo.tsx';
-import { type Application, CompanionOffline, type SavedAnalysis, type SavedVacancy, openFolder, openThing, prepareCv, saveNote, savedVacancy } from '../../lib/companion.ts';
+import { type Application, CompanionOffline, type SavedAnalysis, type SavedVacancy, markNow, setLetterFacts, setOutcomeIn, openFolder, openThing, prepareCv, saveNote, savedVacancy } from '../../lib/companion.ts';
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
 import { dashboard, history, rememberedVacancy, setMark, storeApplication } from '../../lib/engine-client.ts';
-import type { Vacancy } from '../../lib/dashboard.ts';
-import { OUTCOME, resolutionLabel } from '../../lib/stage.ts';
+import type { Turn, Vacancy } from '../../lib/dashboard.ts';
+import { type Meeting, meetingEnd } from '../../lib/meetings.ts';
+import { OUTCOME, meetingLabel, meetingTime, reachedLabel, resolutionLabel, stepDetail, turnLabel } from '../../lib/stage.ts';
 import { StateOr, useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { useLang } from '../../lib/lang.ts';
 import { Question } from '../../lib/Mail.tsx';
 import { MarkButton } from '../../lib/MarkButton.tsx';
-import { type UserOutcome, outcomeOf, roundsOf, userMarks } from '../../lib/duplicates.ts';
-import { saveOutcome, saveRounds } from '../../lib/outcome.ts';
+import { type UserOutcome, outcomeOf, userMarks } from '../../lib/duplicates.ts';
+import { type Target, saveOutcome } from '../../lib/outcome.ts';
+import { AddEvent, AsksToggle, EventTools, type NewEvent } from './EventTools.tsx';
 import { messageOf, useAction } from '../../lib/action.ts';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
 import { hirifySlug } from '../../lib/hirify.ts';
@@ -87,6 +89,7 @@ function Vacancy() {
   const lastOutcome = [state?.userOutcome, a?.outcome].filter((o) => !!o).sort((x, y) => y.at.localeCompare(x.at))[0];
   const outcome = lastOutcome && state !== undefined && (!state || state.resolution === lastOutcome.kind) ? lastOutcome : undefined;
   const events = timeline(a, v.analyses, v.notes, telegram.threads, outcome);
+  const keys = [...vacancyLinks(a, v.url).filter(namesOneJob), ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])];
   const save: SaveNote | undefined = here ? async (note) => {
     const { notes, application } = await saveNote(await loadSettings(), ID, note);
     if (application) storeApplication(application);
@@ -99,12 +102,42 @@ function Vacancy() {
     await load();
   };
   const newest = events.find((e) => e.kind === 'letter');
+  // Corrections of the timeline (the user's decision, 2026-12-07): with the companion and the folder, where they are kept.
+  const editable = here && !!a?.folder;
+  const changed = async (application: Application | null) => {
+    if (!application) return void load();
+    await storeApplication(application);
+    setV((old) => old && { ...old, application });
+  };
+  const settings = loadSettings;
+  const markOn = async (kind: Mark['kind'], when: string) => changed((await markNow(await settings(), ID, kind, true, when)).application);
+  // Behind the marks still waiting, as in History.
+  const markOff = async (kind: Mark['kind']) => changed(await setMark(ID, kind, false, !here || (await history(false)).waiting > 0));
+  const saveMeetings = async (list: NonNullable<Application['meetings']>) => changed((await setOutcomeIn(await settings(), ID, { meetings: list })).application);
+  const letterFacts = async (ids: string[], change: Parameters<typeof setLetterFacts>[3]) => changed((await setLetterFacts(await settings(), ID, ids, change)).application);
+  const meetingTools = (m: Meeting) => {
+    if (!editable) return null;
+    const hand = a?.meetings ?? [];
+    return m.hand ? (
+      <EventTools at={m.time} failed="interview not changed" onSave={(at) => saveMeetings(hand.map((h) => (h.id === m.hand ? { ...h, at } : h)))} onRemove={() => saveMeetings(hand.filter((h) => h.id !== m.hand))} />
+    ) : (
+      <EventTools at={m.time} day={!!m.time && m.time.length === 10} failed="interview not changed"
+        onSave={m.time ? (at) => letterFacts(m.letterIds, { meeting: { at, ...(m.by && { by: true }), ...(m.held && { held: true }) } }) : undefined}
+        onRemove={() => letterFacts(m.letterIds, { meeting: null })} />
+    );
+  };
+  const addEvent = async (kind: NewEvent, when: string) => {
+    if (kind === 'applied') return markOn('applied', when);
+    if (!a?.folder) throw new Error(tr('Собес хранится в папке вакансии: сначала отметьте отклик отправленным.', 'An interview is kept in the vacancy folder: mark the application as sent first.'));
+    await saveMeetings([...(a.meetings ?? []), { id: `m-${Date.now().toString(36)}`, at: when }]);
+  };
+  const target: Target = { id: ID, keys, folder: !!a?.folder, online: here, saved: a?.outcome };
   return (
     <main className="vacancy-page">
       <h1>{v.title}</h1>
       <div className="muted">{v.company}</div>
       {/* At the top, as in the Hirify window (the user's decision, 2026-12-03). */}
-      <Marks v={v} here={here} keys={[...vacancyLinks(a, v.url).filter(namesOneJob), ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])]} onChange={(application) => (setV({ ...v, application }), here && void load())} reload={() => void load()} />
+      <Marks v={v} state={state} here={here} keys={keys} onChange={(application) => (setV({ ...v, application }), here && void load())} reload={() => void load()} />
       {DECIDE && (
         <DecisionBar id={ID} ids={vacancyIds} urls={vacancyLinks(a, v.url)} company={v.company} online={here} onApp={(application) => void (application && storeApplication(application), load())} hold={hold} />
       )}
@@ -125,6 +158,8 @@ function Vacancy() {
             <span className="statuses">
               {/* Its outcome, else where it is now (the user's decision, 2026-12-05); the steps are in the timeline below. */}
               <StateOr v={state}><b className={a.status === 'applied' ? 'yes' : 'neutral'}>📨 {statusLabel(a.status)}</b></StateOr>
+              {state && stepDetail(state) && <span>{stepDetail(state)}</span>}
+              {state && reachedLabel(state) && <span className="muted">{reachedLabel(state)}</span>}
               {a.manual && <span className="muted">✍ {tr('добавлен вручную', 'added by hand')}</span>}
             </span>
           </div>
@@ -170,6 +205,7 @@ function Vacancy() {
         <div className="muted small">{tr('Добавлять заметки и привязывать письма можно, когда работает companion.', 'Notes and letters can be added when the companion is running.')}</div>
       )}
       <TelegramState {...telegram} />
+      {(editable || (here && !a)) && <div className="add-event"><AddEvent sent={a?.status === 'applied'} onAdd={addEvent} /></div>}
       <ol className="timeline">
         {events.map((e) => (
           <li key={`${e.kind} ${'letter' in e ? e.letter.id : 'note' in e ? e.note.id : 'turn' in e ? `${e.analysis.id} ${e.turn.at}` : 'analysis' in e ? e.analysis.id : 'message' in e ? `${e.thread.chatId} ${e.message.id}` : ''}`} className={e.kind}>
@@ -177,7 +213,21 @@ function Vacancy() {
             {e.kind === 'letter' ? (
               <Letter letter={e.letter} saved={v.letters?.[e.letter.id]} open={e === newest} here={here}>
                 {here && <Unlink id={ID} threadId={e.letter.threadId} letters={a!.mail!.filter((m) => m.threadId === e.letter.threadId).length} onLinked={onLinked} />}
+                {editable && writerOf(e.letter) !== 'me' && e.letter.kind !== 'received' && (
+                  <AsksToggle asks={e.letter.asks ?? writerOf(e.letter) === 'person'} onChange={(asks) => letterFacts([e.letter.id], { asks })} />
+                )}
               </Letter>
+            ) : e.kind === 'meeting' ? (
+              <div>
+                <b className="yes">
+                  {e.meeting.letterIds.length ? (
+                    <a href="#" title={tr('Показать письмо, где это сказано', 'Show the letter that says it')} onClick={(ev) => (ev.preventDefault(), showLetter(e.meeting.letterIds.at(-1)!))}>{meetingEvent(e.meeting)}</a>
+                  ) : (
+                    `${meetingEvent(e.meeting)} ✍`
+                  )}
+                </b>
+                {meetingTools(e.meeting)}
+              </div>
             ) : e.kind === 'telegram' ? (
               <TelegramItem message={e.message} thread={e.thread} />
             ) : e.kind === 'chat' ? (
@@ -210,6 +260,12 @@ function Vacancy() {
                       eventLabel(e.kind)
                     )}
                   </b>
+                  {editable && (e.kind === 'applied' || e.kind === 'interview' || e.kind === 'rejected') && (
+                    <EventTools at={e.at} failed={`${e.kind} mark not changed`} onSave={(when) => markOn(e.kind as Mark['kind'], when)} onRemove={() => markOff(e.kind as Mark['kind'])} />
+                  )}
+                  {here && e.kind === 'outcome' && (
+                    <EventTools at={e.at} failed="outcome not changed" onRemove={async () => void (await changed(await saveOutcome(target, e.outcome, false)))} />
+                  )}
                 </div>
                 {'resume' in e && e.resume && v.resume && <Changes resume={v.resume} here={here && !!a?.cvFile} />}
               </>
@@ -252,6 +308,13 @@ function Links({ links, why }: { links: string[]; why?: MainUrl['why'] }) {
   );
 }
 
+/** Ahead, past, or a last day; a past time is taken to be held: a letter about a missed one would move or cancel it. */
+const meetingEvent = ({ time: at, by, held }: Meeting): string =>
+  held ? `🎤 ${tr('собес прошёл', 'interview held')}${at ? ` (${meetingTime(at)})` : ''}`
+  : meetingEnd(at) >= Date.now() ? meetingLabel({ at, by })
+  : by ? `🗓 ${tr('собес: срок был до', 'interview: the last day was')} ${meetingTime(at)}`
+  : `🎤 ${tr('собес был', 'interview was')} ${meetingTime(at)}`;
+
 const eventLabel = (kind: 'interview' | 'rejected' | 'applied' | 'ready' | 'folder'): string =>
   kind === 'folder'
     ? `📁 ${tr('создана папка вакансии', 'vacancy folder created')}`
@@ -263,30 +326,11 @@ const eventLabel = (kind: 'interview' | 'rejected' | 'applied' | 'ready' | 'fold
 const OPEN_OUTCOMES: UserOutcome[] = ['duplicate', 'notMine', 'gone'];
 const SENT_OUTCOMES: UserOutcome[] = ['gone', 'withdrawn', 'offer'];
 
-/** `keys`: the vacancy's addresses and analyses, any of which may carry the user's outcome. */
-function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boolean; keys: string[]; onChange: (a: Application | null) => void; reload: () => void }) {
+/** `keys`: the vacancy's addresses and analyses, any of which may carry the user's outcome; `state`: its row (lib/dashboard.ts). */
+function Marks({ v, state, here, keys, onChange, reload }: { v: SavedVacancy; state: Vacancy | null | undefined; here: boolean; keys: string[]; onChange: (a: Application | null) => void; reload: () => void }) {
   const app = v.application;
   // The folder's at once; the browser's, when newer, once read.
-  const [{ outcome, rounds }, setMarks] = useState<{ outcome?: UserOutcome; rounds: number }>({ outcome: app?.outcome?.kind, rounds: app?.interviewRounds ?? 0 });
-  // Each click saved at once, one save after another (none dropped or overtaken); a failed one shown and taken back.
-  const roundsSave = useRef(Promise.resolve());
-  const [roundsError, setRoundsError] = useState('');
-  const stepRounds = (by: number) => {
-    const before = Math.max(1, rounds);
-    const n = before + by;
-    setMarks((m) => ({ ...m, rounds: n }));
-    setRoundsError('');
-    roundsSave.current = roundsSave.current
-      .then(async () => {
-        const changed = await saveRounds(target, n);
-        if (changed) onChange(changed);
-      })
-      .catch((e) => {
-        setMarks((m) => ({ ...m, rounds: before }));
-        setRoundsError(messageOf(e));
-        void logProblem('rounds not changed', e, { sessionId: ID });
-      });
-  };
+  const [outcome, setOutcome] = useState<UserOutcome | undefined>(app?.outcome?.kind);
   const key = keys.join(' ');
   // Set elsewhere too (the outcomes above, the dashboard): read again.
   const marksChanged = useMarksTick();
@@ -295,15 +339,26 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
       // The newer of the browser's and the folder's.
       const mine = outcomeOf(m, keys);
       const saved = app?.outcome;
-      setMarks({ outcome: (mine && (!saved || mine.at > saved.at) ? mine : saved)?.kind, rounds: roundsOf(m, keys) || (app?.interviewRounds ?? 0) });
+      setOutcome((mine && (!saved || mine.at > saved.at) ? mine : saved)?.kind);
     }, (e) => void logProblem('vacancy marks not read', e, { sessionId: ID }));
-  }, [key, marksChanged, app?.outcome?.at, app?.interviewRounds]);
+  }, [key, marksChanged, app?.outcome?.at]);
   const target = { id: ID, keys, folder: !!app?.folder, online: here, saved: app?.outcome };
   const outcomeAction = useAction(ID);
-  const on = { applied: app?.status === 'applied', interview: !!app?.interviewAt, rejected: !!app?.rejectedAt };
-  const label = { applied: `📨 ${tr('Отклик отправлен', 'Application sent')}`, interview: `🎤 ${tr('Собес', 'Interview')}`, rejected: `❌ ${tr('Отказ', 'Rejected')}` };
-  // Only "sent" makes the folder the others need.
-  const kinds: Mark['kind'][] = app ? ['applied', 'interview', 'rejected'] : ['applied'];
+  const turnAction = useAction(ID);
+  const sent = app?.status === 'applied' || !!state?.sent;
+  const rejected = !!app?.rejectedAt;
+  // Whose move: two switches by hand while sent and open (the user's decisions, 2026-12-07); kept in the folder.
+  const waits = { them: state?.turn === 'them' || state?.turn === 'both', me: state?.turn === 'me' || state?.turn === 'both' };
+  const saveTurn = (turn: { kind: Turn; at: string } | null) =>
+    turnAction.run('turn not changed', async () => {
+      const { application } = await setOutcomeIn(await loadSettings(), ID, { turn });
+      await storeApplication(application);
+      onChange(application);
+    });
+  const flip = (side: 'them' | 'me') => {
+    const next = { ...waits, [side]: !waits[side] };
+    void saveTurn({ kind: next.them && next.me ? 'both' : next.them ? 'them' : next.me ? 'me' : 'meeting', at: new Date().toISOString() });
+  };
   const [main] = v.analyses;
   const hirifyUrl = vacancyLinks(app, v.url).find((u) => hirifySlug(u));
   // "Open the original" with the analysis made from Hirify's page, while no other page of the vacancy was analysed and its
@@ -315,21 +370,35 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
       {app?.folder && here && (
         <MarkButton id={ID} failed="vacancy folder not opened" on={false} label={`📂 ${tr('Папка', 'Folder')}`} title={tr('Открыть папку вакансии с резюме', 'Open the vacancy folder with the resume')} toggle={async () => void (await openFolder(await loadSettings(), ID))} />
       )}
-      {kinds.map((kind) => (
-        <MarkButton
-          key={kind}
-          id={ID}
-          failed={`${kind} mark not changed`}
-          on={on[kind]}
-          label={on[kind] ? label[kind].replace(/^\S+/, '✓') : label[kind]}
-          title={on[kind] ? tr('Снять отметку', 'Take the mark back') : tr('Поставить отметку', 'Set the mark')}
-          toggle={async () => {
-            // Behind the marks still waiting, as in History.
-            const queued = !here || (await history(false)).waiting > 0;
-            onChange(await setMark(ID, kind, !on[kind], queued));
-          }}
-        />
+      {sent && !state?.resolution && app?.folder && here && (['them', 'me'] as const).map((side) => (
+        <button
+          key={side}
+          className={waits[side] ? 'active' : ''}
+          aria-pressed={waits[side]}
+          disabled={turnAction.busy}
+          title={tr('Включить или выключить вручную: до следующего письма или события. Оба выключены: ждём собеса; оба включены: ждём друг друга', 'Switch it on or off by hand: until the next letter or event. Both off: waiting for the interview; both on: waiting for each other')}
+          onClick={() => flip(side)}
+        >
+          {waits[side] ? '✓ ' : ''}{turnLabel(side)}
+        </button>
       ))}
+      {state?.turnByHand && here && (
+        <button className="linklike small" disabled={turnAction.busy} title={tr('Снять ручную отметку: решат письма и события', 'Take the hand mark back: the letters and events decide')} onClick={() => void saveTurn(null)}>
+          ↺ {tr('по письмам', 'by the letters')}
+        </button>
+      )}
+      {turnAction.error && <span className="no">⚠ {turnAction.error}</span>}
+      {sent && app && (
+        <MarkButton
+          id={ID}
+          failed="rejected mark not changed"
+          on={rejected}
+          className={rejected ? 'active' : ''}
+          label={`${rejected ? '✓' : '❌'} ${tr('Отказ', 'Rejected')}`}
+          title={rejected ? tr('Снять отметку', 'Take the mark back') : tr('Компания отказала', 'The company said no')}
+          toggle={async () => onChange(await setMark(ID, 'rejected', !rejected, !here || (await history(false)).waiting > 0))}
+        />
+      )}
       {!app?.folder && main && here && outcome !== 'notMine' && outcome !== 'duplicate' && (
         <MarkButton
           id={ID}
@@ -343,7 +412,7 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
           }}
         />
       )}
-      {(app?.status === 'applied' ? SENT_OUTCOMES : OPEN_OUTCOMES).map((kind) => (
+      {(sent ? SENT_OUTCOMES : OPEN_OUTCOMES).map((kind) => (
         <button
           key={kind}
           className={outcome === kind ? 'active' : ''}
@@ -353,7 +422,7 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
           onClick={() =>
             outcomeAction.run('outcome not changed', async () => {
               const changed = await saveOutcome(target, kind, outcome !== kind);
-              setMarks((m) => ({ ...m, outcome: outcome === kind ? undefined : kind }));
+              setOutcome(outcome === kind ? undefined : kind);
               if (changed) onChange(changed);
             })
           }
@@ -361,14 +430,6 @@ function Marks({ v, here, keys, onChange, reload }: { v: SavedVacancy; here: boo
           {outcome === kind ? '✓' : OUTCOME[kind].icon} {OUTCOME[kind].label()}
         </button>
       ))}
-      {app?.interviewAt && (
-        <span className="rounds" title={tr('Сколько было собеседований (по умолчанию одно)', 'How many interviews there were (one by default)')}>
-          {tr('раундов', 'rounds')} <b>{Math.max(1, rounds)}</b>{' '}
-          <button disabled={rounds <= 1} aria-label={tr('На раунд меньше', 'One round less')} onClick={() => stepRounds(-1)}>−</button>
-          <button disabled={rounds >= 20} aria-label={tr('На раунд больше', 'One round more')} onClick={() => stepRounds(1)}>+</button>
-          {roundsError && <span className="no"> ⚠ {roundsError}</span>}
-        </span>
-      )}
       {outcomeAction.error && <span className="no">⚠ {outcomeAction.error}</span>}
       {hirifyUrl && <HirifySite url={hirifyUrl} />}
       {original && (

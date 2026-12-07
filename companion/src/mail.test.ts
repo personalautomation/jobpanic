@@ -41,11 +41,20 @@ const gmail: Gmail = async (tool, inputs) => {
   };
 };
 
+let factPrompts: string[] = [];
+let oldFacts: Record<number, object> = {};
+
 const deps: MailDeps = {
   gmail,
   sessionsDir: '/none',
   now: () => new Date('2026-12-01T18:00:00Z'),
   ask: async (_system, user) => {
+    // Letters saved before the model read whether they wait for the user (readOldFacts): its answer, else none of them does.
+    if (user.startsWith('APPLICATION:')) {
+      factPrompts.push(user);
+      const n = user.split('--- LETTER ').length - 1;
+      return { costUsd: 0.001, result: { letters: Array.from({ length: n }, (_, i) => ({ letter: i + 1, asks: false, meeting: '', deadline: false, held: false, cancelled: false, ...oldFacts[i] })) } as any };
+    }
     prompts.push(user);
     if (!user.startsWith('APPLICATIONS')) {
       const lines = user.split('THREADS\n')[1]!.split('\n');
@@ -57,7 +66,8 @@ const deps: MailDeps = {
       const { application, sure = true, letters } = says[id]!;
       return {
         thread: i + 1, sure, application: application ? apps.findIndex((a) => a.includes(application)) + 1 : 0,
-        letters: letters.map((l, n) => ({ letter: n + 1, kind: 'other', sure: true, quote: '', ...l })),
+        // As the model answers: whether it waits for the user and an interview's time too (`asks: undefined`: a letter judged before it did).
+        letters: letters.map((l, n) => ({ letter: n + 1, kind: 'other', sure: true, quote: '', asks: false, meeting: '', deadline: false, held: false, cancelled: false, ...l })),
       };
     });
     return { costUsd: 0.01, result: { threads } as any };
@@ -680,6 +690,20 @@ it('links a conversation the user chose: whole, with its mark, whatever the mode
   expect(mailOf(perle)).toEqual(['t1']);
 });
 
+it('keeps whether a letter waits for the user, and the time of the interview it names', async () => {
+  const perle = application('Perle', 'Lead');
+  box.t1 = [{ id: 't1', from: 'anna@perle.com', subject: 'Video interview', text: 'Please complete the interview by 07-12-2026.' }];
+  says.t1 = { letters: [{ kind: 'interview', quote: 'Please complete the interview', asks: true, meeting: '2026-12-07', deadline: true, held: false } as any] };
+  await linkThread(root, perle, 't1', deps);
+  box.t2 = [{ id: 't2', from: 'anna@perle.com', subject: 'Thank you', text: 'Thank you for completing the interview.' }];
+  says.t2 = { letters: [{ asks: false, meeting: '', deadline: false, held: true } as any] };
+  await linkThread(root, perle, 't2', deps);
+  expect(readApplication(perle)!.mail).toMatchObject([
+    { id: 't1', kind: 'interview', asks: true, meeting: { at: '2026-12-07', by: true } },
+    { id: 't2', kind: 'other', asks: false, meeting: { at: '', held: true } },
+  ]);
+});
+
 it('moves a receipt linked by hand to the trash, and asks what an unclear letter means', async () => {
   const perle = application('Perle', 'Lead');
   box.t1 = [{ id: 't1', ...receipt }];
@@ -1063,4 +1087,26 @@ it('ownOf: the mailbox kept, and the account every link names', () => {
   fs.mkdirSync(path.join(root, 'mail'), { recursive: true });
   fs.writeFileSync(path.join(root, 'mail', 'state.json'), JSON.stringify({ seen: [], questions: [], mailbox: 'jane.doe@company.pt' }));
   expect(ownOf(root, ['https://docs.google.com/forms/d/x?authuser=me.other%40gmail.com', 'https://mail.google.com/mail/?authuser=me%40gmail.com#all/x'])).toEqual(['janedoe@company.pt', 'meother@gmail.com', 'me@gmail.com']);
+});
+
+it('reads letters saved before once more from their texts, for whether they wait for the user and the interview\'s time', async () => {
+  const perle = application('Perle', 'Lead');
+  box.t1 = [{ id: 't1', from: 'anna@perle.com', subject: 'Interview', text: 'Your interview is on Dec 9 at 11:15.' }];
+  says.t1 = { letters: [{ kind: 'interview', quote: 'Your interview is on Dec 9', asks: undefined } as any] };
+  await linkThread(root, perle, 't1', deps); // judged as before the facts were asked
+  expect(readApplication(perle)!.mail![0]!.asks).toBeUndefined();
+  factPrompts = [];
+  oldFacts = { 0: { meeting: '2026-12-09T11:15:00+00:00' } };
+  calls = [];
+  const r = await checkMail(root, deps);
+  expect(factPrompts).toHaveLength(1);
+  expect(factPrompts[0]).toContain('Your interview is on Dec 9');
+  expect(calls.filter((c) => c.tool === 'get_thread')).toEqual([]); // never read from Gmail
+  expect(r.report.problems).toEqual([]);
+  expect(readApplication(perle)!.mail![0]).toMatchObject({ asks: false, meeting: { at: '2026-12-09T11:15:00+00:00' } });
+  // Once.
+  factPrompts = [];
+  await checkMail(root, deps);
+  expect(factPrompts).toEqual([]);
+  oldFacts = {};
 });

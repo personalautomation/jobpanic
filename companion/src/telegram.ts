@@ -300,7 +300,22 @@ export async function telegramThreads(chats: TelegramChatLink[], usernames: stri
     }
     return names.get(id)!;
   };
+  // A new start of TDLib knows only the chats it has loaded: a linked one is looked for in the lists (the main, then the archive), a part at a time.
+  const known = async (chatId: number): Promise<void> => {
+    const found = () => b.call({ '@type': 'getChat', chat_id: chatId }).then(() => true, () => false);
+    if (await found()) return;
+    for (const list of ['chatListMain', 'chatListArchive'])
+      for (let part = 0; part < 10; part++) {
+        const more = await b.call({ '@type': 'loadChats', chat_list: { '@type': list }, limit: 100 }).then(() => true, (e) => {
+          if (e instanceof TelegramError && e.code === 404) return false; // all are loaded
+          throw e;
+        });
+        if (await found()) return;
+        if (!more) break;
+      }
+  };
   const history = async (chatId: number): Promise<TelegramMessage[]> => {
+    await known(chatId);
     const all: Td[] = [];
     // The first answer may hold only what is on this computer: asked again from the oldest one got.
     for (let tries = 0; tries < 4 && all.length < limit; tries++) {

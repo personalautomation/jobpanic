@@ -15,7 +15,10 @@ Mine:
 - Business operations, delivery operations, engineering operations in IT or tech companies.
 
 Not mine:
-- Pure software engineering where coding is the main job (senior developer, SWE, DevOps engineer).
+- Pure software engineering as an individual contributor, where coding is the whole job (senior developer, SWE,
+  DevOps engineer). A role that leads engineers or owns delivery, a roadmap or stakeholders is mine even when it is
+  hands-on and writes production code (engineering manager, head or director of engineering, tech lead who owns
+  delivery): it is IT. Say how hands-on it is in the red flags (q9), never answer no here for it.
 - Sales without a technical or delivery part (account executive, SDR, business development only).
 - Operations outside IT (logistics, retail, manufacturing, construction, hospitality, field service).
 - Non-IT project management (construction, civil engineering, events, marketing campaigns),

@@ -3,6 +3,7 @@
 import { type AnalysisResult, type QuestionId, type Template, failedFilters, templateOfFile } from '../../shared/analysis.ts';
 import { sameCompany } from '../../shared/company.ts';
 import type { MailKind, MailRef } from '../../shared/mail.ts';
+import { meetingEnd, meetingsOf, nextMeeting, tookPlace } from './meetings.ts';
 import { sumCosts } from '../../shared/price.ts';
 import { writerOf } from '../../shared/mail-address.ts';
 import { type Note, mergeNotes } from '../../shared/notes.ts';
@@ -23,8 +24,21 @@ export type Phase = 'fits' | 'unfit' | 'draft' | 'sent' | 'talk' | 'interview';
  * "Not mine", "Duplicate" or "Taken down" set before it.
  */
 export type Resolution = 'rejected' | UserOutcome;
-/** What the user can do about it. Never "mark it as sent": what proves it was sent marks it (shared/marks.ts sentByProof). reply: the last letter is a person's, and there is neither an answer (as far as is saved) nor a later note; quiet: nothing for a week. */
-export type Todo = 'reply' | 'draft' | 'quiet' | 'fits';
+/**
+ * What the user can do about it. Never "mark it as sent": what proves it was sent marks it (shared/marks.ts sentByProof).
+ * meeting: an interview the letters name is ahead (`meeting`); reply: the last letter waits for the user's step (`asks`; of
+ * letters judged before it, one of a person), and there is neither an answer (as far as is saved) nor a later note; quiet:
+ * nothing for a week. None of them while it waits for the company: `waitingDays`.
+ */
+export type Todo = 'meeting' | 'reply' | 'draft' | 'mine' | 'quiet' | 'fits';
+/**
+ * Whose move it is while it is open (the user's decisions, 2026-12-07: "Ждём их" and "Ждём меня" are two switches): both =
+ * each promised something; meeting = neither, an interview ahead (at a time: whatever else is to do is said beside). By
+ * itself: meeting when an interview at a time is ahead, the user's when there is a todo of theirs (a last day to do an
+ * interview, a letter to answer, an application to send), else the company's once sent. The user can set any of them by hand
+ * (`turn` in application.json); that holds until a letter or a mark after it.
+ */
+export type Turn = 'me' | 'them' | 'both' | 'meeting';
 export type Focus = 'ai' | 'dwh' | 'pharma' | 'finance';
 
 const FOCUS: Record<Focus, QuestionId> = { ai: 'q4', dwh: 'q5', pharma: 'q6', finance: 'q7' };
@@ -51,8 +65,12 @@ export interface Vacancy {
   title: string;
   phase: Phase;
   resolution?: Resolution;
-  /** Interview rounds: those set by hand, else one when invited. */
+  /** Interview rounds: those that took place in its timeline (lib/meetings.ts), at least one when invited, at least those set by hand before. */
   rounds: number;
+  /** Whose move it is; none when it ended or was only analysed. */
+  turn?: Turn;
+  /** `turn` was set by the user (still in effect). */
+  turnByHand?: boolean;
   /** What the user's outcome and rounds are kept by in the browser (lib/duplicates.ts): its addresses and analyses. */
   keys: string[];
   /** The user's own outcome, the newer of the folder's and the browser's (in effect only when it is `resolution`). */
@@ -69,6 +87,10 @@ export interface Vacancy {
   interviewAt?: string;
   rejectedAt?: string;
   appliedAt?: string;
+  /** The last letter waits for the user's step (also when an interview ahead is the todo). */
+  reply?: boolean;
+  /** The interview ahead (lib/meetings.ts `nextMeeting`): its time as named, `by` a last day. */
+  meeting?: { at: string; by?: boolean };
   /** Added by hand. */
   manual: boolean;
   /** Whole days since anything came or was sent; only while it waits for the company. */
@@ -202,7 +224,8 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const browserOutcome = outcomeOf(marks, keys);
   const browserRounds = roundsOf(marks, keys);
   const byHand = browserRounds || (app?.interviewRounds ?? 0);
-  const phase: Phase = interviewAt || byHand ? 'interview' : talked ? 'talk' : sent ? 'sent' : app ? 'draft' : failed.length ? 'unfit' : 'fits';
+  const meetings = meetingsOf(mail, app?.meetings);
+  const phase: Phase = interviewAt || byHand || meetings.length ? 'interview' : talked ? 'talk' : sent ? 'sent' : app ? 'draft' : failed.length ? 'unfit' : 'fits';
   const userOutcome = newest([browserOutcome, app?.outcome].filter((o) => !!o));
   const resolution = resolve(newest([userOutcome, rejectedAt ? { kind: 'rejected' as const, at: rejectedAt } : undefined].filter((o) => !!o)), interviewAt, sent ? (appliedAt ?? mail[0]?.date) : undefined);
   const events: Vacancy['last'][] = [
@@ -217,9 +240,26 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   ];
   const lastLetter = mail.at(-1);
   const open = sent && !resolution;
-  const reply = !resolution && (phase === 'talk' || phase === 'interview') && !!lastLetter && fromPerson(lastLetter) && !(notes[0] && notes[0].at > lastLetter.date);
-  const heard = newest([{ at: appliedAt ?? '' }, { at: interviewAt ?? '' }, ...mail.map((m) => ({ at: m.date }))])!.at;
-  const waitingDays = open && !reply && heard ? Math.max(0, Math.floor((now - Date.parse(heard)) / DAY)) : undefined;
+  const ahead = resolution ? undefined : nextMeeting(meetings, now);
+  const meeting = ahead && { at: ahead.time, ...(ahead.by && { by: true }) };
+  // Its own words when the model read them; before, a person's letter was taken to wait for an answer.
+  const asks = (m: MailRef) => writerOf(m) !== 'me' && m.kind !== 'received' && (m.asks ?? fromPerson(m));
+  // Right after an interview, with nothing new since, the move is the company's (the user, 2026-12-07): what a letter before it asked is done.
+  const past = newest(meetings.filter((m) => m.held || meetingEnd(m.time) < now).map((m) => ({ at: m.held || !m.time ? m.at : new Date(meetingEnd(m.time)).toISOString() })))?.at ?? '';
+  const reply = !resolution && !!lastLetter && asks(lastLetter) && lastLetter.date > past && !(notes[0] && notes[0].at > lastLetter.date);
+  const own = meeting ? 'meeting' : reply ? 'reply' : phase === 'draft' ? 'draft' : undefined;
+  // The user's word holds until something comes or is marked after it.
+  const news = newest([{ at: appliedAt ?? '' }, { at: interviewAt ?? '' }, { at: rejectedAt ?? '' }, { at: past }, ...mail.map((m) => ({ at: m.date }))])!.at;
+  const byHandTurn = !resolution && (sent || !!app) && app?.turn && app.turn.at > news ? app.turn.kind : undefined;
+  const turn: Turn | undefined = resolution ? undefined : (byHandTurn ?? (meeting && !meeting.by ? 'meeting' : own ? 'me' : open ? 'them' : undefined));
+  const heard = newest([{ at: news }, ...(byHandTurn ? [{ at: app!.turn!.at }] : [])])!.at;
+  const waitingDays = open && (turn === 'them' || turn === 'both') && heard ? Math.max(0, Math.floor((now - Date.parse(heard)) / DAY)) : undefined;
+  const todo: Todo | undefined =
+    resolution ? undefined
+    : turn === 'me' || turn === 'both' ? (own ?? 'mine')
+    : turn === 'meeting' ? own
+    : turn === 'them' ? ((waitingDays ?? 0) >= QUIET_DAYS ? 'quiet' : undefined)
+    : phase === 'fits' ? 'fits' : undefined;
   return {
     id: app?.cvSessionId ?? app?.sessionIds[0] ?? main?.id ?? '',
     ids: [...new Set([...analyses.map((x) => x.id), ...(app?.sessionIds ?? [])])],
@@ -227,15 +267,19 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     title: app?.title || about?.title || '',
     phase,
     resolution,
-    rounds: phase === 'interview' ? Math.max(1, byHand) : 0,
+    rounds: phase === 'interview' ? Math.max(1, byHand, meetings.filter((m) => tookPlace(m, now)).length) : 0,
+    ...(turn && { turn }),
+    ...(reply && { reply }),
+    ...(byHandTurn && { turnByHand: true }),
     keys: keys.filter((k): k is string => !!k),
     userOutcome,
     pending: browserOutcome || browserRounds ? { outcome: browserOutcome, rounds: browserRounds } : undefined,
-    todo: resolution ? undefined : reply ? 'reply' : phase === 'draft' || phase === 'fits' ? phase : (waitingDays ?? 0) >= QUIET_DAYS ? 'quiet' : undefined,
+    todo,
     sent,
     answered: sent && (talked || !!interviewAt || !!rejectedAt),
     received: sent && mail.some((m) => m.kind === 'received'),
     interviewAt, rejectedAt, appliedAt,
+    ...(meeting && { meeting }),
     manual: !!app?.manual,
     waitingDays,
     last: newest(events)!,

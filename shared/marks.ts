@@ -24,6 +24,31 @@ export interface Outcome {
   at: string;
 }
 
+/**
+ * Whose move it is, set by hand (the user's decisions, 2026-12-07: "Ждём их" and "Ждём меня" are two switches, so both is
+ * waiting for each other and neither an interview ahead): in effect until a letter or a mark after it (the extension's lib/dashboard.ts).
+ */
+export const TURNS = ['them', 'me', 'both', 'meeting'] as const;
+export interface Turn {
+  kind: (typeof TURNS)[number];
+  at: string;
+}
+
+/** An interview the user added to the timeline by hand, at its time (ahead or past). */
+export interface HandMeeting {
+  /** Made in the page. */
+  id: string;
+  at: string;
+}
+
+export const isHandMeetings = (l: unknown): l is HandMeeting[] =>
+  Array.isArray(l) && l.length <= 50 && l.every((m) => typeof m?.id === 'string' && /^[\w-]{1,64}$/.test(m.id) && typeof m.at === 'string' && !Number.isNaN(Date.parse(m.at)));
+
+export const isTurn = (t: unknown): t is Turn => {
+  const x = t as Turn;
+  return !!x && TURNS.includes(x.kind) && typeof x.at === 'string' && !Number.isNaN(Date.parse(x.at));
+};
+
 export const isOutcome = (o: unknown): o is Outcome => {
   const x = o as Outcome;
   return !!x && USER_OUTCOMES.includes(x.kind) && typeof x.at === 'string' && (x.at === '' || !Number.isNaN(Date.parse(x.at)));
@@ -62,8 +87,12 @@ export interface Markable {
   rejectedChangedAt?: string;
   /** The user's outcome (the extension weighs it against the refusal and the interview by time). */
   outcome?: Outcome;
-  /** Interview rounds set by hand (none: one with the interview mark). */
+  /** Interview rounds set by hand before they were counted from the timeline (2026-12-07): the count is at least this. */
   interviewRounds?: number;
+  /** Whose move it is, set by hand. */
+  turn?: Turn;
+  /** Interviews added by hand. */
+  meetings?: HandMeeting[];
 }
 
 /** A mark that waited: applied unless a later change is there already; returns whether it was applied. */

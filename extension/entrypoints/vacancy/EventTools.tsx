@@ -1,0 +1,91 @@
+// Correcting the timeline by hand (the user's decision, 2026-12-07): ✎ the date of an event, ✕ to take it away, "＋" to add one.
+import { useState } from 'react';
+import { tr } from '../../../shared/i18n.ts';
+import { useAction } from '../../lib/action.ts';
+import { isDay } from '../../lib/meetings.ts';
+
+const pad = (n: number) => String(n).padStart(2, '0');
+/** An ISO time (or a day alone) as the input shows it, in the user's time. */
+const toInput = (at: string): string => {
+  if (isDay(at)) return at;
+  const d = new Date(at);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+};
+const fromInput = (v: string): string => (isDay(v) ? v : new Date(v).toISOString());
+
+/** ✎ and ✕ of one event; either may be missing. `day`: a day alone (a last day) is edited as a day. */
+export function EventTools({ at, day, onSave, onRemove, failed }: { at: string; day?: boolean; onSave?: (when: string) => Promise<void>; onRemove?: () => Promise<void>; failed: string }) {
+  const [mode, setMode] = useState<'read' | 'edit' | 'remove'>('read');
+  const [value, setValue] = useState('');
+  const { busy, error, run } = useAction();
+  const done = (job: () => Promise<void>) => run(failed, async () => (await job(), setMode('read')));
+  return (
+    <span className="event-tools small">
+      {mode === 'read' && (
+        <>
+          {onSave && <button className="linklike" title={tr('Исправить дату', 'Correct the date')} onClick={() => (setValue(toInput(at)), setMode('edit'))}> ✎</button>}
+          {onRemove && <button className="linklike" title={tr('Убрать из хронологии', 'Take it out of the timeline')} onClick={() => setMode('remove')}> ✕</button>}
+        </>
+      )}
+      {mode === 'edit' && onSave && (
+        <form className="row inline" onSubmit={(e) => (e.preventDefault(), void done(() => onSave(fromInput(value))))}>
+          <input type={day ? 'date' : 'datetime-local'} value={value} required onChange={(e) => setValue(e.target.value)} />
+          <button type="submit" disabled={busy || !value}>✓</button>
+          <button type="button" onClick={() => setMode('read')}>✕</button>
+        </form>
+      )}
+      {mode === 'remove' && onRemove && (
+        <>
+          {' '}{tr('Убрать?', 'Take it out?')}{' '}
+          <button className="linklike" disabled={busy} onClick={() => void done(onRemove)}>{tr('Да', 'Yes')}</button>{' '}
+          <button className="linklike" disabled={busy} onClick={() => setMode('read')}>{tr('Нет', 'No')}</button>
+        </>
+      )}
+      {busy && <span className="spinner-inline" role="status" />}
+      {error && <span className="error-text"> {error}</span>}
+    </span>
+  );
+}
+
+export type NewEvent = 'applied' | 'interview';
+
+/** "＋ Add an event": sent (until it is) or an interview, at the time given (ahead too, for an interview). */
+export function AddEvent({ sent, onAdd }: { sent: boolean; onAdd: (kind: NewEvent, when: string) => Promise<void> }) {
+  const kinds: NewEvent[] = sent ? ['interview'] : ['applied', 'interview'];
+  const [open, setOpen] = useState(false);
+  const [kind, setKind] = useState<NewEvent>(kinds[0]!);
+  const [value, setValue] = useState('');
+  const { busy, error, run } = useAction();
+  if (!open)
+    return <button className="linklike" onClick={() => (setKind(kinds[0]!), setValue(toInput(new Date().toISOString())), setOpen(true))}>＋ {tr('Добавить событие', 'Add an event')}</button>;
+  return (
+    <form className="row" onSubmit={(e) => (e.preventDefault(), void run('event not added', async () => (await onAdd(kind, fromInput(value)), setOpen(false))))}>
+      <select value={kind} onChange={(e) => setKind(e.target.value as NewEvent)}>
+        {kinds.map((k) => <option key={k} value={k}>{k === 'applied' ? `📨 ${tr('Отклик отправлен', 'Application sent')}` : `🎤 ${tr('Собес', 'Interview')}`}</option>)}
+      </select>
+      <input type="datetime-local" value={value} required onChange={(e) => setValue(e.target.value)} />
+      <button type="submit" disabled={busy || !value}>{tr('Добавить', 'Add')}</button>
+      <button type="button" onClick={() => setOpen(false)}>✕</button>
+      {busy && <span className="spinner-inline" role="status" />}
+      {error && <span className="error-text">{error}</span>}
+    </form>
+  );
+}
+
+/** Whether a letter waits for the user's step, as the model read it (or, before it did, as a person's letter): a click turns it. */
+export function AsksToggle({ asks, onChange }: { asks: boolean; onChange: (asks: boolean) => Promise<void> }) {
+  const { busy, error, run } = useAction();
+  return (
+    <span className="small">
+      <button
+        className="linklike"
+        disabled={busy}
+        title={tr('Нажмите, если это не так', 'Click when it is not so')}
+        onClick={() => void run('letter not changed', () => onChange(!asks))}
+      >
+        {asks ? `👉 ${tr('ждёт вашего ответа', 'waits for your answer')}` : `⏳ ${tr('ответа не ждёт', 'waits for no answer')}`}
+      </button>
+      {error && <span className="error-text"> {error}</span>}
+    </span>
+  );
+}

@@ -2,6 +2,7 @@ import { expect, it } from 'vitest';
 import type { MailKind, MailRef } from '../../shared/mail.ts';
 import type { Application } from './companion.ts';
 import { type Analysis, funnel, isDecided, sentByDay, shares, vacancies } from './dashboard.ts';
+import { meetingsOf, nextMeeting } from './meetings.ts';
 import { isEmptyTab } from './empty-tab.ts';
 
 const at = (day: number, hour = 10) => new Date(Date.UTC(2026, 10, day, hour)).toISOString();
@@ -173,4 +174,66 @@ it('joins the analysis of an original posting to the one it was found from, also
   // With a folder that lists only the first one.
   const [v] = vacancies({ applications: [app({ sessionIds: ['h1'] })], analyses: [hirify, own], notes: {} }, now);
   expect(v!.ids).toEqual(['o1', 'h1']);
+});
+
+it('says whose move it is by what the letters ask, and keeps an interview ahead (the user, 2026-12-07)', () => {
+  const hr = 'talent@acme.com';
+  const invite = { ...letter('interview', 15, hr), asks: true, meeting: { at: '2026-11-21', by: true } };
+  // Before the last day the interview is the user's step.
+  expect(one({ interviewAt: at(15), mail: [invite] })).toMatchObject({ phase: 'interview', todo: 'meeting', meeting: { at: '2026-11-21', by: true }, waitingDays: undefined });
+  // Done: the company's move, whoever wrote the confirmation.
+  const done = { ...letter('other', 19, hr), asks: false, meeting: { at: '', held: true } };
+  const after = one({ interviewAt: at(15), mail: [invite, { ...letter('other', 17, hr), asks: true }, done] });
+  expect(after).toMatchObject({ phase: 'interview', todo: undefined, waitingDays: 1 });
+  expect(after.meeting).toBeUndefined();
+  // A person's letter judged before `asks` still waits for an answer; one that asks nothing does not, one of no-reply that asks does.
+  expect(one({ mail: [letter('other', 18)] }).todo).toBe('reply');
+  expect(one({ mail: [{ ...letter('other', 18), asks: false }] })).toMatchObject({ todo: undefined, waitingDays: 2 });
+  expect(one({ mail: [{ ...letter('other', 18, 'no-reply@ats.com'), asks: true }] }).todo).toBe('reply');
+});
+
+it('finds the interview ahead: the time named last, unless it passed or one took place since', () => {
+  const m = (day: number, meeting: MailRef['meeting']) => ({ ...letter('interview', day), id: `l${day}`, meeting });
+  const ahead = (...mail: MailRef[]) => nextMeeting(meetingsOf(mail), now)?.time;
+  expect(ahead(m(15, { at: at(22) }))).toBe(at(22));
+  expect(ahead(m(15, { at: at(22) }), m(16, { at: at(25) }))).toBe(at(25));
+  expect(ahead(m(15, { at: at(19) }))).toBeUndefined();
+  expect(ahead(m(15, { at: at(22) }), m(16, { at: '', held: true }))).toBeUndefined();
+  // A day alone lasts till its end.
+  expect(ahead(m(15, { at: '2026-11-20', by: true }))).toBe('2026-11-20');
+});
+
+it('counts the rounds that took place, and keeps the move the user gave until something comes after it', () => {
+  const m = (day: number, meeting: MailRef['meeting']) => ({ ...letter('interview', day), meeting });
+  expect(one({ interviewAt: at(10), mail: [m(10, { at: at(12) }), m(13, { at: at(15) }), m(16, { at: at(24) })] }).rounds).toBe(2);
+  expect(one({ meetings: [{ id: 'a', at: at(11) }, { id: 'b', at: at(14) }] })).toMatchObject({ phase: 'interview', rounds: 2 });
+  // Set before the rounds were counted: at least so many.
+  expect(one({ interviewAt: at(10), interviewRounds: 3 }).rounds).toBe(3);
+  const asking = { ...letter('other', 15), asks: true };
+  expect(one({ mail: [asking] })).toMatchObject({ turn: 'me', todo: 'reply' });
+  expect(one({ mail: [asking], turn: { kind: 'them', at: at(16) } })).toMatchObject({ turn: 'them', turnByHand: true, todo: undefined, waitingDays: 4 });
+  expect(one({ mail: [asking, { ...letter('other', 17), asks: true }], turn: { kind: 'them', at: at(16) } })).toMatchObject({ turn: 'me', todo: 'reply' });
+  expect(one({ appliedAt: at(14), turn: { kind: 'me', at: at(15) } })).toMatchObject({ turn: 'me', todo: 'mine' });
+});
+
+it('puts the ball in the middle while an interview is ahead, and on their side right after it (the user, 2026-12-07)', () => {
+  const invite = { ...letter('interview', 15), asks: true };
+  const set = (day: number) => ({ ...letter('interview', 16), asks: false, meeting: { at: at(day) } });
+  expect(one({ interviewAt: at(15), mail: [invite, set(22)] })).toMatchObject({ turn: 'meeting', todo: 'meeting', meeting: { at: at(22) } });
+  // A later letter that asks something: still the interview, the answer said beside.
+  expect(one({ interviewAt: at(15), mail: [invite, set(22), { ...letter('other', 17), asks: true }] })).toMatchObject({ turn: 'meeting', reply: true });
+  // Past, nothing since: theirs, counted from it; a letter after it that asks is the user's again.
+  expect(one({ interviewAt: at(15), mail: [invite, set(18)] })).toMatchObject({ turn: 'them', waitingDays: 2, rounds: 1 });
+  expect(one({ interviewAt: at(15), mail: [invite, set(18), { ...letter('other', 19), asks: true }] })).toMatchObject({ turn: 'me', todo: 'reply' });
+  // A cancelled one is gone; one cancelled without a time is the one named last before it.
+  const cancel = (day: number, time = '') => ({ ...letter('other', day), asks: false, meeting: { at: time, cancelled: true } });
+  expect(one({ interviewAt: at(15), mail: [set(25), cancel(17)] }).meeting).toBeUndefined();
+  expect(one({ interviewAt: at(15), mail: [{ ...set(25), id: 'a' }, cancel(17), { ...letter('interview', 18), asks: false, meeting: { at: at(23) } }] }).meeting).toEqual({ at: at(23) });
+});
+
+it('takes the two switches by hand: both is waiting for each other, neither the interview (the user, 2026-12-07)', () => {
+  const asking = { ...letter('other', 15), asks: true };
+  expect(one({ mail: [asking], turn: { kind: 'meeting', at: at(16) } })).toMatchObject({ turn: 'meeting', turnByHand: true, todo: 'reply', waitingDays: undefined });
+  expect(one({ appliedAt: at(14), turn: { kind: 'meeting', at: at(16) } })).toMatchObject({ turn: 'meeting', todo: undefined });
+  expect(one({ appliedAt: at(14), turn: { kind: 'both', at: at(16) } })).toMatchObject({ turn: 'both', todo: 'mine', waitingDays: 4 });
 });

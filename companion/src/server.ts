@@ -19,7 +19,7 @@ import { type ChatContext, type SavedTurn, isSavedTurn, mergeTurns, savedTurn } 
 import { isSavedForm } from '../../shared/forms.ts';
 import { type ManualChoice, isManual } from '../../shared/manual.ts';
 import { syncUserMarks } from './user-marks.ts';
-import { type Mark, inOrder, isMark, isOutcome, isUserMarks } from '../../shared/marks.ts';
+import { type Mark, inOrder, isMark, isHandMeetings, isOutcome, isTurn, isUserMarks } from '../../shared/marks.ts';
 import { isNoteChange } from '../../shared/notes.ts';
 import type { BoardRef, SourceResult, WebSearch, WebVacancy } from '../../shared/source.ts';
 import { isHandoff, type MemoryEntry, processRaw } from '../../shared/handoff.ts';
@@ -32,7 +32,7 @@ import { refreshMainUrl } from './main-url.ts';
 import { answerMail, checkMail, decideOffer, mailDeps, mailOffers, mailProgress, mailQuestions, offerAt, readLetter } from './mail.ts';
 import { mailAudit } from './mail-audit.ts';
 import { audit } from './audit.ts';
-import type { AuditEntry, MailOffer } from '../../shared/mail.ts';
+import type { AuditEntry, LetterMeeting, MailOffer } from '../../shared/mail.ts';
 import { type HirifyApplication, type TelegramLogin, isHirifyApplication, telegramUsername } from '../../shared/telegram.ts';
 import { TelegramError, HIRIFY_BOT, hirifyNotices, hirifyQueue, markHirifyRead, telegramChats, telegramLogin, telegramThreads, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
 import { HIRIFY_FILE, autoTelegram, caption, sendApplication, telegramContacts, vacancyFileText, vacancyLink } from './telegram-send.ts';
@@ -853,9 +853,39 @@ function telegramTarget(s: Folders, id: string): { ref: ApplicationRef; processe
   return { ref, processed: JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')) as PostProcessed, offer: offerAt(rootDirOf(s), meta.url ?? '') };
 }
 
+/** The date the user gave a mark (the timeline's ✎ and "＋"), else none: the click's time. */
+const whenOf = (w: unknown): string | undefined => {
+  if (w === undefined || w === null || w === '') return undefined;
+  if (typeof w !== 'string' || Number.isNaN(Date.parse(w))) throw new Error(tr('Непонятная дата.', 'An unknown date.'));
+  return new Date(w).toISOString();
+};
+
+/** The user corrects what the model read in letters (the timeline of the vacancy's page): whether one waits for an answer, an interview's time (null: none). */
+app.post('/sessions/:id/letters', jsonOr400(async (c) => {
+  const s = await c.req.json<Folders & { letters?: unknown; asks?: unknown; meeting?: unknown }>().catch(() => ({}) as Folders & { letters?: unknown; asks?: unknown; meeting?: unknown });
+  const ids = s.letters;
+  const m = s.meeting as LetterMeeting | null | undefined;
+  if (!Array.isArray(ids) || !ids.length || !ids.every((x) => typeof x === 'string')) throw new Error(tr('Не названы письма.', 'No letters named.'));
+  if (s.asks !== undefined && typeof s.asks !== 'boolean') throw new Error(tr('Непонятно, ждёт ли письмо ответа.', 'Unknown whether the letter waits for an answer.'));
+  if (m != null && !(typeof m.at === 'string' && (m.at === '' ? m.held === true : !Number.isNaN(Date.parse(m.at)))))
+    throw new Error(tr('Непонятное время собеса.', 'An unknown time of the interview.'));
+  const { folder } = pageFolder(s, c.req.param('id')!);
+  const app = await inFolderOrder(folder, async () =>
+    updateApplication(folder, (a) => {
+      const found = (a.mail ?? []).filter((l) => ids.includes(l.id));
+      if (found.length !== ids.length) throw new Error(tr('Письма нет у этой вакансии.', 'The letter is not of this vacancy.'));
+      for (const l of found) {
+        if (typeof s.asks === 'boolean') l.asks = s.asks;
+        if (m === null) delete l.meeting;
+        else if (m) l.meeting = { at: m.at, ...(m.by && { by: true }), ...(m.held && { held: true }) };
+      }
+    }));
+  return { application: { ...app, folder: toWindowsPath(folder) } };
+}));
+
 /** The user marks the application as sent (or takes the mark back). Creates the folder if needed. */
 app.post('/sessions/:id/applied', async (c) => {
-  const s = await c.req.json<Folders & { applied?: boolean }>().catch(() => ({}) as Folders & { applied?: boolean });
+  const s = await c.req.json<Folders & { applied?: boolean; when?: unknown }>().catch(() => ({}) as Folders & { applied?: boolean; when?: unknown });
   try {
     const id = c.req.param('id');
     const rootDir = rootDirOf(s);
@@ -866,8 +896,8 @@ app.post('/sessions/:id/applied', async (c) => {
     const dir = listed ? null : findSession(sessionsDirOf(s), id);
     const ref = listed ?? ensureApplication({ sessionDir: dir ?? sessionDir(sessionsDirOf(s), id), rootDir, masterCvDir: masterCvDirOf(s), apps });
     takeForms(s, apps);
-    const app = setMark(ref.folder, { kind: 'applied', value: s.applied !== false, at: new Date().toISOString() });
-    if (s.applied !== false) closeSent(ref.folder);
+    const app = setMark(ref.folder, { kind: 'applied', value: s.applied !== false, at: new Date().toISOString() }, false, whenOf(s.when));
+    if (s.applied !== false && !whenOf(s.when)) closeSent(ref.folder);
     return c.json({ ok: true, application: { ...app, folder: toWindowsPath(ref.folder) } });
   } catch (e) {
     return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
@@ -880,10 +910,10 @@ app.post('/sessions/:id/applied', async (c) => {
  */
 for (const kind of ['interview', 'rejected'] as const)
   app.post(`/sessions/:id/${kind}`, async (c) => {
-    const s = await c.req.json<Folders & Partial<Record<typeof kind, boolean>>>().catch(() => ({}) as Folders & Partial<Record<typeof kind, boolean>>);
+    const s = await c.req.json<Folders & Partial<Record<typeof kind, boolean>> & { when?: unknown }>().catch(() => ({}) as Folders & Partial<Record<typeof kind, boolean>> & { when?: unknown });
     try {
       const ref = folderOfSession(s, c.req.param('id')!);
-      const app = setMark(ref.folder, { kind, value: s[kind] !== false, at: new Date().toISOString() });
+      const app = setMark(ref.folder, { kind, value: s[kind] !== false, at: new Date().toISOString() }, false, whenOf(s.when));
       return c.json({ ok: true, application: { ...app, folder: toWindowsPath(ref.folder) } });
     } catch (e) {
       return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
@@ -1116,12 +1146,16 @@ app.post('/user-marks', jsonOr400(async (c) => {
   return { data: syncUserMarks(rootDirOf(settings), data) };
 }));
 
-/** The user's outcome and interview rounds (the extension's `lib/outcome.ts`); each field given replaces the old, null takes it away. */
+/** The user's outcome, rounds, whose move, interviews added by hand (the extension's `lib/outcome.ts`); each field given replaces the old, null takes it away. */
 app.post('/sessions/:id/outcome', jsonOr400(async (c) => {
-  const s = await c.req.json<Folders & { outcome?: unknown; rounds?: unknown }>().catch(() => ({}) as Folders & { outcome?: unknown; rounds?: unknown });
+  const s = await c.req.json<Folders & { outcome?: unknown; rounds?: unknown; turn?: unknown; meetings?: unknown }>().catch(() => ({}) as Folders & { outcome?: unknown; rounds?: unknown; turn?: unknown; meetings?: unknown });
   const o = s.outcome;
   if (o !== undefined && o !== null && !isOutcome(o))
     throw new Error(tr('Непонятный исход вакансии.', 'An unknown outcome of the vacancy.'));
+  const turn = s.turn;
+  if (turn !== undefined && turn !== null && !isTurn(turn)) throw new Error(tr('Непонятно, чей ход.', 'Unknown whose move it is.'));
+  const meetings = s.meetings;
+  if (meetings !== undefined && !isHandMeetings(meetings)) throw new Error(tr('Непонятные собесы.', 'Unknown interviews.'));
   const rounds = s.rounds;
   if (rounds !== undefined && rounds !== null && !(Number.isInteger(rounds) && (rounds as number) > 0 && (rounds as number) <= 50))
     throw new Error(tr('Число раундов должно быть от 1 до 50.', 'The rounds must be from 1 to 50.'));
@@ -1133,6 +1167,10 @@ app.post('/sessions/:id/outcome', jsonOr400(async (c) => {
       else if (o) a.outcome = { kind: o.kind, at: o.at };
       if (rounds === null) delete a.interviewRounds;
       else if (rounds !== undefined) a.interviewRounds = rounds as number;
+      if (turn === null) delete a.turn;
+      else if (turn) a.turn = { kind: turn.kind, at: turn.at };
+      if (meetings && !meetings.length) delete a.meetings;
+      else if (meetings) a.meetings = meetings.map(({ id, at }) => ({ id, at }));
     }));
   return { application: { ...app, folder: toWindowsPath(folder) } };
 }));

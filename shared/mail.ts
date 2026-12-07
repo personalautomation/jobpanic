@@ -65,7 +65,31 @@ export interface MailRef {
   file: string;
   /** 'wanted': to be moved to the trash in Gmail (tried again by each check); then the time it was. */
   trash?: string;
+  /** The model's reading (letters judged before 2026-12-07 lack it): it waits for a step of the user (an answer, a time to choose, a task, an interview to do). */
+  asks?: boolean;
+  /** An interview it names (`LetterMeeting`). */
+  meeting?: LetterMeeting;
 }
+
+/**
+ * When an interview is or was (the user's decision, 2026-12-07: in the timeline): `at` its time, or with `by` the last day to do
+ * one at any time (a recorded video); `held`: the letter says one took place (then `at` may be empty).
+ */
+export interface LetterMeeting {
+  at: string;
+  by?: boolean;
+  held?: boolean;
+  /** The letter cancels it (with no `at`: the one named last before it). */
+  cancelled?: boolean;
+}
+
+/** The model's answer about a letter (companion/src/mail.ts JUDGE_SCHEMA), as kept in application.json. */
+export const letterFacts = (x: { asks: boolean; meeting: string; deadline: boolean; held: boolean; cancelled?: boolean }): Pick<MailRef, 'asks' | 'meeting'> => ({
+  asks: x.asks,
+  ...((x.meeting || x.held || x.cancelled) && {
+    meeting: { at: x.meeting, ...(x.meeting && x.deadline && { by: true }), ...(x.held && { held: true }), ...(x.cancelled && { cancelled: true }) },
+  }),
+});
 
 /** An e-mail address of a vacancy: in its text, or only in its letters (then it is the company's, or the recruiter's). */
 export interface VacancyEmail {

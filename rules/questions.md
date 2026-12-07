@@ -9,8 +9,10 @@ Filters:
 - q2 Can the candidate work remotely from Portugal, or on site in Lisbon, or is it remote global?
   Be optimistic: if the vacancy does not forbid it, the answer is yes. Answer no only when the text
   clearly requires on site or hybrid work outside Lisbon, or remote only from countries or regions
-  that exclude Portugal (for example US only, UK right to work only, specific non-Portugal country),
-  or a time zone that makes Portugal impossible. Remote EU or EMEA includes Portugal.
+  that exclude Portugal (for example US only, UK right to work only, specific non-Portugal country).
+  Remote EU or EMEA includes Portugal. Time zones are working hours, not a place: "Remote (EST/PST/CT)",
+  "US hours" or "overlap with CET" alone never make the answer no (from Lisbon EST is 14:00 to 22:00);
+  only a stated country, residence or work authorization does. Mention such hours in q9.
 - q3 Can the job be done without mandatory languages other than English and Russian?
   Answer no if any other language (German, French, Spanish, Portuguese at working level, Dutch,
   Polish and so on) is stated as required or must have. A language listed as a plus or nice to have

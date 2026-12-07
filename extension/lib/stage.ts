@@ -1,8 +1,9 @@
 // How a vacancy's phase and outcome (lib/dashboard.ts) are named: on the dashboard and the vacancy's page.
-import { tr } from '../../shared/i18n.ts';
+import { locale, tr } from '../../shared/i18n.ts';
 import { mailKindLabel } from '../../shared/mail.ts';
+import { isDay } from './meetings.ts';
 import type { UserOutcome } from '../../shared/marks.ts';
-import type { Phase, Resolution, Vacancy } from './dashboard.ts';
+import { type Phase, type Resolution, type Turn, type Vacancy, QUIET_DAYS } from './dashboard.ts';
 
 export const phaseLabel = (p: Phase, rounds = 0): string =>
   ({
@@ -24,11 +25,46 @@ export const resolutionLabel = (r: Resolution): string =>
     notMine: `✕ ${tr('не моё', 'not mine')}`,
   })[r];
 
-/** Its outcome when it has one, else where it is now (the user's decision, 2026-12-05). */
-export const stateLabel = (v: Pick<Vacancy, 'phase' | 'resolution' | 'rounds'>): string => (v.resolution ? resolutionLabel(v.resolution) : phaseLabel(v.phase, v.rounds));
+/** "Ждём их" / "Ждём меня" (the user's names, 2026-12-07); an interview set for a time, with it. */
+export const turnLabel = (t: Turn, meeting?: Vacancy['meeting']): string =>
+  t === 'me' ? `👉 ${tr('Ждём меня', 'Waiting for me')}`
+  : t === 'them' ? `⏳ ${tr('Ждём их', 'Waiting for them')}`
+  : t === 'both' ? `⇄ ${tr('Ждём друг друга', 'Waiting for each other')}`
+  : meeting && !meeting.by ? `🗓 ${tr('Собес', 'Interview')} ${meetingTime(meeting.at)}`
+  : `🗓 ${tr('Ждём собеса', 'Waiting for the interview')}`;
+
+/**
+ * Its outcome when it has one, else whose move it is, else (only analysed) its phase (the user's decisions, 2026-12-05 and
+ * 2026-12-07: the events, sent and interviews, are in the timeline; how far it got is said beside, `reachedLabel`).
+ */
+export const stateLabel = (v: Pick<Vacancy, 'phase' | 'resolution' | 'rounds' | 'turn' | 'meeting'>): string =>
+  v.resolution ? resolutionLabel(v.resolution) : v.turn ? turnLabel(v.turn, v.meeting) : phaseLabel(v.phase, v.rounds);
 /** Its colour: green what is good news, red a refusal. */
-export const stateClass = (v: Pick<Vacancy, 'phase' | 'resolution'>): string | undefined =>
-  v.resolution ? (v.resolution === 'rejected' ? 'no' : v.resolution === 'offer' ? 'yes' : undefined) : v.phase === 'interview' || v.phase === 'talk' ? 'yes' : undefined;
+export const stateClass = (v: Pick<Vacancy, 'phase' | 'resolution' | 'turn'>): string | undefined =>
+  v.resolution ? (v.resolution === 'rejected' ? 'no' : v.resolution === 'offer' ? 'yes' : undefined) : v.turn && v.turn !== 'them' ? 'yes' : undefined;
+/** How far a sent one got, when the state does not say it. */
+export const reachedLabel = (v: Pick<Vacancy, 'phase' | 'rounds' | 'sent' | 'turn' | 'resolution'>): string | undefined =>
+  v.sent && (v.turn || v.resolution) ? `${tr('дошла до', 'got to')}: ${phaseLabel(v.phase, v.rounds)}` : undefined;
+
+/** A meeting's time: a day alone without a time (a last day, or no time named). */
+export const meetingTime = (at: string): string =>
+  isDay(at)
+    ? new Date(`${at}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
+    : new Date(at).toLocaleString(locale(), { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+export const meetingLabel = ({ at, by }: { at: string; by?: boolean }): string =>
+  by ? `🗓 ${tr('собес: пройти до', 'interview: do it by')} ${meetingTime(at)}` : `🗓 ${tr('собес', 'interview')} ${meetingTime(at)}`;
+
+/** What the move is about: the user's step, or how long the company is silent. */
+export function stepDetail(v: Pick<Vacancy, 'todo' | 'meeting' | 'waitingDays' | 'turn' | 'reply'>): string | undefined {
+  // An interview at a time is the state itself.
+  if (v.todo === 'meeting' && v.meeting) return v.turn === 'meeting' ? (v.reply ? `✍ ${tr('ответить на письмо', 'answer the letter')}` : undefined) : meetingLabel(v.meeting);
+  if (v.todo === 'reply') return `✍ ${tr('ответить на письмо', 'answer the letter')}`;
+  if (v.todo === 'draft') return `📄 ${tr('дослать отклик', 'send the application')}`;
+  if ((v.turn !== 'them' && v.turn !== 'both') || v.waitingDays === undefined) return undefined;
+  if (v.waitingDays >= QUIET_DAYS) return `${tr(`молчат ${v.waitingDays} дн.: можно напомнить`, `silent for ${v.waitingDays} d: a reminder may help`)}`;
+  return v.waitingDays ? tr(`${v.waitingDays} дн.`, `${v.waitingDays} d`) : undefined;
+}
 
 /** The user's outcomes as buttons (lib/duplicates.ts): one at a time, a new one replaces the old. */
 export const OUTCOME: Record<UserOutcome, { icon: string; label: () => string; hint: () => string }> = {

@@ -162,8 +162,12 @@ export function updateApplication(folder: string, change: (app: Application) => 
 }
 
 /** A click made now, or (`waited`) earlier in the extension: then a later change made here wins. */
-export const setMark = (folder: string, m: Pick<Mark, 'kind' | 'value' | 'at'>, waited = false) =>
-  updateApplication(folder, (app) => void (waited ? applyMark : applyClick)(app, m));
+/** `when`: the date the user gave it (a click now, of an event of another time). */
+export const setMark = (folder: string, m: Pick<Mark, 'kind' | 'value' | 'at'>, waited = false, when?: string) =>
+  updateApplication(folder, (app) => {
+    (waited ? applyMark : applyClick)(app, m);
+    if (when && m.value) app[`${m.kind}At`] = when;
+  });
 
 /** "Принять все правки" is done. */
 export const setReady = (folder: string) =>

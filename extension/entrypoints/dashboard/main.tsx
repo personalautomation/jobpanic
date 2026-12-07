@@ -9,7 +9,7 @@ import { messageOf, useAction } from '../../lib/action.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { type Application, deleteVacancy, hirifyQueue, mailOffers, mailQuestions, openFolder, prepareCv, setTitle } from '../../lib/companion.ts';
 import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
-import { type Focus, QUIET_DAYS, type Phase, type Resolution, type Share, type Todo, type Vacancy, decidedPages, funnel, isDecided, sentByDay, shares, vacancies } from '../../lib/dashboard.ts';
+import { type Focus, QUIET_DAYS, type Phase, type Resolution, type Turn, type Share, type Todo, type Vacancy, decidedPages, funnel, isDecided, sentByDay, shares, vacancies } from '../../lib/dashboard.ts';
 import { type Dashboard, OldBackground, dashboard, setMark, storeApplication } from '../../lib/engine-client.ts';
 import { MarkButton } from '../../lib/MarkButton.tsx';
 import { sumCosts, usd } from '../../../shared/price.ts';
@@ -23,25 +23,29 @@ import { SettingsForm } from '../../lib/SettingsForm.tsx';
 import { loadDecisions, mailItem, settled, undecided } from '../../lib/hirify-queue.ts';
 import { userMarks } from '../../lib/duplicates.ts';
 import { moveToFolders } from '../../lib/outcome.ts';
-import { phaseLabel, resolutionLabel } from '../../lib/stage.ts';
+import { phaseLabel, reachedLabel, resolutionLabel, stepDetail, turnLabel } from '../../lib/stage.ts';
 import { StateBadge } from '../../lib/vacancy-state.tsx';
 import { Audit } from './Audit.tsx';
 import { ManualForm } from './ManualForm.tsx';
 
 /** In progress, where they are now; then how the others ended. */
-const PHASES: Phase[] = ['interview', 'talk', 'sent', 'draft', 'fits', 'unfit'];
+/** The chips of the open ones (the user's decision, 2026-12-07): whose move it is; the phase only of those only analysed. How far each got is the funnel's. */
+const TURNS: Turn[] = ['me', 'both', 'meeting', 'them'];
+const PHASES: Phase[] = ['fits', 'unfit'];
 const RESOLUTIONS: Resolution[] = ['offer', 'rejected', 'withdrawn', 'gone', 'duplicate', 'notMine'];
-const TODOS: Todo[] = ['reply', 'draft', 'quiet', 'fits'];
+const TODOS: Todo[] = ['meeting', 'reply', 'draft', 'mine', 'quiet', 'fits'];
 
 /** A tab of its own (the user's decision, 2026-12-02): the originals it opens go next to it, in the same window. */
 const openHirifyQueue = () => void browser.tabs.create({ url: browser.runtime.getURL('/hirify.html') });
 
 const todoText = (t: Todo): { label: string; hint: string } =>
   ({
+    meeting: { label: tr('Собес впереди', 'Interview ahead'), hint: tr('Письма называют время собеса или последний день, чтобы его пройти, и оно ещё не прошло', 'The letters name the time of an interview, or the last day to do one, and it has not passed') },
     reply: {
       label: tr('Ответить на письмо', 'Answer a letter'),
-      hint: tr('Последнее сохранённое письмо прислал человек, вашего ответа после него нет. Если отвечать не нужно, добавьте заметку к вакансии, и она уйдёт из этого списка.', 'A person wrote the last saved letter, and there is no answer of yours after it. When none is needed, add a note to the vacancy, and it leaves this list.'),
+      hint: tr('Последнее сохранённое письмо ждёт от вас шага (ответа, выбора времени, задания), вашего ответа после него нет. Если отвечать не нужно, добавьте заметку к вакансии, и она уйдёт из этого списка.', 'The last saved letter waits for a step of yours (an answer, a time, a task), and there is no answer of yours after it. When none is needed, add a note to the vacancy, and it leaves this list.'),
     },
+    mine: { label: tr('Ждут меня', 'Waiting for me'), hint: tr('Вы отметили, что ход за вами', 'You marked that the move is yours') },
     draft: { label: tr('Дослать отклик', 'Send the application'), hint: tr('Папка или резюме готовы, отклик не отмечен отправленным', 'The folder or the resume is ready, the application is not marked as sent') },
     quiet: { label: tr(`Молчат ${QUIET_DAYS}+ дней`, `Silent for ${QUIET_DAYS}+ days`), hint: tr('С отклика или последнего письма прошло столько дней: можно напомнить о себе', 'So many days since the application or the last letter: a reminder may help') },
     fits: { label: tr('Подходят, отклика нет', 'Fit, no application'), hint: tr('Прошли все фильтры, но папки отклика нет', 'Passed every filter, but there is no application folder') },
@@ -68,13 +72,14 @@ const lastLabel = ({ what, mine }: Vacancy['last']): string => {
 };
 
 /** What the numbers count, and the list shows after a click on one. */
-type Filter = 'all' | 'mine' | 'sent' | 'received' | 'answered' | 'interviewed' | 'refused' | 'offer' | `phase:${Phase}` | `res:${Resolution}` | `todo:${Todo}`;
+type Filter = 'all' | 'mine' | 'sent' | 'received' | 'answered' | 'interviewed' | 'refused' | 'offer' | `phase:${Phase}` | `turn:${Turn}` | `res:${Resolution}` | `todo:${Todo}`;
 
 function matches(v: Vacancy, f: Filter): boolean {
-  if (f.startsWith('phase:')) return !v.resolution && v.phase === f.slice(6);
+  if (f.startsWith('phase:')) return !v.resolution && !v.turn && v.phase === f.slice(6);
+  if (f.startsWith('turn:')) return !v.resolution && v.turn === f.slice(5);
   if (f.startsWith('res:')) return v.resolution === f.slice(4);
   if (f.startsWith('todo:')) return v.todo === f.slice(5);
-  return { all: true, mine: !isDecided(v) /* also one that failed a filter but has no answer yet: it is asked about */ || v.sent, sent: v.sent, received: v.received, answered: v.answered, interviewed: !v.resolution && v.phase === 'interview', refused: v.resolution === 'rejected', offer: v.resolution === 'offer' }[f as 'all'] ?? true;
+  return { all: true, mine: !isDecided(v) /* also one that failed a filter but has no answer yet: it is asked about */ || v.sent, sent: v.sent, received: v.received, answered: v.answered, interviewed: !v.resolution && v.turn === 'meeting', refused: v.resolution === 'rejected', offer: v.resolution === 'offer' }[f as 'all'] ?? true;
 }
 
 type Sort = 'recent' | 'waiting' | 'applied' | 'company' | 'cost';
@@ -294,7 +299,11 @@ function DashboardPage() {
           {tile('sent', tr('Отклики', 'Applications'))}
           {tile('received', tr('Получение подтверждено', 'Confirmed as received'), percent(count('received'), sent), tr('Пришёл автоответ «резюме получено»', 'An automatic “application received” came'))}
           {tile('answered', tr('Ответили', 'Answered'), percent(count('answered'), sent), tr('Написал человек, позвали на собеседование или отказали. Автоответы не считаются', 'A person wrote, invited or refused. Automatic letters do not count'))}
-          {tile('interviewed', tr('Идут собеседования', 'Interviewing'), percent(count('interviewed'), sent), tr('Позвали на собеседование, и исхода пока нет', 'Invited to an interview, and no outcome yet'))}
+          {/* Now (the user, 2026-12-07): an interview ahead; one that took place waits for their answer, under "Waiting for them". How many got to one is the funnel's. */}
+          {tile('interviewed', tr('Идут собеседования', 'Interviewing'), percent(count('interviewed'), sent), tr('Собес назначен и ещё не прошёл, или вы отметили, что ждёте собеса', 'An interview is set and has not taken place yet, or you marked that you wait for one'))}
+          {tile('turn:them', turnLabel('them'), percent(count('turn:them'), sent), tr('Ход за компанией: ждём ответа на отклик, после собеса или на ваше письмо', 'The company’s move: an answer to the application, after an interview or to your letter'))}
+          {tile('turn:me', turnLabel('me'), percent(count('turn:me'), sent), tr('Ход за вами: ответить на письмо, пройти собес до срока, дослать отклик', 'Your move: answer a letter, do an interview by its day, send the application'))}
+          {count('turn:both') > 0 && tile('turn:both', turnLabel('both'), percent(count('turn:both'), sent), tr('Каждый что-то обещал (вы отметили вручную)', 'Each promised something (marked by hand)'))}
           {tile('refused', tr('Отказы', 'Rejections'), percent(count('refused'), sent))}
           {count('offer') > 0 && tile('offer', tr('Офферы', 'Offers'), percent(count('offer'), sent))}
         </div>
@@ -323,6 +332,9 @@ function DashboardPage() {
         </div>
         <div className="row chips">
           <Chip on={filter === 'all'} onClick={() => setFilter('all')}>{tr('Все', 'All')} {all.length}</Chip>
+          {TURNS.filter((t) => count(`turn:${t}`)).map((t) => (
+            <Chip key={t} on={filter === `turn:${t}`} onClick={() => setFilter(`turn:${t}`)}>{turnLabel(t)} {count(`turn:${t}`)}</Chip>
+          ))}
           {PHASES.filter((p) => count(`phase:${p}`)).map((p) => (
             <Chip key={p} on={filter === `phase:${p}`} onClick={() => setFilter(`phase:${p}`)}>{phaseLabel(p)} {count(`phase:${p}`)}</Chip>
           ))}
@@ -549,12 +561,12 @@ function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolea
 }
 
 /** The last event is what the first line says already (a refusal under "Rejected"): only its date is left. */
-const lastIsState = (v: Vacancy): boolean => !v.last.mine && (v.resolution ? v.last.what === v.resolution : v.last.what === v.phase);
+const lastIsState = (v: Vacancy): boolean => !v.last.mine && (v.resolution ? v.last.what === v.resolution : !v.turn && v.last.what === v.phase);
 
 /** What the one column leaves out: the step a finished one got to, the date of sending, the filters failed. */
 const stateHint = (v: Vacancy): string =>
   [
-    v.resolution && v.sent && `${tr('Дошла до', 'Got to')}: ${phaseLabel(v.phase, v.rounds)}`,
+    reachedLabel(v),
     v.appliedAt && `${tr('Отклик', 'Sent')}: ${fmtDate(v.appliedAt)}`,
     v.phase === 'unfit' && v.failed.length && `${tr('Не прошла', 'Did not pass')}: ${v.failed.map(shortQuestion).join(', ')}`,
   ].filter(Boolean).join('\n');
@@ -613,11 +625,14 @@ function Row({ v, online, waiting, onChanged, onCompany }: RowProps & { v: Vacan
       <td className="state" title={stateHint(v)}>
         <StateBadge v={v} />
         <div className="sub">
-          {v.todo && v.todo !== v.phase && <span className="todo" title={todoText(v.todo).hint}>{todoText(v.todo).label} · </span>}
+          {stepDetail(v) ? (
+            <span className={v.turn && v.turn !== 'them' ? 'todo' : undefined} title={v.todo ? todoText(v.todo).hint : undefined}>{stepDetail(v)} · </span>
+          ) : (
+            v.todo && v.todo !== v.phase && v.todo !== 'mine' && <span className="todo" title={todoText(v.todo).hint}>{todoText(v.todo).label} · </span>
+          )}
           <span className="muted">
             {!lastIsState(v) && `${lastLabel(v.last)} `}{fmtDate(v.last.at)}
             {v.letters > 0 && ` · ✉ ${v.letters}`}
-            {!!v.waitingDays && ` · ${tr(`тишина ${v.waitingDays} дн.`, `silent ${v.waitingDays} d`)}`}
           </span>
         </div>
       </td>
