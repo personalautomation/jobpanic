@@ -205,7 +205,7 @@ export function HirifyWindow() {
         .then(async (a) => {
           if (!a) return;
           setLiveMap((m) => ({ ...m, [id]: a }));
-          await storeApplication(a);
+          await storeApplication(a).catch((e) => logProblem('application not stored', e));
         })
         .catch((e) => logProblem('repeat not marked a duplicate', e));
     } else if (kind === 'duplicate' || kind === 'no') {

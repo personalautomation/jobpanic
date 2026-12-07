@@ -2,6 +2,7 @@ import { SAME_SIMILARITY, SURE_SIMILARITY } from '../../../shared/match.ts';
 import { TelegramSend } from '../../lib/TelegramSend.tsx';
 import { StateBadge, StateOr, useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { likelyAction, linkedByDuplicate, repeatBy } from '../../lib/likely.ts';
+import type { Vacancy } from '../../lib/dashboard.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   type Answer,
@@ -610,10 +611,8 @@ function PanelHold({ tabId, state, app, setLive }: { tabId: number; state: Extra
  * Of a repeat: how sure it is the same vacancy (the same address, else the text's similarity), and how that vacancy ended
  * (its outcome, else its phase), so that "Дубль" is pressed knowing it.
  */
-function RepeatInfo({ d, changed, noState }: { d: AnalyzeResponse; changed?: unknown; /** Without the companion: the browser's copy may be old. */ noState?: boolean }) {
-  const stateOf = useVacancyStates(changed);
+function RepeatInfo({ d, v }: { d: AnalyzeResponse; /** That vacancy's row in the browser; none without the companion (the copy may be old). */ v?: Vacancy | null }) {
   const by = repeatBy(d);
-  const v = stateOf(d.sessionId, d.clientId);
   const sure = !!by && (by.sameUrl || by.similarity >= SURE_SIMILARITY * 100);
   return (
     <>
@@ -628,13 +627,13 @@ function RepeatInfo({ d, changed, noState }: { d: AnalyzeResponse; changed?: unk
           {sure ? '✓' : '≈'} {by.sameUrl ? tr(`тот же адрес, текст ${by.similarity}%`, `same address, text ${by.similarity}%`) : tr(`по тексту: ${by.similarity}%`, `by the text: ${by.similarity}%`)}
         </span>
       )}
-      {v && !noState && <> {tr('Что с той вакансией', 'What became of it')}: <StateBadge v={v} />.</>}
+      {v && <> {tr('Что с той вакансией', 'What became of it')}: <StateBadge v={v} />.</>}
     </>
   );
 }
 
 /** What we know from before: same vacancy analysed earlier, its folder and application status. */
-function PreviousBanner({ d, app, onForce }: { d: AnalyzeResponse; app: Application | null; onForce: () => void }) {
+function PreviousBanner({ d, app, v, onForce }: { d: AnalyzeResponse; app: Application | null; v: Vacancy | null | undefined; onForce: () => void }) {
   const p = d.previous;
   const same = p.matches.filter((m) => m.same);
   const similar = p.matches.filter((m) => !m.same);
@@ -649,7 +648,7 @@ function PreviousBanner({ d, app, onForce }: { d: AnalyzeResponse; app: Applicat
       {d.cached ? (
         <div className="sub">
           {tr(`Уже анализировали ${fmtDate(d.cachedAt)}, показан тот анализ без нового запроса к Claude`, `Analysed before on ${fmtDate(d.cachedAt)}; that analysis is shown without a new Claude request`)}
-          {p.sameCount > 1 ? tr(` (всего анализов этой вакансии: ${p.sameCount})`, ` (analyses of this vacancy: ${p.sameCount})`) : ''}. <RepeatInfo d={d} changed={app} />{' '}
+          {p.sameCount > 1 ? tr(` (всего анализов этой вакансии: ${p.sameCount})`, ` (analyses of this vacancy: ${p.sameCount})`) : ''}. <RepeatInfo d={d} v={v} />{' '}
           <a href="#" onClick={(e) => (e.preventDefault(), onForce())}>↻ {tr('Проанализировать заново', 'Analyse again')}</a>
         </div>
       ) : same.length ? (
@@ -880,6 +879,7 @@ export function Analysis({ state, onForce, live, setLive, noOriginal }: {
 
   const d = state.data;
   const linked = state.link === 'ok';
+  const v = stateOf(d.sessionId, d.clientId);
   const r = d.result;
   const failed = failedFilters(r);
   const shown = new Set(visibleQuestions(r));
@@ -905,7 +905,7 @@ export function Analysis({ state, onForce, live, setLive, noOriginal }: {
         below={actions}
         sessionId={d.sessionId}
         file={cvFile}
-        likely={!app?.cvFile && likelyAction(d, stateOf(d.sessionId, d.clientId), app) === 'apply'}
+        likely={!app?.cvFile && likelyAction(d, v, app) === 'apply'}
         other={app?.status === 'applied' ? undefined : otherTemplate}
         onReady={setApp}
       />
@@ -924,12 +924,12 @@ export function Analysis({ state, onForce, live, setLive, noOriginal }: {
     <div className="result">
       {/* Only for a vacancy already in work when analysed; its status line follows the buttons below. */}
       {linked ? (
-        <PreviousBanner d={d} app={d.previous?.application ? app : null} onForce={onForce} />
+        <PreviousBanner d={d} app={d.previous?.application ? app : null} v={v} onForce={onForce} />
       ) : (
         // No status from the browser's memory: it may be old. It and the actions come with the companion.
         <div className={`banner small ${state.link === 'waiting' ? 'info' : 'warn'}`}>
           {state.link === 'waiting' && <span className="spinner-inline" />}{' '}
-          {d.cached ? <>{tr(`Уже анализировали ${fmtDate(d.cachedAt)}, показан тот анализ.`, `Analysed before on ${fmtDate(d.cachedAt)}; that analysis is shown.`)} <RepeatInfo d={d} noState /></> : tr('Анализ готов.', 'The analysis is ready.')}{' '}
+          {d.cached ? <>{tr(`Уже анализировали ${fmtDate(d.cachedAt)}, показан тот анализ.`, `Analysed before on ${fmtDate(d.cachedAt)}; that analysis is shown.`)} <RepeatInfo d={d} /></> : tr('Анализ готов.', 'The analysis is ready.')}{' '}
           {state.link === 'waiting'
             ? tr('Связываюсь с companion…', 'Contacting the companion…')
             : state.link === 'unsaved'
