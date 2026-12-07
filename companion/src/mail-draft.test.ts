@@ -113,14 +113,19 @@ it('answers a letter offering the job in its thread: yes, the short answers, the
   writeApplication(folder, { ...readApplication(folder)!, urls: [url] });
   const p = processed([email('jobs@acme.com')], 'en');
   p.result.reply = 'Available from January.\nRate: 600 EUR a day.';
+  const offer = JSON.parse(fs.readFileSync(path.join(root, 'mail', 'state.json'), 'utf8')).offers[0];
   const { gmail, calls } = fake();
+  // A folder listing the thread (Дубль, join) is no reply by itself: only the analysis made from the letter passes it.
   await makeDraft(root, { folder, app: readApplication(folder)! }, p, ['jobs@acme.com'], gmail);
-  const input = calls[0]!.inputs[0];
+  expect(calls[0]!.inputs[0].replyToMessageId).toBeUndefined();
+  expect(calls[0]!.inputs[0].body).not.toContain('mail.google.com'); // never the user's mailbox as the vacancy's link
+  await makeDraft(root, { folder, app: readApplication(folder)! }, p, ['jobs@acme.com'], gmail, { offer });
+  const input = calls[1]!.inputs[0];
   expect(input.replyToMessageId).toBe('m2');
   expect(input.subject).toBe('Re: PM – 6 months');
   expect(input.body).toBe('Hello,\n\nYes, I am interested.\n\nAvailable from January.\nRate: 600 EUR a day.\n\nPlease find my resume attached.');
   // Without questions: no empty lines in the middle; a vacancy of a page is answered as before.
   p.result.reply = '';
-  expect(draftLetter(p, '', '', JSON.parse(fs.readFileSync(path.join(root, 'mail', 'state.json'), 'utf8')).offers[0]).body).toBe('Hello,\n\nYes, I am interested.\n\nPlease find my resume attached.');
+  expect(draftLetter(p, '', '', offer).body).toBe('Hello,\n\nYes, I am interested.\n\nPlease find my resume attached.');
   expect(draftLetter(p, '', 'PM').subject).toMatch(/^Application/);
 });

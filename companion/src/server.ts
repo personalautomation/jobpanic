@@ -29,14 +29,14 @@ import { type PageCapture, buildPromptFrom } from '../../shared/prompt.ts';
 import { type Problem, errorStack, errorText, isProblem, mergeProblems } from '../../shared/problems.ts';
 import { moveForms, saveForm } from './forms.ts';
 import { refreshMainUrl } from './main-url.ts';
-import { answerMail, checkMail, decideOffer, mailDeps, mailOffers, mailProgress, mailQuestions, readLetter } from './mail.ts';
+import { answerMail, checkMail, decideOffer, mailDeps, mailOffers, mailProgress, mailQuestions, offerAt, readLetter } from './mail.ts';
 import { mailAudit } from './mail-audit.ts';
 import { audit } from './audit.ts';
 import type { AuditEntry } from '../../shared/mail.ts';
 import { type HirifyApplication, type TelegramLogin, isHirifyApplication, telegramUsername } from '../../shared/telegram.ts';
 import { TelegramError, HIRIFY_BOT, hirifyNotices, hirifyQueue, markHirifyRead, telegramChats, telegramLogin, telegramThreads, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
 import { HIRIFY_FILE, autoTelegram, caption, sendApplication, telegramContacts, vacancyFileText } from './telegram-send.ts';
-import { draftLetter, emailContacts, makeDraft, offerOfApplication, userEmails } from './mail-draft.ts';
+import { draftLetter, emailContacts, makeDraft, userEmails } from './mail-draft.ts';
 import { type VacancyEdit, editVacancy } from './edit.ts';
 import { addAddress, bothHaveFolders, joinVacancy, listingFolder, neitherHasFolder } from './join.ts';
 import { gmail } from './gmail.ts';
@@ -90,7 +90,7 @@ function cvFileName(s: Folders, template: 'standard' | 'pmo', keywords = 0): str
 const app = new Hono();
 
 /** Their error texts can quote the model: of an error nobody caught only its kind is logged (Error EACCES mkdir). */
-const QUOTING_ROUTES = ['/analyze', '/sessions/:id/edit', '/sessions/:id/telegram/messages', '/source/candidates', '/history', '/sessions/:id/vacancy', '/sessions/:id/notes', '/audit', '/mail/questions', '/mail/progress', '/mail/check', '/mail/answer', '/mail/search', '/mail/link', '/mail/unlink'];
+const QUOTING_ROUTES = ['/analyze', '/sessions/:id/edit', '/sessions/:id/telegram/messages', '/source/candidates', '/history', '/sessions/:id/vacancy', '/sessions/:id/notes', '/audit', '/mail/questions', '/mail/progress', '/mail/check', '/mail/answer', '/mail/search', '/mail/link', '/mail/unlink', '/mail/offers', '/mail/offers/decide'];
 const kindOf = (e?: Error & { code?: unknown; syscall?: unknown }) => (e ? [e.name, e.code, e.syscall].filter((x) => typeof x === 'string').join(' ') : '');
 
 // Every error answer goes to the journal with its cause; the extension's log has only the route and the status.
@@ -779,7 +779,7 @@ const brief = <T,>(p: Promise<T>, ms: number, error: string) => {
  */
 app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
   const s = await c.req.json<Folders>().catch(() => ({}) as Folders);
-  const { ref, processed } = telegramTarget(s, c.req.param('id')!);
+  const { ref, processed, url } = telegramTarget(s, c.req.param('id')!);
   const text = caption(processed, '', ref.app.title).text; // the link is only in the entities
   const vacancyText = vacancyFileText(ref.folder);
   const contacts = telegramContacts(processed, vacancyText, ref.app, autoTelegram(ref.app, ref.folder, sessionsDirOf(s)));
@@ -792,7 +792,7 @@ app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
     if (sender)
       await Promise.all(contacts.map(async (t) => (t.chat = await brief(sender.resolve(t.username), 8000, slow).then((r) => r.chat, (e) => (e instanceof TelegramError && e.code === 400 ? 'missing' as const : 'unknown' as const)))));
   }
-  const letter = draftLetter(processed, '', ref.app.title, offerOfApplication(rootDirOf(s), ref.app));
+  const letter = draftLetter(processed, '', ref.app.title, offerAt(rootDirOf(s), url));
   return {
     contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text,
     emails: emailContacts(processed, vacancyText, userEmails(ref.app), ref.app.emailsRemoved), drafts: ref.app.emailDrafts ?? [], letter: `${letter.subject}\n\n${letter.body}`,
@@ -800,7 +800,7 @@ app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
 }));
 
 /** The ticked recipients of a sending, its folder and the analysis's answer (telegramTarget). */
-async function sending(c: Context, none: string): Promise<{ s: Folders; to: string[]; ref: ApplicationRef; processed: PostProcessed }> {
+async function sending(c: Context, none: string): Promise<{ s: Folders; to: string[]; ref: ApplicationRef; processed: PostProcessed; url: string }> {
   const s = await c.req.json<Folders & { to?: unknown }>().catch(() => ({}) as Folders & { to?: unknown });
   const to = Array.isArray(s.to) ? s.to.filter((t): t is string => typeof t === 'string') : [];
   if (!to.length) throw new Error(none);
@@ -828,8 +828,10 @@ async function saveAndClose(ref: ApplicationRef): Promise<void> {
  */
 for (const send of [false, true]) {
   app.post(`/sessions/:id/email/${send ? 'send' : 'draft'}`, jsonOr400(async (c) => {
-    const { s, to, ref, processed } = await sending(c, tr('Не выбран ни один адрес.', 'No address is ticked.'));
-    const draft = await inFolderOrder(ref.folder, () => makeDraft(rootDirOf(s), ref, processed, to, gmail, { send, before: () => saveAndClose(ref) }));
+    const { s, to, ref, processed, url } = await sending(c, tr('Не выбран ни один адрес.', 'No address is ticked.'));
+    // Only the analysis made from a letter answers it in its thread: another vacancy may list that thread's address (Дубль, join).
+    const offer = offerAt(rootDirOf(s), url);
+    const draft = await inFolderOrder(ref.folder, () => makeDraft(rootDirOf(s), ref, processed, to, gmail, { send, before: () => saveAndClose(ref), offer }));
     return send ? { draft, application: markSent(ref, draft.at) } : { draft };
   }));
 }
@@ -841,12 +843,13 @@ app.post('/sessions/:id/telegram/send', jsonOr400(async (c) => {
   return { ...r, application: markSent(ref, r.sent.find((x) => !x.unconfirmed)?.at) };
 }));
 
-/** The vacancy folder of an analysis with its resume, and that analysis's answer (its contacts, title, language). */
-function telegramTarget(s: Folders, id: string): { ref: ApplicationRef; processed: PostProcessed } {
+/** The vacancy folder of an analysis with its resume, that analysis's answer (its contacts, title, language) and its own address. */
+function telegramTarget(s: Folders, id: string): { ref: ApplicationRef; processed: PostProcessed; url: string } {
   const dir = sessionDir(sessionsDirOf(s), id);
   const ref = applicationOf(dir, rootDirOf(s));
   if (!ref) throw new Error(tr('У вакансии ещё нет папки: сначала подготовьте резюме.', 'The vacancy has no folder yet: prepare the resume first.'));
-  return { ref, processed: JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')) as PostProcessed };
+  const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')) as { url?: string };
+  return { ref, processed: JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')) as PostProcessed, url: meta.url ?? '' };
 }
 
 /** The user marks the application as sent (or takes the mark back). Creates the folder if needed. */

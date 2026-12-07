@@ -9,7 +9,7 @@ import path from 'node:path';
 import type { PostProcessed } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
 import { withoutRole } from '../../shared/urls.ts';
-import type { AuditEntry } from '../../shared/mail.ts';
+import { type AuditEntry, isGmail } from '../../shared/mail.ts';
 import { type TelegramChatKind, type TelegramContact, type TelegramSent, telegramUsername } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
 import { type Application, type ApplicationRef, readApplication, reportedOf, updateApplication } from './applications.ts';
@@ -86,6 +86,13 @@ export function vacancyFileText(folder: string): string {
 }
 
 /** The title of the caption and of the e-mail draft: the application's wins (the user may have corrected the model's). */
+/**
+ * The vacancy's address to give in an application: the main link, else its first one, never a Gmail thread (a vacancy made
+ * from a letter offering it: the recruiter's own letter, and the address names the user's mailbox).
+ */
+export const vacancyLink = (app: Pick<Application, 'mainUrl' | 'urls'>): string =>
+  withoutRole([app.mainUrl?.url, ...app.urls].find((u): u is string => !!u && !isGmail(u)) ?? '');
+
 export const titleOf = (processed: PostProcessed, given = '') => given.trim() || processed.result.vacancy.title.trim() || processed.result.vacancy.position || '';
 
 /** The caption in the vacancy's language, with the title as a link to the vacancy (offsets in UTF-16 units, as TDLib's). */
@@ -156,7 +163,7 @@ export async function sendApplication(
   const known = new Map(telegramContacts(processed, vacancyFileText(ref.folder), app, auto).map((c) => [c.username.toLowerCase(), c.username]));
   // Confirmed ones only: an unconfirmed one goes again when the user ticks it, after checking the chat.
   const already = new Set((app.telegram?.sent ?? []).filter((s) => !s.unconfirmed).map((s) => s.to.replace(/^@/, '').toLowerCase()));
-  const { text: body, entities } = caption(processed, withoutRole(app.mainUrl?.url ?? app.urls[0] ?? ''), app.title);
+  const { text: body, entities } = caption(processed, vacancyLink(app), app.title);
 
   const result: SendResult = { sent: [], failed: [] };
   const fail = (name: string, error: string) => {

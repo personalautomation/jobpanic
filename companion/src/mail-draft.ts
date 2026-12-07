@@ -12,7 +12,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { PostProcessed } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
-import { withoutRole } from '../../shared/urls.ts';
 import { addressKey } from '../../shared/mail-address.ts';
 import type { AuditEntry, MailOffer } from '../../shared/mail.ts';
 import type { EmailContact, EmailDraft } from '../../shared/telegram.ts';
@@ -21,8 +20,7 @@ import { type Application, type ApplicationRef, readApplication, reportedOf, upd
 import { ruleFile } from './config.ts';
 import { type Gmail, type Returned, recipientsOf, unaskedLines } from './gmail.ts';
 import { CLI_WORKDIR } from './llm.ts';
-import { offerAt } from './mail.ts';
-import { titleOf, vacancyFileText } from './telegram-send.ts';
+import { titleOf, vacancyFileText, vacancyLink } from './telegram-send.ts';
 
 const ADDRESS = /^[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[A-Za-z]{2,}$/;
 
@@ -51,10 +49,6 @@ export function emailContacts(processed: PostProcessed, vacancyText: string, lin
 export const userEmails = (app: Pick<Application, 'emails'>) => (app.emails ?? []).filter((e) => e.source === 'user').map((e) => e.address);
 
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
-/** The letter offering this vacancy, when it is one (its address is the letter's thread): answered in its thread. */
-export const offerOfApplication = (rootDir: string, app: Pick<Application, 'urls'>): MailOffer | undefined =>
-  app.urls.map((u) => offerAt(rootDir, u)).find(Boolean);
 
 const toHtml = (text: string) => escape(text).split('\n').map((l) => `<div>${l || '<br>'}</div>`).join('');
 
@@ -95,8 +89,11 @@ const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.doc
  * Makes the Gmail draft to `to` (addresses, checked against the vacancy's contacts). The application must be accepted
  * and have its resume file. A refusal is audited and thrown; Gmail's failure is audited and thrown.
  */
-/** `send`: the letter goes out at once (send_message), else a draft (create_draft). `before`: once the checks passed (Word saves and closes the resume). */
-export async function makeDraft(rootDir: string, ref: ApplicationRef, processed: PostProcessed, to: string[], gmail: Gmail, { now = () => new Date(), send = false, before }: { now?: () => Date; send?: boolean; before?: () => Promise<void> } = {}): Promise<EmailDraft> {
+/**
+ * `send`: the letter goes out at once (send_message), else a draft (create_draft). `before`: once the checks passed (Word saves and
+ * closes the resume). `offer`: the letter this analysis was made from (`offerAt` its own address), answered in its thread.
+ */
+export async function makeDraft(rootDir: string, ref: ApplicationRef, processed: PostProcessed, to: string[], gmail: Gmail, { now = () => new Date(), send = false, before, offer }: { now?: () => Date; send?: boolean; before?: () => Promise<void>; offer?: MailOffer } = {}): Promise<EmailDraft> {
   const action = send ? 'send' : 'draft';
   const app = readApplication(ref.folder);
   const wanted = [...new Set(to.map((a) => a.trim().toLowerCase()))];
@@ -122,8 +119,7 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
     return refuse(e instanceof Error ? e.message : String(e));
   }
 
-  const offer = offerOfApplication(rootDir, app);
-  const letter = draftLetter(processed, withoutRole(app.mainUrl?.url ?? app.urls[0] ?? ''), app.title, offer);
+  const letter = draftLetter(processed, vacancyLink(app), app.title, offer);
   // Claude Code puts the file in by this reference when the call runs: its bytes never pass through the model. It attaches
   // only a file it may read, within its working folder (one on /mnt/c is refused, 2026-12-04): a copy there, for the call.
   const bytes = fs.readFileSync(file); // after `before`: what Word saved

@@ -204,7 +204,8 @@ export function offerOf(letters: Letter[], own: string[]): MailOffer | null {
   const writer = last && addressesIn(last.from)[0];
   if (!last || !writer || NOBODY.test(writer) || own.some((a) => addressKey(a) === addressKey(writer))) return null;
   const threadId = letters[0]!.threadId;
-  const text = letters.map((l) => [`From: ${l.from}`, `Date: ${l.date}`, `Subject: ${l.subject}`, '', l.text.trim()].join('\n')).join('\n\n---\n\n');
+  // The user's own letters are left out: their address must not become a contact to answer.
+  const text = letters.filter((l) => !l.sent).map((l) => [`From: ${l.from}`, `Date: ${l.date}`, `Subject: ${l.subject}`, '', l.text.trim()].join('\n')).join('\n\n---\n\n');
   return { threadId, messageId: last.id, url: offerUrl(own[0] ?? '', threadId), at: last.date, from: last.from, subject: last.subject, text };
 }
 

@@ -727,6 +727,8 @@ function SourceBar({ d, page, link, from }: { d: AnalyzeResponse; page: PageCapt
       if (!s.findSource) return;
       // Hirify itself knows it: the button below asks for it (HirifyOriginal).
       if (s.hirifyKey && hirifySlug(page.url)) return;
+      // A letter offering a job (the Hirify window's queue): the recruiter's own text, no posting of it to find.
+      if (isGmail(page.url)) return;
       setProgress(tr('Ищу первоисточник вакансии…', 'Looking for the original posting…'));
       const res = await findSource(s, d, page, setProgress);
       setProgress('');

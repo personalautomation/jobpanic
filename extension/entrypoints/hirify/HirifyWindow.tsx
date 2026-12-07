@@ -67,7 +67,7 @@ export function HirifyWindow() {
         const settings = await loadSettings();
         const [queue, offers, stored, pages] = await Promise.all([
           // Without Telegram (or Hirify) the letters are still shown.
-          hirifyQueue(settings).catch((e) => {
+          (settings.hirifyKey ? hirifyQueue(settings) : Promise.resolve({ items: [], unread: 0, skipped: [] })).catch((e) => {
             void logProblem('Hirify queue not read', e);
             setError(messageOf(e));
             return { items: [], unread: 0, skipped: [] } as Awaited<ReturnType<typeof hirifyQueue>>;

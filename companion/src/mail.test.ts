@@ -1025,6 +1025,7 @@ describe('offerOf: a letter offering a job, for the queue', () => {
     const o = offerOf([l('a', 'rec@agency.com'), l('b', 'me@gmail.com', true)], ['me@gmail.com']);
     expect(o).toMatchObject({ threadId: 't1', messageId: 'a', from: 'rec@agency.com', url: 'https://mail.google.com/mail/?authuser=me%40gmail.com#all/t1' });
     expect(o!.text).toMatch(/^From: rec@agency\.com\n/);
+    expect(o!.text).not.toContain('me@gmail.com'); // the user's own letters: their address is no contact to answer
     expect(offerOf([l('a', 'no-reply@jobs.com')], [])).toBeNull();
     expect(offerOf([l('a', 'me@gmail.com')], ['me@gmail.com'])).toBeNull();
   });
