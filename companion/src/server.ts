@@ -32,11 +32,11 @@ import { refreshMainUrl } from './main-url.ts';
 import { answerMail, checkMail, decideOffer, mailDeps, mailOffers, mailProgress, mailQuestions, offerAt, readLetter } from './mail.ts';
 import { mailAudit } from './mail-audit.ts';
 import { audit } from './audit.ts';
-import type { AuditEntry } from '../../shared/mail.ts';
+import type { AuditEntry, MailOffer } from '../../shared/mail.ts';
 import { type HirifyApplication, type TelegramLogin, isHirifyApplication, telegramUsername } from '../../shared/telegram.ts';
 import { TelegramError, HIRIFY_BOT, hirifyNotices, hirifyQueue, markHirifyRead, telegramChats, telegramLogin, telegramThreads, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
 import { HIRIFY_FILE, autoTelegram, caption, sendApplication, telegramContacts, vacancyFileText, vacancyLink } from './telegram-send.ts';
-import { draftLetter, makeDraft, vacancyEmails } from './mail-draft.ts';
+import { draftLetter, makeDraft, replyLetter, vacancyEmails } from './mail-draft.ts';
 import { type VacancyEdit, editVacancy } from './edit.ts';
 import { addAddress, bothHaveFolders, joinVacancy, listingFolder, neitherHasFolder } from './join.ts';
 import { gmail } from './gmail.ts';
@@ -54,7 +54,7 @@ import { type LlmSettings, runLlm } from './llm.ts';
 import type { OpenTarget } from '../../shared/open.ts';
 import { openPath } from './open.ts';
 import { readRules } from './prompt.ts';
-import { listSessions, saveSession, saveTimings, sessionDir, isSessionId } from './sessions.ts';
+import { type SessionMeta, listSessions, saveSession, saveTimings, sessionDir, isSessionId } from './sessions.ts';
 
 interface Folders {
   sessionsDir?: string;
@@ -779,7 +779,7 @@ const brief = <T,>(p: Promise<T>, ms: number, error: string) => {
  */
 app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
   const s = await c.req.json<Folders>().catch(() => ({}) as Folders);
-  const { ref, processed, url } = telegramTarget(s, c.req.param('id')!);
+  const { ref, processed, offer } = telegramTarget(s, c.req.param('id')!);
   const text = caption(processed, '', ref.app.title).text; // the link is only in the entities
   const vacancyText = vacancyFileText(ref.folder);
   const contacts = telegramContacts(processed, vacancyText, ref.app, autoTelegram(ref.app, ref.folder, sessionsDirOf(s)));
@@ -792,8 +792,7 @@ app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
     if (sender)
       await Promise.all(contacts.map(async (t) => (t.chat = await brief(sender.resolve(t.username), 8000, slow).then((r) => r.chat, (e) => (e instanceof TelegramError && e.code === 400 ? 'missing' as const : 'unknown' as const)))));
   }
-  const offer = offerAt(rootDirOf(s), url);
-  const letter = draftLetter(processed, vacancyLink(ref.app), ref.app.title, offer);
+  const letter = offer ? replyLetter(processed, offer) : draftLetter(processed, vacancyLink(ref.app), ref.app.title);
   return {
     contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text,
     emails: vacancyEmails(rootDirOf(s), processed, vacancyText, ref.app, offer), drafts: ref.app.emailDrafts ?? [], letter: `${letter.subject}\n\n${letter.body}`,
@@ -801,7 +800,7 @@ app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
 }));
 
 /** The ticked recipients of a sending, its folder and the analysis's answer (telegramTarget). */
-async function sending(c: Context, none: string): Promise<{ s: Folders; to: string[]; ref: ApplicationRef; processed: PostProcessed; url: string }> {
+async function sending(c: Context, none: string): Promise<{ s: Folders; to: string[] } & ReturnType<typeof telegramTarget>> {
   const s = await c.req.json<Folders & { to?: unknown }>().catch(() => ({}) as Folders & { to?: unknown });
   const to = Array.isArray(s.to) ? s.to.filter((t): t is string => typeof t === 'string') : [];
   if (!to.length) throw new Error(none);
@@ -829,9 +828,7 @@ async function saveAndClose(ref: ApplicationRef): Promise<void> {
  */
 for (const send of [false, true]) {
   app.post(`/sessions/:id/email/${send ? 'send' : 'draft'}`, jsonOr400(async (c) => {
-    const { s, to, ref, processed, url } = await sending(c, tr('Не выбран ни один адрес.', 'No address is ticked.'));
-    // Only the analysis made from a letter answers it in its thread: another vacancy may list that thread's address (Дубль, join).
-    const offer = offerAt(rootDirOf(s), url);
+    const { s, to, ref, processed, offer } = await sending(c, tr('Не выбран ни один адрес.', 'No address is ticked.'));
     const draft = await inFolderOrder(ref.folder, () => makeDraft(rootDirOf(s), ref, processed, to, gmail, { send, before: () => saveAndClose(ref), offer }));
     return send ? { draft, application: markSent(ref, draft.at) } : { draft };
   }));
@@ -844,13 +841,16 @@ app.post('/sessions/:id/telegram/send', jsonOr400(async (c) => {
   return { ...r, application: markSent(ref, r.sent.find((x) => !x.unconfirmed)?.at) };
 }));
 
-/** The vacancy folder of an analysis with its resume, that analysis's answer (its contacts, title, language) and its own address. */
-function telegramTarget(s: Folders, id: string): { ref: ApplicationRef; processed: PostProcessed; url: string } {
+/**
+ * The vacancy folder of an analysis with its resume, that analysis's answer (its contacts, title, language) and the letter offering
+ * the job it was made from, if it was (`offerAt` its own address: another vacancy may list that thread's address after Дубль or a join).
+ */
+function telegramTarget(s: Folders, id: string): { ref: ApplicationRef; processed: PostProcessed; offer?: MailOffer } {
   const dir = sessionDir(sessionsDirOf(s), id);
   const ref = applicationOf(dir, rootDirOf(s));
   if (!ref) throw new Error(tr('У вакансии ещё нет папки: сначала подготовьте резюме.', 'The vacancy has no folder yet: prepare the resume first.'));
-  const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')) as { url?: string };
-  return { ref, processed: JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')) as PostProcessed, url: meta.url ?? '' };
+  const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')) as SessionMeta;
+  return { ref, processed: JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')) as PostProcessed, offer: offerAt(rootDirOf(s), meta.url) };
 }
 
 /** The user marks the application as sent (or takes the mark back). Creates the folder if needed. */

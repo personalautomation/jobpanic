@@ -430,7 +430,7 @@ page it has read, before anything is sent (a tab still loading has its old addre
      the time), nor when the letters name another application's company; when the model chose another application, that one is weighed or the user asked.
    Not saved: no-reply and the like (`NOBODY`), and services that write for many companies (ATS, schedulers, job sites: `SERVICES`, `isAtsHost`): the
    address of BambooHR would link the letters of all its companies to one; but on myworkday.com the part before the @ is the company. Never the user's own address (from `authuser` in Gmail's links: of every one known, letters, vacancies' addresses, offers, kept as
-   `mailbox` in state.json, `userMailbox`, also for the recipients of an application by e-mail, the user's decision 2026-12-07; until it is known the addresses in
+   `mailbox` in state.json, `knownMailbox`, `ownOf`, also for the recipients of an application by e-mail, the user's decision 2026-12-07; until it is known the addresses in
    the list are not used) or a no-reply one. Every address is kept and compared in lower case (the user's decision, 2026-12-02; `addressKey`), and compared without the dots before the @: Gmail's list leaves them out. A no of the user is
    stronger. Pending questions are answered by it first. A thread left out before is read once more when an address fits (`revisited`), if it is in the
    days listed; after a new rule (raise `RULES`) all days are listed again.

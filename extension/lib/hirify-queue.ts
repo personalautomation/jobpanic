@@ -37,9 +37,8 @@ export interface Later { slug: string; title: string; id: string; at: string; ur
  * leaves the companion's list (`/mail/offers/decide`).
  */
 export type QueueItem = HirifyQueueItem & { mail?: MailOffer };
-const MAIL = 'mail-';
-export const mailItem = (o: MailOffer): QueueItem => ({ messageId: 0, at: o.at, slug: `${MAIL}${o.threadId}`, title: `${o.subject} · ${o.from}`, mail: o });
-export const isMailKey = (key: string) => key.startsWith(`0:${MAIL}`);
+/** `messageId` 0: no message in Telegram (`messageOfKey` of its key is 0 too). */
+export const mailItem = (o: MailOffer): QueueItem => ({ messageId: 0, at: o.at, slug: `mail-${o.threadId}`, title: `${o.subject} · ${o.from}`, mail: o });
 /** The vacancy's address: the letter's thread, else its page on Hirify. */
 export const pageOf = (i: QueueItem) => i.mail?.url ?? hirifyPage(i.slug);
 
@@ -60,7 +59,7 @@ export function readUpTo(items: (Pick<HirifyQueueItem, 'messageId' | 'slug'> & {
   const sorted = [...items].sort((a, b) => a.messageId - b.messageId);
   let upTo = 0;
   for (const [n, i] of sorted.entries()) {
-    if (isMailKey(itemKey(i))) continue; // a letter: no message in Telegram
+    if (!i.messageId) continue; // a letter: no message in Telegram
     // Those marked read already are passed: their decisions are done with.
     if (i.read) continue;
     if (!decided[itemKey(i)]) break;

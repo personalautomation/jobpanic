@@ -19,7 +19,7 @@ import { type Application, decideMailOffer, hirifyQueue, mailOffers, markHirifyR
 import type { MailOffer } from '../../../shared/mail.ts';
 import type { PageCapture } from '../../lib/extract.ts';
 import { HirifyGone, type HirifyVacancy, readHirifyVacancy } from '../../lib/hirify.ts';
-import { type Decision, type Decisions, type Later, type QueueItem, elsewhere, hirifyPage, isMailKey, itemKey, loadDecisions, loadLater, mailItem, messageOfKey, pageOf, readUpTo, saveDecisions, saveLater, settled } from '../../lib/hirify-queue.ts';
+import { type Decision, type Decisions, type Later, type QueueItem, elsewhere, hirifyPage, itemKey, loadDecisions, loadLater, mailItem, messageOfKey, pageOf, readUpTo, saveDecisions, saveLater, settled } from '../../lib/hirify-queue.ts';
 import { decidedPages, vacancies } from '../../lib/dashboard.ts';
 import { dashboard } from '../../lib/engine-client.ts';
 import { likelyAction, linkedByDuplicate } from '../../lib/likely.ts';
@@ -65,12 +65,13 @@ export function HirifyWindow() {
     void (async () => {
       try {
         const settings = await loadSettings();
+        const none: Awaited<ReturnType<typeof hirifyQueue>> = { items: [], unread: 0, skipped: [] };
         const [queue, offers, stored, pages] = await Promise.all([
           // Without Telegram (or Hirify) the letters are still shown.
-          (settings.hirifyKey ? hirifyQueue(settings) : Promise.resolve({ items: [], unread: 0, skipped: [] })).catch((e) => {
+          (settings.hirifyKey ? hirifyQueue(settings) : Promise.resolve(none)).catch((e) => {
             void logProblem('Hirify queue not read', e);
             setError(messageOf(e));
-            return { items: [], unread: 0, skipped: [] } as Awaited<ReturnType<typeof hirifyQueue>>;
+            return none;
           }),
           // An older companion has no such list: the queue is Hirify's alone.
           mailOffers(settings).then((r) => r.offers ?? []).catch((e) => (void logProblem('mail offers not read', e), [] as MailOffer[])),
@@ -153,7 +154,7 @@ export function HirifyWindow() {
         if (!upTo) return;
         await markHirifyRead(await loadSettings(), upTo, all?.find((i) => i.messageId === upTo)?.title ?? '');
         setMarkError('');
-        const rest = Object.fromEntries(Object.entries(now.current.decided).filter(([key]) => isMailKey(key) || messageOfKey(key) > upTo)) as Decisions;
+        const rest = Object.fromEntries(Object.entries(now.current.decided).filter(([key]) => !messageOfKey(key) || messageOfKey(key) > upTo)) as Decisions;
         // The read ones stay in the window until it is opened again, shown as read.
         const items = now.current.items?.map((i) => (!i.mail && i.messageId <= upTo ? { ...i, read: true } : i)) ?? null;
         now.current = { decided: rest, items };
@@ -362,7 +363,6 @@ const letterPage = (o: MailOffer): PageCapture => ({ url: o.url, pageTitle: o.su
 
 /** A letter offering a job: who wrote it, its subject, and its text with the analysis's quotes marked (as Hirify's). */
 function LetterView({ o, text, result }: { o: MailOffer; text: string; result?: AnalysisResult }) {
-  const pieces = useMemo(() => highlight(text, result ? quotesOf(result) : []), [text, result]);
   return (
     <>
       <h1>{o.subject}</h1>
@@ -370,7 +370,7 @@ function LetterView({ o, text, result }: { o: MailOffer; text: string; result?: 
       <p className="muted small">
         {fmtDate(o.at)} · <a href={o.url} target="_blank" rel="noreferrer">{tr('Открыть в Gmail', 'Open in Gmail')}</a>
       </p>
-      <div className="text">{pieces.map((p, i) => (p.tone ? <mark key={i} className={p.tone}>{p.text}</mark> : p.text))}</div>
+      <Highlighted text={text} result={result} />
     </>
   );
 }
@@ -380,8 +380,13 @@ function LetterView({ o, text, result }: { o: MailOffer; text: string; result?: 
  * `text`: the description as the model got it (the employer's own when `original`), so that its quotes are found in it.
  * From Hirify: the facts it took out of the text, the skills, the salary against its market, and its retelling (folded).
  */
-function VacancyView({ v, text, original, slug, result }: { v: HirifyVacancy; text: string; original: boolean; slug: string; result?: AnalysisResult }) {
+/** The text with the analysis's quotes marked: red against the vacancy, green for it. */
+function Highlighted({ text, result }: { text: string; result?: AnalysisResult }) {
   const pieces = useMemo(() => highlight(text, result ? quotesOf(result) : []), [text, result]);
+  return <div className="text">{pieces.map((p, i) => (p.tone ? <mark key={i} className={p.tone}>{p.text}</mark> : p.text))}</div>;
+}
+
+function VacancyView({ v, text, original, slug, result }: { v: HirifyVacancy; text: string; original: boolean; slug: string; result?: AnalysisResult }) {
   const en = locale().startsWith('en');
   const names = (list?: { name?: string; name_en?: string }[]) => (list ?? []).map((x) => (en ? x.name_en || x.name : x.name || x.name_en)).filter(Boolean).join(', ');
   const num = (n: number) => n.toLocaleString(locale());
@@ -412,8 +417,7 @@ function VacancyView({ v, text, original, slug, result }: { v: HirifyVacancy; te
         </details>
       )}
       <div className="muted small source">{original ? tr('Текст работодателя', 'The employer\'s text') : tr('Пересказ Hirify: текста работодателя у Hirify нет', 'Hirify\'s retelling: Hirify has no text of the employer')}</div>
-      {/* The analysis's quotes: red against the vacancy, green for it. */}
-      <div className="text">{pieces.map((p, i) => (p.tone ? <mark key={i} className={p.tone}>{p.text}</mark> : p.text))}</div>
+      <Highlighted text={text} result={result} />
       <p className="muted small">
         {v.created_at && `${tr('Опубликована', 'Published')} ${fmtDate(v.created_at)} · `}
         <a href={hirifyPage(slug)} target="_blank" rel="noreferrer">{tr('Открыть на hirify.me', 'Open on hirify.me')}</a>

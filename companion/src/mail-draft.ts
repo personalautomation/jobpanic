@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { PostProcessed } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
-import { addressKey, ownAddresses } from '../../shared/mail-address.ts';
+import { addressKey } from '../../shared/mail-address.ts';
 import type { AuditEntry, MailOffer } from '../../shared/mail.ts';
 import type { EmailContact, EmailDraft } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
@@ -20,7 +20,7 @@ import { type Application, type ApplicationRef, readApplication, reportedOf, upd
 import { ruleFile } from './config.ts';
 import { type Gmail, type Returned, recipientsOf, unaskedLines } from './gmail.ts';
 import { CLI_WORKDIR } from './llm.ts';
-import { userMailbox } from './mail.ts';
+import { ownOf } from './mail.ts';
 import { titleOf, vacancyFileText, vacancyLink } from './telegram-send.ts';
 
 const ADDRESS = /^[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[A-Za-z]{2,}$/;
@@ -51,43 +51,42 @@ export const userEmails = (app: Pick<Application, 'emails'>) => (app.emails ?? [
 
 /**
  * The addresses the application may be written to (`emailContacts` of its folder's text), never the user's own: the mailbox the
- * mail check knows (`userMailbox`), or named by its Gmail links (a recruiter's letter can quote the user's, with their address).
+ * mail check knows (`ownOf`), or named by its Gmail links (a recruiter's letter can quote the user's, with their address).
  */
 export const vacancyEmails = (rootDir: string, processed: PostProcessed, vacancyText: string, app: Application, offer?: MailOffer): EmailContact[] =>
-  emailContacts(processed, vacancyText, userEmails(app), [...(app.emailsRemoved ?? []), ...userMailbox(rootDir), ...ownAddresses([...app.urls, ...(app.mail ?? []).map((m) => m.url), offer?.url ?? ''])]);
+  emailContacts(processed, vacancyText, userEmails(app), [...(app.emailsRemoved ?? []), ...ownOf(rootDir, [...app.urls, ...(app.mail ?? []).map((m) => m.url), offer?.url ?? ''])]);
 
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const toHtml = (text: string) => escape(text).split('\n').map((l) => `<div>${l || '<br>'}</div>`).join('');
+/** Escaped text as Gmail's lines: a <div> each, an empty one a <br>. */
+const toHtml = (escaped: string) => escaped.split('\n').map((l) => `<div>${l || '<br>'}</div>`).join('');
+
+/** The template of a rules/*.json file in the vacancy's language (ISO 639-1), else English, else `fallback`. */
+function templateFor<T>(file: string, processed: PostProcessed, fallback: T): T {
+  let templates: Record<string, T> = {};
+  try {
+    templates = JSON.parse(fs.readFileSync(ruleFile(file), 'utf8'));
+  } catch {}
+  return templates[(processed.result.vacancy.language ?? '').toLowerCase().slice(0, 2)] ?? templates.en ?? fallback;
+}
 
 /** The reply to a letter offering a job: "Re:" its subject, yes, the short answers, the resume. */
 export function replyLetter(processed: PostProcessed, offer: MailOffer): { subject: string; body: string; htmlBody: string } {
-  let templates: Record<string, string> = {};
-  try {
-    templates = JSON.parse(fs.readFileSync(ruleFile('email-reply.json'), 'utf8'));
-  } catch {}
-  const lang = (processed.result.vacancy.language ?? '').toLowerCase().slice(0, 2);
-  const t = templates[lang] ?? templates.en ?? 'Hello,\n\nYes, I am interested.{answers}\n\nPlease find my resume attached.';
+  const t = templateFor('email-reply.json', processed, 'Hello,\n\nYes, I am interested.{answers}\n\nPlease find my resume attached.');
   const answers = (processed.result.reply ?? '').trim();
   const body = t.replace('{answers}', () => (answers ? `\n\n${answers}` : ''));
-  return { subject: /^re:/i.test(offer.subject) ? offer.subject : `Re: ${offer.subject}`, body, htmlBody: toHtml(body) };
+  return { subject: /^re:/i.test(offer.subject) ? offer.subject : `Re: ${offer.subject}`, body, htmlBody: toHtml(escape(body)) };
 }
 
-/** Subject, plain body and HTML body in the vacancy's language; in the HTML the title links to the vacancy. `offer`: the reply to it. */
-export function draftLetter(processed: PostProcessed, url: string, given = '', offer?: MailOffer): { subject: string; body: string; htmlBody: string } {
-  if (offer) return replyLetter(processed, offer);
-  let templates: Record<string, { subject: string; body: string }> = {};
-  try {
-    templates = JSON.parse(fs.readFileSync(ruleFile('email-message.json'), 'utf8'));
-  } catch {}
-  const lang = (processed.result.vacancy.language ?? '').toLowerCase().slice(0, 2);
-  const t = templates[lang] ?? templates.en ?? { subject: 'Application: {position}', body: 'Hello,\n\nI see you are looking for a {position}.\nPlease find my resume attached.' };
+/** Subject, plain body and HTML body in the vacancy's language; in the HTML the title links to the vacancy. */
+export function draftLetter(processed: PostProcessed, url: string, given = ''): { subject: string; body: string; htmlBody: string } {
+  const t = templateFor('email-message.json', processed, { subject: 'Application: {position}', body: 'Hello,\n\nI see you are looking for a {position}.\nPlease find my resume attached.' });
   const title = titleOf(processed, given);
   const link = url ? `<a href="${escape(url)}">${escape(title)}</a>` : escape(title);
   return {
     subject: t.subject.replace('{position}', () => title),
     body: t.body.replace('{position}', () => (url ? `${title} (${url})` : title)),
-    htmlBody: escape(t.body).replace('{position}', () => link).split('\n').map((l) => `<div>${l || '<br>'}</div>`).join(''),
+    htmlBody: toHtml(escape(t.body).replace('{position}', () => link)),
   };
 }
 
@@ -127,7 +126,7 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
     return refuse(e instanceof Error ? e.message : String(e));
   }
 
-  const letter = draftLetter(processed, vacancyLink(app), app.title, offer);
+  const letter = offer ? replyLetter(processed, offer) : draftLetter(processed, vacancyLink(app), app.title);
   // Claude Code puts the file in by this reference when the call runs: its bytes never pass through the model. It attaches
   // only a file it may read, within its working folder (one on /mnt/c is refused, 2026-12-04): a copy there, for the call.
   const bytes = fs.readFileSync(file); // after `before`: what Word saved

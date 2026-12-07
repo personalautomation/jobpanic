@@ -6,7 +6,7 @@ import type { PostProcessed, VacancyContact } from '../../shared/analysis.ts';
 import { type Application, readApplication, writeApplication } from './applications.ts';
 import { readAudit } from './audit.ts';
 import type { Gmail } from './gmail.ts';
-import { draftLetter, emailContacts, makeDraft } from './mail-draft.ts';
+import { draftLetter, emailContacts, makeDraft, replyLetter } from './mail-draft.ts';
 
 // The published rule, not the user's own rules/email-message.local.json.
 vi.mock('./config.ts', async (real) => ({ ...(await real<typeof import('./config.ts')>()), ruleFile: (name: string) => path.join(import.meta.dirname, '../../rules', name) }));
@@ -129,6 +129,6 @@ it('answers a letter offering the job in its thread: yes, the short answers, the
   // The user's own address, quoted in a recruiter's letter, is never a recipient.
   fs.appendFileSync(path.join(folder, 'vacancy.md'), '\nOn Monday me@gmail.com wrote:\n');
   await expect(makeDraft(root, { folder, app: readApplication(folder)! }, processed([email('jobs@acme.com'), email('me@gmail.com')], 'en'), ['me@gmail.com'], gmail, { offer })).rejects.toThrow(/me@gmail\.com/);
-  expect(draftLetter(p, '', '', offer).body).toBe('Hello,\n\nYes, I am interested.\n\nPlease find my resume attached.');
+  expect(replyLetter(p, offer).body).toBe('Hello,\n\nYes, I am interested.\n\nPlease find my resume attached.');
   expect(draftLetter(p, '', 'PM').subject).toMatch(/^Application/);
 });

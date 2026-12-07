@@ -3,10 +3,9 @@
 // What was done before the journal existed is made from what was saved: the trash time of each letter in
 // application.json and in the letters taken away, the labels of the last check's report.
 import { type AuditEntry, type AuditLetter, type MailAudit, type MailBrief, HIRIFY_BOT_URL, gmailUrl, inTelegram } from '../../shared/mail.ts';
-import { mailboxOf } from '../../shared/mail-address.ts';
 import { type ApplicationRef, reportedOf, scanApplications } from './applications.ts';
 import { readAudit } from './audit.ts';
-import { WORK_LABEL, briefly, readState } from './mail.ts';
+import { WORK_LABEL, briefly, knownMailbox, readState } from './mail.ts';
 
 const vacancyOf = ({ app }: ApplicationRef) => reportedOf(app);
 const isTime = (t?: string) => !!t && t !== 'wanted';
@@ -31,7 +30,7 @@ export function mailAudit(rootDir: string): MailAudit {
   const saved = new Map(letters.map((l) => [l.letter.id, briefly(l.letter)]));
   const label = (state.toLabel ?? []).map((x): MailBrief => (typeof x !== 'string' ? x : (saved.get(x) ?? { id: x, url: '', date: '', from: '', subject: '', kind: 'other' })));
   // In the user's mailbox (the one the mail check keeps, else the saved letters' links'): account 0 of the browser may be another one.
-  const own = state.mailbox || mailboxOf(letters.map((l) => l.letter.url));
+  const own = knownMailbox(state, letters.map((l) => l.letter.url));
   const refused = (state.refused ?? []).flatMap((p) => {
     const [threadId = '', id = ''] = p.split(' ');
     const ref = apps.find((a) => a.app.sessionIds.includes(id));

@@ -97,7 +97,7 @@ interface State {
   telegramUntil?: string;
   /** Letters offering a job (the model's `offer`), for the Hirify window's queue; a decided one stays, so it is not added again. */
   offers?: MailOffer[];
-  /** The user's mailbox, as Gmail's links name it (dots and all): never a contact of a vacancy (`userMailbox`). */
+  /** The user's mailbox, as Gmail's links name it (dots and all): never a contact of a vacancy (`knownMailbox`, `ownOf`). */
   mailbox?: string;
 }
 
@@ -225,10 +225,16 @@ function addOffer(rootDir: string, offer: MailOffer): boolean {
   return added;
 }
 
-/** The user's mailbox as an address key, once a mail check knew it ([] before). */
-export const userMailbox = (rootDir: string): string[] => {
+/**
+ * The user's mailbox as Gmail's links name it (dots and all; the user's decision, 2026-12-07: one everywhere): the one the mail
+ * check keeps, else the first of these links that names one. Gmail's own links only: another site's authuser= (Google Forms) names none.
+ */
+export const knownMailbox = (state: Pick<State, 'mailbox'>, urls: string[]): string => state.mailbox || mailboxOf(urls.filter(isGmail));
+
+/** The user's own addresses as keys: the mailbox the mail check keeps, and those named by these Gmail links. Never a contact. */
+export const ownOf = (rootDir: string, urls: string[]): string[] => {
   const { mailbox } = readState(rootDir);
-  return mailbox ? [addressKey(mailbox)] : [];
+  return [...(mailbox ? [addressKey(mailbox)] : []), ...ownAddresses(urls.filter(isGmail))];
 };
 
 /** The offers not decided yet, the oldest first. */
@@ -521,7 +527,7 @@ function saveLetters(ref: ApplicationRef, letters: JudgedLetter[], thread: numbe
     }
     a.mail = mail.sort((x, y) => x.date.localeCompare(y.date));
     const saved = letters.filter((l) => changed.has(l.id));
-    addLetterEmails(a, saved.map((l) => [l.from, ...l.to, l.text].join('\n')), [...userMailbox(path.dirname(ref.folder)), ...ownAddresses(saved.map((l) => l.url)), ...saved.filter((l) => l.sent).flatMap((l) => addressesIn(l.from))]);
+    addLetterEmails(a, saved.map((l) => [l.from, ...l.to, l.text].join('\n')), [...ownOf(path.dirname(ref.folder), saved.map((l) => l.url)), ...saved.filter((l) => l.sent).flatMap((l) => addressesIn(l.from))]);
   });
   return linkedLetters(ref, changed, marked);
 }
@@ -752,12 +758,11 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   let refused = refusedPairs();
   const isIn = (pairs: Set<string>, threadId: string, ref: ApplicationRef) => ref.app.sessionIds.some((id) => pairs.has(pair(threadId, id)));
   const texts = readTexts(apps, d.sessionsDir);
-  // The user's mailbox (the user's decision, 2026-12-07: one everywhere): from every Gmail link known, kept in state.json.
-  // Gmail's own links only: another site's authuser= (Google Forms) names no mailbox of the user's.
-  const links = [...apps.flatMap(({ app }) => [...app.urls, ...(app.mail ?? []).map((m) => m.url)]), ...(state.offers ?? []).map((o) => o.url)].filter(isGmail);
-  const mailbox = state.mailbox || mailboxOf(links);
+  // The user's mailbox, from every Gmail link known, kept in state.json (`knownMailbox`).
+  const links = [...apps.flatMap(({ app }) => [...app.urls, ...(app.mail ?? []).map((m) => m.url)]), ...(state.offers ?? []).map((o) => o.url)];
+  const mailbox = knownMailbox(state, links);
   if (mailbox && !state.mailbox) changeState(rootDir, (s) => void (s.mailbox = mailbox));
-  const own = [...new Set([...(mailbox ? [addressKey(mailbox)] : []), ...ownAddresses(links)])];
+  const own = [...new Set(ownOf(rootDir, links))];
   for (const ref of saveEmails(texts, own, (ref) => ref.app.mail!.map((m) => [m.from, ...Object.values(readLetter(ref.folder, m) ?? {})].join('\n')).join('\n'))) changed.add(ref);
   const known: Known = {
     // As they are now: a letter just linked brings its addresses.
