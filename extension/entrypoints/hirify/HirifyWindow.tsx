@@ -375,17 +375,17 @@ function LetterView({ o, text, result }: { o: MailOffer; text: string; result?: 
   );
 }
 
-/** The vacancy as Hirify shows it, from its API. */
-/**
- * `text`: the description as the model got it (the employer's own when `original`), so that its quotes are found in it.
- * From Hirify: the facts it took out of the text, the skills, the salary against its market, and its retelling (folded).
- */
 /** The text with the analysis's quotes marked: red against the vacancy, green for it. */
 function Highlighted({ text, result }: { text: string; result?: AnalysisResult }) {
   const pieces = useMemo(() => highlight(text, result ? quotesOf(result) : []), [text, result]);
   return <div className="text">{pieces.map((p, i) => (p.tone ? <mark key={i} className={p.tone}>{p.text}</mark> : p.text))}</div>;
 }
 
+/** The vacancy as Hirify shows it, from its API. */
+/**
+ * `text`: the description as the model got it (the employer's own when `original`), so that its quotes are found in it.
+ * From Hirify: the facts it took out of the text, the skills, the salary against its market, and its retelling (folded).
+ */
 function VacancyView({ v, text, original, slug, result }: { v: HirifyVacancy; text: string; original: boolean; slug: string; result?: AnalysisResult }) {
   const en = locale().startsWith('en');
   const names = (list?: { name?: string; name_en?: string }[]) => (list ?? []).map((x) => (en ? x.name_en || x.name : x.name || x.name_en)).filter(Boolean).join(', ');

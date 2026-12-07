@@ -850,7 +850,7 @@ function telegramTarget(s: Folders, id: string): { ref: ApplicationRef; processe
   const ref = applicationOf(dir, rootDirOf(s));
   if (!ref) throw new Error(tr('У вакансии ещё нет папки: сначала подготовьте резюме.', 'The vacancy has no folder yet: prepare the resume first.'));
   const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')) as SessionMeta;
-  return { ref, processed: JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')) as PostProcessed, offer: offerAt(rootDirOf(s), meta.url) };
+  return { ref, processed: JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')) as PostProcessed, offer: offerAt(rootDirOf(s), meta.url ?? '') };
 }
 
 /** The user marks the application as sent (or takes the mark back). Creates the folder if needed. */
