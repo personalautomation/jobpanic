@@ -18,6 +18,8 @@ import { HirifyGone, type HirifyVacancy, readHirifyVacancy } from '../../lib/hir
 import { type Decision, type Decisions, type Later, elsewhere, hirifyPage, itemKey, loadDecisions, loadLater, messageOfKey, readUpTo, saveDecisions, saveLater, settled } from '../../lib/hirify-queue.ts';
 import { decidedPages, vacancies } from '../../lib/dashboard.ts';
 import { dashboard, storeApplication } from '../../lib/engine-client.ts';
+import { likelyAction, linkedByDuplicate } from '../../lib/likely.ts';
+import { useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { setOutcome, userMarks } from '../../lib/duplicates.ts';
 import { highlight, quotesOf } from '../../lib/highlight.ts';
 import { useLang } from '../../lib/lang.ts';
@@ -196,11 +198,15 @@ export function HirifyWindow() {
     const next = record([item], kind);
     // Shown on the dashboard and the vacancy's page too (stage "Duplicate", or "unfit").
     const st = entries[itemKey(item)]?.state;
-    if (kind === 'duplicate' && st?.kind === 'done' && st.data.cached) {
-      // A repeat: that vacancy is the duplicate, and Hirify's page becomes one of its addresses.
+    if (kind === 'duplicate' && st?.kind === 'done' && linkedByDuplicate(st.data, hirifyPage(item.slug))) {
+      // A repeat from another page: that vacancy is the duplicate, and Hirify's page becomes one of its addresses.
       const id = st.data.sessionId;
       void duplicateOfRepeat([hirifyPage(item.slug), id, st.data.clientId ?? ''], id, hirifyPage(item.slug), st.link === 'ok')
-        .then((a) => a && (void storeApplication(a), setLiveMap((m) => ({ ...m, [id]: a }))))
+        .then(async (a) => {
+          if (!a) return;
+          setLiveMap((m) => ({ ...m, [id]: a }));
+          await storeApplication(a);
+        })
         .catch((e) => logProblem('repeat not marked a duplicate', e));
     } else if (kind === 'duplicate' || kind === 'no') {
       void setOutcome([hirifyPage(item.slug), ...(st?.kind === 'done' ? [st.data.sessionId, st.data.clientId ?? ''] : [])], kind === 'no' ? 'notMine' : 'duplicate', true).catch((e) => logProblem('Hirify outcome not saved', e));
@@ -229,6 +235,7 @@ export function HirifyWindow() {
     active: holdIds.length > 0 && (!outcome || outcome === 'seen'),
     changed: shownState?.kind === 'done' ? live[shownState.data.sessionId] : undefined, // only the shown one decides it
   });
+  const stateOf = useVacancyStates(live);
 
   /** ← →: a vacancy left once its analysis (or its error) was shown counts as read (the user's decision, 2026-12-02). */
   const go = (n: number) => {
@@ -243,6 +250,9 @@ export function HirifyWindow() {
 
   const entry = item && entries[itemKey(item)];
   const decision = item && (decided[itemKey(item)] ?? (item.read ? 'read' : undefined));
+  // Its likely next step pulses, while it is not decided here (lib/likely.ts).
+  const shownApp = entry?.state.kind === 'done' ? (live[entry.state.data.sessionId] ?? entry.state.data.previous?.application ?? null) : null;
+  const likely = !decision && entry?.state.kind === 'done' ? likelyAction(entry.state.data, stateOf(entry.state.data.sessionId, entry.state.data.clientId), shownApp) : null;
   const left = shown.filter((i) => !decided[itemKey(i)] && !i.read).length;
   /** Earlier vacancies not decided (of its own message too): until they are, this one's message is not marked read. */
   const waiting = items.filter((i) => i.messageId <= (item?.messageId ?? 0) && i !== item && !i.read && !decided[itemKey(i)]).length;
@@ -280,11 +290,11 @@ export function HirifyWindow() {
           ) : <span className="muted small">{fmtDate(item!.at)}</span>}
           {item && <HirifySite url={hirifyPage(item.slug)} />}
           {entry?.state.kind === 'done' && entry.state.data.source?.status !== 'found' && (
-            <HirifyOriginal key={entry.state.data.clientId ?? entry.state.data.sessionId} d={entry.state.data} page={entry.state.page} onRevealed={() => void decide('revealed')} inRow />
+            <HirifyOriginal key={entry.state.data.clientId ?? entry.state.data.sessionId} d={entry.state.data} page={entry.state.page} onRevealed={() => void decide('revealed')} inRow pulse={likely === 'apply'} />
           )}
           <span>
-            <button className={entry?.state.kind === 'done' && entry.state.data.cached && !decision ? 'pulse' : undefined} onClick={() => void decide('duplicate')} title={tr('Уже подавался на неё: пометить прочитанным в Telegram и перейти к следующей', 'Applied to it already: mark it read in Telegram and go to the next one')}>⧉ {tr('Дубль', 'Duplicate')}</button>{' '}
-            <button onClick={() => void decide('no')} title={tr('Не подходит: пометить прочитанным в Telegram и перейти к следующей', 'Not a fit: mark it read in Telegram and go to the next one')}>✕ {tr('Не моё', 'Not mine')}</button>{' '}
+            <button className={likely === 'duplicate' ? 'pulse' : undefined} onClick={() => void decide('duplicate')} title={tr('Уже подавался на неё: пометить прочитанным в Telegram и перейти к следующей', 'Applied to it already: mark it read in Telegram and go to the next one')}>⧉ {tr('Дубль', 'Duplicate')}</button>{' '}
+            <button className={likely === 'notMine' ? 'pulse' : undefined} onClick={() => void decide('no')} title={tr('Не подходит: пометить прочитанным в Telegram и перейти к следующей', 'Not a fit: mark it read in Telegram and go to the next one')}>✕ {tr('Не моё', 'Not mine')}</button>{' '}
             <button onClick={() => void decide('later')} title={tr('В список «Отложенные» и к следующей; в Telegram пометить прочитанным', 'To the "Later" list and on to the next one; marked read in Telegram')}>⏸ {tr('Позже', 'Later')}</button>
           </span>
         </div>

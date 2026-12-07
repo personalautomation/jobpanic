@@ -16,13 +16,15 @@ import { openOriginalTab } from './source.ts';
  * On a vacancy's page on Hirify, with its API key: the page to apply on, instead of "Show contacts" there. It takes
  * one reveal of the day's allowance, so only on a click; a second click on the same vacancy is free.
  */
-export function HirifyOriginal({ d, page, onRevealed, inRow }: {
+export function HirifyOriginal({ d, page, onRevealed, inRow, pulse }: {
   /** The analysis of Hirify's page: its ids and the position. */
   d: Pick<AnalyzeResponse, 'clientId' | 'sessionId'> & { result: { vacancy: { title: string; position?: string } } };
   page: PageCapture;
   onRevealed?: () => void;
   /** In the Hirify queue's row of actions (the user's decision, 2026-12-02): the button highlighted, what it says under the row. */
   inRow?: boolean;
+  /** The likely next step (lib/likely.ts): the button pulses. */
+  pulse?: boolean;
 }) {
   const id = d.clientId ?? d.sessionId;
   const slug = hirifySlug(page.url);
@@ -48,7 +50,7 @@ export function HirifyOriginal({ d, page, onRevealed, inRow }: {
   const Box = inRow ? 'span' : 'div';
   return (
     <Box className={inRow ? 'hirify-open' : 'banner info small'}>
-      <button className={inRow ? 'primary' : undefined} onClick={open} title={tr('Раскрыть контакты и открыть оригинал вакансии. Первый раз для вакансии тратит одно раскрытие Hirify, повторно бесплатно', 'Reveal the contacts and open the original. The first time for a vacancy takes one Hirify reveal; again it is free')}>
+      <button className={[inRow && 'primary', pulse && 'pulse'].filter(Boolean).join(' ') || undefined} onClick={open} title={tr('Раскрыть контакты и открыть оригинал вакансии. Первый раз для вакансии тратит одно раскрытие Hirify, повторно бесплатно', 'Reveal the contacts and open the original. The first time for a vacancy takes one Hirify reveal; again it is free')}>
         {/* Short in the row: it must stay on one line (the user's request, 2026-12-03). */}
         ↗ {inRow ? tr('Контакты', 'Contacts') : tr('Открыть оригинал', 'Open the original')}
       </button>

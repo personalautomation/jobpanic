@@ -1,0 +1,23 @@
+import { expect, it } from 'vitest';
+import type { AnalyzeResponse, Application } from './companion.ts';
+import type { Vacancy } from './dashboard.ts';
+import { likelyAction } from './likely.ts';
+
+const yes = { answer: 'yes', confidence: 90, justification: '' };
+const answers = (no?: string) => Object.fromEntries(['q1', 'q2', 'q3'].map((q) => [q, q === no ? { ...yes, answer: 'no' } : yes]));
+const d = (o: { no?: string; cached?: boolean; sameUrl?: boolean } = {}) =>
+  ({ sessionId: 's1', result: { answers: answers(o.no) }, cached: !!o.cached, cachedBy: o.cached ? { sameUrl: !!o.sameUrl, similarity: 90 } : undefined, previous: { matches: [] } }) as unknown as AnalyzeResponse;
+const v = (o: Partial<Vacancy>) => ({ sent: false, ...o }) as Vacancy;
+
+it('suggests the outcome it has, then Дубль when sent, Не моё on a failed filter, Дубль for another page of it, else applying', () => {
+  expect(likelyAction(d({ cached: true, sameUrl: true }), v({ resolution: 'notMine' }), null)).toBe('notMine');
+  expect(likelyAction(d(), v({ resolution: 'duplicate' }), null)).toBe('duplicate');
+  expect(likelyAction(d(), v({ resolution: 'rejected' }), null)).toBeNull();
+  expect(likelyAction(d({ no: 'q2' }), v({ sent: true }), null)).toBe('duplicate');
+  expect(likelyAction(d(), null, { status: 'applied' } as Application)).toBe('duplicate');
+  expect(likelyAction(d({ no: 'q2', cached: true }), undefined, null)).toBe('notMine');
+  expect(likelyAction(d({ cached: true }), null, null)).toBe('duplicate');
+  // The same address: only this page shown again.
+  expect(likelyAction(d({ cached: true, sameUrl: true }), null, null)).toBe('apply');
+  expect(likelyAction(d(), null, null)).toBe('apply');
+});

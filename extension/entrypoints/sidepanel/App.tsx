@@ -1,6 +1,7 @@
-import { SAME_SIMILARITY } from '../../../shared/match.ts';
+import { SAME_SIMILARITY, SURE_SIMILARITY } from '../../../shared/match.ts';
 import { TelegramSend } from '../../lib/TelegramSend.tsx';
 import { StateBadge, StateOr, useVacancyStates } from '../../lib/vacancy-state.tsx';
+import { likelyAction, linkedByDuplicate, repeatBy } from '../../lib/likely.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   type Answer,
@@ -140,8 +141,10 @@ function Line({ id, a, extra, aside, below }: {
  * opens it in Word for review. Then "accept all" finalizes it: no tracked changes left, tracking off, saved.
  * The small red ⇄ before the answer does the same from the other template (`other`; none once the application is sent).
  */
-function CvLine({ a, below, sessionId, file, other, onReady }: {
+function CvLine({ a, below, sessionId, file, other, onReady, likely }: {
   a: Answer;
+  /** Applying is the likely next step (lib/likely.ts): the link pulses. */
+  likely?: boolean;
   below: React.ReactNode;
   sessionId: string;
   file: string;
@@ -174,7 +177,7 @@ function CvLine({ a, below, sessionId, file, other, onReady }: {
       {' '}
       <a
         href="#"
-        className="cvlink"
+        className={likely ? 'cvlink pulse' : 'cvlink'}
         title={tr('Создать папку вакансии, скопировать туда мастер-резюме и открыть в Word', 'Create the vacancy folder, copy the master resume there and open it in Word')}
         onClick={(e) => prepare(e)}
       >
@@ -597,8 +600,9 @@ function PanelHold({ tabId, state, app, setLive }: { tabId: number; state: Extra
   const urls = [state.page.url, ...(app?.urls ?? [])];
   // The model's "not mine at all" (q1 no) needs no answer, also before the browser has its row.
   const hold = useHold({ ids, urls, reopen: decidePage(d.sessionId), tabId, site, active: d.result.answers.q1?.answer !== 'no', known: app?.status === 'applied', changed: app });
+  const stateOf = useVacancyStates(app);
   return (
-    <DecisionBar id={d.sessionId} ids={ids} urls={urls} company={d.result.vacancy.company} online={state.link === 'ok'} canSend={state.link === 'ok' || state.link === 'offline'} onApp={(a) => setLive(d.sessionId, a)} hold={hold} repeat={d.cached ? state.page.url : undefined} />
+    <DecisionBar id={d.sessionId} ids={ids} urls={urls} company={d.result.vacancy.company} online={state.link === 'ok'} canSend={state.link === 'ok' || state.link === 'offline'} onApp={(a) => setLive(d.sessionId, a)} hold={hold} repeat={linkedByDuplicate(d, state.page.url)} likely={likelyAction(d, stateOf(d.sessionId, d.clientId), app)} />
   );
 }
 
@@ -606,12 +610,11 @@ function PanelHold({ tabId, state, app, setLive }: { tabId: number; state: Extra
  * Of a repeat: how sure it is the same vacancy (the same address, else the text's similarity), and how that vacancy ended
  * (its outcome, else its phase), so that "Дубль" is pressed knowing it.
  */
-function RepeatInfo({ d, changed }: { d: AnalyzeResponse; changed?: unknown }) {
+function RepeatInfo({ d, changed, noState }: { d: AnalyzeResponse; changed?: unknown; /** Without the companion: the browser's copy may be old. */ noState?: boolean }) {
   const stateOf = useVacancyStates(changed);
-  // An older companion does not send it: the match of that analysis among the earlier ones has it.
-  const by = d.cachedBy ?? d.previous?.matches.find((m) => m.same && m.sessionId === d.sessionId);
+  const by = repeatBy(d);
   const v = stateOf(d.sessionId, d.clientId);
-  const sure = !!by && (by.sameUrl || by.similarity >= 95);
+  const sure = !!by && (by.sameUrl || by.similarity >= SURE_SIMILARITY * 100);
   return (
     <>
       {by && (
@@ -625,7 +628,7 @@ function RepeatInfo({ d, changed }: { d: AnalyzeResponse; changed?: unknown }) {
           {sure ? '✓' : '≈'} {by.sameUrl ? tr(`тот же адрес, текст ${by.similarity}%`, `same address, text ${by.similarity}%`) : tr(`по тексту: ${by.similarity}%`, `by the text: ${by.similarity}%`)}
         </span>
       )}
-      {v && <> {tr('Что с той вакансией', 'What became of it')}: <StateBadge v={v} />.</>}
+      {v && !noState && <> {tr('Что с той вакансией', 'What became of it')}: <StateBadge v={v} />.</>}
     </>
   );
 }
@@ -864,6 +867,7 @@ export function Analysis({ state, onForce, live, setLive, noOriginal }: {
 }) {
   const app = state.kind !== 'done' ? null : state.data.sessionId in live ? live[state.data.sessionId]! : (state.data.previous?.application ?? null);
   const setApp = (a: Application | null) => state.kind === 'done' && setLive(state.data.sessionId, a);
+  const stateOf = useVacancyStates(app);
   if (state.kind === 'idle') return <p className="muted">{tr('Откройте вакансию и нажмите на иконку.', 'Open a job page and click the icon.')}</p>;
   if (state.kind === 'loading')
     return (
@@ -901,6 +905,7 @@ export function Analysis({ state, onForce, live, setLive, noOriginal }: {
         below={actions}
         sessionId={d.sessionId}
         file={cvFile}
+        likely={!app?.cvFile && likelyAction(d, stateOf(d.sessionId, d.clientId), app) === 'apply'}
         other={app?.status === 'applied' ? undefined : otherTemplate}
         onReady={setApp}
       />
@@ -924,7 +929,7 @@ export function Analysis({ state, onForce, live, setLive, noOriginal }: {
         // No status from the browser's memory: it may be old. It and the actions come with the companion.
         <div className={`banner small ${state.link === 'waiting' ? 'info' : 'warn'}`}>
           {state.link === 'waiting' && <span className="spinner-inline" />}{' '}
-          {d.cached ? <>{tr(`Уже анализировали ${fmtDate(d.cachedAt)}, показан тот анализ.`, `Analysed before on ${fmtDate(d.cachedAt)}; that analysis is shown.`)} <RepeatInfo d={d} /></> : tr('Анализ готов.', 'The analysis is ready.')}{' '}
+          {d.cached ? <>{tr(`Уже анализировали ${fmtDate(d.cachedAt)}, показан тот анализ.`, `Analysed before on ${fmtDate(d.cachedAt)}; that analysis is shown.`)} <RepeatInfo d={d} noState /></> : tr('Анализ готов.', 'The analysis is ready.')}{' '}
           {state.link === 'waiting'
             ? tr('Связываюсь с companion…', 'Contacting the companion…')
             : state.link === 'unsaved'

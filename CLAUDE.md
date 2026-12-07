@@ -157,9 +157,11 @@ then re-run old vacancies to compare (POST the saved `vacancy.md` content to `/a
   similarity >= 85% (sessions whose saved text is under 200 characters never count; Jaccard of 3-word shingles of the description; 60-85% = "similar", shown as a hint).
   Thresholds in `shared/match.ts`. A repeat is answered from the earlier session
   (`cached: true`, no LLM call); "↻ Проанализировать заново" sends `force`. Its banner says how it was found (`cachedBy`: the same
-  address, else the text's similarity; green when sure) and what became of that vacancy. "Дубль" of a repeat (panel and Hirify window;
-  it pulses, the user's decision 2026-12-07) marks that vacancy a duplicate and makes the page shown one of its addresses
-  (`duplicateOfRepeat`, `/sessions/:id/address`: its folder's `urls`; without one the outcome's keys hold it).
+  address, else the text's similarity; green when sure) and what became of that vacancy. "Дубль" of a repeat found by its text on another page
+  (panel and Hirify window) marks that vacancy a duplicate and makes the page shown one of its folder's `urls` (`duplicateOfRepeat`,
+  `/sessions/:id/address`; with the companion only, not queued; without a folder only the outcome is kept, on the page's address too). The user's likely next step pulses (`lib/likely.ts`, the user's decision
+  2026-12-07): its outcome again, Дубль when sent or a repeat from another address (the same address is only this page again), Не моё
+  on a failed filter, else applying (the q8 resume link; "↗ Контакты" in the Hirify window).
 - Speed: `/mnt/c` is slow from WSL (3-4 ms per file, a stat costs as much as a read). Saved sessions' `meta.json`
   and `vacancy.md` are kept in memory (never edit them in place, or restart the companion), as is each vacancy
   folder's `vacancy.md` (the key has `cvSessionId`: whoever replaces the file must change it right after);

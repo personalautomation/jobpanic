@@ -6,6 +6,8 @@ import { canonicalUrl } from './urls.ts';
 
 /** Same vacancy: identical canonical URL or at least this text similarity. */
 export const SAME_SIMILARITY = 0.85;
+/** A repeat by its text this close is shown as sure (the panel's badge); between SAME_SIMILARITY and it, as likely. */
+export const SURE_SIMILARITY = 0.95;
 /** Similar vacancy (e.g. a reposted or edited ad): shown as a hint, analysis still runs. */
 export const SIMILAR_SIMILARITY = 0.6;
 /** A shorter text (a heading, a stray selection) is not a vacancy. */

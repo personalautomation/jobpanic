@@ -11,6 +11,7 @@ import { loadSettings } from './settings.ts';
 import { useAction } from './action.ts';
 import { logProblem } from './problems.ts';
 import { JoinVacancy } from './JoinVacancy.tsx';
+import type { Likely } from './likely.ts';
 
 /** Counts the changes of the user's marks, wherever they are set: a dependency that reads them again. */
 export function useMarksTick(): number {
@@ -92,17 +93,23 @@ export function useHold({ ids, urls = [], reopen, tabId, site, active, known, ch
 }
 
 /**
- * "Дубль" of a repeat (the user's decision, 2026-12-07): the vacancy analysed before gets the outcome, and the page shown
- * becomes one of its addresses (its folder's; without one the outcome's keys hold it). Returns its application, null: no folder.
+ * "Дубль" of a repeat found by its text on another page (lib/likely.ts linkedByDuplicate; the user's decision, 2026-12-07):
+ * the vacancy analysed before gets the outcome, and the page shown becomes one of its folder's addresses. Returns its
+ * application; null: no folder; undefined: not linked.
  */
 export async function duplicateOfRepeat(keys: string[], id: string, url: string, online: boolean): Promise<Application | null | undefined> {
   await setOutcome(keys, 'duplicate', true);
-  if (!online || !namesOneJob(url)) return undefined;
-  return (await addAddress(await loadSettings(), id, url)).application;
+  // Needs the companion: without it only the outcome is kept (not queued, P-5).
+  if (!online) return undefined;
+  // The outcome is set: a failed link is its own problem, not a failed "Дубль".
+  return addAddress(await loadSettings(), id, url).then(
+    (r) => r.application,
+    (e) => void logProblem('repeat address not linked', e),
+  );
 }
 
 /** The outcomes, while it is held. `urls`: the vacancy's pages, by which the browser's marks are kept too. */
-export function DecisionBar({ id, ids, urls, company, online, canSend = true, onApp, hold, repeat }: {
+export function DecisionBar({ id, ids, urls, company, online, canSend = true, onApp, hold, repeat, likely }: {
   id: string;
   ids: string[];
   urls: string[];
@@ -113,8 +120,10 @@ export function DecisionBar({ id, ids, urls, company, online, canSend = true, on
   canSend?: boolean;
   onApp: (a: Application | null) => void;
   hold: ReturnType<typeof useHold>;
-  /** A repeat is shown: the page's address, linked by "Дубль", which pulses to be found. */
+  /** A repeat is shown: the page's address, linked by "Дубль". */
   repeat?: string;
+  /** The user's likely next step (lib/likely.ts): its button pulses. */
+  likely?: Likely | null;
 }) {
   const { busy, error, run: act } = useAction(id);
   if (!hold.held) return null;
@@ -134,7 +143,7 @@ export function DecisionBar({ id, ids, urls, company, online, canSend = true, on
           kind === 'duplicate' && repeat ? (
             <button
               key={kind}
-              className="pulse"
+              className={likely === kind ? 'pulse' : undefined}
               disabled={busy}
               title={tr('Та же вакансия, что анализировали раньше: связать эту страницу с ней и пометить дублем', 'The same vacancy as analysed before: link this page to it and mark it a duplicate')}
               onClick={run('repeat not marked a duplicate', async () => {
@@ -145,7 +154,7 @@ export function DecisionBar({ id, ids, urls, company, online, canSend = true, on
               {OUTCOME[kind].icon} {OUTCOME[kind].label()}
             </button>
           ) : (
-            <button key={kind} disabled={busy} title={OUTCOME[kind].hint()} onClick={run(`outcome ${kind} not set`, () => setOutcome(keys, kind, true))}>{OUTCOME[kind].icon} {OUTCOME[kind].label()}</button>
+            <button key={kind} className={likely === kind ? 'pulse' : undefined} disabled={busy} title={OUTCOME[kind].hint()} onClick={run(`outcome ${kind} not set`, () => setOutcome(keys, kind, true))}>{OUTCOME[kind].icon} {OUTCOME[kind].label()}</button>
           ),
         )}
         <button disabled={busy} title={tr('Решу потом: в следующий раз спросит снова', 'Decide later: asked again next time')} onClick={hold.later}>⏸ {tr('Позже', 'Later')}</button>
