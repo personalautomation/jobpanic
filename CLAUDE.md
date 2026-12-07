@@ -246,7 +246,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   of the analysis made from such a letter (`offerAt` its own address in meta.json; another vacancy may list the thread after Дубль or a join),
   goes into that thread (`replyToMessageId`, "Re:" its subject): yes, interested, the analysis's step D `reply` (short answers to the
   letter's questions, from the profile; empty when it asks none), the resume. The sender's address is `apply` (step C), so it is ticked;
-  the user's own letters stay out of the offer's text. No search for the original posting. A Gmail thread is never the vacancy's link in
+  the user's own letters stay out of the offer's text, and their own address is never offered (`vacancyEmails`). No search for the original posting. A Gmail thread is never the vacancy's link in
   an application (`vacancyLink`): it names the user's mailbox.
 - Applications sent through Hirify (the user's decisions, 2026-12-03): on each mail check the extension reads them (`hirifyApplications`, free:
   `/applications?source=hirify`, and each one's history: only its times count, never a date alone or "now") and sends them with `/mail/check` (`sentOnSite`).

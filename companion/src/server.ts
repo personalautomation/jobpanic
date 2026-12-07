@@ -35,8 +35,8 @@ import { audit } from './audit.ts';
 import type { AuditEntry } from '../../shared/mail.ts';
 import { type HirifyApplication, type TelegramLogin, isHirifyApplication, telegramUsername } from '../../shared/telegram.ts';
 import { TelegramError, HIRIFY_BOT, hirifyNotices, hirifyQueue, markHirifyRead, telegramChats, telegramLogin, telegramThreads, telegramLogout, telegramSender, telegramStatus } from './telegram.ts';
-import { HIRIFY_FILE, autoTelegram, caption, sendApplication, telegramContacts, vacancyFileText } from './telegram-send.ts';
-import { draftLetter, emailContacts, makeDraft, userEmails } from './mail-draft.ts';
+import { HIRIFY_FILE, autoTelegram, caption, sendApplication, telegramContacts, vacancyFileText, vacancyLink } from './telegram-send.ts';
+import { draftLetter, makeDraft, vacancyEmails } from './mail-draft.ts';
 import { type VacancyEdit, editVacancy } from './edit.ts';
 import { addAddress, bothHaveFolders, joinVacancy, listingFolder, neitherHasFolder } from './join.ts';
 import { gmail } from './gmail.ts';
@@ -792,10 +792,11 @@ app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
     if (sender)
       await Promise.all(contacts.map(async (t) => (t.chat = await brief(sender.resolve(t.username), 8000, slow).then((r) => r.chat, (e) => (e instanceof TelegramError && e.code === 400 ? 'missing' as const : 'unknown' as const)))));
   }
-  const letter = draftLetter(processed, '', ref.app.title, offerAt(rootDirOf(s), url));
+  const offer = offerAt(rootDirOf(s), url);
+  const letter = draftLetter(processed, vacancyLink(ref.app), ref.app.title, offer);
   return {
     contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text,
-    emails: emailContacts(processed, vacancyText, userEmails(ref.app), ref.app.emailsRemoved), drafts: ref.app.emailDrafts ?? [], letter: `${letter.subject}\n\n${letter.body}`,
+    emails: vacancyEmails(processed, ref.folder, ref.app, offer), drafts: ref.app.emailDrafts ?? [], letter: `${letter.subject}\n\n${letter.body}`,
   };
 }));
 

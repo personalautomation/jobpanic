@@ -126,6 +126,9 @@ it('answers a letter offering the job in its thread: yes, the short answers, the
   expect(input.body).toBe('Hello,\n\nYes, I am interested.\n\nAvailable from January.\nRate: 600 EUR a day.\n\nPlease find my resume attached.');
   // Without questions: no empty lines in the middle; a vacancy of a page is answered as before.
   p.result.reply = '';
+  // The user's own address, quoted in a recruiter's letter, is never a recipient.
+  fs.appendFileSync(path.join(folder, 'vacancy.md'), '\nOn Monday me@gmail.com wrote:\n');
+  await expect(makeDraft(root, { folder, app: readApplication(folder)! }, processed([email('jobs@acme.com'), email('me@gmail.com')], 'en'), ['me@gmail.com'], gmail, { offer })).rejects.toThrow(/me@gmail\.com/);
   expect(draftLetter(p, '', '', offer).body).toBe('Hello,\n\nYes, I am interested.\n\nPlease find my resume attached.');
   expect(draftLetter(p, '', 'PM').subject).toMatch(/^Application/);
 });

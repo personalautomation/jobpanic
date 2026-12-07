@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { PostProcessed } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
-import { addressKey } from '../../shared/mail-address.ts';
+import { addressKey, ownAddresses } from '../../shared/mail-address.ts';
 import type { AuditEntry, MailOffer } from '../../shared/mail.ts';
 import type { EmailContact, EmailDraft } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
@@ -47,6 +47,13 @@ export function emailContacts(processed: PostProcessed, vacancyText: string, lin
 
 /** The addresses the user linked to the vacancy by hand. */
 export const userEmails = (app: Pick<Application, 'emails'>) => (app.emails ?? []).filter((e) => e.source === 'user').map((e) => e.address);
+
+/**
+ * The addresses the application may be written to (`emailContacts` of its folder's text), never the user's own: the mailbox
+ * named by its letters' and the offer's Gmail links (a recruiter's letter can quote the user's, with their address).
+ */
+export const vacancyEmails = (processed: PostProcessed, folder: string, app: Application, offer?: MailOffer): EmailContact[] =>
+  emailContacts(processed, vacancyFileText(folder), userEmails(app), [...(app.emailsRemoved ?? []), ...ownAddresses([...(app.mail ?? []).map((m) => m.url), offer?.url ?? ''])]);
 
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -106,7 +113,7 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
   if (!app.readyAt) return refuse(tr('Сначала нажмите «Принять все правки».', 'Press “Accept all changes” first.'));
   const file = app.cvFile && path.join(ref.folder, app.cvFile);
   if (!file || !fs.existsSync(file)) return refuse(tr('В папке вакансии нет резюме.', 'The vacancy folder has no resume.'));
-  const known = new Set(emailContacts(processed, vacancyFileText(ref.folder), userEmails(app), app.emailsRemoved).map((c) => c.address));
+  const known = new Set(vacancyEmails(processed, ref.folder, app, offer).map((c) => c.address));
   const strangers = wanted.filter((a) => !known.has(a));
   if (!wanted.length || strangers.length) return refuse(tr(`Этих адресов нет в тексте вакансии: ${strangers.join(', ')}`, `These addresses are not in the vacancy text: ${strangers.join(', ')}`));
   // A letter cannot be taken back: one address gets it once (no draft to it either, the panel offers none).
