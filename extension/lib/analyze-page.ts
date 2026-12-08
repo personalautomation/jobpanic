@@ -11,6 +11,9 @@ const NO_PREVIOUS: AnalyzeResponse['previous'] = { sameCount: 0, matches: [], ap
 /** The browser's answer as the companion's: without what only the companion knows. */
 export const fromLocal = (a: LocalAnswer): AnalyzeResponse => ({ ...a, cvFile: '', previous: NO_PREVIOUS, source: a.source ?? null });
 
+/** The companion's copy of an analysis just made, found by /repeat (which calls every saved one a repeat): shown as new. */
+export const asNew = (a: AnalyzeResponse): AnalyzeResponse => ({ ...a, cached: false, cachedAt: undefined, cachedBy: undefined });
+
 export type AnalyzeStep = 'repeat' | 'claude' | 'companion';
 /** `ok`: the companion's answer (status, folder, buttons); otherwise the browser's own. */
 export interface Analysed { data: AnalyzeResponse; link: 'ok' | 'offline' | 'unsaved' }
@@ -38,9 +41,16 @@ export async function analyzePage(page: PageCapture, step: (s: AnalyzeStep) => v
     if ('error' in made) throw withDetails(new Error(made.error), { logged: true });
     if ('data' in made) {
       if (made.unsaved) return { data: fromLocal(made.data), link: 'unsaved' };
-      await saveDirect(made.data.clientId!).catch((e) => void logProblem('not saved by the companion', e));
+      // The companion's copy of this very analysis, as the panel takes it (App.tsx run). Never /repeat for one just
+      // made: it answers every saved analysis as a repeat ("analysed before, the same address"), this one too.
+      const { clientId } = made.data;
+      const saved = await saveDirect(clientId!).catch((e) => (void logProblem('not saved by the companion', e), { offline: true as const }));
       void syncMemory();
-      return (await settled(made.data)) ?? { data: fromLocal(made.data), link: 'offline' };
+      if ('answer' in saved && saved.answer.clientId === clientId) return { data: saved.answer, link: 'ok' };
+      // Sent by another flush meanwhile: found as a repeat, shown as the new analysis it is.
+      const found = 'sent' in saved ? await checkRepeat(page).catch(() => ({ offline: true as const })) : saved;
+      if ('answer' in found && found.answer.clientId === clientId) return { data: asNew(found.answer), link: 'ok' };
+      return { data: fromLocal(made.data), link: 'offline' };
     }
     refused = made.useCompanion;
   }

@@ -56,7 +56,7 @@ import { type OpenedFrom, findSource, openSourceTab, openedFrom, originalJob } f
 import { type OriginalOutcome, doneOriginalJob, runOriginalJob } from '../../lib/original-job.ts';
 import { hirifySlug } from '../../lib/hirify.ts';
 import { HirifyOriginal, HirifySite, RevealedInfo } from '../../lib/HirifyOriginal.tsx';
-import { analyzePage, fromLocal } from '../../lib/analyze-page.ts';
+import { analyzePage, asNew, fromLocal } from '../../lib/analyze-page.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { Mail } from '../../lib/Mail.tsx';
 import { MarkButton } from '../../lib/MarkButton.tsx';
@@ -498,7 +498,7 @@ export default function App() {
           const saved = await saveDirect(clientId!).catch((e) => (void logProblem('not saved by the companion', e), OFFLINE));
           const found = 'sent' in saved ? await checkRepeat(page, since).catch(() => OFFLINE) : saved;
           // Never another analysis of this vacancy in place of the one just made.
-          if ('answer' in found && found.answer.clientId === clientId) show(page, found.answer, 'ok');
+          if ('answer' in found && found.answer.clientId === clientId) show(page, asNew(found.answer), 'ok');
           else show(page, local, 'offline');
           void syncMemory();
           return;

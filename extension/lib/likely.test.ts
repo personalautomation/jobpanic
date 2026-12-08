@@ -9,17 +9,14 @@ const d = (o: { no?: string; cached?: boolean; sameUrl?: boolean } = {}) =>
   ({ sessionId: 's1', result: { answers: answers(o.no) }, cached: !!o.cached, cachedBy: o.cached ? { sameUrl: !!o.sameUrl, similarity: 90 } : undefined, previous: { matches: [] } }) as unknown as AnalyzeResponse;
 const v = (o: Partial<Vacancy>) => ({ sent: false, ...o }) as Vacancy;
 
-it('suggests the outcome it has, then Дубль when sent or analysed before on another page, Не моё on a failed filter, else applying', () => {
+it('suggests the outcome it has, then Дубль when sent or analysed before, Не моё on a failed filter, else applying', () => {
   expect(likelyAction(d({ cached: true, sameUrl: true }), v({ resolution: 'notMine' }), null)).toBe('notMine');
   expect(likelyAction(d(), v({ resolution: 'duplicate' }), null)).toBe('duplicate');
   expect(likelyAction(d(), v({ resolution: 'gone' }), null)).toBe('gone');
   expect(likelyAction(d(), v({ resolution: 'rejected' }), null)).toBeNull();
   expect(likelyAction(d({ no: 'q2' }), v({ sent: true }), null)).toBe('duplicate');
   expect(likelyAction(d(), null, { status: 'applied' } as Application)).toBe('duplicate');
-  expect(likelyAction(d({ no: 'q2', cached: true, sameUrl: false }), undefined, null)).toBe('duplicate');
-  // A repeat of this very page, not sent (the Hirify window shown again): no duplicate.
-  expect(likelyAction(d({ no: 'q2', cached: true, sameUrl: true }), undefined, null)).toBe('notMine');
-  expect(likelyAction(d({ cached: true, sameUrl: true }), null, null)).toBe('apply');
+  expect(likelyAction(d({ no: 'q2', cached: true, sameUrl: true }), undefined, null)).toBe('duplicate');
   expect(likelyAction(d({ no: 'q2' }), undefined, null)).toBe('notMine');
   expect(likelyAction(d({ cached: true }), null, null)).toBe('duplicate');
   expect(likelyAction(d(), null, null)).toBe('apply');

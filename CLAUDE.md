@@ -160,7 +160,7 @@ then re-run old vacancies to compare (POST the saved `vacancy.md` content to `/a
   address, else the text's similarity; green when sure) and what became of that vacancy. "Дубль" of a repeat found by its text on another page
   (panel and Hirify window) marks that vacancy a duplicate and makes the page shown one of its folder's `urls` (`duplicateOfRepeat`,
   `/sessions/:id/address`; with the companion only, not queued; without a folder only the outcome is kept, on the page's address too). The user's likely next step pulses (`lib/likely.ts`, the user's decision
-  2026-12-07): its outcome again (Не моё, Дубль, Снята), Дубль when sent or a repeat from another page (also over a failed filter: the user, 2026-12-07; never a repeat by its address: on the very page sent, or one not sent, which the Hirify window gives on every return: 2026-12-08), Не моё
+  2026-12-07): its outcome again (Не моё, Дубль, Снята), Дубль when sent or a repeat (any address, also over a failed filter: the user, 2026-12-07; but not on the very page sent, a repeat by its address: 2026-12-08), Не моё
   on a failed filter, else applying (the q8 resume link; "↗ Контакты" in the Hirify window).
 - Speed: `/mnt/c` is slow from WSL (3-4 ms per file, a stat costs as much as a read). Saved sessions' `meta.json`
   and `vacancy.md` are kept in memory (never edit them in place, or restart the companion), as is each vacancy
