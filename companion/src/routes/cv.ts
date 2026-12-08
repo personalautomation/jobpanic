@@ -37,16 +37,16 @@ export function cvRoutes(app: Hono) {
       const dir = sessionDir(sessionsDirOf(s), c.req.param('id'));
       const where = () => locateCv({ sessionDir: dir, rootDir: rootDirOf(s) });
       const { folder, file: seen } = where();
-      const { accepted, app, shown, file } = await inFolderOrder(folder, async () => {
+      const { accepted, pdf, app, shown, file } = await inFolderOrder(folder, async () => {
         // A rebuild queued before may have replaced the copy: never accept one the user has not seen.
         const { file } = where();
         if (file !== seen) throw new Error(tr('Копия резюме пересобрана: проверьте её в Word и нажмите ещё раз.', 'The resume copy was rebuilt: check it in Word and press again.'));
-        const accepted = await acceptAll(file);
+        const { accepted, pdf } = await acceptAll(file);
         const app = setReady(folder);
         // Every click opens it: the click is how the user asks for the file to drag into the form.
-        return { accepted, app, shown: await showInFolder(file), file };
+        return { accepted, pdf, app, shown: await showInFolder(file), file };
       });
-      return c.json({ ok: true, accepted, shown, file: toWindowsPath(file), application: { ...app, folder: toWindowsPath(folder) } });
+      return c.json({ ok: true, accepted, pdf, shown, file: toWindowsPath(file), application: { ...app, folder: toWindowsPath(folder) } });
     } catch (e) {
       return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
     }

@@ -158,10 +158,16 @@ export function AcceptButton({ sessionId, app, onChange }: { sessionId: string; 
           try {
             const r = await acceptCv(await loadSettings(), sessionId);
             onChange(r.application);
+            const errs: string[] = [];
+            if (!r.pdf) {
+              void logProblem('pdf not saved', new Error("see the companion's journal"), { sessionId });
+              errs.push(tr('PDF не обновлён: закройте его, если он открыт, и нажмите ещё раз', 'The PDF was not updated: close it if it is open, then press again'));
+            }
             if (!r.shown) {
               void logProblem('folder not opened', new Error("see the companion's journal"), { sessionId });
-              setErr(`${tr('Папку открыть не удалось', 'Could not open the folder')}: ${r.file}`);
+              errs.push(`${tr('Папку открыть не удалось', 'Could not open the folder')}: ${r.file}`);
             }
+            setErr(errs.join('. '));
           } catch (e) {
             void logProblem('changes not accepted', e, { sessionId });
             setErr(e instanceof Error ? e.message : String(e));

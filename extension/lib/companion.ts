@@ -215,7 +215,7 @@ export async function health(s: Settings): Promise<Health | null> {
 }
 
 export const acceptCv = (s: Settings, id: string) =>
-  inSession<{ accepted: number; shown: boolean; file: string; application: Application }>(s, id, 'cv/accept');
+  inSession<{ accepted: number; pdf: boolean; shown: boolean; file: string; application: Application }>(s, id, 'cv/accept');
 
 /** `when`: the date the user gave the event; none = now. */
 export const markNow = (s: Settings, id: string, kind: Mark['kind'], value: boolean, when?: string) =>
