@@ -35,10 +35,10 @@ the new analysis, vacancy.md is replaced. Rejecting all changes must give back t
 The small red "⇄Dir" / "⇄PM" right before the answer in line 9 (q8), always on its line (`template` in `/sessions/:id/cv`; not shown once the application is sent, and refused then)
 does what the q8 link does, from the other template. The choice is `chosenTemplate` in application.json: it wins over q8, also
 of a newer analysis, until switched again; the answer in line 9 (q8) and the report stay the model's. An existing copy, accepted too, moves to `old\` with its
-changes.md; the new one is built from the same analysis (`cvSessionId`), with the same position and vacancy.md, unless the panel's is newer.
+PDF and changes.md; the new one is built from the same analysis (`cvSessionId`), with the same position and vacancy.md, unless the panel's is newer.
 Word is driven via COM from Windows PowerShell (`companion/src/word.ts`, scripts written to
 `%TEMP%\jobpanic`): `open-review.ps1` opens the copy with All Markup, the vertical Revisions pane and
-the Review tab (UI Automation, id `TabReviewWord`; never by keys: Alt+R does nothing with the Russian keyboard) and the English keyboard (both best effort); `accept-all.ps1` = Accept All Changes and Stop Tracking + save
+the Review tab (UI Automation, id `TabReviewWord`; never by keys: Alt+R does nothing with the Russian keyboard) and the English keyboard (both best effort); `accept-all.ps1` = Accept All Changes and Stop Tracking + save + a PDF next to the copy (same name, overwritten on every click; moves to `old\` with the copy)
 (panel button "Принять все правки" under line 9 (q8), next to "📨 Отклик отправлен"; it turns green with ✅ when done; then Explorer opens the folder with the resume selected and its path goes to the clipboard, for the application form). After accepting and saving in Word no "JobPanic" trace is left
 in the file (verified: no people.xml, core.xml author/lastModifiedBy stay the user's). Never add a
 customUI part to the copy: Word keeps it on save, and it would be a trace.

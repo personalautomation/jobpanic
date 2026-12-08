@@ -103,7 +103,8 @@ $d.Close()
 if (-not $w.Visible -and $w.Documents.Count -eq 0) { $w.Quit() }
 'closed 1'
 `,
-  // Same as Review > Accept > Accept All Changes and Stop Tracking, then save.
+  // Same as Review > Accept > Accept All Changes and Stop Tracking, then save, and a PDF of it next to it
+  // (same name, overwritten): some application forms take only PDF.
   'accept-all.ps1': COMMON + String.raw`
 $w = Get-Word
 $d = Find-Doc $w $Path
@@ -116,6 +117,7 @@ $n = $d.Revisions.Count
 $d.Revisions.AcceptAll()
 $d.TrackRevisions = $false
 $d.Save()
+$d.ExportAsFixedFormat([IO.Path]::ChangeExtension($Path, '.pdf'), 17)
 if ($opened) { $d.Close() } else { try { $d.ActiveWindow.View.SplitSpecial = 0 } catch {} }
 "accepted $n"
 `,
@@ -224,7 +226,7 @@ export async function closeDocument(file: string): Promise<boolean> {
   }
 }
 
-/** Accepts all tracked changes, stops tracking and saves; works whether or not the file is open in Word. */
+/** Accepts all tracked changes, stops tracking, saves and exports a PDF next to it; works whether or not the file is open in Word. */
 export async function acceptAll(file: string): Promise<number> {
   const out = await runScript('accept-all.ps1', file);
   return Number(out.match(/accepted (\d+)/)?.[1] ?? 0);

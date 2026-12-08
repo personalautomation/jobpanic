@@ -285,7 +285,7 @@ export async function prepareCv(opts: {
 }
 
 /**
- * Moves a copy being replaced to old\ with its changes.md and (when it is replaced too) vacancy.md, tagged with the analysis it was
+ * Moves a copy being replaced to old\ with its PDF (made on accepting), its changes.md and (when it is replaced too) vacancy.md, tagged with the analysis it was
  * built from. The copy goes first (closed in Word before): if Word still holds it, nothing has moved. The
  * others are rewritten anyway, so a failure to move them is not one.
  */
@@ -305,7 +305,8 @@ async function archiveOld(folder: string, copy: string, withVacancy: boolean, se
   } catch {
     throw new Error(tr(`Не удалось убрать старую копию ${path.basename(copy)} в old\\: её держит Word (например, открыт диалог). Закройте документ и нажмите ещё раз.`, `Could not move the old copy ${path.basename(copy)} to old\\: Word holds it (a dialog may be open). Close the document and press again.`));
   }
-  for (const f of withVacancy ? ['changes.md', 'vacancy.md'] : ['changes.md'])
+  const pdf = path.basename(copy).replace(/\.docx$/i, '.pdf');
+  for (const f of withVacancy ? [pdf, 'changes.md', 'vacancy.md'] : [pdf, 'changes.md'])
     try {
       if (fs.existsSync(path.join(folder, f))) move(path.join(folder, f));
     } catch {}
