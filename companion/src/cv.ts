@@ -466,7 +466,9 @@ export function titleEditsFor(
   let reason: string | undefined;
   const isDelivery = !!delivery && !!position && new RegExp(delivery.when, 'i').test(position);
   const isTechnical = !!technical && !!position && new RegExp(technical.when, 'i').test(position);
-  const technicalWhy = () => (reason = tr('должность ближе к CTO или руководителю разработки, technicalTitles', 'the position is close to a CTO or an engineering manager, technicalTitles'));
+  // Names the rules that matched, not what each one changed in a title.
+  const technicalWhy = () =>
+    (reason = [tr('роль ближе к CTO или руководителю разработки, technicalTitles', 'a role close to a CTO or an engineering manager, technicalTitles'), isDelivery && technical?.delivery && tr('про delivery, deliveryTitle', 'about delivery, deliveryTitle')].filter(Boolean).join('; '));
   // A template that renames to the core of the position (standard) takes the technical titles only when it has no core.
   if (isTechnical && !count) {
     rename = [...technical!.titles];
@@ -490,8 +492,7 @@ export function titleEditsFor(
     why.push(skipped);
   } else {
     rename = Array.from({ length: count }, (_, i) => coreTitle(position, i, isTechnical)!);
-    const added = isTechnical && rename.some((t) => t.includes('Technical')) && !/\btechnical\b/i.test(position);
-    reason = tr(`ядро должности из вакансии${added ? ', Technical: роль техническая (technicalTitles)' : ''}`, `the core of the vacancy position${added ? ', Technical: a technical role (technicalTitles)' : ''}`);
+    reason = tr(`ядро должности из вакансии${isTechnical ? '; роль техническая, technicalTitles' : ''}`, `the core of the vacancy position${isTechnical ? '; a technical role, technicalTitles' : ''}`);
   }
   if (!suffixes.length && !rename.length) return { edits: null, skipped, why, reason };
   return {
@@ -569,7 +570,7 @@ function changesReport(c: {
   lines.push(...c.titlesWhy);
   if (c.tailored.titlesProblem)
     lines.push(tr(`Не всё получилось: ${c.tailored.titlesProblem}. Проверьте резюме и rules/cv-tailoring.json.`, `Not everything worked: ${c.tailored.titlesProblem}. Check the resume and rules/cv-tailoring.json.`));
-  if (!c.tailored.titles.length && !c.titlesWhy.length && !c.tailored.titlesProblem)
-    lines.push(tr('Без изменений: названия уже такие, как нужно (с должностью из вакансии и хвостами).', 'Unchanged: the titles are already as needed (with the vacancy position and suffixes).'));
+  if (!c.tailored.titles.length && !c.tailored.titlesProblem)
+    lines.push(tr('Без изменений: названия уже такие, как нужно.', 'Unchanged: the titles are already as needed.'));
   return lines.join('\n') + '\n';
 }
