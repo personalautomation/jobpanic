@@ -1,4 +1,5 @@
 {
+  "_comment_retro": "Reviewed against the real applications on 2026-12-08 (107 applications up to that day: which proposed edits the user kept, which titles he changed by hand). Next retrospective about 2027-01-08: look only at applications created from 2026-12-08 on (application.json createdAt), comparing each sent resume with changes.md.",
   "_comment": "Resume summary clause by industry. The clause goes right after the anchor text (before the sentence's full stop) in the summary of the chosen master resume. The industry comes from questions 6 (pharma), q7_crypto and q7_banking: a clause only when its question is yes with confidence >= 50%, crypto winning over banking; one clause only: between pharma and crypto/banking the more confident answer wins (summaryIndustry in companion/src/cv.ts).",
   "summaryAnchors": {
     "standard": "in several companies)",

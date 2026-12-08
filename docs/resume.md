@@ -41,3 +41,6 @@ the Review tab (UI Automation, id `TabReviewWord`; never by keys: Alt+R does not
 (panel button "Принять все правки" under line 8, next to "📨 Отклик отправлен"; it turns green with ✅ when done; then Explorer opens the folder with the resume selected and its path goes to the clipboard, for the application form). After accepting and saving in Word no "JobPanic" trace is left
 in the file (verified: no people.xml, core.xml author/lastModifiedBy stay the user's). Never add a
 customUI part to the copy: Word keeps it on save, and it would be a trace.
+
+Retrospective: the rules were checked against the user's real applications on 2026-12-08 (107 applications: the proposed
+edits kept, the titles changed by hand). The next one, about 2027-01-08, looks only at applications created from 2026-12-08 on.
