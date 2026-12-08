@@ -134,10 +134,12 @@ export function recordForms(): void {
   async function addFiles(files: File[]) {
     const r = state.recording;
     if (!r?.startedAt || !files.length) return;
+    // A drop, then its change: the same file, also while the first one is being read.
+    const known = (f: File) => r.files.some((x) => x.name === f.name && x.size === f.size && x.lastModified === f.lastModified);
     for (const f of files) {
-      if (r.files.some((x) => x.name === f.name && x.size === f.size && x.lastModified === f.lastModified)) continue; // a drop, then its change
+      if (known(f)) continue;
       const sha256 = f.size > HASH_BYTES ? '' : [...new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()))].map((b) => b.toString(16).padStart(2, '0')).join('');
-      r.files.push({ at: new Date().toISOString(), name: f.name, size: f.size, type: f.type, lastModified: f.lastModified, sha256 });
+      if (!known(f)) r.files.push({ at: new Date().toISOString(), name: f.name, size: f.size, type: f.type, lastModified: f.lastModified, sha256 });
     }
     if (state.recording === r) send(r);
   }
