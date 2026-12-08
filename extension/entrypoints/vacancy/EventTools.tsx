@@ -14,7 +14,7 @@ const toInput = (at: string): string => {
 const fromInput = (v: string): string => (isDay(v) ? v : new Date(v).toISOString());
 
 /** ✎ and ✕ of one event; either may be missing. `day`: a day alone (a last day) is edited as a day. */
-export function EventTools({ at, day, onSave, onRemove, failed }: { at: string; day?: boolean; onSave?: (when: string) => Promise<void>; onRemove?: () => Promise<void>; failed: string }) {
+export function EventTools({ at, day, onSave, onRemove, failed, removeTitle }: { at: string; day?: boolean; onSave?: (when: string) => Promise<void>; onRemove?: () => Promise<void>; failed: string; removeTitle?: string }) {
   const [mode, setMode] = useState<'read' | 'edit' | 'remove'>('read');
   const [value, setValue] = useState('');
   const { busy, error, run } = useAction();
@@ -24,7 +24,7 @@ export function EventTools({ at, day, onSave, onRemove, failed }: { at: string; 
       {mode === 'read' && (
         <>
           {onSave && <button className="linklike" title={tr('Исправить дату', 'Correct the date')} onClick={() => (setValue(toInput(at)), setMode('edit'))}> ✎</button>}
-          {onRemove && <button className="linklike" title={tr('Убрать из хронологии', 'Take it out of the timeline')} onClick={() => setMode('remove')}> ✕</button>}
+          {onRemove && <button className="linklike" title={removeTitle ?? tr('Убрать из хронологии', 'Take it out of the timeline')} onClick={() => setMode('remove')}> ✕</button>}
         </>
       )}
       {mode === 'edit' && onSave && (

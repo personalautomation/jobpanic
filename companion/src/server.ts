@@ -1175,7 +1175,7 @@ app.post('/sessions/:id/outcome', jsonOr400(async (c) => {
       if (turn === null) delete a.turn;
       else if (turn) a.turn = { kind: turn.kind, at: turn.at };
       if (meetings && !meetings.length) delete a.meetings;
-      else if (meetings) a.meetings = meetings.map(({ id, at }) => ({ id, at }));
+      else if (meetings) a.meetings = meetings.map(({ id, at, addedAt }) => ({ id, at, ...(addedAt && { addedAt }) }));
     }));
   return { application: { ...app, folder: toWindowsPath(folder) } };
 }));

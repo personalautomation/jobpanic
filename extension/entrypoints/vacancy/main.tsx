@@ -104,16 +104,16 @@ function Vacancy() {
   const newest = events.find((e) => e.kind === 'letter');
   // Corrections of the timeline (the user's decision, 2026-12-07): with the companion and the folder, where they are kept.
   const editable = here && !!a?.folder;
-  // A waiting mark's application without a folder is the browser's stand-in (withMarks): never stored as a copy.
-  const changed = async (application: Application | null) => {
-    if (!application?.folder) return void load();
+  /** What the companion answered: stored as the browser's copy. */
+  const changed = async (application: Application) => {
     await storeApplication(application);
     setV((old) => old && { ...old, application });
   };
   const settings = loadSettings;
   const markOn = async (kind: Mark['kind'], when: string) => changed((await markNow(await settings(), ID, kind, true, when)).application);
   // Behind the marks still waiting, as in History.
-  const markOff = async (kind: Mark['kind']) => changed(await setMark(ID, kind, false, !here || (await history(false)).waiting > 0));
+  // Its answer may be the waiting marks' stand-in (engine's withMarks): the page is read again, never stored from it.
+  const markOff = async (kind: Mark['kind']) => void (await setMark(ID, kind, false, !here || (await history(false)).waiting > 0), await load());
   const saveMeetings = async (list: NonNullable<Application['meetings']>) => changed((await setOutcomeIn(await settings(), ID, { meetings: list })).application);
   const letterFacts = async (ids: string[], change: Parameters<typeof setLetterFacts>[3]) => changed((await setLetterFacts(await settings(), ID, ids, change)).application);
   const meetingTools = (m: Meeting) => {
@@ -129,9 +129,9 @@ function Vacancy() {
   };
   const addEvent = async (kind: NewEvent, when: string) => {
     // Without the companion the mark waits in the queue, with the time of the click.
-    if (kind === 'applied') return here ? markOn('applied', when) : changed(await setMark(ID, 'applied', true, true));
+    if (kind === 'applied') return here ? markOn('applied', when) : void (await setMark(ID, 'applied', true, true), await load());
     if (!a?.folder) throw new Error(tr('Собес хранится в папке вакансии: сначала отметьте отклик отправленным.', 'An interview is kept in the vacancy folder: mark the application as sent first.'));
-    await saveMeetings([...(a.meetings ?? []), { id: `m-${Date.now().toString(36)}`, at: when }]);
+    await saveMeetings([...(a.meetings ?? []), { id: `m-${Date.now().toString(36)}`, at: when, addedAt: new Date().toISOString() }]);
   };
   const target: Target = { id: ID, keys, folder: !!a?.folder, online: here, saved: a?.outcome };
   return (
@@ -220,12 +220,10 @@ function Vacancy() {
                 {here && <Unlink id={ID} threadId={e.letter.threadId} letters={a!.mail!.filter((m) => m.threadId === e.letter.threadId).length} onLinked={onLinked} />}
                 {/* Without a saved text the letter's line has its ⚠ already. */}
                 {e.letter.meeting?.unsure && v.letters?.[e.letter.id] && <span className="small" title={UNSURE_HINT()}>⚠ {tr('собес в письме неясен', 'the interview in the letter is not clear')}</span>}
-                {editable && e.letter.meeting?.unsure && (
-                  <>
-                    <Checked onClick={() => letterFacts([e.letter.id], { checked: true })} />
-                    {/* A cancellation has no row of its own: what the letter says of an interview is taken away here. */}
-                    <EventTools at={e.letter.date} failed="letter not changed" onRemove={() => letterFacts([e.letter.id], { meeting: null })} />
-                  </>
+                {editable && e.letter.meeting?.unsure && <Checked onClick={() => letterFacts([e.letter.id], { checked: true })} />}
+                {/* A cancellation has no row of its own (nor an unclear letter's interview): what the letter says of an interview is taken away here. */}
+                {editable && (e.letter.meeting?.unsure || e.letter.meeting?.cancelled) && (
+                  <EventTools at={e.letter.date} failed="letter not changed" removeTitle={tr('Убрать собес из письма: само письмо останется', 'Take the interview out of the letter: the letter stays')} onRemove={() => letterFacts([e.letter.id], { meeting: null })} />
                 )}
                 {editable && writerOf(e.letter) !== 'me' && e.letter.kind !== 'received' && (
                   <AsksToggle asks={e.letter.asks ?? writerOf(e.letter) === 'person'} onChange={(asks) => letterFacts([e.letter.id], { asks })} />
@@ -281,7 +279,11 @@ function Vacancy() {
                     <EventTools at={e.at} failed={`${e.kind} mark not changed`} onSave={editable ? (when) => markOn(e.kind as Mark['kind'], when) : undefined} onRemove={() => markOff(e.kind as Mark['kind'])} />
                   )}
                   {here && e.kind === 'outcome' && (
-                    <EventTools at={e.at} failed="outcome not changed" onRemove={async () => void (await changed(await saveOutcome(target, e.outcome, false)))} />
+                    <EventTools at={e.at} failed="outcome not changed" onRemove={async () => {
+                      // Null: it was kept in the browser (no folder, or the companion off).
+                      const app = await saveOutcome(target, e.outcome, false);
+                      await (app ? changed(app) : load());
+                    }} />
                   )}
                 </div>
                 {'resume' in e && e.resume && v.resume && <Changes resume={v.resume} here={here && !!a?.cvFile} />}

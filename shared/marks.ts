@@ -39,10 +39,15 @@ export interface HandMeeting {
   /** Made in the page. */
   id: string;
   at: string;
+  /** When it was added. */
+  addedAt?: string;
 }
 
+/** When it says they invited: its time, or when it was added if that was before (an interview set ahead). */
+export const handInvitedAt = (m: HandMeeting): string => (m.addedAt && m.addedAt < m.at ? m.addedAt : m.at);
+
 export const isHandMeetings = (l: unknown): l is HandMeeting[] =>
-  Array.isArray(l) && l.length <= 50 && l.every((m) => typeof m?.id === 'string' && /^[\w-]{1,64}$/.test(m.id) && typeof m.at === 'string' && !Number.isNaN(Date.parse(m.at)));
+  Array.isArray(l) && l.length <= 50 && l.every((m) => typeof m?.id === 'string' && /^[\w-]{1,64}$/.test(m.id) && typeof m.at === 'string' && !Number.isNaN(Date.parse(m.at)) && (m.addedAt === undefined || (typeof m.addedAt === 'string' && !Number.isNaN(Date.parse(m.addedAt)))));
 
 export const isTurn = (t: unknown): t is Turn => {
   const x = t as Turn;
@@ -131,8 +136,8 @@ export const sentLetter = (mail: SavedLetter[] = []): SavedLetter | undefined =>
 /** What says it was sent without its mark: the first such letter, a refusal or an interview (clicked, by a letter or added by hand); the earliest. */
 function proofOf(app: Markable & { mail?: SavedLetter[] }): { at: string; by: 'letter' | 'mark' } | undefined {
   const letter = sentLetter(app.mail);
-  // An interview added by hand in the timeline proves it as the mark does, once its time has come (never a sending dated ahead).
-  const hand = (app.meetings ?? []).map((m) => m.at).filter((at) => Date.parse(at) <= Date.now());
+  // An interview added by hand in the timeline proves it as the mark does, from when it says they invited (never a date ahead).
+  const hand = (app.meetings ?? []).map(handInvitedAt).filter((at) => Date.parse(at) <= Date.now());
   const mark = [app.interviewAt, app.rejectedAt, ...hand].filter((x): x is string => !!x).sort()[0];
   if (letter && !(mark && mark < letter.date)) return { at: letter.date, by: 'letter' };
   return mark ? { at: mark, by: 'mark' } : undefined;

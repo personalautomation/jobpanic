@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Markable, applyClick, applyMark, inOrder, sentByProof } from './marks.ts';
+import { type Markable, applyClick, applyMark, handInvitedAt, inOrder, sentByProof } from './marks.ts';
 import { mergeTurns } from './chat.ts';
 
 const at = (n: number) => `2026-01-0${n}T00:00:00.000Z`;
@@ -119,4 +119,12 @@ it('takes an interview added by hand for proof of sending once its time has come
   app.meetings = [{ id: 'h', at: '2026-12-01T10:00:00.000Z' }];
   expect(sentByProof(app)).toBe(true);
   expect(app).toMatchObject({ status: 'applied', appliedAt: '2026-12-01T10:00:00.000Z', appliedBy: 'mark' });
+});
+
+it('dates an interview added by hand ahead by when it was added', () => {
+  expect(handInvitedAt({ id: 'h', at: '2026-12-20T10:00:00Z', addedAt: '2026-12-08T09:00:00Z' })).toBe('2026-12-08T09:00:00Z');
+  expect(handInvitedAt({ id: 'h', at: '2026-12-01T10:00:00Z', addedAt: '2026-12-08T09:00:00Z' })).toBe('2026-12-01T10:00:00Z');
+  const app: Markable = { status: 'ready', meetings: [{ id: 'h', at: '2999-01-01T10:00:00Z', addedAt: '2026-12-01T09:00:00.000Z' }] };
+  expect(sentByProof(app)).toBe(true);
+  expect(app.appliedAt).toBe('2026-12-01T09:00:00.000Z');
 });
