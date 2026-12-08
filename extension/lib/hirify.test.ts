@@ -63,6 +63,16 @@ it('tells pages to apply on from other contacts', async () => {
   expect(fetched).toHaveBeenCalledExactlyOnceWith('https://api.hirify.me/api/agent/vacancies/7-pm/reveal', expect.objectContaining({ method: 'POST' }));
 });
 
+it('opens a LinkedIn short link to a chat as a contact, not a page', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) =>
+    url.includes('lnkd.in/a')
+      ? new Response('<a class="x" data-tracking-control-name="external_url_click" data-tracking-will-navigate href="https://t.me/nadzeya_recruiter">t.me</a>')
+      : url.includes('lnkd.in')
+        ? (() => { throw new TypeError('offline'); })()
+        : Response.json({ ok: true, data: { contacts: ['nadzeya_recruiter', 'https://lnkd.in/a', 'https://lnkd.in/b'] } })));
+  expect(await revealHirify('k', '7-pm')).toEqual({ links: ['https://lnkd.in/b'], contacts: ['nadzeya_recruiter'], charged: true });
+});
+
 it('keeps the words of an error answer out of the log', async () => {
   vi.stubGlobal('fetch', async () => Response.json({ ok: false, error: { message: 'write to hr@acme.com' } }, { status: 429 }));
   const e = await revealHirify('k', '7-pm').catch((e) => e);

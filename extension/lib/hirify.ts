@@ -6,7 +6,7 @@ import { hostOf } from '../../shared/urls.ts';
 import { withLog } from '../../shared/problems.ts';
 import { logProblem, withDetails } from './problems.ts';
 import type { PageCapture } from './extract.ts';
-import type { HirifyApplication } from '../../shared/telegram.ts';
+import { type HirifyApplication, telegramUsername } from '../../shared/telegram.ts';
 
 const API = 'https://api.hirify.me/api/agent';
 /** For Claude, not for the extension: the sign-in is in the browser, there is no key. */
@@ -100,15 +100,37 @@ export interface Revealed {
 
 const CHATS = ['t.me', 'telegram.me', 'wa.me'];
 
+/**
+ * Where a LinkedIn short link (lnkd.in) leads: its page before an external link names it. Anything else, or a failure,
+ * is left as it is (the link still works when opened). Without cookies: no LinkedIn account is needed.
+ */
+export async function unshorten(link: string): Promise<string> {
+  if (hostOf(link) !== 'lnkd.in') return link;
+  try {
+    const r = await fetch(link, { credentials: 'omit', signal: AbortSignal.timeout(8000) });
+    if (r.redirected && hostOf(r.url) && !['lnkd.in', 'linkedin.com'].includes(hostOf(r.url))) return r.url;
+    const html = await r.text();
+    const href = html.match(/<a\b[^>]*data-tracking-control-name="external_url_click"[^>]*>/)?.[0].match(/\bhref="([^"]+)"/)?.[1];
+    const target = href?.replace(/&amp;/g, '&');
+    return target && /^https?:\/\//i.test(target) && URL.canParse(target) ? target : link;
+  } catch {
+    return link;
+  }
+}
+
 /** Where to apply. Spends one reveal, only on a click of the user; the same vacancy again is free. */
 export async function revealHirify(key: string, slug: string): Promise<Revealed> {
   const d = await call(key, `/vacancies/${slug}/reveal`, 'POST');
   const values: unknown[] = (Array.isArray(d.contacts) ? d.contacts : []).map((c: any) => (typeof c === 'string' ? c : (c?.value ?? c?.url ?? c?.email)));
   const found = [...new Set(values.filter((v): v is string => typeof v === 'string' && !!v.trim()).map((v) => v.trim()))];
+  // A LinkedIn short link often leads to a chat (2026-12-07: lnkd.in -> t.me/<recruiter>): seen here, no tab is opened for it.
+  const opened = [...new Set(await Promise.all(found.map(unshorten)))];
+  // The same Telegram account once ("name" and t.me/name).
+  const unshortened = opened.filter((v, i) => { const u = telegramUsername(v); return !u || opened.findIndex((w) => telegramUsername(w)?.toLowerCase() === u.toLowerCase()) === i; });
   const isPage = (v: string) => /^https?:\/\//i.test(v) && URL.canParse(v) && !CHATS.includes(hostOf(v));
   return {
-    links: found.filter(isPage),
-    contacts: found.filter((v) => !isPage(v)),
+    links: unshortened.filter(isPage),
+    contacts: unshortened.filter((v) => !isPage(v)),
     charged: d.charged !== false,
     ...(typeof d.quota?.remaining === 'number' && { left: d.quota.remaining }),
   };
