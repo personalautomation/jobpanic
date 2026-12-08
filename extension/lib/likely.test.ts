@@ -20,6 +20,8 @@ it('suggests the outcome it has, then Дубль when sent or analysed before, �
   expect(likelyAction(d({ no: 'q2' }), undefined, null)).toBe('notMine');
   expect(likelyAction(d({ cached: true }), null, null)).toBe('duplicate');
   expect(likelyAction(d(), null, null)).toBe('apply');
+  // In work, not sent: a repeat of it is no duplicate (2026-12-08).
+  expect(likelyAction(d({ cached: true, sameUrl: true }), v({}), { status: 'prepared' } as Application)).toBe('apply');
   // This very page applied to: no duplicate; another page of a vacancy sent (found by its text): Дубль.
   expect(likelyAction(d({ cached: true, sameUrl: true }), v({ sent: true }), null)).toBeNull();
   expect(likelyAction(d({ cached: true, sameUrl: false }), v({ sent: true }), null)).toBe('duplicate');

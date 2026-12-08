@@ -12,7 +12,8 @@ export const linkedByDuplicate = (d: AnalyzeResponse, url: string): boolean => !
 
 /**
  * `v`: the vacancy's row in the browser, `app`: its application. The user's own outcome first (notMine, duplicate, gone: shown
- * again, likely the same), then sent before or analysed before (a repeat, whatever its address: "Дубль"; but not this very page sent), a failed filter
+ * again, likely the same), then sent before or analysed before (a repeat, whatever its address: "Дубль"; but not this very page sent,
+ * nor a vacancy in work: a folder, not sent), a failed filter
  * ("Не моё"), else applying. Null: nothing to suggest.
  */
 export function likelyAction(d: AnalyzeResponse, v: Vacancy | null | undefined, app: Application | null): Likely | null {
@@ -20,6 +21,9 @@ export function likelyAction(d: AnalyzeResponse, v: Vacancy | null | undefined, 
   const sent = v?.sent || app?.status === 'applied';
   // This very page was applied to (a repeat by its address, of a vacancy sent): it is no duplicate, nothing to do (the user, 2026-12-08).
   if (sent && d.cached && d.cachedBy?.sameUrl) return null;
+  // In work (its folder made, not sent): the same vacancy come back to, no duplicate; applying is next (the user, 2026-12-08:
+  // the original opened from Hirify, its resume made, was offered as "Дубль").
+  if (app && !sent) return 'apply';
   // Sent, or analysed before, on this page too: "Дубль" (the user, 2026-12-07, on a repeat that failed filters: "должно подсвечиваться дубль").
   if (sent || d.cached) return 'duplicate';
   if (failedFilters(d.result).length) return 'notMine';
