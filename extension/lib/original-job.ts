@@ -22,6 +22,11 @@ export async function runOriginalJob(tabId: number, key: string, job: OriginalJo
   // With the job: without a link the panel analyses Hirify's page here, also on its later runs (`doneOriginalJob`).
   await browser.storage.session.set({ [outcomeKey(key)]: outcome.revealed?.links.length ? outcome : { ...outcome, job } }).catch(() => {});
   await originalJobDone(key);
+  // From the Hirify window, only contacts: nothing to do in this tab, the window shows them (it reads the saved reveal).
+  if (job.back !== undefined && !outcome.error && !outcome.revealed?.links.length) {
+    await browser.windows.update(job.back, { focused: true }).catch(() => {});
+    await browser.tabs.remove(tabId).catch((e) => logProblem('Hirify contacts tab not closed', e));
+  }
   return outcome;
 }
 
@@ -56,6 +61,16 @@ export type SavedReveal = Pick<Revealed, 'links' | 'contacts'>;
 export async function savedReveal(slug: string): Promise<SavedReveal | undefined> {
   const k = revealedKey(slug);
   return (await browser.storage.local.get(k))[k] as SavedReveal | undefined;
+}
+
+/** Calls `on` with each reveal of the vacancy saved from now on (by the original's tab too); returns the unsubscribe. */
+export function onReveal(slug: string, on: (r: SavedReveal) => void): () => void {
+  const k = revealedKey(slug);
+  const listener = (changes: Record<string, { newValue?: unknown }>, area: string) => {
+    if (area === 'local' && changes[k]?.newValue) on(changes[k].newValue as SavedReveal);
+  };
+  browser.storage.onChanged.addListener(listener);
+  return () => browser.storage.onChanged.removeListener(listener);
 }
 
 async function revealAndCheck(tabId: number, job: OriginalJob, step: (s: 'reveal' | 'check') => void): Promise<OriginalOutcome> {

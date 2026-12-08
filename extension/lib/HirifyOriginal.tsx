@@ -1,8 +1,8 @@
 // "↗ Open the original" of a Hirify vacancy: in the side panel on its page, and in the Hirify queue's row of actions.
-// In the panel the click only opens the tab with its panel; that panel reveals, follows the link and checks it (`runOriginalJob`).
-// The Hirify window stays where it is, so it reveals first itself (the user's decision, 2026-12-08): only contacts are shown
-// there, the Telegram ones linked, for the resume and the sending in the same window; a link is offered for a second
-// click, which opens the tab as in the panel (Chrome opens its side panel only right after a click; its reveal again is free).
+// The click only opens the tab with its panel; that panel reveals, follows the link and checks it (`runOriginalJob`).
+// From the Hirify window it is one click too (the user's decision, 2026-12-08): the tab is opened at once (Chrome opens its
+// side panel only right after a click, before the reveal says whether there is a link); when Hirify gives only contacts,
+// the tab closes itself and the window, which reads the saved reveal, shows them, to apply to here.
 import { useEffect, useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
 import type { PageCapture } from '../../shared/prompt.ts';
@@ -10,7 +10,7 @@ import { telegramUsername } from '../../shared/telegram.ts';
 import { hostOf } from '../../shared/urls.ts';
 import type { AnalyzeResponse } from './companion.ts';
 import { hirifySlug } from './hirify.ts';
-import { type OriginalOutcome, type SavedReveal, revealAndSave, savedReveal } from './original-job.ts';
+import { type OriginalOutcome, type SavedReveal, onReveal, savedReveal } from './original-job.ts';
 import { useAction } from './action.ts';
 import { loadSettings } from './settings.ts';
 import { logProblem } from './problems.ts';
@@ -27,7 +27,7 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
   onRevealed?: () => void;
   /** In the Hirify queue's row of actions (the user's decision, 2026-12-02): the button highlighted, what it says under the row. */
   inRow?: boolean;
-  /** The Hirify window only: reveals here first (the window stays). */
+  /** The Hirify window only: what the reveal gave is shown here, and contacts alone close the tab (`back`). */
   inPlace?: boolean;
   /** The likely next step (lib/likely.ts): the button pulses. */
   pulse?: boolean;
@@ -40,22 +40,21 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
   const { busy, error, run } = useAction(id);
   // Revealed before (in this window or a tab): what it gave, with no Hirify call.
   const [known, setKnown] = useState<SavedReveal>();
+  // This window's id, known before the click: no await may come before openOriginalTab.
+  const [windowId, setWindowId] = useState<number>();
   useEffect(() => void loadSettings().then((s) => setApiKey(s.hirifyKey)), []);
   useEffect(() => {
-    if (inPlace && slug) void savedReveal(slug).then(setKnown).catch((e) => logProblem('Hirify reveal not read back', e));
+    if (!inPlace || !slug) return;
+    void savedReveal(slug).then(setKnown).catch((e) => logProblem('Hirify reveal not read back', e));
+    void browser.windows.getCurrent().then((w) => setWindowId(w.id)).catch((e) => logProblem('Hirify window id not read', e));
+    return onReveal(slug, setKnown); // revealed by the tab opened from here
   }, [inPlace, slug]);
   if (!slug || !apiKey) return null;
-
-  const reveal = () => run('Hirify contacts not revealed', async () => {
-    const r = await revealAndSave(await loadSettings(), slug, id);
-    setKnown(r);
-    onRevealed?.();
-  });
 
   // No await before openOriginalTab: it must run inside the click's user gesture.
   const open = () => run('Hirify original tab not opened', async () => {
     const v = d.result.vacancy;
-    await openOriginalTab({ slug, id, title: v.position || v.title, page });
+    await openOriginalTab({ slug, id, title: v.position || v.title, page, ...(inPlace && windowId !== undefined && { back: windowId }) });
     setOpened(true);
     onRevealed?.();
   });
@@ -80,7 +79,7 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
         )}
         {others.length > 0 && <span className="hirify-found small">{others.join(', ')}</span>}
         {!known.links.length && !known.contacts.length && <span className="hirify-found small">{tr('Hirify не дал ни ссылки, ни контактов.', 'Hirify gave no link and no contacts.')}</span>}
-        {(opened || error) && <span className="hirify-found small">{error || tr('Открыта в новой вкладке: её панель сверяет текст и разбирает вакансию.', 'Opened in a new tab: its panel checks the text and analyses the vacancy.')}</span>}
+        {((opened && known.links.length > 0) || error) && <span className="hirify-found small">{error || tr('Открыта в новой вкладке: её панель сверяет текст и разбирает вакансию.', 'Opened in a new tab: its panel checks the text and analyses the vacancy.')}</span>}
       </span>
     );
   }
@@ -88,13 +87,17 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
   const Box = inRow ? 'span' : 'div';
   return (
     <Box className={inRow ? 'hirify-open' : 'banner info small'}>
-      <button className={[inRow && 'primary', pulse && 'pulse'].filter(Boolean).join(' ') || undefined} onClick={inPlace ? reveal : open} disabled={busy} title={tr('Раскрыть контакты и открыть оригинал вакансии. Первый раз для вакансии тратит одно раскрытие Hirify, повторно бесплатно', 'Reveal the contacts and open the original. The first time for a vacancy takes one Hirify reveal; again it is free')}>
+      <button className={[inRow && 'primary', pulse && 'pulse'].filter(Boolean).join(' ') || undefined} onClick={open} disabled={busy} title={inPlace
+        ? tr('Раскрыть контакты: сайт откроется в новой вкладке, а Telegram и почта покажутся здесь, откликаться на них отсюда. Первый раз для вакансии тратит одно раскрытие Hirify, повторно бесплатно', 'Reveal the contacts: a site opens in a new tab, Telegram and e-mail are shown here, to apply to from here. The first time for a vacancy takes one Hirify reveal; again it is free')
+        : tr('Раскрыть контакты и открыть оригинал вакансии. Первый раз для вакансии тратит одно раскрытие Hirify, повторно бесплатно', 'Reveal the contacts and open the original. The first time for a vacancy takes one Hirify reveal; again it is free')}>
         {/* Short in the row: it must stay on one line (the user's request, 2026-12-03). */}
-        ↗ {inRow ? tr('Контакты', 'Contacts') : tr('Открыть оригинал', 'Open the original')}
+        ↗ {inRow ? tr('Откликнуться', 'Apply') : tr('Открыть оригинал', 'Open the original')}
       </button>
       {(opened || error) && (
         <div className={inRow ? 'hirify-found small' : 'sub'}>
-          {error || tr('Открыт в новой вкладке: её панель раскрывает ссылку, сверяет текст и разбирает оригинал.', 'Opened in a new tab: its panel reveals the link, checks the text and analyses the original.')}
+          {error || (inPlace
+            ? tr('Раскрываю в новой вкладке: сайт останется там, а если только контакты, вкладка закроется и они появятся здесь.', 'Revealing in a new tab: a site stays there; if there are only contacts, the tab closes and they appear here.')
+            : tr('Открыт в новой вкладке: её панель раскрывает ссылку, сверяет текст и разбирает оригинал.', 'Opened in a new tab: its panel reveals the link, checks the text and analyses the original.'))}
         </div>
       )}
     </Box>

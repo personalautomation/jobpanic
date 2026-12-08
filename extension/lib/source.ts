@@ -173,6 +173,11 @@ export interface OriginalJob {
   title: string;
   /** Hirify's page, without its markup. */
   page: PageCapture;
+  /**
+   * Opened from the Hirify window (its window id): when Hirify gives no link, only contacts, the tab closes itself and
+   * that window is brought back, where they are applied to (the user's decision, 2026-12-08).
+   */
+  back?: number;
 }
 
 /**

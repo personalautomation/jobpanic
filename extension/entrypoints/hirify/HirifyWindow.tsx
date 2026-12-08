@@ -186,19 +186,32 @@ export function HirifyWindow() {
     return next;
   };
 
-  // Back from another tab (the vacancy sent or given an outcome there): what is decided anywhere now needs nothing here.
+  // Back from another tab or window ("Apply" opens the original in a new window, which hides nothing here, so focus too):
+  // what is decided anywhere now needs nothing here, and the vacancy shown gets its application as it is now.
+  const shownRef = useRef<State | undefined>(undefined);
+  const [back, setBack] = useState(0);
   useEffect(() => {
     const again = () => {
       if (document.visibilityState !== 'visible' || !now.current.items) return;
+      setBack((n) => n + 1);
       void pagesDecided()
         .then((pages) => {
           const list = elsewhere(now.current.items ?? [], now.current.decided, pages).filter((i) => !i.read);
           if (list.length) record(list, 'elsewhere');
         })
         .catch((e) => logProblem('Hirify queue: decided vacancies not read', e));
+      const st = shownRef.current;
+      if (st?.kind !== 'done') return;
+      void applicationOf([st.data.sessionId, st.data.clientId ?? ''].filter(Boolean))
+        .then((a) => a && setLiveMap((m) => ({ ...m, [st.data.sessionId]: a })))
+        .catch((e) => logProblem('Hirify queue: application not read again', e));
     };
     document.addEventListener('visibilitychange', again);
-    return () => document.removeEventListener('visibilitychange', again);
+    window.addEventListener('focus', again);
+    return () => {
+      document.removeEventListener('visibilitychange', again);
+      window.removeEventListener('focus', again);
+    };
   }, []);
 
   // Taken down: decided by itself and left out of the window; the one after it takes its place.
@@ -243,6 +256,7 @@ export function HirifyWindow() {
 
   // The vacancy shown, analysed and not decided here (a view is no outcome), holds the window (lib/decision.ts).
   const shownState = item ? entries[itemKey(item)]?.state : undefined;
+  shownRef.current = shownState;
   const outcome = item ? decided[itemKey(item)] : undefined;
   const holdIds = shownState?.kind === 'done' ? [shownState.data.sessionId, shownState.data.clientId ?? ''].filter(Boolean) : [];
   useHold({
@@ -254,7 +268,7 @@ export function HirifyWindow() {
   });
   // Read again for each vacancy shown and each change of its application.
   const shownApp = shownState ? appOf(shownState, live) : null;
-  const stateOf = useVacancyStates(shownApp, holdIds[0]);
+  const stateOf = useVacancyStates(shownApp, holdIds[0], back);
 
   /** ← →: a vacancy left once its analysis (or its error) was shown counts as read (the user's decision, 2026-12-02). */
   const go = (n: number) => {
@@ -314,7 +328,7 @@ export function HirifyWindow() {
           <button disabled={at >= shown.length - 1} onClick={() => go(Math.min(at, shown.length - 1) + 1)}>{tr('Следующая', 'Next')} →</button>
         </div>
         <div className="row hirify-nav hirify-actions">
-          {/* A choice on a button is said by its highlight; a reveal by "Apply" in place of "Contacts". */}
+          {/* A choice on a button is said by its highlight; a reveal by the contacts shown beside "Apply". */}
           {decision ? (
             <span>
               {decision !== chosen && decision !== 'revealed' ? label(decision) : <span className="muted small">{fmtDate(item!.at)}</span>}
@@ -364,6 +378,16 @@ function SkippedList({ skipped }: { skipped: HirifySkipped[] }) {
       ))}
     </details>
   );
+}
+
+/**
+ * The application of the vacancy of these analyses, from the browser's copy: one made or marked sent in another tab (the
+ * original's, opened by "Apply") is shown here too. Undefined when it has none.
+ */
+async function applicationOf(ids: string[]): Promise<Application | undefined> {
+  const [d, m] = await Promise.all([dashboard(false), userMarks()]);
+  const v = vacancies({ ...d, ...m }).find((x) => ids.some((id) => x.ids.includes(id)));
+  return v && d.applications.find((a) => a.sessionIds.some((id) => v.ids.includes(id)));
 }
 
 /** `gone`: taken down from Hirify, not shown. */
