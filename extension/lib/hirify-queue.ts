@@ -69,9 +69,8 @@ export function readUpTo(items: (Pick<HirifyQueueItem, 'messageId' | 'slug'> & {
   return upTo;
 }
 
-/** The queue's vacancies not decided yet. */
 /** Those still to decide: the messages read before the queue (only to go back to) need nothing. */
-export const undecided = (items: HirifyQueueItem[], decided: Decisions) => items.filter((i) => !i.read && !decided[itemKey(i)]);
+export const undecided = <T extends HirifyQueueItem>(items: T[], decided: Decisions) => items.filter((i) => !i.read && !decided[itemKey(i)]);
 
 /**
  * The vacancies of the queue decided outside the window, not decided in it: by `decidedPages`, the canonical addresses

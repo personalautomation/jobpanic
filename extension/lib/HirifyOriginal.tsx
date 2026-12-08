@@ -114,7 +114,7 @@ export function HirifySite({ url }: { url: string }) {
 }
 
 /** In the panel of an original's tab, and on its waiting page: what the reveal gave. */
-export function RevealedInfo({ o, unchecked }: { o: OriginalOutcome; unchecked?: boolean }) {
+export function RevealedInfo({ o }: { o: OriginalOutcome }) {
   const r = o.revealed;
   // What the reveal cost is news only for a moment (the user's request, 2026-12-03).
   const [costShown, setCostShown] = useState(true);
@@ -144,7 +144,7 @@ export function RevealedInfo({ o, unchecked }: { o: OriginalOutcome; unchecked?:
             </div>
           )}
           {!r.links.length && !r.contacts.length && <div>{tr('Hirify не дал ни ссылки, ни контактов.', 'Hirify gave no link and no contacts.')}</div>}
-          {r.links.length > 0 && !unchecked && (
+          {r.links.length > 0 && (
             <div>
               {o.linked
                 ? tr('Тексты совпали: анализы связаны.', 'The texts match: the analyses are linked.')

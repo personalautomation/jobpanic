@@ -281,7 +281,7 @@ export function HirifyWindow() {
   const likely = !decision && !chosen && entry?.state.kind === 'done' ? likelyAction(entry.state.data, shownVacancy, appOf(entry.state, live)) : null;
   const left = undecided(shown, decided).length;
   /** Earlier vacancies not decided (of its own message too): until they are, this one's message is not marked read. */
-  const waiting = item?.mail ? 0 : items.filter((i) => !i.mail && i.messageId <= (item?.messageId ?? 0) && i !== item && !i.read && !decided[itemKey(i)]).length;
+  const waiting = item?.mail ? 0 : undecided(items, decided).filter((i) => !i.mail && i.messageId <= (item?.messageId ?? 0) && i !== item).length;
   /** What a decision does to it, for the buttons' tooltips. */
   const then = item?.read ? tr('отметить и к следующей (в Telegram ничего не меняется)', 'mark it and go on (nothing changes in Telegram)')
     : item?.mail ? tr('убрать из очереди и перейти к следующей (в Gmail ничего не меняется)', 'out of the queue, on to the next one (nothing changes in Gmail)')

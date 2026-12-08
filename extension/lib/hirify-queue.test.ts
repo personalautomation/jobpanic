@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { elsewhere, readUpTo, settled } from './hirify-queue.ts';
+import { elsewhere, readUpTo, settled, undecided } from './hirify-queue.ts';
 
 const at = '2026-12-05T10:00:00.000Z';
 const item = (messageId: number, slug = `${messageId}-job`) => ({ messageId, slug, at, title: '' });
@@ -37,4 +37,8 @@ describe('elsewhere', () => {
     const pages = new Set(['https://hirify.me/jobs/1526524-director-of-ai', 'https://hirify.me/jobs/2-third']);
     expect(elsewhere(list, { '30:2-third': 'no' }, pages).map((i) => i.messageId)).toEqual([10]);
   });
+});
+
+it('undecided leaves out the decided and the messages read before the queue', () => {
+  expect(undecided([item(1), { ...item(2), read: true }, item(3)], { [`3:3-job`]: 'no' }).map((i) => i.messageId)).toEqual([1]);
 });
