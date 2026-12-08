@@ -319,6 +319,8 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .hirify-actions button, .hirify-actions .hirify-site { padding: 4px 8px; font-size: 13px; white-space: nowrap; }
 .hirify-actions > span:last-child { white-space: nowrap; }
 .hirify-open > button.primary { font-weight: 600; }
+/* The choice made before in the Hirify window. */
+.hirify-actions button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); font-weight: 600; }
 .hirify-found { order: 9; flex-basis: 100%; background: var(--card); border-left: 3px solid var(--accent); border-radius: 4px; padding: 6px 8px; }
 @media (max-width: 1000px) { .hirify-page { grid-template-columns: 1fr; height: auto; } .hirify-page > * { overflow: visible; } }
 .hirify-vacancy .skills .chip { border: 1px solid var(--line); font-size: 14px; }
