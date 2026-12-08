@@ -19,7 +19,7 @@ import { type Application, decideMailOffer, hirifyQueue, mailOffers, markHirifyR
 import type { MailOffer } from '../../../shared/mail.ts';
 import type { PageCapture } from '../../lib/extract.ts';
 import { HirifyGone, type HirifyVacancy, readHirifyVacancy } from '../../lib/hirify.ts';
-import { type Decision, type Decisions, type Later, type QueueItem, elsewhere, hirifyPage, itemKey, loadDecisions, loadLater, mailItem, messageOfKey, pageOf, readUpTo, saveDecisions, saveLater, settled } from '../../lib/hirify-queue.ts';
+import { type Decision, type Decisions, type Later, type QueueItem, elsewhere, hirifyPage, itemKey, loadDecisions, loadLater, mailItem, messageOfKey, pageOf, readUpTo, saveDecisions, saveLater, settled, undecided } from '../../lib/hirify-queue.ts';
 import { decidedPages, vacancies } from '../../lib/dashboard.ts';
 import { dashboard } from '../../lib/engine-client.ts';
 import { likelyAction, linkedByDuplicate } from '../../lib/likely.ts';
@@ -192,7 +192,7 @@ export function HirifyWindow() {
       if (document.visibilityState !== 'visible' || !now.current.items) return;
       void pagesDecided()
         .then((pages) => {
-          const list = elsewhere(now.current.items ?? [], now.current.decided, pages).filter((i) => !(i as Read).read);
+          const list = elsewhere(now.current.items ?? [], now.current.decided, pages).filter((i) => !i.read);
           if (list.length) record(list, 'elsewhere');
         })
         .catch((e) => logProblem('Hirify queue: decided vacancies not read', e));
@@ -278,10 +278,14 @@ export function HirifyWindow() {
     : item && later.some((l) => l.slug === item.slug) ? 'later' : undefined;
   const pressed = (d: Decision) => ({ 'aria-pressed': chosen === d });
   // Its likely next step pulses, while it is not decided here (lib/likely.ts).
-  const likely = !decision && !chosen && entry?.state.kind === 'done' ? likelyAction(entry.state.data, stateOf(entry.state.data.sessionId, entry.state.data.clientId), appOf(entry.state, live)) : null;
-  const left = shown.filter((i) => !decided[itemKey(i)] && !i.read).length;
+  const likely = !decision && !chosen && entry?.state.kind === 'done' ? likelyAction(entry.state.data, shownVacancy, appOf(entry.state, live)) : null;
+  const left = undecided(shown, decided).length;
   /** Earlier vacancies not decided (of its own message too): until they are, this one's message is not marked read. */
   const waiting = item?.mail ? 0 : items.filter((i) => !i.mail && i.messageId <= (item?.messageId ?? 0) && i !== item && !i.read && !decided[itemKey(i)]).length;
+  /** What a decision does to it, for the buttons' tooltips. */
+  const then = item?.read ? tr('отметить и к следующей (в Telegram ничего не меняется)', 'mark it and go on (nothing changes in Telegram)')
+    : item?.mail ? tr('убрать из очереди и перейти к следующей (в Gmail ничего не меняется)', 'out of the queue, on to the next one (nothing changes in Gmail)')
+    : tr('пометить прочитанным в Telegram и перейти к следующей', 'mark it read in Telegram and go to the next one');
   const label = (d: Decision) =>
     d === 'gone' ? tr('снята с Hirify', 'taken down from Hirify') : d === 'duplicate' ? tr('⧉ дубль: уже подавался', '⧉ duplicate: applied already') : d === 'seen' ? tr('👁 прочитана', '👁 read') :
     d === 'no' ? tr('✕ не моё', '✕ not mine') : d === 'later' ? tr('⏸ позже', '⏸ later') : d === 'revealed' ? tr('↗ раскрыта', '↗ revealed') : tr('✓ решена вне окна', '✓ decided elsewhere');
@@ -322,8 +326,8 @@ export function HirifyWindow() {
             <HirifyOriginal key={entry.state.data.clientId ?? entry.state.data.sessionId} d={entry.state.data} page={entry.state.page} onRevealed={() => void decide('revealed')} inRow inPlace pulse={likely === 'apply'} />
           )}
           <span>
-            <button className={likely === 'duplicate' ? 'pulse' : undefined} {...pressed('duplicate')} onClick={() => void decide('duplicate')} title={item?.read ? tr('Уже подавался на неё: отметить и к следующей (в Telegram ничего не меняется)', 'Applied to it already: mark it and go on (nothing changes in Telegram)') : item?.mail ? tr('Уже подавался на неё: убрать из очереди и перейти к следующей', 'Applied to it already: out of the queue, on to the next one') : tr('Уже подавался на неё: пометить прочитанным в Telegram и перейти к следующей', 'Applied to it already: mark it read in Telegram and go to the next one')}>⧉ {tr('Дубль', 'Duplicate')}</button>{' '}
-            <button className={likely === 'notMine' ? 'pulse' : undefined} {...pressed('no')} onClick={() => void decide('no')} title={item?.read ? tr('Не подходит: отметить и к следующей (в Telegram ничего не меняется)', 'Not a fit: mark it and go on (nothing changes in Telegram)') : item?.mail ? tr('Не подходит: убрать из очереди и перейти к следующей (в Gmail ничего не меняется)', 'Not a fit: out of the queue, on to the next one (nothing changes in Gmail)') : tr('Не подходит: пометить прочитанным в Telegram и перейти к следующей', 'Not a fit: mark it read in Telegram and go to the next one')}>✕ {tr('Не моё', 'Not mine')}</button>{' '}
+            <button className={likely === 'duplicate' ? 'pulse' : undefined} {...pressed('duplicate')} onClick={() => void decide('duplicate')} title={`${tr('Уже подавался на неё', 'Applied to it already')}: ${then}`}>⧉ {tr('Дубль', 'Duplicate')}</button>{' '}
+            <button className={likely === 'notMine' ? 'pulse' : undefined} {...pressed('no')} onClick={() => void decide('no')} title={`${tr('Не подходит', 'Not a fit')}: ${then}`}>✕ {tr('Не моё', 'Not mine')}</button>{' '}
             <button {...pressed('later')} onClick={() => void decide('later')} title={item?.mail || item?.read ? tr('В список «Отложенные» и к следующей', 'To the "Later" list and on to the next one') : tr('В список «Отложенные» и к следующей; в Telegram пометить прочитанным', 'To the "Later" list and on to the next one; marked read in Telegram')}>⏸ {tr('Позже', 'Later')}</button>
           </span>
         </div>
@@ -362,8 +366,8 @@ function SkippedList({ skipped }: { skipped: HirifySkipped[] }) {
   );
 }
 
-/** `read`: marked read in Telegram in this window; `gone`: taken down from Hirify, not shown. */
-type Read = QueueItem & { read?: boolean; gone?: boolean };
+/** `gone`: taken down from Hirify, not shown. */
+type Read = QueueItem & { gone?: boolean };
 
 /** A letter decided: out of the companion's list (a failure only means it is offered again next time). */
 const forgetOffer = async (o: MailOffer) =>

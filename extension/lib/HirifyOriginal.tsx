@@ -10,8 +10,7 @@ import { telegramUsername } from '../../shared/telegram.ts';
 import { hostOf } from '../../shared/urls.ts';
 import type { AnalyzeResponse } from './companion.ts';
 import { hirifySlug } from './hirify.ts';
-import { type OriginalOutcome, revealAndSave, savedReveal } from './original-job.ts';
-import type { Revealed } from './hirify.ts';
+import { type OriginalOutcome, type SavedReveal, revealAndSave, savedReveal } from './original-job.ts';
 import { useAction } from './action.ts';
 import { loadSettings } from './settings.ts';
 import { logProblem } from './problems.ts';
@@ -37,11 +36,10 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
   const slug = hirifySlug(page.url);
   const [apiKey, setApiKey] = useState('');
   const [opened, setOpened] = useState(false);
-  const [here, setHere] = useState<OriginalOutcome>();
   // Logged once, by run; Hirify's own words stay out of the log (withLog in hirify.ts).
   const { busy, error, run } = useAction(id);
   // Revealed before (in this window or a tab): what it gave, with no Hirify call.
-  const [known, setKnown] = useState<Pick<Revealed, 'links' | 'contacts'>>();
+  const [known, setKnown] = useState<SavedReveal>();
   useEffect(() => void loadSettings().then((s) => setApiKey(s.hirifyKey)), []);
   useEffect(() => {
     if (inPlace && slug) void savedReveal(slug).then(setKnown).catch((e) => logProblem('Hirify reveal not read back', e));
@@ -50,7 +48,6 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
 
   const reveal = () => run('Hirify contacts not revealed', async () => {
     const r = await revealAndSave(await loadSettings(), slug, id);
-    setHere({ revealed: r, linked: false });
     setKnown(r);
     onRevealed?.();
   });
@@ -88,17 +85,13 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
     );
   }
 
-  const link = here?.revealed?.links[0];
-  const telegram = here?.revealed?.contacts.some((c) => telegramUsername(c));
   const Box = inRow ? 'span' : 'div';
   return (
     <Box className={inRow ? 'hirify-open' : 'banner info small'}>
-      <button className={[inRow && 'primary', pulse && 'pulse'].filter(Boolean).join(' ') || undefined} onClick={inPlace && !link ? reveal : open} disabled={busy} title={tr('Раскрыть контакты и открыть оригинал вакансии. Первый раз для вакансии тратит одно раскрытие Hirify, повторно бесплатно', 'Reveal the contacts and open the original. The first time for a vacancy takes one Hirify reveal; again it is free')}>
+      <button className={[inRow && 'primary', pulse && 'pulse'].filter(Boolean).join(' ') || undefined} onClick={inPlace ? reveal : open} disabled={busy} title={tr('Раскрыть контакты и открыть оригинал вакансии. Первый раз для вакансии тратит одно раскрытие Hirify, повторно бесплатно', 'Reveal the contacts and open the original. The first time for a vacancy takes one Hirify reveal; again it is free')}>
         {/* Short in the row: it must stay on one line (the user's request, 2026-12-03). */}
         ↗ {inRow ? tr('Контакты', 'Contacts') : tr('Открыть оригинал', 'Open the original')}
       </button>
-      {here && <RevealedInfo o={here} unchecked />}
-      {link && !opened && <span className="hirify-found small">{tr(`Hirify дал ссылку: ${hostOf(link)}. Нажмите «↗ Контакты» ещё раз: откроется вкладка, где она сверяется и разбирается.${telegram ? ' Контакт в Telegram при этом остаётся: отправка резюме ему — здесь, как сказано выше.' : ''}`, `Hirify gave a link: ${hostOf(link)}. Click “↗ Contacts” again: a tab opens where it is checked and analysed.${telegram ? ' The Telegram contact stays all the same: the resume is sent to it here, as said above.' : ''}`)}</span>}
       {(opened || error) && (
         <div className={inRow ? 'hirify-found small' : 'sub'}>
           {error || tr('Открыт в новой вкладке: её панель раскрывает ссылку, сверяет текст и разбирает оригинал.', 'Opened in a new tab: its panel reveals the link, checks the text and analyses the original.')}

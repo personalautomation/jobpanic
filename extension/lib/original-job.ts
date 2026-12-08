@@ -52,9 +52,10 @@ export async function revealAndSave(s: Settings, slug: string, id: string | unde
 const revealedKey = (slug: string) => `hirifyRevealed:${slug}`;
 
 /** What an earlier reveal of the vacancy gave, in this browser (since 2026-12-08). */
-export async function savedReveal(slug: string): Promise<Pick<Revealed, 'links' | 'contacts'> | undefined> {
+export type SavedReveal = Pick<Revealed, 'links' | 'contacts'>;
+export async function savedReveal(slug: string): Promise<SavedReveal | undefined> {
   const k = revealedKey(slug);
-  return (await browser.storage.local.get(k))[k] as Pick<Revealed, 'links' | 'contacts'> | undefined;
+  return (await browser.storage.local.get(k))[k] as SavedReveal | undefined;
 }
 
 async function revealAndCheck(tabId: number, job: OriginalJob, step: (s: 'reveal' | 'check') => void): Promise<OriginalOutcome> {
