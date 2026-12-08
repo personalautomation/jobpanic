@@ -30,7 +30,7 @@ import { useLang } from '../../lib/lang.ts';
 import { duplicateOfRepeat, useHold } from '../../lib/DecisionBar.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
-import { Analysis, type State, appOf } from '../sidepanel/App.tsx';
+import { Analysis, type State, appOf } from '../sidepanel/Analysis.tsx';
 
 interface Entry {
   vacancy?: HirifyVacancy;
