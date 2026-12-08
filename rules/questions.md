@@ -23,6 +23,10 @@ Filters:
   wider area wins over the countries named in the location line. Time zones are working hours, not a place: "Remote (EST/PST/CT)",
   "US hours" or "overlap with CET" alone never make the answer no (from Lisbon EST is 14:00 to 22:00);
   only a stated country, residence or work authorization does. Mention such hours in q9.
+  A US employment type required for the role ("W2 only", "must work on W2", "no C2C") means US work authorization:
+  the answer is no at about 80% (stated outright, "US citizens or green card holders only", it is a confident no).
+  W2 written only next to the pay, as the basis of the rate ("Rate: $45 to $55/hr W2", "the pay range reflects a W2
+  hourly rate; other employment options may be available"), is no requirement and decides nothing here.
 - q3 Can the job be done without mandatory languages other than English, Russian and Portuguese?
   Answer no only if another language (German, French, Spanish, Dutch, Polish and so on) is clearly
   required: "required", "must have", "fluent X is mandatory", "you speak X" in the requirements, or a
@@ -39,8 +43,11 @@ Filters:
   daily rate times 220 working days; an hourly rate times 1760 hours) and to EUR at an approximate rate; take gross pay
   when it is not said. The minimum never includes VAT: a contractor's or B2B rate "net", "+ VAT" or "VAT invoice"
   means without VAT, and is compared as it is, never raised as if it were pay after income tax (60 to 100 PLN an hour
-  net on B2B is at most about 41000 EUR a year: no against 50000). In the justification give the stated pay and what it is in EUR a year. When qs_stated is no,
+  net on B2B is at most about 41000 EUR a year: no against 50000). qs is about the amount only: where the job may be done, the employment type (W2, B2B, contract) and other
+  conditions never make it no (they belong to q2 and q9); when the amount (the top of a range) reaches the minimum the answer is yes, whatever else the justification says. In the justification give the stated pay and what it is in EUR a year. When qs_stated is no,
   answer no with confidence 0 and an empty justification: it is not shown.
+- qs_far Is the stated pay far below the minimum: the top of the range, converted as in qs, under two thirds of the
+  minimum? Not shown, it only colours qs. When the pay is not stated or reaches the minimum, the answer is no. Answer it once.
 Strengths (quote the vacancy text that proves a yes). Answer yes whenever the vacancy asks for or
 clearly values the topic, in the product, the projects or the way of working; it does not have to be
 the main theme of the role:
@@ -100,3 +107,19 @@ Not mine and special fit (always fill both; the panel decides what to show):
 Format of the justification for q9 and q10: 1 to 5 bullet items, one per line, each line starts with
 "- ". Each item is one short point in the output language followed by the exact supporting quote from the vacancy
 in «». For q9 and q10 leave the quotes list empty: the quotes live inside the items.
+
+Overall score (score: value and justification):
+- value, 0 to 100: how well this vacancy fits the candidate as a whole, judged against the candidate's resumes
+  (<candidate_resumes>; without them, the profile): the role and its level, the domain, the duties and the stack
+  the resumes show, and the filters above. 80 to 100: the resumes could have been written for it; 60 to 79: a good
+  fit with gaps; 40 to 59: a stretch; 20 to 39: little in common; 0 to 19: not the candidate's field at all.
+- A failed filter (q1, q2 or q3 no) keeps the value at 30 or below; working Portuguese required, or the stated pay
+  below the minimum, lowers it by about 15.
+- A narrow specialization named in the job title that the resumes do not show lowers the value strongly, to 40 or
+  below even when the rest fits: Cybersecurity, Information Security, SAP, Salesforce, Oracle, Workday, Network,
+  Telecom, Hardware, Embedded, Manufacturing, Construction, Clinical Operations without software, Marketing,
+  Creative or Design agency, Game art and the like. The same specialization asked for only in the requirements
+  lowers it less (by about 10 to 20). A specialization the resumes do show (healthcare software, banking, crypto,
+  DWH or BI, AI) raises it, and so does every strength (q4 to q6, q7_crypto, q7_banking yes): each adds to the value.
+- The value is not shown in the report.
+- justification: 1 to 3 short sentences in the output language, what raised the value and what lowered it.

@@ -27,10 +27,10 @@ export function RepeatInfo({ d, v }: { d: AnalyzeResponse; /** That vacancy's ro
             `A repeat is found by the same address or by a text matching from ${SAME_SIMILARITY * 100}%. The closer to 100%, the surer; when in doubt press ↻.`,
           )}
         >
-          {sure ? '✓' : '≈'} {by.sameUrl ? tr(`тот же адрес, текст ${by.similarity}%`, `same address, text ${by.similarity}%`) : tr(`по тексту: ${by.similarity}%`, `by the text: ${by.similarity}%`)}
+          {sure ? '✓' : '≈'} {by.sameUrl ? tr(`адрес, ${by.similarity}%`, `address, ${by.similarity}%`) : tr(`текст ${by.similarity}%`, `text ${by.similarity}%`)}
         </span>
       )}
-      {v && <> {tr('Что с той вакансией', 'What became of it')}: <StateBadge v={v} />.</>}
+      {v && <> <StateBadge v={v} /></>}
     </>
   );
 }
@@ -50,12 +50,12 @@ export function PreviousBanner({ d, app, v, onForce }: { d: AnalyzeResponse; app
       ) : null}
       {d.cached ? (
         <div className="sub">
-          {tr(`Уже анализировали ${fmtDate(d.cachedAt)}, показан тот анализ без нового запроса к Claude`, `Analysed before on ${fmtDate(d.cachedAt)}; that analysis is shown without a new Claude request`)}
-          {p.sameCount > 1 ? tr(` (всего анализов этой вакансии: ${p.sameCount})`, ` (analyses of this vacancy: ${p.sameCount})`) : ''}. <RepeatInfo d={d} v={v} />{' '}
-          <a href="#" onClick={(e) => (e.preventDefault(), onForce())}>↻ {tr('Проанализировать заново', 'Analyse again')}</a>
+          {/* One line (the user, 2026-12-08): the words are in the tooltips. */}
+          <span title={tr('Анализировали', 'Analysed')}>{fmtDate(d.cachedAt)}</span> <RepeatInfo d={d} v={v} />{' '}
+          <a href="#" title={tr('Проанализировать заново', 'Analyse again')} onClick={(e) => (e.preventDefault(), onForce())}>↻</a>
         </div>
       ) : same.length ? (
-        <div className="sub">{tr(`Эту вакансию уже анализировали ${fmtDate(same[0]?.createdAt)} (анализов до этого: ${p.sameCount}).`, `This vacancy was analysed before on ${fmtDate(same[0]?.createdAt)} (earlier analyses: ${p.sameCount}).`)}</div>
+        <div className="sub">{tr(`Анализировали ${fmtDate(same[0]?.createdAt)}.`, `Analysed on ${fmtDate(same[0]?.createdAt)}.`)}</div>
       ) : null}
       {similar.length > 0 && (
         <div className="sub">

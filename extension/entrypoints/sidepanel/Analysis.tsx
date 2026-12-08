@@ -4,7 +4,10 @@ import { likelyAction } from '../../lib/likely.ts';
 import { useState } from 'react';
 import {
   type QuestionId,
+  type Score,
+  clampPct,
   cvTemplate,
+  farLowPay,
   FILTERS,
   failedFilters,
   lineNumber,
@@ -126,6 +129,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
         key={id}
         id={id}
         a={r.answers[id]!}
+        far={id === 'qs' && farLowPay(r)}
         extra={lineMark(r, id) && <b className="maybe" title={justificationText(r.portuguese!)}> · {lineMark(r, id)}</b>}
       />
     );
@@ -146,7 +150,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
         // No status from the browser's memory: it may be old. It and the actions come with the companion.
         <div className={`banner small ${state.link === 'waiting' ? 'info' : 'warn'}`}>
           {state.link === 'waiting' && <span className="spinner-inline" />}{' '}
-          {d.cached ? <>{tr(`Уже анализировали ${fmtDate(d.cachedAt)}, показан тот анализ.`, `Analysed before on ${fmtDate(d.cachedAt)}; that analysis is shown.`)} <RepeatInfo d={d} /></> : tr('Анализ готов.', 'The analysis is ready.')}{' '}
+          {d.cached ? <><span title={tr('Анализировали', 'Analysed')}>{fmtDate(d.cachedAt)}</span> <RepeatInfo d={d} /></> : tr('Анализ готов.', 'The analysis is ready.')}{' '}
           {state.link === 'waiting'
             ? tr('Связываюсь с companion…', 'Contacting the companion…')
             : state.link === 'unsaved'
@@ -183,16 +187,21 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
           </summary>
           <div className="sub">{justificationText(r.answers.q1)}</div>
         </details>
-      ) : failed.length ? (
+      ) : failed.length && !r.score ? (
+        // With a score the ring says it (a red dot): no line of its own.
         <div className="banner warn">{tr('Не пройдены фильтры', 'Failed filters')}: {failed.map(lineNumber).join(', ')}</div>
       ) : null}
 
       <section>
         <div className="vacancy">
-          <div className="title">{r.vacancy.title}</div>
-          <div className="muted oneline" title={[r.vacancy.company, r.vacancy.location].filter(Boolean).join(' · ')}>
-            {[r.vacancy.company, r.vacancy.location].filter(Boolean).join(' · ')}
+          <div className="vacancy-text">
+            <div className="title">{r.vacancy.title}</div>
+            <div className="muted oneline" title={[r.vacancy.company, r.vacancy.location].filter(Boolean).join(' · ')}>
+              {[r.vacancy.company, r.vacancy.location].filter(Boolean).join(' · ')}
+            </div>
           </div>
+          {/* Collected to train a filter later (the user's decision, 2026-12-08); older analyses have none. */}
+          {r.score && <ScoreRing score={r.score} failed={d.template === 'not_mine' ? [] : failed} />}
         </div>
       </section>
 
@@ -225,6 +234,26 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
           {d.sessionPath && ` · ${tr('лог', 'log')}: ${d.sessionPath}`}
         </p>
       </footer>
+    </div>
+  );
+}
+
+/** The overall score as a ring beside the title: it takes no line of its own; the justification is its tooltip. */
+/** The overall score as a ring beside the title; a red dot on it: the filters that failed (their banner is gone). */
+function ScoreRing({ score, failed }: { score: Score; failed: QuestionId[] }) {
+  const value = clampPct(score.value);
+  const r = 18;
+  const length = 2 * Math.PI * r;
+  const tone = value >= 60 ? 'yes' : value >= 40 ? 'maybe' : 'no';
+  const failedText = failed.length ? `${tr('Не пройдены фильтры', 'Failed filters')}: ${failed.map(lineNumber).join(', ')}\n` : '';
+  return (
+    <div className={`score-ring ${tone}`} title={`${failedText}${tr('Общий скоринг', 'Overall score')}: ${value}/100\n${score.justification}`}>
+      {failed.length > 0 && <i className="failed-dot" />}
+      <svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <circle cx="22" cy="22" r={r} className="track" />
+        <circle cx="22" cy="22" r={r} className="bar" strokeDasharray={`${(length * value) / 100} ${length}`} transform="rotate(-90 22 22)" />
+      </svg>
+      <span>{value}</span>
     </div>
   );
 }

@@ -319,7 +319,7 @@ const searchBoards = (s: Settings, company: string, title: string) =>
 async function sync(s: Settings): Promise<boolean> {
   await flush();
   return oneAtATime(async () => {
-    const rules = await companion<Rules>(s, '/rules');
+    const rules = await companion<Rules>(s, '/rules', { settings: folders(s) });
     if (!rules) return false;
     if (isRules(rules)) await store.putRules(rules);
     for (;;) {

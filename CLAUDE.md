@@ -173,7 +173,13 @@ Format is fixed by the user: `N. <question> **Да**/**Нет** — NN%: justifi
 (in English: English wording and **Yes**/**No**). A note goes right after the percent: `— NN% (нужен PT): …` on line 3.
 Ids and numbers: the ids q1-q10 (data, rules, code) are as before; the pay `qs` came later and is line 4, so the number a
 line shows is its place in `QUESTION_IDS` (`lineNumber`): q4 is line 5, q8 line 9, q9 line 10, q10 line 11. Below, qN is an id.
-In the panel every line is a `<details>` with the justification, collapsed unless confidence < 70%.
+The overall score (`score`: value 0-100 and justification; the user's decision, 2026-12-08) is collected to train a filter
+that will later hide low scores from the manual review: shown in the panel as a ring beside the vacancy's title (the justification is its tooltip; a red dot on it = failed filters, which then have no banner of their own;), never in the copied report.
+The model judges it against the master resumes: the companion reads them from masterCV (PM, Director) as `resumes.md` of the
+rules (`readResumes`, read again when a file changes; also sent with `POST /rules`, so the extension has them after a sync), and
+they go first in the system prompt, cached for an hour apart from the rules (`RESUMES_END`, `systemBlocks` in shared/api.ts).
+A narrow specialization in the title the resumes do not show (Cybersecurity, SAP, Hardware…) lowers it, every strength (q4-q7 yes) raises it (rules/questions.md).
+In the panel every line is a `<details>` with the justification, collapsed unless confidence < 70% (the strengths q4-q7 stay collapsed always).
 When the vacancy is not mine at all (q1 Нет), the red banner «Вакансия совсем не моя» is an open `<details>`
 with q1's justification under it.
 In the copied report the filters (q1-q3, qs) show the justification on Нет, q4-q8 on Да (with quotes).
@@ -182,7 +188,7 @@ another required language (desirable is not required); required working Portugue
 result): an orange «нужен PT» on line 3 and q9 shown, no failed filter.
 qs "the stated pay reaches my minimum" (the minimum is in the profile, `rules/profile.local.md`; yes when a range's top
 reaches it): shown only when the vacancy states the pay (the hidden `qs_stated`), otherwise no line and it decides nothing;
-"Нет" is orange (as q2), shows q9 and fails no filter.
+"Нет" is orange (as q2), red when the hidden `qs_far` says it is far below (under two thirds; `payFar`), shows q9 and fails no filter.
 q8 "PM or Dir?" answers **PM**/**Dir** (Dir = the PMO template, masterCV\Director; `PMO_LABEL`) and links to the master resume: the click creates
 `<root>\<Company> (<Position>) YYYY-MM-DD HHmm\` with a copy of it, `vacancy.md`, `analysis-session.txt`, and opens it
 in Word (never overwrites). q9 red flags: shown only when a filter failed, working Portuguese is required or the pay is below the minimum. q10 unique fit: shown only

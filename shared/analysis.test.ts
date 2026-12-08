@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   failedFilters,
   answersFromList,
+  farLowPay,
   type AnalysisResult,
   type Answer,
   cleanLookingFor,
@@ -97,6 +98,8 @@ describe('q8, q9, q10', () => {
     expect(renderLine('q10', yes('- CTMS «CTMS»\n- GxP'))).toBe('11. Уникальное: почему это моё — 90%: CTMS «CTMS»; GxP');
     expect(opensByDefault('q10', yes())).toBe(true);
     expect(opensByDefault('q4', yes())).toBe(false);
+    expect(opensByDefault('q5', { ...yes(), confidence: 50 })).toBe(false);
+    expect(opensByDefault('q2', { ...yes(), confidence: 50 })).toBe(true);
   });
   it('q9 and q10 have no answer word and always a justification', () => {
     expect(renderLine('q9', yes('немецкий обязателен', ['German C1']))).toBe('10. Красные флаги или почему это не моё — 90%: немецкий обязателен; «German C1»');
@@ -164,6 +167,12 @@ describe('answersFromList', () => {
     expect(visibleQuestions(low)).toEqual(expect.arrayContaining(['qs', 'q9']));
     expect(renderLine('qs', low.answers.qs!)).toBe('4. Указанная зарплата не ниже моего минимума? **Нет** — 85%: qs «qs»');
     expect(answersFromList(list('no', 'no')).result.answers.qs).toBeUndefined(); // older answers have neither
+    expect(farLowPay(low)).toBe(false);
+    expect(farLowPay(answersFromList(list('no', 'no', [a('qs_stated', 'yes'), a('qs', 'no', 85), a('qs_far', 'yes')])).result)).toBe(true);
+    // A placeholder first, the real answer after it: the real one is kept.
+    const twice = answersFromList(list('no', 'no', [a('qs_stated', 'yes'), a('qs', 'no', 85), { ...a('qs_far', 'no', 0), justification: '' }, a('qs_far', 'yes')]));
+    expect(farLowPay(twice.result)).toBe(true);
+    expect(twice.warnings).toEqual([]);
   });
   it('line 8 (q7) combines crypto and banking: yes if either, with the yes answers only', () => {
     expect(answersFromList(list('yes', 'no')).result.answers.q7).toEqual({ answer: 'yes', confidence: 60, justification: 'Крипто: q7_crypto', quotes: ['q7_crypto'] });

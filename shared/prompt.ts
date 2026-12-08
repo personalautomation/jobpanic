@@ -2,7 +2,19 @@
 import type { Lang } from './i18n.ts';
 
 export const RULE_FILES = ['profile.md', 'fit.md', 'questions.md', 'ats-text.md'] as const;
-export type Rules = Record<(typeof RULE_FILES)[number], string>;
+/**
+ * The master resumes' text (masterCV\\PM, masterCV\\Director), read by the companion from Word: not a rule file, but it
+ * travels with the rules to the extension (`/rules`) and into the session's rules-snapshot. Empty or missing: none.
+ */
+export const RESUMES_FILE = 'resumes.md';
+export type Rules = Record<(typeof RULE_FILES)[number], string> & { [RESUMES_FILE]?: string };
+/** The names a rules object may carry (a handoff names files by them). */
+export const KNOWN_RULE_FILES: readonly string[] = [...RULE_FILES, RESUMES_FILE];
+/**
+ * The resumes come first in the system prompt and end with this line: the API caches them for an hour on their own
+ * (`systemBlocks` in api.ts), so an edit of the rules after them does not pay for them again.
+ */
+export const RESUMES_END = '</candidate_resumes>\n';
 
 /** The user's own copy of a rule file wins over the published one: rules/profile.local.md over rules/profile.md. */
 export const localRuleName = (name: string) => name.replace(/(\.[^.]+)$/, '.local$1');
@@ -27,7 +39,10 @@ export interface PageCapture {
 
 export function buildPromptFrom(rules: Rules, page: PageCapture, lang: Lang): { system: string; user: string } {
   const output = lang === 'en' ? 'English' : 'Russian';
+  const resumes = rules[RESUMES_FILE]?.trim();
   const system = [
+    // Rarely changed and large: first, cached apart from the rules (RESUMES_END).
+    resumes ? `<candidate_resumes>\nThe candidate's current resumes, for the overall score (see the question rules).\n${resumes}\n${RESUMES_END.trim()}` : '',
     'You analyse job vacancies for one candidate and fill the structured output.',
     'Follow the rules below exactly.',
     `Output language: ${output}. Justifications and list items are in ${output}; quotes and keywords stay in the language of the vacancy.`,
@@ -37,7 +52,9 @@ export function buildPromptFrom(rules: Rules, page: PageCapture, lang: Lang): { 
     `<fit_rules>\n${rules['fit.md']}\n</fit_rules>`,
     `<question_rules>\n${rules['questions.md']}\n</question_rules>`,
     `<ats_text_rules>\n${rules['ats-text.md']}\n</ats_text_rules>`,
-  ].join('\n');
+  ]
+    .filter(Boolean)
+    .join('\n');
 
   const user = [
     `<vacancy url="${page.url}">`,

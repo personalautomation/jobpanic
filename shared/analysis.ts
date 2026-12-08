@@ -40,13 +40,25 @@ export interface AnalysisResult {
    * 2026-12-08: he applies to such Lisbon roles); line 3 (q3) gets an orange "PT" and q9 is shown. Older sessions have none.
    */
   portuguese?: Answer;
+  /** The model's qs_far: "yes" = the stated pay is far below the minimum, its "no" is red, not orange. Older sessions have none. */
+  payFar?: Answer;
   keywords: string[];
   looking_for: string;
+  /**
+   * The overall fit of the vacancy to the candidate's resumes, 0 to 100 (the user's decision, 2026-12-08): collected to train
+   * a filter that will later hide low scores from the manual review. Shown in the panel, not in the copied report. Older sessions have none.
+   */
+  score?: Score;
   /**
    * Step D: of a letter offering the job (the queue of the Hirify window), the short answers to the questions it asks the
    * candidate, one per line, in the letter's language: they go into the reply (mail-draft.ts). Empty otherwise; older sessions have none.
    */
   reply?: string;
+}
+
+export interface Score {
+  value: number;
+  justification: string;
 }
 
 export type Industry = 'crypto' | 'pharma' | 'banking' | 'none';
@@ -57,9 +69,9 @@ export const QUESTION_IDS: QuestionId[] = ['q1', 'q2', 'q3', 'qs', 'q4', 'q5', '
 export const lineNumber = (id: QuestionId): number => QUESTION_IDS.indexOf(id) + 1;
 
 /** What the model answers: q7 split into two independent questions. */
-const MODEL_IDS = ['q1', 'q2', 'q3', 'q3_pt', 'qs_stated', 'qs', 'q4', 'q5', 'q6', 'q7_crypto', 'q7_banking', 'q8', 'q9', 'q10'] as const;
+const MODEL_IDS = ['q1', 'q2', 'q3', 'q3_pt', 'qs_stated', 'qs', 'qs_far', 'q4', 'q5', 'q6', 'q7_crypto', 'q7_banking', 'q8', 'q9', 'q10'] as const;
 /** Asked later than the others: an older raw answer without them is still read. */
-const OPTIONAL_IDS: readonly ModelQuestionId[] = ['q3_pt', 'qs_stated', 'qs'];
+const OPTIONAL_IDS: readonly ModelQuestionId[] = ['q3_pt', 'qs_stated', 'qs', 'qs_far'];
 type ModelQuestionId = (typeof MODEL_IDS)[number];
 
 // Wording shown in the panel. Kept close to the user's own phrasing. Both languages: use question()/shortQuestion().
@@ -131,6 +143,8 @@ export const FILTERS: QuestionId[] = [...FAILING, 'qs'];
 
 /** The pay stated is below the minimum: a red flag, not a failed filter (the user's decision, 2026-12-08). */
 export const lowPay = (r: AnalysisResult): boolean => r.answers.qs?.answer === 'no';
+/** Far below the minimum (qs_far): its "no" is red (the user's decision, 2026-12-08). */
+export const farLowPay = (r: AnalysisResult): boolean => lowPay(r) && r.payFar?.answer === 'yes';
 
 /**
  * In the copied report the justification is shown for filters when the answer is "no", for 4-8 when
@@ -216,12 +230,14 @@ export function failedFilters(r: AnalysisResult): QuestionId[] {
 // is too large"). answersFromList turns the list back into AnalysisResult['answers'].
 const answerSchema = {
   type: 'object',
+  // The model writes the properties in this order: the reasoning first, so that the answer follows it (with the answer
+  // first it said "the pay reaches the minimum" under a "no").
   properties: {
     id: { type: 'string', enum: MODEL_IDS },
-    answer: { type: 'string', enum: ['yes', 'no'] },
-    confidence: { type: 'integer', description: 'Probability in percent (0 to 100) that the answer is correct' },
-    justification: { type: 'string', description: 'Short justification in the output language stated in the instructions' },
     quotes: { type: 'array', items: { type: 'string' }, description: 'Exact quotes from the vacancy text' },
+    justification: { type: 'string', description: 'Short justification in the output language stated in the instructions' },
+    answer: { type: 'string', enum: ['yes', 'no'], description: 'The answer the justification leads to' },
+    confidence: { type: 'integer', description: 'Probability in percent (0 to 100) that the answer is correct' },
   },
   required: ['id', 'answer', 'confidence', 'justification', 'quotes'],
   additionalProperties: false,
@@ -231,7 +247,8 @@ const answerSchema = {
 export type ModelResult = Omit<AnalysisResult, 'answers' | 'q7parts'> & { answers: (Answer & { id: ModelQuestionId })[] };
 
 /**
- * The list back into answers. A question answered twice keeps its first answer, with a warning.
+ * The list back into answers. A question answered twice keeps its first answer, with a warning; a placeholder (confidence 0,
+ * no justification) gives way to a real answer after it.
  * A missing question is an error: a guessed answer would decide the filters or the template (q1 "no" =
  * not mine) and be served from cache on every repeat.
  */
@@ -239,15 +256,17 @@ export function answersFromList(m: ModelResult): { result: AnalysisResult; warni
   const got = {} as Record<ModelQuestionId, Answer>;
   const warnings: string[] = [];
   for (const { id, ...a } of m.answers) {
-    if (got[id]) warnings.push(tr(`Модель ответила на вопрос ${id} дважды, взят первый ответ.`, `The model answered question ${id} twice; the first answer is kept.`));
+    const placeholder = (x: Answer) => !x.justification.trim() && !x.confidence;
+    if (got[id] && placeholder(got[id]) && !placeholder(a)) got[id] = a;
+    else if (got[id]) warnings.push(tr(`Модель ответила на вопрос ${id} дважды, взят первый ответ.`, `The model answered question ${id} twice; the first answer is kept.`));
     else got[id] = a;
   }
   const missing = MODEL_IDS.filter((q) => !got[q] && !OPTIONAL_IDS.includes(q));
   if (missing.length) throw new Error(tr(`Модель не ответила на вопросы: ${missing.join(', ')}. Проанализируйте заново.`, `The model did not answer questions ${missing.join(', ')}. Analyse again.`));
-  const { q7_crypto: crypto, q7_banking: banking, q3_pt: portuguese, qs_stated: stated, qs, ...rest } = got;
+  const { q7_crypto: crypto, q7_banking: banking, q3_pt: portuguese, qs_stated: stated, qs, qs_far: far, ...rest } = got;
   // The pay's line only when the vacancy states the pay: otherwise it is not shown and decides nothing.
   const pay = stated?.answer === 'yes' && qs ? { qs } : {};
-  return { result: { ...m, answers: { ...rest, ...pay, q7: combineQ7(crypto, banking) }, q7parts: { crypto, banking }, ...(portuguese && { portuguese }) }, warnings };
+  return { result: { ...m, answers: { ...rest, ...pay, q7: combineQ7(crypto, banking) }, q7parts: { crypto, banking }, ...(portuguese && { portuguese }), ...(pay.qs && far && { payFar: far }) }, warnings };
 }
 
 /**
@@ -304,13 +323,23 @@ export const RESULT_JSON_SCHEMA = {
     answers: {
       type: 'array',
       items: answerSchema,
-      description: 'One entry per question id (q1 to q3, q3_pt, qs_stated, qs, q4 to q6, q7_crypto, q7_banking, q8 to q10), each id once',
+      description: 'One entry per question id (q1 to q3, q3_pt, qs_stated, qs, qs_far, q4 to q6, q7_crypto, q7_banking, q8 to q10), each id once',
     },
     keywords: { type: 'array', items: { type: 'string' }, description: 'Step A: ATS keywords from the vacancy text' },
     looking_for: { type: 'string', description: 'Step B: plain English text starting with "The company is looking for a"' },
+    score: {
+      type: 'object',
+      description: 'The overall score: how well the vacancy fits the candidate (see the question rules)',
+      properties: {
+        justification: { type: 'string', description: 'In the output language: 1 to 3 short sentences, what raised and what lowered it' },
+        value: { type: 'integer', description: '0 to 100' },
+      },
+      required: ['value', 'justification'],
+      additionalProperties: false,
+    },
     reply: { type: 'string', description: 'Step D: short answers to the questions a letter asks the candidate, one per line; empty when none' },
   },
-  required: ['vacancy', 'answers', 'contacts', 'keywords', 'looking_for', 'reply'],
+  required: ['vacancy', 'answers', 'contacts', 'keywords', 'looking_for', 'score', 'reply'],
   additionalProperties: false,
 };
 
@@ -390,9 +419,12 @@ export function justificationPoints(id: QuestionId, a: Answer): string[] | null 
   return quotes.length ? [...items, ...quotes].slice(0, 5) : items;
 }
 
-/** q10 is shown only when something is strongly mine, so it opens right away; others open when unsure. */
+/** The strengths: they raise the overall score but decide nothing, so their line stays closed even when unsure (the user, 2026-12-08). */
+const STRENGTHS: QuestionId[] = ['q4', 'q5', 'q6', 'q7'];
+
+/** q10 is shown only when something is strongly mine, so it opens right away; others but the strengths open when unsure. */
 export function opensByDefault(id: QuestionId, a: Answer): boolean {
-  return id === 'q10' || clampPct(a.confidence) < LOW_CONFIDENCE;
+  return id === 'q10' || (!STRENGTHS.includes(id) && clampPct(a.confidence) < LOW_CONFIDENCE);
 }
 
 export function justificationText(a: Answer, id?: QuestionId): string {

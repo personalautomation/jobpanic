@@ -3,6 +3,7 @@
 import { tr } from './i18n.ts';
 import { withLog } from './problems.ts';
 import { rawCost, sumCosts } from './price.ts';
+import { RESUMES_END } from './prompt.ts';
 
 export interface ApiCall {
   model: string;
@@ -14,13 +15,24 @@ export interface ApiCall {
   web?: boolean;
 }
 
+/**
+ * The rules are the same in every request: cached, a repeat within 5 minutes reads them at 1/10 of the price or less. The
+ * resumes before them (RESUMES_END) change rarely: cached for an hour on their own (a write costs 2x, not 1.25x).
+ */
+export function systemBlocks(system: string): object[] {
+  const cached = (text: string, ttl?: '1h') => ({ type: 'text', text, cache_control: { type: 'ephemeral', ...(ttl && { ttl }) } });
+  const at = system.indexOf(RESUMES_END);
+  if (at < 0) return [cached(system)];
+  const end = at + RESUMES_END.length;
+  return [cached(system.slice(0, end), '1h'), cached(system.slice(end))];
+}
+
 const base = (c: { model: string; system: string }) => ({
   model: c.model,
   max_tokens: 16000,
   betas: ['server-side-fallback-2026-07-01'],
   fallbacks: 'default',
-  // The rules are the same in every request: cached, a repeat within 5 minutes reads them at 1/20 of the price.
-  system: [{ type: 'text', text: c.system, cache_control: { type: 'ephemeral' } }],
+  system: systemBlocks(c.system),
 });
 
 /** A chat turn: the whole conversation, cached up to its end for the next question. Plain text, no schema. */

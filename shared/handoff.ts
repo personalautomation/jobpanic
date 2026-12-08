@@ -4,7 +4,7 @@ import { readAnswer } from './api.ts';
 import type { Lang } from './i18n.ts';
 import type { Analysed } from './match.ts';
 import type { SourceResult, WebSearch } from './source.ts';
-import { type PageCapture, RULE_FILES, type Rules } from './prompt.ts';
+import { KNOWN_RULE_FILES, type PageCapture, type Rules } from './prompt.ts';
 
 /** One analysis made in the browser, waiting to be saved by the companion as a session. */
 export interface Handoff {
@@ -49,6 +49,6 @@ export function isHandoff(v: any): v is Handoff {
     typeof v.page?.url === 'string' && typeof v.page.description === 'string' && typeof v.model === 'string' &&
     typeof v.system === 'string' && typeof v.user === 'string' && (v.raw !== undefined || typeof v.error === 'string') &&
     (v.sourceOf === undefined || typeof v.sourceOf === 'string') &&
-    (v.rules === undefined || (typeof v.rules === 'object' && Object.entries(v.rules).every(([f, t]) => (RULE_FILES as readonly string[]).includes(f) && typeof t === 'string')))
+    (v.rules === undefined || (typeof v.rules === 'object' && Object.entries(v.rules).every(([f, t]) => KNOWN_RULE_FILES.includes(f) && typeof t === 'string')))
   );
 }

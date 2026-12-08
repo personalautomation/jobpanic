@@ -10,7 +10,7 @@
 interface Price {
   input: number;
   output: number;
-  /** Cache read per 1M; default input / 10. Cache write (5 min) is 1.25 x input. */
+  /** Cache read per 1M; default input / 10. Cache write is 1.25 x input (5 min), 2 x (1 hour). */
   cacheRead?: number;
   /** Everything costs `factor` x for prompts over `at` tokens. */
   long?: { at: number; factor: number };
@@ -47,6 +47,8 @@ interface Usage {
   output_tokens?: number;
   cache_creation_input_tokens?: number;
   cache_read_input_tokens?: number;
+  /** The part of cache_creation_input_tokens written for an hour (2x input, not 1.25x). */
+  cache_creation?: { ephemeral_1h_input_tokens?: number };
   model?: string | null;
 }
 
@@ -55,9 +57,10 @@ function usageCost(u: Usage, model: string): number | null {
   if (!p) return null;
   const input = u.input_tokens ?? 0;
   const write = u.cache_creation_input_tokens ?? 0;
+  const hour = u.cache_creation?.ephemeral_1h_input_tokens ?? 0;
   const read = u.cache_read_input_tokens ?? 0;
   const long = p.long && input + write + read > p.long.at ? p.long.factor : 1;
-  const usd = input * p.input + write * p.input * 1.25 + read * (p.cacheRead ?? p.input / 10) + (u.output_tokens ?? 0) * p.output;
+  const usd = input * p.input + write * p.input * 1.25 + hour * p.input * 0.75 + read * (p.cacheRead ?? p.input / 10) + (u.output_tokens ?? 0) * p.output;
   return (usd * long) / 1e6;
 }
 

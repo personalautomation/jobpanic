@@ -2,6 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { rawCost } from '../../shared/price.ts';
 
 describe('rawCost', () => {
+  it('prices a cache write for an hour at 2x input', () => {
+    const raw = { model: 'claude-opus-5-5', usage: { input_tokens: 0, cache_creation_input_tokens: 1_000_000, cache_creation: { ephemeral_1h_input_tokens: 1_000_000 }, output_tokens: 0 } };
+    expect(rawCost(raw)).toBeCloseTo(8, 6);
+  });
+
   it('prices API usage: input, cache write 1.25x, cache read, output, web searches', () => {
     const raw = {
       model: 'claude-opus-5-5',

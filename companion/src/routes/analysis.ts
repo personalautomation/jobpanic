@@ -152,7 +152,7 @@ export function analysisRoutes(app: Hono) {
     // The panel may be closed and opened again while the answer is on its way.
     const { provider, model, effort } = settings;
     const { body, status } = await once(['analyze', page.url, page.description, sourceOf, provider, model, effort, getLang(), sessionsDir], async (): Promise<{ body: object; status: 200 | 500 }> => {
-      const { system, user } = buildPromptFrom(readRules(), page, getLang());
+      const { system, user } = buildPromptFrom(await readRules(masterCvDirOf(settings)), page, getLang());
       const started = Date.now();
       try {
         const out = await runLlm(settings, system, user);
@@ -184,7 +184,9 @@ export function analysisRoutes(app: Hono) {
   });
 
   /** The rules, for the extension's own copy of them. */
-  app.get('/rules', (c) => c.json(readRules()));
+  app.get('/rules', async (c) => c.json(await readRules()));
+  /** With the folders: the master resumes come too. */
+  app.post('/rules', async (c) => c.json(await readRules(masterCvDirOf((await c.req.json<{ settings?: Folders }>()).settings))));
 
   /**
    * The analyses the extension does not have yet (newest first, in parts), and the ids of all of them (those that
