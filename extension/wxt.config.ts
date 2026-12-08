@@ -6,7 +6,8 @@ import { defineConfig } from 'wxt';
 /**
  * After the build: which code each page and the background is (lib/version.ts, lib/BuildBadge.tsx). A page's hash is that
  * of its HTML before the stamp: it names its scripts and styles by their content hashes, which change with anything they
- * import, lazy imports' CSS too. The background's covers background.js and the manifest. Each page gets its own as <meta>,
+ * import, lazy imports' CSS too. Files read by a fixed name each time are not in it, nor need be: form-recorder.js is
+ * injected from the disk anew (lib/forms.ts), build.json is read. The background's covers background.js and the manifest. Each page gets its own as <meta>,
  * background.js in place of the placeholders, and build.json lists them all. Nothing of it is in the bundled code, so a page
  * whose code did not change keeps its files byte for byte (the build is deterministic) and is not asked to reload.
  */

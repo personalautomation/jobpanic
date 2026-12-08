@@ -157,7 +157,8 @@ then re-run old vacancies to compare (POST the saved `vacancy.md` content to `/a
 - `cd extension && npx tsc --noEmit && npm run build:win` builds into `C:\Users\<user>\Downloads\JobPanic\extension`
   (Chrome loads it unpacked from there). «⟳ Обновить» only where the code changed (the user's decision, 2026-12-08;
   `lib/BuildBadge.tsx`, `lib/version.ts`, `stamp` in `wxt.config.ts`): after the build each page gets the hash of its HTML,
-  which names every file it loads by content hash (shared logic and the data model included), the background the hash of
+  which names the code it loads by content hash (shared logic and the data model included; form-recorder.js is injected
+  from the disk anew, so it needs no reload), the background the hash of
   background.js and the manifest, written into the pages' `<meta>`, background.js and `build.json`; nothing of it is bundled, so unchanged code
   stays byte for byte (the build is deterministic: never bake a time or a random value into the code). Each page reads
   `build.json` itself (no companion): the background or the manifest changed = runtime.reload, only this page's code =
