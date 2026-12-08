@@ -23,11 +23,11 @@ first when a question came out wrong). Read all of them (`<root>\*\forms\*`, `<r
   `/forms` after its analysis, the whole record each time. The panel lists what was recorded ("📝", ✎ = by the user).
 - What follows a press, collected to learn later how each site shows that an application was sent (the user's decision, 2026-12-08:
   nothing is concluded from it now, no "sent" mark is set by it; to be compared later with the marks and receipts): every press of a
-  button once the form has begun (`presses` in form.json and form.md: time, text, address; a `submit` event right after one is the
-  same press), the files put into its file fields with their SHA-256 (`files`; over 30 MB without it), and, read by the panel
+  button once the form has begun, by the pointer or the keyboard (`presses` in form.json and form.md: time, text, address; a `submit`
+  event right after one is the same press), the files put into its file fields with their SHA-256 (`files`; over 30 MB without it), and, read by the panel
   (`lib/forms.ts`) 2, 10 and 30 s after a press in the frame where it was (or the tab's own when that frame is gone),
   `after-<press>-<s>s.html.gz` (only when it differs from the one before: dedup; gzip, as it is for a script, ~10 times smaller)
   and `network.json`: the tab's requests from 5 s before to 30 s after (`lib/form-traffic.ts`, `webRequest`, only observed;
-  documents, XHR/fetch, pings; without images, styles, scripts): method, address without the query's values but those that are a
-  word (an operation's name), status, content types, of the body its size, form field names, file names and GraphQL operations,
+  documents, XHR/fetch, pings; without images, styles, scripts): method, address without the query's values but an operation's name
+  (`op`, `operationName`), status, content types, of the body its size, form field names, file names and GraphQL operations,
   never a value. Closing the panel before 30 s loses the rest.

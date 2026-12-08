@@ -7,14 +7,14 @@ import type { FormRequest } from '../../shared/forms.ts';
 const KINDS = ['main_frame', 'sub_frame', 'xmlhttprequest', 'ping', 'other'] as const;
 /** Longer than a press's window (30 s after it) and its readings. */
 const KEEP_MS = 120_000;
-/** Of a body only its start is looked into for file names and operations. */
+/** Of a body only its start is looked into for file names and operations (UTF-8, as browsers send them). */
 const LOOK_BYTES = 256 * 1024;
 
-/** The query keeps only the values that are words (`op=ApiSubmitApplication`): the others can be tokens. */
+/** Of the query's values only an operation's name (`op=ApiSubmitApplication`): the others can be answers or tokens. */
 export function cleanUrl(href: string): string {
   try {
     const u = new URL(href);
-    const query = [...u.searchParams].map(([k, v]) => (/^[A-Za-z_.:-]{1,60}$/.test(v) ? `${k}=${v}` : `${k}=…`));
+    const query = [...u.searchParams].map(([k, v]) => (/^(?:op|operation|operationName)$/i.test(k) && /^\w{1,100}$/.test(v) ? `${k}=${v}` : `${k}=…`));
     return u.origin + u.pathname + (query.length ? `?${query.join('&')}` : '');
   } catch {
     return '';
@@ -38,7 +38,7 @@ export function bodyOf(body?: Body | null): FormRequest['body'] | undefined {
     if (part.file) files.add(part.file.split(/[\\/]/).pop()!);
     if (!part.bytes) continue;
     size += part.bytes.byteLength;
-    if (text.length < LOOK_BYTES) text += new TextDecoder('latin1').decode(part.bytes.slice(0, LOOK_BYTES - text.length));
+    if (text.length < LOOK_BYTES) text += new TextDecoder().decode(part.bytes.slice(0, LOOK_BYTES - text.length));
   }
   for (const [, name] of text.matchAll(/filename="([^"\r\n]{1,200})"/g)) files.add(name!);
   for (const [, name] of text.matchAll(/"operationName"\s*:\s*"(\w{1,100})"/g)) operations.add(name!);

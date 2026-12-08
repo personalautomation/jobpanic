@@ -91,6 +91,9 @@ export function recordForms(): void {
       lastKey = '';
     }
     const r = state.recording!;
+    // A recording left on the page by the build before this one.
+    r.presses ??= [];
+    r.files ??= [];
     found = scan(picked);
     if (!found.length) return;
     const now = Date.now();
@@ -189,6 +192,9 @@ export function recordForms(): void {
       case 'keydown': {
         if (!found.length) read();
         const { key } = ev as KeyboardEvent;
+        // A button pressed from the keyboard: no pointerdown, and no submit when it is not a form's.
+        const button = (key === 'Enter' || key === ' ') && path[0] instanceof Element && path[0].matches(BUTTON) ? path[0] : undefined;
+        if (button && !fieldAt(path)) press((button as HTMLElement).innerText || button.getAttribute('aria-label') || (button as HTMLInputElement).value || '');
         if (key === 'Enter') {
           read();
           const el = path[0];
@@ -205,10 +211,11 @@ export function recordForms(): void {
         const files = found.filter((f) => f.field.type === 'file');
         const target = files.find((f) => path.includes(f.box)) ?? files.find((f) => isEmpty(f.field.answer));
         if (!target) return;
-        void addFiles([...(ev as DragEvent).dataTransfer!.files]).catch(guard((e: unknown) => { throw e; }));
         picked.set(target.els[0]!, names);
         lastKey = target.field.key;
         recent.set(lastKey, Date.now());
+        read(); // a file dropped first begins the form, and its files belong to it
+        void addFiles([...(ev as DragEvent).dataTransfer!.files]).catch(guard((e: unknown) => { throw e; }));
         break;
       }
       case 'change': { // now: sites clear a file field as soon as they have read it

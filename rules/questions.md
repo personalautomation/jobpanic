@@ -14,7 +14,9 @@ Filters:
   ("Remote (Poland)", "Remote - Germany", "Location: Remote, Spain", "Remote in Poland or Romania") means
   remote from there only: the answer is no unless Portugal is among them, or the place is the EU, Europe,
   EMEA, Global, Worldwide or Anywhere. "Remote" with no place is yes. A country written only as the
-  company's or the agency's address (its legal entity, a registration number) is not the work place. Time zones are working hours, not a place: "Remote (EST/PST/CT)",
+  company's or the agency's address (its legal entity, a registration number) is not the work place. When
+  the text also opens the role to a wider area that includes Portugal ("anywhere in the EU", "EMEA"), the
+  wider area wins over a single country in the location line. Time zones are working hours, not a place: "Remote (EST/PST/CT)",
   "US hours" or "overlap with CET" alone never make the answer no (from Lisbon EST is 14:00 to 22:00);
   only a stated country, residence or work authorization does. Mention such hours in q9.
 - q3 Can the job be done without mandatory languages other than English, Russian and Portuguese?

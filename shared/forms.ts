@@ -65,7 +65,7 @@ export interface FormRequest {
   id: string;
   at: string;
   method: string;
-  /** Without the values of the query, but those that are a word (an operation's name): they can be tokens. */
+  /** Without the values of the query but an operation's name (`op`, `operationName`): they can be answers or tokens. */
   url: string;
   /** main_frame, xmlhttprequest, ping, ... */
   kind: string;
@@ -176,7 +176,7 @@ export function isSavedForm(v: any): v is SavedForm {
     (r.files === undefined || (Array.isArray(r.files) && r.files.every((f: any) => isText(f?.name) && typeof f.size === 'number' && isText(f.sha256)))) &&
     !!v.pages && typeof v.pages === 'object' && Object.entries(v.pages).every(([n, html]) => /^\d{1,3}$/.test(n) && isText(html)) &&
     (v.after === undefined || (!!v.after && typeof v.after === 'object' && Object.entries(v.after).every(([n, html]) => /^\d{1,3}-\d{1,3}$/.test(n) && isText(html)))) &&
-    (v.network === undefined || (Array.isArray(v.network) && v.network.every((q: any) => isText(q?.id) && isText(q.url) && isText(q.method)))) &&
+    (v.network === undefined || (Array.isArray(v.network) && v.network.every((q: any) => isText(q?.id) && isDate(q.at) && isText(q.url) && isText(q.method) && isText(q.kind)))) &&
     (v.owner === undefined || [v.owner?.id, v.owner?.company, v.owner?.title].every(isText))
   );
 }

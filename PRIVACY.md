@@ -57,7 +57,7 @@ On by default, to find a vacancy's original posting (the setting "Look for the o
   Application forms are recorded only in the tab of an open panel. Passwords, bank cards, hidden fields and anything
   in Gmail are never recorded.
 - *Observe requests* (`webRequest`): in the tab of an open panel, the requests from 5 seconds before to 30 seconds after
-  a press of a form's button are saved with the form, on your computer (address without query values, method, status, size,
+  a press of a form's button are saved with the form, on your computer (address without query values but an operation's name, method, status, size,
   names of form fields and files; never values or answers), to learn later how each site sends an application. Nothing is changed or blocked.
 - *Side panel, storage, unlimited storage*: to show the analysis and keep its copy in your browser.
 
