@@ -343,6 +343,8 @@ export const saveHirifyContacts = (s: Settings, id: string, contacts: string[]) 
 
 /** The queue of vacancies: the Hirify bot's messages not read yet. */
 export const hirifyQueue = (s: Settings) => request<HirifyQueue>(s, '/hirify/queue', {}, getLang(), TELEGRAM_MS);
+/** When the Hirify bot's vacancies came over the last days (only times; null without Telegram). */
+export const hirifyArrivals = (s: Settings, days: number) => request<{ at: string[] | null }>(s, '/hirify/arrivals', { days }, getLang(), TELEGRAM_MS);
 /** A vacancy of the queue gone through: its message, with those before it, marked read in the bot's chat. */
 export const markHirifyRead = (s: Settings, messageId: number, title: string) => request<{ read: true }>(s, '/hirify/read', { ...folders(s), messageId, title }, getLang(), TELEGRAM_MS);
 /** The letters offering a job found by the mail checks, not decided yet (the queue of the Hirify window too). */

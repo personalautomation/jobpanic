@@ -2,7 +2,7 @@ import { locale, tr } from '../../../shared/i18n.ts';
 import { mailKindLabel } from '../../../shared/mail.ts';
 import { isAtsHost } from '../../../shared/urls.ts';
 import { statusLabel } from '../../lib/ApplicationInfo.tsx';
-import { type Focus, QUIET_DAYS, type Phase, type Resolution, type Turn, type Todo, type Vacancy, isDecided } from '../../lib/dashboard.ts';
+import { type Focus, QUIET_DAYS, type Phase, type Resolution, type Turn, type Todo, type Vacancy, isDecided, isUndecided } from '../../lib/dashboard.ts';
 
 /** In progress, where they are now; then how the others ended. */
 /** The chips of the open ones (the user's decision, 2026-12-07): whose move it is; the phase only of those only analysed. How far each got is the funnel's. */
@@ -46,14 +46,14 @@ export const lastLabel = ({ what, mine }: Vacancy['last']): string => {
 };
 
 /** What the numbers count, and the list shows after a click on one. */
-export type Filter = 'all' | 'mine' | 'sent' | 'received' | 'answered' | 'interviewed' | 'refused' | 'offer' | `phase:${Phase}` | `turn:${Turn}` | `res:${Resolution}` | `todo:${Todo}`;
+export type Filter = 'all' | 'mine' | 'undecided' | 'sent' | 'received' | 'answered' | 'interviewed' | 'refused' | 'offer' | `phase:${Phase}` | `turn:${Turn}` | `res:${Resolution}` | `todo:${Todo}`;
 
 export function matches(v: Vacancy, f: Filter): boolean {
   if (f.startsWith('phase:')) return !v.resolution && !v.turn && v.phase === f.slice(6);
   if (f.startsWith('turn:')) return !v.resolution && v.turn === f.slice(5);
   if (f.startsWith('res:')) return v.resolution === f.slice(4);
   if (f.startsWith('todo:')) return v.todo === f.slice(5);
-  return { all: true, mine: !isDecided(v) /* also one that failed a filter but has no answer yet: it is asked about */ || v.sent, sent: v.sent, received: v.received, answered: v.answered, interviewed: !v.resolution && v.turn === 'meeting', refused: v.resolution === 'rejected', offer: v.resolution === 'offer' }[f as 'all'] ?? true;
+  return { all: true, mine: !isDecided(v) /* also one that failed a filter but has no answer yet: it is asked about */ || v.sent, undecided: isUndecided(v), sent: v.sent, received: v.received, answered: v.answered, interviewed: !v.resolution && v.turn === 'meeting', refused: v.resolution === 'rejected', offer: v.resolution === 'offer' }[f as 'all'] ?? true;
 }
 
 export type Sort = 'recent' | 'waiting' | 'applied' | 'company' | 'cost';

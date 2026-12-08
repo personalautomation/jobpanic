@@ -46,8 +46,18 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   no folder (those, and Hirify's "Later" list) is on the disk too, `<root>\user-marks.json` (`lib/user-data.ts`, `/user-marks`,
   `companion/src/user-marks.ts`): every change and every sync sends the browser's copy, and the newer copy wins whole. The newest wins against the
   refusal too; an interview after it reopens it (but an offer), and a sending after notMine/duplicate/gone. The funnel (sent → answered → interview, an interview counted
-  once held, then a step for each round) draws in colour how the vacancies ended at each step; the chips count the open ones by
-  whose move it is (`turn`; the phase only of those only analysed), the others by resolution. The table has one column for it (its outcome, else whose move it is (`turn`: "Ждём меня" with a todo of the user's, "Ждём их" once sent), else its phase; under it what to do and the last
+  once held, then a step for each round) is drawn around a zero line (the user's requests, 2026-12-08): on the left what stopped at each
+  step, by how (an offer is no stop: on the right, green), on the right what went on to the next step, those still at it lighter; on top a row
+  of every vacancy on the dashboard: on the left those decided without applying (`isDecided`), on the right the applications (those not decided
+  yet are not drawn there). In the applications' row (the user's decisions, 2026-12-08) those with no answer and no outcome sent over 30 days ago
+  (`SILENT_DAYS`; an automatic "received" is no answer) are on the left, red, hatched, and of those still waiting the ones with a "received" are amber;
+  the lighter part says per row what it waits for (an answer, an interview, the next round; of the last round "in process"). The applications' share is of it, the other steps' of the applications. The table's
+  filter "Не решено" (`undecided`, `isUndecided`: not `isDecided` and no `turn`, the user's decisions, 2026-12-08: what goes on always has whose move it is,
+  a draft "me"; a vacancy not known as sent with a person's letter, an interview or any letter linked waits for them as a sent one) is a chip over the table. "Applications by day" (`workByDay`, the user's decisions, 2026-12-08): per day an outline of the vacancies
+  the Hirify bot brought (`/hirify/arrivals`: only their times, read or not; none without Telegram) and, filled, the user's work, which may be less or
+  more than that: the applications sent (by `appliedAt`) and every decision not to apply, on its day (the user's outcome but an offer, or q1 "no" on the
+  day of the first analysis, the earliest; an outcome of a page never analysed once per click); the chips count the open ones by
+  whose move it is (`turn`; the phase only of those only analysed), the others by resolution. The table has one column for it (its outcome, else whose move it is (`turn`: "Ждём меня" with a todo of the user's, "Ждём их" once sent or once something came: a letter, an interview), else its phase; under it what to do and the last
   event, only its date when it is what the first line says), and so have the top of the vacancy's page (its timeline has the steps
   and the outcome by date), the side panel's History and its earlier applications to the company (`lib/stage.ts`, `lib/vacancy-state.tsx`).
 - `Todo` = what to do (only while unresolved): meeting (an interview the letters name is ahead: `nextMeeting`), reply (the last letter

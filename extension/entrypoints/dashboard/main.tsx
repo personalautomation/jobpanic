@@ -5,7 +5,7 @@ import { sameCompany } from '../../../shared/company.ts';
 import { fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { messageOf } from '../../lib/action.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
-import { type Application, hirifyQueue, mailOffers, mailQuestions } from '../../lib/companion.ts';
+import { type Application, hirifyArrivals, hirifyQueue, mailOffers, mailQuestions } from '../../lib/companion.ts';
 import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
 import { type Todo, type Vacancy, decidedPages, vacancies } from '../../lib/dashboard.ts';
 import { type Dashboard, dashboard, storeApplication } from '../../lib/engine-client.ts';
@@ -20,7 +20,7 @@ import { userMarks } from '../../lib/duplicates.ts';
 import { moveToFolders } from '../../lib/outcome.ts';
 import { phaseLabel, resolutionLabel, turnLabel } from '../../lib/stage.ts';
 import { Audit } from './Audit.tsx';
-import { Breakdown, Days, Funnel } from './Charts.tsx';
+import { Breakdown, DAYS, Days, Funnel } from './Charts.tsx';
 import { type Filter, ORDER, PHASES, RESOLUTIONS, type Sort, TODOS, TURNS, matches, percent, todoText } from './common.ts';
 import { ManualForm } from './ManualForm.tsx';
 import { Spent, Table } from './Table.tsx';
@@ -39,6 +39,8 @@ function DashboardPage() {
   const [mail, setMail] = useState<MailQuestions | null>(null);
   /** The Hirify queue's vacancies not decided yet (null: no key, or not read). */
   const [hirify, setHirify] = useState<number | null>(null);
+  /** When the Hirify bot's vacancies came over the chart's days (null: no Telegram, or not read yet). */
+  const [arrivals, setArrivals] = useState<string[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
@@ -77,6 +79,9 @@ function DashboardPage() {
           .catch((e) => void logProblem('outcomes not moved to the folders', e));
       const settings = await loadSettings();
       // The Telegram part takes a few seconds: the rest does not wait for it.
+      void hirifyArrivals(settings, DAYS)
+        .then((r) => void (n === asked.current && setArrivals(r.at)))
+        .catch((e) => void logProblem('Hirify arrivals not read', e));
       // With the letters offering a job (the mail checks found them): the same queue.
       void Promise.all([
         settings.hirifyKey ? hirifyQueue(settings).then((q) => q.items).catch((e) => (void logProblem('Hirify queue not read', e), [])) : [],
@@ -242,9 +247,12 @@ function DashboardPage() {
           {count('offer') > 0 && tile('offer', tr('Офферы', 'Offers'), percent(count('offer'), sent))}
         </div>
         <div className="muted small">{tr('Проценты считаются от числа откликов. Ответы известны из привязанных писем и ваших отметок.', 'Percentages are of the applications sent. Answers are known from the linked letters and your marks.')}</div>
-        <div className="columns">
-          <Funnel list={all} />
-          <Days list={all} />
+        {/* The wide charts on the left, the funnel over the one by day; the tall table on the right (the user's request, 2026-12-08). */}
+        <div className="charts">
+          <div className="wide">
+            <Funnel list={all} />
+            <Days list={all} outcomes={marks.outcomes} arrivals={arrivals} />
+          </div>
           <Breakdown list={all} />
         </div>
       </section>
@@ -266,6 +274,7 @@ function DashboardPage() {
         </div>
         <div className="row chips">
           <Chip on={filter === 'all'} onClick={() => setFilter('all')}>{tr('Все', 'All')} {all.length}</Chip>
+          {count('undecided') > 0 && <Chip on={filter === 'undecided'} onClick={() => setFilter('undecided')}>{tr('Не решено', 'Not decided')} {count('undecided')}</Chip>}
           {TURNS.filter((t) => count(`turn:${t}`)).map((t) => (
             <Chip key={t} on={filter === `turn:${t}`} onClick={() => setFilter(`turn:${t}`)}>{turnLabel(t)} {count(`turn:${t}`)}</Chip>
           ))}

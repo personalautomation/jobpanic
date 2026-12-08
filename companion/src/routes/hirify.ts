@@ -7,7 +7,7 @@ import { findSession } from '../vacancy-match.ts';
 import { audit } from '../audit.ts';
 import type { AuditEntry } from '../../../shared/mail.ts';
 import { telegramUsername } from '../../../shared/telegram.ts';
-import { HIRIFY_BOT, hirifyQueue, markHirifyRead } from '../telegram.ts';
+import { HIRIFY_BOT, hirifyArrivals, hirifyQueue, markHirifyRead } from '../telegram.ts';
 import { HIRIFY_FILE } from '../telegram-send.ts';
 import { type Folders, rootDirOf, sessionsDirOf, jsonOr400, brief } from './common.ts';
 
@@ -27,6 +27,16 @@ export function hirifyRoutes(app: Hono) {
 
   /** The queue of vacancies: the Hirify bot's messages not read yet (reading only). */
   app.post('/hirify/queue', jsonOr400(async () => brief(hirifyQueue(), 60_000, tr('Telegram отвечает слишком долго.', 'Telegram answers too slowly.'))));
+
+  /** When the bot's vacancies came over the last `days` days (at most 60): only their times; `at` null without Telegram. */
+  app.post('/hirify/arrivals', jsonOr400(async (c) => {
+    const b = await c.req.json<{ days?: unknown }>().catch(() => ({}) as { days?: unknown });
+    const days = Math.min(60, Math.max(1, Math.floor(Number(b.days) || 14)));
+    const since = new Date();
+    since.setHours(0, 0, 0, 0);
+    since.setDate(since.getDate() - days);
+    return { at: await brief(hirifyArrivals(since), 60_000, tr('Telegram отвечает слишком долго.', 'Telegram answers too slowly.')) };
+  }));
 
   /** A vacancy of the queue gone through: its message is marked read in the bot's chat, with those before it; audited. */
   app.post('/hirify/read', jsonOr400(async (c) => {

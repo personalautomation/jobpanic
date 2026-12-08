@@ -464,6 +464,20 @@ export async function hirifyNotices(since: Date): Promise<HirifySkipped[] | null
 }
 
 /**
+ * When each vacancy of the bot's alerts came, since `since`, read or not (the dashboard's "Applications by day": what came in
+ * that day, the user's decision 2026-12-08); only the times, never the texts. Null when Telegram is not set up here.
+ */
+export async function hirifyArrivals(since: Date): Promise<string[] | null> {
+  if (!built() || !readConfig()) return null;
+  const b = await open();
+  if ((await b.settled())['@type'] !== 'authorizationStateReady') return null;
+  const chat = await b.call({ '@type': 'searchPublicChat', username: HIRIFY_BOT });
+  const after = (m: Td) => Number(m.date) * 1000 >= since.getTime();
+  const { messages } = await botHistory(b, Number(chat.id), (all) => !after(all.at(-1)!));
+  return messages.filter((m) => after(m) && !m.is_outgoing).flatMap((m) => vacanciesOf(m).map(() => atOf(m))).reverse();
+}
+
+/**
  * Marks the bot's message read, with every one before it (Telegram keeps one "read up to" per chat). The bridge lets
  * viewMessages through only in this chat and only in this shape.
  */

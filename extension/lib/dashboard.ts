@@ -109,6 +109,8 @@ export interface Vacancy {
   template?: Template;
   /** Without an analysis (added by hand) the filters and the focus are not known. */
   analysed: boolean;
+  /** Its first analysis. */
+  analysedAt?: string;
   /** The filters it did not pass. */
   failed: QuestionId[];
   focus: Focus[];
@@ -152,6 +154,12 @@ export interface Source {
  */
 export const isDecided = (v: Pick<Vacancy, 'sent' | 'phase' | 'resolution' | 'failed'>): boolean =>
   v.sent || !!v.resolution || (v.phase === 'unfit' && v.failed.includes('q1'));
+
+/**
+ * Still the user's to decide (the user's decisions, 2026-12-08): neither decided (`isDecided`) nor going on, which always has
+ * whose move it is (`turn`: waiting for them, for me, for each other, an interview; a draft is "me"). The table's filter "Not decided".
+ */
+export const isUndecided = (v: Pick<Vacancy, 'sent' | 'phase' | 'resolution' | 'failed' | 'turn'>): boolean => !isDecided(v) && !v.turn;
 
 /**
  * The canonical addresses of the vacancies that need no outcome (`isDecided`), and every key the user gave an outcome
@@ -244,7 +252,9 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     ...notes.map((n) => ({ at: n.at, what: 'note' as const })),
   ];
   const lastLetter = mail.at(-1);
-  const open = sent && !resolution;
+  // Something came even if "sent" is not known (a person wrote, an interview, any letter linked): the company's move too
+  // (the user's decision, 2026-12-08: what goes on has whose move it is, so it is never "Not decided").
+  const open = (sent || phase === 'talk' || phase === 'interview' || mail.length > 0) && !resolution;
   const ahead = resolution ? undefined : nextMeeting(meetings, now);
   const meeting = ahead && { at: ahead.time, ...(ahead.by && { by: true }) };
   // Its own words when the model read them; before, a person's letter was taken to wait for an answer.
@@ -298,6 +308,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     location: about?.location ?? '',
     template: appTemplate(app, main?.template),
     analysed: !!main,
+    ...(analyses.length && { analysedAt: analyses.map((x) => x.createdAt).sort()[0] }),
     failed,
     focus: main ? (Object.keys(FOCUS) as Focus[]).filter((f) => main.result.answers[FOCUS[f]]?.answer === 'yes') : [],
     site: hostOf(main?.url.startsWith('linkedin:') ? 'https://linkedin.com' : (main?.url ?? app?.urls?.[0] ?? '')),
@@ -309,13 +320,42 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   };
 }
 
-/** How many were sent on each of the last days (the browser's own), the oldest first. */
-export function sentByDay(list: Pick<Vacancy, 'appliedAt' | 'sent'>[], days: number, now = new Date()): { day: Date; count: number }[] {
-  const out = Array.from({ length: days }, (_, i) => ({ day: new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1 - i)), count: 0 }));
+/** A day of the chart "Applications by day": sent that day, and decided otherwise (not to apply). */
+export interface WorkDay { day: Date; sent: number; other: number }
+
+/**
+ * The user's work on each of the last days, the oldest first (the user's decision, 2026-12-08: every decision counts):
+ * the applications sent (by their time), and the vacancies decided without one, on the day of the decision: an outcome
+ * of the user's (not an offer), or the model's "not mine at all" (q1, on the day of its first analysis), whichever came
+ * first. An outcome of a page never analysed (the Hirify window's "Not mine") counts too, once per click.
+ */
+type WorkFields = Pick<Vacancy, 'appliedAt' | 'sent' | 'userOutcome' | 'phase' | 'failed' | 'analysedAt' | 'keys'>;
+/** An outcome of the user's that is a decision (an offer is not). */
+const decisionAt = (o: Outcome | undefined) => (o && o.at && o.kind !== 'offer' ? o.at : undefined);
+/** When a vacancy not sent was decided: an outcome of the user's or the model's "not mine at all", whichever came first. */
+const refusedAt = (v: WorkFields) => [decisionAt(v.userOutcome), v.phase === 'unfit' && v.failed.includes('q1') ? v.analysedAt : undefined].filter((x): x is string => !!x).sort()[0];
+
+export function workByDay(list: WorkFields[], outcomes: Record<string, Outcome>, days: number, now = new Date()): WorkDay[] {
+  const out = Array.from({ length: days }, (_, i) => ({ day: new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1 - i)), sent: 0, other: 0 }));
+  const dayOf = (at: string | undefined) => (at ? out.find(({ day }) => day.toDateString() === new Date(at).toDateString()) : undefined);
   for (const v of list) {
-    const at = v.sent && v.appliedAt ? new Date(v.appliedAt) : undefined;
-    const found = at && out.find(({ day }) => day.toDateString() === at.toDateString());
-    if (found) found.count++;
+    if (v.sent) {
+      const d = dayOf(v.appliedAt);
+      if (d) d.sent++;
+      continue;
+    }
+    const d = dayOf(refusedAt(v));
+    if (d) d.other++;
+  }
+  // One click keeps its outcome under every key it was given (a page, the analysis): counted once, and not again when
+  // one of them is a vacancy's.
+  const known = new Set(list.flatMap((v) => v.keys));
+  const entries = Object.entries(outcomes);
+  const counted = new Set(entries.filter(([k]) => known.has(k)).map(([, o]) => o.at));
+  const loose = new Set(entries.filter(([k]) => !known.has(k)).map(([, o]) => decisionAt(o)).filter((x): x is string => !!x && !counted.has(x)));
+  for (const at of loose) {
+    const d = dayOf(at);
+    if (d) d.other++;
   }
   return out;
 }

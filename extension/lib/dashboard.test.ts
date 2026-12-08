@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { MailKind, MailRef } from '../../shared/mail.ts';
 import type { Application } from './companion.ts';
-import { type Analysis, funnel, isDecided, sentByDay, shares, vacancies } from './dashboard.ts';
+import { type Analysis, funnel, isDecided, shares, vacancies, workByDay } from './dashboard.ts';
 import { meetingsOf, nextMeeting } from './meetings.ts';
 import { isEmptyTab } from './empty-tab.ts';
 
@@ -89,8 +89,13 @@ it('counts the other applications to the company, the days and the shares', () =
     { key: 'pmo', sent: 1, answered: 0, interview: 0, rejected: 0 },
     { key: 'standard', sent: 1, answered: 1, interview: 1, rejected: 0 },
   ]);
-  const days = sentByDay([...list, { sent: false, appliedAt: at(4) }], 3, new Date(at(4)));
-  expect(days.map((d) => d.count)).toEqual([0, 2, 0]);
+  const days = workByDay([...list, { sent: false, appliedAt: at(4), phase: 'fits', failed: [], keys: [] }], {}, 3, new Date(at(4)));
+  expect(days.map((d) => d.sent)).toEqual([0, 2, 0]);
+  // Decided without applying: an outcome (the earliest decision counts), the model's "not mine at all", a page never analysed (once per click).
+  const no = { sent: false, phase: 'unfit' as const, failed: ['q1' as const], analysedAt: at(3), keys: ['k1'] };
+  const other = workByDay([no, { ...no, failed: [], analysedAt: at(4), userOutcome: { kind: 'notMine' as const, at: at(4) }, keys: ['k2'] }, { ...no, userOutcome: { kind: 'offer' as const, at: at(4) }, keys: ['k3'] }],
+    { k2: { kind: 'notMine', at: at(4) }, 'hirify.me/jobs/1': { kind: 'notMine', at: at(4) }, x: { kind: 'notMine', at: at(2) }, y: { kind: 'notMine', at: at(2) } }, 3, new Date(at(4)));
+  expect(other.map((d) => d.other)).toEqual([1, 2, 1]);
 });
 
 it('draws the funnel: a refusal counts at the step it stopped at, an interview once held', () => {

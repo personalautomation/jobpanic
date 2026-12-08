@@ -203,26 +203,38 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .tile .value { font-size: 28px; font-weight: 650; line-height: 1.1; }
 .tile.active, .chip.active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); color: var(--fg); }
 .card { padding: 14px 16px; margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; }
-.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 12px; align-items: start; }
-.funnel { margin: 8px 0; padding: 0; list-style: none; display: grid; gap: 6px; }
-.funnel li { display: grid; grid-template-columns: minmax(8em, auto) 1fr 3em; gap: 8px; align-items: center; outline: none; border-radius: 6px; }
+.charts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 0 12px; align-items: start; }
+@media (max-width: 900px) { .charts { grid-template-columns: minmax(0, 1fr); } }
+.funnel { margin: 8px 0; padding: 0; list-style: none; display: grid; grid-template-columns: auto 2.5em 1fr 1fr; gap: 6px 6px; }
+.funnel li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; outline: none; border-radius: 6px; }
 .funnel li:hover, .funnel li:focus-visible { background: var(--card); }
-.funnel .track { display: flex; justify-content: center; }
-.funnel .bar { display: flex; gap: 2px; min-width: 4px; height: 22px; }
-.funnel .bar > span { flex-basis: 0; min-width: 4px; border-radius: 4px; }
+.funnel .side { display: flex; height: 22px; align-items: center; }
+.funnel .side.left { justify-content: flex-end; }
+.funnel .side.right { border-left: 2px solid var(--fg); margin-left: -6px; padding-left: 0; }
+.funnel .out { text-align: right; }
+.funnel .bar { display: flex; gap: 2px; min-width: 4px; height: 18px; }
+.funnel .bar > span { flex-basis: 0; min-width: 4px; border-radius: 3px; }
+.funnel .got, .swatch.got { background: var(--maybe); }
+.funnel .silent, .swatch.silent { background: repeating-linear-gradient(135deg, var(--no) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--no); }
+.funnel .wait, .swatch.wait { background: var(--accent); opacity: .35; }
 .funnel .on, .swatch.on { background: var(--accent); }
 .funnel .no, .swatch.no { background: var(--no); }
 .funnel .yes, .swatch.yes { background: var(--yes); }
 .funnel .other, .swatch.other { background: var(--muted); }
 .funnel li.round .label { padding-left: 1.2em; }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; }
-.funnel .refused { color: var(--fg); font-size: 14px; }
 .swatch { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: baseline; }
 .days { display: flex; align-items: flex-end; gap: 2px; height: 120px; margin: 34px 0 0; padding: 0; list-style: none; border-bottom: 1px solid var(--line); }
 .days li { position: relative; flex: 1; height: 100%; display: flex; align-items: flex-end; justify-content: center; outline: none; }
-.days .bar { width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; background: var(--accent); }
+.days .done, .days .came { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; box-sizing: border-box; }
+.days .done { display: flex; flex-direction: column; overflow: hidden; }
+.days .done > span { flex-basis: 0; }
+.days .on { background: var(--accent); }
+.days .other { background: var(--muted); }
+.days .came { border: 2px solid var(--fg); border-bottom: 0; background: transparent; z-index: 1; pointer-events: none; }
+.swatch.came { border: 2px solid var(--fg); box-sizing: border-box; background: transparent; }
 .days li:hover, .days li:focus-visible { background: var(--card); }
-.days .tip { position: absolute; z-index: 1; bottom: 100%; left: 50%; transform: translateX(-50%); padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-size: 14px; white-space: nowrap; visibility: hidden; }
+.days .tip { position: absolute; z-index: 2; bottom: 100%; left: 50%; transform: translateX(-50%); padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-size: 14px; white-space: nowrap; visibility: hidden; }
 .days li:hover .tip, .days li:focus-visible .tip { visibility: visible; }
 .days li:first-child .tip { left: 0; transform: none; }
 .days li:last-child .tip { left: auto; right: 0; transform: none; }
