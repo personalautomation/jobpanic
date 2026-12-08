@@ -99,7 +99,7 @@ export interface LetterMeeting {
   unsure?: boolean;
 }
 
-/** The model's answer about a letter (companion/src/mail.ts JUDGE_SCHEMA), as kept in application.json. */
+/** The model's answer about a letter (companion/src/mail-judge.ts JUDGE_SCHEMA), as kept in application.json. */
 /** `date`: the letter's. */
 export function letterFacts(x: { asks: boolean; meeting: string; deadline: boolean; held: boolean; cancelled?: boolean; unsure?: boolean }, date: string): Pick<MailRef, 'asks' | 'meeting'> {
   const day = /^\d{4}-\d\d-\d\d$/.test(x.meeting);

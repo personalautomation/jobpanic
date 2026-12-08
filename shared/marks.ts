@@ -1,5 +1,5 @@
 // The marks on a vacancy ("Application sent", "Interview", "Rejected"): the user's clicks, and for the last two also
-// letters (companion/src/mail.ts: a letter's date is its time, so a later click wins). Clicks can be made without the companion:
+// letters (companion/src/mail-save.ts setMark: a letter's date is its time, so a later click wins). Clicks can be made without the companion:
 // the extension keeps them and sends them later. For those the later change wins, by the same rule on both sides.
 // "Application sent" is also set by what proves it (sentByProof: letters, a refusal, an interview), until the user clicks it either way.
 import { writerOf } from './mail-address.ts';
