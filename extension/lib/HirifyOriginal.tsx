@@ -3,7 +3,7 @@
 // From the Hirify window it is one click too (the user's decision, 2026-12-08): the tab is opened at once (Chrome opens its
 // side panel only right after a click, before the reveal says whether there is a link); when Hirify gives only contacts,
 // the tab closes itself and the window, which reads the saved reveal, shows them, to apply to here.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
 import type { PageCapture } from '../../shared/prompt.ts';
 import { telegramUsername } from '../../shared/telegram.ts';
@@ -42,12 +42,15 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
   const [known, setKnown] = useState<SavedReveal>();
   // This window's id, known before the click: no await may come before openOriginalTab.
   const [windowId, setWindowId] = useState<number>();
+  const revealed = useRef(onRevealed);
+  revealed.current = onRevealed;
   useEffect(() => void loadSettings().then((s) => setApiKey(s.hirifyKey)), []);
   useEffect(() => {
     if (!inPlace || !slug) return;
     void savedReveal(slug).then(setKnown).catch((e) => logProblem('Hirify reveal not read back', e));
     void browser.windows.getCurrent().then((w) => setWindowId(w.id)).catch((e) => logProblem('Hirify window id not read', e));
-    return onReveal(slug, setKnown); // revealed by the tab opened from here
+    // Revealed by the tab opened from here: only now is it decided in the window (a failed reveal decides nothing).
+    return onReveal(slug, (r) => (setKnown(r), revealed.current?.()));
   }, [inPlace, slug]);
   if (!slug || !apiKey) return null;
 
@@ -56,7 +59,7 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
     const v = d.result.vacancy;
     await openOriginalTab({ slug, id, title: v.position || v.title, page, ...(inPlace && windowId !== undefined && { back: windowId }) });
     setOpened(true);
-    onRevealed?.();
+    if (!inPlace) onRevealed?.();
   });
 
   // The Hirify window, revealed: no "Contacts" any more, but how to apply (the user's request, 2026-12-08): "Apply" opens
