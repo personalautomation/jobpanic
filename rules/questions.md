@@ -15,7 +15,9 @@ Filters:
   remote from there only: the answer is no unless Portugal is among them, or the place is the EU, Europe,
   EMEA, Global, Worldwide or Anywhere. "Remote" with no place is yes. A location of a city and "Remote (any
   location)" or "Remote (anywhere)" ("Dallas, TX - Remote (any location)") means anywhere in that city's country:
-  no unless it is Portugal, when the text opens the role to no wider area. A country written only as the
+  no unless it is Portugal, when the text opens the role to no wider area. Confidence: remote limited to another
+  EU or EEA country ("Romania, remote", "Remote (Poland)") is no at about 60% (such employers often take another EU
+  country too); a country outside the EU (US, UK, Canada, India…) or on site elsewhere is a confident no. A country written only as the
   company's or the agency's address (its legal entity, a registration number) is not the work place. When
   the text also opens the role to a wider area that includes Portugal ("anywhere in the EU", "EMEA"), the
   wider area wins over the countries named in the location line. Time zones are working hours, not a place: "Remote (EST/PST/CT)",
