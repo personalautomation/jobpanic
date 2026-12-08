@@ -36,11 +36,10 @@ function fake(answer: { data: unknown } | { error: string } = { data: { id: 'r-1
   return { gmail, calls };
 }
 
-it('lists only the addresses written whole in the vacancy text, each once', () => {
+it('lists only the addresses to apply to written whole in the vacancy text, each once', () => {
   const p = processed([email('jobs@acme.com'), email('mailto:JOBS@acme.com'), email('press@acme.com', 'other'), email('made@up.com'), email('jobs@acme.co'), email('not an address')]);
   expect(emailContacts(p, fs.readFileSync(path.join(folder, 'vacancy.md'), 'utf8'))).toEqual([
     { address: 'jobs@acme.com', apply: true, quote: 'mail jobs@acme.com' },
-    { address: 'press@acme.com', apply: false, quote: 'mail press@acme.com' },
   ]);
 });
 
@@ -54,7 +53,7 @@ it('writes the letter in the vacancy’s language, the title a link in the HTML'
 
 it('makes one draft with the resume by reference, records it and audits it; a draft is not sent', async () => {
   const { gmail, calls } = fake();
-  const p = processed([email('jobs@acme.com'), email('press@acme.com', 'other')]);
+  const p = processed([email('jobs@acme.com'), email('press@acme.com')]);
   const d = await makeDraft(root, { folder, app: readApplication(folder)! }, p, ['Jobs@acme.com', 'press@acme.com'], gmail, { now: () => new Date('2026-12-02T11:00:00Z') });
   expect(calls.map((c) => c.tool)).toEqual(['create_draft']);
   const input = calls[0].inputs[0];

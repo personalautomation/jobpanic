@@ -29,17 +29,20 @@ const ADDRESS = /^[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[A-Za-z]{2,}$/;
 const inText = (text: string, address: string) =>
   new RegExp(`(?<![\\w.+-])${address.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-]|\\.\\w)`, 'i').test(text);
 
-/** The e-mail addresses of the analysis that are in the vacancy's text: only those may be written to. */
+/**
+ * The e-mail addresses of the analysis to apply to (`apply`) that are in the vacancy's text: only those may be written to.
+ * One given for something else (privacy requests, questions, press) is not offered: the user links it by hand if it is wanted.
+ */
 export function emailContacts(processed: PostProcessed, vacancyText: string, linked: string[] = [], removed: string[] = []): EmailContact[] {
   // Unlinked on the vacancy's page: not offered.
   const seen = new Set<string>(removed.map(addressKey));
   const isSeen = (a: string) => seen.has(addressKey(a));
   const see = (a: string) => seen.add(addressKey(a));
   const found = (processed.result.contacts ?? []).flatMap((c) => {
-    const address = c.kind === 'email' ? c.value.trim().replace(/^mailto:/i, '').toLowerCase() : '';
+    const address = c.kind === 'email' && c.purpose === 'apply' ? c.value.trim().replace(/^mailto:/i, '').toLowerCase() : '';
     if (!ADDRESS.test(address) || isSeen(address) || !inText(vacancyText, address)) return [];
     see(address);
-    return [{ address, apply: c.purpose === 'apply', quote: c.quote }];
+    return [{ address, apply: true, quote: c.quote }];
   });
   // Linked by hand on the vacancy's page: the user's choice, for the application.
   const byHand = linked.map((a) => a.toLowerCase()).filter((a) => !isSeen(a) && see(a)).map((address) => ({ address, apply: true, quote: tr('привязан вручную', 'linked by hand') }));
