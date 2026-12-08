@@ -1,0 +1,322 @@
+/** The analysis: /analyze, its repeats and handoffs, the memory and rules the extension syncs, the chat's contexts and turns, "Continue in Claude". */
+import fs from 'node:fs';
+import path from 'node:path';
+import type { Hono } from 'hono';
+import { getLang, tr } from '../../../shared/i18n.ts';
+import { cvTemplate, type PostProcessed, postProcess, renderReport } from '../../../shared/analysis.ts';
+import { type Application, type ApplicationRef, listApplications, shownSession } from '../applications.ts';
+import { findMatches, findSession, mustBeComplete, savedSessions, scanSessions, vacancyGroup } from '../vacancy-match.ts';
+import { once } from '../../../shared/once.ts';
+import { canonicalUrl, withRole } from '../../../shared/urls.ts';
+import { type SentBefore, isNamed, sentTo } from '../../../shared/company.ts';
+import { type ChatContext, type SavedTurn, isSavedTurn, mergeTurns, savedTurn } from '../../../shared/chat.ts';
+import { isHandoff, type MemoryEntry, processRaw } from '../../../shared/handoff.ts';
+import { type Match, type SeenMatch, matchAnalysed, repeatByOf, repeatOf, tooShort } from '../../../shared/match.ts';
+import { rawCost } from '../../../shared/price.ts';
+import { type PageCapture, buildPromptFrom } from '../../../shared/prompt.ts';
+import { errorText } from '../../../shared/problems.ts';
+import { toWindowsPath } from '../config.ts';
+import { applicationOf, copyName, ensureApplication, findMasterCv } from '../cv.ts';
+import { sentCvDiff } from '../cv-diff.ts';
+import { continueSession } from '../launch.ts';
+import { runLlm } from '../llm.ts';
+import { readRules } from '../prompt.ts';
+import { saveSession, saveTimings, sessionDir } from '../sessions.ts';
+import { type Folders, type Settings, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, shownFolder, savedAnswer, sessionIdOf, takeForms } from './common.ts';
+
+/** Name the tailored copy will get (master name, "_" at the end with Position); empty if no masterCV folder. */
+function cvFileName(s: Folders, template: 'standard' | 'pmo', keywords = 0): string {
+  try {
+    return copyName(path.basename(findMasterCv(masterCvDirOf(s), template)), keywords >= minKeywordsOf(s));
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * What we already know about the vacancy of analysis `id`: earlier analyses (`all` matches), its folder with the application
+ * status, and the other applications sent to its company, with what was changed in their resumes. Only the folder
+ * shown as its own is left out of them: another one of this vacancy (or of the address on the screen) stays, at the
+ * user's decision, so that a sent application is always shown somewhere.
+ */
+async function previousInfo(id: string, all: Match[], settings: Folders, page: PageCapture, company: string, apps = listApplications(rootDirOf(settings))) {
+  const rootDir = rootDirOf(settings);
+  const sessionsDir = sessionsDirOf(settings);
+  const ref = shownFolder(path.join(sessionsDir, id), rootDir, apps);
+  // Only the same vacancy (not merely similar ones); linked pages are the same.
+  const sameIds = all.filter((m) => m.same).map((m) => m.sessionId);
+  const { ids } = vacancyGroup(sessionsDir, [id, ...sameIds]);
+  const here = canonicalUrl(page.url);
+  if (here) ids.push(...apps.filter((a) => a.app.urls.some((u) => canonicalUrl(u) === here)).flatMap((a) => a.app.sessionIds));
+  const others = apps.filter((a) => a.folder !== ref?.folder).map((other) => ({ ...other.app, other }));
+  const sent = await Promise.all(
+    // This analysis may not name the company its folder has (an aggregator, see ensureApplication).
+    sentTo(others, isNamed(company) ? company : (ref?.app.company ?? ''), ids).map(async ({ other, company, title, appliedAt, interviewAt, rejectedAt }): Promise<SentBefore> => ({
+      id: shownSession(other.app),
+      folder: toWindowsPath(other.folder), company, title, appliedAt, interviewAt, rejectedAt, resume: await sentCvDiff(other, masterCvDirOf(settings)),
+    })),
+  );
+  const known = savedSessions(sessionsDir);
+  // Linked pages and the folder's other analyses are not other vacancies, however similar their texts. (One sent from
+  // another folder is in `sent`.)
+  const own = [...ids, ...(ref?.app.sessionIds ?? [])];
+  const seen = (m: Match, app?: Application): SeenMatch => {
+    const { title = '', company = '' } = known.find((s) => s.id === m.sessionId) ?? {};
+    return { ...m, similarity: Math.round(m.similarity * 100), title, company, status: app?.status, appliedAt: app?.appliedAt };
+  };
+  return {
+    sent,
+    sameCount: sameIds.length,
+    // Of the same vacancy only the best one is shown. The others' folders: not one that this vacancy has.
+    matches: [
+      ...all.filter((m) => m.same).slice(0, 1).map((m) => seen(m)),
+      ...all.flatMap((m) => {
+        if (m.same || own.includes(m.sessionId)) return [];
+        const its = shownFolder(path.join(sessionsDir, m.sessionId), rootDir, apps);
+        return its && its === ref ? [] : [seen(m, its?.app)];
+      }).slice(0, 5),
+    ],
+    application: ref ? { ...ref.app, folder: toWindowsPath(ref.folder) } : null,
+  };
+}
+
+/** The q8 file name: an existing vacancy folder decides (its copy, or its recorded master). */
+function cvFileFor(settings: Folders, r: PostProcessed['result'], app: Application | null | undefined): string {
+  if (app?.cvFile) return app.cvFile;
+  if (app?.masterFile) return copyName(app.masterFile, r.keywords.length >= minKeywordsOf(settings));
+  return cvFileName(settings, cvTemplate(r), r.keywords.length);
+}
+
+/** A saved analysis as the panel shows it: instead of a new model call when the vacancy is the same, and after a handoff. */
+async function savedResponse(sessionsDir: string, id: string, settings: Folders, page: PageCapture, matches: Match[], apps?: ApplicationRef[]) {
+  const { createdAt, data } = savedAnswer(sessionsDir, id);
+  const previous = await previousInfo(id, matches, settings, page, data.result.vacancy.company, apps);
+  const m = matches.find((x) => x.sessionId === id);
+  const cachedBy = m && repeatByOf(m);
+  return { ...data, cvFile: cvFileFor(settings, data.result, previous.application), cached: true, cachedAt: createdAt, cachedBy, previous };
+}
+
+/** Adds a new session to its vacancy folder, if there is one. Returns the applications, unless it failed: then they must be read again. */
+function joinFolder(saved: { id: string; dir: string }, settings: Folders): ApplicationRef[] | undefined {
+  const rootDir = rootDirOf(settings);
+  // A re-analysis or the original posting's tab (sourceOf) of a vacancy that has a folder joins it now, not on a
+  // q8 click: it belongs to the application and its cost. Best effort: the analysis is paid and saved already.
+  // It finds the folder exactly as a q8 click does; one edge case is left (the same text posted for two cities), at
+  // the user's decision (2026-11-25): rare, and it costs cents or one extra folder.
+  try {
+    const apps = listApplications(rootDir);
+    const found = applicationOf(saved.dir, rootDir, apps);
+    if (found) ensureApplication({ sessionDir: saved.dir, rootDir, masterCvDir: masterCvDirOf(settings), apps, found });
+    if (found) takeForms(settings, apps);
+    return apps;
+  } catch (e) {
+    console.warn(`session ${saved.id} not joined to its vacancy folder: ${errorText(e)}`);
+  }
+}
+
+export function analysisRoutes(app: Hono) {
+  app.post('/analyze', async (c) => {
+    const { page, settings, force, sourceOf, since } = await c.req.json<{
+      page: PageCapture;
+      settings: Settings;
+      force?: boolean;
+      /** Session of the aggregator page this original posting was found from. */
+      sourceOf?: string;
+      /** When that page's tab was opened: an analysis made before it is no repeat. */
+      since?: string;
+    }>();
+    if (!page) return c.json({ error: tr('Нет данных страницы.', 'No page data.') }, 400);
+    if (!settings?.provider) return c.json({ error: tr('Нет настроек (settings.provider).', 'No settings (settings.provider).') }, 400);
+    const sessionsDir = sessionsDirOf(settings);
+
+    // A text too short is saved anyway (page.html shows what the page held), as an error, so it is never a repeat.
+    const error = tooShort(page);
+    if (error) {
+      const saved = saveSession({ sessionsDir, page, system: '', user: '', provider: settings.provider, model: settings.model, durationMs: 0, error });
+      return c.json({ error, sessionId: saved.id }, 400);
+    }
+
+    // Same vacancy analysed before (same URL or near-identical text): answer from the log, no tokens.
+    const received = Date.now();
+    // Only the sessions (in memory) are searched before the model call; the vacancy folder (read from the
+    // slow disk) is needed only to answer a repeat, or after the model's answer.
+    const matches = force ? [] : findMatches(sessionsDir, page);
+    const matchBeforeMs = Date.now() - received;
+    const repeat = repeatOf(matches, since);
+    if (repeat) {
+      try {
+        return c.json(await savedResponse(sessionsDir, repeat.sessionId, settings, page, matches));
+      } catch {}
+    }
+
+    // The panel may be closed and opened again while the answer is on its way.
+    const { provider, model, effort } = settings;
+    const { body, status } = await once(['analyze', page.url, page.description, sourceOf, provider, model, effort, getLang(), sessionsDir], async (): Promise<{ body: object; status: 200 | 500 }> => {
+      const { system, user } = buildPromptFrom(readRules(), page, getLang());
+      const started = Date.now();
+      try {
+        const out = await runLlm(settings, system, user);
+        const answered = Date.now();
+        const processed = postProcess(out.result, out.warnings);
+        const report = renderReport(processed);
+        const answeredPage = { ...page, url: withRole(page.url, processed.result.vacancy) };
+        const saved = saveSession({
+          sessionsDir, page: answeredPage, system, user, provider: settings.provider, model: out.model, effort: settings.effort,
+          durationMs: answered - started, raw: out.raw, processed, report, sourceOf: sessionIdOf(sessionsDir, sourceOf), costUsd: out.costUsd,
+        });
+        const apps = joinFolder(saved, settings);
+        const stored = Date.now();
+        const previous = await previousInfo(saved.id, findMatches(sessionsDir, answeredPage, saved.id), settings, answeredPage, processed.result.vacancy.company, apps);
+        const cvFile = cvFileFor(settings, processed.result, previous.application);
+        const done = Date.now();
+        saveTimings(saved.dir, { matchBeforeMs, modelMs: answered - started, saveMs: stored - answered, matchAfterMs: done - stored, totalMs: done - received });
+        return { status: 200, body: { sessionId: saved.id, sessionPath: toWindowsPath(saved.dir), model: out.model, cvFile, ...processed, report, cached: false, previous, source: null } };
+      } catch (e) {
+        const error = e instanceof Error ? e.message : String(e);
+        const saved = saveSession({
+          sessionsDir, page, system, user, provider: settings.provider, model: settings.model, effort: settings.effort,
+          durationMs: Date.now() - started, error, raw: (e as { raw?: unknown })?.raw,
+        });
+        return { status: 500, body: { error, sessionId: saved.id } };
+      }
+    });
+    return c.json(body, status);
+  });
+
+  /** The rules, for the extension's own copy of them. */
+  app.get('/rules', (c) => c.json(readRules()));
+
+  /**
+   * The analyses the extension does not have yet (newest first, in parts), and the ids of all of them (those that
+   * cannot be read now too), so that it forgets the deleted ones. A short text (a selection) is sent too:
+   * matchAnalysed never answers a repeat with it.
+   */
+  app.post('/memory', async (c) => {
+    const { settings, known } = await c.req.json<{ settings: Folders; known: string[] }>();
+    const sessionsDir = sessionsDirOf(settings);
+    if (!fs.existsSync(sessionsDir)) return noSessions(c);
+    const { saved, unreadable } = scanSessions(sessionsDir);
+    const all = saved.filter((s) => s.ok);
+    const have = new Set(known);
+    const missing = all.filter((s) => !have.has(s.id)).sort((a, b) => b.id.localeCompare(a.id));
+    const entries = missing.slice(0, 50).flatMap((s): MemoryEntry[] => {
+      try {
+        return [{ id: s.id, clientId: s.clientId, url: s.url, createdAt: s.createdAt, description: s.description, data: savedAnswer(sessionsDir, s.id).data }];
+      } catch {
+        return [];
+      }
+    });
+    return c.json({ ids: [...all.map((s) => s.id), ...unreadable], entries, more: missing.length > 50 && entries.length > 0 });
+  });
+
+  /** A repeat as /analyze answers it (status, folder, original posting), but never a model call. */
+  app.post('/repeat', async (c) => {
+    const { page, settings, since } = await c.req.json<{ page: PageCapture; settings: Settings; since?: string }>();
+    const sessionsDir = sessionsDirOf(settings);
+    if (!fs.existsSync(sessionsDir)) return noSessions(c);
+    const { saved, unreadable } = scanSessions(sessionsDir);
+    const matches = matchAnalysed(saved.filter((s) => s.ok), page);
+    const repeat = repeatOf(matches, since);
+    if (!repeat) {
+      mustBeComplete(unreadable);
+      return c.json({ missing: true });
+    }
+    return c.json({ answer: await savedResponse(sessionsDir, repeat.sessionId, settings, page, matches) });
+  });
+
+  /** Saves an analysis the extension made by itself. Sent again (the answer was lost), it is saved once. */
+  app.post('/handoff', async (c) => {
+    const { item, settings } = await c.req.json<{ item: unknown; settings: Settings }>();
+    if (!isHandoff(item)) return c.json({ error: 'bad handoff' }, 400);
+    const sessionsDir = sessionsDirOf(settings);
+    // No await from here to saveSession: two sendings at once must not both find nothing.
+    const known = savedSessions(sessionsDir).find((s) => s.clientId === item.clientId);
+    let id = known?.id;
+    let ok = known?.ok ?? false;
+    let apps: ApplicationRef[] | undefined;
+    if (!id) {
+      const started = Date.now();
+      let processed: PostProcessed | undefined;
+      let error = item.error;
+      if (!error)
+        try {
+          processed = processRaw(item.raw);
+        } catch (e) {
+          error = e instanceof Error ? e.message : String(e);
+        }
+      const { page, system, user, rules, effort, durationMs, clientId, raw } = item;
+      const saved = saveSession({
+        sessionsDir, page, system, user, rules, effort, durationMs, clientId, sourceOf: sessionIdOf(sessionsDir, item.sourceOf), raw, processed, error, provider: 'api',
+        model: (raw as { model?: string } | undefined)?.model ?? item.model,
+        report: processed && renderReport(processed),
+        costUsd: rawCost(raw),
+        at: new Date(Math.min(Date.parse(item.at), started)),
+      });
+      id = saved.id;
+      ok = !error;
+      if (ok) apps = joinFolder(saved, settings);
+    }
+    if (!ok) return c.json({ sessionId: id });
+    const { cachedAt, cachedBy, ...answer } = await savedResponse(sessionsDir, id, settings, item.page, findMatches(sessionsDir, item.page, id), apps);
+    return c.json({ sessionId: id, answer: { ...answer, cached: false } });
+  });
+
+  /** What the extension needs to chat about these sessions; null when a session has no prompt or answer. */
+  app.post('/contexts', async (c) => {
+    const { ids, settings } = await c.req.json<{ ids: string[]; settings: Folders }>();
+    const sessionsDir = sessionsDirOf(settings);
+    if (!fs.existsSync(sessionsDir)) return noSessions(c);
+    return c.json({
+      contexts: Object.fromEntries(
+        ids.slice(0, 50).map((id): [string, ChatContext | null] => {
+          try {
+            const dir = sessionDir(sessionsDir, id);
+            const read = (f: string) => fs.readFileSync(path.join(dir, f), 'utf8');
+            const meta = JSON.parse(read('meta.json'));
+            const raw = JSON.parse(read('response.json'));
+            // claude -p returns its own JSON, not the API's blocks: that chat starts from the report.
+            const answer = raw.type === 'message' && Array.isArray(raw.content) ? raw.content : undefined;
+            return [id, { system: read('prompt-system.md'), user: read('prompt-user.md'), model: meta.model, effort: meta.effort, answer, report: read('report.md').trimEnd() }];
+          } catch {
+            return [id, null];
+          }
+        }),
+      ),
+    });
+  });
+
+  /** The chat from the browser, into the session: chat.json (costs, merging) and chat.md (for improving the prompts). */
+  app.post('/chat', async (c) => {
+    const { id, turns, settings } = await c.req.json<{ id: string; turns: unknown[]; settings: Folders }>();
+    if (typeof id !== 'string' || !Array.isArray(turns) || !turns.every(isSavedTurn)) return c.json({ error: 'bad chat' }, 400);
+    const sessionsDir = sessionsDirOf(settings);
+    if (!fs.existsSync(sessionsDir)) return noSessions(c);
+    const dir = findSession(sessionsDir, id);
+    if (!dir) return c.json({ ok: true }); // deleted: the chat stays in the browser
+    try {
+      const file = path.join(dir, 'chat.json');
+      // An unreadable chat.json is an error: it must not be overwritten with a part of the chat.
+      const old: SavedTurn[] = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).turns : [];
+      const all = mergeTurns(old, turns.map(savedTurn));
+      fs.writeFileSync(file, JSON.stringify({ turns: all }, null, 2));
+      fs.writeFileSync(
+        path.join(dir, 'chat.md'),
+        '# Чат в браузере об этом анализе\n' + all.map((t) => `\n## ${t.at} — вопрос\n\n${t.question}\n\n### Ответ (${t.model})\n\n${t.text}\n`).join(''),
+      );
+      return c.json({ ok: true });
+    } catch (e) {
+      return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
+    }
+  });
+
+  app.post('/sessions/:id/continue', async (c) => {
+    const s = await c.req.json<{ sessionsDir?: string; rootDir?: string; target?: 'desktop' | 'terminal' }>().catch(() => ({}) as any);
+    try {
+      const dir = sessionDir(sessionsDirOf(s), c.req.param('id'));
+      const how = await continueSession(dir, s.target ?? 'desktop');
+      return c.json({ ok: true, how, sessionPath: toWindowsPath(dir) });
+    } catch (e) {
+      return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
+    }
+  });
+}

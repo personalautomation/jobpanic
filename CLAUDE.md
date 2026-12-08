@@ -30,7 +30,8 @@ not shown to the user. Only about this vacancy: the context gets nothing from ou
   (`lib/extract.ts`), gets the analysis (see "Working without the companion"), renders it. Settings page: `entrypoints/options`; its form (`lib/SettingsForm.tsx`) is also the dashboard's page ⚙ (`#settings`).
 - `companion/` Node (Hono, run with plain `node`, type stripping) on `127.0.0.1:7878`, systemd user
   service `jobpanic-companion`. Builds the prompt, calls Claude (`claude -p` on the subscription or the
-  Anthropic API), saves the session, opens follow-up chats (`src/launch.ts`).
+  Anthropic API), saves the session, opens follow-up chats (`src/launch.ts`). `src/server.ts` is the app's setup (middleware,
+  `/health`, `/problems`, start); the routes are in `src/routes/*.ts` by group, their shared helpers in `src/routes/common.ts`.
 - `shared/` what the companion and the extension must do the same way: `analysis.ts` (JSON schema, question wording,
   post-processing, report format), `company.ts` (same company), `prompt.ts`, `api.ts` (the API request and reading its answer; each side sends it with
   its own SDK client), `price.ts`, `match.ts` (repeats), `handoff.ts`, `source.ts` (web search prompt), `once.ts` (a paid call on its way is joined).

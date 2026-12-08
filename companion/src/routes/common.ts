@@ -1,0 +1,210 @@
+/** Helpers of more than one group of routes. */
+import fs from 'node:fs';
+import path from 'node:path';
+import type { Context } from 'hono';
+import { tr } from '../../../shared/i18n.ts';
+import type { PostProcessed } from '../../../shared/analysis.ts';
+import { type Application, type ApplicationRef, listApplications, readApplication, scanApplications, setMark } from '../applications.ts';
+import { findSession, mustBeComplete, savedSessions } from '../vacancy-match.ts';
+import { type Mark, inOrder } from '../../../shared/marks.ts';
+import { errorText } from '../../../shared/problems.ts';
+import { moveForms } from '../forms.ts';
+import { refreshMainUrl } from '../main-url.ts';
+import { readSource } from '../source.ts';
+import { DEFAULT_ROOT_DIR, DEFAULT_SESSIONS_DIR, toLinuxPath, toWindowsPath } from '../config.ts';
+import { applicationOf, ensureApplication } from '../cv.ts';
+import { closeDocument, closeFolderWindows } from '../word.ts';
+import type { LlmSettings } from '../llm.ts';
+import { isSessionId } from '../sessions.ts';
+
+export interface Folders {
+  sessionsDir?: string;
+  rootDir?: string;
+  masterCvDir?: string;
+  positionMinKeywords?: number;
+}
+
+export interface Settings extends LlmSettings, Folders {
+  /** Model for the web search step (falls back to `model`). */
+  sourceModel?: string;
+}
+
+/** Position threshold from the settings; 0 is a valid value (always add), only a missing one falls back to 15. */
+export const minKeywordsOf = (s?: Folders) => {
+  const n = Number(s?.positionMinKeywords);
+  return s?.positionMinKeywords !== undefined && s.positionMinKeywords !== null && Number.isFinite(n) ? n : 15;
+};
+
+export const rootDirOf = (s?: Folders) => (s?.rootDir?.trim() ? toLinuxPath(s.rootDir) : DEFAULT_ROOT_DIR);
+export const masterCvDirOf = (s?: Folders) =>
+  s?.masterCvDir?.trim() ? toLinuxPath(s.masterCvDir) : path.join(rootDirOf(s), 'masterCV');
+
+
+/** Session logs: explicit setting, else <root folder>/sessions, else the default under Downloads\\JobPanic. */
+export const sessionsDirOf = (s?: Folders) => {
+  if (s?.sessionsDir?.trim()) return toLinuxPath(s.sessionsDir);
+  if (s?.rootDir?.trim()) return path.join(toLinuxPath(s.rootDir), 'sessions');
+  return DEFAULT_SESSIONS_DIR;
+};
+
+/** A missing folder (e.g. the Windows disk is not there) is an error: nothing in it counts as deleted. */
+export const noSessions = (c: Context) => c.json({ error: tr('Папка сессий не найдена.', 'The sessions folder was not found.') }, 503);
+
+/** Only for showing: damaged files of an analysis must not fail an answer, which may be paid for already. */
+export function shownFolder(...args: Parameters<typeof applicationOf>): ApplicationRef | null {
+  try {
+    return applicationOf(...args);
+  } catch (e) {
+    console.warn(`the folder of session ${path.basename(args[0])} not found: ${errorText(e)}`);
+    return null;
+  }
+}
+
+/** The answer of an earlier session, as its log has it. */
+export function savedAnswer(sessionsDir: string, id: string) {
+  const dir = path.join(sessionsDir, id);
+  const processed = JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')) as PostProcessed;
+  const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));
+  return {
+    createdAt: meta.createdAt as string,
+    url: meta.url as string,
+    data: {
+      sessionId: id,
+      sessionPath: toWindowsPath(dir),
+      clientId: meta.clientId as string | undefined,
+      model: meta.model as string,
+      ...processed,
+      report: fs.readFileSync(path.join(dir, 'report.md'), 'utf8').trimEnd(),
+      source: readSource(dir),
+    },
+  };
+}
+
+/** A source tab can name the aggregator's analysis by the extension's id: here it has the session's. */
+export const sessionIdOf = (sessionsDir: string, id?: string) => (id ? (savedSessions(sessionsDir).find((s) => s.clientId === id)?.id ?? id) : undefined);
+
+/** The vacancy folder of an analysis, for its forms; read once for all that are asked about. */
+export function folderOfForms(settings: Folders, apps?: ApplicationRef[]) {
+  const rootDir = rootDirOf(settings);
+  return (id: string): string | null => {
+    apps ??= listApplications(rootDir);
+    const dir = path.join(sessionsDirOf(settings), id);
+    const ref = listedIn(apps, id) ?? (isSessionId(id) && fs.existsSync(dir) ? shownFolder(dir, rootDir, apps) : null);
+    return ref?.folder ?? null;
+  };
+}
+
+/** A form's page may be the vacancy's main link. */
+export const formPlaced = (settings: Folders) => (folder: string) => refreshMainUrl(folder, sessionsDirOf(settings));
+
+/** After a vacancy folder was made, or got another analysis: the forms filled in before that. */
+export const takeForms = (settings: Folders, apps?: ApplicationRef[]) => moveForms(rootDirOf(settings), folderOfForms(settings, apps), formPlaced(settings));
+
+
+export function applyMarks(marks: Mark[], settings: Folders): { settled: Mark[]; applications: (Application & { folder: string })[] } {
+  const sessionsDir = sessionsDirOf(settings);
+  const now = Date.now();
+  const settled: Mark[] = [];
+  const marked = new Set<ApplicationRef>();
+  let sentFailed = false;
+  // Read once for all of them (the disk is slow), when the first one needs it; kept as the marks change it.
+  let scan: ReturnType<typeof scanApplications> | undefined;
+  for (const m of inOrder(marks)) {
+    try {
+      const rootDir = rootDirOf(settings);
+      const dir = findSession(sessionsDir, m.id);
+      const { apps, unreadable } = (scan ??= scanApplications(rootDir));
+      let ref = dir ? applicationOf(dir, rootDir, apps) : listedIn(apps, m.id);
+      if (!ref) {
+        mustBeComplete(unreadable); // or a second folder would be made
+      }
+      // As a direct click does: the analysis joins its folder, or the browser would not find the mark by it.
+      if (dir && (ref || (m.kind === 'applied' && m.value))) ref = ensureApplication({ sessionDir: dir, rootDir, masterCvDir: masterCvDirOf(settings), apps, found: ref ?? null });
+      if (ref) {
+        ref.app = setMark(ref.folder, { kind: m.kind, value: m.value, at: new Date(Math.min(Date.parse(m.at), now)).toISOString() }, true);
+        marked.add(ref);
+      }
+      // The folder may still come with the sent mark.
+      else if (dir && m.kind !== 'applied' && sentFailed) throw new Error('no application folder yet');
+      else if (m.value) console.warn(`mark ${m.kind} of ${m.id} dropped: ${dir ? 'no application folder' : 'the session was deleted'}`);
+      settled.push(m);
+    } catch (e) {
+      sentFailed ||= m.kind === 'applied' && m.value;
+      console.warn(`mark ${m.kind} of ${m.id} not applied: ${errorText(e)}`);
+    }
+  }
+  if (marked.size) takeForms(settings, scan?.apps);
+  return { settled, applications: [...marked].map(({ folder, app }) => ({ ...app, folder: toWindowsPath(folder) })) };
+}
+
+/**
+ * Explorer work on a vacancy folder (accept: Word + open the folder; applied: close its windows) runs one
+ * job at a time in click order, so a close never misses or shuts the window an accept is opening.
+ */
+export const folderQueue = new Map<string, Promise<unknown>>();
+export function inFolderOrder<T>(folder: string, job: () => Promise<T>): Promise<T> {
+  const run = (folderQueue.get(folder) ?? Promise.resolve()).then(job, job);
+  const tail = run.catch(() => {});
+  folderQueue.set(folder, tail);
+  void tail.then(() => folderQueue.get(folder) === tail && folderQueue.delete(folder));
+  return run;
+}
+
+/**
+ * The resume went out: its folder window (opened by "Принять все правки") and the copy in Word are done.
+ * Not awaited: PowerShell takes seconds, the answer must not wait for a best-effort cleanup.
+ * Checked again when its turn comes: an un-mark sent meanwhile cancels the close.
+ */
+export function closeSent(folder: string): void {
+  void inFolderOrder(folder, async () => {
+    const applied = () => {
+      const a = readApplication(folder);
+      return a?.status === 'applied' ? a : null;
+    };
+    if (!applied()) return;
+    await closeFolderWindows(folder);
+    const now = applied(); // again: the Explorer close takes seconds
+    if (now?.cvFile) await closeDocument(path.join(folder, now.cvFile));
+  });
+}
+
+/** A JSON answer, or the error's text with 400 (it goes to the journal: an error here must never quote what the user typed, such as a phone, code or password). */
+export const jsonOr400 = (run: (c: Context) => Promise<unknown>) => async (c: Context) => {
+  try {
+    return c.json(await run(c));
+  } catch (e) {
+    return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
+  }
+};
+
+/** Rejects with `error` after `ms`: the panel waits for the answer. */
+export const brief = <T,>(p: Promise<T>, ms: number, error: string) => {
+  let timer: NodeJS.Timeout | undefined;
+  return Promise.race([p, new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error(error)), ms)))]).finally(() => clearTimeout(timer));
+};
+
+export const withWindowsFolders = (refs: ApplicationRef[]) => refs.map(({ folder, app }) => ({ ...app, folder: toWindowsPath(folder) }));
+
+/** The vacancy folder that lists this session (history rows are joined to folders the same way). */
+export const listedIn = (apps: ApplicationRef[], id: string) => apps.find((r) => r.app.sessionIds.includes(id));
+
+export function folderOfSession(s: Folders, id: string) {
+  const ref = listedIn(listApplications(rootDirOf(s)), id);
+  if (!ref) throw new Error(tr('У этой вакансии ещё нет папки отклика.', 'This vacancy has no application folder yet.'));
+  return ref;
+}
+
+/** The analysis and the application a page is opened by: by the extension's id too. An application can list an analysis that was deleted. */
+export function vacancyById(s: Folders, given: string, apps = listApplications(rootDirOf(s))): { id: string; ref: ApplicationRef | null; apps: ApplicationRef[] } {
+  const sessionsDir = sessionsDirOf(s);
+  const dir = listedIn(apps, given) ? null : findSession(sessionsDir, given);
+  const id = dir ? path.basename(dir) : given;
+  return { id, ref: (dir ? shownFolder(dir, rootDirOf(s), apps) : listedIn(apps, id)) ?? null, apps };
+}
+
+/** The folder of the vacancy's page, found as the page finds it (by any analysis of it, not only one it lists). */
+export function pageFolder(s: Folders, id: string): ApplicationRef {
+  const { ref } = vacancyById(s, id);
+  if (!ref) throw new Error(tr('У этой вакансии ещё нет папки отклика.', 'This vacancy has no application folder yet.'));
+  return ref;
+}
