@@ -14,8 +14,11 @@ it('suggests the outcome it has, then Дубль when sent or analysed before, �
   expect(likelyAction(d(), v({ resolution: 'duplicate' }), null)).toBe('duplicate');
   expect(likelyAction(d(), v({ resolution: 'gone' }), null)).toBe('gone');
   expect(likelyAction(d(), v({ resolution: 'rejected' }), null)).toBeNull();
-  expect(likelyAction(d({ no: 'q2' }), v({ sent: true }), null)).toBe('duplicate');
-  expect(likelyAction(d(), null, { status: 'applied' } as Application)).toBe('duplicate');
+  expect(likelyAction(d({ no: 'q2', cached: true }), v({ sent: true }), null)).toBe('duplicate');
+  expect(likelyAction(d({ cached: true }), null, { status: 'applied' } as Application)).toBe('duplicate');
+  // Sent from this very analysis (not a repeat), e.g. back in the Hirify window after applying: no duplicate (2026-12-08).
+  expect(likelyAction(d({ no: 'q2' }), v({ sent: true }), null)).toBeNull();
+  expect(likelyAction(d(), null, { status: 'applied' } as Application)).toBeNull();
   expect(likelyAction(d({ no: 'q2', cached: true, sameUrl: true }), undefined, null)).toBe('duplicate');
   expect(likelyAction(d({ no: 'q2' }), undefined, null)).toBe('notMine');
   expect(likelyAction(d({ cached: true }), null, null)).toBe('duplicate');
