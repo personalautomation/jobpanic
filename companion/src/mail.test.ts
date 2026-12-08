@@ -9,7 +9,7 @@ import { readAudit } from './audit.ts';
 import { mailAudit } from './mail-audit.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
 import { addressesIn } from '../../shared/mail-address.ts';
-import { letterFacts } from '../../shared/mail.ts';
+import { TELEGRAM_LETTER, letterFacts, trashWanted } from '../../shared/mail.ts';
 
 let root: string;
 /** Gmail: threads by id, each with its letters. */
@@ -160,6 +160,14 @@ it('does not move a receipt marked for the trash before it was known to ask for 
   expect(readApplication(folder)!.mail![0]!.trash).toBe('wanted');
   // Nor listed as waiting for the trash in the audit.
   expect(mailAudit(root).waiting.trash).toEqual([]);
+});
+
+it('never wants a Telegram message or a receipt that asks moved to the Gmail trash', () => {
+  const m = { id: 'g1', trash: 'wanted' as const, kind: 'rejected' as const };
+  expect(trashWanted(m)).toBe(true);
+  expect(trashWanted({ ...m, id: `${TELEGRAM_LETTER}1` })).toBe(false);
+  expect(trashWanted({ ...m, kind: 'received', asks: true })).toBe(false);
+  expect(trashWanted({ ...m, kind: 'received', asks: false })).toBe(true);
 });
 
 it('writes down every change in Gmail, a failed one too, for the audit page', async () => {
