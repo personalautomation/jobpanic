@@ -96,7 +96,9 @@ export function HirifyWindow() {
         const visible = items.filter((i) => kept[itemKey(i)] !== 'gone');
         // The vacancy named in the address (a reload, a copied link), else the first one not decided.
         const asked = visible.findIndex((i) => i.slug === new URLSearchParams(location.search).get('job'));
-        setAt(Math.max(0, asked >= 0 ? asked : visible.findIndex((i) => !kept[itemKey(i)] && !i.read)));
+        // Never one of those read before the queue (only to go back to): else the first unread one, else the newest.
+        const open = [visible.findIndex((i) => !kept[itemKey(i)] && !i.read), visible.findIndex((i) => !i.read), visible.length - 1].find((n) => n >= 0) ?? 0;
+        setAt(Math.max(0, asked >= 0 ? asked : open));
       } catch (e) {
         void logProblem('Hirify queue not read', e);
         setError(messageOf(e));
@@ -309,9 +311,9 @@ export function HirifyWindow() {
         </div>
         <div className="row hirify-nav hirify-actions">
           {/* A choice on a button is said by its highlight; a reveal by "Apply" in place of "Contacts". */}
-          {decision && decision !== chosen && decision !== 'revealed' ? (
+          {decision ? (
             <span>
-              {label(decision)}
+              {decision !== chosen && decision !== 'revealed' ? label(decision) : <span className="muted small">{fmtDate(item!.at)}</span>}
               {waiting > 0 && !item?.read && <span className="muted small"> · {tr(`в Telegram пометится, когда решите предыдущие (${waiting})`, `marked read in Telegram once the earlier ones are decided (${waiting})`)}</span>}
             </span>
           ) : <span className="muted small">{fmtDate(item!.at)}</span>}
@@ -320,9 +322,9 @@ export function HirifyWindow() {
             <HirifyOriginal key={entry.state.data.clientId ?? entry.state.data.sessionId} d={entry.state.data} page={entry.state.page} onRevealed={() => void decide('revealed')} inRow inPlace pulse={likely === 'apply'} />
           )}
           <span>
-            <button className={likely === 'duplicate' ? 'pulse' : undefined} {...pressed('duplicate')} onClick={() => void decide('duplicate')} title={item?.mail ? tr('Уже подавался на неё: убрать из очереди и перейти к следующей', 'Applied to it already: out of the queue, on to the next one') : tr('Уже подавался на неё: пометить прочитанным в Telegram и перейти к следующей', 'Applied to it already: mark it read in Telegram and go to the next one')}>⧉ {tr('Дубль', 'Duplicate')}</button>{' '}
-            <button className={likely === 'notMine' ? 'pulse' : undefined} {...pressed('no')} onClick={() => void decide('no')} title={item?.mail ? tr('Не подходит: убрать из очереди и перейти к следующей (в Gmail ничего не меняется)', 'Not a fit: out of the queue, on to the next one (nothing changes in Gmail)') : tr('Не подходит: пометить прочитанным в Telegram и перейти к следующей', 'Not a fit: mark it read in Telegram and go to the next one')}>✕ {tr('Не моё', 'Not mine')}</button>{' '}
-            <button {...pressed('later')} onClick={() => void decide('later')} title={tr('В список «Отложенные» и к следующей; в Telegram пометить прочитанным', 'To the "Later" list and on to the next one; marked read in Telegram')}>⏸ {tr('Позже', 'Later')}</button>
+            <button className={likely === 'duplicate' ? 'pulse' : undefined} {...pressed('duplicate')} onClick={() => void decide('duplicate')} title={item?.mail || item?.read ? tr('Уже подавался на неё: убрать из очереди и перейти к следующей', 'Applied to it already: out of the queue, on to the next one') : tr('Уже подавался на неё: пометить прочитанным в Telegram и перейти к следующей', 'Applied to it already: mark it read in Telegram and go to the next one')}>⧉ {tr('Дубль', 'Duplicate')}</button>{' '}
+            <button className={likely === 'notMine' ? 'pulse' : undefined} {...pressed('no')} onClick={() => void decide('no')} title={item?.mail || item?.read ? tr('Не подходит: убрать из очереди и перейти к следующей (в Gmail и Telegram ничего не меняется)', 'Not a fit: out of the queue, on to the next one (nothing changes in Gmail or Telegram)') : tr('Не подходит: пометить прочитанным в Telegram и перейти к следующей', 'Not a fit: mark it read in Telegram and go to the next one')}>✕ {tr('Не моё', 'Not mine')}</button>{' '}
+            <button {...pressed('later')} onClick={() => void decide('later')} title={item?.mail || item?.read ? tr('В список «Отложенные» и к следующей', 'To the "Later" list and on to the next one') : tr('В список «Отложенные» и к следующей; в Telegram пометить прочитанным', 'To the "Later" list and on to the next one; marked read in Telegram')}>⏸ {tr('Позже', 'Later')}</button>
           </span>
         </div>
         {error && <div className="banner error small">{tr('Очередь Hirify не прочитана, показаны только письма', 'The Hirify queue was not read, only the letters are shown')}: {error}</div>}

@@ -14,6 +14,7 @@ import { type OriginalOutcome, revealAndSave, savedReveal } from './original-job
 import type { Revealed } from './hirify.ts';
 import { useAction } from './action.ts';
 import { loadSettings } from './settings.ts';
+import { logProblem } from './problems.ts';
 import { openOriginalTab } from './source.ts';
 
 /**
@@ -43,7 +44,7 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
   const [known, setKnown] = useState<Pick<Revealed, 'links' | 'contacts'>>();
   useEffect(() => void loadSettings().then((s) => setApiKey(s.hirifyKey)), []);
   useEffect(() => {
-    if (inPlace && slug) void savedReveal(slug).then(setKnown).catch(() => {});
+    if (inPlace && slug) void savedReveal(slug).then(setKnown).catch((e) => logProblem('Hirify reveal not read back', e));
   }, [inPlace, slug]);
   if (!slug || !apiKey) return null;
 
@@ -71,7 +72,7 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
       <span className="hirify-open">
         {known.links.length > 0 && (
           <button className={['primary', pulse && 'pulse'].filter(Boolean).join(' ')} onClick={open} disabled={busy} title={tr(`Открыть страницу подачи (${hostOf(known.links[0]!)}) в новой вкладке: её панель сверит текст и разберёт её`, `Open the page to apply on (${hostOf(known.links[0]!)}) in a new tab: its panel checks the text and analyses it`)}>
-            ↗ Apply
+            ↗ {tr('Откликнуться', 'Apply')}
           </button>
         )}
         {telegram.length > 0 && (

@@ -153,7 +153,8 @@ function DashboardPage() {
         // Those decided outside the Hirify window need nothing there either (the window marks them when opened).
         .then(([q, offers, stored]) => {
           const items = [...q, ...offers];
-          if (n === asked.current) setHirify(undecided(items, settled(items, stored, decidedPages(vs, m.outcomes))).length);
+          // The messages read before the queue (only to go back to) need nothing.
+          if (n === asked.current) setHirify(undecided(items, settled(items, stored, decidedPages(vs, m.outcomes))).filter((i) => !i.read).length);
         })
         .catch((e) => void logProblem('Hirify queue not read', e));
       const questions = await mailQuestions(settings);
