@@ -124,8 +124,8 @@ export default function App() {
       let [inj] = await browser.scripting.executeScript({ target: { tabId: tab.id }, func: capturePage, args: [true] });
       // A LinkedIn post that names one vacancy by its link: the tab goes there and the vacancy's own page is analysed,
       // the post never (the user's decision, 2026-12-08; a text selected in the post is analysed as before). A post
-      // analysed earlier stays that analysis (its folder, status, marks); a link that ends on LinkedIn's page before an
-      // outside link, or never leaves lnkd.in, brings the tab back and the post is analysed as before.
+      // analysed earlier stays that analysis (its folder, status, marks); a link that ends on a LinkedIn page other than a
+      // job brings the tab back and the post is analysed as before.
       const post = inj?.result;
       const jobLink = postJobLink(post?.postLinks);
       if (post && jobLink && (force || !(await recall(post)))) {
@@ -136,7 +136,7 @@ export default function App() {
         // link, a login) is not the vacancy.
         const arrived = async () => {
           const at = (await browser.tabs.get(id)).url ?? '';
-          return at.startsWith('http') && (!isLinkedIn(at) || /\/jobs\/view\//.test(at));
+          return at.startsWith('http') && (!isLinkedIn(at) || new URL(at).pathname.startsWith('/jobs/view/'));
         };
         for (let t = 0; t < 50 && !(await arrived()); t++) await new Promise((r) => setTimeout(r, 300));
         if (await arrived()) {
