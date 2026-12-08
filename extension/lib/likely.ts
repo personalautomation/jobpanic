@@ -22,7 +22,7 @@ export function likelyAction(d: AnalyzeResponse, v: Vacancy | null | undefined, 
   // Sent since it was shown (e.g. from the original opened from the Hirify window, then back to it; the time of the click or
   // of the waiting mark), or this very page was applied to (a repeat by its address): no duplicate, nothing to do (the user,
   // 2026-12-08). Sent before it was shown, also to a fresh analysis (Hirify bringing back a vacancy sent elsewhere): "Дубль".
-  const sentAt = v?.appliedAt ?? app?.appliedAt ?? '';
+  const sentAt = app?.appliedAt ?? v?.appliedAt ?? '';
   if (sent && ((shownAt && sentAt >= shownAt) || (d.cached && d.cachedBy?.sameUrl))) return null;
   // Sent, or analysed before, on this page too: "Дубль" (the user, 2026-12-07, on a repeat that failed filters: "должно подсвечиваться дубль").
   // Not a repeat of a vacancy in work (its folder made, not sent): the same vacancy come back to, no duplicate (the user,
