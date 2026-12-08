@@ -220,7 +220,7 @@ export async function prepareCv(opts: {
   const created = !has || rebuild;
   const position = refresh ? plainTitle(r.vacancy.position ?? '') || plainTitle(cleanPositionTitle(r.vacancy.title)) : app.position;
   let file = existing || '';
-  const named = !refresh && app.masterFile && (!chosen || templateOfFile(app.masterFile) === chosen) && path.join(opts.masterCvDir, app.masterFile);
+  const named = !refresh && app.masterFile && (!chosen || templateOfFile(app.masterFile) === chosen) && masterPath(opts.masterCvDir, app.masterFile);
   const master = named && fs.existsSync(named) ? named : created ? findMasterCv(opts.masterCvDir, chosen ?? cvTemplate(r)) : '';
   // The edits follow the master actually copied (fixed by the application's first session), not the
   // template of the session clicked: the PMO resume is never renamed, whichever session asks.
@@ -400,20 +400,23 @@ export function splitAlternatives(position: string, i: number): string {
  * the 2nd (a real past employer) gets the plain core.
  */
 export function coreTitle(position: string, i: number): string | null {
-  const FAMILY: Record<string, string> = { project: 'Project', program: 'Program', programs: 'Program', product: 'Product', delivery: 'Delivery', release: 'Release', account: 'Account', integration: 'Integration', operations: 'Operations' };
-  const MODIFIER: Record<string, string> = { technical: 'Technical', tech: 'Tech', it: 'IT' };
-  const ROLE: Record<string, string> = { manager: 'Manager', lead: 'Lead', coordinator: 'Manager' };
+  // Maps without a prototype: a word of the vacancy ("constructor") must not find Object's own keys.
+  const map = (o: Record<string, string>) => new Map(Object.entries(o));
+  const FAMILY = map({ project: 'Project', projects: 'Project', program: 'Program', programs: 'Program', programme: 'Program', product: 'Product', delivery: 'Delivery', release: 'Release', account: 'Account', integration: 'Integration', operations: 'Operations' });
+  const MODIFIER = map({ technical: 'Technical', tech: 'Tech', it: 'IT' });
+  const ROLE = map({ manager: 'Manager', lead: 'Lead', coordinator: 'Manager' });
+  const low = (w: string) => w.toLowerCase();
+  // The first piece with a role word: "Project & Program Manager" -> "Program Manager", "(Senior) Project Manager" too.
+  const pieces = position.split(/\s+[-–—|]\s+|[,()]|\s+(?:&|and)\s+/i);
+  const piece = pieces.find((p) => p.split(/[\s/]+/).some((w) => ROLE.has(low(w)))) ?? '';
   // A slash after the role word is another title ("Project Manager/Product Owner"): it goes too.
-  const part = splitAlternatives(position.split(/\s+[-–—|]\s+|[,(]|\s+(?:&|and)\s+/i)[0] ?? '', i).replace(/\b(manager|lead|coordinator)\s*\/.*$/i, '$1');
-  const words = part.split(/\s+/).filter(Boolean);
-  // The last role word ("Lead Program Manager": Manager; "Delivery Lead / Scrum Master": Lead).
-  let r = -1;
-  words.forEach((w, k) => void (ROLE[w.toLowerCase()] && (r = k)));
-  const family = r > 0 ? FAMILY[words[r - 1]!.toLowerCase()] : undefined;
-  if (!family) return null;
-  const modifier = r > 1 ? MODIFIER[words[r - 2]!.toLowerCase()] : undefined;
-  const ai = i === 0 && words.slice(0, r).some((w) => /^(?:ai|agentic|genai|gen-ai|ml|llm)$/i.test(w) || /^ai\//i.test(w));
-  return ['Senior', ai && 'AI', modifier, family, ROLE[words[r]!.toLowerCase()]].filter(Boolean).join(' ');
+  const words = splitAlternatives(piece, i).replace(/\b(manager|lead|coordinator)\s*\/.*$/i, '$1').split(/\s+/).filter(Boolean);
+  // The last role word with a family word right before it ("Lead Program Manager": Manager; "Project Manager Lead": Manager).
+  const r = words.findLastIndex((w, k) => ROLE.has(low(w)) && k > 0 && FAMILY.has(low(words[k - 1]!)));
+  if (r < 0) return null;
+  const modifier = r > 1 ? MODIFIER.get(low(words[r - 2]!)) : undefined;
+  const ai = i === 0 && words.slice(0, r).some((w) => w.split('/').some((p) => /^(?:ai|agentic|genai|gen-ai|ml|llm)$/i.test(p)));
+  return ['Senior', ai && 'AI', modifier, FAMILY.get(low(words[r - 1]!)), ROLE.get(low(words[r]!))].filter(Boolean).join(' ');
 }
 
 /**

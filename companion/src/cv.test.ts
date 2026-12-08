@@ -70,11 +70,19 @@ describe('titleEditsFor (the job titles from the core of the position; the user\
     expect(names('Principal Project Manager')?.[0]).toBe('Senior Project Manager');
     expect(names('Delivery Lead / Scrum Master')?.[0]).toBe('Senior Delivery Lead');
     expect(names('Project Manager/Product Owner')?.[0]).toBe('Senior Project Manager');
+    expect(names('Project & Program Manager')?.[0]).toBe('Senior Program Manager');
+    expect(names('Research and Development Project Manager')?.[0]).toBe('Senior Project Manager');
+    expect(names('Senior Programme Manager')?.[0]).toBe('Senior Program Manager');
+    expect(names('Projects Lead')?.[0]).toBe('Senior Project Lead');
+    expect(names('Project Manager Lead')?.[0]).toBe('Senior Project Manager');
+    expect(names('(Senior) Project Manager')?.[0]).toBe('Senior Project Manager');
+    expect(names('Constructor Manager')).toBeUndefined();
   });
   it('AI only in the 1st title, and only when an AI word stands before the role word', () => {
     expect(names('AI Project Manager')).toEqual(['Senior AI Project Manager', 'Senior Project Manager']);
     expect(names('Agentic Value Delivery Lead')).toEqual(['Senior AI Delivery Lead', 'Senior Delivery Lead']);
     expect(names('AI/ML Project/Program Manager')).toEqual(['Senior AI Project Manager', 'Senior Program Manager']);
+    expect(names('ML/AI Program Manager')?.[0]).toBe('Senior AI Program Manager');
     expect(names('Senior Product Manager Data Analytics & AI')).toEqual(['Senior Product Manager', 'Senior Product Manager']);
   });
   it('Project/Product/Program alternatives: Product goes, Project and Program split between the two titles', () => {
@@ -275,6 +283,7 @@ describe('switching the resume template', () => {
     expect(templateOfFile('CV_PMO_X.docx')).toBe('pmo');
     expect(templateOfFile('CV_X.docx')).toBe('standard');
     expect(templateOfFile('Director/CV_X.docx')).toBe('pmo');
+    expect(templateOfFile('PM/CV_X_PMO_old.docx')).toBe('standard');
     expect(masterPath(masterCvDir, 'CV_PMO_X.docx')).toBe(path.join(masterCvDir, 'Director', 'CV_X.docx'));
     expect(masterPath(masterCvDir, 'PM/CV_X.docx')).toBe(path.join(masterCvDir, 'PM', 'CV_X.docx'));
   });

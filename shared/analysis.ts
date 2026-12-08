@@ -166,8 +166,12 @@ export const MASTER_FOLDERS: Record<CvTemplate, string> = { standard: 'PM', pmo:
  * The template of a master named by its path in masterCV ("Director/CV_X.docx"); a bare name of an older application or a
  * copy: "PMO" in it (the old flat layout).
  */
-export const templateOfFile = (name: string): CvTemplate =>
-  new RegExp(`(?:^|[\\\\/])${MASTER_FOLDERS.pmo}[\\\\/]`, 'i').test(name) || /pmo/i.test(name.split(/[\\\\/]/).pop() ?? '') ? 'pmo' : 'standard';
+export const templateOfFile = (name: string): CvTemplate => {
+  const parts = name.split(/[\\/]/);
+  // A path in masterCV: its folder decides, whatever the file is called; a bare name: "PMO" in it.
+  const by = parts.length > 1 ? parts[parts.length - 2]! : parts[0]!;
+  return parts.length > 1 ? (by.toLowerCase() === MASTER_FOLDERS.pmo.toLowerCase() ? 'pmo' : 'standard') : /pmo/i.test(by) ? 'pmo' : 'standard';
+};
 
 /** Which master resume to start from (q8), even when the role is not mine. */
 export function cvTemplate(r: AnalysisResult): CvTemplate {
