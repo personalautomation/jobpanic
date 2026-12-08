@@ -123,7 +123,7 @@ describe('titleEditsFor (the job titles from the core of the position; the user\
     const published = JSON.parse(fs.readFileSync(new URL('../../rules/cv-tailoring.json', import.meta.url), 'utf8'));
     for (const p of ['Director, Enterprise Architect - Technology Operations', 'Director of Emerging Technologies', 'Engineering Manager, Sales Platform'])
       expect(titleEditsFor('pmo', p, false, published).edits?.rename).toEqual(['CTO', 'Senior Technical Program Manager']);
-    // Never a commercial role; Technology after a domain is the domain.
+    // A technology or architect role never when commercial (an engineering one with Sales in its area still is); Technology after a domain is the domain.
     for (const p of ['Director, Technology Partnerships', 'Head of Technology Sales', 'Technology Transfer Officer', 'Presales Solutions Architect', 'Head of Health Technology'])
       expect(titleEditsFor('pmo', p, false, published).edits?.rename).toBeUndefined();
     expect(titleEditsFor('standard', 'Project Manager - Health Technology', false, published).edits?.rename).toEqual(['Senior Project Manager', 'Senior Project Manager']);
