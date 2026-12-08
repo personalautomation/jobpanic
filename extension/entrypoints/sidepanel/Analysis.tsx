@@ -8,8 +8,8 @@ import {
   failedFilters,
   justificationText,
   renderReport,
-  templateOfFile,
-  needsPortuguese,
+  appTemplate,
+  lineMark,
   visibleQuestions,
 } from '../../../shared/analysis.ts';
 import { tr } from '../../../shared/i18n.ts';
@@ -102,8 +102,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal }:
   // The copy may have been made from another template since the answer came.
   const cvFile = app?.cvFile || d.cvFile;
   // The master's folder says the template (masterCV\PM, masterCV\Director); a copy's name only in the old flat layout.
-  const current = app?.masterFile ? templateOfFile(app.masterFile) : app?.cvFile ? templateOfFile(app.cvFile) : cvTemplate(r);
-  const otherTemplate = current === 'pmo' ? 'standard' : 'pmo';
+  const otherTemplate = appTemplate(app, cvTemplate(r)) === 'pmo' ? 'standard' : 'pmo';
   const line = (id: QuestionId) =>
     !shown.has(id) ? null : id === 'q8' && linked ? (
       <CvLine
@@ -121,7 +120,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal }:
         key={id}
         id={id}
         a={r.answers[id]}
-        extra={id === 'q3' && needsPortuguese(r) ? <b className="maybe" title={justificationText(r.portuguese!)}> · {tr('нужен PT', 'PT required')}</b> : undefined}
+        extra={lineMark(r, id) && <b className="maybe" title={justificationText(r.portuguese!)}> · {lineMark(r, id)}</b>}
       />
     );
   const group = (title: string, ids: QuestionId[]) =>

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { type AnalysisResult, type Answer, type CvTemplate, cvTemplate, type Industry, type PostProcessed, MASTER_FOLDERS, templateLabel, templateOfFile } from '../../shared/analysis.ts';
+import { type AnalysisResult, type Answer, type CvTemplate, cvTemplate, type Industry, type PostProcessed, appTemplate, MASTER_FOLDERS, templateLabel, templateOfFile } from '../../shared/analysis.ts';
 import { locale, q, tr } from '../../shared/i18n.ts';
 import { ruleFile, toWindowsPath } from './config.ts';
 import { tailorDocx, type TailorResult } from './docx.ts';
@@ -24,15 +24,14 @@ import { findMatches, savedDescription, vacancyGroup } from './vacancy-match.ts'
 import { setMainUrl } from './main-url.ts';
 
 /** Master resume for a template: the .docx in its folder (masterCV\\PM, masterCV\\Director). */
-export function findMasterCv(masterCvDir: string, template: 'standard' | 'pmo'): string {
+export function findMasterCv(masterCvDir: string, template: CvTemplate): string {
   if (!fs.existsSync(masterCvDir)) throw new Error(tr(`Нет папки мастер-резюме: ${toWindowsPath(masterCvDir)}`, `No master resume folder: ${toWindowsPath(masterCvDir)}`));
   // One folder per template (masterCV\PM, masterCV\Director): the file name says nothing.
   const dir = path.join(masterCvDir, MASTER_FOLDERS[template]);
   const docs = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.toLowerCase().endsWith('.docx') && !f.startsWith('~$')) : [];
   if (docs.length > 1) throw new Error(tr(`В ${toWindowsPath(dir)} несколько .docx (${docs.join(', ')}): оставьте одно мастер-резюме.`, `${toWindowsPath(dir)} holds several .docx files (${docs.join(', ')}): keep one master resume.`));
-  const pick = docs.length ? `${MASTER_FOLDERS[template]}/${docs[0]}` : undefined;
-  if (!pick) throw new Error(tr(`В ${toWindowsPath(dir)} нет резюме для шаблона ${templateLabel(template)}.`, `${toWindowsPath(dir)} has no resume for the ${templateLabel(template)} template.`));
-  return path.join(masterCvDir, pick);
+  if (!docs.length) throw new Error(tr(`В ${toWindowsPath(dir)} нет резюме для шаблона ${templateLabel(template)}.`, `${toWindowsPath(dir)} has no resume for the ${templateLabel(template)} template.`));
+  return path.join(dir, docs[0]!);
 }
 
 /** masterFile in application.json: the master's path in masterCV with its template folder ("PM/CV_X.docx"). */
@@ -211,7 +210,7 @@ export async function prepareCv(opts: {
   // Switching the template rebuilds an accepted copy too (the user asks for it), from the analysis the copy was built
   // from unless this one is newer: an older panel must not bring its analysis back. The same analysis keeps the
   // position and vacancy.md (also a rule of the memory of vacancy texts, see applications.ts).
-  const switching = has && !!opts.template && templateOfFile(app.masterFile ?? app.cvFile) !== opts.template;
+  const switching = has && !!opts.template && appTemplate(app, undefined) !== opts.template;
   const rebuild = has && app.status !== 'applied' && (switching || (newer && !app.readyAt));
   const builtFrom = path.join(path.dirname(opts.sessionDir), app.cvSessionId ?? '');
   const refresh = rebuild && (newer || !fs.existsSync(path.join(builtFrom, 'meta.json')));
@@ -222,7 +221,7 @@ export async function prepareCv(opts: {
   const position = refresh ? plainTitle(r.vacancy.position ?? '') || plainTitle(cleanPositionTitle(r.vacancy.title)) : app.position;
   let file = existing || '';
   const named = !refresh && app.masterFile && (!chosen || templateOfFile(app.masterFile) === chosen) && masterPath(opts.masterCvDir, app.masterFile);
-  const master = named && fs.existsSync(named) ? named : created ? findMasterCv(opts.masterCvDir, chosen ?? cvTemplate(r)) : '';
+  const master = named || (created ? findMasterCv(opts.masterCvDir, chosen ?? cvTemplate(r)) : '');
   // The edits follow the master actually copied (fixed by the application's first session), not the
   // template of the session clicked: the Director (pmo) resume gets only its deliveryTitle rename, whichever session asks.
   const copied = created ? masterName(opts.masterCvDir, master) : app.masterFile;
@@ -390,6 +389,12 @@ export function splitAlternatives(position: string, i: number): string {
   });
 }
 
+// Maps, not objects: a word of the vacancy ("constructor") must not find Object's own keys.
+const FAMILY = new Map(Object.entries({ project: 'Project', projects: 'Project', program: 'Program', programs: 'Program', programme: 'Program', product: 'Product', delivery: 'Delivery', release: 'Release', account: 'Account', integration: 'Integration', operations: 'Operations' }));
+const MODIFIER = new Map(Object.entries({ technical: 'Technical', tech: 'Tech', it: 'IT' }));
+const ROLE = new Map(Object.entries({ manager: 'Manager', lead: 'Lead', coordinator: 'Manager' }));
+const ROLE_SLASH = new RegExp(`\\b(${[...ROLE.keys()].join('|')})\\s*\\/.*$`, 'i');
+
 /**
  * The core of a position for a job title in the experience (the user's practice, 2026-12-08, from 100 applications):
  * "Senior " + [AI, 1st title only] + [Technical | Tech | IT] + one family word + Manager or Lead. Everything else goes:
@@ -403,14 +408,9 @@ export function splitAlternatives(position: string, i: number): string {
  * the 2nd (a real past employer) gets the plain core.
  */
 export function coreTitle(position: string, i: number): string | null {
-  // Maps without a prototype: a word of the vacancy ("constructor") must not find Object's own keys.
-  const map = (o: Record<string, string>) => new Map(Object.entries(o));
-  const FAMILY = map({ project: 'Project', projects: 'Project', program: 'Program', programs: 'Program', programme: 'Program', product: 'Product', delivery: 'Delivery', release: 'Release', account: 'Account', integration: 'Integration', operations: 'Operations' });
-  const MODIFIER = map({ technical: 'Technical', tech: 'Tech', it: 'IT' });
-  const ROLE = map({ manager: 'Manager', lead: 'Lead', coordinator: 'Manager' });
   const low = (w: string) => w.toLowerCase();
   // A slash after the role word is another title ("Project Manager/Product Owner"): it goes too.
-  const wordsOf = (p: string) => splitAlternatives(p, i).replace(/\b(manager|lead|coordinator)\s*\/.*$/i, '$1').split(/\s+/).filter(Boolean);
+  const wordsOf = (p: string) => splitAlternatives(p, i).replace(ROLE_SLASH, '$1').split(/\s+/).filter(Boolean);
   // The last role word with a family word right before it ("Lead Program Manager": Manager; "Project Manager Lead": Manager).
   const coreAt = (w: string[]) => w.findLastIndex((x, k) => ROLE.has(low(x)) && k > 0 && FAMILY.has(low(w[k - 1]!)));
   // The first piece that has a core: "Project & Program Manager", "Tech Lead: Delivery Manager", "(Senior) Project Manager".

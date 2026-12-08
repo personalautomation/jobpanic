@@ -1,6 +1,6 @@
 // Every vacancy with what is known about it, for the dashboard. Made in the browser from its own copies, so it works
 // without the companion.
-import { type AnalysisResult, type QuestionId, type Template, failedFilters, templateOfFile } from '../../shared/analysis.ts';
+import { type AnalysisResult, type QuestionId, type Template, appTemplate, failedFilters } from '../../shared/analysis.ts';
 import { sameCompany } from '../../shared/company.ts';
 import type { MailKind, MailRef } from '../../shared/mail.ts';
 import { meetingEnd, meetingsOf, nextMeeting, tookPlace } from './meetings.ts';
@@ -296,7 +296,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     notes: notes.length,
     emails: (app?.emails ?? []).map((e) => e.address),
     location: about?.location ?? '',
-    template: app?.masterFile ? templateOfFile(app.masterFile) : app?.cvFile ? templateOfFile(app.cvFile) : main?.template,
+    template: appTemplate(app, main?.template),
     analysed: !!main,
     failed,
     focus: main ? (Object.keys(FOCUS) as Focus[]).filter((f) => main.result.answers[FOCUS[f]]?.answer === 'yes') : [],

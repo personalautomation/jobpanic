@@ -124,6 +124,10 @@ export function showsJustification(id: QuestionId, a: Answer): boolean {
 /** Working Portuguese is required (q3_pt): a red flag, not a failed filter. */
 export const needsPortuguese = (r: AnalysisResult): boolean => r.portuguese?.answer === 'yes';
 
+/** A note after a line's answer, the same in the panel and the copied report: line 3 "нужен PT". */
+export const lineMark = (r: AnalysisResult, id: QuestionId): string | undefined =>
+  id === 'q3' && needsPortuguese(r) ? tr('нужен PT', 'PT required') : undefined;
+
 /**
  * q9 only when the role is not mine, a filter failed or working Portuguese is required; q10 only when there is something
  * special and the role is mine.
@@ -138,7 +142,7 @@ export function visibleQuestions(r: AnalysisResult): QuestionId[] {
 }
 
 /** The PMO template's name for the user (the user's decision, 2026-12-08: its folder is masterCV\Director). */
-export const PMO_LABEL = 'Dir';
+const PMO_LABEL = 'Dir';
 
 /** The word shown in bold: Да/Нет (Yes/No), PM/Dir for q8, none for 9 and 10. */
 export function answerWord(id: QuestionId, a: Answer): string {
@@ -159,7 +163,6 @@ export function pickTemplate(r: AnalysisResult): Template {
 
 export type CvTemplate = Exclude<Template, 'not_mine'>;
 
-/** The template a resume file is made from, by its name (a master or its copy). */
 /** The master resumes' folders in masterCV, one per template (the user's layout, 2026-12-08): both files may have one name. */
 export const MASTER_FOLDERS: Record<CvTemplate, string> = { standard: 'PM', pmo: 'Director' };
 /**
@@ -168,10 +171,13 @@ export const MASTER_FOLDERS: Record<CvTemplate, string> = { standard: 'PM', pmo:
  */
 export const templateOfFile = (name: string): CvTemplate => {
   const parts = name.split(/[\\/]/);
-  // A path in masterCV: its folder decides, whatever the file is called; a bare name: "PMO" in it.
-  const by = parts.length > 1 ? parts[parts.length - 2]! : parts[0]!;
-  return parts.length > 1 ? (by.toLowerCase() === MASTER_FOLDERS.pmo.toLowerCase() ? 'pmo' : 'standard') : /pmo/i.test(by) ? 'pmo' : 'standard';
+  const pmo = parts.length > 1 ? parts.at(-2)!.toLowerCase() === MASTER_FOLDERS.pmo.toLowerCase() : /pmo/i.test(name);
+  return pmo ? 'pmo' : 'standard';
 };
+
+/** An application's template: its master (or, of an older one, its copy) decides; `fallback` when it has neither. */
+export const appTemplate = <T>(app: { masterFile?: string; cvFile?: string } | null | undefined, fallback: T): CvTemplate | T =>
+  app?.masterFile || app?.cvFile ? templateOfFile((app.masterFile || app.cvFile)!) : fallback;
 
 /** Which master resume to start from (q8), even when the role is not mine. */
 export function cvTemplate(r: AnalysisResult): CvTemplate {
@@ -334,7 +340,7 @@ export function renderReport(p: PostProcessed): string {
   if (p.template === 'not_mine') lines.push(tr('ВАКАНСИЯ СОВСЕМ НЕ МОЯ', 'THIS JOB IS NOT MINE AT ALL'), '');
   else if (failed.length) lines.push(`${tr('Не пройдены фильтры', 'Failed filters')}: ${failed.map((id) => id.slice(1)).join(', ')}`, '');
   lines.push(`${r.vacancy.title} | ${r.vacancy.company} | ${r.vacancy.location}`, '');
-  for (const id of visibleQuestions(r)) lines.push(renderLine(id, r.answers[id], id === 'q3' && needsPortuguese(r) ? tr('нужен PT', 'PT required') : undefined));
+  for (const id of visibleQuestions(r)) lines.push(renderLine(id, r.answers[id], lineMark(r, id)));
   lines.push('', r.looking_for);
   return lines.join('\n');
 }
