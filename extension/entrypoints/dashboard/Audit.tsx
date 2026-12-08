@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { tr } from '../../../shared/i18n.ts';
-import { type AuditEntry, type AuditLetter, type MailAudit as AuditData, type MailBrief, type ReportedApplication, mailKindLabel } from '../../../shared/mail.ts';
+import { type AuditEntry, type AuditLetter, type MailAudit as AuditData, type MailBrief, type ReportedApplication, mailKindLabel, trashWanted } from '../../../shared/mail.ts';
 import { ApplicationLink, GmailLink, fmtDate, statusLabel } from '../../lib/ApplicationInfo.tsx';
 import { messageOf } from '../../lib/action.ts';
 import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
@@ -161,7 +161,7 @@ function LinkedLetters({ list, query }: { list: AuditLetter[]; query: string }) 
           {shown.map((l) => (
             <tr key={l.letter.id}>
               <td>{fmtDate(l.letter.date, 'numeric')}</td>
-              <td>{mailKindLabel(l.letter.kind)}{l.letter.trash === 'wanted' && <div className="muted">{tr('ждёт корзины', 'trash pending')}</div>}</td>
+              <td>{mailKindLabel(l.letter.kind)}{trashWanted(l.letter) && <div className="muted">{tr('ждёт корзины', 'trash pending')}</div>}</td>
               <td><Letter m={l.letter} /></td>
               <td><Vacancy v={l} /><div className="muted">{statusLabel(l.status)}</div></td>
             </tr>

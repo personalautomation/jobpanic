@@ -212,7 +212,7 @@ export function Question({ q, onAnswer }: { q: MailQuestion; onAnswer: (r: MailA
   };
   const kinds = [...new Set(q.letters.map((l) => l.kind).filter((k) => k !== 'other'))].map(mailKindLabel).join(', ');
   // As the companion's toTrash: a receipt that is the whole thread, any refusal.
-  const toTrash = (!q.linked && q.letters.length === 1 && q.letters[0]!.kind === 'received' && q.letters[0]!.asks === false) || q.letters.some((l) => l.kind === 'rejected' && writerOf(l) !== 'me' && !inTelegram(l.id));
+  const toTrash = (!q.linked && q.letters.length === 1 && q.letters[0]!.kind === 'received' && q.letters[0]!.asks === false && !inTelegram(q.letters[0]!.id)) || q.letters.some((l) => l.kind === 'rejected' && writerOf(l) !== 'me' && !inTelegram(l.id));
   return (
     <div className="item">
       <div>

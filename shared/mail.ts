@@ -51,8 +51,8 @@ export interface ReportedApplication {
 /** A letter as a list shows it. */
 export type MailBrief = Pick<MailRef, 'id' | 'url' | 'date' | 'from' | 'subject' | 'kind'>;
 
-/** Waits to be moved to the Gmail trash: never a receipt that asks for a step (marked before that was known, or switched by hand). */
-export const trashWanted = (m: Pick<MailRef, 'trash' | 'kind' | 'asks'>) => m.trash === 'wanted' && !(m.kind === 'received' && m.asks);
+/** Waits to be moved to the Gmail trash: never a Telegram message, nor a receipt that asks for a step (marked before that was known, or switched by hand). */
+export const trashWanted = (m: Pick<MailRef, 'id' | 'trash' | 'kind' | 'asks'>) => m.trash === 'wanted' && !inTelegram(m.id) && !(m.kind === 'received' && m.asks);
 
 /** A letter in application.json; its text is `file` in the vacancy folder. */
 export interface MailRef {

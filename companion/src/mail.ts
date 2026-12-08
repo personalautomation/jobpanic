@@ -655,7 +655,7 @@ export const trashReceipts = (rootDir: string, d: MailDeps): Promise<Trashed> =>
 async function moveReceipts(rootDir: string, d: MailDeps): Promise<Trashed> {
   const { apps } = scanApplications(rootDir);
   // Never one whose text is not here.
-  const wanted: { ref?: ApplicationRef; id: string; brief: MailBrief }[] = apps.flatMap((ref) => (ref.app.mail ?? []).filter((m) => trashWanted(m) && !inTelegram(m.id) && fs.existsSync(path.join(ref.folder, m.file))).map((m) => ({ ref, id: m.id, brief: briefly(m) })));
+  const wanted: { ref?: ApplicationRef; id: string; brief: MailBrief }[] = apps.flatMap((ref) => (ref.app.mail ?? []).filter((m) => trashWanted(m) && fs.existsSync(path.join(ref.folder, m.file))).map((m) => ({ ref, id: m.id, brief: briefly(m) })));
   // Of no vacancy: Hirify's refusals (trashLoose), their texts in <root>/mail.
   for (const m of readState(rootDir).trashLoose ?? []) if (fs.existsSync(path.join(rootDir, 'mail', m.file))) wanted.push({ id: m.id, brief: briefly(m) });
   if (!wanted.length) return { changed: [], moved: 0, letters: [], problems: [], costUsd: 0 };
@@ -763,8 +763,8 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   for (const ref of scan.apps) if (sentByProof(structuredClone(ref.app))) ref.app = updateApplication(ref.folder, () => {});
   // Saved before refusals went to the trash too: never moved, so never taken back from it (that one has its time).
   for (const ref of scan.apps)
-    if (ref.app.mail?.some((m) => m.kind === 'rejected' && !m.trash && !writerIsMe(m)))
-      ref.app = updateApplication(ref.folder, (a) => a.mail?.forEach((m) => m.kind === 'rejected' && !m.trash && !writerIsMe(m) && (m.trash = 'wanted')));
+    if (ref.app.mail?.some((m) => m.kind === 'rejected' && !m.trash && !writerIsMe(m) && !inTelegram(m.id)))
+      ref.app = updateApplication(ref.folder, (a) => a.mail?.forEach((m) => m.kind === 'rejected' && !m.trash && !writerIsMe(m) && !inTelegram(m.id) && (m.trash = 'wanted')));
   changeState(rootDir, (s) => {
     if (s.labeledOld) return;
     s.toLabel = toLabel(s, scan.apps.flatMap((a) => (a.app.mail ?? []).map(briefly)));

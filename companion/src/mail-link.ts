@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
-import { type FoundThread, gmailUrl, type LinkedLetter, type MailAnswer, type MailRef, type MailSearch, addLinked, inTelegram } from '../../shared/mail.ts';
+import { type FoundThread, gmailUrl, type LinkedLetter, type MailAnswer, type MailRef, type MailSearch, addLinked, inTelegram, trashWanted } from '../../shared/mail.ts';
 import { applyMark } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
 import { errorText } from '../../shared/problems.ts';
@@ -177,7 +177,7 @@ async function link(rootDir: string, folder: string, threadId: string, d: MailDe
 }
 
 async function answer(rootDir: string, d: MailDeps, changed: Set<ApplicationRef>, linked: LinkedLetter[], problems: string[]): Promise<MailAnswer<ApplicationRef>> {
-  const trashed = linked.some((l) => l.letter.trash === 'wanted') ? await trashReceipts(rootDir, d) : null;
+  const trashed = linked.some((l) => trashWanted(l.letter)) ? await trashReceipts(rootDir, d) : null;
   const { apps } = scanApplications(rootDir);
   const applications = apps.filter((a) => [...changed].some((c) => c.folder === a.folder));
   return { questions: shown(readState(rootDir).questions, apps), linked: refreshed(linked, applications), trashed: trashed?.moved ?? 0, trashedLetters: trashed?.letters ?? [], problems: [...problems, ...(trashed?.problems ?? [])], applications };

@@ -157,7 +157,8 @@ it('does not move a receipt marked for the trash before it was known to ask for 
   calls = [];
   await checkMail(root, deps);
   expect(trashed()).toEqual([]);
-  expect(readApplication(folder)!.mail![0]!.trash).toBe('wanted');  // Nor listed as waiting for the trash in the audit.
+  expect(readApplication(folder)!.mail![0]!.trash).toBe('wanted');
+  // Nor listed as waiting for the trash in the audit.
   expect(mailAudit(root).waiting.trash).toEqual([]);
 });
 
