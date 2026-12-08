@@ -47,7 +47,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
         setDrafts(r.drafts);
         setLetter(r.letter);
         const drafted = new Set(r.drafts.flatMap((d) => d.to));
-        setMailTicked(new Set(r.emails.filter((m) => m.apply && !drafted.has(m.address)).map((m) => m.address)));
+        setMailTicked(new Set(r.emails.filter((m) => !drafted.has(m.address)).map((m) => m.address)));
       } catch (e) {
         void logProblem('telegram contacts not read', e, { sessionId });
         if (live) setError(messageOf(e));
@@ -124,7 +124,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
             })}
           />{' '}
           {m.address}
-          {mailedTo.has(m.address) ? ` ✓ ${tr('отправлено', 'sent')}` : drafted.has(m.address) ? ` ✓ ${tr('черновик есть', 'drafted')}` : !m.apply && <span className="muted"> · {tr('не для откликов', 'not for applications')}</span>}
+          {mailedTo.has(m.address) ? ` ✓ ${tr('отправлено', 'sent')}` : drafted.has(m.address) && ` ✓ ${tr('черновик есть', 'drafted')}`}
         </label>
       ))}
       {drafts.map((d) => d.url && <div key={d.draftId} className="small"><a href={d.url} target="_blank" rel="noreferrer">{d.sent ? `📨 ${tr('Открыть отправленное письмо', 'Open the letter sent')}` : `✉ ${tr('Открыть черновик', 'Open the draft')}`}</a> · {d.to.join(', ')}</div>)}

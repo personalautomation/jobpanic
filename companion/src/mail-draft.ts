@@ -31,7 +31,8 @@ const inText = (text: string, address: string) =>
 
 /**
  * The e-mail addresses of the analysis to apply to (`apply`) that are in the vacancy's text: only those may be written to.
- * One given for something else (privacy requests, questions, press) is not offered: the user links it by hand if it is wanted.
+ * One given for something else (privacy requests, questions, press) is not offered, nor one the model was unsure about: the
+ * user's decision (2026-12-08), a simple list over a missed recruiter, who is written to from Gmail by hand then.
  */
 export function emailContacts(processed: PostProcessed, vacancyText: string, linked: string[] = [], removed: string[] = []): EmailContact[] {
   // Unlinked on the vacancy's page: not offered.
@@ -42,10 +43,10 @@ export function emailContacts(processed: PostProcessed, vacancyText: string, lin
     const address = c.kind === 'email' && c.purpose === 'apply' ? c.value.trim().replace(/^mailto:/i, '').toLowerCase() : '';
     if (!ADDRESS.test(address) || isSeen(address) || !inText(vacancyText, address)) return [];
     see(address);
-    return [{ address, apply: true, quote: c.quote }];
+    return [{ address, quote: c.quote }];
   });
   // Linked by hand on the vacancy's page: the user's choice, for the application.
-  const byHand = linked.map((a) => a.toLowerCase()).filter((a) => !isSeen(a) && see(a)).map((address) => ({ address, apply: true, quote: tr('привязан вручную', 'linked by hand') }));
+  const byHand = linked.map((a) => a.toLowerCase()).filter((a) => !isSeen(a) && see(a)).map((address) => ({ address, quote: tr('привязан вручную', 'linked by hand') }));
   return [...found, ...byHand];
 }
 

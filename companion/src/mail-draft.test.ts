@@ -39,7 +39,7 @@ function fake(answer: { data: unknown } | { error: string } = { data: { id: 'r-1
 it('lists only the addresses to apply to written whole in the vacancy text, each once', () => {
   const p = processed([email('jobs@acme.com'), email('mailto:JOBS@acme.com'), email('press@acme.com', 'other'), email('made@up.com'), email('jobs@acme.co'), email('not an address')]);
   expect(emailContacts(p, fs.readFileSync(path.join(folder, 'vacancy.md'), 'utf8'))).toEqual([
-    { address: 'jobs@acme.com', apply: true, quote: 'mail jobs@acme.com' },
+    { address: 'jobs@acme.com', quote: 'mail jobs@acme.com' },
   ]);
 });
 
@@ -64,6 +64,13 @@ it('makes one draft with the resume by reference, records it and audits it; a dr
   expect(readApplication(folder)!.emailDrafts).toEqual([d]);
   expect(readApplication(folder)!.status).toBe('ready');
   expect(readAudit(root)).toMatchObject([{ channel: 'gmail', action: 'draft', ok: true, to: 'jobs@acme.com, press@acme.com', url: d.url, file: 'CV.docx' }]);
+});
+
+it('refuses and audits a letter to an address the analysis gave for something else', async () => {
+  const { gmail, calls } = fake();
+  await expect(makeDraft(root, { folder, app: readApplication(folder)! }, processed([email('jobs@acme.com'), email('press@acme.com', 'other')]), ['press@acme.com'], gmail)).rejects.toThrow(/press@acme.com/);
+  expect(calls).toHaveLength(0);
+  expect(readAudit(root)).toMatchObject([{ channel: 'gmail', action: 'draft', ok: false, to: 'press@acme.com' }]);
 });
 
 it('sends the letter itself when asked: send_message, audited as a send, kept as sent; the copy of the resume is removed', async () => {

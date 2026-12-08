@@ -59,11 +59,9 @@ export interface TelegramChatLink {
   chat: TelegramChatKind;
 }
 
-/** An e-mail address of the vacancy, as the "Send" button lists it (the application goes there as a Gmail draft). */
+/** An e-mail address of the vacancy to apply to, as the "Send" button lists it, ticked at first (the application goes there as a Gmail draft). */
 export interface EmailContact {
   address: string;
-  /** For the application, by the analysis: ticked at first. */
-  apply: boolean;
   quote: string;
 }
 

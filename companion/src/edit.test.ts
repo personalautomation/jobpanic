@@ -35,7 +35,7 @@ it('links and unlinks addresses, Telegram contacts and chats; those linked are o
   expect(app.emails).toEqual([{ address: 'hr@acme.com', source: 'vacancy' }, { address: 'jobs@acme.com', source: 'user' }]);
   expect(app.telegram).toEqual({ contacts: ['anna_hr', 'acme_jobs'], chats: [{ chatId: 5, title: 'Anna', chat: 'private' }] });
   const p = { result: { vacancy: { title: 'PM' }, contacts: [] } } as unknown as PostProcessed;
-  expect(emailContacts(p, '', userEmails(app)).map((c) => [c.address, c.apply])).toEqual([['jobs@acme.com', true]]);
+  expect(emailContacts(p, '', userEmails(app)).map((c) => c.address)).toEqual(['jobs@acme.com']);
   expect(telegramContacts(p, '', app).map((c) => c.username)).toEqual(['anna_hr', 'acme_jobs']);
   expect(editVacancy(ref(), '', { emails: [] }).emails).toEqual([]);
 });
