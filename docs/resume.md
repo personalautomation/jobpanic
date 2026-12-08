@@ -26,7 +26,8 @@ when an AI word (AI, Agentic, GenAI, ML, LLM) stands before the role word; the 2
 and 2nd title. No family word right before the role word (AI Engagement Lead, Scrum Master, Head of…, Director…):
 the titles stay as in the master and the panel says so under line 9 (q8) (`titleEditsFor`), unless the role is close to a CTO or an
 engineering manager or lead (`technicalTitles.standard`, the same triggers as below: Engineering Manager, Head of Product Engineering, a Tech Lead):
-then both become "Senior Technical Program Manager" (the user, 2026-12-08). For the templates in `technicalTitles` (PMO),
+then both become "Senior Technical Program Manager"; such a role with a core gets Technical in it when it has no Technical, Tech or IT
+("Engineering Project Manager" -> "Senior Technical Project Manager"; the user, 2026-12-08). For the templates in `technicalTitles` (PMO),
 when the role is close to a CTO, an engineering manager or lead (the position names CTO, chief technology officer, engineering, a tech lead,
 a technical director, head/director/VP of technology or R&D; the user, 2026-12-08), the 1st title becomes "CTO" (not CEO) and the 2nd
 "Senior Technical Program Manager", or "Senior Technical Delivery Manager" when the position is about delivery too (the user, 2026-12-08); otherwise, for those in `deliveryTitle` (PMO) only

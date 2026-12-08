@@ -82,7 +82,7 @@ describe('titleEditsFor (the job titles from the core of the position; the user\
     expect(names('(Senior) Project Manager')?.[0]).toBe('Senior Project Manager');
     expect(names('Constructor Manager')).toBeUndefined();
     expect(names('Project Manager: Payments')?.[0]).toBe('Senior Project Manager');
-    expect(names('Tech Lead: Delivery Manager')?.[0]).toBe('Senior Delivery Manager');
+    expect(names('Tech Lead: Delivery Manager')?.[0]).toBe('Senior Technical Delivery Manager'); // a tech lead: technical
     expect(names('Squad Lead | Program Manager')?.[0]).toBe('Senior Program Manager');
   });
   it('AI only in the 1st title, and only when an AI word stands before the role word', () => {
@@ -120,10 +120,13 @@ describe('titleEditsFor (the job titles from the core of the position; the user\
       expect(titleEditsFor('pmo', p, false, rules).edits?.rename).toEqual(['CTO', 'Senior Technical Program Manager']);
     expect(titleEditsFor('pmo', 'Head of Engineering Delivery', false, rules).edits?.rename).toEqual(['CTO', 'Senior Technical Delivery Manager']);
   });
-  it('standard: Senior Technical Program Manager for an engineering role without a core; a core wins', () => {
+  it('standard: Senior Technical Program Manager for an engineering role without a core; with a core, Technical is added to it', () => {
     for (const p of ['Engineering Manager, Growth', 'Head of Product Engineering', 'AI & Automation Technical Lead'])
       expect(names(p)).toEqual(['Senior Technical Program Manager', 'Senior Technical Program Manager']);
-    expect(names('Engineering Project Manager')).toEqual(['Senior Project Manager', 'Senior Project Manager']);
+    expect(names('Engineering Project Manager')).toEqual(['Senior Technical Project Manager', 'Senior Technical Project Manager']);
+    expect(names('Software Engineering Delivery Manager')?.[0]).toBe('Senior Technical Delivery Manager');
+    expect(names('AI Engineering Program Manager')).toEqual(['Senior AI Technical Program Manager', 'Senior Technical Program Manager']);
+    expect(names('Engineering IT Project Manager')?.[0]).toBe('Senior IT Project Manager');
   });
   it('a Tech, Technical or IT Manager without a family word is a Project one; Senior inside the position goes', () => {
     expect(names('Payment Tech Manager')?.[0]).toBe('Senior Tech Project Manager');
