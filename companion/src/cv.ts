@@ -277,7 +277,7 @@ export async function prepareCv(opts: {
       changesReport({
         master, template, position: plainTitle(position), keywords: r.keywords.length,
         min: opts.positionMinKeywords, tailored, lookingFor: r.looking_for, industry: summaryIndustry(r),
-        titlesWhy: titles.why, chosen: template === chosen,
+        titlesWhy: titles.why, titlesReason: titles.reason, chosen: template === chosen,
       }),
     );
   }
@@ -451,6 +451,8 @@ export function titleEditsFor(
   skipped?: string;
   /** For changes.md: what was not done to the titles, and why. */
   why: string[];
+  /** For changes.md, next to each title the edit did rename: the rule that renamed it. */
+  reason?: string;
 } {
   const why: string[] = [];
   const suffixes = ai ? (rules?.aiTitleSuffixes?.[template] ?? []) : [];
@@ -461,13 +463,10 @@ export function titleEditsFor(
   const technical = rules?.technicalTitles?.[template];
   let rename: string[] = [];
   let skipped: string | undefined;
+  let reason: string | undefined;
   const isDelivery = !!delivery && !!position && new RegExp(delivery.when, 'i').test(position);
   const isTechnical = !!technical && !!position && new RegExp(technical.when, 'i').test(position);
-  const technicalWhy = () =>
-    why.push(tr(
-      `Позиции переименованы в ${rename.filter(Boolean).map(q).join(', ')}: должность ${q(position)} ближе к CTO или руководителю разработки (technicalTitles).`,
-      `Job titles renamed to ${rename.filter(Boolean).map(q).join(', ')}: the position ${q(position)} is close to a CTO or an engineering manager (technicalTitles).`,
-    ));
+  const technicalWhy = () => (reason = tr('должность ближе к CTO или руководителю разработки, technicalTitles', 'the position is close to a CTO or an engineering manager, technicalTitles'));
   // A template that renames to the core of the position (standard) takes the technical titles only when it has no core.
   if (isTechnical && !count) {
     rename = [...technical!.titles];
@@ -476,7 +475,7 @@ export function titleEditsFor(
   } else if (delivery) {
     if (isDelivery) {
       rename = Array.from({ length: delivery.index }, (_, k) => (k === delivery.index - 1 ? delivery.title : ''));
-      why.push(tr(`Позиция ${delivery.index} переименована в ${q(delivery.title)}: должность ${q(position)} про delivery (deliveryTitle).`, `Job title ${delivery.index} renamed to ${q(delivery.title)}: the position ${q(position)} is about delivery (deliveryTitle).`));
+      reason = tr('должность про delivery, deliveryTitle', 'the position is about delivery, deliveryTitle');
     } else why.push(tr(`Названия не переименованы: должность ${q(position)} не про delivery (deliveryTitle).`, `Titles not renamed: the position ${q(position)} is not about delivery (deliveryTitle).`));
   } else if (!count) why.push(tr('Названия не переименованы: для этого резюме переименование не задано (renameTitles).', 'Titles not renamed: no renaming is set for this resume (renameTitles).'));
   else if (!position) why.push(tr('Названия не переименованы: в вакансии нет названия должности.', 'Titles not renamed: the vacancy has no position name.'));
@@ -491,13 +490,15 @@ export function titleEditsFor(
     why.push(skipped);
   } else {
     rename = Array.from({ length: count }, (_, i) => coreTitle(position, i, isTechnical)!);
-    why.push(tr(`Позиции переименованы по ядру должности ${q(position)}${isTechnical ? ', с Technical: роль техническая (technicalTitles)' : ''}.`, `Job titles renamed to the core of the position ${q(position)}${isTechnical ? ', with Technical: a technical role (technicalTitles)' : ''}.`));
+    const added = isTechnical && rename.some((t) => t.includes('Technical')) && !/\btechnical\b/i.test(position);
+    reason = tr(`ядро должности из вакансии${added ? ', Technical: роль техническая (technicalTitles)' : ''}`, `the core of the vacancy position${added ? ', Technical: a technical role (technicalTitles)' : ''}`);
   }
-  if (!suffixes.length && !rename.length) return { edits: null, skipped, why };
+  if (!suffixes.length && !rename.length) return { edits: null, skipped, why, reason };
   return {
     edits: { heading: rules?.experienceHeading ?? 'Experience', style: rules?.positionTitleStyle ?? 'Heading2', suffixes, rename, format: rules?.aiTitleSuffixFormat },
     skipped,
     why,
+    reason,
   };
 }
 
@@ -514,6 +515,7 @@ function changesReport(c: {
   lookingFor: string;
   industry: { industry: Industry; reason: string };
   titlesWhy: string[];
+  titlesReason?: string;
   /** The template is the user's choice. */
   chosen: boolean;
 }): string {
@@ -559,7 +561,7 @@ function changesReport(c: {
   lines.push('', tr('## Названия позиций', '## Job titles'), '');
   for (const t of c.tailored.titles) {
     const what = [
-      t.renamed && `${q(t.title)} → ${q(t.renamed)}`, // why: in titlesWhy, from the rule that renamed it
+      t.renamed && `${q(t.title)} → ${q(t.renamed)}${c.titlesReason ? ` (${c.titlesReason})` : ''}`,
       t.suffix && tr(`дописано «${t.suffix.replace(/^,\s*/, '')}», потому что вакансия про AI (пункт ${lineNumber('q4')})`, `added “${t.suffix.replace(/^,\s*/, '')}” because the job is about AI (line ${lineNumber('q4')})`),
     ].filter(Boolean);
     lines.push(`${tr('Позиция', 'Job')} ${t.index}: ${what.join('; ')}.`);

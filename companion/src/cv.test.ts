@@ -128,6 +128,11 @@ describe('titleEditsFor (the job titles from the core of the position; the user\
     expect(names('AI Engineering Program Manager')).toEqual(['Senior AI Technical Program Manager', 'Senior Technical Program Manager']);
     expect(names('Engineering IT Project Manager')?.[0]).toBe('Senior IT Project Manager');
     expect(names('IT Engineering Project Manager')?.[0]).toBe('Senior IT Project Manager');
+    // The reason goes next to a title the edit renames (changes.md), never as a claim in why.
+    const r = titleEditsFor('standard', 'Engineering Project Manager', false, rules);
+    expect(r.reason).toContain('Technical');
+    expect(r.why.join(' ')).not.toMatch(/renamed|переименованы/);
+    expect(titleEditsFor('standard', 'IT Engineering Project Manager', false, rules).reason).not.toContain('Technical');
   });
   it('a Tech, Technical or IT Manager without a family word is a Project one; Senior inside the position goes', () => {
     expect(names('Payment Tech Manager')?.[0]).toBe('Senior Tech Project Manager');
