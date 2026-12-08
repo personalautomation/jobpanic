@@ -37,6 +37,8 @@ interface Entry {
   page?: PageCapture;
   /** The text is the employer's own; otherwise Hirify's retelling (it had no original). */
   original?: boolean;
+  /** Its page on Hirify says it is in the archive: "Снята" is suggested (the user, 2026-12-08). */
+  archived?: boolean;
   state: State;
 }
 
@@ -115,7 +117,7 @@ export function HirifyWindow() {
     try {
       const had = known.current[key];
       // Read once: each read is one of the day's allowance. A letter is here already.
-      const read = had?.page ? { vacancy: had.vacancy, page: had.page, original: had.original } : item.mail ? { page: letterPage(item.mail) } : await readHirifyVacancy((await loadSettings()).hirifyKey, item.slug);
+      const read = had?.page ? { vacancy: had.vacancy, page: had.page, original: had.original, archived: had.archived } : item.mail ? { page: letterPage(item.mail) } : await readHirifyVacancy((await loadSettings()).hirifyKey, item.slug);
       set(read);
       const { data, link } = await analyzePage(read.page, (step) => set({ state: { kind: 'loading', url, step } }), force);
       set({ state: { kind: 'done', data, page: read.page, link, at: new Date().toISOString() } });
@@ -236,8 +238,8 @@ export function HirifyWindow() {
       void duplicateOfRepeat([page, id, st.data.clientId ?? ''], id, page, st.link === 'ok')
         .then((a) => a && setLiveMap((m) => ({ ...m, [id]: a })))
         .catch((e) => logProblem('repeat not marked a duplicate', e));
-    } else if (kind === 'duplicate' || kind === 'no') {
-      void setOutcome([page, ...(st?.kind === 'done' ? [st.data.sessionId, st.data.clientId ?? ''] : [])], kind === 'no' ? 'notMine' : 'duplicate', true).catch((e) => logProblem('Hirify outcome not saved', e));
+    } else if (kind === 'duplicate' || kind === 'no' || kind === 'gone') {
+      void setOutcome([page, ...(st?.kind === 'done' ? [st.data.sessionId, st.data.clientId ?? ''] : [])], kind === 'no' ? 'notMine' : kind, true).catch((e) => logProblem('Hirify outcome not saved', e));
     }
     if (kind === 'later') {
       const d = entries[itemKey(item)]?.state;
@@ -285,12 +287,12 @@ export function HirifyWindow() {
   // The choice made before, highlighted on its button (the user's request, 2026-12-08): this window's, else the vacancy's
   // outcome (kept after its message is marked read and its decision dropped), else the list "Later".
   const shownVacancy = entry?.state.kind === 'done' ? stateOf(entry.state.data.sessionId, entry.state.data.clientId) : undefined;
-  const chosen: Decision | undefined = decision === 'duplicate' || decision === 'no' || decision === 'later' ? decision
-    : shownVacancy?.resolution === 'duplicate' ? 'duplicate' : shownVacancy?.resolution === 'notMine' ? 'no'
+  const chosen: Decision | undefined = decision === 'duplicate' || decision === 'no' || decision === 'later' || decision === 'gone' ? decision
+    : shownVacancy?.resolution === 'duplicate' ? 'duplicate' : shownVacancy?.resolution === 'notMine' ? 'no' : shownVacancy?.resolution === 'gone' ? 'gone'
     : item && later.some((l) => l.slug === item.slug) ? 'later' : undefined;
   const pressed = (d: Decision) => ({ 'aria-pressed': chosen === d });
-  // Its likely next step pulses, while it is not decided here (lib/likely.ts).
-  const likely = !decision && !chosen && entry?.state.kind === 'done' ? likelyAction(entry.state.data, shownVacancy, appOf(entry.state, live), entry.state.at) : null;
+  // Its likely next step pulses, while it is not decided here (lib/likely.ts); in Hirify's archive, "Снята".
+  const likely = !decision && !chosen && entry?.state.kind === 'done' ? (entry.archived ? 'gone' : likelyAction(entry.state.data, shownVacancy, appOf(entry.state, live), entry.state.at)) : null;
   const left = undecided(shown, decided).length;
   /** Earlier vacancies not decided (of its own message too): until they are, this one's message is not marked read. */
   const waiting = item?.mail ? 0 : undecided(items, decided).filter((i) => !i.mail && i.messageId <= (item?.messageId ?? 0) && i !== item).length;
@@ -340,6 +342,7 @@ export function HirifyWindow() {
           <span>
             <button className={likely === 'duplicate' ? 'pulse' : undefined} {...pressed('duplicate')} onClick={() => void decide('duplicate')} title={`${tr('Уже подавался на неё', 'Applied to it already')}: ${then}`}>⧉ {tr('Дубль', 'Duplicate')}</button>{' '}
             <button className={likely === 'notMine' ? 'pulse' : undefined} {...pressed('no')} onClick={() => void decide('no')} title={`${tr('Не подходит', 'Not a fit')}: ${then}`}>✕ {tr('Не моё', 'Not mine')}</button>{' '}
+            {(entry?.archived || chosen === 'gone') && <><button className={likely === 'gone' ? 'pulse' : undefined} {...pressed('gone')} onClick={() => void decide('gone')} title={`${tr('Вакансия в архиве Hirify, закрыта', 'The vacancy is in Hirify\'s archive, closed')}: ${then}`}>🪦 {tr('Снята', 'Taken down')}</button>{' '}</>}
             <button {...pressed('later')} onClick={() => void decide('later')} title={item?.mail || item?.read ? tr('В список «Отложенные» и к следующей', 'To the "Later" list and on to the next one') : tr('В список «Отложенные» и к следующей; в Telegram пометить прочитанным', 'To the "Later" list and on to the next one; marked read in Telegram')}>⏸ {tr('Позже', 'Later')}</button>
           </span>
         </div>
