@@ -10,7 +10,8 @@ import { telegramUsername } from '../../shared/telegram.ts';
 import { hostOf } from '../../shared/urls.ts';
 import type { AnalyzeResponse } from './companion.ts';
 import { hirifySlug } from './hirify.ts';
-import { type OriginalOutcome, revealAndSave } from './original-job.ts';
+import { type OriginalOutcome, revealAndSave, savedReveal } from './original-job.ts';
+import type { Revealed } from './hirify.ts';
 import { useAction } from './action.ts';
 import { loadSettings } from './settings.ts';
 import { openOriginalTab } from './source.ts';
@@ -38,11 +39,18 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
   const [here, setHere] = useState<OriginalOutcome>();
   // Logged once, by run; Hirify's own words stay out of the log (withLog in hirify.ts).
   const { busy, error, run } = useAction(id);
+  // Revealed before (in this window or a tab): what it gave, with no Hirify call.
+  const [known, setKnown] = useState<Pick<Revealed, 'links' | 'contacts'>>();
   useEffect(() => void loadSettings().then((s) => setApiKey(s.hirifyKey)), []);
+  useEffect(() => {
+    if (inPlace && slug) void savedReveal(slug).then(setKnown).catch(() => {});
+  }, [inPlace, slug]);
   if (!slug || !apiKey) return null;
 
   const reveal = () => run('Hirify contacts not revealed', async () => {
-    setHere({ revealed: await revealAndSave(await loadSettings(), slug, id), linked: false });
+    const r = await revealAndSave(await loadSettings(), slug, id);
+    setHere({ revealed: r, linked: false });
+    setKnown(r);
     onRevealed?.();
   });
 
@@ -53,6 +61,31 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
     setOpened(true);
     onRevealed?.();
   });
+
+  // The Hirify window, revealed: no "Contacts" any more, but how to apply (the user's request, 2026-12-08): "Apply" opens
+  // the link's tab (as the second click did), a Telegram contact is applied to here, from this analysis.
+  if (inPlace && known) {
+    const telegram = known.contacts.flatMap((c) => telegramUsername(c) ?? []);
+    const others = known.contacts.filter((c) => !telegramUsername(c));
+    return (
+      <span className="hirify-open">
+        {known.links.length > 0 && (
+          <button className={['primary', pulse && 'pulse'].filter(Boolean).join(' ')} onClick={open} disabled={busy} title={tr(`Открыть страницу подачи (${hostOf(known.links[0]!)}) в новой вкладке: её панель сверит текст и разберёт её`, `Open the page to apply on (${hostOf(known.links[0]!)}) in a new tab: its panel checks the text and analyses it`)}>
+            ↗ Apply
+          </button>
+        )}
+        {telegram.length > 0 && (
+          <span className="hirify-found small">
+            ✈ {telegram.map((t, n) => <span key={t}>{n > 0 && ', '}<a href={`https://t.me/${t}`} target="_blank" rel="noreferrer">@{t}</a></span>)}:{' '}
+            {tr('податься здесь: ответ в строке 8 → «Принять все правки» → «✈ Отправить в Telegram».', 'apply here: the answer in line 8 → “Accept all changes” → “✈ Send in Telegram”.')}
+          </span>
+        )}
+        {others.length > 0 && <span className="hirify-found small">{others.join(', ')}</span>}
+        {!known.links.length && !known.contacts.length && <span className="hirify-found small">{tr('Hirify не дал ни ссылки, ни контактов.', 'Hirify gave no link and no contacts.')}</span>}
+        {(opened || error) && <span className="hirify-found small">{error || tr('Открыта в новой вкладке: её панель сверяет текст и разбирает вакансию.', 'Opened in a new tab: its panel checks the text and analyses the vacancy.')}</span>}
+      </span>
+    );
+  }
 
   const link = here?.revealed?.links[0];
   const telegram = here?.revealed?.contacts.some((c) => telegramUsername(c));

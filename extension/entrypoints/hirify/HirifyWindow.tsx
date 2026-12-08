@@ -308,8 +308,8 @@ export function HirifyWindow() {
           <button disabled={at >= shown.length - 1} onClick={() => go(Math.min(at, shown.length - 1) + 1)}>{tr('Следующая', 'Next')} →</button>
         </div>
         <div className="row hirify-nav hirify-actions">
-          {/* A choice on a button is said by its highlight. */}
-          {decision && decision !== chosen ? (
+          {/* A choice on a button is said by its highlight; a reveal by "Apply" in place of "Contacts". */}
+          {decision && decision !== chosen && decision !== 'revealed' ? (
             <span>
               {label(decision)}
               {waiting > 0 && !item?.read && <span className="muted small"> · {tr(`в Telegram пометится, когда решите предыдущие (${waiting})`, `marked read in Telegram once the earlier ones are decided (${waiting})`)}</span>}

@@ -42,9 +42,19 @@ export async function doneOriginalJob(tab: { url?: string; pendingUrl?: string }
  */
 export async function revealAndSave(s: Settings, slug: string, id: string | undefined): Promise<Revealed> {
   const found = await revealHirify(s.hirifyKey, slug);
+  // Kept, so that the Hirify window knows it is revealed when it shows it again (no Hirify call: not every one is free).
+  void browser.storage.local.set({ [revealedKey(slug)]: { links: found.links, contacts: found.contacts } }).catch((e) => logProblem('Hirify reveal not kept', e));
   const telegram = found.contacts.filter((c) => telegramUsername(c));
   if (telegram.length && id) void saveHirifyContacts(s, id, telegram).catch((e) => logProblem('Hirify contacts not saved', e, { sessionId: id }));
   return found;
+}
+
+const revealedKey = (slug: string) => `hirifyRevealed:${slug}`;
+
+/** What an earlier reveal of the vacancy gave, in this browser (since 2026-12-08). */
+export async function savedReveal(slug: string): Promise<Pick<Revealed, 'links' | 'contacts'> | undefined> {
+  const k = revealedKey(slug);
+  return (await browser.storage.local.get(k))[k] as Pick<Revealed, 'links' | 'contacts'> | undefined;
 }
 
 async function revealAndCheck(tabId: number, job: OriginalJob, step: (s: 'reveal' | 'check') => void): Promise<OriginalOutcome> {
