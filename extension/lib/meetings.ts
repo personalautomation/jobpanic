@@ -73,7 +73,7 @@ export function meetingsOf(mail: MailRef[], hand: HandMeeting[] = []): Meeting[]
 /** It took place: a letter says so, or its time (not a last day) has passed. */
 export const tookPlace = (m: Meeting, now: number): boolean => !!m.held || (!m.by && meetingEnd(m.time) < now);
 
-/** The interview ahead: of those not past nor held, the one named last. */
+/** The interview ahead: of those not past nor held, the soonest. */
 export const nextMeeting = (list: Meeting[], now: number): Meeting | undefined =>
   // The soonest ahead (a time a letter moved is replaced in meetingsOf; one left over is taken away by hand).
   list.filter((m) => m.time && !m.held && meetingEnd(m.time) >= now).sort((a, b) => meetingEnd(a.time) - meetingEnd(b.time))[0];

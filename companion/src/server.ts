@@ -854,11 +854,13 @@ function telegramTarget(s: Folders, id: string): { ref: ApplicationRef; processe
 }
 
 /** The date the user gave a mark (the timeline's ✎ and "＋"), else none: the click's time. */
-const whenOf = (w: unknown): string | undefined => {
+const whenOf = (w: unknown, sent = false): string | undefined => {
   if (w === undefined || w === null || w === '') return undefined;
   if (typeof w !== 'string' || Number.isNaN(Date.parse(w))) throw new Error(tr('Непонятная дата.', 'An unknown date.'));
   // A mark is what happened: never ahead (an interview ahead is added as one; the user's decision, 2026-12-08).
-  if (Date.parse(w) > Date.now() + 60_000) throw new Error(tr('Отметка не может быть в будущем: собес впереди добавьте как событие «Собес».', 'A mark cannot be ahead: add an interview ahead as an event “Interview”.'));
+  if (Date.parse(w) > Date.now() + 60_000)
+    throw new Error(sent ? tr('Отклик не может быть отправлен в будущем.', 'An application cannot be sent ahead.')
+      : tr('Отметка не может быть в будущем: собес впереди добавьте как событие «Собес».', 'A mark cannot be ahead: add an interview ahead as an event “Interview”.'));
   return new Date(w).toISOString();
 };
 
@@ -891,6 +893,8 @@ app.post('/sessions/:id/letters', jsonOr400(async (c) => {
 app.post('/sessions/:id/applied', async (c) => {
   const s = await c.req.json<Folders & { applied?: boolean; when?: unknown }>().catch(() => ({}) as Folders & { applied?: boolean; when?: unknown });
   try {
+    // Checked before the folder is made: a refused date makes nothing.
+    const when = whenOf(s.when, true);
     const id = c.req.param('id');
     const rootDir = rootDirOf(s);
     // Added by hand, or its analysis was deleted: only the folder knows the id.
@@ -900,9 +904,8 @@ app.post('/sessions/:id/applied', async (c) => {
     const dir = listed ? null : findSession(sessionsDirOf(s), id);
     const ref = listed ?? ensureApplication({ sessionDir: dir ?? sessionDir(sessionsDirOf(s), id), rootDir, masterCvDir: masterCvDirOf(s), apps });
     takeForms(s, apps);
-    const app = setMark(ref.folder, { kind: 'applied', value: s.applied !== false, at: new Date().toISOString() }, false, whenOf(s.when));
+    const app = setMark(ref.folder, { kind: 'applied', value: s.applied !== false, at: new Date().toISOString() }, false, when);
     // Sent now (also "＋" with its default time): Word and Explorer close as on a click; not for a sending of another day.
-    const when = whenOf(s.when);
     if (s.applied !== false && (!when || Math.abs(Date.parse(when) - Date.now()) < 60 * 60_000)) closeSent(ref.folder);
     return c.json({ ok: true, application: { ...app, folder: toWindowsPath(ref.folder) } });
   } catch (e) {

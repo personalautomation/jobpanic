@@ -66,7 +66,7 @@ export function AddEvent({ sent, interview, now = false, onAdd }: { sent: boolea
       <select value={kind} onChange={(e) => setKind(e.target.value as NewEvent)}>
         {kinds.map((k) => <option key={k} value={k}>{k === 'applied' ? `📨 ${tr('Отклик отправлен', 'Application sent')}` : `🎤 ${tr('Собес', 'Interview')}`}</option>)}
       </select>
-      {now ? <span className="muted small">{tr('сейчас: без companion время не задать', 'now: without the companion no time can be set')}</span> : <input type="datetime-local" value={value} required onChange={(e) => setValue(e.target.value)} />}
+      {now ? <span className="muted small">{tr('сейчас: без companion время не задать', 'now: without the companion no time can be set')}</span> : <input type="datetime-local" value={value} required max={kind === 'applied' ? toInput(new Date().toISOString()) : undefined} onChange={(e) => setValue(e.target.value)} />}
       <button type="submit" disabled={busy || !value}>{tr('Добавить', 'Add')}</button>
       <button type="button" onClick={() => setOpen(false)}>✕</button>
       {busy && <span className="spinner-inline" role="status" />}
