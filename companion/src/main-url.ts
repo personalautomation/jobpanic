@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { SourceResult } from '../../shared/source.ts';
-import { type MainUrl, canonicalUrl, isAtsHost, isLink, sameLink } from '../../shared/urls.ts';
+import { type MainUrl, isAtsHost, isLink, sameLink } from '../../shared/urls.ts';
 import { errorText } from '../../shared/problems.ts';
 import { type Application, readApplication, writeApplication } from './applications.ts';
 import { readSource } from './source.ts';

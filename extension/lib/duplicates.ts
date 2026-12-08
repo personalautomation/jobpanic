@@ -61,13 +61,3 @@ export async function forget(keys: string[]): Promise<void> {
   await browser.storage.local.set({ [OUTCOMES]: outcomes, [ROUNDS]: rounds });
   await changed();
 }
-
-export async function setRounds(keys: string[], n: number): Promise<void> {
-  const { rounds } = await userMarks();
-  for (const k of keysOf(keys)) {
-    if (n > 0) rounds[k] = n;
-    else delete rounds[k];
-  }
-  await browser.storage.local.set({ [ROUNDS]: rounds });
-  await changed();
-}
