@@ -104,8 +104,9 @@ function Vacancy() {
   const newest = events.find((e) => e.kind === 'letter');
   // Corrections of the timeline (the user's decision, 2026-12-07): with the companion and the folder, where they are kept.
   const editable = here && !!a?.folder;
+  // A waiting mark's application without a folder is the browser's stand-in (withMarks): never stored as a copy.
   const changed = async (application: Application | null) => {
-    if (!application) return void load();
+    if (!application?.folder) return void load();
     await storeApplication(application);
     setV((old) => old && { ...old, application });
   };
@@ -188,7 +189,7 @@ function Vacancy() {
         {main && <AnalysisButtons analysis={main} here={here} />}
       </section>
       {problems.map((p) => <div key={p} className="banner warn small">{p}</div>)}
-      {a?.mail?.some((m) => m.meeting?.unsure) && (
+      {editable && a?.mail?.some((m) => m.meeting?.unsure) && (
         <div className="banner warn small">⚠ {tr('Не всё, что письма говорят о собесах, понятно: проверьте строки с ⚠ в хронологии, поправьте ✎ или ✕ или нажмите «✓ проверено».', 'Not all the letters say of interviews is clear: check the rows with ⚠ in the timeline, correct them with ✎ or ✕, or press “✓ checked”.')}</div>
       )}
       {v.questions?.map((q) => <section key={`${q.id} ${q.linked}`} className="mail"><Question q={q} onAnswer={(r) => void onLinked(r)} /></section>)}
@@ -217,8 +218,15 @@ function Vacancy() {
             {e.kind === 'letter' ? (
               <Letter letter={e.letter} saved={v.letters?.[e.letter.id]} open={e === newest} here={here}>
                 {here && <Unlink id={ID} threadId={e.letter.threadId} letters={a!.mail!.filter((m) => m.threadId === e.letter.threadId).length} onLinked={onLinked} />}
-                {e.letter.meeting?.unsure && <span className="small" title={UNSURE_HINT()}>⚠ {tr('собес в письме неясен', 'the interview in the letter is not clear')}</span>}
-                {editable && e.letter.meeting?.unsure && <Checked onClick={() => letterFacts([e.letter.id], { checked: true })} />}
+                {/* Without a saved text the letter's line has its ⚠ already. */}
+                {e.letter.meeting?.unsure && v.letters?.[e.letter.id] && <span className="small" title={UNSURE_HINT()}>⚠ {tr('собес в письме неясен', 'the interview in the letter is not clear')}</span>}
+                {editable && e.letter.meeting?.unsure && (
+                  <>
+                    <Checked onClick={() => letterFacts([e.letter.id], { checked: true })} />
+                    {/* A cancellation has no row of its own: what the letter says of an interview is taken away here. */}
+                    <EventTools at={e.letter.date} failed="letter not changed" onRemove={() => letterFacts([e.letter.id], { meeting: null })} />
+                  </>
+                )}
                 {editable && writerOf(e.letter) !== 'me' && e.letter.kind !== 'received' && (
                   <AsksToggle asks={e.letter.asks ?? writerOf(e.letter) === 'person'} onChange={(asks) => letterFacts([e.letter.id], { asks })} />
                 )}
@@ -268,8 +276,9 @@ function Vacancy() {
                       eventLabel(e.kind)
                     )}
                   </b>
-                  {editable && (e.kind === 'applied' || e.kind === 'interview' || e.kind === 'rejected') && (
-                    <EventTools at={e.at} failed={`${e.kind} mark not changed`} onSave={(when) => markOn(e.kind as Mark['kind'], when)} onRemove={() => markOff(e.kind as Mark['kind'])} />
+                  {/* Without the companion a mark is taken back through the queue; its date needs the companion. */}
+                  {!!a && (editable || !here) && (e.kind === 'applied' || e.kind === 'interview' || e.kind === 'rejected') && (
+                    <EventTools at={e.at} failed={`${e.kind} mark not changed`} onSave={editable ? (when) => markOn(e.kind as Mark['kind'], when) : undefined} onRemove={() => markOff(e.kind as Mark['kind'])} />
                   )}
                   {here && e.kind === 'outcome' && (
                     <EventTools at={e.at} failed="outcome not changed" onRemove={async () => void (await changed(await saveOutcome(target, e.outcome, false)))} />

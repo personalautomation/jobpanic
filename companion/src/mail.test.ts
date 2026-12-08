@@ -1120,5 +1120,7 @@ it('keeps of the model only a time that is one', () => {
   expect(f('soon', { held: true })).toEqual({ asks: false, meeting: { at: '', held: true } });
   // Held, with a time after the letter: one held and the next in one letter, to be checked by hand; and the model's own doubt.
   expect(f('2026-12-15T14:00:00Z', { held: true })).toEqual({ asks: false, meeting: { at: '2026-12-15T14:00:00Z', held: true, unsure: true } });
+  // Done before its last day: no doubt.
+  expect(f('2026-12-15', { held: true, deadline: true })).toEqual({ asks: false, meeting: { at: '2026-12-15', by: true, held: true } });
   expect(f('2026-12-09', { cancelled: true, unsure: true })).toEqual({ asks: false, meeting: { at: '2026-12-09', cancelled: true, unsure: true } });
 });

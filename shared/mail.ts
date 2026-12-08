@@ -95,7 +95,8 @@ export function letterFacts(x: { asks: boolean; meeting: string; deadline: boole
   // A time that is none ("to be confirmed") is left out.
   const at = day || (/^\d{4}-\d\d-\d\dT/.test(x.meeting) && !Number.isNaN(Date.parse(x.meeting))) ? x.meeting : '';
   const later = !!at && (day ? at > date.slice(0, 10) : Date.parse(at) > Date.parse(date));
-  const unsure = !!x.unsure || (x.held && later);
+  // A last day still ahead may be named by the confirmation that it was done.
+  const unsure = !!x.unsure || (x.held && later && !x.deadline);
   return {
     asks: x.asks,
     ...((at || x.held || x.cancelled) && {

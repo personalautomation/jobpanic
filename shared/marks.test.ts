@@ -111,3 +111,12 @@ describe('"Application sent" by what proves it', () => {
     expect(app.appliedBy).toBeUndefined();
   });
 });
+
+it('takes an interview added by hand for proof of sending once its time has come, never dated ahead', () => {
+  const ahead = new Date(Date.now() + 86_400_000).toISOString();
+  const app: Markable & { meetings?: { id: string; at: string }[] } = { status: 'ready', meetings: [{ id: 'h', at: ahead }] };
+  expect(sentByProof(app)).toBe(false);
+  app.meetings = [{ id: 'h', at: '2026-12-01T10:00:00.000Z' }];
+  expect(sentByProof(app)).toBe(true);
+  expect(app).toMatchObject({ status: 'applied', appliedAt: '2026-12-01T10:00:00.000Z', appliedBy: 'mark' });
+});
