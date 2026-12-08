@@ -69,12 +69,31 @@ export interface SeenMatch extends Match {
  * Why this page must not be analysed, or null. A heading alone ("About the job") is not a vacancy: analysing
  * it costs money and misleads. A selection is the user's own choice of text, whatever its length.
  */
-export function tooShort(page: { source: string; description?: string }): string | null {
+export function tooShort(page: { source: string; description?: string; url?: string }): string | null {
   const found = page.description?.trim() ?? '';
   if (page.source === 'selection' || found.length >= MIN_TEXT) return null;
+  const away = leavingLinkedIn(page.url, found);
+  if (away) {
+    const telegram = /^https?:\/\/(t\.me|telegram\.me)\//i.test(away);
+    return telegram
+      ? tr(`Это не вакансия, а страница LinkedIn перед ссылкой на Telegram: ${away}. Вакансия в посте, где была ссылка: выделите его текст там и нажмите ↻.`,
+        `This is no vacancy but LinkedIn's page before a link to Telegram: ${away}. The vacancy is in the post with the link: select its text there and press ↻.`)
+      : tr(`Это не вакансия, а страница LinkedIn перед внешней ссылкой: ${away}. Откройте её, или выделите текст поста, где была ссылка, и нажмите ↻.`,
+        `This is no vacancy but LinkedIn's page before an external link: ${away}. Open it, or select the text of the post with the link and press ↻.`);
+  }
   return found
     ? tr(`Нашёл только ${q(found.slice(0, 60))} вместо описания вакансии. Выделите описание мышью и нажмите ↻.`,
       `Found only ${q(found.slice(0, 60))} instead of the job description. Select the description with the mouse and press ↻.`)
     : tr('Не нашёл текст вакансии на странице. Выделите описание мышью и нажмите ↻.',
       'No job description found on the page. Select the description with the mouse and press ↻.');
+}
+
+/** The address LinkedIn's page before an external link (lnkd.in, /safety/go) leads to, or null. */
+export function leavingLinkedIn(url: string | undefined, text: string): string | null {
+  let u: URL;
+  try { u = new URL(url ?? ''); } catch { return null; }
+  const host = u.hostname.replace(/^www\./, '');
+  if (host !== 'lnkd.in' && !(host.endsWith('linkedin.com') && u.pathname.startsWith('/safety/go'))) return null;
+  const target = u.searchParams.get('url') ?? text.match(/https?:\/\/\S+/g)?.find((a) => !/linkedin\.com|lnkd\.in/i.test(a));
+  return target ?? null;
 }
