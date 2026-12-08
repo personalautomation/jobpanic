@@ -4,39 +4,28 @@ import path from 'node:path';
 import { defineConfig } from 'wxt';
 
 /**
- * After the build: which code each page and the background is (lib/version.ts, lib/BuildBadge.tsx). A page's hash covers it
- * and every file it loads; the background's, background.js and the manifest. Each page gets its own as <meta>, the top-level
- * scripts in place of the placeholders, and build.json lists them all. Nothing of it is in the bundled code, so a page whose
- * code did not change keeps its files byte for byte (the build is deterministic) and is not asked to reload.
+ * After the build: which code each page and the background is (lib/version.ts, lib/BuildBadge.tsx). A page's hash is that
+ * of its HTML before the stamp: it names its scripts and styles by their content hashes, which change with anything they
+ * import, lazy imports' CSS too. The background's covers background.js and the manifest. Each page gets its own as <meta>,
+ * background.js in place of the placeholders, and build.json lists them all. Nothing of it is in the bundled code, so a page
+ * whose code did not change keeps its files byte for byte (the build is deterministic) and is not asked to reload.
  */
 function stamp(dir: string) {
   const built = new Date().toISOString();
   const file = (f: string) => path.join(dir, f);
   const hash = (files: string[]) => {
     const h = crypto.createHash('sha256');
-    for (const f of [...files].sort()) h.update(f).update(fs.readFileSync(file(f)));
+    for (const f of files) h.update(f).update(fs.readFileSync(file(f)));
     return h.digest('hex').slice(0, 16);
   };
-  // Every file a page loads, by the addresses written in it ("/chunks/x.js", "./x.js", "/assets/x.css"; a lazy import's
-  // list, __vite__mapDeps, has them from the root without the slash: "assets/x.css").
-  const loads = (f: string, seen = new Set<string>()): Set<string> => {
-    if (seen.has(f) || !fs.existsSync(file(f))) return seen;
-    seen.add(f);
-    for (const [, ref] of fs.readFileSync(file(f), 'utf8').matchAll(/["'(]((?:\.{0,2}\/|chunks\/|assets\/)[\w./-]+\.(?:js|css))["')]/g))
-      loads(path.posix.normalize(!ref ? f : ref.startsWith('.') ? path.posix.join(path.posix.dirname(f), ref) : ref.replace(/^\//, '')), seen);
-    return seen;
-  };
-  const top = fs.readdirSync(dir);
   const background = hash(['background.js', 'manifest.json']);
-  const pages = Object.fromEntries(top.filter((f) => f.endsWith('.html')).map((f) => [f, hash([...loads(f)])]));
+  const pages = Object.fromEntries(fs.readdirSync(dir).filter((f) => f.endsWith('.html')).map((f) => [f, hash([f])]));
   for (const [f, code] of Object.entries(pages)) {
     const metas = [['built', built], ['code', code], ['background', background]].map(([k, v]) => `<meta name="jobpanic-${k}" content="${v}">`).join('');
     fs.writeFileSync(file(f), fs.readFileSync(file(f), 'utf8').replace('<head>', `<head>${metas}`));
   }
-  for (const f of top.filter((f) => f.endsWith('.js'))) {
-    const code = f === 'background.js' ? background : hash([f]);
-    fs.writeFileSync(file(f), fs.readFileSync(file(f), 'utf8').replaceAll('__JOBPANIC_BUILT__', built).replaceAll('__JOBPANIC_CODE__', code));
-  }
+  const js = fs.readFileSync(file('background.js'), 'utf8');
+  fs.writeFileSync(file('background.js'), js.replaceAll('__JOBPANIC_BUILT__', built).replaceAll('__JOBPANIC_CODE__', background));
   fs.writeFileSync(file('build.json'), JSON.stringify({ buildId: built, background, pages }, null, 1) + '\n');
 }
 

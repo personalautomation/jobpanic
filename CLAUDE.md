@@ -156,9 +156,9 @@ then re-run old vacancies to compare (POST the saved `vacancy.md` content to `/a
   (not needed for `rules/` edits); `npm run service:logs`.
 - `cd extension && npx tsc --noEmit && npm run build:win` builds into `C:\Users\<user>\Downloads\JobPanic\extension`
   (Chrome loads it unpacked from there). «⟳ Обновить» only where the code changed (the user's decision, 2026-12-08;
-  `lib/BuildBadge.tsx`, `lib/version.ts`, `stamp` in `wxt.config.ts`): after the build each page gets the hash of itself
-  and every file it loads (shared logic and the data model included), the background the hash of background.js and the
-  manifest, written into the pages' `<meta>`, the scripts and `build.json`; nothing of it is bundled, so unchanged code
+  `lib/BuildBadge.tsx`, `lib/version.ts`, `stamp` in `wxt.config.ts`): after the build each page gets the hash of its HTML,
+  which names every file it loads by content hash (shared logic and the data model included), the background the hash of
+  background.js and the manifest, written into the pages' `<meta>`, background.js and `build.json`; nothing of it is bundled, so unchanged code
   stays byte for byte (the build is deterministic: never bake a time or a random value into the code). Each page reads
   `build.json` itself (no companion): the background or the manifest changed = runtime.reload, only this page's code =
   location.reload, else nothing. `mount` puts the badge (`onlyStale`) in a corner of every page; a page with its own in the header (side panel, dashboard) passes `badge = false`. A page opened after the build is new while the background still runs the old one:
