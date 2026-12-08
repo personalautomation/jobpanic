@@ -151,7 +151,7 @@ export function AcceptButton({ sessionId, app, onChange }: { sessionId: string; 
       <button
         className={done ? 'accepted' : 'primary'}
         disabled={busy}
-        title={tr('Как Review → Accept → Accept All Changes and Stop Tracking, сохранить файл и открыть папку с ним', 'Like Review → Accept → Accept All Changes and Stop Tracking, then save the file and open its folder')}
+        title={tr('Как Review → Accept → Accept All Changes and Stop Tracking, сохранить файл, рядом PDF (прежний перезаписывается) и открыть папку с ним', 'Like Review → Accept → Accept All Changes and Stop Tracking, then save the file, write a PDF next to it (over the older one) and open its folder')}
         onClick={async () => {
           setBusy(true);
           setErr('');
@@ -161,7 +161,7 @@ export function AcceptButton({ sessionId, app, onChange }: { sessionId: string; 
             const errs: string[] = [];
             if (!r.pdf) {
               void logProblem('pdf not saved', new Error("see the companion's journal"), { sessionId });
-              errs.push(tr('PDF не обновлён: закройте его, если он открыт, и нажмите ещё раз', 'The PDF was not updated: close it if it is open, then press again'));
+              errs.push(tr('PDF не обновлён (причина в журнале компаньона; если он открыт, закройте и нажмите ещё раз)', "The PDF was not updated (the reason is in the companion's journal; if it is open, close it and press again)"));
             }
             if (!r.shown) {
               void logProblem('folder not opened', new Error("see the companion's journal"), { sessionId });

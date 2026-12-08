@@ -233,7 +233,7 @@ export async function closeDocument(file: string): Promise<boolean> {
  */
 export async function acceptAll(file: string): Promise<{ accepted: number; pdf: boolean }> {
   const out = await runScript('accept-all.ps1', file);
-  const noPdf = out.match(/no pdf: (.*)/)?.[1];
-  if (noPdf) console.error(`PDF не сохранён (${path.basename(file)}): ${noPdf}`);
+  const noPdf = out.match(/no pdf: ?(.*)/);
+  if (noPdf) console.error(`PDF не сохранён (${path.basename(file)}): ${noPdf[1]}`);
   return { accepted: Number(out.match(/accepted (\d+)/)?.[1] ?? 0), pdf: !noPdf };
 }
