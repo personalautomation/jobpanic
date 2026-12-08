@@ -7,7 +7,7 @@ import { type Revealed, hirifyOriginalText, revealHirify } from './hirify.ts';
 import { messageOf } from './action.ts';
 import { logProblem } from './problems.ts';
 import { type Settings, loadSettings } from './settings.ts';
-import { type OriginalJob, openHirifyOriginal, originalJobDone, waitingJobKey } from './source.ts';
+import { type OriginalJob, openHirifyOriginal, originalJobDone, toFront, waitingJobKey } from './source.ts';
 
 /** What the reveal gave and whether the page was linked to the analysis; or why it failed. */
 export interface OriginalOutcome {
@@ -25,7 +25,7 @@ export async function runOriginalJob(tabId: number, key: string, job: OriginalJo
   if (!close) await browser.storage.session.set({ [outcomeKey(key)]: outcome.revealed?.links.length ? outcome : { ...outcome, job } }).catch(() => {});
   await originalJobDone(key);
   if (close) {
-    await browser.windows.update(job.back!, { focused: true }).catch(() => {});
+    await toFront({ windowId: job.back });
     await browser.tabs.remove(tabId).catch((e) => logProblem('Hirify contacts tab not closed', e));
   }
   return outcome;
@@ -46,7 +46,7 @@ export async function doneOriginalJob(tab: { url?: string; pendingUrl?: string }
  * Hirify's reveal; a Telegram contact it gives is linked to the vacancy by itself (the user's decision); without the
  * companion it is not, and the same reveal again is free.
  */
-export async function revealAndSave(s: Settings, slug: string, id: string | undefined): Promise<Revealed> {
+async function revealAndSave(s: Settings, slug: string, id: string | undefined): Promise<Revealed> {
   const found = await revealHirify(s.hirifyKey, slug);
   // Kept, so that the Hirify window knows it is revealed when it shows it again (no Hirify call: not every one is free).
   void browser.storage.local.set({ [revealedKey(slug)]: { links: found.links, contacts: found.contacts } }).catch((e) => logProblem('Hirify reveal not kept', e));

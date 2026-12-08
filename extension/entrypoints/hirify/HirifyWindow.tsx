@@ -189,11 +189,9 @@ export function HirifyWindow() {
   // Back from another tab or window ("Apply" opens the original in a new window, which hides nothing here, so focus too):
   // what is decided anywhere now needs nothing here, and the vacancy shown gets its application as it is now.
   const shownRef = useRef<State | undefined>(undefined);
-  const [back, setBack] = useState(0);
   useEffect(() => {
     const again = () => {
       if (document.visibilityState !== 'visible' || !now.current.items) return;
-      setBack((n) => n + 1);
       void pagesDecided()
         .then((pages) => {
           const list = elsewhere(now.current.items ?? [], now.current.decided, pages).filter((i) => !i.read);
@@ -268,7 +266,7 @@ export function HirifyWindow() {
   });
   // Read again for each vacancy shown and each change of its application.
   const shownApp = shownState ? appOf(shownState, live) : null;
-  const stateOf = useVacancyStates(shownApp, holdIds[0], back);
+  const stateOf = useVacancyStates(shownApp, holdIds[0]);
 
   /** ← →: a vacancy left once its analysis (or its error) was shown counts as read (the user's decision, 2026-12-02). */
   const go = (n: number) => {

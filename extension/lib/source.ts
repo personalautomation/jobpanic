@@ -257,7 +257,7 @@ export async function openHirifyOriginal(tabId: number, links: string[], id: str
  * The window of a tab just opened, brought to the front: opened from a window that is not the focused one (a panel's
  * popup, another window), the click would seem to do nothing.
  */
-const toFront = async (tab: { windowId?: number }) => {
+export const toFront = async (tab: { windowId?: number }) => {
   if (tab.windowId !== undefined) await browser.windows.update(tab.windowId, { focused: true }).catch(() => {});
 };
 
