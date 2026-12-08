@@ -7,6 +7,7 @@
   --accent: #2f6fdf;
   --yes: #1a7f37;
   --no: #c4320a;
+  --maybe: #d98200;
   --err-bg: #fdecea;
   --err-fg: #a4262c;
   --warn-bg: #fff4e5;
@@ -24,6 +25,7 @@
     --accent: #6ea0ff;
     --yes: #4cc36b;
     --no: #ff7a59;
+    --maybe: #ffb020;
     --err-bg: #3b1f1f;
     --err-fg: #ff9b94;
     --warn-bg: #3a2c12;
@@ -63,6 +65,7 @@ h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: v
 .answers li { padding: 2px 0; }
 b.yes { color: var(--yes); }
 b.no { color: var(--no); }
+b.maybe { color: var(--maybe); }
 .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: space-between; }
 .copytext {
   white-space: pre-wrap; font: inherit; background: var(--card); padding: 8px;

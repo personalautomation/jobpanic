@@ -9,6 +9,7 @@ import {
   justificationText,
   renderReport,
   templateOfFile,
+  needsPortuguese,
   visibleQuestions,
 } from '../../../shared/analysis.ts';
 import { tr } from '../../../shared/i18n.ts';
@@ -114,7 +115,12 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal }:
         onReady={setApp}
       />
     ) : (
-      <Line key={id} id={id} a={r.answers[id]} />
+      <Line
+        key={id}
+        id={id}
+        a={r.answers[id]}
+        extra={id === 'q3' && needsPortuguese(r) ? <b className="maybe" title={justificationText(r.portuguese!)}> · {tr('нужен PT', 'PT required')}</b> : undefined}
+      />
     );
   const group = (title: string, ids: QuestionId[]) =>
     ids.some((id) => shown.has(id)) ? (

@@ -28,6 +28,11 @@ export interface AnalysisResult {
   answers: Record<QuestionId, Answer>;
   /** The model answers crypto and banking separately; the panel shows them as one line, q7. */
   q7parts: { crypto: Answer; banking: Answer };
+  /**
+   * The model's q3_pt, not a line of its own: "yes" = working Portuguese is required. Not a filter (the user's decision,
+   * 2026-12-08: he applies to such Lisbon roles); line 3 gets an orange "PT" and q9 is shown. Older sessions have none.
+   */
+  portuguese?: Answer;
   keywords: string[];
   looking_for: string;
   /**
@@ -42,14 +47,16 @@ export type Industry = 'crypto' | 'pharma' | 'banking' | 'none';
 export const QUESTION_IDS: QuestionId[] = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10'];
 
 /** What the model answers: q7 split into two independent questions. */
-const MODEL_IDS = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7_crypto', 'q7_banking', 'q8', 'q9', 'q10'] as const;
+const MODEL_IDS = ['q1', 'q2', 'q3', 'q3_pt', 'q4', 'q5', 'q6', 'q7_crypto', 'q7_banking', 'q8', 'q9', 'q10'] as const;
+/** Asked later than the others: an older raw answer without them is still read. */
+const OPTIONAL_IDS: readonly ModelQuestionId[] = ['q3_pt'];
 type ModelQuestionId = (typeof MODEL_IDS)[number];
 
 // Wording shown in the panel. Kept close to the user's own phrasing. Both languages: use question()/shortQuestion().
 const QUESTIONS_RU: Record<QuestionId, string> = {
   q1: 'IT ли вакансия (IT или операционная, связанная с IT, включая обучение AI)?',
   q2: 'Можно ли работать удалённо из Португалии, очно из Лиссабона или Remote global?',
-  q3: 'Обходится ли вакансия без обязательных языков, кроме английского и русского?',
+  q3: 'Обходится ли вакансия без обязательных языков, кроме английского, русского и португальского?',
   q4: 'Вакансия с акцентом на AI?',
   q5: 'Вакансия с акцентом на datawarehouse/BI?',
   q6: 'Компания/проект из области фармы/Healthcare?',
@@ -62,7 +69,7 @@ const QUESTIONS_RU: Record<QuestionId, string> = {
 const QUESTIONS_EN: Record<QuestionId, string> = {
   q1: 'Is it an IT job (IT, or operations tied to IT, including AI training)?',
   q2: 'Can it be done remotely from Portugal, on site in Lisbon, or remote global?',
-  q3: 'Does it need no mandatory languages besides English and Russian?',
+  q3: 'Does it need no mandatory languages besides English, Russian and Portuguese?',
   q4: 'Is the job focused on AI?',
   q5: 'Is the job focused on data warehouse/BI?',
   q6: 'Is the company/project in pharma/healthcare?',
@@ -78,7 +85,7 @@ export const question = (id: QuestionId): string => tr(QUESTIONS_RU[id], QUESTIO
 const SHORT_RU: Record<QuestionId, string> = {
   q1: 'IT-вакансия?',
   q2: 'Remote из PT / Лиссабон?',
-  q3: 'Только EN/RU обязательны?',
+  q3: 'Только EN/RU/PT обязательны?',
   q4: 'Акцент на AI?',
   q5: 'Акцент на DWH/BI?',
   q6: 'Фарма/Healthcare?',
@@ -91,7 +98,7 @@ const SHORT_RU: Record<QuestionId, string> = {
 const SHORT_EN: Record<QuestionId, string> = {
   q1: 'IT job?',
   q2: 'Remote from PT / Lisbon?',
-  q3: 'Only EN/RU required?',
+  q3: 'Only EN/RU/PT required?',
   q4: 'AI focus?',
   q5: 'DWH/BI focus?',
   q6: 'Pharma/healthcare?',
@@ -114,11 +121,17 @@ export function showsJustification(id: QuestionId, a: Answer): boolean {
   return FILTERS.includes(id) ? a.answer === 'no' : a.answer === 'yes';
 }
 
-/** q9 only when the role is not mine or a filter failed; q10 only when there is something special and the role is mine. */
+/** Working Portuguese is required (q3_pt): a red flag, not a failed filter. */
+export const needsPortuguese = (r: AnalysisResult): boolean => r.portuguese?.answer === 'yes';
+
+/**
+ * q9 only when the role is not mine, a filter failed or working Portuguese is required; q10 only when there is something
+ * special and the role is mine.
+ */
 export function visibleQuestions(r: AnalysisResult): QuestionId[] {
   const notMine = failedFilters(r).length > 0;
   return QUESTION_IDS.filter((id) => {
-    if (id === 'q9') return notMine;
+    if (id === 'q9') return notMine || needsPortuguese(r);
     if (id === 'q10') return !notMine && r.answers.q10.answer === 'yes';
     return true;
   });
@@ -188,10 +201,10 @@ export function answersFromList(m: ModelResult): { result: AnalysisResult; warni
     if (got[id]) warnings.push(tr(`Модель ответила на вопрос ${id} дважды, взят первый ответ.`, `The model answered question ${id} twice; the first answer is kept.`));
     else got[id] = a;
   }
-  const missing = MODEL_IDS.filter((q) => !got[q]);
+  const missing = MODEL_IDS.filter((q) => !got[q] && !OPTIONAL_IDS.includes(q));
   if (missing.length) throw new Error(tr(`Модель не ответила на вопросы: ${missing.join(', ')}. Проанализируйте заново.`, `The model did not answer questions ${missing.join(', ')}. Analyse again.`));
-  const { q7_crypto: crypto, q7_banking: banking, ...rest } = got;
-  return { result: { ...m, answers: { ...rest, q7: combineQ7(crypto, banking) }, q7parts: { crypto, banking } }, warnings };
+  const { q7_crypto: crypto, q7_banking: banking, q3_pt: portuguese, ...rest } = got;
+  return { result: { ...m, answers: { ...rest, q7: combineQ7(crypto, banking) }, q7parts: { crypto, banking }, ...(portuguese && { portuguese }) }, warnings };
 }
 
 /**
@@ -248,7 +261,7 @@ export const RESULT_JSON_SCHEMA = {
     answers: {
       type: 'array',
       items: answerSchema,
-      description: 'One entry per question id (q1 to q6, q7_crypto, q7_banking, q8 to q10), each id once',
+      description: 'One entry per question id (q1 to q3, q3_pt, q4 to q6, q7_crypto, q7_banking, q8 to q10), each id once',
     },
     keywords: { type: 'array', items: { type: 'string' }, description: 'Step A: ATS keywords from the vacancy text' },
     looking_for: { type: 'string', description: 'Step B: plain English text starting with "The company is looking for a"' },

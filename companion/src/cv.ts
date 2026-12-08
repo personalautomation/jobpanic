@@ -311,6 +311,8 @@ interface CvTailoringRules {
   aiTitleSuffixes?: Partial<Record<'standard' | 'pmo', string[]>>;
   aiTitleSuffixFormat?: RunFormat;
   renameTitles?: Partial<Record<'standard' | 'pmo', number>>;
+  /** For these templates: the index-th job title (from 1) becomes `title` when the position matches `when` (a regex). */
+  deliveryTitle?: Partial<Record<'standard' | 'pmo', { index: number; title: string; when: string }>>;
 }
 
 /** rules/cv-tailoring.json, read on every use so edits apply without a restart. */
@@ -371,12 +373,37 @@ export function splitAlternatives(position: string, i: number): string {
   });
 }
 
-/** Role words renamed like Manager (and a "Lead" before them is a level). */
-const MANAGER_ROLES = 'manager|coordinator';
+/**
+ * The core of a position for a job title in the experience (the user's practice, 2026-12-08, from 100 applications):
+ * "Senior " + [AI, 1st title only] + [Technical | Tech | IT] + one family word + Manager or Lead. Everything else goes:
+ * what follows a dash, comma, bracket, "&" or "and"; qualifiers (Regional, Onboarding, Support, LIMS, Payment, Quality,
+ * Digital, Implementation…), levels (Staff, Principal, Lead, Associate), what follows the role word ("… with Data & BI").
+ * Coordinator becomes Manager. No family word right before the role word = null: the master's title stays
+ * ("AI Engagement Lead", "Transition Management Coordinator", "Engineering Manager", "Scrum Master").
+ * AI goes only into the 1st title (SClaude, the user's own tool), and only when an AI word stands before the role word;
+ * the 2nd (a real past employer) gets the plain core.
+ */
+export function coreTitle(position: string, i: number): string | null {
+  const FAMILY: Record<string, string> = { project: 'Project', program: 'Program', programs: 'Program', product: 'Product', delivery: 'Delivery', release: 'Release', account: 'Account', integration: 'Integration', operations: 'Operations' };
+  const MODIFIER: Record<string, string> = { technical: 'Technical', tech: 'Tech', it: 'IT' };
+  const ROLE: Record<string, string> = { manager: 'Manager', lead: 'Lead', coordinator: 'Manager' };
+  // A slash after the role word is another title ("Project Manager/Product Owner"): it goes too.
+  const part = splitAlternatives(position.split(/\s+[-–—|]\s+|[,(]|\s+(?:&|and)\s+/i)[0] ?? '', i).replace(/\b(manager|lead|coordinator)\s*\/.*$/i, '$1');
+  const words = part.split(/\s+/).filter(Boolean);
+  // The last role word ("Lead Program Manager": Manager; "Delivery Lead / Scrum Master": Lead).
+  let r = -1;
+  words.forEach((w, k) => void (ROLE[w.toLowerCase()] && (r = k)));
+  const family = r > 0 ? FAMILY[words[r - 1]!.toLowerCase()] : undefined;
+  if (!family) return null;
+  const modifier = r > 1 ? MODIFIER[words[r - 2]!.toLowerCase()] : undefined;
+  const ai = i === 0 && words.slice(0, r).some((w) => /^(?:ai|agentic|genai|gen-ai|ml|llm)$/i.test(w) || /^ai\//i.test(w));
+  return ['Senior', ai && 'AI', modifier, family, ROLE[words[r]!.toLowerCase()]].filter(Boolean).join(' ');
+}
 
 /**
  * Edits of the first job titles: AI suffixes when the vacancy is about AI (question 4), and the rename
- * to the vacancy's position. `skipped` says why the titles were not renamed (shown in the panel).
+ * to the core of the vacancy's position (coreTitle), or for a template in `deliveryTitle` (PMO) the given title when
+ * the position is about delivery. `skipped` says why the titles were not renamed (shown in the panel).
  */
 export function titleEditsFor(
   template: 'standard' | 'pmo',
@@ -395,26 +422,23 @@ export function titleEditsFor(
   if (!ai) why.push(tr('Хвосты не дописаны: вакансия не про AI (вопрос 4).', 'Suffixes not added: the job is not about AI (question 4).'));
   else if (!suffixes.length) why.push(tr('Хвосты не дописаны: в rules/cv-tailoring.json нет aiTitleSuffixes для этого резюме.', 'Suffixes not added: rules/cv-tailoring.json has no aiTitleSuffixes for this resume.'));
   const count = rules?.renameTitles?.[template] ?? 0;
+  const delivery = rules?.deliveryTitle?.[template];
   let rename: string[] = [];
   let skipped: string | undefined;
-  if (!count) why.push(tr('Названия не переименованы: для этого резюме переименование не задано (renameTitles).', 'Titles not renamed: no renaming is set for this resume (renameTitles).'));
+  if (delivery) {
+    if (position && new RegExp(delivery.when, 'i').test(position)) {
+      rename = Array.from({ length: delivery.index }, (_, k) => (k === delivery.index - 1 ? delivery.title : ''));
+      why.push(tr(`Позиция ${delivery.index} переименована в ${q(delivery.title)}: должность ${q(position)} про delivery (deliveryTitle).`, `Job title ${delivery.index} renamed to ${q(delivery.title)}: the position ${q(position)} is about delivery (deliveryTitle).`));
+    } else why.push(tr(`Названия не переименованы: должность ${q(position)} не про delivery (deliveryTitle).`, `Titles not renamed: the position ${q(position)} is not about delivery (deliveryTitle).`));
+  } else if (!count) why.push(tr('Названия не переименованы: для этого резюме переименование не задано (renameTitles).', 'Titles not renamed: no renaming is set for this resume (renameTitles).'));
   else if (!position) why.push(tr('Названия не переименованы: в вакансии нет названия должности.', 'Titles not renamed: the vacancy has no position name.'));
-  // Only names of the PM family: "AI Trainer" or "Solution Consultant" in the experience would mislead.
-  // Coordinator counts as Manager (the user's rule: "Project Coordinator" is renamed too).
-  else if (!new RegExp(`\\b(?:lead|${MANAGER_ROLES})\\b`, 'i').test(position)) {
-    skipped = tr(`Названия позиций в опыте не менял: должность «${position}» не похожа на Manager, Coordinator или Lead.`, `Job titles in the experience left as they are: the position “${position}” is not a Manager, Coordinator or Lead.`);
+  else if (!coreTitle(position, 0)) {
+    skipped = tr(
+      `Названия позиций в опыте не менял: в должности ${q(position)} нет ядра вида [Technical/IT] Project/Program/Product/Delivery/Release/Account/Integration/Operations Manager/Lead.`,
+      `Job titles in the experience left as they are: the position ${q(position)} has no core like [Technical/IT] Project/Program/Product/Delivery/Release/Account/Integration/Operations Manager/Lead.`,
+    );
     why.push(skipped);
-  } else {
-    // The level is already there: Senior, Sr, Principal, Staff, Head, or a "Lead" that starts the name or
-    // stands before "… Manager" or "… Coordinator" ("Lead Program Manager", "Technical Lead Program Manager"); any other
-    // "Lead" is the role itself ("Delivery Lead (Payments)", "Delivery Lead and Scrum Master" -> "Senior …").
-    rename = Array.from({ length: count }, (_, i) => {
-      const name = splitAlternatives(position, i);
-      // On the final name: "Technical Lead Project/Program Manager" splits into "… Lead Project Manager".
-      const leveled = new RegExp(`\\b(?:senior|sr\\.?|principal|staff|head)\\b|^\\s*lead\\s+\\p{L}|\\blead\\s+(?:[\\p{L}-]+\\s+)*(?:${MANAGER_ROLES})\\b`, 'iu').test(name);
-      return leveled ? name : `Senior ${name}`;
-    });
-  }
+  } else rename = Array.from({ length: count }, (_, i) => coreTitle(position, i)!);
   if (!suffixes.length && !rename.length) return { edits: null, skipped, why };
   return {
     edits: { heading: rules?.experienceHeading ?? 'Experience', style: rules?.positionTitleStyle ?? 'Heading2', suffixes, rename, format: rules?.aiTitleSuffixFormat },
@@ -481,7 +505,7 @@ function changesReport(c: {
   lines.push('', tr('## Названия позиций', '## Job titles'), '');
   for (const t of c.tailored.titles) {
     const what = [
-      t.renamed && `${q(t.title)} → ${q(t.renamed)} (${tr('должность из вакансии', 'position from the vacancy')})`,
+      t.renamed && `${q(t.title)} → ${q(t.renamed)} (${c.template === 'pmo' ? tr('вакансия про delivery', 'the job is about delivery') : tr('ядро должности из вакансии', 'the core of the vacancy position')})`,
       t.suffix && tr(`дописано «${t.suffix.replace(/^,\s*/, '')}», потому что вакансия про AI (вопрос 4)`, `added “${t.suffix.replace(/^,\s*/, '')}” because the job is about AI (question 4)`),
     ].filter(Boolean);
     lines.push(`${tr('Позиция', 'Job')} ${t.index}: ${what.join('; ')}.`);

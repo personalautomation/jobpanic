@@ -36,7 +36,10 @@ export function Line({ id, a, extra, aside, below }: {
   const word = answerWord(id, a);
   const pct = clampPct(a.confidence);
   const points = justificationPoints(id, a);
-  const cls = id === 'q8' ? 'neutral' : a.answer === 'yes' ? 'yes' : 'no';
+  // q2 "no" is orange (the user's decision, 2026-12-08): the answer stays strict, but the user often applies
+  // anyway when the role fits well (US-only, UK-only, another country's office).
+  const maybe = id === 'q2' && a.answer === 'no';
+  const cls = id === 'q8' ? 'neutral' : a.answer === 'yes' ? 'yes' : maybe ? 'maybe' : 'no';
   return (
     <li value={Number(id.slice(1))}>
       <details open={opensByDefault(id, a)}>
@@ -47,7 +50,7 @@ export function Line({ id, a, extra, aside, below }: {
           </span>
           <span className="a">
             {aside}
-            {word && <b className={cls}>{word}</b>} <span className={pct < LOW_CONFIDENCE ? 'lowconf' : 'muted'}>{pct}%</span>
+            {word && <b className={cls} title={maybe ? tr('Локация не подходит по тексту, но, может, стоит подать всё равно', 'The location does not fit by the text, but it may be worth applying anyway') : undefined}>{word}</b>} <span className={pct < LOW_CONFIDENCE ? 'lowconf' : 'muted'}>{pct}%</span>
           </span>
         </summary>
         <div className="why">

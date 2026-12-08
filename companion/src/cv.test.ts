@@ -31,45 +31,73 @@ describe('summaryIndustry (questions 6 and 7, confidence >= 50%)', () => {
   });
 });
 
-describe('titleEditsFor (rename the last two job titles, standard resume)', () => {
+describe('titleEditsFor (the job titles from the core of the position; the user\'s practice, 2026-12-08)', () => {
   // The rules are passed in: the tests must not depend on the editable rules/cv-tailoring.json.
-  const rules = { summaryAnchors: { standard: '', pmo: '' }, summaryClauses: {}, renameTitles: { standard: 2 }, aiTitleSuffixes: { standard: [', AI'] } };
+  const rules = {
+    summaryAnchors: { standard: '', pmo: '' },
+    summaryClauses: {},
+    renameTitles: { standard: 2 },
+    aiTitleSuffixes: { standard: [', AI'] },
+    deliveryTitle: { pmo: { index: 2, title: 'Senior Delivery Manager', when: '\\b(?:delivery|professional services)\\b' } },
+  };
   const names = (p: string) => titleEditsFor('standard', p, false, rules).edits?.rename;
-  it('adds Senior unless the name already has its level', () => {
+  it('Senior + the core; qualifiers, levels and what follows a dash, comma or bracket go (real positions)', () => {
     expect(names('Program Manager')).toEqual(['Senior Program Manager', 'Senior Program Manager']);
+    expect(names('Technical Project Manager')).toEqual(['Senior Technical Project Manager', 'Senior Technical Project Manager']);
+    expect(names('IT Project Manager')?.[0]).toBe('Senior IT Project Manager');
     expect(names('Senior Technical Delivery Manager')?.[0]).toBe('Senior Technical Delivery Manager');
-    expect(names('Delivery Lead')?.[0]).toBe('Senior Delivery Lead');
-    expect(names('Delivery Lead (Payments)')?.[0]).toBe('Senior Delivery Lead (Payments)');
-    expect(names('Delivery Lead / Scrum Master')?.[0]).toBe('Senior Delivery Lead / Scrum Master');
-    expect(names('Lead Program Manager')?.[0]).toBe('Lead Program Manager');
-    expect(names('Technical Lead Program Manager')?.[0]).toBe('Technical Lead Program Manager');
-    expect(names('Delivery Lead and Scrum Master')?.[0]).toBe('Senior Delivery Lead and Scrum Master');
-    expect(names('Principal Project Manager')?.[0]).toBe('Principal Project Manager');
-    expect(names('Project Coordinator')).toEqual(['Senior Project Coordinator', 'Senior Project Coordinator']);
-    expect(names('Lead Project Coordinator')?.[0]).toBe('Lead Project Coordinator');
-    expect(names('Project/Program Coordinator')).toEqual(['Senior Project Coordinator', 'Senior Program Coordinator']);
+    expect(names('Regional Project Manager')?.[0]).toBe('Senior Project Manager');
+    expect(names('Clinical System Support Project Manager')?.[0]).toBe('Senior Project Manager');
+    expect(names('LIMS Project Manager')?.[0]).toBe('Senior Project Manager');
+    expect(names('Onboarding Project Manager')?.[0]).toBe('Senior Project Manager');
+    expect(names('CI Digital Project Manager')?.[0]).toBe('Senior Project Manager');
+    expect(names('Payment Tech Manager')).toBeUndefined();
+    expect(names('Quality Integration Lead')?.[0]).toBe('Senior Integration Lead');
+    expect(names('Technical Product Manager - Agentic AI Platform')?.[0]).toBe('Senior Technical Product Manager');
+    expect(names('Technical Program Manager, AI & Digital Transformation')?.[0]).toBe('Senior Technical Program Manager');
+    expect(names('Staff Technical Program Manager, Machine Learning')?.[0]).toBe('Senior Technical Program Manager');
+    expect(names('Senior Project Manager with Data & BI experience')?.[0]).toBe('Senior Project Manager');
+    expect(names('Senior Project Manager & Scrum Master')?.[0]).toBe('Senior Project Manager');
+    expect(names('Project Manager for Technology, Claim and Stakeholder Management')?.[0]).toBe('Senior Project Manager');
+    expect(names('Associate Delivery Manager (AI)')?.[0]).toBe('Senior Delivery Manager');
+    expect(names('Program Delivery Coordinator')?.[0]).toBe('Senior Delivery Manager');
+    expect(names('Project Coordinator')?.[0]).toBe('Senior Project Manager');
+    expect(names('Scaled Programs Lead, SMB')?.[0]).toBe('Senior Program Lead');
+    expect(names('Technical Account Manager')?.[0]).toBe('Senior Technical Account Manager');
+    expect(names('Senior Release Manager')?.[0]).toBe('Senior Release Manager');
+    expect(names('Lead Program Manager')?.[0]).toBe('Senior Program Manager');
+    expect(names('Principal Project Manager')?.[0]).toBe('Senior Project Manager');
+    expect(names('Delivery Lead / Scrum Master')?.[0]).toBe('Senior Delivery Lead');
+    expect(names('Project Manager/Product Owner')?.[0]).toBe('Senior Project Manager');
+  });
+  it('AI only in the 1st title, and only when an AI word stands before the role word', () => {
+    expect(names('AI Project Manager')).toEqual(['Senior AI Project Manager', 'Senior Project Manager']);
+    expect(names('Agentic Value Delivery Lead')).toEqual(['Senior AI Delivery Lead', 'Senior Delivery Lead']);
+    expect(names('AI/ML Project/Program Manager')).toEqual(['Senior AI Project Manager', 'Senior Program Manager']);
+    expect(names('Senior Product Manager Data Analytics & AI')).toEqual(['Senior Product Manager', 'Senior Product Manager']);
   });
   it('Project/Product/Program alternatives: Product goes, Project and Program split between the two titles', () => {
     expect(names('Technical Project/Product Manager')).toEqual(['Senior Technical Project Manager', 'Senior Technical Project Manager']);
     expect(names('Project/Program Manager')).toEqual(['Senior Project Manager', 'Senior Program Manager']);
     expect(names('Senior Program / Project Manager')).toEqual(['Senior Project Manager', 'Senior Program Manager']);
     expect(names('Product/Program Lead')).toEqual(['Senior Program Lead', 'Senior Program Lead']);
-    expect(names('Project/Product/Program Manager')).toEqual(['Senior Project Manager', 'Senior Program Manager']);
     expect(names('Product Manager')?.[0]).toBe('Senior Product Manager');
-    expect(names('Project/Program/Portfolio Manager')).toEqual(['Senior Project Manager', 'Senior Program Manager']);
-    expect(names('Product/Portfolio Manager')?.[0]).toBe('Senior Product Manager');
-    expect(names('Principal/Program Manager')?.[0]).toBe('Principal Program Manager');
-    expect(names('Project Manager/Product Owner')?.[0]).toBe('Senior Project Manager/Product Owner');
-    expect(names('AI/ML Project/Program Manager')).toEqual(['Senior AI/ML Project Manager', 'Senior AI/ML Program Manager']);
-    expect(names('Technical Lead Project/Program Manager')).toEqual(['Technical Lead Project Manager', 'Technical Lead Program Manager']);
   });
-  it('leaves unusual names and says why; the PMO resume is not renamed', () => {
-    const r = titleEditsFor('standard', 'AI Trainer', false, rules);
-    expect(r.edits).toBeNull();
-    expect(r.skipped).toContain('AI Trainer');
-    const pmo = titleEditsFor('pmo', 'Program Manager', false, rules);
+  it('no core: the titles stay and the panel says why', () => {
+    for (const p of ['AI Trainer', 'AI Engagement Lead', 'AI Innovation Lead', 'Transition Management Coordinator', 'AI Transformation Manager', 'Engineering Manager', 'Scrum Master', 'Senior Incident Problem Manager', 'Director, Project Management', 'Head of Customer Delivery']) {
+      const r = titleEditsFor('standard', p, false, rules);
+      expect(r.edits, p).toBeNull();
+      expect(r.skipped).toContain(p);
+    }
+    // The AI suffixes still go on.
+    expect(titleEditsFor('standard', 'AI Engagement Lead', true, rules).edits).toMatchObject({ suffixes: [', AI'], rename: [] });
+  });
+  it('PMO: only the 2nd title, to Senior Delivery Manager, when the position is about delivery', () => {
+    expect(titleEditsFor('pmo', 'Director, Service Delivery', false, rules).edits?.rename).toEqual(['', 'Senior Delivery Manager']);
+    expect(titleEditsFor('pmo', 'Head of Professional Services', false, rules).edits?.rename).toEqual(['', 'Senior Delivery Manager']);
+    const pmo = titleEditsFor('pmo', 'Head of PMO', false, rules);
     expect(pmo.edits).toBeNull();
-    expect(pmo.why.join(' ')).toContain('renameTitles');
+    expect(pmo.why.join(' ')).toContain('deliveryTitle');
   });
 });
 

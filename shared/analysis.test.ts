@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  failedFilters,
   answersFromList,
   type AnalysisResult,
   type Answer,
@@ -141,6 +142,16 @@ describe('answersFromList', () => {
   });
   it('a missing question is an error, not a guessed "no"', () => {
     expect(() => answersFromList({ answers: list('no', 'no').answers.slice(1) } as any)).toThrow(/q1/);
+  });
+  it('q3_pt (working Portuguese) is optional, kept apart from the lines, and shows q9 without failing a filter', () => {
+    const old = answersFromList(list('no', 'no')).result;
+    expect(old.portuguese).toBeUndefined();
+    const pt = answersFromList(list('no', 'no', [a('q3_pt', 'yes', 90)])).result;
+    expect(pt.portuguese?.answer).toBe('yes');
+    expect('q3_pt' in pt.answers).toBe(false);
+    expect(failedFilters(pt)).toEqual([]);
+    expect(visibleQuestions(pt)).toContain('q9');
+    expect(visibleQuestions(old)).not.toContain('q9');
   });
   it('line 7 combines crypto and banking: yes if either, with the yes answers only', () => {
     expect(answersFromList(list('yes', 'no')).result.answers.q7).toEqual({ answer: 'yes', confidence: 60, justification: 'Крипто: q7_crypto', quotes: ['q7_crypto'] });

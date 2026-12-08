@@ -10,11 +10,17 @@ the panel shows them as one line 7; `summaryIndustry` in cv.ts) inserted right a
 in `rules/cv-tailoring.json`. When question 4 (AI) is yes, `aiTitleSuffixes` are appended to the 1st and 2nd job
 titles (Heading2 paragraphs after the "Experience" heading — by structure, never by title text),
 formatted by `aiTitleSuffixFormat` (not bold, 10 pt) on top of the title run's own formatting.
-For the templates in `renameTitles` (standard: 2) the same first job titles are renamed to the vacancy's
-position (as in the header), "Senior " in front unless the name has its level (Senior, Sr, Principal,
-Staff, Head, or a Lead that starts the name or stands before "… Manager"/"… Coordinator"); "/" alternatives (`splitAlternatives`): next to Project or Program, Product and any other alternative are dropped, Project and Program split between the 1st and 2nd title, "Product/X" -> Product; a group with a role word ("Manager/Product") is not split;
-only names with Manager, Coordinator (counts as Manager) or Lead — otherwise the titles stay
-and the panel says so under line 8 (`titleEditsFor` in cv.ts). Suffix first, then the rename, so the
+For the templates in `renameTitles` (standard: 2) the same first job titles are renamed to the core of the vacancy's position
+(`coreTitle` in cv.ts; the user's practice from 100 applications, 2026-12-08): "Senior " + [AI] + [Technical|Tech|IT] + one family word
+(Project, Program, Product, Delivery, Release, Account, Integration, Operations) + Manager or Lead; Coordinator becomes Manager.
+Qualifiers (Regional, Onboarding, Support, LIMS, Payment, Quality…), levels (Staff, Principal, Lead, Associate) and everything after a
+dash, comma, bracket, "&", "and", the role word or a "/" after it go. "AI" only in the 1st title (SClaude, the user's own tool) and only
+when an AI word (AI, Agentic, GenAI, ML, LLM) stands before the role word; the 2nd (a real past employer) gets the plain core. "/" alternatives
+(`splitAlternatives`): next to Project or Program, Product and any other alternative are dropped, Project and Program split between the 1st
+and 2nd title. No family word right before the role word (AI Engagement Lead, Engineering Manager, Scrum Master, Head of…, Director…):
+the titles stay as in the master and the panel says so under line 8 (`titleEditsFor`). For the templates in `deliveryTitle` (PMO) only
+the 2nd title changes: to "Senior Delivery Manager" when the position is about delivery or professional services.
+Suffix first, then the rename, so the
 two insertions never nest.
 Tracked changes must stay minimal: only the changed characters/words.
 `changes.md` in the vacancy folder says what changed and why. An existing copy is not touched again, except one built from an older analysis and not yet accepted or

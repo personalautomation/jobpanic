@@ -13,11 +13,16 @@ Filters:
   Remote EU or EMEA includes Portugal. Time zones are working hours, not a place: "Remote (EST/PST/CT)",
   "US hours" or "overlap with CET" alone never make the answer no (from Lisbon EST is 14:00 to 22:00);
   only a stated country, residence or work authorization does. Mention such hours in q9.
-- q3 Can the job be done without mandatory languages other than English and Russian?
-  Answer no if any other language (German, French, Spanish, Portuguese at working level, Dutch,
-  Polish and so on) is stated as required or must have. A language listed as a plus or nice to have
-  does not make the answer no. Portuguese is only A2, so required working Portuguese means no.
-
+- q3 Can the job be done without mandatory languages other than English, Russian and Portuguese?
+  Answer no only if another language (German, French, Spanish, Dutch, Polish and so on) is clearly
+  required: "required", "must have", "fluent X is mandatory", "you speak X" in the requirements, or a
+  role that only works in X. A language that is desirable is not required: "a plus", "nice to have",
+  "preferred", "an advantage", "ideally", "bonus", or listed among the preferred qualifications, makes
+  the answer yes. When it is unclear whether the language is required or desirable, answer yes and say so.
+  Portuguese never makes the answer no (the user applies to Lisbon roles that require it, his level is
+  A2): when working Portuguese is required, answer yes and put it in q9 as a red flag.
+- q3_pt Is working Portuguese required (stated as required or must have, not only a plus)? Same reading of
+  required and desirable as in q3. Quote the requirement.
 Strengths (quote the vacancy text that proves a yes). Answer yes whenever the vacancy asks for or
 clearly values the topic, in the product, the projects or the way of working; it does not have to be
 the main theme of the role:

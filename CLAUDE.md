@@ -175,9 +175,12 @@ In the panel every line is a `<details>` with the justification, collapsed unles
 When the vacancy is not mine at all (q1 Нет), the red banner «Вакансия совсем не моя» is an open `<details>`
 with q1's justification under it.
 In the copied report filters 1-3 show the justification on Нет, questions 4-8 on Да (with quotes).
+q2 "Нет" is orange in the panel (the answer stays strict; the user often applies anyway when the role fits). q3 fails only on
+another required language (desirable is not required); required working Portuguese is the hidden `q3_pt` (`portuguese` in the
+result): an orange «нужен PT» on line 3 and q9 shown, no failed filter.
 q8 "PM or PMO?" answers **PM**/**PMO** and links to the master resume: the click creates
 `<root>\<Company> (<Position>) YYYY-MM-DD HHmm\` with a copy of it, `vacancy.md`, `analysis-session.txt`, and opens it
-in Word (never overwrites). q9 red flags: shown only when a filter failed. q10 unique fit: shown only
+in Word (never overwrites). q9 red flags: shown only when a filter failed or working Portuguese is required. q10 unique fit: shown only
 when the role is mine and the model found something beyond q4-q7. No "Шаблон:" line on top. Text B starts with
 "The company is looking for a", plain text, no dashes, quotes, brackets, links. Keywords come only from
 role and requirement sections, never from perks, hiring process, culture or about-us sections.
