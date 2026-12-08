@@ -22,6 +22,13 @@ Filters:
   Portuguese never makes the answer no (the user applies to Lisbon roles that require it): it is asked in q3_pt.
 - q3_pt Is working Portuguese required (stated as required or must have, not only a plus)? Same reading of
   required and desirable as in q3. Quote the requirement.
+- qs_stated Does the vacancy state the pay as an amount or a range (a salary, a daily or hourly rate)? "Competitive
+  salary", "attractive package" or a bonus alone are no amount: answer no. Quote the amount.
+- qs Does the stated pay reach the candidate's minimum pay (the profile)? Be optimistic: with a range, answer yes when
+  its top reaches the minimum (50000 to 70000 EUR against 60000 is yes). Convert to a year (12 monthly salaries; a
+  daily rate times 220 working days; an hourly rate times 1760 hours) and to EUR at an approximate rate; take gross pay
+  when it is not said. In the justification give the stated pay and what it is in EUR a year. When qs_stated is no,
+  answer no with confidence 0 and an empty justification: it is not shown.
 Strengths (quote the vacancy text that proves a yes). Answer yes whenever the vacancy asks for or
 clearly values the topic, in the product, the projects or the way of working; it does not have to be
 the main theme of the role:
@@ -60,7 +67,8 @@ Template:
 Not mine and special fit (always fill both; the panel decides what to show):
 - q9 Red flags, or why this role is not mine. answer yes if there is anything that makes the role a
   poor fit or risky: a failed filter (not IT, location, mandatory language), working Portuguese
-  required (q3_pt yes: always a red flag, the profile's Portuguese is not enough for work), seniority far below or
+  required (q3_pt yes: always a red flag, the profile's Portuguese is not enough for work), the stated pay below
+  the minimum (qs no while qs_stated is yes), seniority far below or
   far above the candidate, a domain or stack that has nothing in common with the profile, pure
   people-management outside tech, commission-only pay, unrealistic scope, vague or suspicious ad.
   answer no if there are no red flags.

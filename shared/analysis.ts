@@ -2,7 +2,11 @@
 
 import { q, tr } from './i18n.ts';
 
-export type QuestionId = 'q1' | 'q2' | 'q3' | 'q4' | 'q5' | 'q6' | 'q7' | 'q8' | 'q9' | 'q10';
+/**
+ * The ids in the data, the rules and the code. `qs` (pay, the user's decision, 2026-12-08) came later and is shown as line 4:
+ * the number a line shows is its place in QUESTION_IDS (`lineNumber`), so q4 is line 5 … q10 line 11.
+ */
+export type QuestionId = 'q1' | 'q2' | 'q3' | 'qs' | 'q4' | 'q5' | 'q6' | 'q7' | 'q8' | 'q9' | 'q10';
 
 export interface Answer {
   answer: 'yes' | 'no';
@@ -24,13 +28,16 @@ export interface AnalysisResult {
   vacancy: { title: string; company: string; location: string; position?: string; language?: string };
   /** Older sessions have none. */
   contacts?: VacancyContact[];
-  /** q7 is the combination of the model's two answers in q7parts (see answersFromList). */
-  answers: Record<QuestionId, Answer>;
+  /**
+   * q7 is the combination of the model's two answers in q7parts (see answersFromList). `qs`, the pay, only when the vacancy
+   * states it (the model's qs_stated; older sessions have none): otherwise the line is not shown and decides nothing.
+   */
+  answers: Record<Exclude<QuestionId, 'qs'>, Answer> & { qs?: Answer };
   /** The model answers crypto and banking separately; the panel shows them as one line, q7. */
   q7parts: { crypto: Answer; banking: Answer };
   /**
    * The model's q3_pt, not a line of its own: "yes" = working Portuguese is required. Not a filter (the user's decision,
-   * 2026-12-08: he applies to such Lisbon roles); line 3 gets an orange "PT" and q9 is shown. Older sessions have none.
+   * 2026-12-08: he applies to such Lisbon roles); line 3 (q3) gets an orange "PT" and q9 is shown. Older sessions have none.
    */
   portuguese?: Answer;
   keywords: string[];
@@ -44,12 +51,15 @@ export interface AnalysisResult {
 
 export type Industry = 'crypto' | 'pharma' | 'banking' | 'none';
 
-export const QUESTION_IDS: QuestionId[] = ['q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10'];
+export const QUESTION_IDS: QuestionId[] = ['q1', 'q2', 'q3', 'qs', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10'];
+
+/** The number a line shows, in the panel and the report: its place in QUESTION_IDS (qs = 4, q8 = 9). */
+export const lineNumber = (id: QuestionId): number => QUESTION_IDS.indexOf(id) + 1;
 
 /** What the model answers: q7 split into two independent questions. */
-const MODEL_IDS = ['q1', 'q2', 'q3', 'q3_pt', 'q4', 'q5', 'q6', 'q7_crypto', 'q7_banking', 'q8', 'q9', 'q10'] as const;
+const MODEL_IDS = ['q1', 'q2', 'q3', 'q3_pt', 'qs_stated', 'qs', 'q4', 'q5', 'q6', 'q7_crypto', 'q7_banking', 'q8', 'q9', 'q10'] as const;
 /** Asked later than the others: an older raw answer without them is still read. */
-const OPTIONAL_IDS: readonly ModelQuestionId[] = ['q3_pt'];
+const OPTIONAL_IDS: readonly ModelQuestionId[] = ['q3_pt', 'qs_stated', 'qs'];
 type ModelQuestionId = (typeof MODEL_IDS)[number];
 
 // Wording shown in the panel. Kept close to the user's own phrasing. Both languages: use question()/shortQuestion().
@@ -57,6 +67,7 @@ const QUESTIONS_RU: Record<QuestionId, string> = {
   q1: 'IT ли вакансия (IT или операционная, связанная с IT, включая обучение AI)?',
   q2: 'Можно ли работать удалённо из Португалии, очно из Лиссабона или Remote global?',
   q3: 'Обходится ли вакансия без обязательных языков, кроме английского, русского и португальского?',
+  qs: 'Указанная зарплата не ниже моего минимума?',
   q4: 'Вакансия с акцентом на AI?',
   q5: 'Вакансия с акцентом на datawarehouse/BI?',
   q6: 'Компания/проект из области фармы/Healthcare?',
@@ -70,6 +81,7 @@ const QUESTIONS_EN: Record<QuestionId, string> = {
   q1: 'Is it an IT job (IT, or operations tied to IT, including AI training)?',
   q2: 'Can it be done remotely from Portugal, on site in Lisbon, or remote global?',
   q3: 'Does it need no mandatory languages besides English, Russian and Portuguese?',
+  qs: 'Does the stated pay reach my minimum?',
   q4: 'Is the job focused on AI?',
   q5: 'Is the job focused on data warehouse/BI?',
   q6: 'Is the company/project in pharma/healthcare?',
@@ -86,6 +98,7 @@ const SHORT_RU: Record<QuestionId, string> = {
   q1: 'IT-вакансия?',
   q2: 'Remote из PT / Лиссабон?',
   q3: 'Только EN/RU/PT обязательны?',
+  qs: 'Зарплата ≥ минимума?',
   q4: 'Акцент на AI?',
   q5: 'Акцент на DWH/BI?',
   q6: 'Фарма/Healthcare?',
@@ -99,6 +112,7 @@ const SHORT_EN: Record<QuestionId, string> = {
   q1: 'IT job?',
   q2: 'Remote from PT / Lisbon?',
   q3: 'Only EN/RU/PT required?',
+  qs: 'Pay ≥ my minimum?',
   q4: 'AI focus?',
   q5: 'DWH/BI focus?',
   q6: 'Pharma/healthcare?',
@@ -110,7 +124,11 @@ const SHORT_EN: Record<QuestionId, string> = {
 
 export const shortQuestion = (id: QuestionId): string => tr(SHORT_RU[id], SHORT_EN[id]);
 
-export const FILTERS: QuestionId[] = ['q1', 'q2', 'q3'];
+/** Shown as filters (justification on "no", red and green quotes). `qs` "no" fails none, it is orange (as q2) and shows q9. */
+export const FILTERS: QuestionId[] = ['q1', 'q2', 'q3', 'qs'];
+
+/** The pay stated is below the minimum: a red flag, not a failed filter (the user's decision, 2026-12-08). */
+export const lowPay = (r: AnalysisResult): boolean => r.answers.qs?.answer === 'no';
 
 /**
  * In the copied report the justification is shown for filters when the answer is "no", for 4-8 when
@@ -129,13 +147,14 @@ export const lineMark = (r: AnalysisResult, id: QuestionId): string | undefined 
   id === 'q3' && needsPortuguese(r) ? tr('нужен PT', 'PT required') : undefined;
 
 /**
- * q9 only when the role is not mine, a filter failed or working Portuguese is required; q10 only when there is something
- * special and the role is mine.
+ * q9 only when the role is not mine, a filter failed, working Portuguese is required or the pay is low; q10 only when there
+ * is something special and the role is mine; qs only when the vacancy states the pay.
  */
 export function visibleQuestions(r: AnalysisResult): QuestionId[] {
   const notMine = failedFilters(r).length > 0;
   return QUESTION_IDS.filter((id) => {
-    if (id === 'q9') return notMine || needsPortuguese(r);
+    if (id === 'qs') return !!r.answers.qs;
+    if (id === 'q9') return notMine || needsPortuguese(r) || lowPay(r);
     if (id === 'q10') return !notMine && r.answers.q10.answer === 'yes';
     return true;
   });
@@ -187,7 +206,7 @@ export function cvTemplate(r: AnalysisResult): CvTemplate {
 export const templateLabel = (t: Template): string => (t === 'not_mine' ? tr('не моя', 'not mine') : t === 'pmo' ? PMO_LABEL : 'PM');
 
 export function failedFilters(r: AnalysisResult): QuestionId[] {
-  return FILTERS.filter((id) => r.answers[id].answer === 'no');
+  return FILTERS.filter((id) => id !== 'qs' && r.answers[id]?.answer === 'no');
 }
 
 // The model returns the answers as a list of one object shape: ten copies of the object (q1..q10 as
@@ -223,12 +242,14 @@ export function answersFromList(m: ModelResult): { result: AnalysisResult; warni
   }
   const missing = MODEL_IDS.filter((q) => !got[q] && !OPTIONAL_IDS.includes(q));
   if (missing.length) throw new Error(tr(`Модель не ответила на вопросы: ${missing.join(', ')}. Проанализируйте заново.`, `The model did not answer questions ${missing.join(', ')}. Analyse again.`));
-  const { q7_crypto: crypto, q7_banking: banking, q3_pt: portuguese, ...rest } = got;
-  return { result: { ...m, answers: { ...rest, q7: combineQ7(crypto, banking) }, q7parts: { crypto, banking }, ...(portuguese && { portuguese }) }, warnings };
+  const { q7_crypto: crypto, q7_banking: banking, q3_pt: portuguese, qs_stated: stated, qs, ...rest } = got;
+  // The pay's line only when the vacancy states the pay: otherwise it is not shown and decides nothing.
+  const pay = stated?.answer === 'yes' && qs ? { qs } : {};
+  return { result: { ...m, answers: { ...rest, ...pay, q7: combineQ7(crypto, banking) }, q7parts: { crypto, banking }, ...(portuguese && { portuguese }) }, warnings };
 }
 
 /**
- * Line 7 "крипто/банкинг" from the two answers: yes when either is yes, with the higher confidence of
+ * Line 8 (q7) "крипто/банкинг" from the two answers: yes when either is yes, with the higher confidence of
  * the yes answers; no when both are no, with the lower confidence (both must be right).
  */
 function combineQ7(crypto: Answer, banking: Answer): Answer {
@@ -281,7 +302,7 @@ export const RESULT_JSON_SCHEMA = {
     answers: {
       type: 'array',
       items: answerSchema,
-      description: 'One entry per question id (q1 to q3, q3_pt, q4 to q6, q7_crypto, q7_banking, q8 to q10), each id once',
+      description: 'One entry per question id (q1 to q3, q3_pt, qs_stated, qs, q4 to q6, q7_crypto, q7_banking, q8 to q10), each id once',
     },
     keywords: { type: 'array', items: { type: 'string' }, description: 'Step A: ATS keywords from the vacancy text' },
     looking_for: { type: 'string', description: 'Step B: plain English text starting with "The company is looking for a"' },
@@ -338,9 +359,9 @@ export function renderReport(p: PostProcessed): string {
   const lines: string[] = [];
   const failed = failedFilters(r);
   if (p.template === 'not_mine') lines.push(tr('ВАКАНСИЯ СОВСЕМ НЕ МОЯ', 'THIS JOB IS NOT MINE AT ALL'), '');
-  else if (failed.length) lines.push(`${tr('Не пройдены фильтры', 'Failed filters')}: ${failed.map((id) => id.slice(1)).join(', ')}`, '');
+  else if (failed.length) lines.push(`${tr('Не пройдены фильтры', 'Failed filters')}: ${failed.map(lineNumber).join(', ')}`, '');
   lines.push(`${r.vacancy.title} | ${r.vacancy.company} | ${r.vacancy.location}`, '');
-  for (const id of visibleQuestions(r)) lines.push(renderLine(id, r.answers[id], lineMark(r, id)));
+  for (const id of visibleQuestions(r)) lines.push(renderLine(id, r.answers[id]!, lineMark(r, id)));
   lines.push('', r.looking_for);
   return lines.join('\n');
 }
@@ -348,7 +369,7 @@ export function renderReport(p: PostProcessed): string {
 /** `mark`: a note right after the percent, before the justification (line 3: "нужен PT"). */
 export function renderLine(id: QuestionId, a: Answer, mark?: string): string {
   const word = answerWord(id, a);
-  let line = `${id.slice(1)}. ${question(id)}${word ? ` **${word}**` : ''} — ${clampPct(a.confidence)}%${mark ? ` (${mark})` : ''}`;
+  let line = `${lineNumber(id)}. ${question(id)}${word ? ` **${word}**` : ''} — ${clampPct(a.confidence)}%${mark ? ` (${mark})` : ''}`;
   if (showsJustification(id, a)) line += `: ${justificationText(a, id)}`;
   return line;
 }

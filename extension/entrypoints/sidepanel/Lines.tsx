@@ -8,6 +8,7 @@ import {
   clampPct,
   justificationPoints,
   justificationText,
+  lineNumber,
   opensByDefault,
   question,
   shortQuestion,
@@ -37,20 +38,20 @@ export function Line({ id, a, extra, aside, below }: {
   const pct = clampPct(a.confidence);
   const points = justificationPoints(id, a);
   // q2 "no" is orange (the user's decision, 2026-12-08): the answer stays strict, but the user often applies
-  // anyway when the role fits well (US-only, UK-only, another country's office).
-  const maybe = id === 'q2' && a.answer === 'no';
+  // anyway when the role fits well (US-only, UK-only, another country's office). The pay below the minimum too (qs).
+  const maybe = (id === 'q2' || id === 'qs') && a.answer === 'no';
   const cls = id === 'q8' ? 'neutral' : a.answer === 'yes' ? 'yes' : maybe ? 'maybe' : 'no';
   return (
-    <li value={Number(id.slice(1))}>
+    <li value={lineNumber(id)}>
       <details open={opensByDefault(id, a)}>
         <summary>
           <span className="q" title={question(id)}>
-            {id.slice(1)}. {shortQuestion(id)}
+            {lineNumber(id)}. {shortQuestion(id)}
             {extra}
           </span>
           <span className="a">
             {aside}
-            {word && <b className={cls} title={maybe ? tr('Локация не подходит по тексту, но, может, стоит подать всё равно', 'The location does not fit by the text, but it may be worth applying anyway') : undefined}>{word}</b>} <span className={pct < LOW_CONFIDENCE ? 'lowconf' : 'muted'}>{pct}%</span>
+            {word && <b className={cls} title={maybe ? (id === 'qs' ? tr('Зарплата ниже минимума, но о деньгах можно договориться', 'The pay is below the minimum, but it may be negotiable') : tr('Локация не подходит по тексту, но, может, стоит подать всё равно', 'The location does not fit by the text, but it may be worth applying anyway')) : undefined}>{word}</b>} <span className={pct < LOW_CONFIDENCE ? 'lowconf' : 'muted'}>{pct}%</span>
           </span>
         </summary>
         <div className="why">
@@ -67,7 +68,7 @@ export function Line({ id, a, extra, aside, below }: {
 }
 
 /**
- * Line 8 with the resume. Its link creates "<Company> (<Position>)", copies and tailors the master resume (tracked changes),
+ * Line 9 (q8) with the resume. Its link creates "<Company> (<Position>)", copies and tailors the master resume (tracked changes),
  * opens it in Word for review. Then "accept all" finalizes it: no tracked changes left, tracking off, saved.
  * The small red ⇄ before the answer does the same from the other template (`other`; none once the application is sent).
  */

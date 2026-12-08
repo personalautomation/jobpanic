@@ -315,7 +315,7 @@ async function archiveOld(folder: string, copy: string, withVacancy: boolean, se
 export function locateCv(opts: { sessionDir: string; rootDir: string }): { folder: string; file: string } {
   const ref = applicationOf(opts.sessionDir, opts.rootDir);
   const file = ref && ref.app.cvFile && path.join(ref.folder, ref.app.cvFile);
-  if (!ref || !file || !fs.existsSync(file)) throw new Error(tr('Копия резюме ещё не создана: сначала нажмите на файл в пункте 8.', 'The resume copy is not created yet: click the file in line 8 first.'));
+  if (!ref || !file || !fs.existsSync(file)) throw new Error(tr('Копия резюме ещё не создана: сначала нажмите на файл в пункте 9.', 'The resume copy is not created yet: click the file in line 9 first.'));
   return { folder: ref.folder, file };
 }
 

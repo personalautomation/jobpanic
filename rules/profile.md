@@ -5,6 +5,7 @@
      replaced the same way: copy X.md to X.local.md and edit it. -->
 
 - Based in Lisbon, Portugal. Has the right to work in Portugal.
+- Minimum pay: 50000 EUR a year gross.
 - Languages: English (fluent), Russian (native), Portuguese (basic, not enough for work).
 - 12+ years in IT project delivery: started as a developer and business analyst, then technical project
   manager, project manager, head of a PMO.

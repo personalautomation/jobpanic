@@ -10,7 +10,7 @@ the title line "Name | Role" gets the clean position (`vacancy.position` from th
 the end) gets text B when step A found >= `positionMinKeywords` (setting, default 15), otherwise an
 old section is deleted; the summary gets an industry clause (crypto, pharma, banking: only when its question is yes with
 confidence >= 50% — q6 pharma; q7 is asked as two questions, q7_crypto and q7_banking, crypto winning;
-the panel shows them as one line 7; `summaryIndustry` in cv.ts) inserted right after an anchor, as one pinpoint insertion — anchors and clauses
+the panel shows them as one line, 8 (q7); `summaryIndustry` in cv.ts) inserted right after an anchor, as one pinpoint insertion — anchors and clauses
 in `rules/cv-tailoring.json`. When question 4 (AI) is yes, `aiTitleSuffixes` are appended to the 1st and 2nd job
 titles (Heading2 paragraphs after the "Experience" heading — by structure, never by title text),
 formatted by `aiTitleSuffixFormat` (not bold, 10 pt) on top of the title run's own formatting.
@@ -23,7 +23,7 @@ Principal, Lead, Associate) and what follows the role word or a "/" after it go.
 when an AI word (AI, Agentic, GenAI, ML, LLM) stands before the role word; the 2nd (a real past employer) gets the plain core. "/" alternatives
 (`splitAlternatives`): next to Project or Program, Product and any other alternative are dropped, Project and Program split between the 1st
 and 2nd title. No family word right before the role word (AI Engagement Lead, Engineering Manager, Scrum Master, Head of…, Director…):
-the titles stay as in the master and the panel says so under line 8 (`titleEditsFor`). For the templates in `deliveryTitle` (PMO) only
+the titles stay as in the master and the panel says so under line 9 (q8) (`titleEditsFor`). For the templates in `deliveryTitle` (PMO) only
 the 2nd title changes: to "Senior Delivery Manager" when the position is about delivery or professional services.
 Suffix first, then the rename, so the
 two insertions never nest.
@@ -32,14 +32,14 @@ Tracked changes must stay minimal: only the changed characters/words.
 sent (`cvSessionId` in application.json): a re-analysis rebuilds it on the next q8 click (not the source tab's own analysis, `sourceOf`):
 the old copy, its changes.md and vacancy.md move to `old\`, position and master are decided again from
 the new analysis, vacancy.md is replaced. Rejecting all changes must give back the master exactly.
-The small red "⇄Dir" / "⇄PM" right before the answer in line 8, always on its line (`template` in `/sessions/:id/cv`; not shown once the application is sent, and refused then)
+The small red "⇄Dir" / "⇄PM" right before the answer in line 9 (q8), always on its line (`template` in `/sessions/:id/cv`; not shown once the application is sent, and refused then)
 does what the q8 link does, from the other template. The choice is `chosenTemplate` in application.json: it wins over q8, also
-of a newer analysis, until switched again; the answer in line 8 and the report stay the model's. An existing copy, accepted too, moves to `old\` with its
+of a newer analysis, until switched again; the answer in line 9 (q8) and the report stay the model's. An existing copy, accepted too, moves to `old\` with its
 changes.md; the new one is built from the same analysis (`cvSessionId`), with the same position and vacancy.md, unless the panel's is newer.
 Word is driven via COM from Windows PowerShell (`companion/src/word.ts`, scripts written to
 `%TEMP%\jobpanic`): `open-review.ps1` opens the copy with All Markup, the vertical Revisions pane and
 the Review tab (UI Automation, id `TabReviewWord`; never by keys: Alt+R does nothing with the Russian keyboard) and the English keyboard (both best effort); `accept-all.ps1` = Accept All Changes and Stop Tracking + save
-(panel button "Принять все правки" under line 8, next to "📨 Отклик отправлен"; it turns green with ✅ when done; then Explorer opens the folder with the resume selected and its path goes to the clipboard, for the application form). After accepting and saving in Word no "JobPanic" trace is left
+(panel button "Принять все правки" under line 9 (q8), next to "📨 Отклик отправлен"; it turns green with ✅ when done; then Explorer opens the folder with the resume selected and its path goes to the clipboard, for the application form). After accepting and saving in Word no "JobPanic" trace is left
 in the file (verified: no people.xml, core.xml author/lastModifiedBy stay the user's). Never add a
 customUI part to the copy: Word keeps it on save, and it would be a trace.
 

@@ -37,8 +37,8 @@ describe('renderLine', () => {
     );
   });
   it('strengths show justification and quotes only on yes', () => {
-    expect(renderLine('q4', yes('про AI', ['GenAI']))).toBe('4. Вакансия с акцентом на AI? **Да** — 90%: про AI «GenAI»');
-    expect(renderLine('q5', no('нет'))).toBe('5. Вакансия с акцентом на datawarehouse/BI? **Нет** — 80%');
+    expect(renderLine('q4', yes('про AI', ['GenAI']))).toBe('5. Вакансия с акцентом на AI? **Да** — 90%: про AI «GenAI»');
+    expect(renderLine('q5', no('нет'))).toBe('6. Вакансия с акцентом на datawarehouse/BI? **Нет** — 80%');
   });
   it('bolds only the answer word', () => {
     const line = renderLine('q4', yes('про AI'));
@@ -80,8 +80,8 @@ describe('missingKeywords', () => {
 
 describe('q8, q9, q10', () => {
   it('q8 shows PM or Dir instead of Да/Нет', () => {
-    expect(renderLine('q8', yes('нет подчинённых PM'))).toBe('8. PM or Dir? **PM** — 90%: нет подчинённых PM');
-    expect(renderLine('q8', no())).toBe('8. PM or Dir? **Dir** — 80%');
+    expect(renderLine('q8', yes('нет подчинённых PM'))).toBe('9. PM or Dir? **PM** — 90%: нет подчинённых PM');
+    expect(renderLine('q8', no())).toBe('9. PM or Dir? **Dir** — 80%');
     expect(renderLine('q3', no('немецкий'), 'нужен PT')).toBe('3. Обходится ли вакансия без обязательных языков, кроме английского, русского и португальского? **Нет** — 80% (нужен PT): немецкий');
   });
   it('q9 shows only when a filter failed, q10 only when special and mine', () => {
@@ -94,12 +94,12 @@ describe('q8, q9, q10', () => {
   it('q9 and q10 are at most 5 bullet points', () => {
     const a = yes('- один «a»\n- два\n• три\n4. четыре\n- пять\n- шесть');
     expect(justificationPoints('q10', a)).toEqual(['один «a»', 'два', 'три', 'четыре', 'пять']);
-    expect(renderLine('q10', yes('- CTMS «CTMS»\n- GxP'))).toBe('10. Уникальное: почему это моё — 90%: CTMS «CTMS»; GxP');
+    expect(renderLine('q10', yes('- CTMS «CTMS»\n- GxP'))).toBe('11. Уникальное: почему это моё — 90%: CTMS «CTMS»; GxP');
     expect(opensByDefault('q10', yes())).toBe(true);
     expect(opensByDefault('q4', yes())).toBe(false);
   });
   it('q9 and q10 have no answer word and always a justification', () => {
-    expect(renderLine('q9', yes('немецкий обязателен', ['German C1']))).toBe('9. Красные флаги или почему это не моё — 90%: немецкий обязателен; «German C1»');
+    expect(renderLine('q9', yes('немецкий обязателен', ['German C1']))).toBe('10. Красные флаги или почему это не моё — 90%: немецкий обязателен; «German C1»');
   });
 });
 
@@ -123,7 +123,7 @@ describe('template and report', () => {
       const report = renderReport(postProcess(sample({ q2: no('офис в Берлине') })));
       expect(report).toMatch(/^Failed filters: 2/);
       expect(report).toContain('2. Can it be done remotely from Portugal, on site in Lisbon, or remote global? **No** — 80%');
-      expect(report).toContain('4. Is the job focused on AI? **Yes** — 90%: про AI “GenAI platform”');
+      expect(report).toContain('5. Is the job focused on AI? **Yes** — 90%: про AI “GenAI platform”');
       expect(report).not.toMatch(/\*\*(Да|Нет)\*\*|Не пройдены/);
     } finally {
       setLang('ru');
@@ -153,6 +153,17 @@ describe('answersFromList', () => {
     expect(failedFilters(pt)).toEqual([]);
     expect(visibleQuestions(pt)).toContain('q9');
     expect(visibleQuestions(old)).not.toContain('q9');
+  });
+  it('qs (pay) is line 4 only when the pay is stated; below the minimum it shows q9 without failing a filter', () => {
+    const none = answersFromList(list('no', 'no', [a('qs_stated', 'no'), a('qs', 'no', 0)])).result;
+    expect('qs' in none.answers).toBe(false);
+    expect(visibleQuestions(none)).not.toContain('qs');
+    const low = answersFromList(list('no', 'no', [a('qs_stated', 'yes'), a('qs', 'no', 85)])).result;
+    expect(low.answers.qs?.answer).toBe('no');
+    expect(failedFilters(low)).toEqual([]);
+    expect(visibleQuestions(low)).toEqual(expect.arrayContaining(['qs', 'q9']));
+    expect(renderLine('qs', low.answers.qs!)).toBe('4. Указанная зарплата не ниже моего минимума? **Нет** — 85%: qs «qs»');
+    expect(answersFromList(list('no', 'no')).result.answers.qs).toBeUndefined(); // older answers have neither
   });
   it('line 7 combines crypto and banking: yes if either, with the yes answers only', () => {
     expect(answersFromList(list('yes', 'no')).result.answers.q7).toEqual({ answer: 'yes', confidence: 60, justification: 'Крипто: q7_crypto', quotes: ['q7_crypto'] });

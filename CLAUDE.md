@@ -171,16 +171,21 @@ then re-run old vacancies to compare (POST the saved `vacancy.md` content to `/a
 ## Rules for the report
 Format is fixed by the user: `N. <question> **Да**/**Нет** — NN%: justification`, only the answer bold
 (in English: English wording and **Yes**/**No**). A note goes right after the percent: `— NN% (нужен PT): …` on line 3.
+Ids and numbers: the ids q1-q10 (data, rules, code) are as before; the pay `qs` came later and is line 4, so the number a
+line shows is its place in `QUESTION_IDS` (`lineNumber`): q4 is line 5, q8 line 9, q9 line 10, q10 line 11. Below, qN is an id.
 In the panel every line is a `<details>` with the justification, collapsed unless confidence < 70%.
 When the vacancy is not mine at all (q1 Нет), the red banner «Вакансия совсем не моя» is an open `<details>`
 with q1's justification under it.
-In the copied report filters 1-3 show the justification on Нет, questions 4-8 on Да (with quotes).
+In the copied report the filters (q1-q3, qs) show the justification on Нет, q4-q8 on Да (with quotes).
 q2 "Нет" is orange in the panel (the answer stays strict; the user often applies anyway when the role fits). q3 fails only on
 another required language (desirable is not required); required working Portuguese is the hidden `q3_pt` (`portuguese` in the
 result): an orange «нужен PT» on line 3 and q9 shown, no failed filter.
+qs "the stated pay reaches my minimum" (the minimum is in the profile, `rules/profile.local.md`; yes when a range's top
+reaches it): shown only when the vacancy states the pay (the hidden `qs_stated`), otherwise no line and it decides nothing;
+"Нет" is orange (as q2), shows q9 and fails no filter.
 q8 "PM or Dir?" answers **PM**/**Dir** (Dir = the PMO template, masterCV\Director; `PMO_LABEL`) and links to the master resume: the click creates
 `<root>\<Company> (<Position>) YYYY-MM-DD HHmm\` with a copy of it, `vacancy.md`, `analysis-session.txt`, and opens it
-in Word (never overwrites). q9 red flags: shown only when a filter failed or working Portuguese is required. q10 unique fit: shown only
+in Word (never overwrites). q9 red flags: shown only when a filter failed, working Portuguese is required or the pay is below the minimum. q10 unique fit: shown only
 when the role is mine and the model found something beyond q4-q7. No "Шаблон:" line on top. Text B starts with
 "The company is looking for a", plain text, no dashes, quotes, brackets, links. Keywords come only from
 role and requirement sections, never from perks, hiring process, culture or about-us sections.

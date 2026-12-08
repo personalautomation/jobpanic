@@ -78,7 +78,7 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
         {telegram.length > 0 && (
           <span className="hirify-found small">
             ✈ {telegram.map((t, n) => <span key={t}>{n > 0 && ', '}<a href={`https://t.me/${t}`} target="_blank" rel="noreferrer">@{t}</a></span>)}:{' '}
-            {tr('податься здесь: ответ в строке 8 → «Принять все правки» → «✈ Отправить в Telegram».', 'apply here: the answer in line 8 → “Accept all changes” → “✈ Send in Telegram”.')}
+            {tr('податься здесь: ответ в строке 9 → «Принять все правки» → «✈ Отправить в Telegram».', 'apply here: the answer in line 9 → “Accept all changes” → “✈ Send in Telegram”.')}
           </span>
         )}
         {others.length > 0 && <span className="hirify-found small">{others.join(', ')}</span>}
@@ -147,7 +147,7 @@ export function RevealedInfo({ o }: { o: OriginalOutcome }) {
           {r.contacts.some((c) => telegramUsername(c)) && (
             <div>
               <b>{tr('Откликнуться в Telegram:', 'To apply in Telegram:')}</b>{' '}
-              {tr('в анализе нажмите ответ в строке 8 (резюме откроется в Word), затем «Принять все правки» и «✈ Отправить в Telegram»: контакт будет предложен там.', 'in the analysis click the answer in line 8 (the resume opens in Word), then “Accept all changes” and “✈ Send in Telegram”: the contact is offered there.')}
+              {tr('в анализе нажмите ответ в строке 9 (резюме откроется в Word), затем «Принять все правки» и «✈ Отправить в Telegram»: контакт будет предложен там.', 'in the analysis click the answer in line 9 (the resume opens in Word), then “Accept all changes” and “✈ Send in Telegram”: the contact is offered there.')}
             </div>
           )}
           {!r.links.length && !r.contacts.length && <div>{tr('Hirify не дал ни ссылки, ни контактов.', 'Hirify gave no link and no contacts.')}</div>}

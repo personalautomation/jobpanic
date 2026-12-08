@@ -6,6 +6,7 @@ import {
   type QuestionId,
   cvTemplate,
   failedFilters,
+  lineNumber,
   justificationText,
   renderReport,
   appTemplate,
@@ -88,7 +89,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal }:
   const r = d.result;
   const failed = failedFilters(r);
   const shown = new Set(visibleQuestions(r));
-  // The CV actions sit under line 8 once the vacancy has its copy of the resume.
+  // The CV actions sit under line 9 (q8) once the vacancy has its copy of the resume.
   const hasCv = linked && !!app?.cvFile;
   const actions = hasCv ? (
     <div className="accept-row">
@@ -119,7 +120,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal }:
       <Line
         key={id}
         id={id}
-        a={r.answers[id]}
+        a={r.answers[id]!}
         extra={lineMark(r, id) && <b className="maybe" title={justificationText(r.portuguese!)}> · {lineMark(r, id)}</b>}
       />
     );
@@ -178,7 +179,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal }:
           <div className="sub">{justificationText(r.answers.q1)}</div>
         </details>
       ) : failed.length ? (
-        <div className="banner warn">{tr('Не пройдены фильтры', 'Failed filters')}: {failed.map((id) => id.slice(1)).join(', ')}</div>
+        <div className="banner warn">{tr('Не пройдены фильтры', 'Failed filters')}: {failed.map(lineNumber).join(', ')}</div>
       ) : null}
 
       <section>
@@ -191,7 +192,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal }:
       </section>
 
       <section>
-        {group(tr('Фильтры', 'Filters'), ['q1', 'q2', 'q3'])}
+        {group(tr('Фильтры', 'Filters'), ['q1', 'q2', 'q3', 'qs'])}
         {group(tr('Сильные стороны', 'Strengths'), ['q4', 'q5', 'q6', 'q7'])}
         {group(tr('Итог', 'Summary'), ['q8', 'q9', 'q10'])}
       </section>
