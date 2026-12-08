@@ -19,11 +19,14 @@ For the templates in `renameTitles` (standard: 2) the same first job titles are 
 (Project, Program, Product, Delivery, Release, Account, Integration, Operations) + Manager or Lead; Coordinator becomes Manager.
 The position is cut into pieces at a dash, comma, colon, bracket, "&" and "and", and the first piece with a core is kept (also one
 in brackets: the user's choice, 2026-12-08). In it, qualifiers (Regional, Onboarding, Support, LIMS, Payment, Quality…), levels (Staff,
-Principal, Lead, Associate) and what follows the role word or a "/" after it go. "AI" only in the 1st title (SClaude, the user's own tool) and only
+Principal, Lead, Associate), Senior inside the position ("Tech Projects Senior Manager") and what follows the role word or a "/" after it go;
+a Tech, Technical or IT Manager without a family word is a Project one ("Payment Tech Manager" -> "Senior Tech Project Manager"; the user, 2026-12-08). "AI" only in the 1st title (SClaude, the user's own tool) and only
 when an AI word (AI, Agentic, GenAI, ML, LLM) stands before the role word; the 2nd (a real past employer) gets the plain core. "/" alternatives
 (`splitAlternatives`): next to Project or Program, Product and any other alternative are dropped, Project and Program split between the 1st
-and 2nd title. No family word right before the role word (AI Engagement Lead, Engineering Manager, Scrum Master, Head of…, Director…):
-the titles stay as in the master and the panel says so under line 9 (q8) (`titleEditsFor`). For the templates in `technicalTitles` (PMO),
+and 2nd title. No family word right before the role word (AI Engagement Lead, Scrum Master, Head of…, Director…):
+the titles stay as in the master and the panel says so under line 9 (q8) (`titleEditsFor`), unless the role is close to a CTO or an
+engineering manager or lead (`technicalTitles.standard`, the same triggers as below: Engineering Manager, Head of Product Engineering, a Tech Lead):
+then both become "Senior Technical Program Manager" (the user, 2026-12-08). For the templates in `technicalTitles` (PMO),
 when the role is close to a CTO, an engineering manager or lead (the position names CTO, chief technology officer, engineering, a tech lead,
 a technical director, head/director/VP of technology or R&D; the user, 2026-12-08), the 1st title becomes "CTO" (not CEO) and the 2nd
 "Senior Technical Program Manager", or "Senior Technical Delivery Manager" when the position is about delivery too (the user, 2026-12-08); otherwise, for those in `deliveryTitle` (PMO) only

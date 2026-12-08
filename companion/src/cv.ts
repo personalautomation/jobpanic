@@ -405,24 +405,30 @@ const ROLE_SLASH = new RegExp(`\\b(${[...ROLE.keys()].join('|')})\\s*\\/.*$`, 'i
  * one in brackets or after a comma: "Engineering Manager (ex Project Lead)" -> "Senior Project Lead"; the user chose to keep it so,
  * 2026-12-08, rather than review rarer cases further); qualifiers (Regional, Onboarding, Support, LIMS, Payment, Quality,
  * Digital, Implementation…), levels (Staff, Principal, Lead, Associate), what follows the role word ("… with Data & BI").
- * Coordinator becomes Manager. No family word right before the role word = null: the master's title stays
- * ("AI Engagement Lead", "Transition Management Coordinator", "Engineering Manager", "Scrum Master").
+ * Coordinator becomes Manager; Senior inside the position goes ("Tech Projects Senior Manager"); a Tech, Technical or IT Manager
+ * without a family word is a Project one ("Payment Tech Manager" -> "Senior Tech Project Manager"; the user, 2026-12-08).
+ * No family word right before the role word = null: the master's title stays, or titleEditsFor's technicalTitles
+ * ("AI Engagement Lead", "Transition Management Coordinator", "Scrum Master"; "Engineering Manager": technical).
  * AI goes only into the 1st title (SClaude, the user's own tool), and only when an AI word stands before the role word;
  * the 2nd (a real past employer) gets the plain core.
  */
 export function coreTitle(position: string, i: number): string | null {
   const low = (w: string) => w.toLowerCase();
   // A slash after the role word is another title ("Project Manager/Product Owner"): it goes too.
-  const wordsOf = (p: string) => splitAlternatives(p, i).replace(ROLE_SLASH, '$1').split(/\s+/).filter(Boolean);
+  // Senior goes: every title begins with it ("Tech Projects Senior Manager").
+  const wordsOf = (p: string) => splitAlternatives(p, i).replace(ROLE_SLASH, '$1').split(/\s+/).filter((w) => w && !/^(?:senior|sr\.?)$/i.test(w));
+  // A Tech, Technical or IT Manager without a family word is a project's ("Payment Tech Manager"); a Tech Lead is not.
+  const projectOf = (w: string[], k: number) => low(w[k]!) === 'manager' && MODIFIER.has(low(w[k - 1]!));
   // The last role word with a family word right before it ("Lead Program Manager": Manager; "Project Manager Lead": Manager).
-  const coreAt = (w: string[]) => w.findLastIndex((x, k) => ROLE.has(low(x)) && k > 0 && FAMILY.has(low(w[k - 1]!)));
+  const coreAt = (w: string[]) => w.findLastIndex((x, k) => ROLE.has(low(x)) && k > 0 && (FAMILY.has(low(w[k - 1]!)) || projectOf(w, k)));
   // The first piece that has a core: "Project & Program Manager", "Tech Lead: Delivery Manager", "(Senior) Project Manager".
   const words = position.split(/\s+[-–—|]\s+|[,():]|\s+(?:&|and)\s+/i).map(wordsOf).find((w) => coreAt(w) >= 0);
   if (!words) return null;
   const r = coreAt(words);
-  const modifier = r > 1 ? MODIFIER.get(low(words[r - 2]!)) : undefined;
+  const implied = projectOf(words, r);
+  const modifier = implied ? MODIFIER.get(low(words[r - 1]!)) : r > 1 ? MODIFIER.get(low(words[r - 2]!)) : undefined;
   const ai = i === 0 && words.slice(0, r).some((w) => w.split('/').some((p) => /^(?:ai|agentic|genai|gen-ai|ml|llm)$/i.test(p)));
-  return ['Senior', ai && 'AI', modifier, FAMILY.get(low(words[r - 1]!)), ROLE.get(low(words[r]!))].filter(Boolean).join(' ');
+  return ['Senior', ai && 'AI', modifier, implied ? 'Project' : FAMILY.get(low(words[r - 1]!)), ROLE.get(low(words[r]!))].filter(Boolean).join(' ');
 }
 
 /**
@@ -453,13 +459,17 @@ export function titleEditsFor(
   let rename: string[] = [];
   let skipped: string | undefined;
   const isDelivery = !!delivery && !!position && new RegExp(delivery.when, 'i').test(position);
-  if (technical && position && new RegExp(technical.when, 'i').test(position)) {
-    rename = [...technical.titles];
-    if (isDelivery && technical.delivery) rename[delivery!.index - 1] = technical.delivery;
+  const isTechnical = !!technical && !!position && new RegExp(technical.when, 'i').test(position);
+  const technicalWhy = () =>
     why.push(tr(
       `Позиции переименованы в ${rename.filter(Boolean).map(q).join(', ')}: должность ${q(position)} ближе к CTO или руководителю разработки (technicalTitles).`,
       `Job titles renamed to ${rename.filter(Boolean).map(q).join(', ')}: the position ${q(position)} is close to a CTO or an engineering manager (technicalTitles).`,
     ));
+  // A template that renames to the core of the position (standard) takes the technical titles only when it has no core.
+  if (isTechnical && !count) {
+    rename = [...technical!.titles];
+    if (isDelivery && technical!.delivery) rename[delivery!.index - 1] = technical!.delivery;
+    technicalWhy();
   } else if (delivery) {
     if (isDelivery) {
       rename = Array.from({ length: delivery.index }, (_, k) => (k === delivery.index - 1 ? delivery.title : ''));
@@ -467,7 +477,10 @@ export function titleEditsFor(
     } else why.push(tr(`Названия не переименованы: должность ${q(position)} не про delivery (deliveryTitle).`, `Titles not renamed: the position ${q(position)} is not about delivery (deliveryTitle).`));
   } else if (!count) why.push(tr('Названия не переименованы: для этого резюме переименование не задано (renameTitles).', 'Titles not renamed: no renaming is set for this resume (renameTitles).'));
   else if (!position) why.push(tr('Названия не переименованы: в вакансии нет названия должности.', 'Titles not renamed: the vacancy has no position name.'));
-  else if (!coreTitle(position, 0)) {
+  else if (!coreTitle(position, 0) && isTechnical) {
+    rename = [...technical!.titles];
+    technicalWhy();
+  } else if (!coreTitle(position, 0)) {
     skipped = tr(
       `Названия позиций в опыте не менял: в должности ${q(position)} нет ядра вида [Technical/IT] Project/Program/Product/Delivery/Release/Account/Integration/Operations Manager/Lead.`,
       `Job titles in the experience left as they are: the position ${q(position)} has no core like [Technical/IT] Project/Program/Product/Delivery/Release/Account/Integration/Operations Manager/Lead.`,

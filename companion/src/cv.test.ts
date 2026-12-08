@@ -41,7 +41,10 @@ describe('titleEditsFor (the job titles from the core of the position; the user\
     renameTitles: { standard: 2 },
     aiTitleSuffixes: { standard: [', AI'] },
     deliveryTitle: { pmo: { index: 2, title: 'Senior Delivery Manager', when: '\\b(?:delivery|professional services)\\b' } },
-    technicalTitles: { pmo: { titles: ['CTO', 'Senior Technical Program Manager'], delivery: 'Senior Technical Delivery Manager', when: '\\b(?:CTO|engineering|tech lead)\\b' } },
+    technicalTitles: {
+      pmo: { titles: ['CTO', 'Senior Technical Program Manager'], delivery: 'Senior Technical Delivery Manager', when: '\\b(?:CTO|engineering|tech(?:nical)? lead)\\b' },
+      standard: { titles: ['Senior Technical Program Manager', 'Senior Technical Program Manager'], when: '\\b(?:CTO|engineering|tech(?:nical)? lead)\\b' },
+    },
   };
   const names = (p: string) => titleEditsFor('standard', p, false, rules).edits?.rename;
   it('Senior + the core; qualifiers, levels and what follows a dash, comma or bracket go (real positions)', () => {
@@ -54,7 +57,6 @@ describe('titleEditsFor (the job titles from the core of the position; the user\
     expect(names('LIMS Project Manager')?.[0]).toBe('Senior Project Manager');
     expect(names('Onboarding Project Manager')?.[0]).toBe('Senior Project Manager');
     expect(names('CI Digital Project Manager')?.[0]).toBe('Senior Project Manager');
-    expect(names('Payment Tech Manager')).toBeUndefined();
     expect(names('Quality Integration Lead')?.[0]).toBe('Senior Integration Lead');
     expect(names('Technical Product Manager - Agentic AI Platform')?.[0]).toBe('Senior Technical Product Manager');
     expect(names('Technical Program Manager, AI & Digital Transformation')?.[0]).toBe('Senior Technical Program Manager');
@@ -98,7 +100,7 @@ describe('titleEditsFor (the job titles from the core of the position; the user\
     expect(names('Product Manager')?.[0]).toBe('Senior Product Manager');
   });
   it('no core: the titles stay and the panel says why', () => {
-    for (const p of ['AI Trainer', 'AI Engagement Lead', 'AI Innovation Lead', 'Transition Management Coordinator', 'AI Transformation Manager', 'Engineering Manager', 'Scrum Master', 'Senior Incident Problem Manager', 'Director, Project Management', 'Head of Customer Delivery']) {
+    for (const p of ['AI Trainer', 'AI Engagement Lead', 'AI Innovation Lead', 'Transition Management Coordinator', 'AI Transformation Manager', 'Scrum Master', 'Senior Incident Problem Manager', 'Director, Project Management', 'Head of Customer Delivery']) {
       const r = titleEditsFor('standard', p, false, rules);
       expect(r.edits, p).toBeNull();
       expect(r.skipped).toContain(p);
@@ -117,7 +119,17 @@ describe('titleEditsFor (the job titles from the core of the position; the user\
     for (const p of ['Engineering Manager', 'CTO'])
       expect(titleEditsFor('pmo', p, false, rules).edits?.rename).toEqual(['CTO', 'Senior Technical Program Manager']);
     expect(titleEditsFor('pmo', 'Head of Engineering Delivery', false, rules).edits?.rename).toEqual(['CTO', 'Senior Technical Delivery Manager']);
-    expect(titleEditsFor('standard', 'Engineering Manager', false, rules).edits).toBeNull();
+  });
+  it('standard: Senior Technical Program Manager for an engineering role without a core; a core wins', () => {
+    for (const p of ['Engineering Manager, Growth', 'Head of Product Engineering', 'AI & Automation Technical Lead'])
+      expect(names(p)).toEqual(['Senior Technical Program Manager', 'Senior Technical Program Manager']);
+    expect(names('Engineering Project Manager')).toEqual(['Senior Project Manager', 'Senior Project Manager']);
+  });
+  it('a Tech, Technical or IT Manager without a family word is a Project one; Senior inside the position goes', () => {
+    expect(names('Payment Tech Manager')?.[0]).toBe('Senior Tech Project Manager');
+    expect(names('IT Manager')?.[0]).toBe('Senior IT Project Manager');
+    expect(names('Global People Data & Tech Projects Senior Manager')?.[0]).toBe('Senior Tech Project Manager');
+    expect(names('Sr. Program Manager')?.[0]).toBe('Senior Program Manager');
   });
 });
 
