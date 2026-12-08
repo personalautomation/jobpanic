@@ -439,7 +439,7 @@ export function coreTitle(position: string, i: number, technical = false): strin
 /**
  * Edits of the first job titles: AI suffixes when the vacancy is about AI (q4), and the rename
  * to the core of the vacancy's position (coreTitle), or for a template in `technicalTitles` (PMO) the given titles when
- * the role is close to a CTO or an engineering manager or lead (with the technical delivery title when it is about delivery too), else in
+ * the role is technical: close to a CTO or an engineering manager or lead, or a technology or architect role (with the technical delivery title when it is about delivery too), else in
  * `deliveryTitle` the given title when the position is about delivery. `skipped` says why the titles were not renamed (shown in the panel).
  */
 export function titleEditsFor(
@@ -475,7 +475,7 @@ export function titleEditsFor(
     rename = [...technical!.titles];
     if (isDelivery && technical!.delivery) rename[delivery!.index - 1] = technical!.delivery;
     // Names the rules that matched, not what each one changed in a title.
-    reason = [tr('роль ближе к CTO или руководителю разработки, technicalTitles', 'a role close to a CTO or an engineering manager, technicalTitles'), isDelivery && technical!.delivery && tr('про delivery, deliveryTitle', 'about delivery, deliveryTitle')].filter(Boolean).join('; ');
+    reason = [tr('техническая роль (CTO, разработка, технологии, архитектура), technicalTitles', 'a technical role (CTO, engineering, technology, architecture), technicalTitles'), isDelivery && technical!.delivery && tr('про delivery, deliveryTitle', 'about delivery, deliveryTitle')].filter(Boolean).join('; ');
   } else if (delivery) {
     if (isDelivery) {
       rename = Array.from({ length: delivery.index }, (_, k) => (k === delivery.index - 1 ? delivery.title : ''));

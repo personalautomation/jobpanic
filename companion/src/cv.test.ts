@@ -119,8 +119,14 @@ describe('titleEditsFor (the job titles from the core of the position; the user\
     for (const p of ['Engineering Manager', 'CTO'])
       expect(titleEditsFor('pmo', p, false, rules).edits?.rename).toEqual(['CTO', 'Senior Technical Program Manager']);
     expect(titleEditsFor('pmo', 'Head of Engineering Delivery', false, rules).edits?.rename).toEqual(['CTO', 'Senior Technical Delivery Manager']);
-    // The rules in effect: a technology or architect role is technical too (the user, 2026-12-08).
-    expect(titleEditsFor('pmo', 'Director, Enterprise Architect - Technology Operations', false).edits?.rename).toEqual(['CTO', 'Senior Technical Program Manager']);
+    // The published rules (not a .local copy): a technology or architect role is technical too (the user, 2026-12-08).
+    const published = JSON.parse(fs.readFileSync(new URL('../../rules/cv-tailoring.json', import.meta.url), 'utf8'));
+    for (const p of ['Director, Enterprise Architect - Technology Operations', 'Director of Emerging Technologies'])
+      expect(titleEditsFor('pmo', p, false, published).edits?.rename).toEqual(['CTO', 'Senior Technical Program Manager']);
+    // Never a commercial role; Technology after a domain is the domain.
+    for (const p of ['Director, Technology Partnerships', 'Head of Technology Sales', 'Technology Transfer Officer', 'Head of Health Technology'])
+      expect(titleEditsFor('pmo', p, false, published).edits?.rename).toBeUndefined();
+    expect(titleEditsFor('standard', 'Project Manager - Health Technology', false, published).edits?.rename).toEqual(['Senior Project Manager', 'Senior Project Manager']);
   });
   it('standard: Senior Technical Program Manager for an engineering role without a core; with a core, Technical is added to it', () => {
     for (const p of ['Engineering Manager, Growth', 'Head of Product Engineering', 'AI & Automation Technical Lead'])

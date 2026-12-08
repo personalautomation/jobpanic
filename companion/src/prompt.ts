@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import path from 'node:path';
 import { errorText } from '../../shared/problems.ts';
 import { MASTER_FOLDERS, type CvTemplate } from '../../shared/analysis.ts';
 import { RESUMES_FILE, RULE_FILES, type Rules } from '../../shared/prompt.ts';
@@ -19,7 +20,8 @@ export async function readResumes(masterCvDir: string): Promise<string> {
       const file = findMasterCv(masterCvDir, t);
       return [{ t, file, key: `${file}:${fs.statSync(file).mtimeMs}` }];
     } catch (e) {
-      if (fs.existsSync(masterCvDir)) console.warn(`resume ${MASTER_FOLDERS[t]} left out of the prompt: ${errorText(e)}`);
+      // A template not used at all (no folder) says nothing.
+      if (fs.existsSync(path.join(masterCvDir, MASTER_FOLDERS[t]))) console.warn(`resume ${MASTER_FOLDERS[t]} left out of the prompt: ${errorText(e)}`);
       return [];
     }
   });

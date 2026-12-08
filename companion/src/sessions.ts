@@ -47,7 +47,7 @@ export interface SessionInput {
   clientId?: string;
   /** When the analysis was made (default: now). */
   at?: Date;
-  /** The rules the prompt was built from, when they are not the ones on the disk now. */
+  /** The rules the prompt was built from (with the resumes, resumes.md): written into rules-snapshot over the files on the disk. */
   rules?: Rules;
 }
 
