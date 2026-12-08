@@ -308,7 +308,7 @@ export function HirifyWindow() {
           ) : <span className="muted small">{fmtDate(item!.at)}</span>}
           {item && !item.mail && <HirifySite url={hirifyPage(item.slug)} />}
           {!item?.mail && entry?.state.kind === 'done' && entry.state.data.source?.status !== 'found' && (
-            <HirifyOriginal key={entry.state.data.clientId ?? entry.state.data.sessionId} d={entry.state.data} page={entry.state.page} onRevealed={() => void decide('revealed')} inRow pulse={likely === 'apply'} />
+            <HirifyOriginal key={entry.state.data.clientId ?? entry.state.data.sessionId} d={entry.state.data} page={entry.state.page} onRevealed={() => void decide('revealed')} inRow inPlace pulse={likely === 'apply'} />
           )}
           <span>
             <button className={likely === 'duplicate' ? 'pulse' : undefined} onClick={() => void decide('duplicate')} title={item?.mail ? tr('Уже подавался на неё: убрать из очереди и перейти к следующей', 'Applied to it already: out of the queue, on to the next one') : tr('Уже подавался на неё: пометить прочитанным в Telegram и перейти к следующей', 'Applied to it already: mark it read in Telegram and go to the next one')}>⧉ {tr('Дубль', 'Duplicate')}</button>{' '}
