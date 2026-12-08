@@ -23,6 +23,15 @@ import { MarkButton } from '../../lib/MarkButton.tsx';
 import { loadSettings } from '../../lib/settings.ts';
 
 /**
+ * The lines whose "no" is orange, with its tooltip (the user's decisions, 2026-12-08): q2, the answer stays strict, but the
+ * user often applies anyway when the role fits well (US-only, UK-only, another country's office); qs, the pay below the minimum.
+ */
+const MAYBE: Partial<Record<QuestionId, () => string>> = {
+  q2: () => tr('Локация не подходит по тексту, но, может, стоит подать всё равно', 'The location does not fit by the text, but it may be worth applying anyway'),
+  qs: () => tr('Зарплата ниже минимума, но о деньгах можно договориться', 'The pay is below the minimum, but it may be negotiable'),
+};
+
+/**
  * One question: the summary is "N. question **answer** — NN%", the justification sits in a collapsed
  * <details>, opened by default when unsure (and always for q10). Only the answer is bold.
  */
@@ -37,9 +46,7 @@ export function Line({ id, a, extra, aside, below }: {
   const word = answerWord(id, a);
   const pct = clampPct(a.confidence);
   const points = justificationPoints(id, a);
-  // q2 "no" is orange (the user's decision, 2026-12-08): the answer stays strict, but the user often applies
-  // anyway when the role fits well (US-only, UK-only, another country's office). The pay below the minimum too (qs).
-  const maybe = (id === 'q2' || id === 'qs') && a.answer === 'no';
+  const maybe = a.answer === 'no' && !!MAYBE[id];
   const cls = id === 'q8' ? 'neutral' : a.answer === 'yes' ? 'yes' : maybe ? 'maybe' : 'no';
   return (
     <li value={lineNumber(id)}>
@@ -51,7 +58,7 @@ export function Line({ id, a, extra, aside, below }: {
           </span>
           <span className="a">
             {aside}
-            {word && <b className={cls} title={maybe ? (id === 'qs' ? tr('Зарплата ниже минимума, но о деньгах можно договориться', 'The pay is below the minimum, but it may be negotiable') : tr('Локация не подходит по тексту, но, может, стоит подать всё равно', 'The location does not fit by the text, but it may be worth applying anyway')) : undefined}>{word}</b>} <span className={pct < LOW_CONFIDENCE ? 'lowconf' : 'muted'}>{pct}%</span>
+            {word && <b className={cls} title={maybe ? MAYBE[id]!() : undefined}>{word}</b>} <span className={pct < LOW_CONFIDENCE ? 'lowconf' : 'muted'}>{pct}%</span>
           </span>
         </summary>
         <div className="why">

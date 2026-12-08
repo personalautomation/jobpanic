@@ -5,6 +5,7 @@ import { useState } from 'react';
 import {
   type QuestionId,
   cvTemplate,
+  FILTERS,
   failedFilters,
   lineNumber,
   justificationText,
@@ -192,7 +193,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal }:
       </section>
 
       <section>
-        {group(tr('Фильтры', 'Filters'), ['q1', 'q2', 'q3', 'qs'])}
+        {group(tr('Фильтры', 'Filters'), FILTERS)}
         {group(tr('Сильные стороны', 'Strengths'), ['q4', 'q5', 'q6', 'q7'])}
         {group(tr('Итог', 'Summary'), ['q8', 'q9', 'q10'])}
       </section>

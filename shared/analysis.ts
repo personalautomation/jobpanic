@@ -124,8 +124,10 @@ const SHORT_EN: Record<QuestionId, string> = {
 
 export const shortQuestion = (id: QuestionId): string => tr(SHORT_RU[id], SHORT_EN[id]);
 
+/** The filters whose "no" fails the vacancy. */
+const FAILING = ['q1', 'q2', 'q3'] as const;
 /** Shown as filters (justification on "no", red and green quotes). `qs` "no" fails none, it is orange (as q2) and shows q9. */
-export const FILTERS: QuestionId[] = ['q1', 'q2', 'q3', 'qs'];
+export const FILTERS: QuestionId[] = [...FAILING, 'qs'];
 
 /** The pay stated is below the minimum: a red flag, not a failed filter (the user's decision, 2026-12-08). */
 export const lowPay = (r: AnalysisResult): boolean => r.answers.qs?.answer === 'no';
@@ -153,7 +155,7 @@ export const lineMark = (r: AnalysisResult, id: QuestionId): string | undefined 
 export function visibleQuestions(r: AnalysisResult): QuestionId[] {
   const notMine = failedFilters(r).length > 0;
   return QUESTION_IDS.filter((id) => {
-    if (id === 'qs') return !!r.answers.qs;
+    if (!r.answers[id]) return false; // qs when the pay is not stated
     if (id === 'q9') return notMine || needsPortuguese(r) || lowPay(r);
     if (id === 'q10') return !notMine && r.answers.q10.answer === 'yes';
     return true;
@@ -206,7 +208,7 @@ export function cvTemplate(r: AnalysisResult): CvTemplate {
 export const templateLabel = (t: Template): string => (t === 'not_mine' ? tr('не моя', 'not mine') : t === 'pmo' ? PMO_LABEL : 'PM');
 
 export function failedFilters(r: AnalysisResult): QuestionId[] {
-  return FILTERS.filter((id) => id !== 'qs' && r.answers[id]?.answer === 'no');
+  return FAILING.filter((id) => r.answers[id].answer === 'no');
 }
 
 // The model returns the answers as a list of one object shape: ten copies of the object (q1..q10 as
