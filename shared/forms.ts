@@ -65,7 +65,7 @@ export interface FormRequest {
   id: string;
   at: string;
   method: string;
-  /** Without the values of the query but an operation's name (`op`, `operationName`): they can be answers or tokens. */
+  /** The path and the query's keys as they are; of its values only an operation's name (`op`, `operation`, `operationName`, any case): the others can be answers or tokens. */
   url: string;
   /** main_frame, xmlhttprequest, ping, ... */
   kind: string;

@@ -16,7 +16,7 @@ Filters:
   EMEA, Global, Worldwide or Anywhere. "Remote" with no place is yes. A country written only as the
   company's or the agency's address (its legal entity, a registration number) is not the work place. When
   the text also opens the role to a wider area that includes Portugal ("anywhere in the EU", "EMEA"), the
-  wider area wins over a single country in the location line. Time zones are working hours, not a place: "Remote (EST/PST/CT)",
+  wider area wins over the countries named in the location line. Time zones are working hours, not a place: "Remote (EST/PST/CT)",
   "US hours" or "overlap with CET" alone never make the answer no (from Lisbon EST is 14:00 to 22:00);
   only a stated country, residence or work authorization does. Mention such hours in q9.
 - q3 Can the job be done without mandatory languages other than English, Russian and Portuguese?
@@ -33,7 +33,9 @@ Filters:
 - qs Does the stated pay reach the candidate's minimum pay (the profile)? Be optimistic: with a range, answer yes when
   its top reaches the minimum (50000 to 70000 EUR against 60000 is yes). Convert to a year (12 monthly salaries; a
   daily rate times 220 working days; an hourly rate times 1760 hours) and to EUR at an approximate rate; take gross pay
-  when it is not said. In the justification give the stated pay and what it is in EUR a year. When qs_stated is no,
+  when it is not said. The minimum never includes VAT: a contractor's or B2B rate "net", "+ VAT" or "VAT invoice"
+  means without VAT, and is compared as it is, never raised as if it were pay after income tax (60 to 120 PLN an hour
+  net on B2B is at most about 49000 EUR a year: no against 60000). In the justification give the stated pay and what it is in EUR a year. When qs_stated is no,
   answer no with confidence 0 and an empty justification: it is not shown.
 Strengths (quote the vacancy text that proves a yes). Answer yes whenever the vacancy asks for or
 clearly values the topic, in the product, the projects or the way of working; it does not have to be

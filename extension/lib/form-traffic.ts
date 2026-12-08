@@ -14,7 +14,7 @@ const LOOK_BYTES = 256 * 1024;
 export function cleanUrl(href: string): string {
   try {
     const u = new URL(href);
-    const query = [...u.searchParams].map(([k, v]) => (/^(?:op|operation|operationName)$/i.test(k) && /^\w{1,100}$/.test(v) ? `${k}=${v}` : `${k}=…`));
+    const query = [...u.searchParams].map(([k, v]) => (/^(?:op|operation|operationName)$/i.test(k) && /^[\w.:-]{1,100}$/.test(v) ? `${k}=${v}` : `${k}=…`));
     return u.origin + u.pathname + (query.length ? `?${query.join('&')}` : '');
   } catch {
     return '';
@@ -37,8 +37,8 @@ export function bodyOf(body?: Body | null): FormRequest['body'] | undefined {
   for (const part of body.raw ?? []) {
     if (part.file) files.add(part.file.split(/[\\/]/).pop()!);
     if (!part.bytes) continue;
+    if (size < LOOK_BYTES) text += new TextDecoder().decode(part.bytes.slice(0, LOOK_BYTES - size));
     size += part.bytes.byteLength;
-    if (text.length < LOOK_BYTES) text += new TextDecoder().decode(part.bytes.slice(0, LOOK_BYTES - text.length));
   }
   for (const [, name] of text.matchAll(/filename="([^"\r\n]{1,200})"/g)) files.add(name!);
   for (const [, name] of text.matchAll(/"operationName"\s*:\s*"(\w{1,100})"/g)) operations.add(name!);
