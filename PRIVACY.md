@@ -52,7 +52,7 @@ On by default, to find a vacancy's original posting (the setting "Look for the o
 ## Permissions
 
 - *Read pages* (`<all_urls>`, `activeTab`, `scripting`, `tabs`, `webNavigation`): the vacancy is read from the tab where
-  you click the icon; candidate pages as said above (Hirify's links too, when you click "Open the original"; a LinkedIn short link, lnkd.in, that Hirify gives is asked
+  you click the icon; candidate pages as said above (Hirify's links too, when you click "Open the original" or, in the Hirify window, "Contacts"; a LinkedIn short link, lnkd.in, that Hirify gives is asked
   where it leads, without your LinkedIn cookies).
   Application forms are recorded only in the tab of an open panel. Passwords, bank cards, hidden fields and anything
   in Gmail are never recorded.

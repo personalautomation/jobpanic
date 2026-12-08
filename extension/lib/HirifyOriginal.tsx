@@ -50,9 +50,9 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
       const s = await loadSettings();
       const found = await revealHirify(s.hirifyKey, slug);
       const telegram = found.contacts.filter((c) => telegramUsername(c));
-      if (!found.links.length && telegram.length && id) void saveHirifyContacts(s, id, telegram).catch((e) => logProblem('Hirify contacts not saved', e, { sessionId: id }));
+      if (telegram.length && id) void saveHirifyContacts(s, id, telegram).catch((e) => logProblem('Hirify contacts not saved', e, { sessionId: id }));
       setHere({ revealed: found, linked: false });
-      if (!found.links.length) onRevealed?.();
+      onRevealed?.();
     } catch (e) {
       // Logged once, here; Hirify's own words stay out of the log (withLog in hirify.ts).
       void logProblem('Hirify contacts not revealed', e, { sessionId: id });
@@ -83,7 +83,7 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
         {/* Short in the row: it must stay on one line (the user's request, 2026-12-03). */}
         ↗ {inRow ? tr('Контакты', 'Contacts') : tr('Открыть оригинал', 'Open the original')}
       </button>
-      {here && !link && <RevealedInfo o={here} />}
+      {here && <RevealedInfo o={here} unchecked />}
       {link && !opened && <span className="hirify-found small">{tr(`Hirify дал ссылку: ${hostOf(link)}. Нажмите «↗ Контакты» ещё раз: откроется вкладка, где она сверяется и разбирается.`, `Hirify gave a link: ${hostOf(link)}. Click “↗ Contacts” again: a tab opens where it is checked and analysed.`)}</span>}
       {(opened || error) && (
         <div className={inRow ? 'hirify-found small' : 'sub'}>
@@ -107,7 +107,7 @@ export function HirifySite({ url }: { url: string }) {
 }
 
 /** In the panel of an original's tab, and on its waiting page: what the reveal gave. */
-export function RevealedInfo({ o }: { o: OriginalOutcome }) {
+export function RevealedInfo({ o, unchecked }: { o: OriginalOutcome; unchecked?: boolean }) {
   const r = o.revealed;
   // What the reveal cost is news only for a moment (the user's request, 2026-12-03).
   const [costShown, setCostShown] = useState(true);
@@ -136,7 +136,7 @@ export function RevealedInfo({ o }: { o: OriginalOutcome }) {
             </div>
           )}
           {!r.links.length && !r.contacts.length && <div>{tr('Hirify не дал ни ссылки, ни контактов.', 'Hirify gave no link and no contacts.')}</div>}
-          {r.links.length > 0 && (
+          {r.links.length > 0 && !unchecked && (
             <div>
               {o.linked
                 ? tr('Тексты совпали: анализы связаны.', 'The texts match: the analyses are linked.')
