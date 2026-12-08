@@ -10,7 +10,7 @@ page it has read, before anything is sent (a tab still loading has its old addre
 3. Haiku (the provider of the settings, no tools, letters as data) names the application and each letter's kind: received, rejected,
    interview, other. Its choice is weighed by code (`weigh`, all the user's decisions). The company must be named: its whole name, or its first word when
    no vacancy of another company has that word (`ownWords`: "cambium", but not "global" or "siemens"; no list of words to keep), in the letters or
-   their addresses; then the model's "sure" or the time is enough. Time (`isNear`): the thread began from 5 minutes before to 10 minutes after "sent" was clicked
+   their addresses; then the model's "sure", the time or the position (`namesPosition`: its title or position in the letters; the user's decision 2026-12-08, also without "sent" clicked) is enough. Time (`isNear`): the thread began from 5 minutes before to 10 minutes after "sent" was clicked
    (5 of the first 7 letters came up to a minute before the click). 56 of 72 applications were sent within 10 minutes of another one, so
    time alone is only asked about. Of each new letter the model also says whether it waits for the user's step (`asks`) and the
    time of an interview it names (`meeting`: its time, or with `by` the last day of a recorded one; `held` when one took place),

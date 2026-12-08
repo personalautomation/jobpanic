@@ -572,6 +572,17 @@ it.each([
   expect(mails(folder)).toEqual(linked ? ['t1'] : []);
 });
 
+it('with the company named, the position makes up for a model that is not sure and a time that does not fit', async () => {
+  const coalition = application('Coalition Technologies', 'Remote Digital Producer - Digital Project Manager');
+  const vexcash = application('Vexcash', 'Freelancer Project Manager - Business Analyst (all genders)');
+  box.c = letter('c', 'You made it to the next stage for the Remote Digital Producer / Digital Project Manager at Coalition Technologies!');
+  says.c = { application: 'Coalition', sure: false, letters: [{}] };
+  box.v = letter('v', 'You have submitted your application for this position: Freelancer Project Manager / Business Analyst (all genders). Thank you for your interest in Vexcash AG.');
+  says.v = { application: 'Vexcash', sure: false, letters: [{}] };
+  expect((await checkMail(root, deps)).questions).toEqual([]);
+  expect([mails(coalition), mails(vexcash)]).toEqual([['c'], ['v']]);
+});
+
 it('without the company needs the position, the time and a sure model; the time alone is asked about', async () => {
   const both = application('Hidden client', 'Delivery Manager');
   const alone = application('Other client', 'Data Lead');
