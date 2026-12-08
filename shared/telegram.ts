@@ -105,6 +105,8 @@ export interface HirifyQueueItem {
   slug: string;
   /** The first line of the message (the title and the company); of a message with several vacancies, the words of its link. */
   title: string;
+  /** Read already in Telegram: one of those before the queue, to go back to with "← Previous". */
+  read?: boolean;
 }
 
 /** The ids of Hirify's applications a text links to (hirify.me/applications/<id>, maybe with a language before it). */

@@ -218,7 +218,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
 - MCP is for Claude only (OAuth, no key): the options page just shows its address. A webhook needs a public address, which the companion does not have.
 - The queue (the user's decisions, 2026-12-02): new vacancies are the messages of Hirify's bot (@hirifyme_bot, alerts of the saved
   searches) not read yet in Telegram, the oldest first (`hirifyQueue` in telegram.ts, `/hirify/queue`; never by Hirify's ids or the feed:
-  their logic is not known; read back to the last one read, all of them: the "read" mark covers every older one). "Разобрать Hirify" in the dashboard's "What to do" (the number not decided) opens its window
+  their logic is not known; read back to the last one read, all of them: the "read" mark covers every older one; and the 20 messages read before them, `read`, shown first so that ← goes back: the window opens on the first one not decided). "Разобрать Hirify" in the dashboard's "What to do" (the number not decided) opens its window
   (`entrypoints/hirify`): on the left the vacancy to read, from the API (`readHirifyVacancy`, one of 1000 reads a day; no
   tab): the employer's own text (`/original`, its own 1000 a day; the user's decision, 2026-12-03: Hirify's `description` is its AI's
   retelling, shown folded, and the text only when there is no original), shown and analysed, so the original posting found later is

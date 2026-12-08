@@ -96,7 +96,7 @@ export function HirifyWindow() {
         const visible = items.filter((i) => kept[itemKey(i)] !== 'gone');
         // The vacancy named in the address (a reload, a copied link), else the first one not decided.
         const asked = visible.findIndex((i) => i.slug === new URLSearchParams(location.search).get('job'));
-        setAt(Math.max(0, asked >= 0 ? asked : visible.findIndex((i) => !kept[itemKey(i)])));
+        setAt(Math.max(0, asked >= 0 ? asked : visible.findIndex((i) => !kept[itemKey(i)] && !i.read)));
       } catch (e) {
         void logProblem('Hirify queue not read', e);
         setError(messageOf(e));
