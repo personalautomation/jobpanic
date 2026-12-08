@@ -28,11 +28,12 @@ import { OfflineStatus, PreviousBanner, RepeatInfo, SentToCompany } from './Bann
 import { SourceBar } from './SourceBar.tsx';
 
 /** What an analysis is doing. companion: it asks Claude (with a key only when the API refused the browser). */
-export type LoadingStep = 'page' | 'repeat' | 'claude' | 'companion' | 'reveal' | 'check';
+export type LoadingStep = 'page' | 'follow' | 'repeat' | 'claude' | 'companion' | 'reveal' | 'check';
 
 const stepText = (step: LoadingStep): string =>
   ({
     page: tr('Читаю страницу…', 'Reading the page…'),
+    follow: tr('Перехожу по ссылке поста на вакансию…', 'Following the post\'s link to the vacancy…'),
     repeat: tr('Ищу эту вакансию среди прошлых анализов…', 'Looking for this vacancy among the earlier analyses…'),
     claude: tr('Claude анализирует вакансию…', 'Claude is analysing the vacancy…'),
     companion: tr('Companion проверяет повторы, и Claude анализирует вакансию…', 'The companion checks for a repeat, and Claude analyses the vacancy…'),

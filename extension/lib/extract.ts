@@ -3,6 +3,8 @@ import type { PageCapture as SharedCapture } from '../../shared/prompt.ts';
 export interface PageCapture extends SharedCapture {
   /** External "apply on company website" link found on the page (LinkedIn), if any. */
   applyUrl?: string;
+  /** On a LinkedIn post's own page, without a selection: the post's outside links, decoded, each once (`postJobLink` picks). */
+  postLinks?: string[];
 }
 
 /**
@@ -69,9 +71,30 @@ export function capturePage(withHtml = false): PageCapture {
     return urn ? `https://www.linkedin.com/feed/update/${urn}/` : undefined;
   };
   const post = postUrl();
+  // A post's own page: its outside links (LinkedIn's redirect decoded), each once. The whole page: what else it links
+  // to (a comment's link) only makes the choice fail, which is pessimistic (postJobLink).
+  const postLinks = (): string[] | undefined => {
+    if (!location.hostname.endsWith('linkedin.com') || !/^\/(?:posts|feed\/update)\//.test(location.pathname)) return undefined;
+    const out = new Set<string>();
+    for (const d of [document, interop]) {
+      for (const a of d?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? []) {
+        try {
+          let u = new URL(a.href, location.href);
+          const inner = u.hostname.endsWith('linkedin.com') ? u.searchParams.get('url') : null;
+          if (inner) u = new URL(inner);
+          if (!u.protocol.startsWith('http') || /(^|\.)(linkedin\.com|licdn\.com)$/.test(u.hostname)) continue;
+          u.hash = '';
+          out.add(u.href.replace(/\/$/, ''));
+        } catch {
+          // not an address
+        }
+      }
+    }
+    return [...out];
+  };
   // On a list the "Apply" link of the page may be another post's.
   // A post's link opened from here may carry the role of an earlier analysis (withRole): the capture is the post.
-  const base = { url: post ?? (location.hostname.endsWith('linkedin.com') ? location.href.replace(/#role=[^#]*$/, '') : location.href), pageTitle: document.title, html: withHtml ? html() : undefined, applyUrl: location.hostname.endsWith('linkedin.com') && !post ? findApplyUrl() : undefined };
+  const base = { url: post ?? (location.hostname.endsWith('linkedin.com') ? location.href.replace(/#role=[^#]*$/, '') : location.href), pageTitle: document.title, html: withHtml ? html() : undefined, applyUrl: location.hostname.endsWith('linkedin.com') && !post ? findApplyUrl() : undefined, postLinks: selection ? undefined : postLinks() };
 
   if (location.hostname.endsWith('linkedin.com')) {
     // The description block: one of the known ones can be just the "About the job" heading while the

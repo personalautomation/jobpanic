@@ -149,6 +149,17 @@ export function isAtsHost(url: string): boolean {
   return ATS_HOSTS.some((d) => h === d || h.endsWith('.' + d));
 }
 
+/**
+ * The vacancy a LinkedIn post names by its link, to be analysed instead of the post (the user's decision, 2026-12-08):
+ * the one link to an ATS, else the post's only outside link (often lnkd.in). Pessimistic: two ATS links, or several
+ * without one, leave the post to be analysed.
+ */
+export function postJobLink(links: string[] | undefined): string | undefined {
+  const ats = (links ?? []).filter(isAtsHost);
+  if (ats.length) return ats.length === 1 ? ats[0] : undefined;
+  return links?.length === 1 ? links[0] : undefined;
+}
+
 /** Registrable-ish domain for "same site" checks: last two labels (three for co.uk-style). */
 export function siteOf(url: string): string {
   const parts = hostOf(url).split('.');

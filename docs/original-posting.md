@@ -1,4 +1,9 @@
 # Original posting search
+Before any analysis: a LinkedIn post's own page (`/posts/`, `/feed/update/`) that names one vacancy by its link is never
+analysed; the panel takes the tab there and analyses the vacancy's page (the user's decision, 2026-12-08). The link: the
+one to an ATS among the post's outside links (LinkedIn's redirect decoded; the whole page, so a comment's link only makes it
+fail), else the only outside link (often lnkd.in, followed to the page itself); any other mix, or a selected text, and the post
+is analysed as before (`postLinks` in extract.ts, `postJobLink` in shared/urls.ts).
 After each new analysis (setting `findSource`), right after the answer is shown and without waiting for the companion to save it (a repeat: only once the companion says it was not searched), `extension/lib/source.ts`: step 0 ATS host = already the
 source (`shared/urls.ts` isAtsHost); step 1 LinkedIn external apply link (`extract.ts` applyUrl);
 step 2 the company's ATS boards (`extension/lib/boards.ts`, no model, no companion): looked up in the vendored

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { matchAnalysed } from './match.ts';
-import { canonicalUrl, isCompanySite, namesOneJob, withRole, withoutRole } from './urls.ts';
+import { canonicalUrl, isCompanySite, namesOneJob, postJobLink, withRole, withoutRole } from './urls.ts';
 
 describe('isCompanySite', () => {
   it('matches the company name across subdomains and country domains', () => {
@@ -139,5 +139,21 @@ describe('canonicalUrl: a letter offering a job', () => {
     expect(canonicalUrl('https://mail.google.com/mail/?authuser=a%40b.com#all/1a2510457c2aee30')).toBe('gmail:1a2510457c2aee30');
     expect(namesOneJob('https://mail.google.com/mail/#all/1a2510457c2aee30')).toBe(true);
     expect(canonicalUrl('https://mail.google.com/mail/u/0/#inbox')).toBe('');
+  });
+});
+
+describe('postJobLink', () => {
+  const gh = 'https://job-boards.greenhouse.io/takealotcom/jobs/8223371';
+  it('takes the one ATS link of a post, whatever else it links to', () => {
+    expect(postJobLink(['https://lnkd.in/dyC7jYDN', gh])).toBe(gh);
+  });
+  it('takes the only outside link of a post', () => {
+    expect(postJobLink(['https://lnkd.in/dyC7jYDN'])).toBe('https://lnkd.in/dyC7jYDN');
+  });
+  it('leaves the post when it is not sure', () => {
+    expect(postJobLink([gh, 'https://jobs.lever.co/acme/123'])).toBeUndefined();
+    expect(postJobLink(['https://lnkd.in/a', 'https://acme.com/careers'])).toBeUndefined();
+    expect(postJobLink([])).toBeUndefined();
+    expect(postJobLink(undefined)).toBeUndefined();
   });
 });
