@@ -127,6 +127,7 @@ describe('titleEditsFor (the job titles from the core of the position; the user\
     expect(names('Software Engineering Delivery Manager')?.[0]).toBe('Senior Technical Delivery Manager');
     expect(names('AI Engineering Program Manager')).toEqual(['Senior AI Technical Program Manager', 'Senior Technical Program Manager']);
     expect(names('Engineering IT Project Manager')?.[0]).toBe('Senior IT Project Manager');
+    expect(names('IT Engineering Project Manager')?.[0]).toBe('Senior IT Project Manager');
   });
   it('a Tech, Technical or IT Manager without a family word is a Project one; Senior inside the position goes', () => {
     expect(names('Payment Tech Manager')?.[0]).toBe('Senior Tech Project Manager');

@@ -223,7 +223,7 @@ export async function prepareCv(opts: {
   const named = !refresh && app.masterFile && (!chosen || templateOfFile(app.masterFile) === chosen) && masterPath(opts.masterCvDir, app.masterFile);
   const master = named || (created ? findMasterCv(opts.masterCvDir, chosen ?? cvTemplate(r)) : '');
   // The edits follow the master actually copied (fixed by the application's first session), not the
-  // template of the session clicked: the Director (pmo) resume gets only its deliveryTitle rename, whichever session asks.
+  // template of the session clicked: the Director (pmo) resume gets only its technicalTitles or deliveryTitle renames, whichever session asks.
   const copied = created ? masterName(opts.masterCvDir, master) : app.masterFile;
   const template = copied ? templateOfFile(copied) : cvTemplate(r);
   // Also for an existing copy: the panel note says again why its titles were left.
@@ -402,7 +402,7 @@ const ROLE_SLASH = new RegExp(`\\b(${[...ROLE.keys()].join('|')})\\s*\\/.*$`, 'i
  * The core of a position for a job title in the experience (the user's practice, 2026-12-08, from 100 applications):
  * "Senior " + [AI, 1st title only] + [Technical | Tech | IT] + one family word + Manager or Lead. Everything else goes:
  * the position is cut into pieces at a dash, comma, colon, bracket, "&" and "and", and the first piece with a core is kept (also
- * one in brackets or after a comma: "Engineering Manager (ex Project Lead)" -> "Senior Project Lead"; the user chose to keep it so,
+ * one in brackets or after a comma: "Engineering Manager (ex Project Lead)" -> "Senior Project Lead", with Technical for a technical role; the user chose to keep it so,
  * 2026-12-08, rather than review rarer cases further); qualifiers (Regional, Onboarding, Support, LIMS, Payment, Quality,
  * Digital, Implementation…), levels (Staff, Principal, Lead, Associate), what follows the role word ("… with Data & BI").
  * Coordinator becomes Manager; Senior inside the position goes ("Tech Projects Senior Manager"); a Tech, Technical or IT Manager
@@ -428,7 +428,8 @@ export function coreTitle(position: string, i: number, technical = false): strin
   const r = coreAt(words);
   const implied = projectOf(words, r);
   // A technical role (technicalTitles) without a modifier of its own gets Technical ("Engineering Project Manager").
-  const modifier = (implied ? MODIFIER.get(low(words[r - 1]!)) : r > 1 ? MODIFIER.get(low(words[r - 2]!)) : undefined) ?? (technical ? 'Technical' : undefined);
+  const own = implied ? MODIFIER.get(low(words[r - 1]!)) : r > 1 ? MODIFIER.get(low(words[r - 2]!)) : undefined;
+  const modifier = own ?? (technical ? (words.slice(0, r).map((w) => MODIFIER.get(low(w))).find(Boolean) ?? 'Technical') : undefined);
   const ai = i === 0 && words.slice(0, r).some((w) => w.split('/').some((p) => /^(?:ai|agentic|genai|gen-ai|ml|llm)$/i.test(p)));
   return ['Senior', ai && 'AI', modifier, implied ? 'Project' : FAMILY.get(low(words[r - 1]!)), ROLE.get(low(words[r]!))].filter(Boolean).join(' ');
 }
@@ -488,7 +489,10 @@ export function titleEditsFor(
       `Job titles in the experience left as they are: the position ${q(position)} has no core like [Technical/IT] Project/Program/Product/Delivery/Release/Account/Integration/Operations Manager/Lead.`,
     );
     why.push(skipped);
-  } else rename = Array.from({ length: count }, (_, i) => coreTitle(position, i, isTechnical)!);
+  } else {
+    rename = Array.from({ length: count }, (_, i) => coreTitle(position, i, isTechnical)!);
+    why.push(tr(`Позиции переименованы по ядру должности ${q(position)}${isTechnical ? ', с Technical: роль техническая (technicalTitles)' : ''}.`, `Job titles renamed to the core of the position ${q(position)}${isTechnical ? ', with Technical: a technical role (technicalTitles)' : ''}.`));
+  }
   if (!suffixes.length && !rename.length) return { edits: null, skipped, why };
   return {
     edits: { heading: rules?.experienceHeading ?? 'Experience', style: rules?.positionTitleStyle ?? 'Heading2', suffixes, rename, format: rules?.aiTitleSuffixFormat },
@@ -555,7 +559,7 @@ function changesReport(c: {
   lines.push('', tr('## Названия позиций', '## Job titles'), '');
   for (const t of c.tailored.titles) {
     const what = [
-      t.renamed && `${q(t.title)} → ${q(t.renamed)} (${c.template === 'pmo' ? tr('вакансия про delivery', 'the job is about delivery') : tr('ядро должности из вакансии', 'the core of the vacancy position')})`,
+      t.renamed && `${q(t.title)} → ${q(t.renamed)}`, // why: in titlesWhy, from the rule that renamed it
       t.suffix && tr(`дописано «${t.suffix.replace(/^,\s*/, '')}», потому что вакансия про AI (пункт ${lineNumber('q4')})`, `added “${t.suffix.replace(/^,\s*/, '')}” because the job is about AI (line ${lineNumber('q4')})`),
     ].filter(Boolean);
     lines.push(`${tr('Позиция', 'Job')} ${t.index}: ${what.join('; ')}.`);

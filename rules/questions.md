@@ -13,7 +13,7 @@ Filters:
   Remote EU or EMEA includes Portugal. A remote work place named by one country or a list of countries
   ("Remote (Poland)", "Remote - Germany", "Location: Remote, Spain", "Remote in Poland or Romania") means
   remote from there only: the answer is no unless Portugal is among them, or the place is the EU, Europe,
-  EMEA, Global, Worldwide or Anywhere. "Remote" with no place is yes. A location of a city and "Remote (any
+  EMEA, Global, Worldwide or Anywhere (but a city with "Remote (anywhere)" is that city's country, below). "Remote" with no place is yes. A location of a city and "Remote (any
   location)" or "Remote (anywhere)" ("Dallas, TX - Remote (any location)") means anywhere in that city's country:
   no unless it is Portugal, when the text opens the role to no wider area. Confidence: remote limited to another
   EU or EEA country ("Romania, remote", "Remote (Poland)") is no at about 60% (such employers often take another EU
