@@ -59,7 +59,8 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
     const v = d.result.vacancy;
     await openOriginalTab({ slug, id, title: v.position || v.title, page, ...(inPlace && windowId !== undefined && { back: windowId }) });
     setOpened(true);
-    if (!inPlace) onRevealed?.();
+    // Revealed before: the same reveal saved again changes nothing in storage, so no onReveal; it cannot fail either.
+    if (!inPlace || known) onRevealed?.();
   });
 
   // The Hirify window, revealed: no "Contacts" any more, but how to apply (the user's request, 2026-12-08): "Apply" opens
