@@ -448,34 +448,31 @@ export async function hirifyQueue(limit = 500): Promise<HirifyQueue> {
 /** How many of the bot's messages read already come before the queue, to go back to. */
 const PAST = 20;
 
-/**
- * The bot's messages since `since` that name no vacancy, read or not: its news of the applications sent through Hirify
- * (a refusal names hirify.me/applications/<id> in its button), read by the mail check as letters (the user's decision,
- * 2026-12-05). Reading only: getChatHistory sets no "read" mark. Null when Telegram is not set up here.
- */
-export async function hirifyNotices(since: Date): Promise<HirifySkipped[] | null> {
+/** The bot's messages to the user since `since`, read or not (reading only: no "read" mark); null when Telegram is not set up here. */
+async function botSince(since: Date): Promise<Td[] | null> {
   if (!built() || !readConfig()) return null;
   const b = await open();
   if ((await b.settled())['@type'] !== 'authorizationStateReady') return null;
   const chat = await b.call({ '@type': 'searchPublicChat', username: HIRIFY_BOT });
   const after = (m: Td) => Number(m.date) * 1000 >= since.getTime();
   const { messages } = await botHistory(b, Number(chat.id), (all) => !after(all.at(-1)!));
-  return messages.filter((m) => after(m) && !m.is_outgoing && !vacanciesOf(m).length).map(skippedOf).reverse();
+  return messages.filter((m) => after(m) && !m.is_outgoing).reverse();
 }
+
+/**
+ * The bot's messages since `since` that name no vacancy, read or not: its news of the applications sent through Hirify
+ * (a refusal names hirify.me/applications/<id> in its button), read by the mail check as letters (the user's decision,
+ * 2026-12-05). Null when Telegram is not set up here.
+ */
+export const hirifyNotices = async (since: Date): Promise<HirifySkipped[] | null> =>
+  (await botSince(since))?.filter((m) => !vacanciesOf(m).length).map(skippedOf) ?? null;
 
 /**
  * When each vacancy of the bot's alerts came, since `since`, read or not (the dashboard's "Applications by day": what came in
  * that day, the user's decision 2026-12-08); only the times, never the texts. Null when Telegram is not set up here.
  */
-export async function hirifyArrivals(since: Date): Promise<string[] | null> {
-  if (!built() || !readConfig()) return null;
-  const b = await open();
-  if ((await b.settled())['@type'] !== 'authorizationStateReady') return null;
-  const chat = await b.call({ '@type': 'searchPublicChat', username: HIRIFY_BOT });
-  const after = (m: Td) => Number(m.date) * 1000 >= since.getTime();
-  const { messages } = await botHistory(b, Number(chat.id), (all) => !after(all.at(-1)!));
-  return messages.filter((m) => after(m) && !m.is_outgoing).flatMap((m) => vacanciesOf(m).map(() => atOf(m))).reverse();
-}
+export const hirifyArrivals = async (since: Date): Promise<string[] | null> =>
+  (await botSince(since))?.flatMap((m) => vacanciesOf(m).map(() => atOf(m))) ?? null;
 
 /**
  * Marks the bot's message read, with every one before it (Telegram keeps one "read up to" per chat). The bridge lets

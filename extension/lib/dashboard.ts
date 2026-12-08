@@ -42,7 +42,7 @@ export type Turn = 'me' | 'them' | 'both' | 'meeting';
 export type Focus = 'ai' | 'dwh' | 'pharma' | 'finance';
 
 const FOCUS: Record<Focus, QuestionId> = { ai: 'q4', dwh: 'q5', pharma: 'q6', finance: 'q7' };
-const DAY = 86_400_000;
+export const DAY = 86_400_000;
 export const QUIET_DAYS = 7;
 
 export interface Analysis {
@@ -321,14 +321,15 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   };
 }
 
-/** A day of the chart "Applications by day": sent that day, and decided otherwise (not to apply). */
-export interface WorkDay { day: Date; sent: number; other: number }
+/** A day of the chart "Applications by day": sent that day, decided otherwise (not to apply), and the Hirify bot's vacancies that came. */
+interface WorkDay { day: Date; sent: number; other: number; came: number }
 
 /**
  * The user's work on each of the last days, the oldest first (the user's decision, 2026-12-08: every decision counts):
  * the applications sent (by their time), and the vacancies decided without one, on the day of the decision: an outcome
  * of the user's (not an offer), or the model's "not mine at all" (q1, on the day of its first analysis), whichever came
- * first. An outcome of a page never analysed (the Hirify window's "Not mine") counts too, once per click.
+ * first. An outcome of a page never analysed (the Hirify window's "Not mine") counts too, once per click. `arrivals`: when the
+ * Hirify bot's vacancies came.
  */
 type WorkFields = Pick<Vacancy, 'appliedAt' | 'sent' | 'userOutcome' | 'phase' | 'failed' | 'analysedAt' | 'keys'>;
 /** An outcome of the user's that is a decision (an offer is not). */
@@ -336,9 +337,14 @@ const decisionAt = (o: Outcome | undefined) => (o && o.at && o.kind !== 'offer' 
 /** When a vacancy not sent was decided: an outcome of the user's or the model's "not mine at all", whichever came first. */
 const refusedAt = (v: WorkFields) => [decisionAt(v.userOutcome), v.phase === 'unfit' && v.failed.includes('q1') ? v.analysedAt : undefined].filter((x): x is string => !!x).sort()[0];
 
-export function workByDay(list: WorkFields[], outcomes: Record<string, Outcome>, days: number, now = new Date()): WorkDay[] {
-  const out = Array.from({ length: days }, (_, i) => ({ day: new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1 - i)), sent: 0, other: 0 }));
-  const dayOf = (at: string | undefined) => (at ? out.find(({ day }) => day.toDateString() === new Date(at).toDateString()) : undefined);
+export function workByDay(list: WorkFields[], outcomes: Record<string, Outcome>, arrivals: string[], days: number, now = new Date()): WorkDay[] {
+  const out = Array.from({ length: days }, (_, i) => ({ day: new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1 - i)), sent: 0, other: 0, came: 0 }));
+  const byDay = new Map(out.map((d) => [d.day.toDateString(), d]));
+  const dayOf = (at: string | undefined) => (at ? byDay.get(new Date(at).toDateString()) : undefined);
+  for (const at of arrivals) {
+    const d = dayOf(at);
+    if (d) d.came++;
+  }
   for (const v of list) {
     if (v.sent) {
       const d = dayOf(v.appliedAt);

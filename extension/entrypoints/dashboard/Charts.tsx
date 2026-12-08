@@ -1,7 +1,7 @@
 import { locale, tr } from '../../../shared/i18n.ts';
 import { templateLabel } from '../../../shared/analysis.ts';
 import type { Outcome } from '../../../shared/marks.ts';
-import { type Resolution, type Share, type Vacancy, funnel, isDecided, shares, workByDay } from '../../lib/dashboard.ts';
+import { type Resolution, type Share, type Vacancy, DAY, funnel, isDecided, shares, workByDay } from '../../lib/dashboard.ts';
 import { resolutionLabel } from '../../lib/stage.ts';
 import { RESOLUTIONS, focusLabel, percent, siteLabel } from './common.ts';
 
@@ -10,7 +10,7 @@ export const DAYS = 14;
 /** An application with no answer for longer than this is drawn as a stop (the user's decision, 2026-12-08). */
 const SILENT_DAYS = 30;
 /** Whole days since it was sent. */
-const silentFor = (v: Vacancy) => Math.floor((Date.now() - Date.parse(v.appliedAt ?? v.last.at)) / 86_400_000);
+const silentFor = (v: Vacancy) => Math.floor((Date.now() - Date.parse(v.appliedAt ?? v.last.at)) / DAY);
 
 /** How the ended ones are drawn in the funnel: a refusal red, an offer green, the rest grey. */
 const endColor = (r: Resolution) => (r === 'rejected' ? 'no' : r === 'offer' ? 'yes' : 'other');
@@ -43,22 +43,24 @@ export function Funnel({ list }: { list: Vacancy[] }) {
   const stopped = (ended: Partial<Record<Resolution, number>>) =>
     RESOLUTIONS.filter((r) => r !== 'offer' && ended[r]).map((r) => ({ cls: endColor(r), n: ended[r]!, what: resolutionLabel(r) }));
   const going = tr('дальше', 'went on');
+  // Of the applications (the user's request, 2026-12-08): no answer for over `SILENT_DAYS` is a stop too (an automatic
+  // "received" is no answer), and of those still waiting, the ones with a "received" are told apart.
+  const waiting = list.filter((v) => v.sent && !v.answered && !v.resolution);
+  const silentAll = waiting.filter((v) => silentFor(v) > SILENT_DAYS).length;
+  const receivedAll = waiting.filter((v) => v.received && silentFor(v) <= SILENT_DAYS).length;
   const rows: Row[] = [
     {
       key: 'in', label: tr('На входе', 'In'), count: input, share: '',
       left: [{ cls: 'other', n: refused.length, what: tr('не стал откликаться', 'decided not to apply') }],
       // Not sent but going on (a draft, a letter or an interview: `turn`); the rest, not decided, are the table's filter.
-      right: [{ cls: 'on', n: sent, what: tr('откликнулся', 'applied') }, { cls: 'wait', n: list.filter((v) => !v.sent && !isDecided(v) && v.turn).length, what: tr('в работе без отклика', 'going on, not sent') }],
+      right: [{ cls: 'on', n: sent, what: tr('откликнулся', 'applied') }, { cls: 'wait', n: list.filter((v) => !isDecided(v) && v.turn).length, what: tr('в работе без отклика', 'going on, not sent') }],
     },
     ...steps.map(({ step, round, count, ended }, i): Row => {
       const next = steps[i + 1]?.count ?? 0;
       const offer = ended.offer ?? 0;
       const last = i === steps.length - 1;
-      // Of the applications (the user's request, 2026-12-08): no answer for over `SILENT_DAYS` is a stop too (an automatic
-      // "received" is no answer), and of those still waiting, the ones with a "received" are told apart.
-      const waiting = step === 'sent' ? list.filter((v) => v.sent && !v.answered && !v.resolution) : [];
-      const silent = waiting.filter((v) => silentFor(v) > SILENT_DAYS).length;
-      const received = waiting.filter((v) => v.received && silentFor(v) <= SILENT_DAYS).length;
+      const silent = step === 'sent' ? silentAll : 0;
+      const received = step === 'sent' ? receivedAll : 0;
       const left = [...stopped(ended), ...(silent ? [{ cls: 'silent', n: silent, what: tr(`молчат больше ${SILENT_DAYS} дней`, `silent over ${SILENT_DAYS} days`) }] : [])];
       const still = count - next - offer - left.reduce((n, x) => n + x.n, 0) - received;
       const stillWhat = step === 'sent' ? tr('ждут ответа', 'waiting for an answer') : step === 'answered' ? tr('ждут собеса', 'waiting for an interview') : last ? tr('идёт процесс', 'in process') : tr('ждут следующего раунда', 'waiting for the next round');
@@ -79,6 +81,7 @@ export function Funnel({ list }: { list: Vacancy[] }) {
     }),
   ];
   const present = RESOLUTIONS.filter((r) => r !== 'offer' && steps.some((s) => s.ended[r]));
+  const drawn = new Set(rows.flatMap((r) => [...r.left, ...r.right]).filter((p) => p.n > 0).map((p) => p.cls));
   const side = (parts: Row['left'], cls: string) => {
     const shown = parts.filter((p) => p.n > 0);
     const total = shown.reduce((n, p) => n + p.n, 0);
@@ -107,9 +110,9 @@ export function Funnel({ list }: { list: Vacancy[] }) {
       </ol>
       <div className="muted small legend">
         <span><span className="swatch on" /> {tr('пошли дальше', 'went on')}</span>
-        {rows.some((r) => r.right.some((p) => p.cls === 'wait' && p.n > 0)) && <span><span className="swatch wait" /> {tr('ждут ответа, собеса, раунда; в работе', 'waiting: an answer, an interview, a round; going on')}</span>}
-        {rows.some((r) => r.right.some((p) => p.cls === 'got' && p.n)) && <span><span className="swatch got" /> {tr('автоответ «получено»', 'automatic “received”')}</span>}
-        {rows.some((r) => r.left.some((p) => p.cls === 'silent')) && <span><span className="swatch silent" /> {tr(`молчат больше ${SILENT_DAYS} дней`, `silent over ${SILENT_DAYS} days`)}</span>}
+        {drawn.has('wait') && <span><span className="swatch wait" /> {tr('ждут ответа, собеса, раунда; в работе', 'waiting: an answer, an interview, a round; going on')}</span>}
+        {drawn.has('got') && <span><span className="swatch got" /> {tr('автоответ «получено»', 'automatic “received”')}</span>}
+        {drawn.has('silent') && <span><span className="swatch silent" /> {tr(`молчат больше ${SILENT_DAYS} дней`, `silent over ${SILENT_DAYS} days`)}</span>}
         {refused.length > 0 && <span><span className="swatch other" /> {tr('не стал откликаться', 'decided not to apply')}</span>}
         {present.map((r) => <span key={r}><span className={`swatch ${endColor(r)}`} /> {resolutionLabel(r)}</span>)}
         {steps.some((s) => s.ended.offer) && <span><span className="swatch yes" /> {resolutionLabel('offer')}</span>}
@@ -124,9 +127,10 @@ export function Funnel({ list }: { list: Vacancy[] }) {
  * sent, then the other decisions), which may be less or more than what came (the user's request, 2026-12-08).
  */
 export function Days({ list, outcomes, arrivals }: { list: Vacancy[]; outcomes: Record<string, Outcome>; arrivals: string[] | null }) {
-  const days = workByDay(list, outcomes, DAYS).map((d) => ({ ...d, came: arrivals ? arrivals.filter((at) => new Date(at).toDateString() === d.day.toDateString()).length : 0 }));
+  const days = workByDay(list, outcomes, arrivals ?? [], DAYS);
   const done = (d: (typeof days)[number]) => d.sent + d.other;
-  const max = Math.max(1, ...days.map((d) => Math.max(d.came, done(d))));
+  const peak = Math.max(...days.map((d) => Math.max(d.came, done(d))));
+  const max = Math.max(1, peak);
   const sum = (n: number, f: (d: (typeof days)[number]) => number) => days.slice(-n).reduce((s, d) => s + f(d), 0);
   const dayText = (d: Date) => d.toLocaleDateString(locale(), { day: '2-digit', month: '2-digit' });
   const line = (n: number) => (
@@ -156,7 +160,7 @@ export function Days({ list, outcomes, arrivals }: { list: Vacancy[]; outcomes: 
           );
         })}
       </ol>
-      <div className="row small muted axis"><span>{dayText(days[0]!.day)}</span><span>{tr('максимум', 'maximum')}: {Math.max(...days.map((d) => Math.max(d.came, done(d))))}</span><span>{dayText(days.at(-1)!.day)}</span></div>
+      <div className="row small muted axis"><span>{dayText(days[0]!.day)}</span><span>{tr('максимум', 'maximum')}: {peak}</span><span>{dayText(days.at(-1)!.day)}</span></div>
       <div className="muted small legend">
         <span><span className="swatch on" /> {tr('отклики', 'applications')}</span>
         <span><span className="swatch other" /> {tr('решено без отклика', 'decided without applying')}</span>
