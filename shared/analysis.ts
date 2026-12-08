@@ -61,7 +61,7 @@ const QUESTIONS_RU: Record<QuestionId, string> = {
   q5: 'Вакансия с акцентом на datawarehouse/BI?',
   q6: 'Компания/проект из области фармы/Healthcare?',
   q7: 'Компания/проект из области крипто/банкинга?',
-  q8: 'PM or PMO?',
+  q8: 'PM or Dir?',
   q9: 'Красные флаги или почему это не моё',
   q10: 'Уникальное: почему это моё',
 };
@@ -74,7 +74,7 @@ const QUESTIONS_EN: Record<QuestionId, string> = {
   q5: 'Is the job focused on data warehouse/BI?',
   q6: 'Is the company/project in pharma/healthcare?',
   q7: 'Is the company/project in crypto/banking?',
-  q8: 'PM or PMO?',
+  q8: 'PM or Dir?',
   q9: 'Red flags, or why it is not mine',
   q10: 'Unique: why it is mine',
 };
@@ -90,7 +90,7 @@ const SHORT_RU: Record<QuestionId, string> = {
   q5: 'Акцент на DWH/BI?',
   q6: 'Фарма/Healthcare?',
   q7: 'Крипто/банкинг?',
-  q8: 'PM or PMO?',
+  q8: 'PM or Dir?',
   q9: 'Красные флаги',
   q10: 'Почему это моё',
 };
@@ -103,7 +103,7 @@ const SHORT_EN: Record<QuestionId, string> = {
   q5: 'DWH/BI focus?',
   q6: 'Pharma/healthcare?',
   q7: 'Crypto/banking?',
-  q8: 'PM or PMO?',
+  q8: 'PM or Dir?',
   q9: 'Red flags',
   q10: 'Why it is mine',
 };
@@ -137,9 +137,12 @@ export function visibleQuestions(r: AnalysisResult): QuestionId[] {
   });
 }
 
-/** The word shown in bold: Да/Нет (Yes/No), PM/PMO for q8, none for 9 and 10. */
+/** The PMO template's name for the user (the user's decision, 2026-12-08: its folder is masterCV\Director). */
+export const PMO_LABEL = 'Dir';
+
+/** The word shown in bold: Да/Нет (Yes/No), PM/Dir for q8, none for 9 and 10. */
 export function answerWord(id: QuestionId, a: Answer): string {
-  if (id === 'q8') return a.answer === 'yes' ? 'PM' : 'PMO';
+  if (id === 'q8') return a.answer === 'yes' ? 'PM' : PMO_LABEL;
   if (id === 'q9' || id === 'q10') return '';
   return a.answer === 'yes' ? tr('Да', 'Yes') : tr('Нет', 'No');
 }
@@ -171,7 +174,7 @@ export function cvTemplate(r: AnalysisResult): CvTemplate {
   return r.answers.q8.answer === 'yes' ? 'standard' : 'pmo';
 }
 
-export const templateLabel = (t: Template): string => (t === 'not_mine' ? tr('не моя', 'not mine') : t === 'pmo' ? 'PMO' : 'PM');
+export const templateLabel = (t: Template): string => (t === 'not_mine' ? tr('не моя', 'not mine') : t === 'pmo' ? PMO_LABEL : 'PM');
 
 export function failedFilters(r: AnalysisResult): QuestionId[] {
   return FILTERS.filter((id) => r.answers[id].answer === 'no');

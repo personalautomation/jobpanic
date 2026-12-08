@@ -178,7 +178,7 @@ In the copied report filters 1-3 show the justification on Нет, questions 4-8
 q2 "Нет" is orange in the panel (the answer stays strict; the user often applies anyway when the role fits). q3 fails only on
 another required language (desirable is not required); required working Portuguese is the hidden `q3_pt` (`portuguese` in the
 result): an orange «нужен PT» on line 3 and q9 shown, no failed filter.
-q8 "PM or PMO?" answers **PM**/**PMO** and links to the master resume: the click creates
+q8 "PM or Dir?" answers **PM**/**Dir** (Dir = the PMO template, masterCV\Director; `PMO_LABEL`) and links to the master resume: the click creates
 `<root>\<Company> (<Position>) YYYY-MM-DD HHmm\` with a copy of it, `vacancy.md`, `analysis-session.txt`, and opens it
 in Word (never overwrites). q9 red flags: shown only when a filter failed or working Portuguese is required. q10 unique fit: shown only
 when the role is mine and the model found something beyond q4-q7. No "Шаблон:" line on top. Text B starts with

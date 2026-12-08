@@ -246,7 +246,7 @@ describe('switching the resume template', () => {
   it('makes the first copy from the chosen template', async () => {
     const { folder, app } = await prepare(save('1'), 'pmo');
     expect(app).toMatchObject({ cvFile: 'CV_X.docx', masterFile: 'Director/CV_X.docx', chosenTemplate: 'pmo' });
-    expect(read(folder, 'changes.md')).toContain('шаблон PMO, выбран вручную');
+    expect(read(folder, 'changes.md')).toContain('шаблон Dir, выбран вручную');
   });
 
   it('replaces an accepted copy, kept in old; asked twice, builds once; and back', async () => {
@@ -283,7 +283,7 @@ describe('switching the resume template', () => {
     const dir = save('1');
     const { folder } = await prepare(dir);
     fs.renameSync(path.join(masterCvDir, 'Director', 'CV_X.docx'), path.join(masterCvDir, 'Director', 'x.txt'));
-    await expect(prepare(dir, 'pmo')).rejects.toThrow('PMO');
+    await expect(prepare(dir, 'pmo')).rejects.toThrow('шаблона Dir');
     fs.renameSync(path.join(masterCvDir, 'Director', 'x.txt'), path.join(masterCvDir, 'Director', 'CV_X.docx'));
     setMark(folder, { kind: 'applied', value: true, at: new Date().toISOString() });
     await expect(prepare(dir, 'pmo')).rejects.toThrow('отправлен');

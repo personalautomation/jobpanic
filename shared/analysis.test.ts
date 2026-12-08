@@ -79,9 +79,9 @@ describe('missingKeywords', () => {
 });
 
 describe('q8, q9, q10', () => {
-  it('q8 shows PM or PMO instead of Да/Нет', () => {
-    expect(renderLine('q8', yes('нет подчинённых PM'))).toBe('8. PM or PMO? **PM** — 90%: нет подчинённых PM');
-    expect(renderLine('q8', no())).toBe('8. PM or PMO? **PMO** — 80%');
+  it('q8 shows PM or Dir instead of Да/Нет', () => {
+    expect(renderLine('q8', yes('нет подчинённых PM'))).toBe('8. PM or Dir? **PM** — 90%: нет подчинённых PM');
+    expect(renderLine('q8', no())).toBe('8. PM or Dir? **Dir** — 80%');
   });
   it('q9 shows only when a filter failed, q10 only when special and mine', () => {
     expect(visibleQuestions(sample())).not.toContain('q9');

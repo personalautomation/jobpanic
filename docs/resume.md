@@ -31,7 +31,7 @@ Tracked changes must stay minimal: only the changed characters/words.
 sent (`cvSessionId` in application.json): a re-analysis rebuilds it on the next q8 click (not the source tab's own analysis, `sourceOf`):
 the old copy, its changes.md and vacancy.md move to `old\`, position and master are decided again from
 the new analysis, vacancy.md is replaced. Rejecting all changes must give back the master exactly.
-The small red "⇄PMO" / "⇄PM" right before the answer in line 8, always on its line (`template` in `/sessions/:id/cv`; not shown once the application is sent, and refused then)
+The small red "⇄Dir" / "⇄PM" right before the answer in line 8, always on its line (`template` in `/sessions/:id/cv`; not shown once the application is sent, and refused then)
 does what the q8 link does, from the other template. The choice is `chosenTemplate` in application.json: it wins over q8, also
 of a newer analysis, until switched again; the answer in line 8 and the report stay the model's. An existing copy, accepted too, moves to `old\` with its
 changes.md; the new one is built from the same analysis (`cvSessionId`), with the same position and vacancy.md, unless the panel's is newer.

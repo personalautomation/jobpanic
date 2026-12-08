@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { type AnalysisResult, type Answer, type CvTemplate, cvTemplate, type Industry, type PostProcessed, MASTER_FOLDERS, templateOfFile } from '../../shared/analysis.ts';
+import { type AnalysisResult, type Answer, type CvTemplate, cvTemplate, type Industry, type PostProcessed, MASTER_FOLDERS, templateLabel, templateOfFile } from '../../shared/analysis.ts';
 import { locale, q, tr } from '../../shared/i18n.ts';
 import { ruleFile, toWindowsPath } from './config.ts';
 import { tailorDocx, type TailorResult } from './docx.ts';
@@ -23,14 +23,14 @@ import { canonicalUrl, sameLink } from '../../shared/urls.ts';
 import { findMatches, savedDescription, vacancyGroup } from './vacancy-match.ts';
 import { setMainUrl } from './main-url.ts';
 
-/** Master resume for a template: the .docx with "PMO" in its name for PMO, the other one for PM. */
+/** Master resume for a template: the .docx in its folder (masterCV\\PM, masterCV\\Director). */
 export function findMasterCv(masterCvDir: string, template: 'standard' | 'pmo'): string {
   if (!fs.existsSync(masterCvDir)) throw new Error(tr(`Нет папки мастер-резюме: ${toWindowsPath(masterCvDir)}`, `No master resume folder: ${toWindowsPath(masterCvDir)}`));
   // One folder per template (masterCV\PM, masterCV\Director): the file name says nothing.
   const dir = path.join(masterCvDir, MASTER_FOLDERS[template]);
   const docs = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.toLowerCase().endsWith('.docx') && !f.startsWith('~$')) : [];
   const pick = docs.length ? `${MASTER_FOLDERS[template]}/${docs[0]}` : undefined;
-  if (!pick) throw new Error(tr(`В ${toWindowsPath(dir)} нет резюме для шаблона ${template === 'pmo' ? 'PMO' : 'PM'}.`, `${toWindowsPath(dir)} has no resume for the ${template === 'pmo' ? 'PMO' : 'PM'} template.`));
+  if (!pick) throw new Error(tr(`В ${toWindowsPath(dir)} нет резюме для шаблона ${templateLabel(template)}.`, `${toWindowsPath(dir)} has no resume for the ${templateLabel(template)} template.`));
   return path.join(masterCvDir, pick);
 }
 
@@ -484,8 +484,8 @@ function changesReport(c: {
     '',
     `${tr('Создано', 'Created')}: ${new Date().toLocaleString(locale())}`,
     tr(
-      `Мастер-резюме: ${path.basename(c.master)} (шаблон ${c.template === 'pmo' ? 'PMO' : 'PM'}, ${c.chosen ? 'выбран вручную' : 'по ответу на вопрос 8'})`,
-      `Master resume: ${path.basename(c.master)} (${c.template === 'pmo' ? 'PMO' : 'PM'} template, ${c.chosen ? 'chosen by hand' : 'from the answer to question 8'})`,
+      `Мастер-резюме: ${path.basename(c.master)} (шаблон ${templateLabel(c.template)}, ${c.chosen ? 'выбран вручную' : 'по ответу на вопрос 8'})`,
+      `Master resume: ${path.basename(c.master)} (${templateLabel(c.template)} template, ${c.chosen ? 'chosen by hand' : 'from the answer to question 8'})`,
     ),
     tr(
       'В Word правки видны как исправления (вкладка «Рецензирование», автор JobPanic): их можно принять или отклонить по одной.',
