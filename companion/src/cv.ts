@@ -571,6 +571,6 @@ function changesReport(c: {
   if (c.tailored.titlesProblem)
     lines.push(tr(`Не всё получилось: ${c.tailored.titlesProblem}. Проверьте резюме и rules/cv-tailoring.json.`, `Not everything worked: ${c.tailored.titlesProblem}. Check the resume and rules/cv-tailoring.json.`));
   if (!c.tailored.titles.length && !c.tailored.titlesProblem)
-    lines.push(tr('Без изменений: названия уже такие, как нужно.', 'Unchanged: the titles are already as needed.'));
+    lines.push(tr('Без изменений.', 'Unchanged.'));
   return lines.join('\n') + '\n';
 }
