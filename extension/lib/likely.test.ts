@@ -42,4 +42,6 @@ it('suggests the outcome it has, then Дубль when sent or analysed before, �
   expect(likelyAction(d({ no: 'q2' }), null, null, '', true)).toBe('gone');
   expect(likelyAction(d({ cached: true, sameUrl: false }), v({ sent: true }), null, '', true)).toBe('duplicate');
   expect(likelyAction(d(), v({ resolution: 'offer' }), null, '', true)).toBeNull();
+  expect(likelyAction(d(), v({ sent: true, appliedAt: '2026-12-08T10:05:00.000Z' }), null, '2026-12-08T10:00:00.000Z', true)).toBeNull();
+  expect(likelyAction(d({ cached: true, sameUrl: true }), v({}), { status: 'prepared' } as Application, '', true)).toBe('gone');
 });
