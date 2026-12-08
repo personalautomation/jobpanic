@@ -119,7 +119,7 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
   if (!file || !fs.existsSync(file)) return refuse(tr('В папке вакансии нет резюме.', 'The vacancy folder has no resume.'));
   const known = new Set(vacancyEmails(rootDir, processed, vacancyFileText(ref.folder), app, offer).map((c) => c.address));
   const strangers = wanted.filter((a) => !known.has(a));
-  if (!wanted.length || strangers.length) return refuse(tr(`Этих адресов нет в тексте вакансии: ${strangers.join(', ')}`, `These addresses are not in the vacancy text: ${strangers.join(', ')}`));
+  if (!wanted.length || strangers.length) return refuse(tr(`Этих адресов нет среди адресов вакансии для отклика: ${strangers.join(', ')}`, `These addresses are not among the vacancy's addresses to apply to: ${strangers.join(', ')}`));
   // A letter cannot be taken back: one address gets it once (no draft to it either, the panel offers none).
   const sentTo = new Set((app.emailDrafts ?? []).filter((d) => d.sent).flatMap((d) => d.to.map((a) => a.toLowerCase())));
   const again = wanted.filter((a) => sentTo.has(a));
