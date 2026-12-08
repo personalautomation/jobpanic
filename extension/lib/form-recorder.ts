@@ -3,7 +3,7 @@
 import { type FormField, type FormFile, type FormPages, type FormPress, type FormRecord, type SeenField, isEmpty, mergeFields, sameAnswer } from '../../shared/forms.ts';
 import { GMAIL } from '../../shared/mail.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
-import { DIALOG, type Found, type Picked, closest, isInside, pageMarkup, scan } from './form-scan.ts';
+import { DIALOG, type Found, type Picked, closest, isInside, pageMarkup, scan, squeeze } from './form-scan.ts';
 
 export const FORMS_PORT = 'forms';
 /**
@@ -120,7 +120,7 @@ export function recordForms(): void {
     if (!r?.startedAt) return;
     const last = r.presses.at(-1);
     if (submit && last && Date.now() - Date.parse(last.at) < SAME_PRESS_MS) return;
-    r.presses.push({ at: new Date().toISOString(), text: text.replace(/\s+/g, ' ').trim().slice(0, 80), url: location.href });
+    r.presses.push({ at: new Date().toISOString(), text: squeeze(text, 80), url: location.href });
     send(r, r.presses.length);
   }
 
@@ -135,8 +135,9 @@ export function recordForms(): void {
     const r = state.recording;
     if (!r?.startedAt || !files.length) return;
     for (const f of files) {
+      if (r.files.some((x) => x.name === f.name && x.size === f.size && x.lastModified === f.lastModified)) continue; // a drop, then its change
       const sha256 = f.size > HASH_BYTES ? '' : [...new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()))].map((b) => b.toString(16).padStart(2, '0')).join('');
-      if (!r.files.some((x) => x.sha256 === sha256 && x.name === f.name)) r.files.push({ at: new Date().toISOString(), name: f.name, size: f.size, type: f.type, lastModified: f.lastModified, sha256 });
+      r.files.push({ at: new Date().toISOString(), name: f.name, size: f.size, type: f.type, lastModified: f.lastModified, sha256 });
     }
     if (state.recording === r) send(r);
   }
@@ -195,14 +196,12 @@ export function recordForms(): void {
         break;
       }
       case 'keydown': {
-        if (!found.length) read();
         const { key } = ev as KeyboardEvent;
         // A button pressed from the keyboard, as by the pointer: no pointerdown, and no submit when it is not a form's.
         const button = (key === 'Enter' || key === ' ') && !(ev as KeyboardEvent).repeat && path[0] instanceof Element && path[0].matches(BUTTON) ? path[0] : undefined;
-        if (button) read();
+        if (!found.length || button || key === 'Enter') read();
         if (button && !fieldAt(path)) pressed(button);
         if (key === 'Enter') {
-          read();
           const el = path[0];
           const id = el instanceof Element && el.getAttribute('aria-activedescendant');
           if (id) pick(((el as Element).getRootNode() as Document).getElementById?.(id) ?? document.getElementById(id));
@@ -221,14 +220,14 @@ export function recordForms(): void {
         lastKey = target.field.key;
         recent.set(lastKey, Date.now());
         read(); // a file dropped first begins the form, and its files belong to it
-        void addFiles([...(ev as DragEvent).dataTransfer!.files]).catch(guard((e: unknown) => { throw e; }));
+        void addFiles([...(ev as DragEvent).dataTransfer!.files]).catch(failed);
         break;
       }
       case 'change': { // now: sites clear a file field as soon as they have read it
         touch(path, false);
         read();
         const input = path[0];
-        if (input instanceof HTMLInputElement && input.type === 'file') void addFiles([...(input.files ?? [])]).catch(guard((e: unknown) => { throw e; }));
+        if (input instanceof HTMLInputElement && input.type === 'file') void addFiles([...(input.files ?? [])]).catch(failed);
         break;
       }
       case 'submit':
@@ -259,6 +258,10 @@ export function recordForms(): void {
   }
 
   const listener = guard(onEvent);
+  /** A failure of the work an event began, as one of the event itself. */
+  const failed = guard((e: unknown) => {
+    throw e;
+  });
   const events = ['focusin', 'pointerdown', 'click', 'keydown', 'input', 'change', 'drop', 'submit', 'pagehide'];
 
   function stop() {

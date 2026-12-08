@@ -62,7 +62,7 @@ function* walk(root: ParentNode): Generator<HTMLElement> {
 }
 
 const shown = (el: Element) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
-const squeeze = (s: string, max = 500) => s.replace(/\s+/g, ' ').trim().slice(0, max);
+export const squeeze = (s: string, max = 500) => s.replace(/\s+/g, ' ').trim().slice(0, max);
 
 const NO_TEXT = 'script, style, noscript, template, svg, select, textarea, input, button, [role="listbox"], [role="option"], [role="alert"], [aria-live], [contenteditable=""], [contenteditable="true"]';
 

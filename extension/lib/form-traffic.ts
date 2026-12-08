@@ -9,6 +9,7 @@ const KINDS = ['main_frame', 'sub_frame', 'xmlhttprequest', 'ping', 'other'] as 
 const KEEP_MS = 120_000;
 /** Of a body only its start is looked into for file names and operations (UTF-8, as browsers send them). */
 const LOOK_BYTES = 256 * 1024;
+const utf8 = new TextDecoder();
 
 /** Of the query's values only an operation's name (`op=ApiSubmitApplication`): the others can be answers or tokens. */
 export function cleanUrl(href: string): string {
@@ -37,7 +38,7 @@ export function bodyOf(body?: Body | null): FormRequest['body'] | undefined {
   for (const part of body.raw ?? []) {
     if (part.file) files.add(part.file.split(/[\\/]/).pop()!);
     if (!part.bytes) continue;
-    if (size < LOOK_BYTES) text += new TextDecoder().decode(part.bytes.slice(0, LOOK_BYTES - size));
+    if (size < LOOK_BYTES) text += utf8.decode(new Uint8Array(part.bytes, 0, Math.min(part.bytes.byteLength, LOOK_BYTES - size)));
     size += part.bytes.byteLength;
   }
   for (const [, name] of text.matchAll(/filename="([^"\r\n]{1,200})"/g)) files.add(name!);
@@ -65,11 +66,13 @@ export function watchTraffic(tabId: number): Traffic {
   if (!wr) return { between: () => [], stop: () => {} };
   const seen = new Map<string, FormRequest & { t: number }>();
   const filter = { urls: ['<all_urls>'], tabId, types: [...KINDS] };
-  const at = (id: string) => seen.get(id);
 
   const onBefore = (d: { requestId: string; timeStamp: number; method: string; url: string; type: string; requestBody?: Body | null }) => {
     const now = Date.now();
-    for (const [id, r] of seen) if (now - r.t > KEEP_MS) seen.delete(id);
+    for (const [id, r] of seen) { // in the order they began
+      if (now - r.t <= KEEP_MS) break;
+      seen.delete(id);
+    }
     const url = cleanUrl(d.url);
     if (!url.startsWith('http')) return undefined;
     const body = bodyOf(d.requestBody);
@@ -77,19 +80,19 @@ export function watchTraffic(tabId: number): Traffic {
     return undefined;
   };
   const onSend = (d: { requestId: string; requestHeaders?: { name: string; value?: string }[] }) => {
-    const r = at(d.requestId);
+    const r = seen.get(d.requestId);
     const sent = header(d.requestHeaders, 'content-type');
     if (r && sent) r.sent = sent;
   };
   const onDone = (d: { requestId: string; statusCode: number; responseHeaders?: { name: string; value?: string }[] }) => {
-    const r = at(d.requestId);
+    const r = seen.get(d.requestId);
     if (!r) return;
     r.status = d.statusCode;
     const got = header(d.responseHeaders, 'content-type');
     if (got) r.got = got;
   };
   const onError = (d: { requestId: string; error: string }) => {
-    const r = at(d.requestId);
+    const r = seen.get(d.requestId);
     if (r) r.error = d.error;
   };
 
@@ -99,7 +102,7 @@ export function watchTraffic(tabId: number): Traffic {
   wr.onErrorOccurred.addListener(onError as any, filter as any);
 
   return {
-    between: (from, to) => [...seen.values()].filter((r) => r.t >= from && r.t <= to).map(({ t, ...r }) => ({ ...r })),
+    between: (from, to) => [...seen.values()].filter((r) => r.t >= from && r.t <= to).map(({ t, ...r }) => r),
     stop() {
       wr.onBeforeRequest.removeListener(onBefore as any);
       wr.onSendHeaders.removeListener(onSend as any);

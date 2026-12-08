@@ -166,17 +166,19 @@ const isDate = (v: unknown): v is string => isText(v) && !Number.isNaN(Date.pars
 /** id and the numbers of the pages become parts of file names. */
 export function isSavedForm(v: any): v is SavedForm {
   const r = v?.record;
+  const list = (x: unknown, ok: (e: any) => boolean) => x === undefined || (Array.isArray(x) && x.every(ok));
+  const pages = (x: unknown, name: RegExp) => !!x && typeof x === 'object' && Object.entries(x).every(([n, html]) => name.test(n) && isText(html));
   return (
     isText(r?.id) && /^[\w-]{8,64}$/.test(r.id) && isDate(r.startedAt) && isDate(r.updatedAt) && isText(r.url) && isText(r.pageTitle) &&
     Array.isArray(r.fields) &&
     r.fields.every((f: any) =>
       [f?.key, f?.section, f?.question, f?.type].every(isText) && isAnswer(f.answer) && typeof f.byUser === 'boolean' &&
-      (f.options === undefined || (Array.isArray(f.options) && f.options.every(isText)))) &&
-    (r.presses === undefined || (Array.isArray(r.presses) && r.presses.every((p: any) => isDate(p?.at) && isText(p.text) && isText(p.url)))) &&
-    (r.files === undefined || (Array.isArray(r.files) && r.files.every((f: any) => isText(f?.name) && typeof f.size === 'number' && isText(f.sha256)))) &&
-    !!v.pages && typeof v.pages === 'object' && Object.entries(v.pages).every(([n, html]) => /^\d{1,3}$/.test(n) && isText(html)) &&
-    (v.after === undefined || (!!v.after && typeof v.after === 'object' && Object.entries(v.after).every(([n, html]) => /^\d{1,3}-\d{1,3}$/.test(n) && isText(html)))) &&
-    (v.network === undefined || (Array.isArray(v.network) && v.network.every((q: any) => isText(q?.id) && isDate(q.at) && isText(q.url) && isText(q.method) && isText(q.kind)))) &&
+      list(f.options, isText)) &&
+    list(r.presses, (p) => isDate(p?.at) && isText(p.text) && isText(p.url)) &&
+    list(r.files, (f) => isText(f?.name) && typeof f.size === 'number' && isText(f.sha256)) &&
+    pages(v.pages, /^\d{1,3}$/) &&
+    (v.after === undefined || pages(v.after, /^\d{1,3}-\d{1,3}$/)) &&
+    list(v.network, (q) => isText(q?.id) && isDate(q.at) && isText(q.url) && isText(q.method) && isText(q.kind)) &&
     (v.owner === undefined || [v.owner?.id, v.owner?.company, v.owner?.title].every(isText))
   );
 }

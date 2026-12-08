@@ -39,6 +39,8 @@ export function watchForms(
   const snapshots = new Map<string, (html: string) => void>();
   /** Of each form the last page read after a press: the same one again is not kept. */
   const lastAfter = new Map<string, string>();
+  /** Of each request passed on, its status then. */
+  const passed = new Map<string, string>();
   const timers: ReturnType<typeof setTimeout>[] = [];
   const traffic = watchTraffic(tabId);
   let closed = false;
@@ -71,7 +73,14 @@ export function watchForms(
         if (closed) return;
         const changed = html && html !== lastAfter.get(recordId);
         if (changed) lastAfter.set(recordId, html);
-        onAfter(recordId, changed ? { [`${n}-${s}`]: html } : {}, traffic.between(at - BEFORE_MS, at + s * 1000));
+        // Only the requests new since the reading before, or with a status since: they are merged by id.
+        const network = traffic.between(at - BEFORE_MS, at + s * 1000).filter((r) => {
+          const now = `${r.status ?? ''}|${r.error ?? ''}`;
+          if (passed.get(r.id) === now) return false;
+          passed.set(r.id, now);
+          return true;
+        });
+        onAfter(recordId, changed ? { [`${n}-${s}`]: html } : {}, network);
       }, s * 1000));
   }
 

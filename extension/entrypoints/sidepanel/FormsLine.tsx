@@ -20,9 +20,8 @@ export function useForms() {
   const save = useCallback((form: SavedForm & { tabUrl: string }) => {
     const { tabUrl, ...saved } = form;
     const all = now.current.forms;
-    // The markup is not needed here.
-    const { after, network, ...rest } = form;
-    const kept = { ...rest, pages: {} };
+    // Only what the panel reads: never the markup.
+    const kept = { record: form.record, owner: form.owner, tabUrl, pages: {} };
     now.current.forms = all.some((f) => f.record.id === form.record.id) ? all.map((f) => (f.record.id === form.record.id ? kept : f)) : [...all, kept];
     setForms(now.current.forms);
     saveForm(saved).then(
