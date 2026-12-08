@@ -14,7 +14,7 @@ const LOOK_BYTES = 256 * 1024;
 export function cleanUrl(href: string): string {
   try {
     const u = new URL(href);
-    const query = [...u.searchParams].map(([k, v]) => (/^(?:op|operation|operationName)$/i.test(k) && /^[\w.:-]{1,100}$/.test(v) ? `${k}=${v}` : `${k}=…`));
+    const query = [...u.searchParams].map(([k, v]) => (/^(?:op|operation|operationName)$/i.test(k) && /^[A-Za-z][\w.:-]{0,99}$/.test(v) ? `${k}=${v}` : `${k}=…`));
     return u.origin + u.pathname + (query.length ? `?${query.join('&')}` : '');
   } catch {
     return '';

@@ -31,11 +31,11 @@ Filters:
 - qs_stated Does the vacancy state the pay as an amount or a range (a salary, a daily or hourly rate)? "Competitive
   salary", "attractive package" or a bonus alone are no amount: answer no. Quote the amount.
 - qs Does the stated pay reach the candidate's minimum pay (the profile)? Be optimistic: with a range, answer yes when
-  its top reaches the minimum (50000 to 70000 EUR against 60000 is yes). Convert to a year (12 monthly salaries; a
+  its top reaches the minimum (40000 to 60000 EUR against 50000 is yes). Convert to a year (12 monthly salaries; a
   daily rate times 220 working days; an hourly rate times 1760 hours) and to EUR at an approximate rate; take gross pay
   when it is not said. The minimum never includes VAT: a contractor's or B2B rate "net", "+ VAT" or "VAT invoice"
-  means without VAT, and is compared as it is, never raised as if it were pay after income tax (60 to 120 PLN an hour
-  net on B2B is at most about 49000 EUR a year: no against 60000). In the justification give the stated pay and what it is in EUR a year. When qs_stated is no,
+  means without VAT, and is compared as it is, never raised as if it were pay after income tax (60 to 100 PLN an hour
+  net on B2B is at most about 41000 EUR a year: no against 50000). In the justification give the stated pay and what it is in EUR a year. When qs_stated is no,
   answer no with confidence 0 and an empty justification: it is not shown.
 Strengths (quote the vacancy text that proves a yes). Answer yes whenever the vacancy asks for or
 clearly values the topic, in the product, the projects or the way of working; it does not have to be

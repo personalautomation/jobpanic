@@ -124,9 +124,8 @@ export function recordForms(): void {
     send(r, r.presses.length);
   }
 
-  /** A button pressed: read before the page handles it ("Next" takes the fields away); one of a form the site filled in begins it. */
+  /** A button pressed, once the page is read (before the page handles it: "Next" takes the fields away); one of a form the site filled in begins it. */
   function pressed(button: Element) {
-    read();
     if (isFilledForm(button)) read(true);
     press((button as HTMLElement).innerText || button.getAttribute('aria-label') || (button as HTMLInputElement).value || '');
   }
@@ -200,6 +199,7 @@ export function recordForms(): void {
         const { key } = ev as KeyboardEvent;
         // A button pressed from the keyboard, as by the pointer: no pointerdown, and no submit when it is not a form's.
         const button = (key === 'Enter' || key === ' ') && !(ev as KeyboardEvent).repeat && path[0] instanceof Element && path[0].matches(BUTTON) ? path[0] : undefined;
+        if (button) read();
         if (button && !fieldAt(path)) pressed(button);
         if (key === 'Enter') {
           read();

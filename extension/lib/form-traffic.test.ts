@@ -6,6 +6,7 @@ it('keeps of a query only the name of an operation: never an answer or a token',
     .toBe('https://jobs.ashbyhq.com/api/non-user-graphql?op=ApiSubmitSingleApplicationFormAction&token=…');
   expect(cleanUrl('https://x.com/api/candidate?firstName=Ilia&city=Lisbon')).toBe('https://x.com/api/candidate?firstName=…&city=…');
   expect(cleanUrl('https://boards.greenhouse.io/acme/jobs/123')).toBe('https://boards.greenhouse.io/acme/jobs/123');
+  expect(cleanUrl('https://x.com/g?operation=3f2a9c1e-7b4d&op=application.submit')).toBe('https://x.com/g?operation=…&op=application.submit');
   expect(cleanUrl('not a url')).toBe('');
 });
 
