@@ -1,0 +1,84 @@
+# Dashboard, notes, applications added by hand (the user's decisions)
+A click on the icon over an empty tab (`lib/empty-tab.ts`; by `pendingUrl` first: a tab may be on its way to a page) turns that tab
+into `entrypoints/dashboard`, without the panel; over the dashboard it updates it. Everything is made in the browser (`lib/dashboard.ts`, a pure
+function, over the engine's `dashboard`: the copies of the applications with the waiting marks, and every analysis), so it works without the companion. With it: `sync` at
+the start and when the user comes back, and `/mail/questions` (no check, nothing paid).
+- Every vacancy is one row of a table, two lines at most (the user's decision: neither tall rows nor one column per fact, and never a horizontal
+  scroll: the least important columns are hidden on narrower screens, under 720px the rows are blocks), which opens its page. A click on the company
+  lists all its vacancies (`sameCompany`), "+N откликов" = the other ones sent to it. Columns include its cost (`costOf`: the application's `applicationCostUsd` from the browser's
+  copy of `/history`, else the sum of its analyses'; `?` when any is unknown) and its actions, icons in one column (the three marks, 📂 the folder, 📄 the resume for one
+  without an application; the last two need the companion). Under the list: what the rows shown cost together. An analysis belongs to the application that lists it, else has its address; the
+  rest are one vacancy only with the same address and company (an address can be of a list of jobs: none may be hidden), or when one is
+  the original posting found from another (its `source.json`, `sourceUrl`).
+  The site under the position is the main link's (`links`, the main first; the search looks in them too); the "Site" share keeps where it was found (`site`).
+- "Дубль" (the user's decision, 2026-12-02: it fits, but an application was sent before, so nothing to do): set in the Hirify window or
+  on the vacancy's page (a toggle until it is sent), an outcome kept as the others are (below: the folder, else the browser by the vacancy's canonical addresses and analysis ids; a repeat found by its text has another address); the row is grey with
+  the outcome `duplicate`, no todo and no buttons to apply, unless the vacancy was sent after it.
+- The vacancy's page has its buttons at the top (the user's decisions, 2026-12-03, 2026-12-07): 📂, once sent "⏳ Ждём их" and "👉 Ждём меня", two switches
+  (whose move by hand, `turn` in application.json: both on = "⇄ Ждём друг друга", both off = "🗓 Ждём собеса"; until a letter or a mark
+  after it, "↺ по письмам" takes it back; with the folder and the companion) and the outcomes
+  with "❌ Отказ" among them; the events (sent, interviews) are not buttons there but in the timeline: "＋ Добавить событие" (sent, or an
+  interview at any time, ahead too: `meetings` in application.json; it counts as an invitation from when it was added, for the
+  sending, an answer and reopening an outcome set before it, `handInvitedAt`), ✎ the date (never ahead: a mark is what happened) and ✕ of the marks, the outcome and the interviews
+  (of a letter: `/sessions/:id/letters` corrects its `meeting`, and its `asks` by a toggle under it); 📄 Резюме (no folder), Дубль, "Не моё"
+  (kept like Дубль, the outcome `notMine`: no todo, unless sent after it; "Не моё" of the Hirify window sets it too) and, with a Hirify link,
+  the yellow "Hirify ↗" (its page there); "↗ Контакты" (Open the original) with the analysis made from Hirify's page (each analysis
+  carries its `url` and `sourceFound`), only while no other page of the vacancy was analysed and no original was found.
+- An outcome for every vacancy analysed (the user's decisions, 2026-12-04; `lib/decision.ts`, `lib/DecisionBar.tsx`): sent, "Не моё",
+  "Дубль", "Снята" (the outcome `gone`; set after the sending it holds), "🔗 Дубликат: та же вакансия, что…"
+  (`lib/JoinVacancy.tsx`, `/sessions/:id/join`, `companion/src/join.ts`: the one without a folder joins the other's folder, its
+  analyses and addresses, the folder found as the dashboard groups (`listingFolder`); two folders are not merged, nor two without one;
+  it lets the tab go as "Позже" does), or "Позже" (only this time: the next analysis asks again).
+  `isDecided` (dashboard.ts): sent, any outcome (resolution), the model's "not mine at all" (q1 no: needs no answer; another failed filter does, the user's report 2026-12-04); an analysis
+  the browser has no row of yet, by the marks on its keys, and in the panel a sent application it shows. Until then
+  the panel shows the outcomes above the analysis and holds its tab (`hold:<tabId>` in `storage.session`): the page's own "Leave site?"
+  (`guardPage`, MAIN world; not within 5 s of a click or Enter on the page: a link or a form), and a tab closed all the same opens
+  `vacancy.html?id=…&decide=1`, which asks the same and holds itself (the background, `tabs.onRemoved`). The Hirify window holds its
+  vacancy while it has no decision there (a view is none). The vacancy's page always has all the outcomes but "Позже".
+- A vacancy has a `Phase` (how far it got: fits/unfit, draft, sent, talk, interview with its `rounds`) and at most one `Resolution`
+  (how it ended; none = in progress; the user's decision, 2026-12-05): rejected (the company: letter or mark), and the user's own,
+  with their time, one per vacancy (a new one replaces the old): notMine, duplicate, gone, offer, withdrawn (the last two once sent,
+  on the vacancy's page). Interview rounds are counted (the user, 2026-12-07): the interviews of its timeline that took place (`lib/meetings.ts`: a letter says so,
+  or its time passed; a last day does not count), at least one with the mark, at least the `interviewRounds` set by hand before. Both are kept in the folder's
+  application.json (`outcome`, `interviewRounds`; `/sessions/:id/outcome`) when there is a folder and the companion answers
+  (`lib/outcome.ts`), else in the browser by the vacancy's keys (`outcomes`, `interviewRounds` in `storage.local`, `lib/duplicates.ts`),
+  moved to the folder by the dashboard once there is one (`moveToFolders`); the newer of the two counts. What the browser keeps of
+  no folder (those, and Hirify's "Later" list) is on the disk too, `<root>\user-marks.json` (`lib/user-data.ts`, `/user-marks`,
+  `companion/src/user-marks.ts`): every change and every sync sends the browser's copy, and the newer copy wins whole. The newest wins against the
+  refusal too; an interview after it reopens it (but an offer), and a sending after notMine/duplicate/gone. The funnel (sent → answered → interview, an interview counted
+  once held, then a step for each round) draws in colour how the vacancies ended at each step; the chips count the open ones by
+  whose move it is (`turn`; the phase only of those only analysed), the others by resolution. The table has one column for it (its outcome, else whose move it is (`turn`: "Ждём меня" with a todo of the user's, "Ждём их" once sent), else its phase; under it what to do and the last
+  event, only its date when it is what the first line says), and so have the top of the vacancy's page (its timeline has the steps
+  and the outcome by date), the side panel's History and its earlier applications to the company (`lib/stage.ts`, `lib/vacancy-state.tsx`).
+- `Todo` = what to do (only while unresolved): meeting (an interview the letters name is ahead: `nextMeeting`), reply (the last letter
+  waits for the user's step, the model's `asks`; of letters judged before 2026-12-07 a person's, not a no-reply address; a later letter of the
+  user or a later note ends it), draft, quiet (`QUIET_DAYS`), fits. Otherwise a sent one waits for the company (`waitingDays`):
+  an interview ahead at a time puts the ball in the middle ("🗓 Собес <time>", `turn: 'meeting'`), and right after it, with nothing new
+  since, the move is the company's (the user, 2026-12-07); `stepDetail` in `lib/stage.ts` says what the move is about, under the state on the vacancy's page and in the dashboard's row (the user's model,
+  2026-12-07: events — sent, interview; outcomes; states — the user's move, waiting, only analysed). Numbers are filters too. Never "mark it as sent" (the user's decision, 2026-12-02):
+  what proves it was sent marks it, below.
+- An application counts as sent also when a refusal, an interview (a letter or a click on the mark), a receipt or the user's own letter says so: it is then
+  marked as sent too (the user's decisions, 2026-12-02; `sentByProof` in `shared/marks.ts`, in every `updateApplication`, for the old ones at the
+  start of each mail check, and in the browser's copy with waiting marks): with the earliest one's date and `appliedBy: 'letter'` or `'mark'`, until the user clicks the mark either way; taken away
+  with its conversation or mark; nothing closed in Explorer or Word; never used as the time of sending (`isNear`). "Answered" never counts automatic receipts.
+- Notes (`shared/notes.ts`, `/sessions/:id/notes`, on the page of every vacancy): `notes` in application.json. A note makes no folder: without
+  one it is in `<root>\notes.json` under the analysis's id, and stays there (`notesOf` reads both; a change is made where the note is). A note's
+  id is made in the page, so it is saved once. `/history` gives notes.json to the browser's copy. They are part of what to learn from.
+- "Добавить отклик вручную" (`companion/src/manual.ts`, `/manual`): a vacancy folder as any other, without a resume. `manual` = its id
+  (`manual-...`, made in the form, so it is added once). Without an analysis this id is in `sessionIds` and stands for one
+  everywhere (page, marks, letters, notes), but is never a session: not priced, not in analysis-session.txt, not in ☰. An analysed vacancy without
+  a folder gets its usual one; a later analysis joins by the address or the text. When there is such an application (address, text, or the same
+  company and title) the user is asked: it is this one (then marked as sent, a time the user marked before stays; over a "sent" only the letters set, the form's date counts) or another one.
+- Adding notes, letters and manual applications needs the companion. The page of a vacancy has "❌ Отказ" on top and the other marks in its timeline ("＋ Добавить событие", ✎, ✕).
+- 🗑 in a row (the user's decision, 2026-12-02; `companion/src/remove.ts`, `/vacancy/delete`): the vacancy's folder and every analysis of it
+  (the application's `sessionIds` and the row's `ids`) leave the lists, moved, never erased, to `<root>\deleted\<date time> <name>\` (the
+  folder first: when Word holds it, nothing moves); the browser forgets them by the next sync. Gmail and Telegram are not touched.
+  ✎ next to the position (rows with a folder): the application's `title` by hand (`/sessions/:id/title`); the folder's name stays.
+- The vacancy's page edits it by hand (the user's decision, 2026-12-02; `companion/src/edit.ts`, `/sessions/:id/edit`, `EditVacancy.tsx`), only
+  with a folder: company, title, position, `urls` (the main link is made again) and the description in vacancy.md (the head kept,
+  `forgetSavedText`); and what it is linked to, each list whole: `emails` (`source: 'user'`, as certain as one in the text, offered for
+  the draft; no-reply and service addresses refused; any can be unlinked, and is then kept in `emailsRemoved`, never added again from
+  the text or letters until linked by hand: the user's decision), `telegram.contacts` (offered for the application in Telegram), `telegram.chats` (picked from the newest 100, `/telegram/chats`,
+  reading only). The folder's name and the resume stay.
+  When chats or contacts are linked, their latest 40 messages each go into the timeline by date, marked ✈ Telegram and the chat, as letters are ✉ Gmail (`TelegramThreads.tsx`, `/sessions/:id/telegram/messages`,
+  `telegramThreads`: getChatHistory, never a "read" mark; a contact's private chat by searchPublicChat), read on opening, not saved yet.

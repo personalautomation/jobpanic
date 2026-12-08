@@ -1,0 +1,53 @@
+# Vacancies, repeats and application status
+- Same vacancy = same canonical URL (`shared/urls.ts`: LinkedIn job id from /jobs/view/<id> or currentJobId; other LinkedIn pages but a post (feed, saved items, searches) have no key, never the same; a text selected in a post of such a list is analysed with that post's own address, `/feed/update/<urn>/` from the post's block (`postUrl` in extract.ts); a post may offer several roles, so an analysis of a post is saved with the role the model named, `#role=<position>` (`withRole`, the user's decision 2026-12-04): one key per role, and a post without a role is no vacancy's key (namesOneJob); before the model call a post is a repeat only by its text; elsewhere
+  known tracking parameters are dropped, those that name a job (any ...id, jobCode, token) are kept, then those that look
+  like the visitor's source by name or whole value are dropped; unknown ones are dropped only when the path names the
+  job itself (a job part such as /jobs/, and a last part that starts with a 5+ digit id or a UUID): merging two jobs is
+  worse than missing a repeat. A key is its own key, and saved keys are brought to the current rules) or text
+  similarity >= 85% (sessions whose saved text is under 200 characters never count; Jaccard of 3-word shingles of the description; 60-85% = "similar", shown as a hint).
+  Thresholds in `shared/match.ts`. A repeat is answered from the earlier session
+  (`cached: true`, no LLM call); "↻ Проанализировать заново" sends `force`. Its banner says how it was found (`cachedBy`: the same
+  address, else the text's similarity; green when sure) and what became of that vacancy. "Дубль" of a repeat found by its text on another page
+  (panel and Hirify window) marks that vacancy a duplicate and makes the page shown one of its folder's `urls` (`duplicateOfRepeat`,
+  `/sessions/:id/address`; with the companion only, not queued; without a folder only the outcome is kept, on the page's address too). The user's likely next step pulses (`lib/likely.ts`, the user's decision
+  2026-12-07): its outcome again (Не моё, Дубль, Снята), Дубль when sent or a repeat (any address, also over a failed filter: the user, 2026-12-07; but not on the very page sent, a repeat by its address: 2026-12-08), Не моё
+  on a failed filter, else applying (the q8 resume link; "↗ Контакты" in the Hirify window).
+- Speed: `/mnt/c` is slow from WSL (3-4 ms per file, a stat costs as much as a read). Saved sessions' `meta.json`
+  and `vacancy.md` are kept in memory (never edit them in place, or restart the companion), as is each vacancy
+  folder's `vacancy.md` (the key has `cvSessionId`: whoever replaces the file must change it right after);
+  `application.json` is always read from disk, all of them once per request (`scanApplications`) in `/marks` and when
+  an analysis is saved. The memory is filled when the service starts. Before the model
+  call only the sessions are searched; the vacancy folder is looked up for a repeat or after the answer.
+- A captured text under 200 characters (not a selection; any selection is the description) is refused
+  before the model call and saved as an error session; its page.html shows what the page held.
+- One folder per vacancy in the root: `<Company> (<Position>) YYYY-MM-DD HHmm`, self-describing
+  `application.json` (urls, sessionIds, notes, cvFile, status prepared -> ready -> applied, dates). No central
+  index: `companion/src/applications.ts` scans folders. Found as `applicationOf` says (below).
+- One link of the vacancy is the main one, shown everywhere its link is (the user's decision, 2026-12-02): `mainUrl` in application.json
+  (`companion/src/main-url.ts`, `{ url, why }`): the confirmed original posting (`original`: the page of an analysis with `sourceOf`, not one another
+  original was found from; a session's `source.json` found / already_source; a page on an ATS), else the page of the newest recorded form
+  when it is one of `urls` (`applied`; a form's frame or step address is not), else the first of `urls` (`first`). Never an unconfirmed candidate. Its inputs are too many files
+  for every list, so it is made again for one folder where they change: `ensureApplication`, a `/sessions/:id/source` result (written only when
+  the link changes), a form that comes into the folder (`placed` of `moveForms` / `saveForm`); at the start for the folders without it. The extension
+  orders the links by `vacancyLinks` (`shared/urls.ts`): a copy without `mainUrl` starts with the first of `urls`.
+- Status: prepared (CV copy made), ready ("Принять все правки"), applied (user's "📨 Отклик отправлен"; it also closes every Explorer window showing the vacancy folder, matched by path, and saves and closes the copy if it is open in Word).
+- History list (☰ in the panel): each row shows the cost of the application, i.e. all analyses of the vacancy
+  (every session in its application.json; a new analysis of a vacancy that has a folder joins it at once) plus their web searches for the original posting and chats in the browser (`companion/src/cost.ts`, prices in `shared/price.ts`:
+  the API price from the response usage, list prices in the file; `≈` = claude -p's own API-equivalent estimate;
+  saved as `costUsd` in meta.json and source-web.json, older sessions priced from response.json; no cost shown when any part is unknown). Button
+  "🎤 Собес" / "Interview" (rows with status applied, or with the mark already set) sets `interviewAt` in application.json.
+  Rows with a folder but not sent yet (prepared, ready) show "📨 Отклик отправлен" / "Application sent" instead (same action as in the panel); after the click the row gets "🎤 Собес".
+  Sent rows (status applied) also have "📂" (`OpenSentButton`): one click opens Explorer on the resume (`/open-folder`, clipboard untouched,
+  just the folder when the file is missing) and the vacancy's page in a new Chrome tab (`entrypoints/vacancy`, `/vacancy`). On top: the statuses, every link of the vacancy (the main one first,
+  larger and highlighted, with why: «оригинал вакансии», «с неё отправлен отклик»; the others smaller, by their site), the folder, the
+  addresses, "Continue in Claude" (with the companion) and the chat. Then everything by date, the newest first (`lib/timeline.ts`, the user's
+  decision): letters with their saved texts (Gmail may have them in the trash, or no more), marks above their letter, "sent" with the resume changes
+  (else "ready"), the folder (its `createdAt` is not when the resume was made), notes, every question of an analysis's chat in the browser with its answer (its `chat.json`; the newest one has "Continue the chat"), and every analysis with its report and, but for the main one
+  (the one asked for, else the newest), its own buttons. Everything opens by a click (`/open`, `companion/src/open.ts`; the page names
+  a thing, never a path, and only .docx and .md are opened): the folder, the resume ("ready", "sent"; in Word, not for review), `changes.md`, the saved letter,
+  the analysis's folder, `vacancy.md`; a subject opens Gmail, an address a search there, a mark the letter it comes from. Texts open in
+  Notepad: Windows has no program for .md. Always last: the text of the folder's `vacancy.md` (readable after the ad is gone; a text under 200 characters is replaced by the newest full one from
+  the vacancy's sessions). It works for an analysis without a folder too, and from the browser's memory when the companion is off or fails (one analysis, no texts of letters, resume changes or "Continue in Claude", the status with its date).
+  The panel opens it in a window of its own (`ApplicationLink`) from a similar vacancy (with its title, company and status) and from
+  each earlier application to the company. Rows without a folder (successful analyses) show "📄 Резюме" / "Resume" instead: the same as the q8 link
+  (`prepareCv`: folder, tailored copy, Word), then the list reloads and the row gets "📨 Отклик отправлен".

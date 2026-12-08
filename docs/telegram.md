@@ -1,0 +1,33 @@
+# Telegram (plan: `~/.claude/plans/jobpanic-telegram.md`; the user's decisions, 2026-12-02)
+Only official code or our own: Telegram's TDLib, built from its sources at a pinned commit (`companion/tg-bridge/build.sh`,
+into `~/.local/lib/jobpanic/`), and our `companion/tg-bridge/tg-bridge.c`: JSON lines in and out, and the allowlist of
+TDLib requests (login, reading, `sendMessage` with `inputMessageDocument` only). Never a third-party Telegram library or
+wrapper, never the Bot API: the recruiter must see the user, not a bot (no Premium either). Never `openChat`, and
+`viewMessages` (a "read" mark) only in the chat of Hirify's bot, in one shape, checked by the bridge itself (the Hirify queue, docs/hirify.md). The companion (`companion/src/telegram.ts`, the only user of the bridge; it writes each
+request as `{"@type", "@extra", ...}` in that order) starts it for a login or a job and closes it after 5 minutes idle.
+The session (`~/.local/share/jobpanic/tdlib`) and api_id/api_hash (`~/.config/jobpanic/telegram.json`) never go to the browser.
+Login in the settings (`lib/TelegramSettings.tsx`, `/telegram/status|login|logout`).
+The one write (`companion/src/telegram-send.ts`, `/sessions/:id/telegram/send`): after "Принять все правки", "✈ Send in
+Telegram" (`lib/TelegramSend.tsx`) sends ONE message, the resume file with the caption of `rules/telegram-message.json`
+(by `vacancy.language`; `{position}` = the application's title (the user may have corrected it), else the analysis's, a link to the main link), to each ticked contact once
+(`telegram.sent` in application.json; one Telegram did not confirm is `unconfirmed`, not ticked by itself, sent again only on
+the user's tick), from the user's account, never to a channel (refused by the companion too); one that went out marks the
+application sent (as its button). Only private chats are ticked at first.
+Contacts come from the analysis (`contacts`, step C in `rules/ats-text.md`: `apply` or `other`) and count only when in the
+folder's vacancy.md, or are linked by hand on the vacancy's page (`telegram.contacts`); invite links are none.
+Linked by themselves (the user's decision, 2026-12-02; `autoTelegram`): only a contact to apply to (`apply`) in the text of one of the
+vacancy's analyses that is in the folder's vacancy.md, and one Hirify gave (`hirify.json`); all others only by hand. They are offered for
+sending and their messages shown like those linked by hand; one unlinked on the page is kept in `telegram.removed`, never linked or offered again. Every sending, done, failed or refused, is an audit line (channel telegram).
+E-mail: next to it, "✉ Draft in Gmail" makes ONE Gmail DRAFT, and "📨 Send" (the user's decision, 2026-12-04: the text is shown, so the
+user can judge it) sends that letter at once (`send_message`, `/sessions/:id/email/send`; audited as `send`, channel gmail; it marks the
+application sent, as Telegram's does; an address gets it once, refused after). Before either, and before Telegram's, once their checks passed, the resume open in Word is saved and closed (`saveAndClose`).
+The draft (`companion/src/mail-draft.ts`, `/sessions/:id/email/draft`, connector tool `create_draft` alone in its run), to the ticked
+addresses (the letter sent the same way, its tool `send_message`) of the analysis's `contacts` that are written whole in the folder's vacancy.md, and those linked by hand (never one unlinked, `emailsRemoved`) (`apply` ticked at first): the resume
+attached by a file reference (`sha256:<hash>:<path>`, filled in by Claude Code: its bytes never pass through the model; only a file in
+claude -p's own folder is attached, so a copy goes there for the call), the
+text of `rules/email-message.json` by `vacancy.language` (the title as in the caption; a letter offering the job is answered in its thread, `rules/email-reply.json`, see docs/hirify.md), the user's signature. One draft is asked for, so
+every `create_draft` call of the run is it (the user's decision: the model retypes the text): the one that made it is journaled with the
+recipients it really used (to, cc, bcc), any other as unasked. Listed as `emailDrafts` in application.json
+(a letter sent with `sent: true`); audited (channel gmail, action draft or send, done or failed or refused). A draft marks nothing: the
+letter the user sends from it is found by the mail check.
+Chats are linked by hand and their latest messages shown on the vacancy's page (docs/dashboard.md). Next (the plan): saving them to the folder.
