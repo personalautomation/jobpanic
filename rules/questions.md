@@ -39,7 +39,8 @@ the main theme of the role:
   The panel shows them as one line, 7.
 
 Template:
-- q8 Does the standard project or program manager resume fit (yes), or is the PMO resume needed (no)?
+- q8 Does the standard project or program manager resume fit (yes), or is the Director resume (PMO and
+  engineering leadership) needed (no)?
   The main criteria for no (PMO resume) are direct management of project managers (they report to
   this role) and mentoring or coaching them. Answer no when the text says so, or when the title is a
   role over project managers: Head of PMO, PMO Director, PMO Lead or Manager, PM Team Lead, Head of
@@ -50,6 +51,10 @@ Template:
   PMO, standardizing practices across teams or influencing without authority is not managing project
   managers. An individual contributor title (Senior Technical Project Manager and the like) with no
   project managers reporting to it is yes.
+  Engineering leadership is no as well (the Director resume covers it): the role leads engineers or engineering
+  leads as their manager (Engineering Manager, Head or Director of Engineering, VP of Engineering, CTO, Director of
+  AI Engineering), even without project managers reporting to it. A hands-on Tech Lead or Staff Engineer without
+  people management is not this.
 
 Not mine and special fit (always fill both; the panel decides what to show):
 - q9 Red flags, or why this role is not mine. answer yes if there is anything that makes the role a
@@ -64,7 +69,7 @@ Not mine and special fit (always fill both; the panel decides what to show):
   pre-sales with C-level, SAS, iGaming. answer yes only when there is a real, specific match of this
   kind. Otherwise answer no.
   Never repeat what other answers already cover: location and work format (q2), languages (q3),
-  anything about AI, DWH or BI, pharma or healthcare, crypto or banking (q4 to q6, q7_crypto, q7_banking), PM or PMO (q8).
+  anything about AI, DWH or BI, pharma or healthcare, crypto or banking (q4 to q6, q7_crypto, q7_banking), PM or Director resume (q8).
   Consistency check before answering: if a point you want to put in q10 belongs to the topic of
   q4, q5, q6, q7_crypto or q7_banking, that question must be yes with this point as its evidence, and the point is left
   out of q10. If nothing is left for q10, answer q10 no.
