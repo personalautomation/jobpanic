@@ -864,13 +864,13 @@ const whenOf = (w: unknown, sent = false): string | undefined => {
   return new Date(w).toISOString();
 };
 
-/** The user corrects what the model read in letters (the timeline of the vacancy's page): whether one waits for an answer, an interview's time (null: none), `checked` takes the flag "unsure" away. */
+/** The user corrects what the model read in letters (the timeline of the vacancy's page): whether one waits for the user's step, an interview's time (null: none), `checked` takes the flag "unsure" away. */
 app.post('/sessions/:id/letters', jsonOr400(async (c) => {
   const s = await c.req.json<Folders & { letters?: unknown; asks?: unknown; meeting?: unknown; checked?: unknown }>().catch(() => ({}) as Folders & { letters?: unknown; asks?: unknown; meeting?: unknown; checked?: unknown });
   const ids = s.letters;
   const m = s.meeting as LetterMeeting | null | undefined;
   if (!Array.isArray(ids) || !ids.length || !ids.every((x) => typeof x === 'string')) throw new Error(tr('Не названы письма.', 'No letters named.'));
-  if (s.asks !== undefined && typeof s.asks !== 'boolean') throw new Error(tr('Непонятно, ждёт ли письмо ответа.', 'Unknown whether the letter waits for an answer.'));
+  if (s.asks !== undefined && typeof s.asks !== 'boolean') throw new Error(tr('Непонятно, ждёт ли письмо вашего шага.', 'Unknown whether the letter waits for your step.'));
   if (m != null && !(typeof m.at === 'string' && (m.at === '' ? m.held === true : !Number.isNaN(Date.parse(m.at)))))
     throw new Error(tr('Непонятное время собеса.', 'An unknown time of the interview.'));
   const { folder } = pageFolder(s, c.req.param('id')!);

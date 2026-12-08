@@ -2,7 +2,7 @@
 // the audit journal (audit.ts), and what is linked where (letters, addresses, the user's no's), to check it.
 // What was done before the journal existed is made from what was saved: the trash time of each letter in
 // application.json and in the letters taken away, the labels of the last check's report.
-import { type AuditEntry, type AuditLetter, type MailAudit, type MailBrief, HIRIFY_BOT_URL, gmailUrl, inTelegram } from '../../shared/mail.ts';
+import { type AuditEntry, type AuditLetter, type MailAudit, type MailBrief, HIRIFY_BOT_URL, gmailUrl, inTelegram, trashWanted } from '../../shared/mail.ts';
 import { type ApplicationRef, reportedOf, scanApplications } from './applications.ts';
 import { readAudit } from './audit.ts';
 import { WORK_LABEL, briefly, knownMailbox, readState } from './mail.ts';
@@ -39,7 +39,7 @@ export function mailAudit(rootDir: string): MailAudit {
   return {
     since: journal[0]?.at,
     events: [...journal, ...restored].sort((a, b) => b.at.localeCompare(a.at)),
-    waiting: { trash: letters.filter((l) => l.letter.trash === 'wanted'), label, loose: (state.trashLoose ?? []).map(briefly) },
+    waiting: { trash: letters.filter((l) => trashWanted(l.letter)), label, loose: (state.trashLoose ?? []).map(briefly) },
     letters: letters.sort((a, b) => b.letter.date.localeCompare(a.letter.date)),
     emails: apps.filter((a) => a.app.emails?.length).map((a) => ({ ...vacancyOf(a), emails: a.app.emails! })),
     unlinked: [...(state.unlinked ?? [])].sort((a, b) => b.date.localeCompare(a.date)),

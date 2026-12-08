@@ -157,7 +157,8 @@ it('does not move a receipt marked for the trash before it was known to ask for 
   calls = [];
   await checkMail(root, deps);
   expect(trashed()).toEqual([]);
-  expect(readApplication(folder)!.mail![0]!.trash).toBe('wanted');
+  expect(readApplication(folder)!.mail![0]!.trash).toBe('wanted');  // Nor listed as waiting for the trash in the audit.
+  expect(mailAudit(root).waiting.trash).toEqual([]);
 });
 
 it('writes down every change in Gmail, a failed one too, for the audit page', async () => {
@@ -226,7 +227,7 @@ it('asks when the model is not sure, and saves nothing until the answer', async 
   box.t1 = [{ id: 't1', from: 'cambiumlearning@myworkday.com', subject: 'Thank You for Applying!', text: 'We have received your application. Cambium Learning Group' }];
   says.t1 = { application: 'Cambium', sure: false, letters: [received] };
   const { questions } = await checkMail(root, deps);
-  expect(questions).toMatchObject([{ id: 't1', linked: false, company: 'Cambium Assessment', letters: [{ kind: 'received' }] }]);
+  expect(questions).toMatchObject([{ id: 't1', linked: false, company: 'Cambium Assessment', letters: [{ kind: 'received', asks: false }] }]);
   expect(readApplication(folder)!.mail).toBeUndefined();
   expect(trashed()).toEqual([]);
   // Still asked after the next check.

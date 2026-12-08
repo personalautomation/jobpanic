@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { mentions, mentionsCompany, sameCompany } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
-import { type AuditEntry, type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplication, type MailCheck, type MailKind, MAIL_KINDS, type MailProgress, type MailQuestion, type MailQuestions, type MailRef, type MailReport, type MailOffer, type SavedLetter, HIRIFY_BOT_URL, isGmail, offerUrl, TELEGRAM_LETTER, addLinked, addReported, inTelegram, letterFacts } from '../../shared/mail.ts';
+import { type AuditEntry, type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplication, type MailCheck, type MailKind, MAIL_KINDS, type MailProgress, type MailQuestion, type MailQuestions, type MailRef, type MailReport, type MailOffer, type SavedLetter, HIRIFY_BOT_URL, isGmail, offerUrl, TELEGRAM_LETTER, addLinked, addReported, inTelegram, letterFacts, trashWanted } from '../../shared/mail.ts';
 import { NOBODY, addressKey, addressesIn, mailboxOf, ownAddresses, writerOf } from '../../shared/mail-address.ts';
 import { applyClick, applyMark, sentByProof } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
@@ -194,7 +194,7 @@ export const shown = (questions: Question[], apps: ApplicationRef[]): MailQuesti
     const app = apps.find((a) => a.app.sessionIds.includes(application))?.app;
     return app
       ? // About the vacancy: a yes saves an unsure kind as a letter (and asks about it on its own), so it is shown so.
-        { id, linked, application: shownSession(app), company: app.company, title: app.title, letters: letters.map((l) => ({ ...briefly(linked || l.sure ? l : { ...l, kind: 'other' }), ...(l.asks && { asks: true }) })) }
+        { id, linked, application: shownSession(app), company: app.company, title: app.title, letters: letters.map((l) => ({ ...briefly(linked || l.sure ? l : { ...l, kind: 'other' }), ...(l.asks !== undefined && { asks: l.asks }) })) }
       : []; // its folder was deleted
   });
 
@@ -654,8 +654,8 @@ export const trashReceipts = (rootDir: string, d: MailDeps): Promise<Trashed> =>
 
 async function moveReceipts(rootDir: string, d: MailDeps): Promise<Trashed> {
   const { apps } = scanApplications(rootDir);
-  // Never one whose text is not here, nor a receipt that asks for a step (marked before it was asked).
-  const wanted: { ref?: ApplicationRef; id: string; brief: MailBrief }[] = apps.flatMap((ref) => (ref.app.mail ?? []).filter((m) => m.trash === 'wanted' && !(m.kind === 'received' && m.asks) && !inTelegram(m.id) && fs.existsSync(path.join(ref.folder, m.file))).map((m) => ({ ref, id: m.id, brief: briefly(m) })));
+  // Never one whose text is not here.
+  const wanted: { ref?: ApplicationRef; id: string; brief: MailBrief }[] = apps.flatMap((ref) => (ref.app.mail ?? []).filter((m) => trashWanted(m) && !inTelegram(m.id) && fs.existsSync(path.join(ref.folder, m.file))).map((m) => ({ ref, id: m.id, brief: briefly(m) })));
   // Of no vacancy: Hirify's refusals (trashLoose), their texts in <root>/mail.
   for (const m of readState(rootDir).trashLoose ?? []) if (fs.existsSync(path.join(rootDir, 'mail', m.file))) wanted.push({ id: m.id, brief: briefly(m) });
   if (!wanted.length) return { changed: [], moved: 0, letters: [], problems: [], costUsd: 0 };
@@ -1028,9 +1028,9 @@ async function readOldFacts(apps: ApplicationRef[], d: MailDeps): Promise<{ chan
           if (m.asks !== undefined || inTelegram(m.id)) continue;
           const n = mail.findIndex((x) => x.id === m.id);
           const found = result.letters.find((x) => x.letter === n + 1);
-          // One the model left out keeps the rule of before (a person's letter waits for an answer): never paid for again.
+          // One the model left out keeps the rule of before (a person's letter, not a receipt, waits for an answer): never paid for again.
           if (writerIsMe(m)) m.asks = false;
-          else Object.assign(m, found ? letterFacts(found, m.date) : { asks: writerOf(m) === 'person' });
+          else Object.assign(m, found ? letterFacts(found, m.date) : { asks: m.kind !== 'received' && writerOf(m) === 'person' });
         }
       });
       out.changed.push(ref);
