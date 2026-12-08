@@ -17,8 +17,8 @@
   "_comment_delivery": "deliveryTitle: for these templates the index-th job title (from 1) becomes title when the vacancy's position matches when (a case-insensitive regex).",
   "_comment_technical": "technicalTitles: for these templates the first job titles become titles (an empty one stays as it is) when the vacancy's position matches when (a case-insensitive regex): a role close to a CTO, an engineering manager or lead (the user, 2026-12-08). When deliveryTitle matches too, its title becomes delivery. For a template in renameTitles (standard) only when the position has no core (coreTitle).",
   "technicalTitles": {
-    "pmo": { "titles": ["CTO", "Senior Technical Program Manager"], "delivery": "Senior Technical Delivery Manager", "when": "\\b(?:CTO|chief (?:technology|technical) officer|engineering|tech(?:nical)? lead|technical director|(?:head|director|vp) of (?:technology|tech|r&d))\\b" },
-    "standard": { "titles": ["Senior Technical Program Manager", "Senior Technical Program Manager"], "when": "\\b(?:CTO|chief (?:technology|technical) officer|engineering|tech(?:nical)? lead|technical director|(?:head|director|vp) of (?:technology|tech|r&d))\\b" }
+    "pmo": { "titles": ["CTO", "Senior Technical Program Manager"], "delivery": "Senior Technical Delivery Manager", "when": "\\b(?:CTO|chief (?:technology|technical) officer|engineering|tech(?:nical)? lead|technical director|technology|architect|architecture|(?:head|director|vp) of (?:tech|r&d))\\b" },
+    "standard": { "titles": ["Senior Technical Program Manager", "Senior Technical Program Manager"], "when": "\\b(?:CTO|chief (?:technology|technical) officer|engineering|tech(?:nical)? lead|technical director|technology|architect|architecture|(?:head|director|vp) of (?:tech|r&d))\\b" }
   },
   "deliveryTitle": { "pmo": { "index": 2, "title": "Senior Delivery Manager", "when": "\\b(?:delivery|professional services)\\b" } },
   "renameTitles": { "standard": 2 },

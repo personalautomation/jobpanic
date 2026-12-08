@@ -119,6 +119,8 @@ describe('titleEditsFor (the job titles from the core of the position; the user\
     for (const p of ['Engineering Manager', 'CTO'])
       expect(titleEditsFor('pmo', p, false, rules).edits?.rename).toEqual(['CTO', 'Senior Technical Program Manager']);
     expect(titleEditsFor('pmo', 'Head of Engineering Delivery', false, rules).edits?.rename).toEqual(['CTO', 'Senior Technical Delivery Manager']);
+    // The rules in effect: a technology or architect role is technical too (the user, 2026-12-08).
+    expect(titleEditsFor('pmo', 'Director, Enterprise Architect - Technology Operations', false).edits?.rename).toEqual(['CTO', 'Senior Technical Program Manager']);
   });
   it('standard: Senior Technical Program Manager for an engineering role without a core; with a core, Technical is added to it', () => {
     for (const p of ['Engineering Manager, Growth', 'Head of Product Engineering', 'AI & Automation Technical Lead'])
