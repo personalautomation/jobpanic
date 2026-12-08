@@ -15,9 +15,10 @@ export function capturePage(withHtml = false): PageCapture {
   const text = (el: Element | null | undefined) => ((el as HTMLElement | null)?.innerText ?? '').trim();
   // LinkedIn's new pages (saved posts, 2026-12-04) are shown in a frame of the same site over the feed, which stays in the
   // page unseen: what is shown, and selected, is in the frame.
-  // Shown only: it stays hidden in the page after a move inside LinkedIn to a job.
+  // Shown only: it stays hidden in the page after a move inside LinkedIn to a job, and over a post's own page it is
+  // there full size but transparent (opacity 0, 2026-12-08: the post itself is in the page).
   const interopFrame = document.querySelector<HTMLIFrameElement>('iframe[data-testid="interop-iframe"]');
-  const interop = interopFrame && interopFrame.getClientRects().length && interopFrame.offsetHeight > 0 ? interopFrame.contentDocument : null;
+  const interop = interopFrame && interopFrame.getClientRects().length && interopFrame.offsetHeight > 0 && getComputedStyle(interopFrame).opacity !== '0' ? interopFrame.contentDocument : null;
   const doc = interop && text(interop.body) ? interop : document;
   const first = (sels: string[]) => {
     for (const s of sels) {
@@ -71,23 +72,22 @@ export function capturePage(withHtml = false): PageCapture {
     return urn ? `https://www.linkedin.com/feed/update/${urn}/` : undefined;
   };
   const post = postUrl();
-  // A post's own page: its outside links (LinkedIn's redirect decoded), each once. The whole page: what else it links
-  // to (a comment's link) only makes the choice fail, which is pessimistic (postJobLink).
+  // A post's own page: the outside links of the post itself (LinkedIn's redirect decoded), each once: its text and its
+  // link card, never the comments or the page around (in LinkedIn's frame when shown: the feed under it stays in the page).
+  // The post: the paragraph's parent around the text box (2026-12-08), on the older pages the text and the card blocks.
   const postLinks = (): string[] | undefined => {
     if (!location.hostname.endsWith('linkedin.com') || !/^\/(?:posts|feed\/update)\//.test(location.pathname)) return undefined;
+    const box = doc.querySelector('[data-testid="expandable-text-box"]');
+    const areas = box ? [box.closest('p')?.parentElement ?? box] : [doc.querySelector('.update-components-text'), doc.querySelector('.update-components-article')];
     const out = new Set<string>();
-    for (const d of [document, interop]) {
-      for (const a of d?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? []) {
-        try {
-          let u = new URL(a.href, location.href);
-          const inner = u.hostname.endsWith('linkedin.com') ? u.searchParams.get('url') : null;
-          if (inner) u = new URL(inner);
-          if (!u.protocol.startsWith('http') || /(^|\.)(linkedin\.com|licdn\.com)$/.test(u.hostname)) continue;
-          u.hash = '';
-          out.add(u.href.replace(/\/$/, ''));
-        } catch {
-          // not an address
-        }
+    for (const a of areas.flatMap((el) => [...(el?.querySelectorAll<HTMLAnchorElement>('a[href]') ?? [])])) {
+      try {
+        let u = new URL(a.href, location.href);
+        const inner = u.hostname.endsWith('linkedin.com') ? u.searchParams.get('url') : null;
+        if (inner) u = new URL(inner);
+        if (u.protocol.startsWith('http') && !/(^|\.)(linkedin\.com|licdn\.com)$/.test(u.hostname)) out.add(u.href);
+      } catch {
+        // not an address
       }
     }
     return [...out];

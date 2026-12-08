@@ -17,7 +17,7 @@ import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { Mail } from '../../lib/Mail.tsx';
 import { DecisionBar, useHold } from '../../lib/DecisionBar.tsx';
 import { decidePage } from '../../lib/decision.ts';
-import { canonicalUrl, hostOf, postJobLink, sameLink } from '../../../shared/urls.ts';
+import { canonicalUrl, hostOf, leavingLinkedIn, postJobLink, sameLink } from '../../../shared/urls.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { Analysis, type LoadingStep, type Link, type State, type StateOf, appOf } from './Analysis.tsx';
 import { FormsLine, useForms } from './FormsLine.tsx';
@@ -123,25 +123,33 @@ export default function App() {
       // With the page markup (saved as page.html); the source search's background tabs need only the text.
       let [inj] = await browser.scripting.executeScript({ target: { tabId: tab.id }, func: capturePage, args: [true] });
       // A LinkedIn post that names one vacancy by its link: the tab goes there and the vacancy's own page is analysed,
-      // the post never (the user's decision, 2026-12-08; a text selected in the post is analysed as before).
-      const jobLink = postJobLink(inj?.result?.postLinks);
-      if (jobLink) {
+      // the post never (the user's decision, 2026-12-08; a text selected in the post is analysed as before). A post
+      // analysed earlier stays that analysis (its folder, status, marks); a link that ends on LinkedIn's page before an
+      // outside link, or never leaves lnkd.in, brings the tab back and the post is analysed as before.
+      const post = inj?.result;
+      const jobLink = postJobLink(post?.postLinks);
+      if (post && jobLink && (force || !(await recall(post)))) {
         const id = tab.id;
         step('follow');
         await browser.tabs.update(id, { url: jobLink });
-        // Past LinkedIn's short link (lnkd.in) to the page itself, then loaded, and a moment for its scripts.
-        const left = async () => !/(^|\.)(linkedin\.com|lnkd\.in)$/.test(hostOf((await browser.tabs.get(id)).url ?? ''));
-        for (let t = 0; t < 50 && !(await left()); t++) await new Promise((r) => setTimeout(r, 300));
-        await waitTabComplete(id);
-        tab = await browser.tabs.get(id);
-        if (!(await left()) || !tab.url?.startsWith('http')) {
-          throw withDetails(new Error(tr('Не удалось перейти по ссылке поста на вакансию. Откройте её и нажмите на иконку ещё раз.', 'Could not follow the post\'s link to the vacancy. Open it and click the icon again.')), { expected: true });
+        const arrived = async () => {
+          const at = (await browser.tabs.get(id)).url ?? '';
+          return at.startsWith('http') && !sameLink(at, post.url) && hostOf(at) !== 'lnkd.in' && !leavingLinkedIn(at, '');
+        };
+        for (let t = 0; t < 50 && !(await arrived()); t++) await new Promise((r) => setTimeout(r, 300));
+        if (await arrived()) {
+          await waitTabComplete(id);
+          tab = await browser.tabs.get(id);
+          analyzedUrl.current = tab.url!;
+          onTabUrl(tab.url!);
+          onAnalysis(tab.url!);
+          setMoved(false);
+          await new Promise((r) => setTimeout(r, 2000)); // a moment for its scripts
+          [inj] = await browser.scripting.executeScript({ target: { tabId: id }, func: capturePage, args: [true] });
+        } else {
+          void logProblem('post link not followed', new Error(`stayed on ${hostOf((await browser.tabs.get(id)).url ?? '')}`));
+          await browser.tabs.update(id, { url: post.url });
         }
-        analyzedUrl.current = tab.url;
-        onTabUrl(tab.url);
-        onAnalysis(tab.url);
-        await new Promise((r) => setTimeout(r, 2000));
-        [inj] = await browser.scripting.executeScript({ target: { tabId: id }, func: capturePage, args: [true] });
       }
       const page = inj?.result;
       if (!page) throw new Error(tr('Не удалось прочитать страницу. Обновите вкладку и нажмите ↻.', 'Could not read the page. Reload the tab and press ↻.'));
