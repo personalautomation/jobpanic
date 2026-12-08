@@ -55,6 +55,7 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
   });
 
   const link = here?.revealed?.links[0];
+  const telegram = here?.revealed?.contacts.some((c) => telegramUsername(c));
   const Box = inRow ? 'span' : 'div';
   return (
     <Box className={inRow ? 'hirify-open' : 'banner info small'}>
@@ -63,7 +64,7 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
         ↗ {inRow ? tr('Контакты', 'Contacts') : tr('Открыть оригинал', 'Open the original')}
       </button>
       {here && <RevealedInfo o={here} unchecked />}
-      {link && !opened && <span className="hirify-found small">{tr(`Hirify дал ссылку: ${hostOf(link)}. Нажмите «↗ Контакты» ещё раз: откроется вкладка, где она сверяется и разбирается.`, `Hirify gave a link: ${hostOf(link)}. Click “↗ Contacts” again: a tab opens where it is checked and analysed.`)}</span>}
+      {link && !opened && <span className="hirify-found small">{tr(`Hirify дал ссылку: ${hostOf(link)}. Нажмите «↗ Контакты» ещё раз: откроется вкладка, где она сверяется и разбирается.${telegram ? ' Контакт в Telegram при этом остаётся: отправка резюме ему — здесь, как сказано выше.' : ''}`, `Hirify gave a link: ${hostOf(link)}. Click “↗ Contacts” again: a tab opens where it is checked and analysed.${telegram ? ' The Telegram contact stays all the same: the resume is sent to it here, as said above.' : ''}`)}</span>}
       {(opened || error) && (
         <div className={inRow ? 'hirify-found small' : 'sub'}>
           {error || tr('Открыт в новой вкладке: её панель раскрывает ссылку, сверяет текст и разбирает оригинал.', 'Opened in a new tab: its panel reveals the link, checks the text and analyses the original.')}
@@ -108,7 +109,8 @@ export function RevealedInfo({ o, unchecked }: { o: OriginalOutcome; unchecked?:
             const tg = telegramUsername(c);
             return <div key={c}>{tg ? <a href={`https://t.me/${tg}`} target="_blank" rel="noreferrer">✈ @{tg}</a> : c}</div>;
           })}
-          {!r.links.length && r.contacts.some((c) => telegramUsername(c)) && (
+          {/* Also beside a link: both are ways to apply, the Telegram one from this analysis (the user's request, 2026-12-08). */}
+          {r.contacts.some((c) => telegramUsername(c)) && (
             <div>
               <b>{tr('Откликнуться в Telegram:', 'To apply in Telegram:')}</b>{' '}
               {tr('в анализе нажмите ответ в строке 8 (резюме откроется в Word), затем «Принять все правки» и «✈ Отправить в Telegram»: контакт будет предложен там.', 'in the analysis click the answer in line 8 (the resume opens in Word), then “Accept all changes” and “✈ Send in Telegram”: the contact is offered there.')}
