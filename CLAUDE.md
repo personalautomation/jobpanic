@@ -456,7 +456,7 @@ page it has read, before anything is sent (a tab still loading has its old addre
    An uncertain kind of a linked letter is `other` until then. A letter never makes a folder; "sent" it sets only as above (Dashboard).
 5. Marks: `rejected` (`rejectedAt`, `rejectedChangedAt`) and `interview`, by the letter's date, so the user's later click wins; a yes always
    applies; the first date stays. History shows the letters and takes a mark back ("✓ Отказ" only then).
-6. Only an automatic "received" letter that asks for nothing and is its whole thread (one that asks for a step, a link to click or a questionnaire, has `asks`: it stays, waits for the user, "👉 Ждём меня", and has a red ❗ in the ✉ report; the user's decision, 2026-12-08), and a refusal (that letter only; 2026-12-02, also
+6. Only an automatic "received" letter that asks for nothing and is its whole thread (one that asks for a step, a link to click or a questionnaire, has `asks`: it stays, waits for the user, "👉 Ждём меня", a red ❗ wherever letters are listed (the ✉ report, History) and a toggle on the vacancy's page as other letters; the user's decision, 2026-12-08), and a refusal (that letter only; 2026-12-02, also
    those saved before; and Hirify's refusals of applications that are no vacancy here, see Hirify), go to the trash in Gmail, once the text is in the folder (the user's decisions; `toTrash`). Never a letter of the user;
    no other letter is ever moved. `trash: 'wanted'` is tried again by each check.
    Every letter about work gets the user's label «B Work» (`labelWork`, before the trash; letter by letter: Gmail refuses `label_thread` for many

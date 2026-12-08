@@ -654,8 +654,8 @@ export const trashReceipts = (rootDir: string, d: MailDeps): Promise<Trashed> =>
 
 async function moveReceipts(rootDir: string, d: MailDeps): Promise<Trashed> {
   const { apps } = scanApplications(rootDir);
-  // Never one whose text is not here.
-  const wanted: { ref?: ApplicationRef; id: string; brief: MailBrief }[] = apps.flatMap((ref) => (ref.app.mail ?? []).filter((m) => m.trash === 'wanted' && !inTelegram(m.id) && fs.existsSync(path.join(ref.folder, m.file))).map((m) => ({ ref, id: m.id, brief: briefly(m) })));
+  // Never one whose text is not here, nor a receipt that asks for a step (marked before it was asked).
+  const wanted: { ref?: ApplicationRef; id: string; brief: MailBrief }[] = apps.flatMap((ref) => (ref.app.mail ?? []).filter((m) => m.trash === 'wanted' && !(m.kind === 'received' && m.asks) && !inTelegram(m.id) && fs.existsSync(path.join(ref.folder, m.file))).map((m) => ({ ref, id: m.id, brief: briefly(m) })));
   // Of no vacancy: Hirify's refusals (trashLoose), their texts in <root>/mail.
   for (const m of readState(rootDir).trashLoose ?? []) if (fs.existsSync(path.join(rootDir, 'mail', m.file))) wanted.push({ id: m.id, brief: briefly(m) });
   if (!wanted.length) return { changed: [], moved: 0, letters: [], problems: [], costUsd: 0 };

@@ -58,8 +58,8 @@ export const meetingLabel = ({ at, by }: { at: string; by?: boolean }): string =
 /** What the move is about: the user's step, or how long the company is silent. */
 export function stepDetail(v: Pick<Vacancy, 'todo' | 'meeting' | 'waitingDays' | 'turn' | 'reply'>): string | undefined {
   // An interview at a time is the state itself.
-  if (v.todo === 'meeting' && v.meeting) return v.turn === 'meeting' ? (v.reply ? `✍ ${tr('ответить на письмо', 'answer the letter')}` : undefined) : meetingLabel(v.meeting);
-  if (v.todo === 'reply') return `✍ ${tr('ответить на письмо', 'answer the letter')}`;
+  if (v.todo === 'meeting' && v.meeting) return v.turn === 'meeting' ? (v.reply ? `✍ ${tr('письмо ждёт вашего шага', 'a letter waits for your step')}` : undefined) : meetingLabel(v.meeting);
+  if (v.todo === 'reply') return `✍ ${tr('письмо ждёт вашего шага', 'a letter waits for your step')}`;
   if (v.todo === 'draft') return `📄 ${tr('дослать отклик', 'send the application')}`;
   if ((v.turn !== 'them' && v.turn !== 'both') || v.waitingDays === undefined) return undefined;
   if (v.waitingDays >= QUIET_DAYS) return `${tr(`молчат ${v.waitingDays} дн.: можно напомнить`, `silent for ${v.waitingDays} d: a reminder may help`)}`;

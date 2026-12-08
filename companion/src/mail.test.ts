@@ -146,6 +146,20 @@ it('tries again to move a receipt that could not be moved', async () => {
   expect(readApplication(folder)!.mail![0]!.trash).toBe('2026-12-01T18:00:00.000Z');
 });
 
+it('does not move a receipt marked for the trash before it was known to ask for a step', async () => {
+  const folder = application('Perle', 'Operations Specialist');
+  box.t1 = [{ id: 't1', ...receipt }];
+  says.t1 = { application: 'Perle', letters: [received] };
+  trashFails = true;
+  await checkMail(root, deps);
+  updateApplication(folder, (a) => void (a.mail![0]!.asks = true));
+  trashFails = false;
+  calls = [];
+  await checkMail(root, deps);
+  expect(trashed()).toEqual([]);
+  expect(readApplication(folder)!.mail![0]!.trash).toBe('wanted');
+});
+
 it('writes down every change in Gmail, a failed one too, for the audit page', async () => {
   const folder = application('Perle', 'Operations Specialist');
   box.t1 = [{ id: 't1', ...receipt }];

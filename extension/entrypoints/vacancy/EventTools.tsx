@@ -86,7 +86,7 @@ export function AsksToggle({ asks, onChange }: { asks: boolean; onChange: (asks:
         title={tr('Нажмите, если это не так', 'Click when it is not so')}
         onClick={() => void run('letter not changed', () => onChange(!asks))}
       >
-        {asks ? `👉 ${tr('ждёт вашего ответа', 'waits for your answer')}` : `⏳ ${tr('ответа не ждёт', 'waits for no answer')}`}
+        {asks ? `👉 ${tr('ждёт вашего шага', 'waits for your step')}` : `⏳ ${tr('шага не ждёт', 'waits for no step')}`}
       </button>
       {error && <span className="error-text"> {error}</span>}
     </span>

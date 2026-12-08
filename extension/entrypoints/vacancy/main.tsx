@@ -233,8 +233,8 @@ function Vacancy() {
                 {editable && (e.letter.meeting?.unsure || e.letter.meeting?.cancelled) && (
                   <EventTools at={e.letter.date} failed="letter not changed" removeTitle={e.letter.meeting?.cancelled ? tr('Убрать отмену: отменённый собес вернётся, письмо останется', 'Take the cancellation away: the interview comes back, the letter stays') : tr('Убрать собес из письма: само письмо останется', 'Take the interview out of the letter: the letter stays')} onRemove={() => letterFacts([e.letter.id], { meeting: null })} />
                 )}
-                {editable && writerOf(e.letter) !== 'me' && e.letter.kind !== 'received' && (
-                  <AsksToggle asks={e.letter.asks ?? writerOf(e.letter) === 'person'} onChange={(asks) => letterFacts([e.letter.id], { asks })} />
+                {editable && writerOf(e.letter) !== 'me' && (
+                  <AsksToggle asks={e.letter.asks ?? (e.letter.kind !== 'received' && writerOf(e.letter) === 'person')} onChange={(asks) => letterFacts([e.letter.id], { asks })} />
                 )}
               </Letter>
             ) : e.kind === 'meeting' ? (
