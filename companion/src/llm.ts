@@ -16,7 +16,7 @@ export interface LlmSettings {
   effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 }
 
-export interface Structured<T> {
+interface Structured<T> {
   result: T;
   raw: unknown;
   model: string;
@@ -24,7 +24,7 @@ export interface Structured<T> {
   costUsd: number | null;
 }
 
-export interface CallOptions {
+interface CallOptions {
   /** Let the model search and read the web (web_search/web_fetch on the API, WebSearch/WebFetch in claude -p). */
   web?: boolean;
   effort?: LlmSettings['effort'];
@@ -42,7 +42,7 @@ export async function runStructured<T>(
   return s.provider === 'api' ? runApi<T>(s, system, user, schema, opts) : runSubscription<T>(s, system, user, schema, opts);
 }
 
-export type LlmOutput = Structured<AnalysisResult> & { warnings: string[] };
+type LlmOutput = Structured<AnalysisResult> & { warnings: string[] };
 
 export async function runLlm(s: LlmSettings, system: string, user: string): Promise<LlmOutput> {
   const out = await runStructured<ModelResult>(s, system, user, RESULT_JSON_SCHEMA);

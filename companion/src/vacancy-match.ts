@@ -9,6 +9,10 @@ export function savedDescription(vacancyMd: string): string {
   return vacancyMd.split('## Описание')[1]?.trim() ?? vacancyMd;
 }
 
+/** vacancy.md of an analysis (and of an application added by hand): its «## Описание» is what the readers split on. */
+export const vacancyMd = (v: { title: string; company: string; url: string; source: string; header: string; description: string }) =>
+  `# ${v.title}\n\n${v.company}\n\nURL: ${v.url}\nИсточник текста: ${v.source}\n\n## Шапка\n\n${v.header}\n\n## Описание\n\n${v.description}\n`;
+
 /** Address, page header and description of a saved vacancy.md, for showing it to the user. */
 export function parseVacancyMd(md: string): { url: string; header: string; description: string } {
   const text = md.replace(/\r\n/g, '\n');

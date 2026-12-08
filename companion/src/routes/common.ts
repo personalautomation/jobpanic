@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { Context } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
 import type { PostProcessed } from '../../../shared/analysis.ts';
-import { type Application, type ApplicationRef, listApplications, readApplication, scanApplications, setMark } from '../applications.ts';
+import { type Application, type ApplicationRef, listApplications, listing, readApplication, scanApplications, setMark } from '../applications.ts';
 import { findSession, mustBeComplete, savedSessions } from '../vacancy-match.ts';
 import { type Mark, inOrder } from '../../../shared/marks.ts';
 import { errorText } from '../../../shared/problems.ts';
@@ -32,7 +32,7 @@ export interface Settings extends LlmSettings, Folders {
 /** Position threshold from the settings; 0 is a valid value (always add), only a missing one falls back to 15. */
 export const minKeywordsOf = (s?: Folders) => {
   const n = Number(s?.positionMinKeywords);
-  return s?.positionMinKeywords !== undefined && s.positionMinKeywords !== null && Number.isFinite(n) ? n : 15;
+  return s?.positionMinKeywords != null && Number.isFinite(n) ? n : 15;
 };
 
 export const rootDirOf = (s?: Folders) => (s?.rootDir?.trim() ? toLinuxPath(s.rootDir) : DEFAULT_ROOT_DIR);
@@ -89,7 +89,7 @@ export function folderOfForms(settings: Folders, apps?: ApplicationRef[]) {
   return (id: string): string | null => {
     apps ??= listApplications(rootDir);
     const dir = path.join(sessionsDirOf(settings), id);
-    const ref = listedIn(apps, id) ?? (isSessionId(id) && fs.existsSync(dir) ? shownFolder(dir, rootDir, apps) : null);
+    const ref = listing(apps, id) ?? (isSessionId(id) && fs.existsSync(dir) ? shownFolder(dir, rootDir, apps) : null);
     return ref?.folder ?? null;
   };
 }
@@ -103,6 +103,7 @@ export const takeForms = (settings: Folders, apps?: ApplicationRef[]) => moveFor
 
 export function applyMarks(marks: Mark[], settings: Folders): { settled: Mark[]; applications: (Application & { folder: string })[] } {
   const sessionsDir = sessionsDirOf(settings);
+  const rootDir = rootDirOf(settings);
   const now = Date.now();
   const settled: Mark[] = [];
   const marked = new Set<ApplicationRef>();
@@ -111,13 +112,10 @@ export function applyMarks(marks: Mark[], settings: Folders): { settled: Mark[];
   let scan: ReturnType<typeof scanApplications> | undefined;
   for (const m of inOrder(marks)) {
     try {
-      const rootDir = rootDirOf(settings);
       const dir = findSession(sessionsDir, m.id);
       const { apps, unreadable } = (scan ??= scanApplications(rootDir));
-      let ref = dir ? applicationOf(dir, rootDir, apps) : listedIn(apps, m.id);
-      if (!ref) {
-        mustBeComplete(unreadable); // or a second folder would be made
-      }
+      let ref = dir ? applicationOf(dir, rootDir, apps) : listing(apps, m.id);
+      if (!ref) mustBeComplete(unreadable); // or a second folder would be made
       // As a direct click does: the analysis joins its folder, or the browser would not find the mark by it.
       if (dir && (ref || (m.kind === 'applied' && m.value))) ref = ensureApplication({ sessionDir: dir, rootDir, masterCvDir: masterCvDirOf(settings), apps, found: ref ?? null });
       if (ref) {
@@ -134,14 +132,14 @@ export function applyMarks(marks: Mark[], settings: Folders): { settled: Mark[];
     }
   }
   if (marked.size) takeForms(settings, scan?.apps);
-  return { settled, applications: [...marked].map(({ folder, app }) => ({ ...app, folder: toWindowsPath(folder) })) };
+  return { settled, applications: withWindowsFolders([...marked]) };
 }
 
 /**
  * Explorer work on a vacancy folder (accept: Word + open the folder; applied: close its windows) runs one
  * job at a time in click order, so a close never misses or shuts the window an accept is opening.
  */
-export const folderQueue = new Map<string, Promise<unknown>>();
+const folderQueue = new Map<string, Promise<unknown>>();
 export function inFolderOrder<T>(folder: string, job: () => Promise<T>): Promise<T> {
   const run = (folderQueue.get(folder) ?? Promise.resolve()).then(job, job);
   const tail = run.catch(() => {});
@@ -178,33 +176,38 @@ export const jsonOr400 = (run: (c: Context) => Promise<unknown>) => async (c: Co
 };
 
 /** Rejects with `error` after `ms`: the panel waits for the answer. */
-export const brief = <T,>(p: Promise<T>, ms: number, error: string) => {
+const brief = <T,>(p: Promise<T>, ms: number, error: string) => {
   let timer: NodeJS.Timeout | undefined;
   return Promise.race([p, new Promise<never>((_, no) => (timer = setTimeout(() => no(new Error(error)), ms)))]).finally(() => clearTimeout(timer));
 };
 
-export const withWindowsFolders = (refs: ApplicationRef[]) => refs.map(({ folder, app }) => ({ ...app, folder: toWindowsPath(folder) }));
+/** Telegram's answer, or an error after `ms`: the panel waits for it. */
+export const fromTelegram = <T,>(p: Promise<T>, ms = 60_000) => brief(p, ms, tr('Telegram отвечает слишком долго.', 'Telegram answers too slowly.'));
+
+/** An application as the extension gets it: with its folder as Windows shows it. */
+export const withWindowsFolder = (folder: string, app: Application) => ({ ...app, folder: toWindowsPath(folder) });
+export const withWindowsFolders = (refs: ApplicationRef[]) => refs.map(({ folder, app }) => withWindowsFolder(folder, app));
+
+const noFolder = () => new Error(tr('У этой вакансии ещё нет папки отклика.', 'This vacancy has no application folder yet.'));
 
 /** The vacancy folder that lists this session (history rows are joined to folders the same way). */
-export const listedIn = (apps: ApplicationRef[], id: string) => apps.find((r) => r.app.sessionIds.includes(id));
-
 export function folderOfSession(s: Folders, id: string) {
-  const ref = listedIn(listApplications(rootDirOf(s)), id);
-  if (!ref) throw new Error(tr('У этой вакансии ещё нет папки отклика.', 'This vacancy has no application folder yet.'));
+  const ref = listing(listApplications(rootDirOf(s)), id);
+  if (!ref) throw noFolder();
   return ref;
 }
 
 /** The analysis and the application a page is opened by: by the extension's id too. An application can list an analysis that was deleted. */
 export function vacancyById(s: Folders, given: string, apps = listApplications(rootDirOf(s))): { id: string; ref: ApplicationRef | null; apps: ApplicationRef[] } {
   const sessionsDir = sessionsDirOf(s);
-  const dir = listedIn(apps, given) ? null : findSession(sessionsDir, given);
+  const dir = listing(apps, given) ? null : findSession(sessionsDir, given);
   const id = dir ? path.basename(dir) : given;
-  return { id, ref: (dir ? shownFolder(dir, rootDirOf(s), apps) : listedIn(apps, id)) ?? null, apps };
+  return { id, ref: (dir ? shownFolder(dir, rootDirOf(s), apps) : listing(apps, id)) ?? null, apps };
 }
 
 /** The folder of the vacancy's page, found as the page finds it (by any analysis of it, not only one it lists). */
 export function pageFolder(s: Folders, id: string): ApplicationRef {
   const { ref } = vacancyById(s, id);
-  if (!ref) throw new Error(tr('У этой вакансии ещё нет папки отклика.', 'This vacancy has no application folder yet.'));
+  if (!ref) throw noFolder();
   return ref;
 }

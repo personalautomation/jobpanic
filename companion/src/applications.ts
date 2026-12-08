@@ -96,24 +96,25 @@ export function scanApplications(rootDir: string): { apps: ApplicationRef[]; unr
 
 export const listApplications = (rootDir: string) => scanApplications(rootDir).apps;
 
-// application.json is read every time (statuses change), the folder's vacancy.md is kept in memory:
-// /mnt/c is slow from WSL, and a stat costs about as much as a read. The companion replaces vacancy.md
-// only when it rebuilds the resume copy, and changes cvSessionId right after, so that is part of the key.
-const savedTexts = new Map<string, string>();
+// application.json is read every time (statuses change), the folder's vacancy.md is kept in memory, as the shingles
+// it is compared by (built once, not on every lookup): /mnt/c is slow from WSL, and a stat costs about as much as a read.
+// The companion replaces vacancy.md only when it rebuilds the resume copy, and changes cvSessionId right after, so that
+// is part of the key.
+const savedTexts = new Map<string, Set<string>>();
 
 /** After the folder's vacancy.md was changed by hand (edit.ts). */
 export function forgetSavedText(folder: string): void {
   for (const key of savedTexts.keys()) if (key.startsWith(`${folder}|`)) savedTexts.delete(key);
 }
 
-/** Vacancy text of the folder; null without vacancy.md (not remembered: it may appear later). */
-function vacancyText({ folder, app }: ApplicationRef): string | null {
+/** Shingles of the folder's vacancy text; null without vacancy.md (not remembered: it may appear later). */
+function vacancyShingles({ folder, app }: ApplicationRef): Set<string> | null {
   const key = `${folder}|${app.createdAt}|${app.cvSessionId ?? ''}`;
   let text = savedTexts.get(key);
   if (text === undefined) {
     const md = path.join(folder, 'vacancy.md');
     if (!fs.existsSync(md)) return null;
-    text = savedDescription(fs.readFileSync(md, 'utf8'));
+    text = shingles(savedDescription(fs.readFileSync(md, 'utf8')));
     savedTexts.set(key, text);
   }
   return text;
@@ -131,12 +132,12 @@ export function findApplication(
   const bySession = apps.find((a) => a.app.sessionIds.some((id) => q.sessionIds.includes(id)));
   if (bySession) return bySession;
   const url = canonicalUrl(q.url);
-  const byUrl = url ? apps.find((a) => a.app.urls.some((u) => canonicalUrl(u) === url)) : undefined;
+  const byUrl = apps.find((a) => hasAddress(a, url));
   if (byUrl) return byUrl;
   const wanted = shingles(q.description);
   for (const a of apps) {
-    const text = vacancyText(a);
-    if (text !== null && shingleSimilarity(wanted, shingles(text)) >= SAME_SIMILARITY) return a;
+    const text = vacancyShingles(a);
+    if (text && shingleSimilarity(wanted, text) >= SAME_SIMILARITY) return a;
   }
   return null;
 }
@@ -150,6 +151,14 @@ export function applicationFolderName(company: string, title: string, at = new D
   const clean = (s: string) => s.replace(/[<>:"/\\|?*\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim();
   const base = `${clean(company) || 'Компания'} (${clean(title) || 'Позиция'})`.slice(0, 140).replace(/[. ]+$/, '');
   return `${base} ${folderStamp(at)}`;
+}
+
+/** A new vacancy folder under this name; another one of the same company and title in the same minute is numbered. */
+export function makeFolder(rootDir: string, name: string): string {
+  let folder = path.join(rootDir, name);
+  for (let n = 2; fs.existsSync(folder); n++) folder = path.join(rootDir, `${name} (${n})`);
+  fs.mkdirSync(folder, { recursive: true });
+  return folder;
 }
 
 export function updateApplication(folder: string, change: (app: Application) => void): Application {

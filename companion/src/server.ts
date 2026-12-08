@@ -68,10 +68,9 @@ function originAllowed(origin: string | undefined): boolean {
   console.log(`Pinned extension origin ${origin} in ${ORIGINS_FILE}`);
   return true;
 }
-const allowed = originAllowed;
 app.use('*', cors({ origin: (o) => (originAllowed(o) ? o : null) }));
 app.use('*', async (c, next) => {
-  if (!allowed(c.req.header('origin'))) return c.json({ error: 'forbidden origin' }, 403);
+  if (!originAllowed(c.req.header('origin'))) return c.json({ error: 'forbidden origin' }, 403);
   await next();
 });
 // Messages, the report and the model's justifications in the extension's interface language (default Russian).

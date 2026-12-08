@@ -2,14 +2,13 @@
 import fs from 'node:fs';
 import type { Hono } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
-import { listApplications, setMark, updateApplication } from '../applications.ts';
+import { listApplications, listing, setMark, updateApplication } from '../applications.ts';
 import { findSession } from '../vacancy-match.ts';
 import { isMark } from '../../../shared/marks.ts';
 import type { LetterMeeting } from '../../../shared/mail.ts';
-import { toWindowsPath } from '../config.ts';
 import { ensureApplication } from '../cv.ts';
 import { sessionDir } from '../sessions.ts';
-import { type Folders, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, takeForms, applyMarks, inFolderOrder, closeSent, jsonOr400, listedIn, pageFolder } from './common.ts';
+import { type Folders, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, takeForms, applyMarks, inFolderOrder, closeSent, jsonOr400, pageFolder, withWindowsFolder } from './common.ts';
 
 /** The date the user gave a mark (the timeline's ✎ and "＋"), else none: the click's time. */
 const whenOf = (w: unknown, sent = false): string | undefined => {
@@ -59,47 +58,39 @@ export function marksRoutes(app: Hono) {
           if (s.checked === true) delete l.meeting?.unsure;
         }
       }));
-    return { application: { ...app, folder: toWindowsPath(folder) } };
+    return { application: withWindowsFolder(folder, app) };
   }));
 
   /** The user marks the application as sent (or takes the mark back). Creates the folder if needed. */
-  app.post('/sessions/:id/applied', async (c) => {
+  app.post('/sessions/:id/applied', jsonOr400(async (c) => {
     const s = await c.req.json<Folders & { applied?: boolean; when?: unknown }>().catch(() => ({}) as Folders & { applied?: boolean; when?: unknown });
-    try {
-      // Checked before the folder is made: a refused date makes nothing.
-      const when = whenOf(s.when, true);
-      const id = c.req.param('id');
-      const rootDir = rootDirOf(s);
-      // Added by hand, or its analysis was deleted: only the folder knows the id.
-      // The folder's list first, as vacancyById: a manual id is no session, and an unreadable one must not stop its mark.
-      const apps = listApplications(rootDir);
-      const listed = listedIn(apps, id);
-      const dir = listed ? null : findSession(sessionsDirOf(s), id);
-      const ref = listed ?? ensureApplication({ sessionDir: dir ?? sessionDir(sessionsDirOf(s), id), rootDir, masterCvDir: masterCvDirOf(s), apps });
-      takeForms(s, apps);
-      const app = setMark(ref.folder, { kind: 'applied', value: s.applied !== false, at: new Date().toISOString() }, false, when);
-      // Sent now (also "＋" with its default time): Word and Explorer close as on a click; not for a sending of another day.
-      if (s.applied !== false && (!when || Math.abs(Date.parse(when) - Date.now()) < 60 * 60_000)) closeSent(ref.folder);
-      return c.json({ ok: true, application: { ...app, folder: toWindowsPath(ref.folder) } });
-    } catch (e) {
-      return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
-    }
-  });
+    // Checked before the folder is made: a refused date makes nothing.
+    const when = whenOf(s.when, true);
+    const id = c.req.param('id')!;
+    const rootDir = rootDirOf(s);
+    // Added by hand, or its analysis was deleted: only the folder knows the id.
+    // The folder's list first, as vacancyById: a manual id is no session, and an unreadable one must not stop its mark.
+    const apps = listApplications(rootDir);
+    const listed = listing(apps, id);
+    const dir = listed ? null : findSession(sessionsDirOf(s), id);
+    const ref = listed ?? ensureApplication({ sessionDir: dir ?? sessionDir(sessionsDirOf(s), id), rootDir, masterCvDir: masterCvDirOf(s), apps });
+    takeForms(s, apps);
+    const app = setMark(ref.folder, { kind: 'applied', value: s.applied !== false, at: new Date().toISOString() }, false, when);
+    // Sent now (also "＋" with its default time): Word and Explorer close as on a click; not for a sending of another day.
+    if (s.applied !== false && (!when || Math.abs(Date.parse(when) - Date.now()) < 60 * 60_000)) closeSent(ref.folder);
+    return { ok: true, application: withWindowsFolder(ref.folder, app) };
+  }));
 
   /**
    * The user marks that the company invited them to an interview, or refused (or takes the mark back). Only on a
    * vacancy that has its folder: creating one here would claim a resume that was never prepared.
    */
   for (const kind of ['interview', 'rejected'] as const)
-    app.post(`/sessions/:id/${kind}`, async (c) => {
+    app.post(`/sessions/:id/${kind}`, jsonOr400(async (c) => {
       const s = await c.req.json<Folders & Partial<Record<typeof kind, boolean>> & { when?: unknown }>().catch(() => ({}) as Folders & Partial<Record<typeof kind, boolean>> & { when?: unknown });
-      try {
-        // Found as the vacancy's page finds it (it marks from there).
-        const ref = pageFolder(s, c.req.param('id')!);
-        const app = setMark(ref.folder, { kind, value: s[kind] !== false, at: new Date().toISOString() }, false, whenOf(s.when));
-        return c.json({ ok: true, application: { ...app, folder: toWindowsPath(ref.folder) } });
-      } catch (e) {
-        return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
-      }
-    });
+      // Found as the vacancy's page finds it (it marks from there).
+      const ref = pageFolder(s, c.req.param('id')!);
+      const app = setMark(ref.folder, { kind, value: s[kind] !== false, at: new Date().toISOString() }, false, whenOf(s.when));
+      return { ok: true, application: withWindowsFolder(ref.folder, app) };
+    }));
 }

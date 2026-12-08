@@ -29,7 +29,7 @@ import { openFile, openInExplorer } from '../word.ts';
 import type { OpenTarget } from '../../../shared/open.ts';
 import { openPath } from '../open.ts';
 import { listSessions, isSessionId } from '../sessions.ts';
-import { type Folders, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, savedAnswer, takeForms, inFolderOrder, jsonOr400, withWindowsFolders, folderOfSession, vacancyById, pageFolder } from './common.ts';
+import { type Folders, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, savedAnswer, takeForms, inFolderOrder, jsonOr400, withWindowsFolder, withWindowsFolders, folderOfSession, vacancyById, pageFolder } from './common.ts';
 
 /** Every analysis of the vacancy a page is opened by, the one asked for first: its notes can be under any of them. */
 const idsOfVacancy = (s: Folders, id: string, ref: ApplicationRef | null) => [
@@ -81,40 +81,32 @@ export function vacancyRoutes(app: Hono) {
   });
 
   /** An application sent without JobPanic, see manual.ts. */
-  app.post('/manual', async (c) => {
+  app.post('/manual', jsonOr400(async (c) => {
     const { settings, application, choice } = await c.req.json<{ settings: Folders; application: unknown; choice?: ManualChoice }>();
-    if (!isManual(application) || (choice !== undefined && choice !== 'existing' && choice !== 'new')) return c.json({ error: tr('Заполните компанию, позицию и дату, а ссылку укажите целиком.', 'Fill in the company, the position and the date; a link must be a whole one.') }, 400);
-    try {
-      const r = addManual({ rootDir: rootDirOf(settings), sessionsDir: sessionsDirOf(settings), masterCvDir: masterCvDirOf(settings) }, application, choice);
-      if ('exists' in r) return c.json({ exists: withWindowsFolders([r.exists])[0] });
-      takeForms(settings);
-      return c.json({ application: withWindowsFolders([r.application])[0] });
-    } catch (e) {
-      return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
-    }
-  });
+    if (!isManual(application) || (choice !== undefined && choice !== 'existing' && choice !== 'new')) throw new Error(tr('Заполните компанию, позицию и дату, а ссылку укажите целиком.', 'Fill in the company, the position and the date; a link must be a whole one.'));
+    const r = addManual({ rootDir: rootDirOf(settings), sessionsDir: sessionsDirOf(settings), masterCvDir: masterCvDirOf(settings) }, application, choice);
+    if ('exists' in r) return { exists: withWindowsFolder(r.exists.folder, r.exists.app) };
+    takeForms(settings);
+    return { application: withWindowsFolder(r.application.folder, r.application.app) };
+  }));
 
   /** Writes, changes or (an empty text) deletes a note of the vacancy. */
-  app.post('/sessions/:id/notes', async (c) => {
+  app.post('/sessions/:id/notes', jsonOr400(async (c) => {
     const { note, ...s } = await c.req.json<Folders & { note: unknown }>();
-    if (!isNoteChange(note)) return c.json({ error: tr('Заметка не прочитана.', 'The note was not read.') }, 400);
-    try {
-      const { id, ref } = vacancyById(s, c.req.param('id'));
-      if (!ref && !findSession(sessionsDirOf(s), id)) throw new Error(tr('Эта вакансия не найдена.', 'This vacancy was not found.'));
-      const ids = idsOfVacancy(s, id, ref);
-      saveNote(rootDirOf(s), ref, ids, note);
-      return c.json({ notes: notesOf(rootDirOf(s), ref, ids), application: ref && withWindowsFolders([ref])[0] });
-    } catch (e) {
-      return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
-    }
-  });
+    if (!isNoteChange(note)) throw new Error(tr('Заметка не прочитана.', 'The note was not read.'));
+    const { id, ref } = vacancyById(s, c.req.param('id')!);
+    if (!ref && !findSession(sessionsDirOf(s), id)) throw new Error(tr('Эта вакансия не найдена.', 'This vacancy was not found.'));
+    const ids = idsOfVacancy(s, id, ref);
+    saveNote(rootDirOf(s), ref, ids, note);
+    return { notes: notesOf(rootDirOf(s), ref, ids), application: ref && withWindowsFolder(ref.folder, ref.app) };
+  }));
 
   /** The vacancy's data changed by hand on its page (edit.ts): only in its folder. */
   app.post('/sessions/:id/edit', jsonOr400(async (c) => {
     const s = await c.req.json<Folders & { edit?: VacancyEdit }>().catch(() => ({}) as Folders & { edit?: VacancyEdit });
     const ref = pageFolder(s, c.req.param('id')!);
     const application = await inFolderOrder(ref.folder, async () => editVacancy(ref, sessionsDirOf(s), s.edit ?? {}));
-    return { application: { ...application, folder: toWindowsPath(ref.folder) } };
+    return { application: withWindowsFolder(ref.folder, application) };
   }));
 
   /** "The same vacancy as…": the one without a folder joins the other's (`join.ts`). */
@@ -130,7 +122,7 @@ export function vacancyRoutes(app: Hono) {
     if (!ref) throw neitherHasFolder();
     const application = fa && fb ? fa.app : await inFolderOrder(ref.folder, async () => joinVacancy(ref, fa ? b.id : a.id, sessionsDir, a.apps));
     takeForms(s); // a form of the joined page waits for a folder
-    return { application: { ...application, folder: toWindowsPath(ref.folder) } };
+    return { application: withWindowsFolder(ref.folder, application) };
   }));
 
   /** "Дубль" of a repeat in the panel or the Hirify window: the page shown becomes an address of that vacancy's folder. */
@@ -139,7 +131,7 @@ export function vacancyRoutes(app: Hono) {
     const { ref } = vacancyById(s, c.req.param('id')!);
     if (!ref) return { application: null };
     const application = typeof s.url === 'string' && namesOneJob(s.url) ? await inFolderOrder(ref.folder, async () => addAddress(ref, s.url!, sessionsDirOf(s))) : ref.app;
-    return { application: { ...application, folder: toWindowsPath(ref.folder) } };
+    return { application: withWindowsFolder(ref.folder, application) };
   }));
 
   /** The dashboard's 🗑: the vacancy's folder and analyses move to <root>\\deleted (remove.ts). */
@@ -158,7 +150,7 @@ export function vacancyRoutes(app: Hono) {
     if (!title) throw new Error(tr('Позиция не может быть пустой.', 'The position cannot be empty.'));
     const { folder } = folderOfSession(s, c.req.param('id')!);
     const app = await inFolderOrder(folder, async () => updateApplication(folder, (a) => void (a.title = title)));
-    return { application: { ...app, folder: toWindowsPath(folder) } };
+    return { application: withWindowsFolder(folder, app) };
   }));
 
   /** The user's marks of no folder (user-marks.ts): the browser sends its copy, the newer one is kept and given back. */
@@ -194,69 +186,61 @@ export function vacancyRoutes(app: Hono) {
         if (meetings && !meetings.length) delete a.meetings;
         else if (meetings) a.meetings = meetings.map(({ id, at, addedAt }) => ({ id, at, ...(addedAt && { addedAt }) }));
       }));
-    return { application: { ...app, folder: toWindowsPath(folder) } };
+    return { application: withWindowsFolder(folder, app) };
   }));
 
   /** Opens something of a vacancy on the computer, see open.ts. */
-  app.post('/sessions/:id/open', async (c) => {
+  app.post('/sessions/:id/open', jsonOr400(async (c) => {
     const s = await c.req.json<Folders & OpenTarget>().catch(() => ({}) as Folders & OpenTarget);
-    try {
-      const { id, ref } = vacancyById(s, c.req.param('id'));
-      const dir = isSessionId(id) ? path.join(sessionsDirOf(s), id) : null;
-      const open = async () => {
-        const target = openPath(s, ref, dir);
-        await (fs.statSync(target).isDirectory() ? openInExplorer(target) : openFile(target));
-      };
-      // As for the folder: not to be shut by a close that is still pending.
-      await (ref ? inFolderOrder(ref.folder, open) : open());
-      return c.json({ ok: true });
-    } catch (e) {
-      return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
-    }
-  });
+    const { id, ref } = vacancyById(s, c.req.param('id')!);
+    const dir = isSessionId(id) ? path.join(sessionsDirOf(s), id) : null;
+    const open = async () => {
+      const target = openPath(s, ref, dir);
+      await (fs.statSync(target).isDirectory() ? openInExplorer(target) : openFile(target));
+    };
+    // As for the folder: not to be shut by a close that is still pending.
+    await (ref ? inFolderOrder(ref.folder, open) : open());
+    return { ok: true };
+  }));
 
   /** A saved vacancy for its page: its text (the original may be gone), the analysis, and its application, if there is one. */
-  app.post('/sessions/:id/vacancy', async (c) => {
+  app.post('/sessions/:id/vacancy', jsonOr400(async (c) => {
     const s = await c.req.json<Folders>().catch(() => ({}) as Folders);
-    try {
-      const sessionsDir = sessionsDirOf(s);
-      const { id, ref, apps } = vacancyById(s, c.req.param('id'));
-      // The folder's text (what the resume was made for); when it is missing or only a scrap (a bad first
-      // capture), the newest analysis with a full one. Ids start with the date, so they sort by time.
-      const sessions = [...new Set([...(ref?.app.sessionIds ?? []), id])].sort().reverse().filter(isSessionId).map((x) => path.join(sessionsDir, x));
-      const saved = [...(ref ? [ref.folder] : []), ...sessions]
-        .map((dir) => path.join(dir, 'vacancy.md'))
-        .filter((f) => fs.existsSync(f))
-        .map((f) => parseVacancyMd(fs.readFileSync(f, 'utf8')));
-      const v = saved.find((x) => x.description.length >= MIN_TEXT) ?? saved[0];
-      if (!v) throw new Error(tr('Сохранённого описания этой вакансии нет.', 'There is no saved description of this vacancy.'));
-      // Those that can be read; the main one first: the one asked for, else the newest.
-      const analyses = [...new Set([path.join(sessionsDir, id), ...sessions])].filter((d) => sessions.includes(d)).flatMap((d) => {
-        try {
-          return [savedAnswer(sessionsDir, path.basename(d))];
-        } catch {
-          return [];
-        }
-      });
-      const [analysis] = analyses;
-      const letters = ref && Object.fromEntries((ref.app.mail ?? []).flatMap((m) => {
-        const letter = readLetter(ref.folder, m);
-        return letter ? [[m.id, letter]] : [];
-      }));
-      return c.json({
-        company: ref?.app.company ?? analysis?.data.result.vacancy.company ?? '',
-        title: ref?.app.title ?? analysis?.data.result.vacancy.title ?? '',
-        ...v,
-        analyses: analyses.map(({ createdAt, url, data }) => ({ id: data.sessionId, clientId: data.clientId, createdAt, url, sourceFound: data.source?.status === 'found', report: renderReport(data), chat: chatOf(path.join(sessionsDir, data.sessionId)) })), // in the interface language
-        letters,
-        notes: notesOf(rootDirOf(s), ref, idsOfVacancy(s, id, ref)),
-        questions: ref ? mailQuestions(rootDirOf(s), apps).questions.filter((q) => ref.app.sessionIds.includes(q.application)) : [],
-        application: ref ? { ...ref.app, folder: toWindowsPath(ref.folder) } : null,
-        telegramAuto: ref ? autoTelegram(ref.app, ref.folder, sessionsDir) : [],
-        resume: ref && (await sentCvDiff(ref, masterCvDirOf(s))),
-      });
-    } catch (e) {
-      return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
-    }
-  });
+    const sessionsDir = sessionsDirOf(s);
+    const { id, ref, apps } = vacancyById(s, c.req.param('id')!);
+    // The folder's text (what the resume was made for); when it is missing or only a scrap (a bad first
+    // capture), the newest analysis with a full one. Ids start with the date, so they sort by time.
+    const sessions = [...new Set([...(ref?.app.sessionIds ?? []), id])].sort().reverse().filter(isSessionId).map((x) => path.join(sessionsDir, x));
+    const saved = [...(ref ? [ref.folder] : []), ...sessions]
+      .map((dir) => path.join(dir, 'vacancy.md'))
+      .filter((f) => fs.existsSync(f))
+      .map((f) => parseVacancyMd(fs.readFileSync(f, 'utf8')));
+    const v = saved.find((x) => x.description.length >= MIN_TEXT) ?? saved[0];
+    if (!v) throw new Error(tr('Сохранённого описания этой вакансии нет.', 'There is no saved description of this vacancy.'));
+    // Those that can be read; the main one first: the one asked for, else the newest.
+    const analyses = [...new Set([path.join(sessionsDir, id), ...sessions])].filter((d) => sessions.includes(d)).flatMap((d) => {
+      try {
+        return [savedAnswer(sessionsDir, path.basename(d))];
+      } catch {
+        return [];
+      }
+    });
+    const [analysis] = analyses;
+    const letters = ref && Object.fromEntries((ref.app.mail ?? []).flatMap((m) => {
+      const letter = readLetter(ref.folder, m);
+      return letter ? [[m.id, letter]] : [];
+    }));
+    return {
+      company: ref?.app.company ?? analysis?.data.result.vacancy.company ?? '',
+      title: ref?.app.title ?? analysis?.data.result.vacancy.title ?? '',
+      ...v,
+      analyses: analyses.map(({ createdAt, url, data }) => ({ id: data.sessionId, clientId: data.clientId, createdAt, url, sourceFound: data.source?.status === 'found', report: renderReport(data), chat: chatOf(path.join(sessionsDir, data.sessionId)) })), // in the interface language
+      letters,
+      notes: notesOf(rootDirOf(s), ref, idsOfVacancy(s, id, ref)),
+      questions: ref ? mailQuestions(rootDirOf(s), apps).questions.filter((q) => ref.app.sessionIds.includes(q.application)) : [],
+      application: ref ? withWindowsFolder(ref.folder, ref.app) : null,
+      telegramAuto: ref ? autoTelegram(ref.app, ref.folder, sessionsDir) : [],
+      resume: ref && (await sentCvDiff(ref, masterCvDirOf(s))),
+    };
+  }));
 }

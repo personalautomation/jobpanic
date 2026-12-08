@@ -7,7 +7,7 @@ import { tr } from '../../shared/i18n.ts';
 // paragraph would swallow the next one up to its </w:p>.
 const PARA_RE = /<w:p\b[^>]*\/>|<w:p(?:\s[^>]*[^/>]|\s*)>[\s\S]*?<\/w:p>/g;
 
-export const escapeXml = (s: string) =>
+const escapeXml = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const unescapeXml = (s: string) =>

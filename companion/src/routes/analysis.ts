@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { Hono } from 'hono';
 import { getLang, tr } from '../../../shared/i18n.ts';
 import { cvTemplate, type PostProcessed, postProcess, renderReport } from '../../../shared/analysis.ts';
-import { type Application, type ApplicationRef, listApplications, shownSession } from '../applications.ts';
+import { type Application, type ApplicationRef, hasAddress, listApplications, shownSession } from '../applications.ts';
 import { findMatches, findSession, mustBeComplete, savedSessions, scanSessions, vacancyGroup } from '../vacancy-match.ts';
 import { once } from '../../../shared/once.ts';
 import { canonicalUrl, withRole } from '../../../shared/urls.ts';
@@ -22,7 +22,7 @@ import { continueSession } from '../launch.ts';
 import { runLlm } from '../llm.ts';
 import { readRules } from '../prompt.ts';
 import { saveSession, saveTimings, sessionDir } from '../sessions.ts';
-import { type Folders, type Settings, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, shownFolder, savedAnswer, sessionIdOf, takeForms } from './common.ts';
+import { type Folders, type Settings, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, shownFolder, savedAnswer, sessionIdOf, takeForms, jsonOr400, withWindowsFolder } from './common.ts';
 
 /** Name the tailored copy will get (master name, "_" at the end with Position); empty if no masterCV folder. */
 function cvFileName(s: Folders, template: 'standard' | 'pmo', keywords = 0): string {
@@ -47,7 +47,7 @@ async function previousInfo(id: string, all: Match[], settings: Folders, page: P
   const sameIds = all.filter((m) => m.same).map((m) => m.sessionId);
   const { ids } = vacancyGroup(sessionsDir, [id, ...sameIds]);
   const here = canonicalUrl(page.url);
-  if (here) ids.push(...apps.filter((a) => a.app.urls.some((u) => canonicalUrl(u) === here)).flatMap((a) => a.app.sessionIds));
+  ids.push(...apps.filter((a) => hasAddress(a, here)).flatMap((a) => a.app.sessionIds));
   const others = apps.filter((a) => a.folder !== ref?.folder).map((other) => ({ ...other.app, other }));
   const sent = await Promise.all(
     // This analysis may not name the company its folder has (an aggregator, see ensureApplication).
@@ -76,7 +76,7 @@ async function previousInfo(id: string, all: Match[], settings: Folders, page: P
         return its && its === ref ? [] : [seen(m, its?.app)];
       }).slice(0, 5),
     ],
-    application: ref ? { ...ref.app, folder: toWindowsPath(ref.folder) } : null,
+    application: ref ? withWindowsFolder(ref.folder, ref.app) : null,
   };
 }
 
@@ -106,8 +106,10 @@ function joinFolder(saved: { id: string; dir: string }, settings: Folders): Appl
   try {
     const apps = listApplications(rootDir);
     const found = applicationOf(saved.dir, rootDir, apps);
-    if (found) ensureApplication({ sessionDir: saved.dir, rootDir, masterCvDir: masterCvDirOf(settings), apps, found });
-    if (found) takeForms(settings, apps);
+    if (found) {
+      ensureApplication({ sessionDir: saved.dir, rootDir, masterCvDir: masterCvDirOf(settings), apps, found });
+      takeForms(settings, apps);
+    }
     return apps;
   } catch (e) {
     console.warn(`session ${saved.id} not joined to its vacancy folder: ${errorText(e)}`);
@@ -313,14 +315,10 @@ export function analysisRoutes(app: Hono) {
     }
   });
 
-  app.post('/sessions/:id/continue', async (c) => {
-    const s = await c.req.json<{ sessionsDir?: string; rootDir?: string; target?: 'desktop' | 'terminal' }>().catch(() => ({}) as any);
-    try {
-      const dir = sessionDir(sessionsDirOf(s), c.req.param('id'));
-      const how = await continueSession(dir, s.target ?? 'desktop');
-      return c.json({ ok: true, how, sessionPath: toWindowsPath(dir) });
-    } catch (e) {
-      return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
-    }
-  });
+  app.post('/sessions/:id/continue', jsonOr400(async (c) => {
+    const s = await c.req.json<Folders & { target?: 'desktop' | 'terminal' }>().catch(() => ({}) as Folders & { target?: 'desktop' | 'terminal' });
+    const dir = sessionDir(sessionsDirOf(s), c.req.param('id')!);
+    const how = await continueSession(dir, s.target ?? 'desktop');
+    return { ok: true, how, sessionPath: toWindowsPath(dir) };
+  }));
 }

@@ -16,6 +16,7 @@ import {
   hasAddress,
   listApplications,
   listing,
+  makeFolder,
   readApplication,
   writeApplication,
 } from './applications.ts';
@@ -35,7 +36,7 @@ export function findMasterCv(masterCvDir: string, template: CvTemplate): string 
 }
 
 /** masterFile in application.json: the master's path in masterCV with its template folder ("PM/CV_X.docx"). */
-export const masterName = (masterCvDir: string, file: string): string => path.relative(masterCvDir, file).split(path.sep).join('/');
+const masterName = (masterCvDir: string, file: string): string => path.relative(masterCvDir, file).split(path.sep).join('/');
 
 /** The master an application names; an older one names a bare file of the flat layout: today's master of its template. */
 export function masterPath(masterCvDir: string, masterFile: string): string | null {
@@ -48,7 +49,7 @@ export function masterPath(masterCvDir: string, masterFile: string): string | nu
   }
 }
 
-export interface PreparedCv {
+interface PreparedCv {
   folder: string;
   file: string;
   created: boolean;
@@ -91,6 +92,9 @@ function folderFor(s: SessionInfo, sessionsDir: string, rootDir: string, apps: A
   return apps.find((a) => a.app.sessionIds.some((id) => ids.includes(id))) ?? null;
 }
 
+/** The position for the resume. Plain first, then the fallback: a position made only of symbols becomes "" and must not win. */
+const positionOf = (r: AnalysisResult) => plainTitle(r.vacancy.position ?? '') || plainTitle(cleanPositionTitle(r.vacancy.title));
+
 /**
  * The vacancy folder of this analysis, if one exists: the one that lists it, else has its address, else lists another
  * analysis of the vacancy (see vacancyGroup), else has its text, else lists a copy of one of those analyses (or its
@@ -131,18 +135,13 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
     try {
       masterFile = masterName(opts.masterCvDir, findMasterCv(opts.masterCvDir, cvTemplate(r)));
     } catch {}
-    // Another vacancy with the same company and title in the same minute: a numbered folder.
     const company = !isNamed(r.vacancy.company) && original ? original : r.vacancy.company;
-    const name = applicationFolderName(company, r.vacancy.title);
-    let folder = path.join(opts.rootDir, name);
-    for (let n = 2; fs.existsSync(folder); n++) folder = path.join(opts.rootDir, `${name} (${n})`);
-    fs.mkdirSync(folder, { recursive: true });
+    const folder = makeFolder(opts.rootDir, applicationFolderName(company, r.vacancy.title));
     const app: Application = {
       createdAt: new Date().toISOString(),
       company,
       title: r.vacancy.title,
-      // Plain first, then fall back: a position made only of symbols becomes "" and must not win.
-      position: plainTitle(r.vacancy.position ?? '') || plainTitle(cleanPositionTitle(r.vacancy.title)),
+      position: positionOf(r),
       urls: [],
       sessionIds: ids,
       masterFile,
@@ -218,7 +217,7 @@ export async function prepareCv(opts: {
   const r = session.processed.result;
   const chosen = opts.template ?? app.chosenTemplate;
   const created = !has || rebuild;
-  const position = refresh ? plainTitle(r.vacancy.position ?? '') || plainTitle(cleanPositionTitle(r.vacancy.title)) : app.position;
+  const position = refresh ? positionOf(r) : app.position;
   let file = existing || '';
   const named = !refresh && app.masterFile && (!chosen || templateOfFile(app.masterFile) === chosen) && masterPath(opts.masterCvDir, app.masterFile);
   const master = named || (created ? findMasterCv(opts.masterCvDir, chosen ?? cvTemplate(r)) : '');
@@ -362,7 +361,7 @@ export function summaryIndustry(r: AnalysisResult): { industry: Industry; reason
 }
 
 /** Where and what to insert in the summary for this industry; null = leave the summary as it is. */
-export function summaryClauseFor(template: 'standard' | 'pmo', industry?: Industry): { anchor: string; clause: string } | null {
+function summaryClauseFor(template: 'standard' | 'pmo', industry?: Industry): { anchor: string; clause: string } | null {
   const rules = cvRules();
   const clause = industry && industry !== 'none' ? rules?.summaryClauses[industry] : undefined;
   const anchor = rules?.summaryAnchors[template];
@@ -375,7 +374,7 @@ export function summaryClauseFor(template: 'standard' | 'pmo', industry?: Indust
  * Program both there -> the 1st title gets Project, the 2nd Program; groups without these words stay. "Technical Project/Product Manager" ->
  * "Technical Project Manager"; "Project/Program Manager" -> "Project Manager", "Program Manager".
  */
-export function splitAlternatives(position: string, i: number): string {
+function splitAlternatives(position: string, i: number): string {
   // A slash between whole titles ("Project Manager/Product Owner") is not a set of alternatives: a group
   // with a role word is left as it is. Every group is looked at ("AI/ML Project/Program Manager").
   const ROLE = /^(?:manager|lead|owner|master|director|head|engineer|analyst|coordinator|consultant|officer|specialist|architect)$/;
@@ -413,7 +412,7 @@ const ROLE_SLASH = new RegExp(`\\b(${[...ROLE.keys()].join('|')})\\s*\\/.*$`, 'i
  * the 2nd (a real past employer) gets the plain core. `technical`: a role close to an engineering manager (technicalTitles) gets
  * Technical when it has no Technical, Tech or IT ("Engineering Project Manager" -> "Senior Technical Project Manager"; the user, 2026-12-08).
  */
-export function coreTitle(position: string, i: number, technical = false): string | null {
+function coreTitle(position: string, i: number, technical = false): string | null {
   const low = (w: string) => w.toLowerCase();
   // A slash after the role word is another title ("Project Manager/Product Owner"): it goes too.
   // Senior goes: every title begins with it ("Tech Projects Senior Manager"). A Tech, Technical or IT Manager without a

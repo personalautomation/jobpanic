@@ -8,7 +8,7 @@ import { tr } from '../../shared/i18n.ts';
 import { type ApplicationRef, folderStamp, listApplications } from './applications.ts';
 import { findSession } from './vacancy-match.ts';
 
-export const DELETED = 'deleted';
+const DELETED = 'deleted';
 
 /**
  * Moves the vacancy of `ids` (its analyses and an application's id) out of the way: the application that lists one of

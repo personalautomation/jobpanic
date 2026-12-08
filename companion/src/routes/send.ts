@@ -16,7 +16,7 @@ import { toWindowsPath } from '../config.ts';
 import { applicationOf } from '../cv.ts';
 import { closeDocument } from '../word.ts';
 import { type SessionMeta, sessionDir } from '../sessions.ts';
-import { type Folders, rootDirOf, sessionsDirOf, inFolderOrder, closeSent, jsonOr400, brief, pageFolder } from './common.ts';
+import { type Folders, rootDirOf, sessionsDirOf, inFolderOrder, closeSent, jsonOr400, fromTelegram, pageFolder } from './common.ts';
 
 /** The ticked recipients of a sending, its folder and the analysis's answer (telegramTarget). */
 async function sending(c: Context, none: string): Promise<{ s: Folders; to: string[] } & ReturnType<typeof telegramTarget>> {
@@ -68,10 +68,9 @@ export function sendRoutes(app: Hono) {
     let telegramError = '';
     if (contacts.length) {
       // Briefly: the panel waits for this list. Only Telegram's "not found" (400) says a name is missing; a timeout, a rate limit or a refusal says nothing.
-      const slow = tr('Telegram отвечает слишком долго.', 'Telegram answers too slowly.');
-      const sender = await brief(telegramSender(), 30_000, slow).catch((e: unknown) => ((telegramError = e instanceof Error ? e.message : String(e)), null));
+      const sender = await fromTelegram(telegramSender(), 30_000).catch((e: unknown) => ((telegramError = e instanceof Error ? e.message : String(e)), null));
       if (sender)
-        await Promise.all(contacts.map(async (t) => (t.chat = await brief(sender.resolve(t.username), 8000, slow).then((r) => r.chat, (e) => (e instanceof TelegramError && e.code === 400 ? 'missing' as const : 'unknown' as const)))));
+        await Promise.all(contacts.map(async (t) => (t.chat = await fromTelegram(sender.resolve(t.username), 8000).then((r) => r.chat, (e) => (e instanceof TelegramError && e.code === 400 ? 'missing' as const : 'unknown' as const)))));
     }
     const letter = offer ? replyLetter(processed, offer) : draftLetter(processed, vacancyLink(ref.app), ref.app.title);
     return {
@@ -112,9 +111,9 @@ export function sendRoutes(app: Hono) {
     // Linked by hand, and those linked by themselves (autoTelegram).
     const usernames = [...new Map([...(a.telegram?.contacts ?? []), ...autoTelegram(a, folder, sessionsDirOf(s)).map((x) => x.username)].map((u) => [u.toLowerCase(), u])).values()];
     if (!chats.length && !usernames.length) return { threads: [] };
-    return { threads: await brief(telegramThreads(chats, usernames), 60_000, tr('Telegram отвечает слишком долго.', 'Telegram answers too slowly.')) };
+    return { threads: await fromTelegram(telegramThreads(chats, usernames)) };
   }));
 
   /** The newest Telegram chats, to link one to a vacancy (reading only). */
-  app.post('/telegram/chats', jsonOr400(async () => ({ chats: await brief(telegramChats(), 60_000, tr('Telegram отвечает слишком долго.', 'Telegram answers too slowly.')) })));
+  app.post('/telegram/chats', jsonOr400(async () => ({ chats: await fromTelegram(telegramChats()) })));
 }

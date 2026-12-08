@@ -2,12 +2,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Hono } from 'hono';
-import { listApplications } from '../applications.ts';
+import { listApplications, listing } from '../applications.ts';
 import { findSession } from '../vacancy-match.ts';
 import type { BoardRef, SourceResult, WebSearch, WebVacancy } from '../../../shared/source.ts';
 import { refreshMainUrl } from '../main-url.ts';
 import { saveSource, saveWeb, searchOnce, webCandidates, workdayJobs } from '../source.ts';
-import { type Folders, type Settings, rootDirOf, sessionsDirOf, noSessions, listedIn } from './common.ts';
+import { type Folders, type Settings, rootDirOf, sessionsDirOf, noSessions } from './common.ts';
 
 export function sourceRoutes(app: Hono) {
   /**
@@ -52,7 +52,7 @@ export function sourceRoutes(app: Hono) {
       if (b.result) saveSource(dir, b.result);
       if (b.web) saveWeb(dir, b.web);
       // A result may change the main link of the vacancy that lists it (written only when it does).
-      const ref = b.result ? listedIn(listApplications(rootDirOf(b)), path.basename(dir)) : undefined;
+      const ref = b.result ? listing(listApplications(rootDirOf(b)), path.basename(dir)) : undefined;
       if (ref) refreshMainUrl(ref.folder, sessionsDir);
       return c.json({ ok: true });
     } catch (e) {

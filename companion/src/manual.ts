@@ -7,20 +7,17 @@ import { sameCompany } from '../../shared/company.ts';
 import { emailsIn } from '../../shared/mail-address.ts';
 import type { ManualAdded, ManualApplication, ManualChoice } from '../../shared/manual.ts';
 import { applyClick } from '../../shared/marks.ts';
-import { type Application, type ApplicationRef, applicationFolderName, findApplication, scanApplications, updateApplication, writeApplication } from './applications.ts';
+import { type Application, type ApplicationRef, applicationFolderName, findApplication, makeFolder, scanApplications, updateApplication, writeApplication } from './applications.ts';
 import { applicationOf, ensureApplication } from './cv.ts';
 import { addEmails } from './mail-contacts.ts';
-import { findMatches, mustBeComplete } from './vacancy-match.ts';
+import { findMatches, mustBeComplete, vacancyMd } from './vacancy-match.ts';
 
 const line = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 function newFolder(rootDir: string, company: string, title: string, m: ManualApplication): ApplicationRef {
-  const name = applicationFolderName(company, title, new Date(m.appliedAt));
-  let folder = path.join(rootDir, name);
-  for (let n = 2; fs.existsSync(folder); n++) folder = path.join(rootDir, `${name} (${n})`);
-  fs.mkdirSync(folder, { recursive: true });
+  const folder = makeFolder(rootDir, applicationFolderName(company, title, new Date(m.appliedAt)));
   // As of an analysis (see saveSession): repeats are found by it, and letters by the addresses in it.
-  fs.writeFileSync(path.join(folder, 'vacancy.md'), `# ${title}\n\n${company}\n\nURL: ${m.url}\nИсточник текста: manual\n\n## Шапка\n\n\n\n## Описание\n\n${m.text.trim()}\n`);
+  fs.writeFileSync(path.join(folder, 'vacancy.md'), vacancyMd({ title, company, url: m.url, source: 'manual', header: '', description: m.text.trim() }));
   const app: Application = {
     createdAt: new Date().toISOString(), company, title, position: title, urls: m.url ? [m.url] : [], sessionIds: [m.id], cvFile: '', status: 'prepared', manual: m.id,
   };

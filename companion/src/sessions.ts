@@ -5,6 +5,7 @@ import type { PostProcessed } from '../../shared/analysis.ts';
 import { RULES_DIR, WIN_HOME, ruleFile, toWindowsPath } from './config.ts';
 import { type PageCapture, type Rules, isLocalRule } from '../../shared/prompt.ts';
 import { tr } from '../../shared/i18n.ts';
+import { vacancyMd } from './vacancy-match.ts';
 
 export interface SessionMeta {
   id: string;
@@ -29,7 +30,7 @@ export interface SessionMeta {
   clientId?: string;
 }
 
-export interface SessionInput {
+interface SessionInput {
   sessionsDir: string;
   page: PageCapture;
   system: string;
@@ -104,7 +105,7 @@ export function saveSession(i: SessionInput): { id: string; dir: string } {
   const w = (f: string, data: string) => fs.writeFileSync(path.join(dir, f), data);
   // The page as captured, to see why the text came out as it did.
   if (i.page.html) w('page.html', i.page.html); // already stripped of scripts, styles, JSON blobs and capped in the page
-  w('vacancy.md', `# ${title}\n\n${company}\n\nURL: ${i.page.url}\nИсточник текста: ${i.page.source}\n\n## Шапка\n\n${i.page.header}\n\n## Описание\n\n${i.page.description}\n`);
+  w('vacancy.md', vacancyMd({ ...i.page, title, company }));
   w('prompt-system.md', i.system);
   w('prompt-user.md', i.user);
   if (i.raw !== undefined) w('response.json', JSON.stringify(i.raw, null, 2));
@@ -122,7 +123,7 @@ export function saveSession(i: SessionInput): { id: string; dir: string } {
 }
 
 /** Where the time of one analysis went, in the companion (timings.json of the session). */
-export interface Timings {
+interface Timings {
   /** Looking for repeats before the model call. */
   matchBeforeMs: number;
   /** The model call. */

@@ -208,22 +208,20 @@ export async function openFile(file: string): Promise<void> {
 }
 
 /** Closes the Explorer windows showing `folder` (after the application went out). Best effort. */
-export async function closeFolderWindows(folder: string): Promise<number> {
+export async function closeFolderWindows(folder: string): Promise<void> {
   try {
-    return Number((await runScript('close-folder.ps1', folder, 30_000)).match(/closed (\d+)/)?.[1] ?? 0);
+    await runScript('close-folder.ps1', folder, 30_000);
   } catch (e) {
     console.error(`Не удалось закрыть окна Проводника: ${e instanceof Error ? e.message : e}`);
-    return 0;
   }
 }
 
 /** Saves and closes the resume in Word if it is open (after the application went out). Best effort. */
-export async function closeDocument(file: string): Promise<boolean> {
+export async function closeDocument(file: string): Promise<void> {
   try {
-    return (await runScript('close-doc.ps1', file, 30_000)).includes('closed 1');
+    await runScript('close-doc.ps1', file, 30_000);
   } catch (e) {
     console.error(`Не удалось закрыть документ в Word: ${e instanceof Error ? e.message : e}`);
-    return false;
   }
 }
 

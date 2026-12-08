@@ -6,7 +6,7 @@ import { chatsDir, sessionInstructions } from './sessions.ts';
 import { launchDetached, runPowerShell } from './word.ts';
 import { tr } from '../../shared/i18n.ts';
 
-export type ContinueTarget = 'desktop' | 'terminal';
+type ContinueTarget = 'desktop' | 'terminal';
 
 const FIRST_PROMPT = 'Начни по инструкции в CLAUDE.md и жди моих вопросов.';
 
