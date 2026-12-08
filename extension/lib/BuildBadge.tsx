@@ -11,9 +11,10 @@ const PAGE = location.pathname.replace(/^\//, '');
 /**
  * This page's code against the newest build in the folder Chrome loads, read from it directly (no companion). "⟳ Update"
  * only when it matters here: the background or the manifest changed (the whole extension is reloaded), or this page's own
- * code did (only the page is). A build that changed only other pages offers nothing.
+ * code did (only the page is). A build that changed only other pages offers nothing. `onlyStale`: nothing else is shown
+ * (lib/mount.tsx puts it in a corner of every page without a badge of its own).
  */
-export function BuildBadge() {
+export function BuildBadge({ onlyStale = false }: { onlyStale?: boolean }) {
   const [latest, setLatest] = useState<Build | null | undefined>(undefined);
   const [old, setOld] = useState(false);
   useEffect(() => {
@@ -46,13 +47,14 @@ export function BuildBadge() {
         {mine} · ⟳ {tr('Обновить', 'Update')}
       </button>
     );
+  if (onlyStale) return null;
   return (
     <span
       className="build muted small"
       title={latest === null ? tr('Не удалось прочитать build.json', 'Could not read build.json') : tr('Код этой страницы и фонового процесса не менялся', 'The code of this page and of the background has not changed')}
     >
       {mine}
-      {latest && <span className="fresh"> ✓ {tr('актуальна', 'up to date')}</span>}
+      {latest?.pages?.[PAGE] === CODE && latest.background === BACKGROUND && <span className="fresh"> ✓ {tr('актуальна', 'up to date')}</span>}
     </span>
   );
 }

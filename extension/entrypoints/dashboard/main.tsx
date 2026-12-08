@@ -306,4 +306,4 @@ function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; chi
   return <button className={`chip ${on ? 'active' : ''}`} aria-pressed={on} onClick={onClick}>{children}</button>;
 }
 
-mount(<DashboardPage />);
+mount(<DashboardPage />, false);

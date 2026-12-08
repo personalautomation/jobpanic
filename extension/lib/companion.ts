@@ -199,7 +199,6 @@ export const prepareCv = (s: Settings, id: string, template?: CvTemplate) =>
   inSession<{ created: boolean; file: string; note?: string; application: Application }>(s, id, 'cv', { template });
 
 export interface Health {
-  extensionBuild: string | null;
   /** The code the companion runs. */
   version?: { commit: string; dirty: boolean; startedAt: string };
 }

@@ -82,14 +82,6 @@ app.use('*', async (c, next) => {
   await requestLang.run(isLang(h) ? h : 'ru', () => next());
 });
 
-/** Build id of the newest extension build in the folder Chrome loads it from (written by build:win). */
-function latestExtensionBuild(): string | null {
-  try {
-    return JSON.parse(fs.readFileSync(path.join(DEFAULT_ROOT_DIR, 'extension', 'build.json'), 'utf8')).buildId ?? null;
-  } catch {
-    return null;
-  }
-}
 
 /** The code this process runs, read at its start: a forgotten restart shows. */
 const VERSION = (() => {
@@ -103,7 +95,7 @@ const VERSION = (() => {
 })();
 
 app.get('/health', (c) =>
-  c.json({ ok: true, version: VERSION, sessionsDir: toWindowsPath(DEFAULT_SESSIONS_DIR), extensionBuild: latestExtensionBuild() }),
+  c.json({ ok: true, version: VERSION, sessionsDir: toWindowsPath(DEFAULT_SESSIONS_DIR) }),
 );
 
 /** The extension's log of problems, into <root>/logs/problems.json for Claude to read. */

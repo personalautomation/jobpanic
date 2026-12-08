@@ -17,12 +17,13 @@ function stamp(dir: string) {
     for (const f of [...files].sort()) h.update(f).update(fs.readFileSync(file(f)));
     return h.digest('hex').slice(0, 16);
   };
-  // Every file a page loads, by the addresses written in it ("/chunks/x.js", "./x.js", "/assets/x.css").
+  // Every file a page loads, by the addresses written in it ("/chunks/x.js", "./x.js", "/assets/x.css"; a lazy import's
+  // list, __vite__mapDeps, has them from the root without the slash: "assets/x.css").
   const loads = (f: string, seen = new Set<string>()): Set<string> => {
     if (seen.has(f) || !fs.existsSync(file(f))) return seen;
     seen.add(f);
-    for (const [, ref] of fs.readFileSync(file(f), 'utf8').matchAll(/["'(]((?:\.{1,2})?\/[\w./-]+\.(?:js|css))["')]/g))
-      loads(path.posix.normalize(!ref ? f : ref.startsWith('/') ? ref.slice(1) : path.posix.join(path.posix.dirname(f), ref)), seen);
+    for (const [, ref] of fs.readFileSync(file(f), 'utf8').matchAll(/["'(]((?:\.{0,2}\/|chunks\/|assets\/)[\w./-]+\.(?:js|css))["')]/g))
+      loads(path.posix.normalize(!ref ? f : ref.startsWith('.') ? path.posix.join(path.posix.dirname(f), ref) : ref.replace(/^\//, '')), seen);
     return seen;
   };
   const top = fs.readdirSync(dir);

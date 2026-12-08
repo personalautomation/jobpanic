@@ -1,11 +1,16 @@
 import { type ReactNode, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { BuildBadge } from './BuildBadge.tsx';
 import { initLang } from './lang.ts';
 import { watchErrors } from './problems.ts';
 import './style.css';
 
-/** Shows an extension page, in the language of the settings from the first render. */
-export function mount(page: ReactNode): void {
+/**
+ * Shows an extension page, in the language of the settings from the first render. `badge`: "⟳ Update" in a corner when
+ * this page's code is old (lib/BuildBadge.tsx); false for a page that shows a badge of its own.
+ */
+export function mount(page: ReactNode, badge = true): void {
   watchErrors();
-  initLang().then(() => createRoot(document.getElementById('root')!).render(<StrictMode>{page}</StrictMode>));
+  const corner = badge && <div className="corner-badge"><BuildBadge onlyStale /></div>;
+  initLang().then(() => createRoot(document.getElementById('root')!).render(<StrictMode>{page}{corner}</StrictMode>));
 }

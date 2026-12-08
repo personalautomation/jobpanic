@@ -5,7 +5,7 @@ import { health } from './companion.ts';
 import { backgroundBuild } from './engine-client.ts';
 import { listProblems } from './problems.ts';
 import { loadSettings } from './settings.ts';
-import { BUILD_ID } from './version.ts';
+import { BUILD_ID, CODE } from './version.ts';
 
 /** Everything Claude needs to find the bug, without anything private (see shared/problems.ts). */
 async function report(): Promise<string> {
@@ -13,7 +13,7 @@ async function report(): Promise<string> {
   const [background, companion, problems] = await Promise.all([backgroundBuild(), health(s), listProblems()]);
   const v = companion?.version;
   return [
-    `JobPanic: page ${BUILD_ID}, background ${background}`,
+    `JobPanic: page ${BUILD_ID} (${CODE}), background ${background}`,
     `companion: ${companion ? (v ? `${v.commit}${v.dirty ? ' + uncommitted changes' : ''}, started ${v.startedAt}` : 'running, version unknown') : 'off'}`,
     `settings: ${s.provider}, key ${s.apiKey ? 'set' : 'not set'}, ${s.model}, effort ${s.effort}, ${s.uiLanguage}, source search ${s.findSource ? (s.sourceWebSearch ? 'with web' : 'without web') : 'off'}`,
     navigator.userAgent,
