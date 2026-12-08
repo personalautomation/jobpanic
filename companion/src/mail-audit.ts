@@ -3,13 +3,13 @@
 // What was done before the journal existed is made from what was saved: the trash time of each letter in
 // application.json and in the letters taken away, the labels of the last check's report.
 import { type AuditEntry, type AuditLetter, type MailAudit, type MailBrief, HIRIFY_BOT_URL, gmailUrl, inTelegram, trashWanted } from '../../shared/mail.ts';
-import { type ApplicationRef, reportedOf, scanApplications } from './applications.ts';
+import { scanApplications } from './applications.ts';
 import { readAudit } from './audit.ts';
-import { briefly, knownMailbox, readState } from './mail-state.ts';
+import { briefly, knownMailbox, readState, unknownLetter, vacancyOf } from './mail-state.ts';
 import { WORK_LABEL } from './mail-trash.ts';
 
-const vacancyOf = ({ app }: ApplicationRef) => reportedOf(app);
 const isTime = (t?: string) => !!t && t !== 'wanted';
+const vacancy = ({ application, company, title }: AuditLetter) => ({ application, company, title });
 
 export function mailAudit(rootDir: string): MailAudit {
   const { apps } = scanApplications(rootDir);
@@ -20,16 +20,16 @@ export function mailAudit(rootDir: string): MailAudit {
   const letters: AuditLetter[] = apps.flatMap((ref) => (ref.app.mail ?? []).map((letter) => ({ ...vacancyOf(ref), status: ref.app.status, letter })));
   const restored: AuditEntry[] = [
     ...letters.filter((l) => isTime(l.letter.trash) && !done('trash', l.letter.id)).map((l): AuditEntry => ({
-      at: l.letter.trash!, action: 'trash', ok: true, letter: briefly(l.letter), vacancy: { application: l.application, company: l.company, title: l.title }, restored: true, channel: 'gmail',
+      at: l.letter.trash!, action: 'trash', ok: true, letter: briefly(l.letter), vacancy: vacancy(l), restored: true, channel: 'gmail',
     })),
     ...(state.unlinked ?? []).filter((m) => isTime(m.trash) && !done('trash', m.id)).map((m): AuditEntry => ({ at: m.trash!, action: 'trash', ok: true, letter: briefly(m), restored: true, channel: 'gmail' })),
     ...(state.report?.labeledLetters ?? []).filter((m) => !done('label', m.id)).map((m): AuditEntry => {
       const l = letters.find((x) => x.letter.id === m.id);
-      return { at: state.report!.at, action: 'label', label: WORK_LABEL, ok: true, letter: m, ...(l && { vacancy: { application: l.application, company: l.company, title: l.title } }), restored: true, channel: 'gmail' };
+      return { at: state.report!.at, action: 'label', label: WORK_LABEL, ok: true, letter: m, ...(l && { vacancy: vacancy(l) }), restored: true, channel: 'gmail' };
     }),
   ];
   const saved = new Map(letters.map((l) => [l.letter.id, briefly(l.letter)]));
-  const label = (state.toLabel ?? []).map((x): MailBrief => (typeof x !== 'string' ? x : (saved.get(x) ?? { id: x, url: '', date: '', from: '', subject: '', kind: 'other' })));
+  const label = (state.toLabel ?? []).map((x): MailBrief => (typeof x !== 'string' ? x : (saved.get(x) ?? unknownLetter(x))));
   // In the user's mailbox (the one the mail check keeps, else the saved letters' links'): account 0 of the browser may be another one.
   const own = knownMailbox(state, letters.map((l) => l.letter.url));
   const refused = (state.refused ?? []).flatMap((p) => {

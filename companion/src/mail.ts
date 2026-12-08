@@ -18,7 +18,7 @@ import { mustBeComplete } from './vacancy-match.ts';
 import { type Judgement, type Letter, type MailDeps, addOffer, briefly, changeState, knownMailbox, offerOf, ownOf, pair, readState, shown, toLabel } from './mail-state.ts';
 import { chunks, daySearches, readThread, telegramLetter } from './mail-read.ts';
 import { type Known, TRIAGE_SCHEMA, TRIAGE_SYSTEM, choose, decide, hirifyOf, judge, linkedTo, readOldFacts } from './mail-judge.ts';
-import { readLetter, refreshed, saveLetters, settle } from './mail-save.ts';
+import { refreshed, saveLetters, savedText, settle } from './mail-save.ts';
 import { type Trashed, labelWork, trashLoose, trashReceipts, writerIsMe } from './mail-trash.ts';
 
 /** Every letter from them is an advertisement of other jobs. Never a sender that also writes about applications (jobs-noreply@linkedin.com). */
@@ -102,7 +102,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   const mailbox = knownMailbox(state, links);
   if (mailbox && !state.mailbox) changeState(rootDir, (s) => void (s.mailbox = mailbox));
   const own = [...new Set(ownOf(rootDir, links))];
-  for (const ref of saveEmails(texts, own, (ref) => ref.app.mail!.map((m) => [m.from, ...Object.values(readLetter(ref.folder, m) ?? {})].join('\n')).join('\n'))) changed.add(ref);
+  for (const ref of saveEmails(texts, own, (ref) => ref.app.mail!.map((m) => savedText(ref.folder, m)).join('\n'))) changed.add(ref);
   const known: Known = {
     // As they are now: a letter just linked brings its addresses.
     get contacts() {
@@ -115,8 +115,8 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   };
   // Asked about by older rules, or before "sent" was clicked: what they say now. (The model's "sure" is not kept.)
   for (const q of state.questions.filter((q) => !q.linked)) {
-    const asked = apps.find((a) => a.app.sessionIds.includes(q.application));
     if (linkedTo(apps, q.id)) continue;
+    const asked = apps.find((a) => a.app.sessionIds.includes(q.application));
     const vacancy = choose(q.letters, asked, false, apps, known);
     if (vacancy && !vacancy.certain) continue;
     linked.push(...settle(rootDir, q.id, q.letters.length, vacancy && { ...vacancy, letters: q.letters }));

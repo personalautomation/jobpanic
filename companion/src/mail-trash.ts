@@ -6,9 +6,8 @@ import { writerOf } from '../../shared/mail-address.ts';
 import { sumCosts } from '../../shared/price.ts';
 import { type ApplicationRef, scanApplications, updateApplication } from './applications.ts';
 import { unaskedLines } from './gmail.ts';
-import { type Letter, type MailDeps, audit, briefly, changeState, idOf, readState, vacancyOf } from './mail-state.ts';
+import { type Letter, type MailDeps, audit, briefly, changeState, idOf, readState, unknownLetter, vacancyOf } from './mail-state.ts';
 import { writeLetter } from './mail-save.ts';
-
 
 /** Hirify's refusal of an application that is no vacancy here (the letters the model calls refusals): saved in <root>/mail/hirify, then to the trash. */
 export function trashLoose(rootDir: string, letters: Letter[]): void {
@@ -64,7 +63,6 @@ export const WORK_LABEL = 'B Work';
 
 export const writerIsMe = (m: MailRef) => writerOf(m) === 'me';
 
-
 type Labeled = { labeled: MailBrief[]; problems: string[]; costUsd: number | null };
 
 /** Gives the letters about work WORK_LABEL in Gmail (made when there is none), also those that failed before. Never throws. */
@@ -104,7 +102,7 @@ async function putLabel(rootDir: string, d: MailDeps): Promise<Labeled> {
   audit(rootDir, wanted.map((x, i) => {
     const r = run.results[i]!;
     const known = saved.get(idOf(x));
-    const letter = typeof x !== 'string' ? x : (known?.brief ?? { id: x, url: '', date: '', from: '', subject: '', kind: 'other' as const });
+    const letter = typeof x !== 'string' ? x : (known?.brief ?? unknownLetter(x));
     return { at, action: 'label', label: WORK_LABEL, ok: 'data' in r, ...('error' in r && { error: r.error }), letter, ...(known && { vacancy: vacancyOf(known.ref) }) } as AuditEntry;
   }).concat(unaskedLines(run, 'label', at, (id) => (id === label ? WORK_LABEL : id))));
   changeState(rootDir, (s) => {

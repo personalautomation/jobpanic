@@ -11,7 +11,7 @@ import { type Application, type ApplicationRef, scanApplications, shownSession, 
 import { type Letter, type MailDeps, changeState, pair, readState, shown, knownMailbox, ownOf } from './mail-state.ts';
 import { readThread } from './mail-read.ts';
 import { decide, judge, linkedTo } from './mail-judge.ts';
-import { addLetterEmails, isStatus, linkedLetters, readLetter, refreshed, settle } from './mail-save.ts';
+import { addLetterEmails, isStatus, linkedLetters, refreshed, savedText, settle } from './mail-save.ts';
 import { trashReceipts } from './mail-trash.ts';
 import { contactsIn, keepEmails } from './mail-contacts.ts';
 import { isMissing, mustBeComplete } from './vacancy-match.ts';
@@ -92,12 +92,10 @@ function putIn(ref: ApplicationRef, letters: MailRef[], from: string): LinkedLet
     const added = letters.filter((l) => !a.mail?.some((m) => m.id === l.id));
     a.mail = [...(a.mail ?? []), ...added].sort((x, y) => x.date.localeCompare(y.date));
     for (const l of added) if (isStatus(l.kind) && !a[`${l.kind}At`] && applyMark(a, { kind: l.kind, value: true, at: l.date })) marked.add(l.id);
-    addLetterEmails(a, added.map((m) => textOf(ref.folder, m)), ownOf(path.dirname(ref.folder), added.map((m) => m.url)));
+    addLetterEmails(a, added.map((m) => savedText(ref.folder, m)), ownOf(path.dirname(ref.folder), added.map((m) => m.url)));
   });
   return linkedLetters(ref, new Set(letters.map((l) => l.id)), marked);
 }
-
-const textOf = (folder: string, m: MailRef) => [m.from, ...Object.values(readLetter(folder, m) ?? {})].join('\n');
 
 /**
  * Takes the conversation away from the vacancy, with what it brought: its marks (not one the user clicked since), unless
@@ -116,7 +114,7 @@ function takeOut(ref: ApplicationRef, threadId: string): MailRef[] {
       const other = a.mail.find((l) => l.kind === kind);
       if (other) applyMark(a, { kind, value: true, at: other.date });
     }
-    if (a.emails) a.emails = keepEmails(a.emails, a.mail.map((m) => textOf(ref.folder, m)).join('\n'));
+    if (a.emails) a.emails = keepEmails(a.emails, a.mail.map((m) => savedText(ref.folder, m)).join('\n'));
   });
   return taken;
 }

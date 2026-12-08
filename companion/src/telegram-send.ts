@@ -20,7 +20,7 @@ const inText = (text: string, username: string) => new RegExp(`(?<![A-Za-z0-9_])
 
 /** What Hirify gave for an analysis (`<session>/hirify.json`): the Telegram usernames among its contacts. */
 export const HIRIFY_FILE = 'hirify.json';
-export function hirifyTelegram(dir: string): string[] {
+function hirifyTelegram(dir: string): string[] {
   try {
     const { contacts } = JSON.parse(fs.readFileSync(path.join(dir, HIRIFY_FILE), 'utf8')) as { contacts?: unknown };
     return Array.isArray(contacts) ? contacts.flatMap((c) => (typeof c === 'string' && telegramUsername(c)) || []) : [];
@@ -95,14 +95,18 @@ export const vacancyLink = (app: Pick<Application, 'mainUrl' | 'urls'>): string 
 /** The title of the caption and of the e-mail draft: the application's wins (the user may have corrected the model's). */
 export const titleOf = (processed: PostProcessed, given = '') => given.trim() || processed.result.vacancy.title.trim() || processed.result.vacancy.position || '';
 
+/** The template of a rules/*.json file in the vacancy's language (ISO 639-1), else English, else `fallback`. */
+export function templateFor<T>(file: string, processed: PostProcessed, fallback: T): T {
+  let templates: Record<string, T> = {};
+  try {
+    templates = JSON.parse(fs.readFileSync(ruleFile(file), 'utf8'));
+  } catch {}
+  return templates[(processed.result.vacancy.language ?? '').toLowerCase().slice(0, 2)] ?? templates.en ?? fallback;
+}
+
 /** The caption in the vacancy's language, with the title as a link to the vacancy (offsets in UTF-16 units, as TDLib's). */
 export function caption(processed: PostProcessed, url: string, given = ''): { text: string; entities: { offset: number; length: number; url: string }[] } {
-  let templates: Record<string, string> = {};
-  try {
-    templates = JSON.parse(fs.readFileSync(ruleFile('telegram-message.json'), 'utf8'));
-  } catch {}
-  const lang = (processed.result.vacancy.language ?? '').toLowerCase().slice(0, 2);
-  const template = templates[lang] ?? templates.en ?? 'Hello,\nI see you are looking for a {position}.\nPlease find my resume attached.';
+  const template = templateFor('telegram-message.json', processed, 'Hello,\nI see you are looking for a {position}.\nPlease find my resume attached.');
   const title = titleOf(processed, given);
   const at = template.indexOf('{position}');
   const text = template.replace('{position}', () => title);

@@ -90,7 +90,7 @@ export interface Judgement {
   letters: ({ letter: number; kind: MailKind; sure: boolean; quote: string } & Partial<Facts>)[];
 }
 
-export type Ask = <T>(system: string, user: string, schema: object) => Promise<{ result: T; costUsd: number | null }>;
+type Ask = <T>(system: string, user: string, schema: object) => Promise<{ result: T; costUsd: number | null }>;
 
 export interface MailDeps {
   gmail: Gmail;
@@ -137,6 +137,9 @@ export const audit = (rootDir: string, entries: AuditEntry[]) => auditJournal(ro
 export const vacancyOf = ({ app }: ApplicationRef) => reportedOf(app);
 
 export const briefly = ({ id, url, date, from, subject, kind }: MailBrief): MailBrief => ({ id, url, date, from, subject, kind });
+
+/** A letter known only by its id (one of `toLabel` from before): shown so where it is not saved. */
+export const unknownLetter = (id: string): MailBrief => ({ id, url: '', date: '', from: '', subject: '', kind: 'other' });
 
 export const shown = (questions: Question[], apps: ApplicationRef[]): MailQuestion[] =>
   questions.flatMap(({ id, application, linked, letters }) => {

@@ -12,11 +12,11 @@ import { withLog } from '../../shared/problems.ts';
 import { rawCost } from '../../shared/price.ts';
 import { runClaude } from './llm.ts';
 
-export type GmailTool = 'search_threads' | 'get_thread' | 'trash_message' | 'list_labels' | 'create_label' | 'label_message' | 'create_draft' | 'send_message';
+type GmailTool = 'search_threads' | 'get_thread' | 'trash_message' | 'list_labels' | 'create_label' | 'label_message' | 'create_draft' | 'send_message';
 type Input = Record<string, string | number | boolean | string[] | Record<string, string>[]>;
 /** One call's result: what the tool returned, or why there is none. */
 export type Returned = { data: any } | { error: string };
-export interface GmailRun {
+interface GmailRun {
   /** In the order of the inputs. */
   results: Returned[];
   /** Calls of the tool with an input nobody asked for: they may have changed Gmail, so a write journals them (unasked). */

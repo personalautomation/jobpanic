@@ -29,7 +29,7 @@ static const char *METHODS[] = {
     // the one write: the application, a document with a caption (inputMessageDocument is the only content allowed)
     "sendMessage", NULL};
 
-static const char *OBJECTS[] = {"chatListMain", "phoneNumberAuthenticationSettings", "inputMessageDocument",
+static const char *OBJECTS[] = {"chatListMain", "chatListArchive", "phoneNumberAuthenticationSettings", "inputMessageDocument",
                                 "inputDocument", "inputFileLocal", "formattedText", "textEntity",
                                 "textEntityTypeTextUrl", NULL};
 

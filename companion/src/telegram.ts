@@ -418,6 +418,9 @@ async function ready(): Promise<Bridge> {
   return b;
 }
 
+/** How many of the bot's messages read already come before the queue, to go back to. */
+const PAST = 20;
+
 /**
  * The vacancies of the bot's messages not read yet, the oldest first (reading only: getChatHistory sets no "read" mark).
  * A message without a vacancy is left out; it is marked read with the next one after it.
@@ -445,9 +448,6 @@ export async function hirifyQueue(limit = 500): Promise<HirifyQueue> {
   }
   return { items, unread, skipped };
 }
-/** How many of the bot's messages read already come before the queue, to go back to. */
-const PAST = 20;
-
 /** The bot's messages to the user since `since`, read or not (reading only: no "read" mark); null when Telegram is not set up here. */
 async function botSince(since: Date): Promise<Td[] | null> {
   if (!built() || !readConfig()) return null;
@@ -486,9 +486,7 @@ export async function markHirifyRead(messageId: number): Promise<void> {
 
 /** The signed-in account's sender: refuses when there is no login. */
 export async function telegramSender(): Promise<TelegramSender> {
-  if (!built()) throw new Error(tr('Мост к Telegram не собран.', 'The Telegram bridge is not built.'));
-  const b = await open();
-  if ((await b.settled())['@type'] !== 'authorizationStateReady') throw new Error(tr('Войдите в Telegram в настройках.', 'Sign in to Telegram in the settings.'));
+  const b = await ready();
   return {
     async resolve(username) {
       const chat = await b.call({ '@type': 'searchPublicChat', username });

@@ -83,6 +83,9 @@ export function readLetter(folder: string, m: MailRef): SavedLetter | null {
   return { to: head.match(/^To: (.*)$/m)?.[1] ?? '', text: (text[0] ?? md).trim() };
 }
 
+/** A saved letter's sender, recipients and text, for the addresses in them. */
+export const savedText = (folder: string, m: MailRef) => [m.from, ...Object.values(readLetter(folder, m) ?? {})].join('\n');
+
 /** The letters as they are in application.json now (moved to the trash since). */
 export const refreshed = (list: LinkedLetter[], apps: ApplicationRef[]): LinkedLetter[] => {
   const now = new Map(apps.flatMap(({ app }) => (app.mail ?? []).map((letter) => [letter.id, { letter, application: shownSession(app), company: app.company, title: app.title }])));

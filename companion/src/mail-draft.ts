@@ -17,11 +17,10 @@ import type { AuditEntry, MailOffer } from '../../shared/mail.ts';
 import type { EmailContact, EmailDraft } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
 import { type Application, type ApplicationRef, readApplication, reportedOf, updateApplication } from './applications.ts';
-import { ruleFile } from './config.ts';
 import { type Gmail, type Returned, recipientsOf, unaskedLines } from './gmail.ts';
 import { CLI_WORKDIR } from './llm.ts';
 import { ownOf } from './mail-state.ts';
-import { titleOf, vacancyFileText, vacancyLink } from './telegram-send.ts';
+import { templateFor, titleOf, vacancyFileText, vacancyLink } from './telegram-send.ts';
 
 const ADDRESS = /^[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[A-Za-z]{2,}$/;
 
@@ -65,15 +64,6 @@ const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').rep
 /** Escaped text as Gmail's lines: a <div> each, an empty one a <br>. */
 const toHtml = (escaped: string) => escaped.split('\n').map((l) => `<div>${l || '<br>'}</div>`).join('');
 
-/** The template of a rules/*.json file in the vacancy's language (ISO 639-1), else English, else `fallback`. */
-function templateFor<T>(file: string, processed: PostProcessed, fallback: T): T {
-  let templates: Record<string, T> = {};
-  try {
-    templates = JSON.parse(fs.readFileSync(ruleFile(file), 'utf8'));
-  } catch {}
-  return templates[(processed.result.vacancy.language ?? '').toLowerCase().slice(0, 2)] ?? templates.en ?? fallback;
-}
-
 /** The reply to a letter offering a job: "Re:" its subject, yes, the short answers, the resume. */
 export function replyLetter(processed: PostProcessed, offer: MailOffer): { subject: string; body: string; htmlBody: string } {
   const t = templateFor('email-reply.json', processed, 'Hello,\n\nYes, I am interested.{answers}\n\nPlease find my resume attached.');
@@ -99,8 +89,6 @@ const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.doc
 /**
  * Makes the Gmail draft to `to` (addresses, checked against the vacancy's contacts). The application must be accepted
  * and have its resume file. A refusal is audited and thrown; Gmail's failure is audited and thrown.
- */
-/**
  * `send`: the letter goes out at once (send_message), else a draft (create_draft). `before`: once the checks passed (Word saves and
  * closes the resume). `offer`: the letter this analysis was made from (`offerAt` its own address), answered in its thread.
  */
@@ -156,7 +144,7 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
     const calls = [...run.results.flatMap((result) => ('data' in result ? [{ input: input as unknown, result }] : [])), ...(run.unasked ?? [])];
     const made = calls.find((c) => 'data' in c.result && typeof c.result.data === 'object' && c.result.data?.id) ?? calls[0];
     returned = made?.result ?? run.results[0];
-    if (made) recipients = recipientsOf(made.input).map((a) => a.toLowerCase());
+    if (made) recipients = recipientsOf(made.input);
     audit(rootDir, 'gmail', unaskedLines({ ...run, unasked: calls.filter((c) => c !== made) }, action, now().toISOString()).map((l) => ({ ...l, vacancy: reportedOf(app), file: app.cvFile })));
   } catch (e) {
     returned = { error: e instanceof Error ? e.message : String(e) };

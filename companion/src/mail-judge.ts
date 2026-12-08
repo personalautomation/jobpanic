@@ -107,7 +107,7 @@ const isNew = (l: Letter, app?: Application) => !app?.mail?.some((m) => m.id ===
 export const linkedTo = (apps: ApplicationRef[], threadId: string) => apps.find((a) => a.app.mail?.some((m) => m.threadId === threadId));
 
 /** `given`: the vacancy the user chose for these threads, here and in `decide`. */
-export function judgePrompt(threads: Letter[][], apps: ApplicationRef[], known: Known, given?: ApplicationRef): string {
+function judgePrompt(threads: Letter[][], apps: ApplicationRef[], known: Known, given?: ApplicationRef): string {
   const list = apps.map(({ app }, i) => `${i + 1}. ${app.company} | ${app.title}${clickedAt(app) ? ` | sent ${clickedAt(app)}` : ''}`);
   const texts = threads.map((letters, t) => {
     const linked = linkedTo(apps, letters[0]!.threadId) ?? given;

@@ -9,7 +9,7 @@ import { isMissing } from './vacancy-match.ts';
 const fileOf = (rootDir: string) => path.join(rootDir, 'user-marks.json');
 
 /** Damaged: an error, never a new start that would overwrite it. */
-export function readUserMarks(rootDir: string): UserMarks | null {
+function readUserMarks(rootDir: string): UserMarks | null {
   try {
     return JSON.parse(fs.readFileSync(fileOf(rootDir), 'utf8')) as UserMarks;
   } catch (e) {
