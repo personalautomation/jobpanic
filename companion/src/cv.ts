@@ -330,8 +330,8 @@ interface CvTailoringRules {
   renameTitles?: Partial<Record<'standard' | 'pmo', number>>;
   /** For these templates: the index-th job title (from 1) becomes `title` when the position matches `when` (a regex). */
   deliveryTitle?: Partial<Record<'standard' | 'pmo', { index: number; title: string; when: string }>>;
-  /** For these templates: the first job titles become `titles` (an empty one stays) when the position matches `when`; before deliveryTitle. */
-  technicalTitles?: Partial<Record<'standard' | 'pmo', { titles: string[]; when: string }>>;
+  /** For these templates: the first job titles become `titles` (an empty one stays) when the position matches `when`; when deliveryTitle matches too, its title becomes `delivery`. */
+  technicalTitles?: Partial<Record<'standard' | 'pmo', { titles: string[]; delivery?: string; when: string }>>;
 }
 
 /** rules/cv-tailoring.json, read on every use so edits apply without a restart. */
@@ -428,7 +428,8 @@ export function coreTitle(position: string, i: number): string | null {
 /**
  * Edits of the first job titles: AI suffixes when the vacancy is about AI (q4), and the rename
  * to the core of the vacancy's position (coreTitle), or for a template in `technicalTitles` (PMO) the given titles when
- * the role is close to a CTO or an engineering manager or lead, else in `deliveryTitle` the given title when the position is about delivery. `skipped` says why the titles were not renamed (shown in the panel).
+ * the role is close to a CTO or an engineering manager or lead (with the technical delivery title when it is about delivery too), else in
+ * `deliveryTitle` the given title when the position is about delivery. `skipped` says why the titles were not renamed (shown in the panel).
  */
 export function titleEditsFor(
   template: 'standard' | 'pmo',
@@ -451,14 +452,16 @@ export function titleEditsFor(
   const technical = rules?.technicalTitles?.[template];
   let rename: string[] = [];
   let skipped: string | undefined;
+  const isDelivery = !!delivery && !!position && new RegExp(delivery.when, 'i').test(position);
   if (technical && position && new RegExp(technical.when, 'i').test(position)) {
-    rename = technical.titles;
+    rename = [...technical.titles];
+    if (isDelivery && technical.delivery) rename[delivery!.index - 1] = technical.delivery;
     why.push(tr(
-      `Позиции переименованы в ${technical.titles.filter(Boolean).map(q).join(', ')}: должность ${q(position)} ближе к CTO или руководителю разработки (technicalTitles).`,
-      `Job titles renamed to ${technical.titles.filter(Boolean).map(q).join(', ')}: the position ${q(position)} is close to a CTO or an engineering manager (technicalTitles).`,
+      `Позиции переименованы в ${rename.filter(Boolean).map(q).join(', ')}: должность ${q(position)} ближе к CTO или руководителю разработки (technicalTitles).`,
+      `Job titles renamed to ${rename.filter(Boolean).map(q).join(', ')}: the position ${q(position)} is close to a CTO or an engineering manager (technicalTitles).`,
     ));
   } else if (delivery) {
-    if (position && new RegExp(delivery.when, 'i').test(position)) {
+    if (isDelivery) {
       rename = Array.from({ length: delivery.index }, (_, k) => (k === delivery.index - 1 ? delivery.title : ''));
       why.push(tr(`Позиция ${delivery.index} переименована в ${q(delivery.title)}: должность ${q(position)} про delivery (deliveryTitle).`, `Job title ${delivery.index} renamed to ${q(delivery.title)}: the position ${q(position)} is about delivery (deliveryTitle).`));
     } else why.push(tr(`Названия не переименованы: должность ${q(position)} не про delivery (deliveryTitle).`, `Titles not renamed: the position ${q(position)} is not about delivery (deliveryTitle).`));

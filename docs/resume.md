@@ -26,7 +26,7 @@ and 2nd title. No family word right before the role word (AI Engagement Lead, En
 the titles stay as in the master and the panel says so under line 9 (q8) (`titleEditsFor`). For the templates in `technicalTitles` (PMO),
 when the role is close to a CTO, an engineering manager or lead (the position names CTO, chief technology officer, engineering, a tech lead,
 a technical director, head/director/VP of technology or R&D; the user, 2026-12-08), the 1st title becomes "CTO" (not CEO) and the 2nd
-"Senior Technical Program Manager"; otherwise, for those in `deliveryTitle` (PMO) only
+"Senior Technical Program Manager", or "Senior Technical Delivery Manager" when the position is about delivery too (the user, 2026-12-08); otherwise, for those in `deliveryTitle` (PMO) only
 the 2nd title changes: to "Senior Delivery Manager" when the position is about delivery or professional services.
 Suffix first, then the rename, so the
 two insertions never nest.
