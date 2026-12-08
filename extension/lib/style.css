@@ -108,7 +108,7 @@ button.switch:hover { background: var(--no); border-color: var(--no); color: var
 button.switch[aria-disabled='true'] { opacity: .5; cursor: default; }
 .brand { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .build .fresh { color: var(--yes); }
-.corner-badge { position: fixed; top: 6px; right: 6px; z-index: 1000; }
+.corner-badge { position: fixed; bottom: 6px; right: 6px; z-index: 1000; }
 button.stale { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-fg); font-size: 14px; padding: 2px 8px; }
 section > .row { margin-top: 8px; }
 section > .row h3 { margin: 0; }

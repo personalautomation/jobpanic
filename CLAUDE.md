@@ -161,7 +161,7 @@ then re-run old vacancies to compare (POST the saved `vacancy.md` content to `/a
   manifest, written into the pages' `<meta>`, the scripts and `build.json`; nothing of it is bundled, so unchanged code
   stays byte for byte (the build is deterministic: never bake a time or a random value into the code). Each page reads
   `build.json` itself (no companion): the background or the manifest changed = runtime.reload, only this page's code =
-  location.reload, else nothing. A page opened after the build is new while the background still runs the old one:
+  location.reload, else nothing. `mount` puts the badge (`onlyStale`) in a corner of every page; a page with its own in the header (side panel, dashboard) passes `badge = false`. A page opened after the build is new while the background still runs the old one:
   every message to it carries the background's hash the page was built with, and a mismatch (or no listener) shows
   «⟳ Обновить» too (`OldBackground` in `lib/engine-client.ts`).
   Its manifest is the old one too: the API of a newly added permission is `undefined`, so check it before use (an error
