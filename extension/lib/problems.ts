@@ -12,7 +12,6 @@ type Kept = Problem & { n: number };
 interface Details {
   status?: number;
   sessionId?: string;
-  backgroundBuild?: string;
   expected?: boolean;
   logged?: boolean;
 }
@@ -36,7 +35,6 @@ export async function logProblem(what: string, e: unknown, more: Pick<Problem, '
   const at = new Date().toISOString();
   const problem: Problem = {
     at, lastAt: at, count: 1, expected: !!d.expected, where: place(), build: BUILD_ID, what, error: errorText(e), ...more,
-    ...(d.backgroundBuild && { backgroundBuild: d.backgroundBuild }),
     ...(typeof d.status === 'number' && { status: d.status }),
     ...(d.sessionId && { sessionId: d.sessionId }),
     ...(!d.expected && { stack: errorStack(e) }),

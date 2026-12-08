@@ -10,9 +10,8 @@ export interface Problem {
   /** Not a bug: the companion is off, the background is from another build. Not shown in Chrome's error list. */
   expected: boolean;
   where: 'panel' | 'background' | 'chat' | 'options' | 'vacancy' | 'dashboard';
-  /** Build of the place above; of the background too, when its answer said it. */
+  /** Build of the place above. */
   build: string;
-  backgroundBuild?: string;
   /** What was being done, in fixed words of the code: "memory not synced". */
   what: string;
   /** Name and message of the error, see errorText. */
@@ -75,7 +74,7 @@ export function errorStack(e: unknown): string | undefined {
 
 /** Same place, build, error and session: one entry. */
 const sameProblem = (a: Problem, b: Problem) =>
-  a.where === b.where && a.build === b.build && a.backgroundBuild === b.backgroundBuild &&
+  a.where === b.where && a.build === b.build &&
   a.what === b.what && a.error === b.error && a.status === b.status && a.sessionId === b.sessionId;
 
 /** The list with one more problem, the latest last; the oldest ones are dropped. */
@@ -98,14 +97,13 @@ export const mergeProblems = (saved: Problem[], list: Problem[], keep = 500): Pr
 
 /** One line that says which version, where and what: for the console and Chrome's error list. */
 export function problemLine(p: Problem): string {
-  const background = p.backgroundBuild && p.backgroundBuild !== p.build ? `, background ${buildTime(p.backgroundBuild)}` : '';
   const details = [p.status && `HTTP ${p.status}`, p.site, p.sessionId && `session ${p.sessionId}`].filter(Boolean).join(', ');
-  return `[JobPanic ${buildTime(p.build)} · ${p.where}${background}] ${p.what}: ${p.error}${details ? ` (${details})` : ''}`;
+  return `[JobPanic ${buildTime(p.build)} · ${p.where}] ${p.what}: ${p.error}${details ? ` (${details})` : ''}`;
 }
 
 /** Entries from the extension, before they are written to the file. */
 export const isProblem = (v: any): v is Problem =>
   !!v && ['at', 'lastAt', 'where', 'build', 'what', 'error'].every((k) => typeof v[k] === 'string' && v[k].length <= 1000) &&
   typeof v.count === 'number' && typeof v.expected === 'boolean' &&
-  ['backgroundBuild', 'sessionId', 'site'].every((k) => v[k] === undefined || (typeof v[k] === 'string' && v[k].length <= 300)) &&
+  ['sessionId', 'site'].every((k) => v[k] === undefined || (typeof v[k] === 'string' && v[k].length <= 300)) &&
   (v.status === undefined || typeof v.status === 'number') && (v.stack === undefined || (typeof v.stack === 'string' && v.stack.length <= 5000));

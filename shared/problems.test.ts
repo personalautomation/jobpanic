@@ -81,9 +81,8 @@ it('counts the same problem once, the latest last, and keeps a limited number', 
 });
 
 it('says the version, the place and the details in one line', () => {
-  const line = problemLine(problem({ backgroundBuild: '2026-12-01T11:20:36.400Z', status: 503, site: 'acme.com', sessionId: 'S1' }));
-  expect(line).toMatch(/^\[JobPanic \d\d\.\d\d \d\d:31 · panel, background \d\d\.\d\d \d\d:20\] memory not synced: Error: x \(HTTP 503, acme\.com, session S1\)$/);
-  expect(problemLine(problem({ backgroundBuild: problem().build }))).not.toContain('background');
+  const line = problemLine(problem({ status: 503, site: 'acme.com', sessionId: 'S1' }));
+  expect(line).toMatch(/^\[JobPanic \d\d\.\d\d \d\d:31 · panel\] memory not synced: Error: x \(HTTP 503, acme\.com, session S1\)$/);
 });
 
 it('accepts only entries of its own shape', () => {
