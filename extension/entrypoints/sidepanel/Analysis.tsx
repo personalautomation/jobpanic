@@ -45,7 +45,7 @@ export type State =
   | { kind: 'loading'; url: string; step: LoadingStep }
   /** reload: only reloading the extension helps. */
   | { kind: 'error'; message: string; reload?: boolean }
-    /** at: when it was shown (an application sent after it was sent from here: lib/likely.ts). */
+  /** at: when it was shown (an application sent after it was sent from here: lib/likely.ts). */
   | { kind: 'done'; data: AnalyzeResponse; page: PageCapture; link: Link; from?: OpenedFrom; at: string };
 
 /**
