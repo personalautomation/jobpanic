@@ -294,8 +294,8 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     pending: browserOutcome || browserRounds ? { outcome: browserOutcome, rounds: browserRounds } : undefined,
     todo,
     sent,
-    // An interview marked by hand is an answer too: each round is a step of the funnel after "answered".
-    answered: sent && (talked || invites.length > 0 || !!rejectedAt || byHand > 0),
+    // Any interview is an answer too (a robot's invitation, one marked by hand): each round is a step of the funnel after "answered".
+    answered: sent && (talked || phase === 'interview' || invites.length > 0 || !!rejectedAt),
     received: sent && mail.some((m) => m.kind === 'received'),
     interviewAt, rejectedAt, appliedAt,
     ...(meeting && { meeting }),

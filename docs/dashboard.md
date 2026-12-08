@@ -57,12 +57,12 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   the Hirify bot brought (`/hirify/arrivals`: only their times, read or not; none without Telegram) and, filled, the user's work, which may be less or
   more than that: the applications sent (by `appliedAt`) and every decision not to apply, on its day (the user's outcome but an offer, or q1 "no" on the
   day of the first analysis, the earliest; an outcome of a page never analysed once per click); the chips count the open ones by
-  whose move it is (`turn`; the phase only of those only analysed), the others by resolution. The table has one column for it (its outcome, else whose move it is (`turn`: "Ждём меня" with a todo of the user's, "Ждём их" once sent or once something came: a letter, an interview), else its phase; under it what to do and the last
+  whose move it is (`turn`; the phase only of those only analysed), the others by resolution. The table has one column for it (its outcome, else whose move it is (`turn`: "Ждём меня" with a todo of the user's, "Ждём их" once sent, or once a person wrote or an interview came), else its phase; under it what to do and the last
   event, only its date when it is what the first line says), and so have the top of the vacancy's page (its timeline has the steps
   and the outcome by date), the side panel's History and its earlier applications to the company (`lib/stage.ts`, `lib/vacancy-state.tsx`).
 - `Todo` = what to do (only while unresolved): meeting (an interview the letters name is ahead: `nextMeeting`), reply (the last letter
   waits for the user's step, the model's `asks`; of letters judged before 2026-12-07 a person's, not a no-reply address; a later letter of the
-  user or a later note ends it), draft, quiet (`QUIET_DAYS`), fits. Otherwise a sent one waits for the company (`waitingDays`):
+  user or a later note ends it), draft, quiet (`QUIET_DAYS`), fits. Otherwise a sent one, or one a person wrote about or with an interview, waits for the company (`waitingDays`):
   an interview ahead at a time puts the ball in the middle ("🗓 Собес <time>", `turn: 'meeting'`), and right after it, with nothing new
   since, the move is the company's (the user, 2026-12-07); `stepDetail` in `lib/stage.ts` says what the move is about, under the state on the vacancy's page and in the dashboard's row (the user's model,
   2026-12-07: events — sent, interview; outcomes; states — the user's move, waiting, only analysed). Numbers are filters too. Never "mark it as sent" (the user's decision, 2026-12-02):
