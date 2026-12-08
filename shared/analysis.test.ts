@@ -82,6 +82,7 @@ describe('q8, q9, q10', () => {
   it('q8 shows PM or Dir instead of Да/Нет', () => {
     expect(renderLine('q8', yes('нет подчинённых PM'))).toBe('8. PM or Dir? **PM** — 90%: нет подчинённых PM');
     expect(renderLine('q8', no())).toBe('8. PM or Dir? **Dir** — 80%');
+    expect(renderLine('q3', no('немецкий'), 'нужен PT')).toBe('3. Обходится ли вакансия без обязательных языков, кроме английского, русского и португальского? **Нет** — 80% (нужен PT): немецкий');
   });
   it('q9 shows only when a filter failed, q10 only when special and mine', () => {
     expect(visibleQuestions(sample())).not.toContain('q9');

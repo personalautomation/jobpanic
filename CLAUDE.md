@@ -170,7 +170,7 @@ then re-run old vacancies to compare (POST the saved `vacancy.md` content to `/a
 
 ## Rules for the report
 Format is fixed by the user: `N. <question> **Да**/**Нет** — NN%: justification`, only the answer bold
-(in English: English wording and **Yes**/**No**).
+(in English: English wording and **Yes**/**No**). A note goes right after the percent: `— NN% (нужен PT): …` on line 3.
 In the panel every line is a `<details>` with the justification, collapsed unless confidence < 70%.
 When the vacancy is not mine at all (q1 Нет), the red banner «Вакансия совсем не моя» is an open `<details>`
 with q1's justification under it.

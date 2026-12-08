@@ -393,7 +393,9 @@ export function splitAlternatives(position: string, i: number): string {
 /**
  * The core of a position for a job title in the experience (the user's practice, 2026-12-08, from 100 applications):
  * "Senior " + [AI, 1st title only] + [Technical | Tech | IT] + one family word + Manager or Lead. Everything else goes:
- * what follows a dash, comma, colon, bracket, "&" or "and" (the first such piece with a core is taken); qualifiers (Regional, Onboarding, Support, LIMS, Payment, Quality,
+ * the position is cut into pieces at a dash, comma, colon, bracket, "&" and "and", and the first piece with a core is kept (also
+ * one in brackets or after a comma: "Engineering Manager (ex Project Lead)" -> "Senior Project Lead"; the user chose to keep it so,
+ * 2026-12-08, rather than review rarer cases further); qualifiers (Regional, Onboarding, Support, LIMS, Payment, Quality,
  * Digital, Implementation…), levels (Staff, Principal, Lead, Associate), what follows the role word ("… with Data & BI").
  * Coordinator becomes Manager. No family word right before the role word = null: the master's title stays
  * ("AI Engagement Lead", "Transition Management Coordinator", "Engineering Manager", "Scrum Master").
