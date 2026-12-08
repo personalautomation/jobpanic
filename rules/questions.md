@@ -39,8 +39,9 @@ the main theme of the role:
   The panel shows them as one line, 7.
 
 Template:
-- q8 Does the standard project or program manager resume fit (yes), or is the Director resume (PMO and
-  engineering leadership) needed (no)?
+- q8 Does the standard project or program manager resume fit (yes), or is the Director resume needed (no)?
+  The Director resume is for three kinds of roles: PMO (managing project managers), engineering leadership,
+  and director or C-level leadership.
   The main criteria for no (PMO resume) are direct management of project managers (they report to
   this role) and mentoring or coaching them. Answer no when the text says so, or when the title is a
   role over project managers: Head of PMO, PMO Director, PMO Lead or Manager, PM Team Lead, Head of
@@ -55,6 +56,11 @@ Template:
   leads as their manager (Engineering Manager, Head or Director of Engineering, VP of Engineering, CTO, Director of
   AI Engineering), even without project managers reporting to it. A hands-on Tech Lead or Staff Engineer without
   people management is not this.
+  Director and C-level leadership is no as well: CEO, COO, CTO, CIO, CDO, Chief of anything, VP, and a Head or
+  Director of a function or area (engineering, product, platform, operations, business operations, data and AI,
+  transformation, professional services, delivery) that is accountable for the area's direction, team and outcomes.
+  A Head or Director title that is in fact an individual contributor role (advisory, consulting or pre-sales with
+  nobody reporting to it, "influence without authority") is yes.
 
 Not mine and special fit (always fill both; the panel decides what to show):
 - q9 Red flags, or why this role is not mine. answer yes if there is anything that makes the role a
