@@ -3,7 +3,7 @@ import { isEmptyTab } from '../lib/empty-tab.ts';
 import type { Dashboard } from '../lib/engine-client.ts';
 import { aboutRequest, handle, serveChat } from '../lib/engine.ts';
 import { logProblem, onProblems, watchErrors } from '../lib/problems.ts';
-import { BUILD_ID } from '../lib/version.ts';
+import { CODE } from '../lib/version.ts';
 
 export default defineBackground(() => {
   watchErrors();
@@ -22,12 +22,12 @@ export default defineBackground(() => {
   browser.runtime.onStartup.addListener(sync);
   browser.runtime.onMessage.addListener((m, _sender, reply) => {
     if (m?.type !== 'engine') return;
-    if (m.build !== BUILD_ID) return reply({ old: true, build: BUILD_ID });
+    if (m.build !== CODE) return reply({ old: true, build: CODE });
     handle(m.request).then(
-      (ok) => reply({ build: BUILD_ID, ok }),
+      (ok) => reply({ build: CODE, ok }),
       async (e) => {
         await logProblem(`background: ${m.request.op}`, e, aboutRequest(m.request)); // here, where the stack is; the page only shows it
-        reply({ build: BUILD_ID, failed: e instanceof Error ? e.message : String(e) });
+        reply({ build: CODE, failed: e instanceof Error ? e.message : String(e) });
       },
     );
     return true; // replies later

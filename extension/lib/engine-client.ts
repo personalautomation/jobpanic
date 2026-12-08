@@ -13,7 +13,7 @@ import type { Source } from './dashboard.ts';
 import { loadSettings } from './settings.ts';
 import type { PageCapture } from './extract.ts';
 import { logProblem, withDetails } from './problems.ts';
-import { BUILD_ID } from './version.ts';
+import { BACKGROUND } from './version.ts';
 
 /** An answer known without the companion: no status, no vacancy folder, no original posting. */
 export type LocalAnswer = MemoryEntry['data'] & { clientId?: string; cached: boolean; cachedAt?: string; cachedBy?: RepeatBy };
@@ -104,10 +104,10 @@ export class OldBackground extends Error {
 }
 
 async function ask<T>(request: EngineRequest): Promise<T> {
-  const r = (await browser.runtime.sendMessage({ type: 'engine', build: BUILD_ID, request }).catch((e) => {
+  const r = (await browser.runtime.sendMessage({ type: 'engine', build: BACKGROUND, request }).catch((e) => {
     throw /Receiving end does not exist/i.test(String(e?.message)) ? new OldBackground() : e;
   })) as ({ build?: string } & ({ ok: T } | { failed: string })) | { build?: string; old: true } | undefined;
-  if (r && ('old' in r || r.build !== BUILD_ID)) throw new OldBackground(r.build);
+  if (r && ('old' in r || r.build !== BACKGROUND)) throw new OldBackground(r.build);
   if (!r) throw new Error(tr('Фоновый процесс расширения не ответил.', 'The extension background did not answer.'));
   if ('failed' in r) throw withDetails(new Error(r.failed), { logged: true });
   return r.ok;
@@ -115,8 +115,8 @@ async function ask<T>(request: EngineRequest): Promise<T> {
 
 /** For the report: the background's build, or why it is not known. */
 export const backgroundBuild = () =>
-  ask<void>({ op: 'ping' }).then(() => BUILD_ID, (e) => (e instanceof OldBackground ? (e.backgroundBuild ?? 'old') : `no answer (${e?.message})`));
-/** Whether the background runs another build than this page. */
+  ask<void>({ op: 'ping' }).then(() => BACKGROUND, (e) => (e instanceof OldBackground ? (e.backgroundBuild ?? 'old') : `no answer (${e?.message})`));
+/** Whether the background runs another code than the one this page was built with. */
 export const backgroundIsOld = () => ask<void>({ op: 'ping' }).then(() => false, (e) => e instanceof OldBackground);
 
 // A broken memory must never stop an analysis: then it is simply not a repeat.

@@ -38,7 +38,6 @@ let searches: any[];
 let engine: typeof import('./engine.ts');
 
 beforeEach(async () => {
-  vi.stubGlobal('__BUILD_ID__', 'test');
   vi.resetModules(); // as after the background worker is stopped and started
   vi.stubGlobal('indexedDB', new IDBFactory());
   stored = { settings: { provider: 'api', apiKey: 'k', model: 'claude-haiku-5-5', effort: 'low', companionUrl: 'http://companion' } };
@@ -154,7 +153,7 @@ describe('without the companion', () => {
     const store = await import('./store.ts');
     await store.putContexts([['S1', { system: 's', user: 'u', model: 'claude-haiku-5-5', report: 'r' }]]);
     await new Promise<void>((resolve) =>
-      engine.serveChat({ postMessage: () => resolve(), onMessage: { addListener: (f) => void f({ build: 'test', id: 'S1', question: 'Why?' }) } }),
+      engine.serveChat({ postMessage: () => resolve(), onMessage: { addListener: (f) => void f({ build: '__JOBPANIC_CODE__', id: 'S1', question: 'Why?' }) } }),
     );
     vi.restoreAllMocks();
     expect((await problems()).filter((p) => ['analysis failed', 'chat'].includes(p.what)).map((p) => p.error)).toEqual([logged, logged]);
@@ -608,7 +607,7 @@ describe('chat', () => {
   const entry: any = { id: 'S1', url: 'https://old.com/1', createdAt: '2026', description: words('old'), data: { sessionId: 'S1', sessionPath: '', model: 'm', result: ANSWER, template: 'standard', warnings: [], report: 'r' } };
   const state = (id: string) => engine.handle({ op: 'chat', id }) as Promise<any>;
   /** Asks as the chat page does; resolves with the last message. */
-  const ask = (id: string, question: string, got: any[] = [], build = 'test') =>
+  const ask = (id: string, question: string, got: any[] = [], build = '__JOBPANIC_CODE__') =>
     new Promise<any>((resolve) => {
       let send: (m: any) => void = () => {};
       engine.serveChat({
@@ -729,7 +728,7 @@ describe('chat', () => {
     expect([a, b].filter((m) => 'turn' in m)).toHaveLength(1);
     expect((await state('S1')).turns).toHaveLength(1);
     const calls = apiCalls.length;
-    expect(await ask('S1', 'three', [], 'another')).toEqual({ old: true, build: 'test' });
+    expect(await ask('S1', 'three', [], 'another')).toEqual({ old: true, build: '__JOBPANIC_CODE__' });
     expect(apiCalls).toHaveLength(calls);
   });
 

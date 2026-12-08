@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Problem } from '../../shared/problems.ts';
 
-vi.hoisted(() => void ((globalThis as any).__BUILD_ID__ = '2026-12-01T11:31:58.946Z'));
+vi.mock('./version.ts', () => ({ BUILD_ID: '2026-12-01T11:31:58.946Z' }));
 const { listProblems, logProblem, sendProblems, withDetails } = await import('./problems.ts');
 const { analyze, companionError, CompanionOffline, continueSession, request } = await import('./companion.ts');
 

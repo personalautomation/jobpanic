@@ -155,10 +155,15 @@ then re-run old vacancies to compare (POST the saved `vacancy.md` content to `/a
 - `cd companion && npm run typecheck`; `systemctl --user restart jobpanic-companion` after code changes
   (not needed for `rules/` edits); `npm run service:logs`.
 - `cd extension && npx tsc --noEmit && npm run build:win` builds into `C:\Users\<user>\Downloads\JobPanic\extension`
-  (Chrome loads it unpacked from there). Each build writes `build.json` with its build id; the panel
-  compares it via the companion `/health` and shows «⟳ Обновить» (runtime.reload) when stale. A panel opened after
-  the build is new while the background still runs the old one: every message to it carries the build id, and a
-  mismatch (or no listener) shows «⟳ Обновить» too (`OldBackground` in `lib/engine-client.ts`).
+  (Chrome loads it unpacked from there). «⟳ Обновить» only where the code changed (the user's decision, 2026-12-08;
+  `lib/BuildBadge.tsx`, `lib/version.ts`, `stamp` in `wxt.config.ts`): after the build each page gets the hash of itself
+  and every file it loads (shared logic and the data model included), the background the hash of background.js and the
+  manifest, written into the pages' `<meta>`, the scripts and `build.json`; nothing of it is bundled, so unchanged code
+  stays byte for byte (the build is deterministic: never bake a time or a random value into the code). Each page reads
+  `build.json` itself (no companion): the background or the manifest changed = runtime.reload, only this page's code =
+  location.reload, else nothing. A page opened after the build is new while the background still runs the old one:
+  every message to it carries the background's hash the page was built with, and a mismatch (or no listener) shows
+  «⟳ Обновить» too (`OldBackground` in `lib/engine-client.ts`).
   Its manifest is the old one too: the API of a newly added permission is `undefined`, so check it before use (an error
   thrown in an effect removes the whole panel, with that button; see `lib/forms.ts`).
 

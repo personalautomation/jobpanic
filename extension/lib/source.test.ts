@@ -2,7 +2,6 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { PageCapture } from './extract.ts';
 import { DEFAULT_SETTINGS } from './settings.ts';
 
-vi.hoisted(() => void ((globalThis as any).__BUILD_ID__ = 'test'));
 const searchBoards = vi.fn();
 const searchWebDirect = vi.fn();
 vi.mock('./engine-client.ts', () => ({ searchBoards, searchWebDirect }));

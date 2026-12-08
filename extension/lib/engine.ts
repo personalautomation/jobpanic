@@ -25,7 +25,7 @@ import type { PageCapture } from './extract.ts';
 import { logProblem, sendProblems, withDetails } from './problems.ts';
 import { type Settings, loadSettings } from './settings.ts';
 import * as store from './store.ts';
-import { BUILD_ID } from './version.ts';
+import { CODE } from './version.ts';
 
 /** The rules as they were at the build: used until the companion has been reached once. */
 // The rules built in: rules/X.local.md (the user's own, not in git) wins over rules/X.md (the published example).
@@ -596,7 +596,7 @@ export function serveChat(port: { postMessage: (m: ChatReply) => void; onMessage
     } catch {} // the page was closed
   };
   port.onMessage.addListener(async (m) => {
-    if (m.build !== BUILD_ID) return reply({ old: true, build: BUILD_ID });
+    if (m.build !== CODE) return reply({ old: true, build: CODE });
     try {
       const s = await loadSettings();
       setLang(s.uiLanguage);

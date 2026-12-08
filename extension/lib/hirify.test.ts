@@ -2,7 +2,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { setLang } from '../../shared/i18n.ts';
 import { DEFAULT_SETTINGS } from './settings.ts';
 
-vi.hoisted(() => void ((globalThis as any).__BUILD_ID__ = 'test'));
 const { analyze, checkMail, searchWebThere } = await import('./companion.ts');
 const { checkHirify, hirifyApplications, hirifyOriginalText, hirifySlug, revealHirify } = await import('./hirify.ts');
 const { errorText } = await import('../../shared/problems.ts');

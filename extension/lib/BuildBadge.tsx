@@ -1,38 +1,58 @@
 import { useEffect, useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
 import { buildTime } from '../../shared/problems.ts';
-import { health } from './companion.ts';
 import { backgroundIsOld } from './engine-client.ts';
-import { loadSettings } from './settings.ts';
-import { BUILD_ID } from './version.ts';
+import { BACKGROUND, BUILD_ID, CODE } from './version.ts';
 
-/** Own build vs the newest build in the folder Chrome loads; offers a one-click reload when stale. */
+/** build.json of the folder Chrome loads (wxt.config.ts stamp): the newest build's hashes. */
+interface Build { buildId: string; background: string; pages: Record<string, string> }
+const PAGE = location.pathname.replace(/^\//, '');
+
+/**
+ * This page's code against the newest build in the folder Chrome loads, read from it directly (no companion). "⟳ Update"
+ * only when it matters here: the background or the manifest changed (the whole extension is reloaded), or this page's own
+ * code did (only the page is). A build that changed only other pages offers nothing.
+ */
 export function BuildBadge() {
-  const [latest, setLatest] = useState<string | null | undefined>(undefined);
+  const [latest, setLatest] = useState<Build | null | undefined>(undefined);
   const [old, setOld] = useState(false);
   useEffect(() => {
     backgroundIsOld().then(setOld);
-    const check = () => loadSettings().then(health).then((h) => setLatest(h ? h.extensionBuild : null));
+    const check = () =>
+      fetch(browser.runtime.getURL('/build.json' as '/sidepanel.html'), { cache: 'no-store' })
+        .then((r) => r.json() as Promise<Build>)
+        .then(setLatest, () => setLatest(null));
     check();
     const t = setInterval(check, 60_000);
     return () => clearInterval(t);
   }, []);
   const mine = buildTime(BUILD_ID);
-  const why = old
-    ? tr('Фоновый процесс расширения ещё старый. Нажмите, чтобы перезагрузить расширение.', 'The extension background is still old. Click to reload the extension.')
-    : latest && latest > BUILD_ID
-      ? tr(`Есть сборка ${buildTime(latest)}. Нажмите, чтобы перезагрузить расширение.`, `Build ${buildTime(latest)} is available. Click to reload the extension.`)
-      : '';
-  if (why)
+  const when = latest ? buildTime(latest.buildId) : '';
+  const extension = old || (!!latest?.background && latest.background !== BACKGROUND);
+  const page = !!latest?.pages?.[PAGE] && latest.pages[PAGE] !== CODE;
+  if (extension || page)
     return (
-      <button className="stale" title={why} onClick={() => browser.runtime.reload()}>
+      <button
+        className="stale"
+        title={
+          old
+            ? tr('Фоновый процесс расширения ещё старый. Нажмите, чтобы перезагрузить расширение.', 'The extension background is still old. Click to reload the extension.')
+            : extension
+              ? tr(`В сборке ${when} изменился фоновый процесс. Нажмите, чтобы перезагрузить расширение.`, `Build ${when} changed the background. Click to reload the extension.`)
+              : tr(`В сборке ${when} изменился код этой страницы. Нажмите, чтобы перезагрузить её.`, `Build ${when} changed this page's code. Click to reload it.`)
+        }
+        onClick={() => (extension ? browser.runtime.reload() : location.reload())}
+      >
         {mine} · ⟳ {tr('Обновить', 'Update')}
       </button>
     );
   return (
-    <span className="build muted small" title={latest === null ? tr('Не удалось проверить: companion недоступен', 'Could not check: the companion is unavailable') : tr('Установлена последняя сборка', 'The latest build is installed')}>
+    <span
+      className="build muted small"
+      title={latest === null ? tr('Не удалось прочитать build.json', 'Could not read build.json') : tr('Код этой страницы и фонового процесса не менялся', 'The code of this page and of the background has not changed')}
+    >
       {mine}
-      {latest === BUILD_ID && <span className="fresh"> ✓ {tr('последняя', 'latest')}</span>}
+      {latest && <span className="fresh"> ✓ {tr('актуальна', 'up to date')}</span>}
     </span>
   );
 }

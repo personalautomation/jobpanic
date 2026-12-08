@@ -6,7 +6,7 @@ import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { useLang } from '../../lib/lang.ts';
 import { mount } from '../../lib/mount.tsx';
 import { logProblem, withDetails } from '../../lib/problems.ts';
-import { BUILD_ID } from '../../lib/version.ts';
+import { BACKGROUND } from '../../lib/version.ts';
 
 const ID = new URLSearchParams(location.search).get('id') ?? '';
 
@@ -82,7 +82,7 @@ function Chat() {
       finish(new Error(tr('Связь с фоновым процессом прервалась. Проверьте, нет ли ответа в чате, и спросите ещё раз.', 'The connection to the background was lost. Check whether the answer is in the chat, then ask again.')));
       load();
     });
-    port.postMessage({ build: BUILD_ID, id: ID, question } satisfies ChatQuestion);
+    port.postMessage({ build: BACKGROUND, id: ID, question } satisfies ChatQuestion);
   };
 
   // What was asked here, else what kept the chat from its data.
