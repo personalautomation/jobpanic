@@ -287,7 +287,7 @@ export async function prepareCv(opts: {
 /**
  * Moves a copy being replaced to old\ with its PDF (made on accepting), its changes.md and (when it is replaced too) vacancy.md, tagged with the analysis it was
  * built from. The copy goes first (closed in Word before): if Word still holds it, nothing has moved. The
- * others are rewritten anyway, so a failure to move them is not one.
+ * others are rewritten anyway (the PDF on the next accept), so a failure to move them is not one.
  */
 async function archiveOld(folder: string, copy: string, withVacancy: boolean, sessionId?: string): Promise<void> {
   await closeDocument(copy);

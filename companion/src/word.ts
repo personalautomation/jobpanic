@@ -104,7 +104,8 @@ if (-not $w.Visible -and $w.Documents.Count -eq 0) { $w.Quit() }
 'closed 1'
 `,
   // Same as Review > Accept > Accept All Changes and Stop Tracking, then save, and a PDF of it next to it
-  // (same name, overwritten): some application forms take only PDF.
+  // (same name, overwritten): some application forms take only PDF. Best effort: a PDF held by a viewer
+  // must not fail the accept (the copy is saved by then); the journal says so.
   'accept-all.ps1': COMMON + String.raw`
 $w = Get-Word
 $d = Find-Doc $w $Path
@@ -117,7 +118,7 @@ $n = $d.Revisions.Count
 $d.Revisions.AcceptAll()
 $d.TrackRevisions = $false
 $d.Save()
-$d.ExportAsFixedFormat([IO.Path]::ChangeExtension($Path, '.pdf'), 17)
+try { $d.ExportAsFixedFormat([IO.Path]::ChangeExtension($Path, '.pdf'), 17) } catch { "no pdf: $($_.Exception.Message)" }
 if ($opened) { $d.Close() } else { try { $d.ActiveWindow.View.SplitSpecial = 0 } catch {} }
 "accepted $n"
 `,
@@ -229,5 +230,7 @@ export async function closeDocument(file: string): Promise<boolean> {
 /** Accepts all tracked changes, stops tracking, saves and exports a PDF next to it; works whether or not the file is open in Word. */
 export async function acceptAll(file: string): Promise<number> {
   const out = await runScript('accept-all.ps1', file);
+  const noPdf = out.match(/no pdf: (.*)/)?.[1];
+  if (noPdf) console.error(`PDF не сохранён: ${noPdf}`);
   return Number(out.match(/accepted (\d+)/)?.[1] ?? 0);
 }
