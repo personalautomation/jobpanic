@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { leavingLinkedIn, tooShort } from './match.ts';
+import { tooShort } from './match.ts';
+import { leavingLinkedIn } from './urls.ts';
 describe('tooShort: LinkedIn page before an external link', () => {
   it('names the Telegram link of lnkd.in instead of asking for a selection', () => {
     const text = 'LinkedIn\nThis link will take you to a page that’s not on LinkedIn\nhttps://t.me/nadzeya_recruiter\nLearn more';

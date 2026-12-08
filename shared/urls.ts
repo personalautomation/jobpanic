@@ -192,3 +192,17 @@ export function vacancyLinks(app: { urls?: string[]; mainUrl?: MainUrl } | null 
     if (isLink(url) && !links.some((x) => sameLink(x, url))) links.push(url);
   return links;
 }
+
+/** LinkedIn's own address, its short links (lnkd.in) too. */
+export const isLinkedIn = (url: string): boolean => {
+  const host = hostOf(url);
+  return host === 'lnkd.in' || host === 'linkedin.com' || host.endsWith('.linkedin.com');
+};
+
+/** The address LinkedIn's page before an external link (lnkd.in, /safety/go) leads to, or null. */
+export function leavingLinkedIn(url: string | undefined, text: string): string | null {
+  if (!url || !isLinkedIn(url)) return null;
+  const u = new URL(url);
+  if (hostOf(url) !== 'lnkd.in' && !u.pathname.startsWith('/safety/go')) return null;
+  return u.searchParams.get('url') ?? text.match(/https?:\/\/\S+/g)?.find((a) => !isLinkedIn(a)) ?? null;
+}

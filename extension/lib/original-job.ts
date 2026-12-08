@@ -6,7 +6,7 @@ import { saveSource } from './engine-client.ts';
 import { type Revealed, hirifyOriginalText, revealHirify } from './hirify.ts';
 import { messageOf } from './action.ts';
 import { logProblem } from './problems.ts';
-import { loadSettings } from './settings.ts';
+import { type Settings, loadSettings } from './settings.ts';
 import { type OriginalJob, openHirifyOriginal, originalJobDone, waitingJobKey } from './source.ts';
 
 /** What the reveal gave and whether the page was linked to the analysis; or why it failed. */
@@ -36,15 +36,22 @@ export async function doneOriginalJob(tab: { url?: string; pendingUrl?: string }
   return (await browser.storage.session.get(k))[k] as (OriginalOutcome & { job?: OriginalJob }) | undefined;
 }
 
+/**
+ * Hirify's reveal; a Telegram contact it gives is linked to the vacancy by itself (the user's decision); without the
+ * companion it is not, and the same reveal again is free.
+ */
+export async function revealAndSave(s: Settings, slug: string, id: string | undefined): Promise<Revealed> {
+  const found = await revealHirify(s.hirifyKey, slug);
+  const telegram = found.contacts.filter((c) => telegramUsername(c));
+  if (telegram.length && id) void saveHirifyContacts(s, id, telegram).catch((e) => logProblem('Hirify contacts not saved', e, { sessionId: id }));
+  return found;
+}
+
 async function revealAndCheck(tabId: number, job: OriginalJob, step: (s: 'reveal' | 'check') => void): Promise<OriginalOutcome> {
   try {
     step('reveal');
     const s = await loadSettings();
-    const found = await revealHirify(s.hirifyKey, job.slug);
-    // A Telegram contact Hirify gives is linked to the vacancy by itself (the user's decision); without the companion it
-    // is not, and the same reveal again is free.
-    const telegram = found.contacts.filter((c) => telegramUsername(c));
-    if (telegram.length) void saveHirifyContacts(s, job.id, telegram).catch((e) => logProblem('Hirify contacts not saved', e, { sessionId: job.id }));
+    const found = await revealAndSave(s, job.slug, job.id);
     if (!found.links.length) return { revealed: found, linked: false };
     const text = hirifyOriginalText(s.hirifyKey, job.slug).catch((e) => (void logProblem('Hirify original text not read', e, { sessionId: job.id }), null));
     step('check');

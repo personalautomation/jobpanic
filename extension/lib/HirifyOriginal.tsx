@@ -9,11 +9,9 @@ import type { PageCapture } from '../../shared/prompt.ts';
 import { telegramUsername } from '../../shared/telegram.ts';
 import { hostOf } from '../../shared/urls.ts';
 import type { AnalyzeResponse } from './companion.ts';
-import { hirifySlug, revealHirify } from './hirify.ts';
-import type { OriginalOutcome } from './original-job.ts';
-import { messageOf } from './action.ts';
-import { saveHirifyContacts } from './companion.ts';
-import { logProblem } from './problems.ts';
+import { hirifySlug } from './hirify.ts';
+import { type OriginalOutcome, revealAndSave } from './original-job.ts';
+import { useAction } from './action.ts';
 import { loadSettings } from './settings.ts';
 import { openOriginalTab } from './source.ts';
 
@@ -37,43 +35,24 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
   const slug = hirifySlug(page.url);
   const [apiKey, setApiKey] = useState('');
   const [opened, setOpened] = useState(false);
-  const [error, setError] = useState('');
   const [here, setHere] = useState<OriginalOutcome>();
-  const [busy, setBusy] = useState(false);
+  // Logged once, by run; Hirify's own words stay out of the log (withLog in hirify.ts).
+  const { busy, error, run } = useAction(id);
   useEffect(() => void loadSettings().then((s) => setApiKey(s.hirifyKey)), []);
   if (!slug || !apiKey) return null;
 
-  const reveal = async () => {
-    setError('');
-    setBusy(true);
-    try {
-      const s = await loadSettings();
-      const found = await revealHirify(s.hirifyKey, slug);
-      const telegram = found.contacts.filter((c) => telegramUsername(c));
-      if (telegram.length && id) void saveHirifyContacts(s, id, telegram).catch((e) => logProblem('Hirify contacts not saved', e, { sessionId: id }));
-      setHere({ revealed: found, linked: false });
-      onRevealed?.();
-    } catch (e) {
-      // Logged once, here; Hirify's own words stay out of the log (withLog in hirify.ts).
-      void logProblem('Hirify contacts not revealed', e, { sessionId: id });
-      setError(messageOf(e));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const reveal = () => run('Hirify contacts not revealed', async () => {
+    setHere({ revealed: await revealAndSave(await loadSettings(), slug, id), linked: false });
+    onRevealed?.();
+  });
 
-  const open = async () => {
-    setError('');
-    try {
-      const v = d.result.vacancy;
-      await openOriginalTab({ slug, id, title: v.position || v.title, page });
-      setOpened(true);
-      onRevealed?.();
-    } catch (e) {
-      void logProblem('Hirify original tab not opened', e, { sessionId: id });
-      setError(e instanceof Error ? e.message : String(e));
-    }
-  };
+  // No await before openOriginalTab: it must run inside the click's user gesture.
+  const open = () => run('Hirify original tab not opened', async () => {
+    const v = d.result.vacancy;
+    await openOriginalTab({ slug, id, title: v.position || v.title, page });
+    setOpened(true);
+    onRevealed?.();
+  });
 
   const link = here?.revealed?.links[0];
   const Box = inRow ? 'span' : 'div';

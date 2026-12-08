@@ -2,7 +2,7 @@
 import { q, tr } from './i18n.ts';
 import type { ApplicationStatus } from './marks.ts';
 import { shingleSimilarity, shingles } from './similarity.ts';
-import { canonicalUrl } from './urls.ts';
+import { canonicalUrl, leavingLinkedIn } from './urls.ts';
 
 /** Same vacancy: identical canonical URL or at least this text similarity. */
 export const SAME_SIMILARITY = 0.85;
@@ -88,12 +88,3 @@ export function tooShort(page: { source: string; description?: string; url?: str
       'No job description found on the page. Select the description with the mouse and press ↻.');
 }
 
-/** The address LinkedIn's page before an external link (lnkd.in, /safety/go) leads to, or null. */
-export function leavingLinkedIn(url: string | undefined, text: string): string | null {
-  let u: URL;
-  try { u = new URL(url ?? ''); } catch { return null; }
-  const host = u.hostname.replace(/^www\./, '');
-  if (host !== 'lnkd.in' && !(host.endsWith('linkedin.com') && u.pathname.startsWith('/safety/go'))) return null;
-  const target = u.searchParams.get('url') ?? text.match(/https?:\/\/\S+/g)?.find((a) => !/linkedin\.com|lnkd\.in/i.test(a));
-  return target ?? null;
-}
