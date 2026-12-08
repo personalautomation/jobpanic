@@ -20,7 +20,7 @@ export interface Meeting {
   hand?: string;
   /** A letter naming it is not clear (shared/mail.ts LetterMeeting `unsure`): to be checked by hand. */
   unsure?: boolean;
-  /** When it was named last (the newest letter's date, or its own time when added by hand): the newest named is the one ahead. */
+  /** When it was named last (the newest letter's date; when added by hand, then, or its time for older ones). */
   named: string;
 }
 
@@ -75,4 +75,5 @@ export const tookPlace = (m: Meeting, now: number): boolean => !!m.held || (!m.b
 
 /** The interview ahead: of those not past nor held, the one named last. */
 export const nextMeeting = (list: Meeting[], now: number): Meeting | undefined =>
-  list.filter((m) => m.time && !m.held && meetingEnd(m.time) >= now).sort((a, b) => b.named.localeCompare(a.named))[0];
+  // The soonest ahead (a time a letter moved is replaced in meetingsOf; one left over is taken away by hand).
+  list.filter((m) => m.time && !m.held && meetingEnd(m.time) >= now).sort((a, b) => meetingEnd(a.time) - meetingEnd(b.time))[0];

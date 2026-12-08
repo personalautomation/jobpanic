@@ -279,7 +279,8 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   (whose move by hand, `turn` in application.json: both on = "⇄ Ждём друг друга", both off = "🗓 Ждём собеса"; until a letter or a mark
   after it, "↺ по письмам" takes it back; with the folder and the companion) and the outcomes
   with "❌ Отказ" among them; the events (sent, interviews) are not buttons there but in the timeline: "＋ Добавить событие" (sent, or an
-  interview at any time, ahead too: `meetings` in application.json), ✎ the date and ✕ of the marks, the outcome and the interviews
+  interview at any time, ahead too: `meetings` in application.json; it counts as an invitation from when it was added, for the
+  sending, an answer and reopening an outcome set before it, `handInvitedAt`), ✎ the date (never ahead: a mark is what happened) and ✕ of the marks, the outcome and the interviews
   (of a letter: `/sessions/:id/letters` corrects its `meeting`, and its `asks` by a toggle under it); 📄 Резюме (no folder), Дубль, "Не моё"
   (kept like Дубль, the outcome `notMine`: no todo, unless sent after it; "Не моё" of the Hirify window sets it too) and, with a Hirify link,
   the yellow "Hirify ↗" (its page there); "↗ Контакты" (Open the original) with the analysis made from Hirify's page (each analysis

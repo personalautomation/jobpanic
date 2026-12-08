@@ -857,6 +857,8 @@ function telegramTarget(s: Folders, id: string): { ref: ApplicationRef; processe
 const whenOf = (w: unknown): string | undefined => {
   if (w === undefined || w === null || w === '') return undefined;
   if (typeof w !== 'string' || Number.isNaN(Date.parse(w))) throw new Error(tr('Непонятная дата.', 'An unknown date.'));
+  // A mark is what happened: never ahead (an interview ahead is added as one; the user's decision, 2026-12-08).
+  if (Date.parse(w) > Date.now() + 60_000) throw new Error(tr('Отметка не может быть в будущем: собес впереди добавьте как событие «Собес».', 'A mark cannot be ahead: add an interview ahead as an event “Interview”.'));
   return new Date(w).toISOString();
 };
 

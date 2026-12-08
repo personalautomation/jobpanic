@@ -14,7 +14,8 @@ const toInput = (at: string): string => {
 const fromInput = (v: string): string => (isDay(v) ? v : new Date(v).toISOString());
 
 /** ✎ and ✕ of one event; either may be missing. `day`: a day alone (a last day) is edited as a day. */
-export function EventTools({ at, day, onSave, onRemove, failed, removeTitle }: { at: string; day?: boolean; onSave?: (when: string) => Promise<void>; onRemove?: () => Promise<void>; failed: string; removeTitle?: string }) {
+/** `past`: a mark, what happened: no date ahead. */
+export function EventTools({ at, day, past, onSave, onRemove, failed, removeTitle }: { at: string; day?: boolean; past?: boolean; onSave?: (when: string) => Promise<void>; onRemove?: () => Promise<void>; failed: string; removeTitle?: string }) {
   const [mode, setMode] = useState<'read' | 'edit' | 'remove'>('read');
   const [value, setValue] = useState('');
   const { busy, error, run } = useAction();
@@ -29,7 +30,7 @@ export function EventTools({ at, day, onSave, onRemove, failed, removeTitle }: {
       )}
       {mode === 'edit' && onSave && (
         <form className="row inline" onSubmit={(e) => (e.preventDefault(), void done(() => onSave(fromInput(value))))}>
-          <input type={day ? 'date' : 'datetime-local'} value={value} required onChange={(e) => setValue(e.target.value)} />
+          <input type={day ? 'date' : 'datetime-local'} value={value} required max={past ? toInput(new Date().toISOString()) : undefined} onChange={(e) => setValue(e.target.value)} />
           <button type="submit" disabled={busy || !value}>✓</button>
           <button type="button" onClick={() => setMode('read')}>✕</button>
         </form>

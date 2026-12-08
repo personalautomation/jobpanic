@@ -263,8 +263,10 @@ it('flags a vacancy whose letters say something unclear of an interview', () => 
   expect(one({ mail: [{ ...letter('interview', 15), meeting: { at: at(22) } }] }).doubt).toBeUndefined();
 });
 
-it('does not reopen a refusal by an interview added by hand for a time ahead', () => {
+it('reopens by an interview added by hand only an outcome set before it was added, whenever its time', () => {
   const ahead = new Date(Date.now() + 7 * 86_400_000).toISOString();
-  const v = one({ status: 'applied', appliedAt: at(1), rejectedAt: at(5), meetings: [{ id: 'h', at: ahead, addedAt: at(8) }] });
-  expect(v.resolution).toBe('rejected');
+  // Booked on day 3, refused on day 7: refused, also once the interview's time has passed.
+  expect(one({ status: 'applied', appliedAt: at(1), rejectedAt: at(7), meetings: [{ id: 'h', at: at(10), addedAt: at(3) }] }).resolution).toBe('rejected');
+  // Refused on day 5, invited on day 8 for a time ahead: open again.
+  expect(one({ status: 'applied', appliedAt: at(1), rejectedAt: at(5), meetings: [{ id: 'h', at: ahead, addedAt: at(8) }] }).resolution).toBeUndefined();
 });

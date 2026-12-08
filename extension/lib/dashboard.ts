@@ -216,9 +216,9 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const mail = [...(app?.mail ?? [])].sort((a, b) => a.date.localeCompare(b.date));
   const fromPerson = (m: MailRef) => m.kind !== 'received' && writerOf(m) === 'person';
   const { interviewAt, rejectedAt, appliedAt } = app ?? {};
-  // An interview added by hand is an invitation too: it proves the sending, is an answer and reopens a refusal before it.
-  // As in shared/marks.ts proofOf: from when it says they invited, never ahead.
-  const invites = [interviewAt, ...(app?.meetings ?? []).map(handInvitedAt)].filter((x): x is string => !!x && Date.parse(x) <= now).sort();
+  // An interview added by hand is an invitation too, from when it was added (shared/marks.ts handInvitedAt): it proves the sending,
+  // is an answer and reopens an outcome set before it.
+  const invites = [interviewAt, ...(app?.meetings ?? []).map(handInvitedAt)].filter((x): x is string => !!x).sort();
   const marked = app?.status === 'applied';
   // Also before the copy has the mark that proof sets (sentByProof).
   const sent = marked || !!rejectedAt || invites.length > 0 || mail.some((m) => m.kind === 'received' || writerOf(m) === 'me');
@@ -232,9 +232,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const meetings = meetingsOf(mail, app?.meetings);
   const phase: Phase = interviewAt || byHand || meetings.length ? 'interview' : talked ? 'talk' : sent ? 'sent' : app ? 'draft' : failed.length ? 'unfit' : 'fits';
   const userOutcome = newest([browserOutcome, app?.outcome].filter((o) => !!o));
-  // Only an interview whose time has come reopens what ended (an invitation ahead does not: the user's rule, review iteration 2).
-  const reopens = [interviewAt, ...(app?.meetings ?? []).map((m) => m.at)].filter((x): x is string => !!x && Date.parse(x) <= now).sort();
-  const resolution = resolve(newest([userOutcome, rejectedAt ? { kind: 'rejected' as const, at: rejectedAt } : undefined].filter((o) => !!o)), sent ? (appliedAt ?? mail[0]?.date) : undefined, reopens.at(-1));
+  const resolution = resolve(newest([userOutcome, rejectedAt ? { kind: 'rejected' as const, at: rejectedAt } : undefined].filter((o) => !!o)), sent ? (appliedAt ?? mail[0]?.date) : undefined, invites.at(-1));
   const events: Vacancy['last'][] = [
     ...mail.map((m) => ({ at: m.date, what: m.kind, mine: writerOf(m) === 'me' })),
     // After the letters: of the same moment the mark's letter is named, with who wrote it.

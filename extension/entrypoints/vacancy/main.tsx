@@ -117,7 +117,9 @@ function Vacancy() {
   const markOff = async (kind: Mark['kind']) => {
     const queued = !here || (await history(false)).waiting > 0;
     const app = await setMark(ID, kind, false, queued);
-    if (queued && here && app) setV((old) => old && { ...old, application: app });
+    // Only the mark's own fields over what the companion served: the stand-in is an older copy, and the page saves whole lists from it.
+    if (queued && here && app)
+      setV((old) => old && { ...old, application: old.application && { ...old.application, status: app.status, appliedAt: app.appliedAt, appliedBy: app.appliedBy, [`${kind}At`]: app[`${kind}At`], [`${kind}ChangedAt`]: app[`${kind}ChangedAt`] } });
     else await load();
   };
   const saveMeetings = async (list: NonNullable<Application['meetings']>) => changed((await setOutcomeIn(await settings(), ID, { meetings: list })).application);
@@ -282,7 +284,7 @@ function Vacancy() {
                   </b>
                   {/* Without the companion a mark is taken back through the queue; its date needs the companion. */}
                   {!!a && (editable || !here) && (e.kind === 'applied' || e.kind === 'interview' || e.kind === 'rejected') && (
-                    <EventTools at={e.at} failed={`${e.kind} mark not changed`} onSave={editable ? (when) => markOn(e.kind as Mark['kind'], when) : undefined} onRemove={() => markOff(e.kind as Mark['kind'])} />
+                    <EventTools at={e.at} past failed={`${e.kind} mark not changed`} onSave={editable ? (when) => markOn(e.kind as Mark['kind'], when) : undefined} onRemove={() => markOff(e.kind as Mark['kind'])} />
                   )}
                   {here && e.kind === 'outcome' && (
                     <EventTools at={e.at} failed="outcome not changed" onRemove={async () => {

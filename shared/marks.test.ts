@@ -112,19 +112,11 @@ describe('"Application sent" by what proves it', () => {
   });
 });
 
-it('takes an interview added by hand for proof of sending once its time has come, never dated ahead', () => {
-  const ahead = new Date(Date.now() + 86_400_000).toISOString();
-  const app: Markable & { meetings?: { id: string; at: string }[] } = { status: 'ready', meetings: [{ id: 'h', at: ahead }] };
-  expect(sentByProof(app)).toBe(false);
-  app.meetings = [{ id: 'h', at: '2026-12-01T10:00:00.000Z' }];
-  expect(sentByProof(app)).toBe(true);
-  expect(app).toMatchObject({ status: 'applied', appliedAt: '2026-12-01T10:00:00.000Z', appliedBy: 'mark' });
-});
-
-it('dates an interview added by hand ahead by when it was added', () => {
+it('dates an interview added by hand by when it was added, for everything', () => {
   expect(handInvitedAt({ id: 'h', at: '2026-12-20T10:00:00Z', addedAt: '2026-12-08T09:00:00Z' })).toBe('2026-12-08T09:00:00Z');
-  expect(handInvitedAt({ id: 'h', at: '2026-12-01T10:00:00Z', addedAt: '2026-12-08T09:00:00Z' })).toBe('2026-12-01T10:00:00Z');
+  expect(handInvitedAt({ id: 'h', at: '2026-12-01T10:00:00Z', addedAt: '2026-12-08T09:00:00Z' })).toBe('2026-12-08T09:00:00Z');
+  expect(handInvitedAt({ id: 'h', at: '2026-12-01T10:00:00Z' })).toBe('2026-12-01T10:00:00Z');
   const app: Markable = { status: 'ready', meetings: [{ id: 'h', at: '2999-01-01T10:00:00Z', addedAt: '2026-12-01T09:00:00.000Z' }] };
   expect(sentByProof(app)).toBe(true);
-  expect(app.appliedAt).toBe('2026-12-01T09:00:00.000Z');
+  expect(app).toMatchObject({ status: 'applied', appliedAt: '2026-12-01T09:00:00.000Z', appliedBy: 'mark' });
 });
