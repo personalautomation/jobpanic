@@ -393,7 +393,7 @@ export function splitAlternatives(position: string, i: number): string {
 /**
  * The core of a position for a job title in the experience (the user's practice, 2026-12-08, from 100 applications):
  * "Senior " + [AI, 1st title only] + [Technical | Tech | IT] + one family word + Manager or Lead. Everything else goes:
- * what follows a dash, comma, bracket, "&" or "and"; qualifiers (Regional, Onboarding, Support, LIMS, Payment, Quality,
+ * what follows a dash, comma, colon, bracket, "&" or "and" (the first such piece with a core is taken); qualifiers (Regional, Onboarding, Support, LIMS, Payment, Quality,
  * Digital, Implementation…), levels (Staff, Principal, Lead, Associate), what follows the role word ("… with Data & BI").
  * Coordinator becomes Manager. No family word right before the role word = null: the master's title stays
  * ("AI Engagement Lead", "Transition Management Coordinator", "Engineering Manager", "Scrum Master").
@@ -407,14 +407,14 @@ export function coreTitle(position: string, i: number): string | null {
   const MODIFIER = map({ technical: 'Technical', tech: 'Tech', it: 'IT' });
   const ROLE = map({ manager: 'Manager', lead: 'Lead', coordinator: 'Manager' });
   const low = (w: string) => w.toLowerCase();
-  // The first piece with a role word: "Project & Program Manager" -> "Program Manager", "(Senior) Project Manager" too.
-  const pieces = position.split(/\s+[-–—|]\s+|[,():]|\s+(?:&|and)\s+/i);
-  const piece = pieces.find((p) => p.split(/[\s/]+/).some((w) => ROLE.has(low(w)))) ?? '';
   // A slash after the role word is another title ("Project Manager/Product Owner"): it goes too.
-  const words = splitAlternatives(piece, i).replace(/\b(manager|lead|coordinator)\s*\/.*$/i, '$1').split(/\s+/).filter(Boolean);
+  const wordsOf = (p: string) => splitAlternatives(p, i).replace(/\b(manager|lead|coordinator)\s*\/.*$/i, '$1').split(/\s+/).filter(Boolean);
   // The last role word with a family word right before it ("Lead Program Manager": Manager; "Project Manager Lead": Manager).
-  const r = words.findLastIndex((w, k) => ROLE.has(low(w)) && k > 0 && FAMILY.has(low(words[k - 1]!)));
-  if (r < 0) return null;
+  const coreAt = (w: string[]) => w.findLastIndex((x, k) => ROLE.has(low(x)) && k > 0 && FAMILY.has(low(w[k - 1]!)));
+  // The first piece that has a core: "Project & Program Manager", "Tech Lead: Delivery Manager", "(Senior) Project Manager".
+  const words = position.split(/\s+[-–—|]\s+|[,():]|\s+(?:&|and)\s+/i).map(wordsOf).find((w) => coreAt(w) >= 0);
+  if (!words) return null;
+  const r = coreAt(words);
   const modifier = r > 1 ? MODIFIER.get(low(words[r - 2]!)) : undefined;
   const ai = i === 0 && words.slice(0, r).some((w) => w.split('/').some((p) => /^(?:ai|agentic|genai|gen-ai|ml|llm)$/i.test(p)));
   return ['Senior', ai && 'AI', modifier, FAMILY.get(low(words[r - 1]!)), ROLE.get(low(words[r]!))].filter(Boolean).join(' ');

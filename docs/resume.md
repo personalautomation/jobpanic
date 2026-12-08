@@ -18,7 +18,7 @@ For the templates in `renameTitles` (standard: 2) the same first job titles are 
 (`coreTitle` in cv.ts; the user's practice from 100 applications, 2026-12-08): "Senior " + [AI] + [Technical|Tech|IT] + one family word
 (Project, Program, Product, Delivery, Release, Account, Integration, Operations) + Manager or Lead; Coordinator becomes Manager.
 Qualifiers (Regional, Onboarding, Support, LIMS, Payment, Quality…), levels (Staff, Principal, Lead, Associate) and everything after a
-dash, comma, bracket, "&", "and", the role word or a "/" after it go. "AI" only in the 1st title (SClaude, the user's own tool) and only
+dash, comma, colon, bracket, "&", "and" (the first piece with a core is taken), the role word or a "/" after it go. "AI" only in the 1st title (SClaude, the user's own tool) and only
 when an AI word (AI, Agentic, GenAI, ML, LLM) stands before the role word; the 2nd (a real past employer) gets the plain core. "/" alternatives
 (`splitAlternatives`): next to Project or Program, Product and any other alternative are dropped, Project and Program split between the 1st
 and 2nd title. No family word right before the role word (AI Engagement Lead, Engineering Manager, Scrum Master, Head of…, Director…):

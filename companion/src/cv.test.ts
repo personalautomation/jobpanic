@@ -78,6 +78,8 @@ describe('titleEditsFor (the job titles from the core of the position; the user\
     expect(names('(Senior) Project Manager')?.[0]).toBe('Senior Project Manager');
     expect(names('Constructor Manager')).toBeUndefined();
     expect(names('Project Manager: Payments')?.[0]).toBe('Senior Project Manager');
+    expect(names('Tech Lead: Delivery Manager')?.[0]).toBe('Senior Delivery Manager');
+    expect(names('Squad Lead | Program Manager')?.[0]).toBe('Senior Program Manager');
   });
   it('AI only in the 1st title, and only when an AI word stands before the role word', () => {
     expect(names('AI Project Manager')).toEqual(['Senior AI Project Manager', 'Senior Project Manager']);

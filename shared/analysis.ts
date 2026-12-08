@@ -334,14 +334,15 @@ export function renderReport(p: PostProcessed): string {
   if (p.template === 'not_mine') lines.push(tr('ВАКАНСИЯ СОВСЕМ НЕ МОЯ', 'THIS JOB IS NOT MINE AT ALL'), '');
   else if (failed.length) lines.push(`${tr('Не пройдены фильтры', 'Failed filters')}: ${failed.map((id) => id.slice(1)).join(', ')}`, '');
   lines.push(`${r.vacancy.title} | ${r.vacancy.company} | ${r.vacancy.location}`, '');
-  for (const id of visibleQuestions(r)) lines.push(renderLine(id, r.answers[id]) + (id === 'q3' && needsPortuguese(r) ? ` (${tr('нужен PT', 'PT required')})` : ''));
+  for (const id of visibleQuestions(r)) lines.push(renderLine(id, r.answers[id], id === 'q3' && needsPortuguese(r) ? tr('нужен PT', 'PT required') : undefined));
   lines.push('', r.looking_for);
   return lines.join('\n');
 }
 
-export function renderLine(id: QuestionId, a: Answer): string {
+/** `mark`: a note right after the percent, before the justification (line 3: "нужен PT"). */
+export function renderLine(id: QuestionId, a: Answer, mark?: string): string {
   const word = answerWord(id, a);
-  let line = `${id.slice(1)}. ${question(id)}${word ? ` **${word}**` : ''} — ${clampPct(a.confidence)}%`;
+  let line = `${id.slice(1)}. ${question(id)}${word ? ` **${word}**` : ''} — ${clampPct(a.confidence)}%${mark ? ` (${mark})` : ''}`;
   if (showsJustification(id, a)) line += `: ${justificationText(a, id)}`;
   return line;
 }

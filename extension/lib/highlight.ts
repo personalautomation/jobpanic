@@ -1,7 +1,7 @@
 // The phrases of the analysis marked in the vacancy's text (the user's decision, 2026-12-02): red what speaks against it
 // (a filter failed, a red flag), green what speaks for it (a filter passed, a strength found, why it is mine).
 import type { AnalysisResult, Answer, QuestionId } from '../../shared/analysis.ts';
-import { FILTERS } from '../../shared/analysis.ts';
+import { FILTERS, needsPortuguese } from '../../shared/analysis.ts';
 
 export type Tone = 'good' | 'bad';
 export interface Piece { text: string; tone?: Tone }
@@ -16,7 +16,7 @@ function toneOf(id: QuestionId, a: Answer): Tone | undefined {
 
 /** Each quote with its tone; one said both ways counts as bad. Cut quotes ("…") are matched part by part. */
 export function quotesOf(r: AnalysisResult): { quote: string; tone: Tone }[] {
-  const answers: [QuestionId, Answer][] = [...(Object.entries(r.answers) as [QuestionId, Answer][]).filter(([id]) => id !== 'q7'), ...(r.q7parts ? ([['q7', r.q7parts.crypto], ['q7', r.q7parts.banking]] as [QuestionId, Answer][]) : []), ...(r.portuguese?.answer === 'yes' ? ([['q9', r.portuguese]] as [QuestionId, Answer][]) : [])].filter(([, a]) => a);
+  const answers: [QuestionId, Answer][] = [...(Object.entries(r.answers) as [QuestionId, Answer][]).filter(([id]) => id !== 'q7'), ...(r.q7parts ? ([['q7', r.q7parts.crypto], ['q7', r.q7parts.banking]] as [QuestionId, Answer][]) : []), ...(needsPortuguese(r) ? ([['q9', r.portuguese!]] as [QuestionId, Answer][]) : [])].filter(([, a]) => a);
   const tones = new Map<string, Tone>();
   for (const [id, a] of answers) {
     const tone = toneOf(id, a);

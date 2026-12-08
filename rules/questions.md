@@ -19,8 +19,7 @@ Filters:
   role that only works in X. A language that is desirable is not required: "a plus", "nice to have",
   "preferred", "an advantage", "ideally", "bonus", or listed among the preferred qualifications, makes
   the answer yes. When it is unclear whether the language is required or desirable, answer yes and say so.
-  Portuguese never makes the answer no (the user applies to Lisbon roles that require it, his level is
-  A2): when working Portuguese is required, answer yes and put it in q9 as a red flag.
+  Portuguese never makes the answer no (the user applies to Lisbon roles that require it): it is asked in q3_pt.
 - q3_pt Is working Portuguese required (stated as required or must have, not only a plus)? Same reading of
   required and desirable as in q3. Quote the requirement.
 Strengths (quote the vacancy text that proves a yes). Answer yes whenever the vacancy asks for or
@@ -61,7 +60,7 @@ Template:
 Not mine and special fit (always fill both; the panel decides what to show):
 - q9 Red flags, or why this role is not mine. answer yes if there is anything that makes the role a
   poor fit or risky: a failed filter (not IT, location, mandatory language), working Portuguese
-  required (q3_pt yes: always a red flag, the candidate has A2), seniority far below or
+  required (q3_pt yes: always a red flag, the profile's Portuguese is not enough for work), seniority far below or
   far above the candidate, a domain or stack that has nothing in common with the profile, pure
   people-management outside tech, commission-only pay, unrealistic scope, vague or suspicious ad.
   answer no if there are no red flags.
