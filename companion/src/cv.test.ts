@@ -16,11 +16,12 @@ const res = (q6: ReturnType<typeof ans>, crypto: ReturnType<typeof ans>, banking
   ({ answers: { q6 }, q7parts: { crypto, banking } }) as unknown as AnalysisResult;
 const no = ans('no', 90);
 
-describe('summaryIndustry (questions 6 and 7, confidence >= 50%)', () => {
+describe('summaryIndustry (lines 7 and 8: q6, q7; confidence >= 50%)', () => {
   it('a "yes" from 50% adds the clause of its industry', () => {
     expect(summaryIndustry(res(no, no, ans('yes', 60)))).toEqual({ industry: 'banking', reason: 'пункт 8, банкинг: Да, 60%' });
     expect(summaryIndustry(res(no, ans('yes', 50), no)).industry).toBe('crypto');
     expect(summaryIndustry(res(ans('yes', 55), no, no)).industry).toBe('pharma');
+    expect(summaryIndustry(res(no, no, no)).reason).toBe('пункты 7 и 8 без «Да» с уверенностью от 50%');
   });
   it('below 50% or "no": no clause', () => {
     expect(summaryIndustry(res(ans('yes', 40), ans('yes', 45), ans('no', 90))).industry).toBe('none');

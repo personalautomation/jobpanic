@@ -315,7 +315,7 @@ async function archiveOld(folder: string, copy: string, withVacancy: boolean, se
 export function locateCv(opts: { sessionDir: string; rootDir: string }): { folder: string; file: string } {
   const ref = applicationOf(opts.sessionDir, opts.rootDir);
   const file = ref && ref.app.cvFile && path.join(ref.folder, ref.app.cvFile);
-  if (!ref || !file || !fs.existsSync(file)) throw new Error(tr('Копия резюме ещё не создана: сначала нажмите на файл в пункте 9.', 'The resume copy is not created yet: click the file in line 9 first.'));
+  if (!ref || !file || !fs.existsSync(file)) throw new Error(tr(`Копия резюме ещё не создана: сначала нажмите на файл в пункте ${lineNumber('q8')}.`, `The resume copy is not created yet: click the file in line ${lineNumber('q8')} first.`));
   return { folder: ref.folder, file };
 }
 
@@ -340,7 +340,7 @@ function cvRules(): CvTailoringRules | null {
   }
 }
 
-/** Confidence from which a "yes" to question 6 (pharma) or 7 (crypto/banking) adds the summary clause. */
+/** Confidence from which a "yes" to q6 (pharma) or q7 (crypto/banking) adds the summary clause. */
 const INDUSTRY_MIN_CONFIDENCE = 50;
 /**
  * The industry for the summary clause: a clause only when its question is "yes" with confidence >= 50%
@@ -355,7 +355,7 @@ export function summaryIndustry(r: AnalysisResult): { industry: Industry; reason
   else if (ok(banking)) picks.push({ industry: 'banking', a: banking!, reason: tr(`пункт ${lineNumber('q7')}, банкинг: Да, ${banking!.confidence}%`, `line ${lineNumber('q7')}, banking: Yes, ${banking!.confidence}%`) });
   if (ok(r.answers.q6)) picks.push({ industry: 'pharma', a: r.answers.q6, reason: tr(`пункт ${lineNumber('q6')}: Да, ${r.answers.q6.confidence}%`, `line ${lineNumber('q6')}: Yes, ${r.answers.q6.confidence}%`) });
   const [best] = picks.sort((x, y) => y.a.confidence - x.a.confidence);
-  return best ? { industry: best.industry, reason: best.reason } : { industry: 'none', reason: tr(`вопросы 6 и 7 без «Да» с уверенностью от ${INDUSTRY_MIN_CONFIDENCE}%`, `questions 6 and 7 have no “Yes” with confidence from ${INDUSTRY_MIN_CONFIDENCE}%`) };
+  return best ? { industry: best.industry, reason: best.reason } : { industry: 'none', reason: tr(`пункты ${lineNumber('q6')} и ${lineNumber('q7')} без «Да» с уверенностью от ${INDUSTRY_MIN_CONFIDENCE}%`, `lines ${lineNumber('q6')} and ${lineNumber('q7')} have no “Yes” with confidence from ${INDUSTRY_MIN_CONFIDENCE}%`) };
 }
 
 /** Where and what to insert in the summary for this industry; null = leave the summary as it is. */

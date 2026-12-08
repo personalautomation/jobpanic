@@ -11,7 +11,7 @@ the end) gets text B when step A found >= `positionMinKeywords` (setting, defaul
 old section is deleted; the summary gets an industry clause (crypto, pharma, banking: only when its question is yes with
 confidence >= 50% — q6 pharma; q7 is asked as two questions, q7_crypto and q7_banking, crypto winning;
 the panel shows them as one line, 8 (q7); `summaryIndustry` in cv.ts) inserted right after an anchor, as one pinpoint insertion — anchors and clauses
-in `rules/cv-tailoring.json`. When question 4 (AI) is yes, `aiTitleSuffixes` are appended to the 1st and 2nd job
+in `rules/cv-tailoring.json`. When q4 (AI, line 5) is yes, `aiTitleSuffixes` are appended to the 1st and 2nd job
 titles (Heading2 paragraphs after the "Experience" heading — by structure, never by title text),
 formatted by `aiTitleSuffixFormat` (not bold, 10 pt) on top of the title run's own formatting.
 For the templates in `renameTitles` (standard: 2) the same first job titles are renamed to the core of the vacancy's position

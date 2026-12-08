@@ -10,7 +10,7 @@
     "pharma": ", mostly in regulated areas (banking, pharma)",
     "banking": ", mostly in regulated areas (fintech, banking)"
   },
-  "_comment_titles": "When the vacancy is about AI (question 4 = yes), the suffixes are appended to the 1st and 2nd job titles of the Experience section: paragraphs with style positionTitleStyle after the 'Experience' heading. Matched by structure, not by text, so the titles themselves can change. Each suffix is one tracked insertion at the end of the title.",
+  "_comment_titles": "When the vacancy is about AI (q4 = yes, line 5), the suffixes are appended to the 1st and 2nd job titles of the Experience section: paragraphs with style positionTitleStyle after the 'Experience' heading. Matched by structure, not by text, so the titles themselves can change. Each suffix is one tracked insertion at the end of the title.",
   "_comment_format": "Formatting of the appended suffix, on top of the title's own: bold true/false, size in points. Omit a key to keep the title's value.",
   "aiTitleSuffixFormat": { "bold": false, "sizePt": 10 },
   "_comment_rename": "renameTitles: for these templates the first N job titles of Experience are renamed to the core of the vacancy's position (coreTitle in companion/src/cv.ts): 'Senior ' + [AI, 1st title only, when an AI word stands before the role word] + [Technical|Tech|IT] + one of Project, Program, Product, Delivery, Release, Account, Integration, Operations + Manager or Lead (Coordinator -> Manager). Qualifiers, levels and everything after a dash, comma, bracket, '&' or the role word are dropped; '/' alternatives: Project and Program split between the 1st and 2nd title, Product goes next to them. No such core = the titles stay as in the master and the panel says so.",
