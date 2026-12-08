@@ -1,6 +1,6 @@
 # Letters in Gmail (the ✉ button, left of ↻)
 Only on a click (the user's decision): on ✉, or on the icon over mail.google.com (`open` in App.tsx), or on ↻ there. Gmail is never analysed in the panel, not even a selected text (the user's decision; a letter offering a job is analysed in the Hirify window's queue, see docs/hirify.md): `run` also looks at the address of the
-page it has read, before anything is sent (a tab still loading has its old address). Only with the companion. `companion/src/mail.ts`, types in `shared/mail.ts`. A check:
+page it has read, before anything is sent (a tab still loading has its old address). Only with the companion. `companion/src/mail.ts` (the check's flow, `checkMail`, `answerMail`; its parts: `mail-state.ts` types, state.json and offers, `mail-read.ts` day searches, threads and Telegram letters, `mail-judge.ts` the model and matching (`hirifyOf`, `weigh`, `choose`, `decide`, `readOldFacts`), `mail-save.ts` saving letters, marks and questions (`settle`), `mail-trash.ts` the trash and the label (`trashReceipts`, `labelWork`, `trashLoose`)), types in `shared/mail.ts`. A check:
 1. Lists every new letter of every folder but the trash (the Gmail connector in Claude shows neither it nor its letters), day by day:
    the search gives at most 50 threads, has no next page and no hours. Never search by words or senders. The first check starts a day
    before the oldest application; `<root>\mail\state.json` has the date of the last full check (the next one starts a day before

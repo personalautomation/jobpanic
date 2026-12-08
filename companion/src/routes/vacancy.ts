@@ -15,7 +15,8 @@ import { isHandMeetings, isOutcome, isTurn, isUserMarks } from '../../../shared/
 import { isNoteChange } from '../../../shared/notes.ts';
 import { MIN_TEXT } from '../../../shared/match.ts';
 import { sumCosts } from '../../../shared/price.ts';
-import { mailQuestions, readLetter } from '../mail.ts';
+import { mailQuestions } from '../mail.ts';
+import { readLetter } from '../mail-save.ts';
 import { autoTelegram } from '../telegram-send.ts';
 import { type VacancyEdit, editVacancy } from '../edit.ts';
 import { addAddress, bothHaveFolders, joinVacancy, listingFolder, neitherHasFolder } from '../join.ts';

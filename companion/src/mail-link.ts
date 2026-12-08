@@ -8,7 +8,11 @@ import { applyMark } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
 import { errorText } from '../../shared/problems.ts';
 import { type Application, type ApplicationRef, scanApplications, shownSession, updateApplication } from './applications.ts';
-import { type Letter, type MailDeps, addLetterEmails, changeState, decide, isStatus, judge, linkedLetters, linkedTo, pair, readLetter, readState, readThread, refreshed, settle, shown, trashReceipts, knownMailbox, ownOf } from './mail.ts';
+import { type Letter, type MailDeps, changeState, pair, readState, shown, knownMailbox, ownOf } from './mail-state.ts';
+import { readThread } from './mail-read.ts';
+import { decide, judge, linkedTo } from './mail-judge.ts';
+import { addLetterEmails, isStatus, linkedLetters, readLetter, refreshed, settle } from './mail-save.ts';
+import { trashReceipts } from './mail-trash.ts';
 import { contactsIn, keepEmails } from './mail-contacts.ts';
 import { isMissing, mustBeComplete } from './vacancy-match.ts';
 

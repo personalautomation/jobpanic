@@ -6,7 +6,7 @@ import type { PostProcessed } from '../../shared/analysis.ts';
 import { type Application, readApplication, writeApplication } from './applications.ts';
 import { editVacancy, withDescription } from './edit.ts';
 import { emailContacts, userEmails } from './mail-draft.ts';
-import { addLetterEmails } from './mail.ts';
+import { addLetterEmails } from './mail-save.ts';
 import { addEmails } from './mail-contacts.ts';
 import { addressKey } from '../../shared/mail-address.ts';
 import { telegramContacts } from './telegram-send.ts';

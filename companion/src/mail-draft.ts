@@ -20,7 +20,7 @@ import { type Application, type ApplicationRef, readApplication, reportedOf, upd
 import { ruleFile } from './config.ts';
 import { type Gmail, type Returned, recipientsOf, unaskedLines } from './gmail.ts';
 import { CLI_WORKDIR } from './llm.ts';
-import { ownOf } from './mail.ts';
+import { ownOf } from './mail-state.ts';
 import { titleOf, vacancyFileText, vacancyLink } from './telegram-send.ts';
 
 const ADDRESS = /^[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[A-Za-z]{2,}$/;

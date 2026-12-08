@@ -5,7 +5,7 @@ import type { Context, Hono } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
 import type { PostProcessed } from '../../../shared/analysis.ts';
 import { type ApplicationRef, readApplication, setMark } from '../applications.ts';
-import { offerAt } from '../mail.ts';
+import { offerAt } from '../mail-state.ts';
 import type { MailOffer } from '../../../shared/mail.ts';
 import type { TelegramLogin } from '../../../shared/telegram.ts';
 import { TelegramError, telegramChats, telegramLogin, telegramThreads, telegramLogout, telegramSender, telegramStatus } from '../telegram.ts';

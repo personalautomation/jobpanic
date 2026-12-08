@@ -5,7 +5,8 @@
 import { type AuditEntry, type AuditLetter, type MailAudit, type MailBrief, HIRIFY_BOT_URL, gmailUrl, inTelegram, trashWanted } from '../../shared/mail.ts';
 import { type ApplicationRef, reportedOf, scanApplications } from './applications.ts';
 import { readAudit } from './audit.ts';
-import { WORK_LABEL, briefly, knownMailbox, readState } from './mail.ts';
+import { briefly, knownMailbox, readState } from './mail-state.ts';
+import { WORK_LABEL } from './mail-trash.ts';
 
 const vacancyOf = ({ app }: ApplicationRef) => reportedOf(app);
 const isTime = (t?: string) => !!t && t !== 'wanted';
