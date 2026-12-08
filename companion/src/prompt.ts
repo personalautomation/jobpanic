@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { errorText } from '../../shared/problems.ts';
 import { MASTER_FOLDERS, type CvTemplate } from '../../shared/analysis.ts';
 import { RESUMES_FILE, RULE_FILES, type Rules } from '../../shared/prompt.ts';
 import { ruleFile } from './config.ts';
@@ -9,21 +10,30 @@ let resumes: { key: string; text: string } | undefined;
 
 /**
  * The master resumes' text, one <resume> per template, for the overall score; read from Word again only when a file
- * changed. A missing one is left out (no masterCV folder: none at all).
+ * changed. One that cannot be found or read (two .docx in a folder, a broken file) is left out, with a line in the journal:
+ * the analysis goes on without it.
  */
 export async function readResumes(masterCvDir: string): Promise<string> {
   const files = (Object.keys(MASTER_FOLDERS) as CvTemplate[]).flatMap((t) => {
     try {
       const file = findMasterCv(masterCvDir, t);
       return [{ t, file, key: `${file}:${fs.statSync(file).mtimeMs}` }];
-    } catch {
+    } catch (e) {
+      if (fs.existsSync(masterCvDir)) console.warn(`resume ${MASTER_FOLDERS[t]} left out of the prompt: ${errorText(e)}`);
       return [];
     }
   });
   const key = files.map((f) => f.key).join('|');
   if (resumes?.key !== key) {
-    const texts = await Promise.all(files.map(async ({ t, file }) => `<resume template="${MASTER_FOLDERS[t]}">\n${(await readCvLines(file)).map((l) => l.text).join('\n')}\n</resume>`));
-    resumes = { key, text: texts.join('\n') };
+    const texts = await Promise.all(
+      files.map(({ t, file }) =>
+        readCvLines(file).then(
+          (lines) => `<resume template="${MASTER_FOLDERS[t]}">\n${lines.map((l) => l.text).join('\n')}\n</resume>`,
+          (e) => (console.warn(`resume ${MASTER_FOLDERS[t]} left out of the prompt: ${errorText(e)}`), ''),
+        ),
+      ),
+    );
+    resumes = { key, text: texts.filter(Boolean).join('\n') };
   }
   return resumes.text;
 }

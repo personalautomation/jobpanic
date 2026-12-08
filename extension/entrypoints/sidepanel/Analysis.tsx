@@ -238,7 +238,6 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
   );
 }
 
-/** The overall score as a ring beside the title: it takes no line of its own; the justification is its tooltip. */
 /** The overall score as a ring beside the title; a red dot on it: the filters that failed (their banner is gone). */
 function ScoreRing({ score, failed }: { score: Score; failed: QuestionId[] }) {
   const value = clampPct(score.value);

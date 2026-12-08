@@ -152,7 +152,8 @@ export function analysisRoutes(app: Hono) {
     // The panel may be closed and opened again while the answer is on its way.
     const { provider, model, effort } = settings;
     const { body, status } = await once(['analyze', page.url, page.description, sourceOf, provider, model, effort, getLang(), sessionsDir], async (): Promise<{ body: object; status: 200 | 500 }> => {
-      const { system, user } = buildPromptFrom(await readRules(masterCvDirOf(settings)), page, getLang());
+      const rules = await readRules(masterCvDirOf(settings));
+      const { system, user } = buildPromptFrom(rules, page, getLang());
       const started = Date.now();
       try {
         const out = await runLlm(settings, system, user);
@@ -161,7 +162,7 @@ export function analysisRoutes(app: Hono) {
         const report = renderReport(processed);
         const answeredPage = { ...page, url: withRole(page.url, processed.result.vacancy) };
         const saved = saveSession({
-          sessionsDir, page: answeredPage, system, user, provider: settings.provider, model: out.model, effort: settings.effort,
+          sessionsDir, page: answeredPage, system, user, rules, provider: settings.provider, model: out.model, effort: settings.effort,
           durationMs: answered - started, raw: out.raw, processed, report, sourceOf: sessionIdOf(sessionsDir, sourceOf), costUsd: out.costUsd,
         });
         const apps = joinFolder(saved, settings);
@@ -174,7 +175,7 @@ export function analysisRoutes(app: Hono) {
       } catch (e) {
         const error = e instanceof Error ? e.message : String(e);
         const saved = saveSession({
-          sessionsDir, page, system, user, provider: settings.provider, model: settings.model, effort: settings.effort,
+          sessionsDir, page, system, user, rules, provider: settings.provider, model: settings.model, effort: settings.effort,
           durationMs: Date.now() - started, error, raw: (e as { raw?: unknown })?.raw,
         });
         return { status: 500, body: { error, sessionId: saved.id } };
@@ -183,10 +184,12 @@ export function analysisRoutes(app: Hono) {
     return c.json(body, status);
   });
 
-  /** The rules, for the extension's own copy of them. */
+  /** The rules, for the extension's own copy of them; POSTed with the folders, the master resumes too. */
   app.get('/rules', async (c) => c.json(await readRules()));
-  /** With the folders: the master resumes come too. */
-  app.post('/rules', async (c) => c.json(await readRules(masterCvDirOf((await c.req.json<{ settings?: Folders }>()).settings))));
+  app.post('/rules', async (c) => {
+    const b = await c.req.json<{ settings?: Folders }>().catch(() => ({}) as { settings?: Folders });
+    return c.json(await readRules(masterCvDirOf(b.settings)));
+  });
 
   /**
    * The analyses the extension does not have yet (newest first, in parts), and the ids of all of them (those that
