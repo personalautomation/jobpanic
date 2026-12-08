@@ -29,10 +29,10 @@ it('shows an analysis just made as new, never as a repeat of itself', async () =
   expect(engine.checkRepeat).not.toHaveBeenCalled();
 });
 
-it('sent by another flush meanwhile: found by /repeat, still shown as new', async () => {
+it('sent by another flush meanwhile: the browser copy, never /repeat (it would call the analysis a repeat of itself)', async () => {
   engine.saveDirect.mockResolvedValue({ sent: true });
   const r = await analyzePage(page);
-  expect(r.link).toBe('ok');
+  expect(r.link).toBe('offline');
   expect(r.data.cached).toBe(false);
-  expect(r.data.cachedBy).toBeUndefined();
+  expect(engine.checkRepeat).not.toHaveBeenCalled();
 });
