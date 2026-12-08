@@ -123,6 +123,17 @@ it('saves a receipt whole, and only then moves it to the trash', async () => {
   expect(trashed()).toEqual([]);
 });
 
+it('keeps a receipt that asks for a step (a link, a questionnaire) out of the trash', async () => {
+  const folder = application('Perle', 'Operations Specialist');
+  box.t1 = [{ id: 't1', ...receipt, text: `${receipt.text} Please complete this short questionnaire: https://perle.com/survey` }];
+  says.t1 = { application: 'Perle', letters: [{ ...received, asks: true }] };
+  const r = await checkMail(root, deps);
+  expect(r.report).toMatchObject({ trashed: 0, linked: [{ letter: { id: 't1', kind: 'received', asks: true } }] });
+  expect(trashed()).toEqual([]);
+  expect(readApplication(folder)!.mail![0]).toMatchObject({ kind: 'received', asks: true });
+  expect(readApplication(folder)!.mail![0]!.trash).toBeUndefined();
+});
+
 it('tries again to move a receipt that could not be moved', async () => {
   const folder = application('Perle', 'Operations Specialist');
   box.t1 = [{ id: 't1', ...receipt }];

@@ -36,7 +36,7 @@ export const offerUrl = (mailbox: string, threadId: string): string => gmailUrl(
 
 export const isGmail = (url: string): boolean => url === GMAIL || url.startsWith(`${GMAIL}/`);
 
-/** received: an automatic "we got your application" that asks for nothing. */
+/** received: an automatic "we got your application"; one that asks for a step (a link to click, a questionnaire) has `asks`. */
 export type MailKind = 'received' | 'rejected' | 'interview' | 'other';
 
 export const MAIL_KINDS: MailKind[] = ['received', 'rejected', 'interview', 'other'];
@@ -127,7 +127,7 @@ export interface MailQuestion {
   title: string;
   /** Its vacancy is certain, only the meaning is asked about. */
   linked: boolean;
-  letters: Pick<MailRef, 'id' | 'url' | 'date' | 'from' | 'subject' | 'kind'>[];
+  letters: Pick<MailRef, 'id' | 'url' | 'date' | 'from' | 'subject' | 'kind' | 'asks'>[];
 }
 
 /** A letter saved to its vacancy folder. */

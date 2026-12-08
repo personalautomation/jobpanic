@@ -194,7 +194,7 @@ export const shown = (questions: Question[], apps: ApplicationRef[]): MailQuesti
     const app = apps.find((a) => a.app.sessionIds.includes(application))?.app;
     return app
       ? // About the vacancy: a yes saves an unsure kind as a letter (and asks about it on its own), so it is shown so.
-        { id, linked, application: shownSession(app), company: app.company, title: app.title, letters: letters.map((l) => briefly(linked || l.sure ? l : { ...l, kind: 'other' })) }
+        { id, linked, application: shownSession(app), company: app.company, title: app.title, letters: letters.map((l) => ({ ...briefly(linked || l.sure ? l : { ...l, kind: 'other' }), ...(l.asks && { asks: true }) })) }
       : []; // its folder was deleted
   });
 
@@ -304,7 +304,7 @@ const TRIAGE_SCHEMA = {
 };
 
 /** What the model says of each letter besides its kind (shared/mail.ts letterFacts): also of letters saved before it was asked (`readOldFacts`). */
-const FACTS_RULES = `- asks: true when the letter waits for a step of the job seeker: an answer, a time to choose, a form or a test task, an interview to do by a day. False when nothing is asked of them ("we will be in touch", a confirmation of a time, a refusal), and for every letter FROM ME.
+const FACTS_RULES = `- asks: true when the letter waits for a step of the job seeker: an answer, a time to choose, a form or a test task, an interview to do by a day; also an automatic confirmation that asks them to click a link to confirm or complete the application, or to fill in a questionnaire, a survey or an assessment. False when nothing is asked of them ("we will be in touch", a confirmation of a time, a refusal), and for every letter FROM ME.
 - meeting: when an interview or a call with the company that this letter names (sets, confirms, moves, reminds of, cancels) is or was, as ISO 8601 with the offset the letter gives (Lisbon time when it gives none), or only the date YYYY-MM-DD when no time is named. For an interview done at any time before a day (a recorded video), that day. Empty when the letter names no time of one.
 - deadline: true when meeting is such a last day, not the interview's own time.
 - held: true when the letter says an interview or a call took place or was completed.
@@ -322,7 +322,7 @@ For every thread (a "known" application is certain: give its number; an address 
 - work: true when the thread is about the job seeker's job search at all: an application, a recruiter, a job offered to them, an interview, a test task, a job platform's message about their profile or applications. False for anything else, and for lists of new jobs sent to many.
 - offer: true when a person (a recruiter, a company) writes to the job seeker to offer them one specific job or project they did not apply to, describing it. False for a list of several jobs, a newsletter, a job platform's automatic message, and anything about an application they sent.
 For every letter of it that is marked NEW, its kind:
-- received: an automatic confirmation that the application or resume was received, which asks for nothing (no test task, question, form, or step to take; a link to see the status or other jobs is fine).
+- received: an automatic confirmation that the application or resume was received (a link to see the status or other jobs is no step; when it asks for one, such as a link to click to confirm or complete the application, a questionnaire or a test, it is still received, with asks true).
 - rejected: the company says no to this application (also "we decided to continue with other candidates", or the position was closed).
 - interview: the company invites to an interview or a call with it, asks for a time for one, or confirms one. Not a possible interview later ("we will contact you if"), not a cancellation, not a test task.
 - other: anything else, and every letter written by the job seeker (FROM ME).
@@ -624,10 +624,11 @@ export function settle(rootDir: string, threadId: string, thread: number, decide
 }
 
 /**
- * Once saved: an automatic receipt only when it is the whole thread (a conversation is never moved), and a refusal (the
+ * Once saved: an automatic receipt only when it is the whole thread (a conversation is never moved) and asks for nothing
+ * (a link to click, a questionnaire: it waits for the user, the user's decision 2026-12-08), and a refusal (the
  * user's decision, 2026-12-02), that letter only. Never one the user wrote.
  */
-const toTrash = (l: JudgedLetter, thread: number) => !l.sent && !inTelegram(l.id) && ((l.kind === 'received' && thread === 1) || l.kind === 'rejected');
+const toTrash = (l: JudgedLetter, thread: number) => !l.sent && !inTelegram(l.id) && ((l.kind === 'received' && thread === 1 && l.asks === false) || l.kind === 'rejected');
 
 /** Hirify's refusal of an application that is no vacancy here (the letters the model calls refusals): saved in <root>/mail/hirify, then to the trash. */
 function trashLoose(rootDir: string, letters: Letter[]): void {

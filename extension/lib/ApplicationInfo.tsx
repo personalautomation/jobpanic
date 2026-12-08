@@ -57,7 +57,7 @@ export function GmailLink({ m, children }: { m: Pick<MailRef, 'url'> & Pick<Part
 }
 
 /** Letters with links to Gmail. */
-export function Letters({ mail }: { mail: (Pick<MailRef, 'id' | 'url' | 'date' | 'from' | 'subject' | 'kind'> & Pick<Partial<MailRef>, 'trash' | 'meeting'>)[] }) {
+export function Letters({ mail }: { mail: (Pick<MailRef, 'id' | 'url' | 'date' | 'from' | 'subject' | 'kind'> & Pick<Partial<MailRef>, 'trash' | 'meeting' | 'asks'>)[] }) {
   return (
     <>
       {mail.map((m) => (
@@ -65,6 +65,7 @@ export function Letters({ mail }: { mail: (Pick<MailRef, 'id' | 'url' | 'date' |
           {fmtDate(m.date)} · {mailKindLabel(m.kind)} ·{' '}
           <GmailLink m={m}>{m.subject || m.from}</GmailLink>
           {m.meeting?.unsure && <span title={UNSURE_HINT()}> ⚠</span>}
+          {m.asks && <b className="no" title={tr('Письмо ждёт вашего шага: ответа, ссылки, опросника или теста', 'The letter waits for your step: an answer, a link, a questionnaire or a test')}> ❗</b>}
         </div>
       ))}
     </>
