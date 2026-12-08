@@ -89,7 +89,7 @@ it('counts the other applications to the company, the days and the shares', () =
     { key: 'pmo', sent: 1, answered: 0, interview: 0, rejected: 0 },
     { key: 'standard', sent: 1, answered: 1, interview: 1, rejected: 0 },
   ]);
-  const days = workByDay([...list, { sent: false, appliedAt: at(4), phase: 'fits', failed: [], keys: [] }], {}, [at(2), at(4, 9), at(4, 20)], 3, new Date(at(4)));
+  const days = workByDay([...list, { sent: false, appliedAt: at(4), phase: 'fits', failed: [], keys: [] }], {}, [at(2), at(4, 9), at(4, 11)], 3, new Date(at(4)));
   expect(days.map((d) => d.came)).toEqual([1, 0, 2]);
   expect(days.map((d) => d.sent)).toEqual([0, 2, 0]);
   // Decided without applying: an outcome (the earliest decision counts), the model's "not mine at all", a page never analysed (once per click).

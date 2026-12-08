@@ -324,6 +324,12 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
 /** A day of the chart "Applications by day": sent that day, decided otherwise (not to apply), and the Hirify bot's vacancies that came. */
 interface WorkDay { day: Date; sent: number; other: number; came: number }
 
+type WorkFields = Pick<Vacancy, 'appliedAt' | 'sent' | 'userOutcome' | 'phase' | 'failed' | 'analysedAt' | 'keys'>;
+/** An outcome of the user's that is a decision (an offer is not). */
+const decisionAt = (o: Outcome | undefined) => (o && o.at && o.kind !== 'offer' ? o.at : undefined);
+/** When a vacancy not sent was decided: an outcome of the user's or the model's "not mine at all", whichever came first. */
+const refusedAt = (v: WorkFields) => [decisionAt(v.userOutcome), v.phase === 'unfit' && v.failed.includes('q1') ? v.analysedAt : undefined].filter((x): x is string => !!x).sort()[0];
+
 /**
  * The user's work on each of the last days, the oldest first (the user's decision, 2026-12-08: every decision counts):
  * the applications sent (by their time), and the vacancies decided without one, on the day of the decision: an outcome
@@ -331,12 +337,6 @@ interface WorkDay { day: Date; sent: number; other: number; came: number }
  * first. An outcome of a page never analysed (the Hirify window's "Not mine") counts too, once per click. `arrivals`: when the
  * Hirify bot's vacancies came.
  */
-type WorkFields = Pick<Vacancy, 'appliedAt' | 'sent' | 'userOutcome' | 'phase' | 'failed' | 'analysedAt' | 'keys'>;
-/** An outcome of the user's that is a decision (an offer is not). */
-const decisionAt = (o: Outcome | undefined) => (o && o.at && o.kind !== 'offer' ? o.at : undefined);
-/** When a vacancy not sent was decided: an outcome of the user's or the model's "not mine at all", whichever came first. */
-const refusedAt = (v: WorkFields) => [decisionAt(v.userOutcome), v.phase === 'unfit' && v.failed.includes('q1') ? v.analysedAt : undefined].filter((x): x is string => !!x).sort()[0];
-
 export function workByDay(list: WorkFields[], outcomes: Record<string, Outcome>, arrivals: string[], days: number, now = new Date()): WorkDay[] {
   const out = Array.from({ length: days }, (_, i) => ({ day: new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1 - i)), sent: 0, other: 0, came: 0 }));
   const byDay = new Map(out.map((d) => [d.day.toDateString(), d]));
