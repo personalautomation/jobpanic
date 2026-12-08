@@ -18,7 +18,7 @@ export function capturePage(withHtml = false): PageCapture {
   // Shown only: it stays hidden in the page after a move inside LinkedIn to a job, and over a post's own page it is
   // there full size but transparent (opacity 0, 2026-12-08: the post itself is in the page).
   const interopFrame = document.querySelector<HTMLIFrameElement>('iframe[data-testid="interop-iframe"]');
-  const interop = interopFrame && interopFrame.getClientRects().length && interopFrame.offsetHeight > 0 && getComputedStyle(interopFrame).opacity !== '0' ? interopFrame.contentDocument : null;
+  const interop = interopFrame && interopFrame.offsetHeight > 0 && interopFrame.checkVisibility({ opacityProperty: true, visibilityProperty: true }) ? interopFrame.contentDocument : null;
   const doc = interop && text(interop.body) ? interop : document;
   const first = (sels: string[]) => {
     for (const s of sels) {
@@ -85,7 +85,7 @@ export function capturePage(withHtml = false): PageCapture {
         let u = new URL(a.href, location.href);
         const inner = u.hostname.endsWith('linkedin.com') ? u.searchParams.get('url') : null;
         if (inner) u = new URL(inner);
-        if (u.protocol.startsWith('http') && !/(^|\.)(linkedin\.com|licdn\.com)$/.test(u.hostname)) out.add(u.href);
+        if (u.protocol.startsWith('http') && !/(^|\.)(linkedin\.com|licdn\.com)$/.test(u.hostname)) out.add(u.href.replace(/\/$/, '')); // the text's link and the card's are one
       } catch {
         // not an address
       }

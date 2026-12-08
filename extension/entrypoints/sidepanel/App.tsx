@@ -17,7 +17,7 @@ import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { Mail } from '../../lib/Mail.tsx';
 import { DecisionBar, useHold } from '../../lib/DecisionBar.tsx';
 import { decidePage } from '../../lib/decision.ts';
-import { canonicalUrl, hostOf, leavingLinkedIn, postJobLink, sameLink } from '../../../shared/urls.ts';
+import { canonicalUrl, hostOf, isLinkedIn, postJobLink, sameLink } from '../../../shared/urls.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { Analysis, type LoadingStep, type Link, type State, type StateOf, appOf } from './Analysis.tsx';
 import { FormsLine, useForms } from './FormsLine.tsx';
@@ -132,9 +132,11 @@ export default function App() {
         const id = tab.id;
         step('follow');
         await browser.tabs.update(id, { url: jobLink });
+        // Off LinkedIn, or on a LinkedIn job: any other page of it (the post still, lnkd.in, the page before an outside
+        // link, a login) is not the vacancy.
         const arrived = async () => {
           const at = (await browser.tabs.get(id)).url ?? '';
-          return at.startsWith('http') && !sameLink(at, post.url) && hostOf(at) !== 'lnkd.in' && !leavingLinkedIn(at, '');
+          return at.startsWith('http') && (!isLinkedIn(at) || /\/jobs\/view\//.test(at));
         };
         for (let t = 0; t < 50 && !(await arrived()); t++) await new Promise((r) => setTimeout(r, 300));
         if (await arrived()) {
