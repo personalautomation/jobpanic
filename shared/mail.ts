@@ -51,6 +51,14 @@ export interface ReportedApplication {
 /** A letter as a list shows it. */
 export type MailBrief = Pick<MailRef, 'id' | 'url' | 'date' | 'from' | 'subject' | 'kind'>;
 
+/**
+ * Goes to the Gmail trash once saved (the user's decisions): an automatic receipt that is its whole thread and asks for
+ * nothing (2026-12-08: a link to click, a questionnaire wait for the user), and a refusal (2026-12-02), that letter only.
+ * Never a Telegram message; the caller leaves out the user's own letters. Used by the companion and the ✉ view's 🗑.
+ */
+export const trashable = (l: Pick<MailRef, 'id' | 'kind' | 'asks'>, wholeThread: boolean): boolean =>
+  !inTelegram(l.id) && ((l.kind === 'received' && wholeThread && l.asks === false) || l.kind === 'rejected');
+
 /** Waits to be moved to the Gmail trash: never a Telegram message, nor a receipt that asks for a step (marked before that was known, or switched by hand). */
 export const trashWanted = (m: Pick<MailRef, 'id' | 'trash' | 'kind' | 'asks'>) => m.trash === 'wanted' && !inTelegram(m.id) && !(m.kind === 'received' && m.asks);
 

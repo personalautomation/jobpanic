@@ -34,3 +34,6 @@ export function writerOf({ from, url }: { from: string; url: string }): 'me' | '
   if (addressesIn(from).some((a) => ownAddresses([url]).includes(a))) return 'me';
   return emailsIn(from).some((a) => !NOBODY.test(a)) ? 'person' : 'nobody';
 }
+
+/** Whether a letter waits for the user's step: the model's word, else (letters judged before it was asked) a person's letter, never a receipt. */
+export const asksOf = (m: { from: string; url: string; kind: string; asks?: boolean }): boolean => m.asks ?? (m.kind !== 'received' && writerOf(m) === 'person');

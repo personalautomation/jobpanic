@@ -7,8 +7,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { mentions, mentionsCompany, sameCompany } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
-import { type AuditEntry, type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplication, type MailCheck, type MailKind, MAIL_KINDS, type MailProgress, type MailQuestion, type MailQuestions, type MailRef, type MailReport, type MailOffer, type SavedLetter, HIRIFY_BOT_URL, isGmail, offerUrl, TELEGRAM_LETTER, addLinked, addReported, inTelegram, letterFacts, trashWanted } from '../../shared/mail.ts';
-import { NOBODY, addressKey, addressesIn, mailboxOf, ownAddresses, writerOf } from '../../shared/mail-address.ts';
+import { type AuditEntry, type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplication, type MailCheck, type MailKind, MAIL_KINDS, type MailProgress, type MailQuestion, type MailQuestions, type MailRef, type MailReport, type MailOffer, type SavedLetter, HIRIFY_BOT_URL, isGmail, offerUrl, TELEGRAM_LETTER, addLinked, addReported, inTelegram, letterFacts, trashable, trashWanted } from '../../shared/mail.ts';
+import { NOBODY, addressKey, addressesIn, mailboxOf, ownAddresses, asksOf, writerOf } from '../../shared/mail-address.ts';
 import { applyClick, applyMark, sentByProof } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
 import { sumCosts } from '../../shared/price.ts';
@@ -623,12 +623,8 @@ export function settle(rootDir: string, threadId: string, thread: number, decide
   return decided?.certain ? saveLetters(decided.ref, decided.letters.map((l) => (l.sure ? l : { ...l, kind: 'other' as const })), thread) : [];
 }
 
-/**
- * Once saved: an automatic receipt only when it is the whole thread (a conversation is never moved) and asks for nothing
- * (a link to click, a questionnaire: it waits for the user, the user's decision 2026-12-08), and a refusal (the
- * user's decision, 2026-12-02), that letter only. Never one the user wrote.
- */
-const toTrash = (l: JudgedLetter, thread: number) => !l.sent && !inTelegram(l.id) && ((l.kind === 'received' && thread === 1 && l.asks === false) || l.kind === 'rejected');
+/** Once saved, see `trashable`; never one the user wrote, and a conversation's receipt is never moved. */
+const toTrash = (l: JudgedLetter, thread: number) => !l.sent && trashable(l, thread === 1);
 
 /** Hirify's refusal of an application that is no vacancy here (the letters the model calls refusals): saved in <root>/mail/hirify, then to the trash. */
 function trashLoose(rootDir: string, letters: Letter[]): void {
@@ -762,9 +758,9 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   // Proof from before "sent" followed it, letters and refusals or interviews clicked (sentByProof, in every write).
   for (const ref of scan.apps) if (sentByProof(structuredClone(ref.app))) ref.app = updateApplication(ref.folder, () => {});
   // Saved before refusals went to the trash too: never moved, so never taken back from it (that one has its time).
+  const oldRefusal = (m: MailRef) => m.kind === 'rejected' && !m.trash && !writerIsMe(m) && !inTelegram(m.id);
   for (const ref of scan.apps)
-    if (ref.app.mail?.some((m) => m.kind === 'rejected' && !m.trash && !writerIsMe(m) && !inTelegram(m.id)))
-      ref.app = updateApplication(ref.folder, (a) => a.mail?.forEach((m) => m.kind === 'rejected' && !m.trash && !writerIsMe(m) && !inTelegram(m.id) && (m.trash = 'wanted')));
+    if (ref.app.mail?.some(oldRefusal)) ref.app = updateApplication(ref.folder, (a) => a.mail?.filter(oldRefusal).forEach((m) => (m.trash = 'wanted')));
   changeState(rootDir, (s) => {
     if (s.labeledOld) return;
     s.toLabel = toLabel(s, scan.apps.flatMap((a) => (a.app.mail ?? []).map(briefly)));
@@ -1030,7 +1026,7 @@ async function readOldFacts(apps: ApplicationRef[], d: MailDeps): Promise<{ chan
           const found = result.letters.find((x) => x.letter === n + 1);
           // One the model left out keeps the rule of before (a person's letter, not a receipt, waits for an answer): never paid for again.
           if (writerIsMe(m)) m.asks = false;
-          else Object.assign(m, found ? letterFacts(found, m.date) : { asks: m.kind !== 'received' && writerOf(m) === 'person' });
+          else Object.assign(m, found ? letterFacts(found, m.date) : { asks: asksOf(m) });
         }
       });
       out.changed.push(ref);

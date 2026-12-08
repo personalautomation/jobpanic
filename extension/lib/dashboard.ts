@@ -5,7 +5,7 @@ import { sameCompany } from '../../shared/company.ts';
 import type { MailKind, MailRef } from '../../shared/mail.ts';
 import { meetingEnd, meetingsOf, nextMeeting, tookPlace } from './meetings.ts';
 import { sumCosts } from '../../shared/price.ts';
-import { writerOf } from '../../shared/mail-address.ts';
+import { asksOf, writerOf } from '../../shared/mail-address.ts';
 import { type Note, mergeNotes } from '../../shared/notes.ts';
 import { canonicalUrl, hostOf, vacancyLinks } from '../../shared/urls.ts';
 import type { Application, SessionMeta } from './companion.ts';
@@ -249,7 +249,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const meeting = ahead && { at: ahead.time, ...(ahead.by && { by: true }) };
   // Its own words when the model read them; before, a person's letter was taken to wait for an answer.
   // A receipt only when the model said it asks for a step (a link to click, a questionnaire: the user, 2026-12-08).
-  const asks = (m: MailRef) => writerOf(m) !== 'me' && (m.kind === 'received' ? m.asks === true : (m.asks ?? fromPerson(m)));
+  const asks = (m: MailRef) => writerOf(m) !== 'me' && asksOf(m);
   // Right after an interview, with nothing new since, the move is the company's (the user, 2026-12-07): what a letter before it asked is done.
   // As an ISO time in UTC, as the letters' dates: compared as text.
   const past = newest(meetings.filter((m) => m.held || meetingEnd(m.time) < now).map((m) => ({ at: new Date(m.held || !m.time ? Date.parse(m.at) : meetingEnd(m.time)).toISOString() })))?.at ?? '';

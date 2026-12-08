@@ -2,7 +2,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import type { SavedTurn } from '../../../shared/chat.ts';
 import { tr } from '../../../shared/i18n.ts';
 import { type MailRef, type SavedLetter, gmailUrl, inTelegram, mailKindLabel } from '../../../shared/mail.ts';
-import { mailboxOf, writerOf } from '../../../shared/mail-address.ts';
+import { asksOf, mailboxOf, writerOf } from '../../../shared/mail-address.ts';
 import type { Mark } from '../../../shared/marks.ts';
 import type { OpenTarget } from '../../../shared/open.ts';
 import { CopyPath, GmailLink, Letters, ResumeChanges, UNSURE_HINT, fmtDate, statusLabel } from '../../lib/ApplicationInfo.tsx';
@@ -234,7 +234,7 @@ function Vacancy() {
                   <EventTools at={e.letter.date} failed="letter not changed" removeTitle={e.letter.meeting?.cancelled ? tr('Убрать отмену: отменённый собес вернётся, письмо останется', 'Take the cancellation away: the interview comes back, the letter stays') : tr('Убрать собес из письма: само письмо останется', 'Take the interview out of the letter: the letter stays')} onRemove={() => letterFacts([e.letter.id], { meeting: null })} />
                 )}
                 {editable && writerOf(e.letter) !== 'me' && (
-                  <AsksToggle asks={e.letter.asks ?? (e.letter.kind !== 'received' && writerOf(e.letter) === 'person')} onChange={(asks) => letterFacts([e.letter.id], { asks })} />
+                  <AsksToggle asks={asksOf(e.letter)} onChange={(asks) => letterFacts([e.letter.id], { asks })} />
                 )}
               </Letter>
             ) : e.kind === 'meeting' ? (
