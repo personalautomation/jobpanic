@@ -18,7 +18,7 @@ const no = ans('no', 90);
 
 describe('summaryIndustry (questions 6 and 7, confidence >= 50%)', () => {
   it('a "yes" from 50% adds the clause of its industry', () => {
-    expect(summaryIndustry(res(no, no, ans('yes', 60)))).toEqual({ industry: 'banking', reason: 'вопрос 7, банкинг: Да, 60%' });
+    expect(summaryIndustry(res(no, no, ans('yes', 60)))).toEqual({ industry: 'banking', reason: 'пункт 8, банкинг: Да, 60%' });
     expect(summaryIndustry(res(no, ans('yes', 50), no)).industry).toBe('crypto');
     expect(summaryIndustry(res(ans('yes', 55), no, no)).industry).toBe('pharma');
   });
@@ -263,7 +263,7 @@ describe('switching the resume template', () => {
   it('replaces an accepted copy, kept in old; asked twice, builds once; and back', async () => {
     const dir = save('1');
     const { folder } = await prepare(dir);
-    expect(read(folder, 'changes.md')).toContain('шаблон PM, по ответу на вопрос 8');
+    expect(read(folder, 'changes.md')).toContain('шаблон PM, по ответу в пункте 9');
     setReady(folder);
     const { created, app } = await prepare(dir, 'pmo');
     expect([created, app.cvFile, app.masterFile, app.status, app.readyAt]).toEqual([true, 'CV_X.docx', 'Director/CV_X.docx', 'prepared', undefined]);

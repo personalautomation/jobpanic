@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { type AnalysisResult, type Answer, type CvTemplate, cvTemplate, type Industry, type PostProcessed, appTemplate, MASTER_FOLDERS, templateLabel, templateOfFile } from '../../shared/analysis.ts';
+import { type AnalysisResult, type Answer, type CvTemplate, cvTemplate, type Industry, type PostProcessed, appTemplate, lineNumber, MASTER_FOLDERS, templateLabel, templateOfFile } from '../../shared/analysis.ts';
 import { locale, q, tr } from '../../shared/i18n.ts';
 import { ruleFile, toWindowsPath } from './config.ts';
 import { tailorDocx, type TailorResult } from './docx.ts';
@@ -351,9 +351,9 @@ export function summaryIndustry(r: AnalysisResult): { industry: Industry; reason
   const ok = (a?: Answer) => a?.answer === 'yes' && a.confidence >= INDUSTRY_MIN_CONFIDENCE;
   const { crypto, banking } = r.q7parts ?? {};
   const picks: { industry: Industry; a: Answer; reason: string }[] = [];
-  if (ok(crypto)) picks.push({ industry: 'crypto', a: crypto!, reason: tr(`вопрос 7, крипто: Да, ${crypto!.confidence}%`, `question 7, crypto: Yes, ${crypto!.confidence}%`) });
-  else if (ok(banking)) picks.push({ industry: 'banking', a: banking!, reason: tr(`вопрос 7, банкинг: Да, ${banking!.confidence}%`, `question 7, banking: Yes, ${banking!.confidence}%`) });
-  if (ok(r.answers.q6)) picks.push({ industry: 'pharma', a: r.answers.q6, reason: tr(`вопрос 6: Да, ${r.answers.q6.confidence}%`, `question 6: Yes, ${r.answers.q6.confidence}%`) });
+  if (ok(crypto)) picks.push({ industry: 'crypto', a: crypto!, reason: tr(`пункт ${lineNumber('q7')}, крипто: Да, ${crypto!.confidence}%`, `line ${lineNumber('q7')}, crypto: Yes, ${crypto!.confidence}%`) });
+  else if (ok(banking)) picks.push({ industry: 'banking', a: banking!, reason: tr(`пункт ${lineNumber('q7')}, банкинг: Да, ${banking!.confidence}%`, `line ${lineNumber('q7')}, banking: Yes, ${banking!.confidence}%`) });
+  if (ok(r.answers.q6)) picks.push({ industry: 'pharma', a: r.answers.q6, reason: tr(`пункт ${lineNumber('q6')}: Да, ${r.answers.q6.confidence}%`, `line ${lineNumber('q6')}: Yes, ${r.answers.q6.confidence}%`) });
   const [best] = picks.sort((x, y) => y.a.confidence - x.a.confidence);
   return best ? { industry: best.industry, reason: best.reason } : { industry: 'none', reason: tr(`вопросы 6 и 7 без «Да» с уверенностью от ${INDUSTRY_MIN_CONFIDENCE}%`, `questions 6 and 7 have no “Yes” with confidence from ${INDUSTRY_MIN_CONFIDENCE}%`) };
 }
@@ -423,7 +423,7 @@ export function coreTitle(position: string, i: number): string | null {
 }
 
 /**
- * Edits of the first job titles: AI suffixes when the vacancy is about AI (question 4), and the rename
+ * Edits of the first job titles: AI suffixes when the vacancy is about AI (q4), and the rename
  * to the core of the vacancy's position (coreTitle), or for a template in `deliveryTitle` (PMO) the given title when
  * the position is about delivery. `skipped` says why the titles were not renamed (shown in the panel).
  */
@@ -441,7 +441,7 @@ export function titleEditsFor(
 } {
   const why: string[] = [];
   const suffixes = ai ? (rules?.aiTitleSuffixes?.[template] ?? []) : [];
-  if (!ai) why.push(tr('Хвосты не дописаны: вакансия не про AI (вопрос 4).', 'Suffixes not added: the job is not about AI (question 4).'));
+  if (!ai) why.push(tr(`Хвосты не дописаны: вакансия не про AI (пункт ${lineNumber('q4')}).`, `Suffixes not added: the job is not about AI (line ${lineNumber('q4')}).`));
   else if (!suffixes.length) why.push(tr('Хвосты не дописаны: в rules/cv-tailoring.json нет aiTitleSuffixes для этого резюме.', 'Suffixes not added: rules/cv-tailoring.json has no aiTitleSuffixes for this resume.'));
   const count = rules?.renameTitles?.[template] ?? 0;
   const delivery = rules?.deliveryTitle?.[template];
@@ -490,8 +490,8 @@ function changesReport(c: {
     '',
     `${tr('Создано', 'Created')}: ${new Date().toLocaleString(locale())}`,
     tr(
-      `Мастер-резюме: ${path.basename(c.master)} (шаблон ${templateLabel(c.template)}, ${c.chosen ? 'выбран вручную' : 'по ответу на вопрос 8'})`,
-      `Master resume: ${path.basename(c.master)} (${templateLabel(c.template)} template, ${c.chosen ? 'chosen by hand' : 'from the answer to question 8'})`,
+      `Мастер-резюме: ${path.basename(c.master)} (шаблон ${templateLabel(c.template)}, ${c.chosen ? 'выбран вручную' : `по ответу в пункте ${lineNumber('q8')}`})`,
+      `Master resume: ${path.basename(c.master)} (${templateLabel(c.template)} template, ${c.chosen ? 'chosen by hand' : `from the answer in line ${lineNumber('q8')}`})`,
     ),
     tr(
       'В Word правки видны как исправления (вкладка «Рецензирование», автор JobPanic): их можно принять или отклонить по одной.',
@@ -528,7 +528,7 @@ function changesReport(c: {
   for (const t of c.tailored.titles) {
     const what = [
       t.renamed && `${q(t.title)} → ${q(t.renamed)} (${c.template === 'pmo' ? tr('вакансия про delivery', 'the job is about delivery') : tr('ядро должности из вакансии', 'the core of the vacancy position')})`,
-      t.suffix && tr(`дописано «${t.suffix.replace(/^,\s*/, '')}», потому что вакансия про AI (вопрос 4)`, `added “${t.suffix.replace(/^,\s*/, '')}” because the job is about AI (question 4)`),
+      t.suffix && tr(`дописано «${t.suffix.replace(/^,\s*/, '')}», потому что вакансия про AI (пункт ${lineNumber('q4')})`, `added “${t.suffix.replace(/^,\s*/, '')}” because the job is about AI (line ${lineNumber('q4')})`),
     ].filter(Boolean);
     lines.push(`${tr('Позиция', 'Job')} ${t.index}: ${what.join('; ')}.`);
   }

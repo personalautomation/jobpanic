@@ -142,7 +142,7 @@ function Chat() {
             autoFocus
             rows={3}
             value={draft}
-            placeholder={tr('Почему такой ответ на вопрос 4? (Enter — отправить, Shift+Enter — новая строка)', 'Why this answer to question 4? (Enter to send, Shift+Enter for a new line)')}
+            placeholder={tr('Почему такой ответ про AI? (Enter — отправить, Shift+Enter — новая строка)', 'Why this answer about AI? (Enter to send, Shift+Enter for a new line)')}
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               // isComposing: Enter that only confirms an input method's text.

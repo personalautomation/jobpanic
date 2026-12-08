@@ -165,7 +165,7 @@ describe('answersFromList', () => {
     expect(renderLine('qs', low.answers.qs!)).toBe('4. Указанная зарплата не ниже моего минимума? **Нет** — 85%: qs «qs»');
     expect(answersFromList(list('no', 'no')).result.answers.qs).toBeUndefined(); // older answers have neither
   });
-  it('line 7 combines crypto and banking: yes if either, with the yes answers only', () => {
+  it('line 8 (q7) combines crypto and banking: yes if either, with the yes answers only', () => {
     expect(answersFromList(list('yes', 'no')).result.answers.q7).toEqual({ answer: 'yes', confidence: 60, justification: 'Крипто: q7_crypto', quotes: ['q7_crypto'] });
     expect(answersFromList(list('yes', 'yes')).result.answers.q7.confidence).toBe(90);
     const both = answersFromList(list('no', 'no')).result;
