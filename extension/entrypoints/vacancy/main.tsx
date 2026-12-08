@@ -112,8 +112,14 @@ function Vacancy() {
   const settings = loadSettings;
   const markOn = async (kind: Mark['kind'], when: string) => changed((await markNow(await settings(), ID, kind, true, when)).application);
   // Behind the marks still waiting, as in History.
-  // Its answer may be the waiting marks' stand-in (engine's withMarks): the page is read again, never stored from it.
-  const markOff = async (kind: Mark['kind']) => void (await setMark(ID, kind, false, !here || (await history(false)).waiting > 0), await load());
+  // A queued mark's answer is the waiting marks' stand-in (engine's withMarks): shown, never stored. Without the companion the page
+  // reads the browser's memory, which has the waiting marks.
+  const markOff = async (kind: Mark['kind']) => {
+    const queued = !here || (await history(false)).waiting > 0;
+    const app = await setMark(ID, kind, false, queued);
+    if (queued && here && app) setV((old) => old && { ...old, application: app });
+    else await load();
+  };
   const saveMeetings = async (list: NonNullable<Application['meetings']>) => changed((await setOutcomeIn(await settings(), ID, { meetings: list })).application);
   const letterFacts = async (ids: string[], change: Parameters<typeof setLetterFacts>[3]) => changed((await setLetterFacts(await settings(), ID, ids, change)).application);
   const meetingTools = (m: Meeting) => {
@@ -223,7 +229,7 @@ function Vacancy() {
                 {editable && e.letter.meeting?.unsure && <Checked onClick={() => letterFacts([e.letter.id], { checked: true })} />}
                 {/* A cancellation has no row of its own (nor an unclear letter's interview): what the letter says of an interview is taken away here. */}
                 {editable && (e.letter.meeting?.unsure || e.letter.meeting?.cancelled) && (
-                  <EventTools at={e.letter.date} failed="letter not changed" removeTitle={tr('Убрать собес из письма: само письмо останется', 'Take the interview out of the letter: the letter stays')} onRemove={() => letterFacts([e.letter.id], { meeting: null })} />
+                  <EventTools at={e.letter.date} failed="letter not changed" removeTitle={e.letter.meeting?.cancelled ? tr('Убрать отмену: отменённый собес вернётся, письмо останется', 'Take the cancellation away: the interview comes back, the letter stays') : tr('Убрать собес из письма: само письмо останется', 'Take the interview out of the letter: the letter stays')} onRemove={() => letterFacts([e.letter.id], { meeting: null })} />
                 )}
                 {editable && writerOf(e.letter) !== 'me' && e.letter.kind !== 'received' && (
                   <AsksToggle asks={e.letter.asks ?? writerOf(e.letter) === 'person'} onChange={(asks) => letterFacts([e.letter.id], { asks })} />

@@ -67,7 +67,7 @@ export function meetingsOf(mail: MailRef[], hand: HandMeeting[] = []): Meeting[]
       named: m.date,
     });
   }
-  return [...byTime.values(), ...hand.map((h) => ({ at: h.at, time: h.at, letterIds: [], hand: h.id, named: h.at }))];
+  return [...byTime.values(), ...hand.map((h) => ({ at: h.at, time: h.at, letterIds: [], hand: h.id, named: h.addedAt ?? h.at }))];
 }
 
 /** It took place: a letter says so, or its time (not a last day) has passed. */

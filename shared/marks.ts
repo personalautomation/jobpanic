@@ -138,7 +138,7 @@ function proofOf(app: Markable & { mail?: SavedLetter[] }): { at: string; by: 'l
   const letter = sentLetter(app.mail);
   // An interview added by hand in the timeline proves it as the mark does, from when it says they invited (never a date ahead).
   const hand = (app.meetings ?? []).map(handInvitedAt).filter((at) => Date.parse(at) <= Date.now());
-  const mark = [app.interviewAt, app.rejectedAt, ...hand].filter((x): x is string => !!x).sort()[0];
+  const mark = [app.interviewAt, app.rejectedAt, ...hand].filter((x): x is string => !!x && Date.parse(x) <= Date.now()).sort()[0];
   if (letter && !(mark && mark < letter.date)) return { at: letter.date, by: 'letter' };
   return mark ? { at: mark, by: 'mark' } : undefined;
 }
