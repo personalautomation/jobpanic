@@ -5,7 +5,8 @@ import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnalysisResult } from '../../shared/analysis.ts';
 import { listApplications, readApplication, setMark, setReady } from './applications.ts';
-import { applicationOf, ensureApplication, prepareCv, summaryIndustry, titleEditsFor } from './cv.ts';
+import { applicationOf, ensureApplication, masterPath, prepareCv, summaryIndustry, titleEditsFor } from './cv.ts';
+import { templateOfFile } from '../../shared/analysis.ts';
 
 // No Word in tests.
 vi.mock('./word.ts', () => ({ closeDocument: async () => false }));
@@ -220,10 +221,12 @@ describe('switching the resume template', () => {
   beforeEach(async () => {
     rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cv-'));
     masterCvDir = path.join(rootDir, 'masterCV');
-    fs.mkdirSync(masterCvDir);
-    const xml = '<w:document><w:body><w:p><w:r><w:t>Alex | PM</w:t></w:r></w:p></w:body></w:document>';
-    for (const f of ['CV_PMO_X.docx', 'CV_X.docx'])
-      fs.writeFileSync(path.join(masterCvDir, f), await new JSZip().file('word/document.xml', xml).generateAsync({ type: 'nodebuffer' }));
+    // One folder per template, the same file name in both (the user's layout).
+    for (const t of ['PM', 'Director']) {
+      fs.mkdirSync(path.join(masterCvDir, t), { recursive: true });
+      const xml = `<w:document><w:body><w:p><w:r><w:t>Alex | ${t}</w:t></w:r></w:p></w:body></w:document>`;
+      fs.writeFileSync(path.join(masterCvDir, t, 'CV_X.docx'), await new JSZip().file('word/document.xml', xml).generateAsync({ type: 'nodebuffer' }));
+    }
   });
   afterEach(() => fs.rmSync(rootDir, { recursive: true }));
   /** Question 8 says PM. */
@@ -242,7 +245,7 @@ describe('switching the resume template', () => {
 
   it('makes the first copy from the chosen template', async () => {
     const { folder, app } = await prepare(save('1'), 'pmo');
-    expect(app).toMatchObject({ cvFile: 'CV_PMO_X.docx', masterFile: 'CV_PMO_X.docx', chosenTemplate: 'pmo' });
+    expect(app).toMatchObject({ cvFile: 'CV_X.docx', masterFile: 'Director/CV_X.docx', chosenTemplate: 'pmo' });
     expect(read(folder, 'changes.md')).toContain('шаблон PMO, выбран вручную');
   });
 
@@ -252,32 +255,39 @@ describe('switching the resume template', () => {
     expect(read(folder, 'changes.md')).toContain('шаблон PM, по ответу на вопрос 8');
     setReady(folder);
     const { created, app } = await prepare(dir, 'pmo');
-    expect([created, app.cvFile, app.status, app.readyAt]).toEqual([true, 'CV_PMO_X.docx', 'prepared', undefined]);
-    expect(fs.existsSync(path.join(folder, 'CV_X.docx'))).toBe(false);
+    expect([created, app.cvFile, app.masterFile, app.status, app.readyAt]).toEqual([true, 'CV_X.docx', 'Director/CV_X.docx', 'prepared', undefined]);
     expect(fs.readdirSync(path.join(folder, 'old')).sort()).toEqual(['CV_X 1.docx', 'changes 1.md']);
     expect((await prepare(dir, 'pmo')).created).toBe(false);
-    expect((await prepare(dir)).file).toBe(path.join(folder, 'CV_PMO_X.docx'));
-    expect((await prepare(dir, 'standard')).app.cvFile).toBe('CV_X.docx');
+    expect((await prepare(dir)).file).toBe(path.join(folder, 'CV_X.docx'));
+    expect((await prepare(dir, 'standard')).app.masterFile).toBe('PM/CV_X.docx');
   });
 
   it('the choice stays after a new analysis; an older panel switches with the newer analysis', async () => {
     const old = save('1');
     await prepare(old, 'pmo');
     const { folder, app } = await prepare(save('2', 'Delivery Manager'));
-    expect(app).toMatchObject({ cvFile: 'CV_PMO_X.docx', cvSessionId: '2', position: 'Delivery Manager' });
-    expect((await prepare(old, 'standard')).app).toMatchObject({ cvFile: 'CV_X.docx', cvSessionId: '2', position: 'Delivery Manager' });
+    expect(app).toMatchObject({ masterFile: 'Director/CV_X.docx', cvSessionId: '2', position: 'Delivery Manager' });
+    expect((await prepare(old, 'standard')).app).toMatchObject({ masterFile: 'PM/CV_X.docx', cvSessionId: '2', position: 'Delivery Manager' });
     expect(read(folder, 'vacancy.md')).toContain('2');
+  });
+
+  it('an older application names a bare file of the flat layout: its template by the name, today\'s master of it', async () => {
+    expect(templateOfFile('CV_PMO_X.docx')).toBe('pmo');
+    expect(templateOfFile('CV_X.docx')).toBe('standard');
+    expect(templateOfFile('Director/CV_X.docx')).toBe('pmo');
+    expect(masterPath(masterCvDir, 'CV_PMO_X.docx')).toBe(path.join(masterCvDir, 'Director', 'CV_X.docx'));
+    expect(masterPath(masterCvDir, 'PM/CV_X.docx')).toBe(path.join(masterCvDir, 'PM', 'CV_X.docx'));
   });
 
   it('changes nothing when there is no such template or the application is sent', async () => {
     const dir = save('1');
     const { folder } = await prepare(dir);
-    fs.renameSync(path.join(masterCvDir, 'CV_PMO_X.docx'), path.join(masterCvDir, 'x.txt'));
+    fs.renameSync(path.join(masterCvDir, 'Director', 'CV_X.docx'), path.join(masterCvDir, 'Director', 'x.txt'));
     await expect(prepare(dir, 'pmo')).rejects.toThrow('PMO');
-    fs.renameSync(path.join(masterCvDir, 'x.txt'), path.join(masterCvDir, 'CV_PMO_X.docx'));
+    fs.renameSync(path.join(masterCvDir, 'Director', 'x.txt'), path.join(masterCvDir, 'Director', 'CV_X.docx'));
     setMark(folder, { kind: 'applied', value: true, at: new Date().toISOString() });
     await expect(prepare(dir, 'pmo')).rejects.toThrow('отправлен');
-    expect(readApplication(folder)).toMatchObject({ cvFile: 'CV_X.docx', masterFile: 'CV_X.docx' });
+    expect(readApplication(folder)).toMatchObject({ cvFile: 'CV_X.docx', masterFile: 'PM/CV_X.docx' });
     expect(fs.existsSync(path.join(folder, 'CV_X.docx'))).toBe(true);
   });
 });

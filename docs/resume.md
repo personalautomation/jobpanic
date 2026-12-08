@@ -1,4 +1,8 @@
 # Resume tailoring (v2)
+The master resumes: one .docx in `masterCV\PM` (standard) and one in `masterCV\Director` (PMO), any file name, the same in both
+(the user's layout, 2026-12-08: the file sent never says PMO). The template is the folder: `masterFile` in application.json is
+the path in masterCV ("Director/CV_X.docx"); an older application names a bare file, its template by "PMO" in the name
+(`templateOfFile`, `masterPath`).
 On the q8 link click (`companion/src/cv.ts`), a fresh copy of the master resume is edited as Word
 tracked changes (author JobPanic, `companion/src/docx-xml.ts`, pure XML edits, tested):
 the title line "Name | Role" gets the clean position (`vacancy.position` from the model, fallback

@@ -43,6 +43,8 @@ export interface Application extends Markable {
   /** The position for the resume (the title is as in the vacancy). */
   position?: string;
   cvFile: string;
+  /** The master the copy was made from, by its path in masterCV ("Director/CV_X.docx"; older: a bare name). */
+  masterFile?: string;
   sessionIds: string[];
   mail?: MailRef[];
   emails?: VacancyEmail[];

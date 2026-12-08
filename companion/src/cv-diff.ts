@@ -6,6 +6,7 @@ import JSZip from 'jszip';
 import type { CvChange, CvDiff, DiffPart } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
 import type { ApplicationRef } from './applications.ts';
+import { masterPath } from './cv.ts';
 import { lineText, paragraphStyle, paragraphs } from './docx-xml.ts';
 
 /** The template's lines (CvLine[]) when the copy was made: the template may be edited later. */
@@ -129,8 +130,8 @@ export async function sentCvDiff({ folder, app }: ApplicationRef, masterCvDir: s
       return { master, changes: cvChanges(lines, await readCvLines(file)), masterChanged: false };
     }
     // A copy made before its template's lines were kept: today's template, if it is still the one.
-    const current = path.join(masterCvDir, master);
-    if (!fs.existsSync(current)) return { problem: tr(`нет шаблона ${master}, сравнить не с чем`, `the template ${master} is gone, nothing to compare with`) };
+    const current = masterPath(masterCvDir, master);
+    if (!current) return { problem: tr(`нет шаблона ${master}, сравнить не с чем`, `the template ${master} is gone, nothing to compare with`) };
     const changesMd = path.join(folder, 'changes.md'); // written together with the copy
     const madeAt = fs.existsSync(changesMd) ? fs.statSync(changesMd).mtimeMs : Date.parse(app.createdAt);
     return { master, changes: cvChanges(await readCvLines(current), await readCvLines(file)), masterChanged: fs.statSync(current).mtimeMs > madeAt };

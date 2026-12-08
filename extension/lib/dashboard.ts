@@ -296,7 +296,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     notes: notes.length,
     emails: (app?.emails ?? []).map((e) => e.address),
     location: about?.location ?? '',
-    template: app?.cvFile ? templateOfFile(app.cvFile) : main?.template,
+    template: app?.masterFile ? templateOfFile(app.masterFile) : app?.cvFile ? templateOfFile(app.cvFile) : main?.template,
     analysed: !!main,
     failed,
     focus: main ? (Object.keys(FOCUS) as Focus[]).filter((f) => main.result.answers[FOCUS[f]]?.answer === 'yes') : [],

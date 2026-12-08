@@ -157,7 +157,14 @@ export function pickTemplate(r: AnalysisResult): Template {
 export type CvTemplate = Exclude<Template, 'not_mine'>;
 
 /** The template a resume file is made from, by its name (a master or its copy). */
-export const templateOfFile = (name: string): CvTemplate => (/pmo/i.test(name) ? 'pmo' : 'standard');
+/** The master resumes' folders in masterCV, one per template (the user's layout, 2026-12-08): both files may have one name. */
+export const MASTER_FOLDERS: Record<CvTemplate, string> = { standard: 'PM', pmo: 'Director' };
+/**
+ * The template of a master named by its path in masterCV ("Director/CV_X.docx"); a bare name of an older application or a
+ * copy: "PMO" in it (the old flat layout).
+ */
+export const templateOfFile = (name: string): CvTemplate =>
+  new RegExp(`(?:^|[\\\\/])${MASTER_FOLDERS.pmo}[\\\\/]`, 'i').test(name) || /pmo/i.test(name.split(/[\\\\/]/).pop() ?? '') ? 'pmo' : 'standard';
 
 /** Which master resume to start from (q8), even when the role is not mine. */
 export function cvTemplate(r: AnalysisResult): CvTemplate {

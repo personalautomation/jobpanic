@@ -101,7 +101,9 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal }:
   ) : null;
   // The copy may have been made from another template since the answer came.
   const cvFile = app?.cvFile || d.cvFile;
-  const otherTemplate = (cvFile ? templateOfFile(cvFile) : cvTemplate(r)) === 'pmo' ? 'standard' : 'pmo';
+  // The master's folder says the template (masterCV\PM, masterCV\Director); a copy's name only in the old flat layout.
+  const current = app?.masterFile ? templateOfFile(app.masterFile) : app?.cvFile ? templateOfFile(app.cvFile) : cvTemplate(r);
+  const otherTemplate = current === 'pmo' ? 'standard' : 'pmo';
   const line = (id: QuestionId) =>
     !shown.has(id) ? null : id === 'q8' && linked ? (
       <CvLine

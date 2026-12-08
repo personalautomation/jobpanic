@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { type AnalysisResult, type Answer, type CvTemplate, cvTemplate, type Industry, type PostProcessed, templateOfFile } from '../../shared/analysis.ts';
+import { type AnalysisResult, type Answer, type CvTemplate, cvTemplate, type Industry, type PostProcessed, MASTER_FOLDERS, templateOfFile } from '../../shared/analysis.ts';
 import { locale, q, tr } from '../../shared/i18n.ts';
 import { ruleFile, toWindowsPath } from './config.ts';
 import { tailorDocx, type TailorResult } from './docx.ts';
@@ -26,10 +26,26 @@ import { setMainUrl } from './main-url.ts';
 /** Master resume for a template: the .docx with "PMO" in its name for PMO, the other one for PM. */
 export function findMasterCv(masterCvDir: string, template: 'standard' | 'pmo'): string {
   if (!fs.existsSync(masterCvDir)) throw new Error(tr(`Нет папки мастер-резюме: ${toWindowsPath(masterCvDir)}`, `No master resume folder: ${toWindowsPath(masterCvDir)}`));
-  const docs = fs.readdirSync(masterCvDir).filter((f) => f.toLowerCase().endsWith('.docx') && !f.startsWith('~$'));
-  const pick = docs.find((f) => templateOfFile(f) === template);
-  if (!pick) throw new Error(tr(`В ${toWindowsPath(masterCvDir)} нет резюме для шаблона ${template === 'pmo' ? 'PMO' : 'PM'}.`, `${toWindowsPath(masterCvDir)} has no resume for the ${template === 'pmo' ? 'PMO' : 'PM'} template.`));
+  // One folder per template (masterCV\PM, masterCV\Director): the file name says nothing.
+  const dir = path.join(masterCvDir, MASTER_FOLDERS[template]);
+  const docs = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.toLowerCase().endsWith('.docx') && !f.startsWith('~$')) : [];
+  const pick = docs.length ? `${MASTER_FOLDERS[template]}/${docs[0]}` : undefined;
+  if (!pick) throw new Error(tr(`В ${toWindowsPath(dir)} нет резюме для шаблона ${template === 'pmo' ? 'PMO' : 'PM'}.`, `${toWindowsPath(dir)} has no resume for the ${template === 'pmo' ? 'PMO' : 'PM'} template.`));
   return path.join(masterCvDir, pick);
+}
+
+/** masterFile in application.json: the master's path in masterCV with its template folder ("PM/CV_X.docx"). */
+export const masterName = (masterCvDir: string, file: string): string => path.relative(masterCvDir, file).split(path.sep).join('/');
+
+/** The master an application names; an older one names a bare file of the flat layout: today's master of its template. */
+export function masterPath(masterCvDir: string, masterFile: string): string | null {
+  const named = path.join(masterCvDir, masterFile);
+  if (fs.existsSync(named)) return named;
+  try {
+    return findMasterCv(masterCvDir, templateOfFile(masterFile));
+  } catch {
+    return null;
+  }
 }
 
 export interface PreparedCv {
@@ -113,7 +129,7 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
     // The master is optional here (marking "applied" needs no resume); prepareCv resolves it again.
     let masterFile: string | undefined;
     try {
-      masterFile = path.basename(findMasterCv(opts.masterCvDir, cvTemplate(r)));
+      masterFile = masterName(opts.masterCvDir, findMasterCv(opts.masterCvDir, cvTemplate(r)));
     } catch {}
     // Another vacancy with the same company and title in the same minute: a numbered folder.
     const company = !isNamed(r.vacancy.company) && original ? original : r.vacancy.company;
@@ -208,7 +224,7 @@ export async function prepareCv(opts: {
   const master = named && fs.existsSync(named) ? named : created ? findMasterCv(opts.masterCvDir, chosen ?? cvTemplate(r)) : '';
   // The edits follow the master actually copied (fixed by the application's first session), not the
   // template of the session clicked: the PMO resume is never renamed, whichever session asks.
-  const copied = created ? path.basename(master) : app.masterFile;
+  const copied = created ? masterName(opts.masterCvDir, master) : app.masterFile;
   const template = copied ? templateOfFile(copied) : cvTemplate(r);
   // Also for an existing copy: the panel note says again why its titles were left.
   const titles = titleEditsFor(template, plainTitle(position), r.answers.q4.answer === 'yes');
@@ -252,7 +268,7 @@ export async function prepareCv(opts: {
     // Only this copy's fields, over the file as it is now: a status marked meanwhile ("Отклик
     // отправлен") is kept. A new copy has unaccepted changes again.
     result = readApplication(folder) ?? app;
-    Object.assign(result, { position, masterFile: path.basename(master), cvFile: name, cvSessionId: session.id, chosenTemplate: chosen });
+    Object.assign(result, { position, masterFile: masterName(opts.masterCvDir, master), cvFile: name, cvSessionId: session.id, chosenTemplate: chosen });
     delete result.readyAt;
     if (result.status === 'ready') result.status = 'prepared';
     writeApplication(folder, result);
