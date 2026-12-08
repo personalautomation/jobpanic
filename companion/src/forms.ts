@@ -3,8 +3,9 @@
 // an application given up would look like a prepared one), as does one filled in without an analysis.
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { tr } from '../../shared/i18n.ts';
-import { type SavedForm, answerText } from '../../shared/forms.ts';
+import { type FormRequest, type SavedForm, answerText, mergeRequests } from '../../shared/forms.ts';
 import { errorText } from '../../shared/problems.ts';
 import { hostOf } from '../../shared/urls.ts';
 import { stamp } from './sessions.ts';
@@ -71,12 +72,14 @@ export function moveForms(rootDir: string, folderOf: FolderOf, placed?: Placed):
 }
 
 /**
- * `<date_time>_<site>_<id>`: form.json, form.md (the same to read) and page-N.html, the markup of each step. It keeps
+ * `<date_time>_<site>_<id>`: form.json, form.md (the same to read) and page-N.html, the markup of each step; after a
+ * press, after-<press>-<seconds>s.html.gz (the page then, when it changed) and network.json (the tab's requests around
+ * the presses). It keeps
  * its first analysis. Once in a vacancy folder it stays there. `vacancyFolders`: all of them, asked for only when it is not known where the form is.
  */
 export function saveForm(
   rootDir: string,
-  { record, pages, owner }: SavedForm,
+  { record, pages, after, network, owner }: SavedForm,
   sessionId: string | undefined,
   folderOf: FolderOf,
   vacancyFolders: () => string[],
@@ -103,11 +106,19 @@ export function saveForm(
   }
   fs.mkdirSync(dir, { recursive: true });
   places.set(key, dir);
-  const write = (f: string, data: string) => {
+  const write = (f: string, data: string | Buffer) => {
     fs.writeFileSync(path.join(dir, `${f}.tmp`), data);
     fs.renameSync(path.join(dir, `${f}.tmp`), path.join(dir, f));
   };
   for (const [n, html] of Object.entries(pages)) write(`page-${n}.html`, html);
+  for (const [n, html] of Object.entries(after ?? {})) write(`after-${n}s.html.gz`, zlib.gzipSync(html));
+  if (network?.length) {
+    let old: FormRequest[] = [];
+    try {
+      old = JSON.parse(fs.readFileSync(path.join(dir, 'network.json'), 'utf8'));
+    } catch {} // the first ones, or damaged: written again now
+    write('network.json', JSON.stringify(mergeRequests(old, network), null, 1));
+  }
   write('form.json', JSON.stringify({ ...about, ...record }, null, 2));
   const lines = [`# ${[about.company, about.title].filter(Boolean).join(' · ') || record.pageTitle}`, '', `URL: ${record.url}`, `${tr('Анализ', 'Analysis')}: ${about.sessionId ?? tr('нет', 'none')}`];
   let section = '';
@@ -116,6 +127,8 @@ export function saveForm(
     const answer = answerText(f.answer).replace(/\n/g, '\n  ');
     lines.push('', `- **${f.question || f.attrs?.name || '?'}**${f.required ? ' *' : ''} (${f.type}${f.byUser ? `, ${tr('заполнено пользователем', 'filled in by the user')}` : ''})`, `  ${answer || '—'}`);
   }
+  if (record.files?.length) lines.push('', `## ${tr('Файлы', 'Files')}`, '', ...record.files.map((f) => `- ${f.name} (${Math.round(f.size / 1024)} KB, sha256 ${f.sha256.slice(0, 12) || '—'})`));
+  if (record.presses?.length) lines.push('', `## ${tr('Нажатия', 'Presses')}`, '', ...record.presses.map((p, i) => `${i + 1}. ${p.at} «${p.text}» ${p.url}`));
   write('form.md', lines.join('\n') + '\n');
   if (into) placed?.(into); // after form.json, which it reads
   return dir;

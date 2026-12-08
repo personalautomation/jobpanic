@@ -1,13 +1,21 @@
 // Records the form the user fills in, in one frame of the page, while the panel holds its port (lib/forms.ts).
 // Nothing is sent before the user changes a field, or presses a button of a form the site has filled in for them.
-import { type FormField, type FormPages, type FormRecord, type SeenField, isEmpty, mergeFields, sameAnswer } from '../../shared/forms.ts';
+import { type FormField, type FormFile, type FormPages, type FormPress, type FormRecord, type SeenField, isEmpty, mergeFields, sameAnswer } from '../../shared/forms.ts';
 import { GMAIL } from '../../shared/mail.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { DIALOG, type Found, type Picked, closest, isInside, pageMarkup, scan } from './form-scan.ts';
 
 export const FORMS_PORT = 'forms';
-/** stack: where a failure happened; its text could quote the page, so it is not sent. */
-export type RecorderMessage = { record: FormRecord; pages: FormPages } | { failed: string; stack?: string };
+/**
+ * stack: where a failure happened; its text could quote the page, so it is not sent. pressed: the number of the press
+ * just added to the record (the panel then reads the page after it). snapshot: the page as it is now, asked by the panel.
+ */
+export type RecorderMessage =
+  | { record: FormRecord; pages: FormPages; pressed?: number }
+  | { snapshot: string; html: string }
+  | { failed: string; stack?: string };
+/** The panel asks for the page as it is now. */
+export type PanelMessage = { snapshot: string };
 
 /** Kept in the page: the panel can be closed and opened again over a form half filled in. */
 interface Recording {
@@ -19,12 +27,18 @@ interface Recording {
   onPage: Map<string, SeenField['answer']>;
   /** Of each step (named by its first field) the fields its markup was sent with. */
   steps: Map<string, string>;
+  presses: FormPress[];
+  files: FormFile[];
 }
 
 const POPUP = `[role="option"], [role="listbox"], [role="menu"], [role="grid"], [role="tree"], [role="tooltip"], ${DIALOG}`;
 const BUTTON = 'button, [role="button"], input[type="submit"], input[type="button"]';
 /** How long after the user was at a field its change is theirs. */
 const RECENT_MS = 3000;
+/** A form sent by a button: its submit event is the same press. */
+const SAME_PRESS_MS = 1500;
+/** A bigger file is not read for its hash. */
+const HASH_BYTES = 30 * 1024 * 1024;
 
 const here = () => canonicalUrl(location.href) || location.href;
 
@@ -53,15 +67,18 @@ export function recordForms(): void {
     }
   };
 
-  function send(r: Recording) {
+  function send(r: Recording, pressed?: number) {
     const pages: FormPages = {};
     const first = found[0]?.field.key;
     const keys = JSON.stringify(found.map((f) => f.field.key));
     const markup = first !== undefined && r.steps.get(first) !== keys ? pageMarkup() : ''; // a new step
     if (markup) pages[r.steps.has(first!) ? [...r.steps.keys()].indexOf(first!) + 1 : r.steps.size + 1] = markup;
-    const record: FormRecord = { id: r.id, startedAt: r.startedAt!, updatedAt: new Date().toISOString(), url: location.href, pageTitle: document.title, fields: r.fields };
+    const record: FormRecord = {
+      id: r.id, startedAt: r.startedAt!, updatedAt: new Date().toISOString(), url: location.href, pageTitle: document.title, fields: r.fields,
+      ...(!!r.presses.length && { presses: r.presses }), ...(!!r.files.length && { files: r.files }),
+    };
     // Without its page (an editor's text could not be cut out) the step is tried again by the next change.
-    if (post({ record, pages }) && markup) r.steps.set(first!, keys);
+    if (post({ record, pages, ...(pressed && { pressed }) }) && markup) r.steps.set(first!, keys);
   }
 
   /** start: what is here is an answer, although the user changed nothing. */
@@ -69,7 +86,7 @@ export function recordForms(): void {
     const url = here();
     // Another vacancy in the same page (LinkedIn), or another step with its own address.
     if (state.recording?.url !== url) {
-      state.recording = { id: crypto.randomUUID(), url, fields: [], onPage: new Map(), steps: new Map() };
+      state.recording = { id: crypto.randomUUID(), url, fields: [], onPage: new Map(), steps: new Map(), presses: [], files: [] };
       recent.clear();
       lastKey = '';
     }
@@ -92,6 +109,27 @@ export function recordForms(): void {
     const starts = !r.startedAt && (start || fields.some((f) => f.byUser));
     if (starts) r.startedAt = new Date().toISOString();
     if (r.startedAt && (changed || starts)) send(r);
+  }
+
+  /** A press in a form begun: the panel reads the page after it, with the tab's requests. */
+  function press(text: string, submit = false) {
+    const r = state.recording;
+    if (!r?.startedAt) return;
+    const last = r.presses.at(-1);
+    if (submit && last && Date.now() - Date.parse(last.at) < SAME_PRESS_MS) return;
+    r.presses.push({ at: new Date().toISOString(), text: text.replace(/\s+/g, ' ').trim().slice(0, 80), url: location.href });
+    send(r, r.presses.length);
+  }
+
+  /** Files put into the form, with the hash of each: to tell later which resume was sent. */
+  async function addFiles(files: File[]) {
+    const r = state.recording;
+    if (!r?.startedAt || !files.length) return;
+    for (const f of files) {
+      const sha256 = f.size > HASH_BYTES ? '' : [...new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()))].map((b) => b.toString(16).padStart(2, '0')).join('');
+      if (!r.files.some((x) => x.sha256 === sha256 && x.name === f.name)) r.files.push({ at: new Date().toISOString(), name: f.name, size: f.size, type: f.type, lastModified: f.lastModified, sha256 });
+    }
+    if (state.recording === r) send(r);
   }
 
   /** Once the page has reacted; the second time for what it loads. */
@@ -137,6 +175,7 @@ export function recordForms(): void {
         const button = path.find((n): n is Element => n instanceof Element && n.matches(BUTTON));
         read();
         if (button && !fieldAt(path) && isFilledForm(button)) read(true);
+        if (button && !fieldAt(path)) press((button as HTMLElement).innerText || button.getAttribute('aria-label') || (button as HTMLInputElement).value || '');
         touch(path, true);
         break;
       }
@@ -166,17 +205,22 @@ export function recordForms(): void {
         const files = found.filter((f) => f.field.type === 'file');
         const target = files.find((f) => path.includes(f.box)) ?? files.find((f) => isEmpty(f.field.answer));
         if (!target) return;
+        void addFiles([...(ev as DragEvent).dataTransfer!.files]).catch(guard((e: unknown) => { throw e; }));
         picked.set(target.els[0]!, names);
         lastKey = target.field.key;
         recent.set(lastKey, Date.now());
         break;
       }
-      case 'change': // now: sites clear a file field as soon as they have read it
+      case 'change': { // now: sites clear a file field as soon as they have read it
         touch(path, false);
         read();
+        const input = path[0];
+        if (input instanceof HTMLInputElement && input.type === 'file') void addFiles([...(input.files ?? [])]).catch(guard((e: unknown) => { throw e; }));
         break;
+      }
       case 'submit':
         read();
+        press((ev as SubmitEvent).submitter?.textContent || 'submit', true);
         break;
       case 'pagehide':
         read();
@@ -220,6 +264,9 @@ export function recordForms(): void {
     port = p;
     // The panel was closed.
     p.onDisconnect.addListener(() => port === p && stop());
+    p.onMessage.addListener(guard((m: PanelMessage) => {
+      if (m.snapshot) post({ snapshot: m.snapshot, html: pageMarkup() });
+    }));
     guard(() => read())();
   }
 

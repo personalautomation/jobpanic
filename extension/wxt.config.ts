@@ -42,8 +42,9 @@ export default defineConfig({
     // Chrome allows 132 characters. Not translated (see CLAUDE.md).
     description: 'Less effort, less panic: job fit check, tailored resume, application tracking. No data collected, all stored locally.',
     // webNavigation: a frame of the page was loaded (forms are often in one), see lib/forms.ts.
+    // webRequest: the requests of the panel's tab around a press in a form, only observed (lib/form-traffic.ts).
     // unlimitedStorage: the copy of the analyses (IndexedDB) is never evicted; shows no warning.
-    permissions: ['sidePanel', 'storage', 'unlimitedStorage', 'scripting', 'activeTab', 'tabs', 'webNavigation'],
+    permissions: ['sidePanel', 'storage', 'unlimitedStorage', 'scripting', 'activeTab', 'tabs', 'webNavigation', 'webRequest'],
     host_permissions: ['<all_urls>'],
     action: { default_title: 'JobPanic: less effort, less panic' },
   },

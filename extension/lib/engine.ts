@@ -197,8 +197,8 @@ async function sendForms(s: Settings): Promise<void> {
   const forms = (await store.listForms()).map((form) => ({ id: form.owner?.id ?? '', form }));
   for (const { form } of await notQueued(Promise.resolve(forms)))
     try {
-      const { record, pages, owner } = form;
-      if (!(await companion(s, '/forms', { form: { record, pages, owner }, settings: folders(s) }))) return;
+      const { record, pages, after, network, owner } = form;
+      if (!(await companion(s, '/forms', { form: { record, pages, after, network, owner }, settings: folders(s) }))) return;
       await store.dropForm(form);
     } catch (e) {
       void logProblem('form not saved by the companion', e, { sessionId: form.owner?.id, site: hostOf(form.record.url) });

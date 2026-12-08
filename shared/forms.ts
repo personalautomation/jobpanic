@@ -32,6 +32,50 @@ export interface FormRecord {
   url: string;
   pageTitle: string;
   fields: FormField[];
+  /** Presses of a button once the form had begun ("Next", "Submit"), in order; named by their number from 1. */
+  presses?: FormPress[];
+  /** The files put into its file fields. */
+  files?: FormFile[];
+}
+
+/**
+ * Collected to learn later how a site shows that an application was sent (nothing is concluded from them now): what
+ * was pressed, the page after it, the tab's requests around it, and the files, to compare with the vacancy's resume.
+ */
+export interface FormPress {
+  at: string;
+  /** The button's text, cut short; `submit` when the form was sent without one (Enter). */
+  text: string;
+  url: string;
+}
+
+export interface FormFile {
+  at: string;
+  name: string;
+  size: number;
+  type: string;
+  lastModified: number;
+  /** Of the content; empty when it was too big to read. */
+  sha256: string;
+}
+
+/** A request of the tab from 5 s before a press to 30 s after it. Values of its address and body are not kept. */
+export interface FormRequest {
+  /** Chrome's requestId. */
+  id: string;
+  at: string;
+  method: string;
+  /** Without the values of the query, but those that are a word (an operation's name): they can be tokens. */
+  url: string;
+  /** main_frame, xmlhttprequest, ping, ... */
+  kind: string;
+  status?: number;
+  error?: string;
+  /** content-type of the request and of the answer. */
+  sent?: string;
+  got?: string;
+  /** Of the body: its size, the names of its form fields, the file names and GraphQL operations in it. */
+  body?: { size: number; keys?: string[]; files?: string[]; operations?: string[] };
 }
 
 /** Markup of each step of the form, by its number from 1: without scripts and typed values. Sent only when it changes. */
@@ -45,11 +89,23 @@ export interface FormOwner {
   title: string;
 }
 
+/** The page some seconds after a press, by `<press>-<seconds>` (`2-10`): only when it differs from the one before. */
+export type FormAfter = Record<string, string>;
+
 /** What waits for the companion. No owner: no analysis in the panel. */
 export interface SavedForm {
   record: FormRecord;
   pages: FormPages;
+  after?: FormAfter;
+  network?: FormRequest[];
   owner?: FormOwner;
+}
+
+/** By id: a later look at a request has its status. */
+export function mergeRequests(old: FormRequest[] = [], add: FormRequest[] = []): FormRequest[] {
+  const all = new Map(old.map((r) => [r.id, r]));
+  for (const r of add) all.set(r.id, { ...all.get(r.id), ...r });
+  return [...all.values()].sort((a, b) => a.at.localeCompare(b.at));
 }
 
 /** A field as it is on the page now. */
@@ -116,7 +172,11 @@ export function isSavedForm(v: any): v is SavedForm {
     r.fields.every((f: any) =>
       [f?.key, f?.section, f?.question, f?.type].every(isText) && isAnswer(f.answer) && typeof f.byUser === 'boolean' &&
       (f.options === undefined || (Array.isArray(f.options) && f.options.every(isText)))) &&
+    (r.presses === undefined || (Array.isArray(r.presses) && r.presses.every((p: any) => isDate(p?.at) && isText(p.text) && isText(p.url)))) &&
+    (r.files === undefined || (Array.isArray(r.files) && r.files.every((f: any) => isText(f?.name) && typeof f.size === 'number' && isText(f.sha256)))) &&
     !!v.pages && typeof v.pages === 'object' && Object.entries(v.pages).every(([n, html]) => /^\d{1,3}$/.test(n) && isText(html)) &&
+    (v.after === undefined || (!!v.after && typeof v.after === 'object' && Object.entries(v.after).every(([n, html]) => /^\d{1,3}-\d{1,3}$/.test(n) && isText(html)))) &&
+    (v.network === undefined || (Array.isArray(v.network) && v.network.every((q: any) => isText(q?.id) && isText(q.url) && isText(q.method)))) &&
     (v.owner === undefined || [v.owner?.id, v.owner?.company, v.owner?.title].every(isText))
   );
 }

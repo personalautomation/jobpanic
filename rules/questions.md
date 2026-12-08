@@ -10,7 +10,11 @@ Filters:
   Be optimistic: if the vacancy does not forbid it, the answer is yes. Answer no only when the text
   clearly requires on site or hybrid work outside Lisbon, or remote only from countries or regions
   that exclude Portugal (for example US only, UK right to work only, specific non-Portugal country).
-  Remote EU or EMEA includes Portugal. Time zones are working hours, not a place: "Remote (EST/PST/CT)",
+  Remote EU or EMEA includes Portugal. A remote work place named by one country or a list of countries
+  ("Remote (Poland)", "Remote - Germany", "Location: Remote, Spain", "Remote in Poland or Romania") means
+  remote from there only: the answer is no unless Portugal is among them, or the place is the EU, Europe,
+  EMEA, Global, Worldwide or Anywhere. "Remote" with no place is yes. A country written only as the
+  company's or the agency's address (its legal entity, a registration number) is not the work place. Time zones are working hours, not a place: "Remote (EST/PST/CT)",
   "US hours" or "overlap with CET" alone never make the answer no (from Lisbon EST is 14:00 to 22:00);
   only a stated country, residence or work authorization does. Mention such hours in q9.
 - q3 Can the job be done without mandatory languages other than English, Russian and Portuguese?

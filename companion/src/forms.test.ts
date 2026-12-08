@@ -108,3 +108,22 @@ it('says when a form comes into a vacancy folder (its page may be the main link)
   put({ ...form('2', {}, { ...owner, id: 'd' }), record: { ...form('2').record, id: '87654321-bbbb' } }, 'S2');
   expect(placed).toEqual([folders.S1, folders.S2]);
 });
+
+it('keeps what followed a press: the page gzipped, the requests merged by id, the presses and files in form.md', async () => {
+  const zlib = await import('node:zlib');
+  newFolder('S1');
+  const req = (id: string, status?: number) => ({ id, at: `2026-12-01T10:00:0${id}Z`, method: 'POST', url: 'https://x.com/apply', kind: 'xmlhttprequest', ...(status && { status }) });
+  const f = form('1', {}, owner);
+  f.record.presses = [{ at: '2026-12-01T10:00:00Z', text: 'Submit', url: 'https://x.com/apply' }];
+  f.record.files = [{ at: '2026-12-01T09:59:00Z', name: 'cv.pdf', size: 2048, type: 'application/pdf', lastModified: 1, sha256: 'abcdef0123456789' }];
+  const dir = save({ ...f, after: { '1-2': '<thanks>' }, network: [req('1'), req('2')] }, 'S1');
+  save({ ...f, after: { '1-10': '<later>' }, network: [req('2', 200), req('3')] }, 'S1');
+  expect(zlib.gunzipSync(fs.readFileSync(path.join(dir, 'after-1-2s.html.gz'))).toString()).toBe('<thanks>');
+  expect(fs.existsSync(path.join(dir, 'after-1-10s.html.gz'))).toBe(true);
+  const net = JSON.parse(fs.readFileSync(path.join(dir, 'network.json'), 'utf8'));
+  expect(net.map((r: any) => [r.id, r.status])).toEqual([['1', undefined], ['2', 200], ['3', undefined]]);
+  const md = fs.readFileSync(path.join(dir, 'form.md'), 'utf8');
+  expect(md).toContain('- cv.pdf (2 KB, sha256 abcdef012345)');
+  expect(md).toContain('1. 2026-12-01T10:00:00Z «Submit» https://x.com/apply');
+});
+

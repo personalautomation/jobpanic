@@ -44,4 +44,6 @@ it('refuses a form whose id or pages could name another file', () => {
   expect(isSavedForm({ record, pages: { '../x': '' } })).toBe(false);
   expect(isSavedForm({ record: { ...record, fields: [{}] }, pages: {} })).toBe(false);
   expect(isSavedForm(null)).toBe(false);
+  expect(isSavedForm({ record, pages: {}, after: { '1-2': '<p>' }, network: [{ id: '1', url: 'https://x', method: 'GET' }] })).toBe(true);
+  expect(isSavedForm({ record, pages: {}, after: { '../1': '<p>' } })).toBe(false);
 });

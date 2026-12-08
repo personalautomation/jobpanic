@@ -1,7 +1,7 @@
 // The extension's own memory (IndexedDB, shared by its pages and the background): what the analysis needs
 // to work without the companion. Used by the background only, so the writes have one owner.
 import type { Chat, ChatContext } from '../../shared/chat.ts';
-import type { SavedForm } from '../../shared/forms.ts';
+import { type SavedForm, mergeRequests } from '../../shared/forms.ts';
 import type { Handoff, MemoryEntry } from '../../shared/handoff.ts';
 import type { Mark } from '../../shared/marks.ts';
 import type { Analysed } from '../../shared/match.ts';
@@ -146,14 +146,18 @@ export const listSearches = () => tx<Search[]>('readonly', (s) => s.searches.get
 export const dropSearch = ({ id, rev }: Search) =>
   tx('readwrite', (s) => then(s.searches.get(id), (now?: Search) => now?.rev === rev && s.searches.delete(id)));
 
-/** The whole record every time; of its pages only the new ones, so those that still wait are kept. */
+/** The whole record every time; of its pages (those after a press and its requests too) only the new ones, so those that still wait are kept. */
 export const putForm = (form: SavedForm) =>
   tx('readwrite', (s) =>
-    then(s.forms.get(form.record.id), (old?: WaitingForm) =>
+    then(s.forms.get(form.record.id), (old?: WaitingForm) => {
+      const after = { ...old?.after, ...form.after };
+      const network = mergeRequests(old?.network, form.network);
       s.forms.put({
         id: form.record.id, rev: crypto.randomUUID(), record: form.record,
         pages: { ...old?.pages, ...form.pages }, owner: form.owner ?? old?.owner,
-      } satisfies WaitingForm)),
+        ...(!!Object.keys(after).length && { after }), ...(!!network.length && { network }),
+      } satisfies WaitingForm);
+    }),
   );
 export const listForms = () => tx<WaitingForm[]>('readonly', (s) => s.forms.getAll());
 /** Only as it was sent. */
