@@ -80,7 +80,7 @@ export interface Vacancy {
   todo?: Todo;
   /** Marked as sent, or known to be: the company confirmed, invited or refused, or the user wrote to it. */
   sent: boolean;
-  /** A person wrote, invited or refused (not an automatic "received"). */
+  /** A person wrote, an interview (a robot's invitation too) or a refusal; an automatic "received" alone is not. */
   answered: boolean;
   /** An automatic "received" came. */
   received: boolean;

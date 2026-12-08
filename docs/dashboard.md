@@ -46,7 +46,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   no folder (those, and Hirify's "Later" list) is on the disk too, `<root>\user-marks.json` (`lib/user-data.ts`, `/user-marks`,
   `companion/src/user-marks.ts`): every change and every sync sends the browser's copy, and the newer copy wins whole. The newest wins against the
   refusal too; an interview after it reopens it (but an offer), and a sending after notMine/duplicate/gone. The funnel (sent → answered → interview, an interview counted
-  once held, then a step for each round) is drawn around a zero line (the user's requests, 2026-12-08): on the left what stopped at each
+  once invited, then a step for each round held) is drawn around a zero line (the user's requests, 2026-12-08): on the left what stopped at each
   step, by how (an offer is no stop: on the right, green), on the right what went on to the next step, those still at it lighter; on top a row
   of every vacancy on the dashboard: on the left those decided without applying (`isDecided`), on the right the applications and, lighter, those going on
   unsent (a draft, a letter, an interview: a `turn`); those not decided yet are not drawn there. In the applications' row (the user's decisions, 2026-12-08) those with no answer and no outcome sent over 30 days ago
@@ -70,7 +70,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
 - An application counts as sent also when a refusal, an interview (a letter or a click on the mark), a receipt or the user's own letter says so: it is then
   marked as sent too (the user's decisions, 2026-12-02; `sentByProof` in `shared/marks.ts`, in every `updateApplication`, for the old ones at the
   start of each mail check, and in the browser's copy with waiting marks): with the earliest one's date and `appliedBy: 'letter'` or `'mark'`, until the user clicks the mark either way; taken away
-  with its conversation or mark; nothing closed in Explorer or Word; never used as the time of sending (`isNear`). "Answered" never counts automatic receipts.
+  with its conversation or mark; nothing closed in Explorer or Word; never used as the time of sending (`isNear`). "Answered" never counts an automatic receipt alone (an interview counts, whoever wrote it).
 - Notes (`shared/notes.ts`, `/sessions/:id/notes`, on the page of every vacancy): `notes` in application.json. A note makes no folder: without
   one it is in `<root>\notes.json` under the analysis's id, and stays there (`notesOf` reads both; a change is made where the note is). A note's
   id is made in the page, so it is saved once. `/history` gives notes.json to the browser's copy. They are part of what to learn from.

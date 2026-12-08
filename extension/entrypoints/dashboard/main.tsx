@@ -236,7 +236,7 @@ function DashboardPage() {
           {tile('all', tr('Все вакансии', 'All vacancies'), tr(`подходят или в работе: ${count('mine')}`, `fit or in progress: ${count('mine')}`))}
           {tile('sent', tr('Отклики', 'Applications'))}
           {tile('received', tr('Получение подтверждено', 'Confirmed as received'), percent(count('received'), sent), tr('Пришёл автоответ «резюме получено»', 'An automatic “application received” came'))}
-          {tile('answered', tr('Ответили', 'Answered'), percent(count('answered'), sent), tr('Написал человек, позвали на собеседование или отказали. Автоответы не считаются', 'A person wrote, invited or refused. Automatic letters do not count'))}
+          {tile('answered', tr('Ответили', 'Answered'), percent(count('answered'), sent), tr('Написал человек, позвали на собеседование или отказали. Автоответ «получено» не считается', 'A person wrote, invited or refused. An automatic “received” does not count'))}
           {/* Now (the user, 2026-12-07): an interview ahead; one that took place waits for their answer, under "Waiting for them". How many got to one is the funnel's. */}
           {tile('interviewed', tr('Идут собеседования', 'Interviewing'), percent(count('interviewed'), sent), tr('Собес назначен и ещё не прошёл, или вы отметили, что ждёте собеса', 'An interview is set and has not taken place yet, or you marked that you wait for one'))}
           {tile('turn:them', turnLabel('them'), percent(count('turn:them'), sent), tr('Ход за компанией: ждём ответа на отклик, после собеса или на ваше письмо', 'The company’s move: an answer to the application, after an interview or to your letter'))}
