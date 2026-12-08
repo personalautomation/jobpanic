@@ -130,7 +130,7 @@ export async function revealHirify(key: string, slug: string): Promise<Revealed>
     const k = telegramUsername(v)?.toLowerCase() ?? v;
     return !seen.has(k) && !!seen.add(k);
   });
-  const isPage = (v: string) => /^https?:\/\//i.test(v) && URL.canParse(v) && !CHATS.includes(hostOf(v));
+  const isPage = (v: string) => isLink(v) && URL.canParse(v) && !CHATS.includes(hostOf(v));
   return {
     links: unshortened.filter(isPage),
     contacts: unshortened.filter((v) => !isPage(v)),

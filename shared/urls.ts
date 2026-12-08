@@ -204,5 +204,5 @@ export function leavingLinkedIn(url: string | undefined, text: string): string |
   if (!url || !isLinkedIn(url)) return null;
   const u = new URL(url);
   if (hostOf(url) !== 'lnkd.in' && !u.pathname.startsWith('/safety/go')) return null;
-  return u.searchParams.get('url') ?? text.match(/https?:\/\/\S+/g)?.find((a) => !isLinkedIn(a)) ?? null;
+  return u.searchParams.get('url') ?? text.match(/https?:\/\/\S+/g)?.map((a) => a.replace(/[.,;:!?)…]+$/, '')).find((a) => !isLinkedIn(a)) ?? null;
 }
