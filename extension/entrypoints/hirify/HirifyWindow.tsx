@@ -118,7 +118,7 @@ export function HirifyWindow() {
       const read = had?.page ? { vacancy: had.vacancy, page: had.page, original: had.original } : item.mail ? { page: letterPage(item.mail) } : await readHirifyVacancy((await loadSettings()).hirifyKey, item.slug);
       set(read);
       const { data, link } = await analyzePage(read.page, (step) => set({ state: { kind: 'loading', url, step } }), force);
-      set({ state: { kind: 'done', data, page: read.page, link } });
+      set({ state: { kind: 'done', data, page: read.page, link, at: new Date().toISOString() } });
     } catch (e) {
       if (e instanceof HirifyGone) return gone.current(item);
       void logProblem('Hirify queue analysis', e);
@@ -290,7 +290,7 @@ export function HirifyWindow() {
     : item && later.some((l) => l.slug === item.slug) ? 'later' : undefined;
   const pressed = (d: Decision) => ({ 'aria-pressed': chosen === d });
   // Its likely next step pulses, while it is not decided here (lib/likely.ts).
-  const likely = !decision && !chosen && entry?.state.kind === 'done' ? likelyAction(entry.state.data, shownVacancy, appOf(entry.state, live)) : null;
+  const likely = !decision && !chosen && entry?.state.kind === 'done' ? likelyAction(entry.state.data, shownVacancy, appOf(entry.state, live), entry.state.at) : null;
   const left = undecided(shown, decided).length;
   /** Earlier vacancies not decided (of its own message too): until they are, this one's message is not marked read. */
   const waiting = item?.mail ? 0 : undecided(items, decided).filter((i) => !i.mail && i.messageId <= (item?.messageId ?? 0) && i !== item).length;

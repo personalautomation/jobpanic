@@ -76,7 +76,7 @@ export default function App() {
       if (no !== runNo.current) return;
       // A new answer carries the companion's current status; what this panel changed before is stale now.
       setLiveMap({});
-      setState({ kind: 'done', data, page, link, from });
+      setState({ kind: 'done', data, page, link, from, at: new Date().toISOString() });
       const { company, title } = data.result.vacancy;
       onAnalysis(analyzedUrl.current, { id: data.clientId ?? data.sessionId, company, title });
     };
@@ -279,6 +279,6 @@ function PanelHold({ tabId, state, app, setLive, stateOf }: { tabId: number; sta
   // The model's "not mine at all" (q1 no) needs no answer, also before the browser has its row.
   const hold = useHold({ ids, urls, reopen: decidePage(d.sessionId), tabId, site, active: d.result.answers.q1?.answer !== 'no', known: app?.status === 'applied', changed: app });
   return (
-    <DecisionBar id={d.sessionId} ids={ids} urls={urls} company={d.result.vacancy.company} online={state.link === 'ok'} canSend={state.link === 'ok' || state.link === 'offline'} onApp={(a) => setLive(d.sessionId, a)} hold={hold} repeat={linkedByDuplicate(d, state.page.url)} likely={likelyAction(d, stateOf(d.sessionId, d.clientId), app)} />
+    <DecisionBar id={d.sessionId} ids={ids} urls={urls} company={d.result.vacancy.company} online={state.link === 'ok'} canSend={state.link === 'ok' || state.link === 'offline'} onApp={(a) => setLive(d.sessionId, a)} hold={hold} repeat={linkedByDuplicate(d, state.page.url)} likely={likelyAction(d, stateOf(d.sessionId, d.clientId), app, state.at)} />
   );
 }

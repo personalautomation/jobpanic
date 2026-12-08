@@ -45,7 +45,8 @@ export type State =
   | { kind: 'loading'; url: string; step: LoadingStep }
   /** reload: only reloading the extension helps. */
   | { kind: 'error'; message: string; reload?: boolean }
-  | { kind: 'done'; data: AnalyzeResponse; page: PageCapture; link: Link; from?: OpenedFrom };
+    /** at: when it was shown (an application sent after it was sent from here: lib/likely.ts). */
+  | { kind: 'done'; data: AnalyzeResponse; page: PageCapture; link: Link; from?: OpenedFrom; at: string };
 
 /**
  * What the companion said about the answer shown. ok: it has the analysis, so the status and the actions are

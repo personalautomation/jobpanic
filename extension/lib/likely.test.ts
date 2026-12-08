@@ -16,9 +16,13 @@ it('suggests the outcome it has, then Дубль when sent or analysed before, �
   expect(likelyAction(d(), v({ resolution: 'rejected' }), null)).toBeNull();
   expect(likelyAction(d({ no: 'q2', cached: true }), v({ sent: true }), null)).toBe('duplicate');
   expect(likelyAction(d({ cached: true }), null, { status: 'applied' } as Application)).toBe('duplicate');
-  // Sent from this very analysis (not a repeat), e.g. back in the Hirify window after applying: no duplicate (2026-12-08).
-  expect(likelyAction(d({ no: 'q2' }), v({ sent: true }), null)).toBeNull();
-  expect(likelyAction(d(), null, { status: 'applied' } as Application)).toBeNull();
+  // Sent since it was shown (back in the Hirify window after applying): no duplicate; sent before it was shown, also to a fresh
+  // analysis (Hirify bringing back a vacancy sent elsewhere): Дубль (2026-12-08).
+  const shown = '2026-12-08T10:00:00.000Z';
+  expect(likelyAction(d({ no: 'q2' }), v({ sent: true, appliedAt: '2026-12-08T10:05:00.000Z' }), null, shown)).toBeNull();
+  expect(likelyAction(d(), null, { status: 'applied', appliedAt: '2026-12-08T10:05:00.000Z' } as Application, shown)).toBeNull();
+  expect(likelyAction(d(), v({ sent: true, appliedAt: '2026-12-01T10:00:00.000Z' }), null, shown)).toBe('duplicate');
+  expect(likelyAction(d(), null, { status: 'applied' } as Application, shown)).toBe('duplicate');
   expect(likelyAction(d({ no: 'q2', cached: true, sameUrl: true }), undefined, null)).toBe('duplicate');
   expect(likelyAction(d({ no: 'q2' }), undefined, null)).toBe('notMine');
   expect(likelyAction(d({ cached: true }), null, null)).toBe('duplicate');
