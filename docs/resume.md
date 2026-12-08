@@ -29,8 +29,8 @@ engineering manager or lead (`technicalTitles.standard`, the same triggers as be
 then both become "Senior Technical Program Manager"; such a role with a core gets Technical in it when it has no Technical, Tech or IT
 ("Engineering Project Manager" -> "Senior Technical Project Manager"; the user, 2026-12-08). For the templates in `technicalTitles` (PMO),
 when the role is close to a CTO, an engineering manager or lead (the position names CTO, chief technology officer, engineering, a tech lead,
-a technical director, technology, an architect or architecture, head/director/VP of tech or R&D; the user, 2026-12-08; never a commercial role:
-sales, partnerships, technology transfer, business development, marketing, account; Technology after a domain such as Health or Financial is the domain), the 1st title becomes "CTO" (not CEO) and the 2nd
+a technical director, technology, an architect or architecture, head/director/VP of tech or R&D; the user, 2026-12-08; a technology or architect role never when commercial:
+sales, presales, partnerships, technology transfer, business development, marketing, account (engineering, CTO, a tech lead count always); Technology after a domain such as Health or Financial is the domain), the 1st title becomes "CTO" (not CEO) and the 2nd
 "Senior Technical Program Manager", or "Senior Technical Delivery Manager" when the position is about delivery too (the user, 2026-12-08); otherwise, for those in `deliveryTitle` (PMO) only
 the 2nd title changes: to "Senior Delivery Manager" when the position is about delivery or professional services.
 Suffix first, then the rename, so the
