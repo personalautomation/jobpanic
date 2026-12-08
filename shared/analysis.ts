@@ -334,7 +334,7 @@ export function renderReport(p: PostProcessed): string {
   if (p.template === 'not_mine') lines.push(tr('ВАКАНСИЯ СОВСЕМ НЕ МОЯ', 'THIS JOB IS NOT MINE AT ALL'), '');
   else if (failed.length) lines.push(`${tr('Не пройдены фильтры', 'Failed filters')}: ${failed.map((id) => id.slice(1)).join(', ')}`, '');
   lines.push(`${r.vacancy.title} | ${r.vacancy.company} | ${r.vacancy.location}`, '');
-  for (const id of visibleQuestions(r)) lines.push(renderLine(id, r.answers[id]));
+  for (const id of visibleQuestions(r)) lines.push(renderLine(id, r.answers[id]) + (id === 'q3' && needsPortuguese(r) ? ` (${tr('нужен PT', 'PT required')})` : ''));
   lines.push('', r.looking_for);
   return lines.join('\n');
 }

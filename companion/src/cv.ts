@@ -29,6 +29,7 @@ export function findMasterCv(masterCvDir: string, template: 'standard' | 'pmo'):
   // One folder per template (masterCV\PM, masterCV\Director): the file name says nothing.
   const dir = path.join(masterCvDir, MASTER_FOLDERS[template]);
   const docs = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.toLowerCase().endsWith('.docx') && !f.startsWith('~$')) : [];
+  if (docs.length > 1) throw new Error(tr(`В ${toWindowsPath(dir)} несколько .docx (${docs.join(', ')}): оставьте одно мастер-резюме.`, `${toWindowsPath(dir)} holds several .docx files (${docs.join(', ')}): keep one master resume.`));
   const pick = docs.length ? `${MASTER_FOLDERS[template]}/${docs[0]}` : undefined;
   if (!pick) throw new Error(tr(`В ${toWindowsPath(dir)} нет резюме для шаблона ${templateLabel(template)}.`, `${toWindowsPath(dir)} has no resume for the ${templateLabel(template)} template.`));
   return path.join(masterCvDir, pick);
@@ -223,7 +224,7 @@ export async function prepareCv(opts: {
   const named = !refresh && app.masterFile && (!chosen || templateOfFile(app.masterFile) === chosen) && masterPath(opts.masterCvDir, app.masterFile);
   const master = named && fs.existsSync(named) ? named : created ? findMasterCv(opts.masterCvDir, chosen ?? cvTemplate(r)) : '';
   // The edits follow the master actually copied (fixed by the application's first session), not the
-  // template of the session clicked: the PMO resume is never renamed, whichever session asks.
+  // template of the session clicked: the Director (pmo) resume gets only its deliveryTitle rename, whichever session asks.
   const copied = created ? masterName(opts.masterCvDir, master) : app.masterFile;
   const template = copied ? templateOfFile(copied) : cvTemplate(r);
   // Also for an existing copy: the panel note says again why its titles were left.
@@ -407,7 +408,7 @@ export function coreTitle(position: string, i: number): string | null {
   const ROLE = map({ manager: 'Manager', lead: 'Lead', coordinator: 'Manager' });
   const low = (w: string) => w.toLowerCase();
   // The first piece with a role word: "Project & Program Manager" -> "Program Manager", "(Senior) Project Manager" too.
-  const pieces = position.split(/\s+[-–—|]\s+|[,()]|\s+(?:&|and)\s+/i);
+  const pieces = position.split(/\s+[-–—|]\s+|[,():]|\s+(?:&|and)\s+/i);
   const piece = pieces.find((p) => p.split(/[\s/]+/).some((w) => ROLE.has(low(w)))) ?? '';
   // A slash after the role word is another title ("Project Manager/Product Owner"): it goes too.
   const words = splitAlternatives(piece, i).replace(/\b(manager|lead|coordinator)\s*\/.*$/i, '$1').split(/\s+/).filter(Boolean);

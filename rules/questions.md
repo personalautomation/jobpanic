@@ -60,7 +60,8 @@ Template:
 
 Not mine and special fit (always fill both; the panel decides what to show):
 - q9 Red flags, or why this role is not mine. answer yes if there is anything that makes the role a
-  poor fit or risky: a failed filter (not IT, location, mandatory language), seniority far below or
+  poor fit or risky: a failed filter (not IT, location, mandatory language), working Portuguese
+  required (q3_pt yes: always a red flag, the candidate has A2), seniority far below or
   far above the candidate, a domain or stack that has nothing in common with the profile, pure
   people-management outside tech, commission-only pay, unrealistic scope, vague or suspicious ad.
   answer no if there are no red flags.
