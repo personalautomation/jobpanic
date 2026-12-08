@@ -47,7 +47,8 @@ export function Funnel({ list }: { list: Vacancy[] }) {
     {
       key: 'in', label: tr('На входе', 'In'), count: input, share: '',
       left: [{ cls: 'other', n: refused.length, what: tr('не стал откликаться', 'decided not to apply') }],
-      right: [{ cls: 'on', n: sent, what: tr('откликнулся', 'applied') }],
+      // Not sent but going on (a draft, a letter or an interview: `turn`); the rest, not decided, are the table's filter.
+      right: [{ cls: 'on', n: sent, what: tr('откликнулся', 'applied') }, { cls: 'wait', n: list.filter((v) => !v.sent && !isDecided(v) && v.turn).length, what: tr('в работе без отклика', 'going on, not sent') }],
     },
     ...steps.map(({ step, round, count, ended }, i): Row => {
       const next = steps[i + 1]?.count ?? 0;
@@ -106,7 +107,7 @@ export function Funnel({ list }: { list: Vacancy[] }) {
       </ol>
       <div className="muted small legend">
         <span><span className="swatch on" /> {tr('пошли дальше', 'went on')}</span>
-        <span><span className="swatch wait" /> {tr('ждут ответа, собеса, раунда', 'waiting: an answer, an interview, a round')}</span>
+        {rows.some((r) => r.right.some((p) => p.cls === 'wait' && p.n > 0)) && <span><span className="swatch wait" /> {tr('ждут ответа, собеса, раунда; в работе', 'waiting: an answer, an interview, a round; going on')}</span>}
         {rows.some((r) => r.right.some((p) => p.cls === 'got' && p.n)) && <span><span className="swatch got" /> {tr('автоответ «получено»', 'automatic “received”')}</span>}
         {rows.some((r) => r.left.some((p) => p.cls === 'silent')) && <span><span className="swatch silent" /> {tr(`молчат больше ${SILENT_DAYS} дней`, `silent over ${SILENT_DAYS} days`)}</span>}
         {refused.length > 0 && <span><span className="swatch other" /> {tr('не стал откликаться', 'decided not to apply')}</span>}

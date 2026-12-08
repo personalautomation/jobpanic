@@ -48,12 +48,12 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   refusal too; an interview after it reopens it (but an offer), and a sending after notMine/duplicate/gone. The funnel (sent → answered → interview, an interview counted
   once held, then a step for each round) is drawn around a zero line (the user's requests, 2026-12-08): on the left what stopped at each
   step, by how (an offer is no stop: on the right, green), on the right what went on to the next step, those still at it lighter; on top a row
-  of every vacancy on the dashboard: on the left those decided without applying (`isDecided`), on the right the applications (those not decided
-  yet are not drawn there). In the applications' row (the user's decisions, 2026-12-08) those with no answer and no outcome sent over 30 days ago
+  of every vacancy on the dashboard: on the left those decided without applying (`isDecided`), on the right the applications and, lighter, those going on
+  unsent (a draft, a letter, an interview: a `turn`); those not decided yet are not drawn there. In the applications' row (the user's decisions, 2026-12-08) those with no answer and no outcome sent over 30 days ago
   (`SILENT_DAYS`; an automatic "received" is no answer) are on the left, red, hatched, and of those still waiting the ones with a "received" are amber;
   the lighter part says per row what it waits for (an answer, an interview, the next round; of the last round "in process"). The applications' share is of it, the other steps' of the applications. The table's
   filter "Не решено" (`undecided`, `isUndecided`: not `isDecided` and no `turn`, the user's decisions, 2026-12-08: what goes on always has whose move it is,
-  a draft "me"; a vacancy not known as sent with a person's letter, an interview or any letter linked waits for them as a sent one) is a chip over the table. "Applications by day" (`workByDay`, the user's decisions, 2026-12-08): per day an outline of the vacancies
+  a draft "me"; a vacancy not known as sent with a person's letter or an interview waits for them as a sent one; another letter is on a draft: "me") is a chip over the table. "Applications by day" (`workByDay`, the user's decisions, 2026-12-08): per day an outline of the vacancies
   the Hirify bot brought (`/hirify/arrivals`: only their times, read or not; none without Telegram) and, filled, the user's work, which may be less or
   more than that: the applications sent (by `appliedAt`) and every decision not to apply, on its day (the user's outcome but an offer, or q1 "no" on the
   day of the first analysis, the earliest; an outcome of a page never analysed once per click); the chips count the open ones by

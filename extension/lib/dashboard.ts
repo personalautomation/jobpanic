@@ -252,9 +252,9 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     ...notes.map((n) => ({ at: n.at, what: 'note' as const })),
   ];
   const lastLetter = mail.at(-1);
-  // Something came even if "sent" is not known (a person wrote, an interview, any letter linked): the company's move too
-  // (the user's decision, 2026-12-08: what goes on has whose move it is, so it is never "Not decided").
-  const open = (sent || phase === 'talk' || phase === 'interview' || mail.length > 0) && !resolution;
+  // A person wrote or an interview, even if "sent" is not known: the company's move too (the user's decision, 2026-12-08:
+  // what goes on has whose move it is, so it is never "Not decided"; any other letter is on a draft, the user's move).
+  const open = (sent || phase === 'talk' || phase === 'interview') && !resolution;
   const ahead = resolution ? undefined : nextMeeting(meetings, now);
   const meeting = ahead && { at: ahead.time, ...(ahead.by && { by: true }) };
   // Its own words when the model read them; before, a person's letter was taken to wait for an answer.
@@ -294,7 +294,8 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     pending: browserOutcome || browserRounds ? { outcome: browserOutcome, rounds: browserRounds } : undefined,
     todo,
     sent,
-    answered: sent && (talked || invites.length > 0 || !!rejectedAt),
+    // An interview marked by hand is an answer too: each round is a step of the funnel after "answered".
+    answered: sent && (talked || invites.length > 0 || !!rejectedAt || byHand > 0),
     received: sent && mail.some((m) => m.kind === 'received'),
     interviewAt, rejectedAt, appliedAt,
     ...(meeting && { meeting }),
