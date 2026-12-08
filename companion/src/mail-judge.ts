@@ -177,10 +177,11 @@ function isNear(letters: Letter[], { app }: ApplicationRef): boolean {
 
 /**
  * How well the letters fit the application the model chose (`sure`: its word). Certain: they name the company (by its
- * name, a word only it has, or an address that does not choose alone), and the model is sure, the time fits or they name the position
- * (the user's decision, 2026-12-08: a letter naming both is this vacancy's, also when "sent" was not clicked). Or the model is
+ * name, a word only it has, or an address that does not choose alone), and the model is sure or the time fits. Or the model is
  * sure, and both the position and the time fit this application only. Among several applications to the company the
  * position tells them apart, else the time. The position alone is nothing, not even a question (the user's decision).
+ * The company and the position without a sure model or the time stay a question (the user's decision, 2026-12-08): a
+ * position is often short and common ("Project Manager"), and another opening of the company or a recruiter's offer names both.
  */
 function weigh(letters: Letter[], ref: ApplicationRef, sure: boolean, apps: ApplicationRef[], known: Known, sameAddress: ApplicationRef[]): 'certain' | 'ask' | 'none' {
   const text = textOf(letters);
@@ -194,7 +195,7 @@ function weigh(letters: Letter[], ref: ApplicationRef, sure: boolean, apps: Appl
   const rivals = rivalsOf(ref, apps, sameAddress).filter((a) => !byName || sameCompany(a.app.company, ref.app.company) || namesCompany(text, a, known.words));
   if (rivals.some((a) => namesPosition(text, a))) return 'ask';
   if (rivals.length && !position && !(near && !rivals.some((a) => isNear(letters, a)))) return 'ask';
-  if (named) return sure || near || position ? 'certain' : 'ask';
+  if (named) return sure || near ? 'certain' : 'ask';
   return sure && position && !apps.some((a) => a !== ref && isNear(letters, a) && namesPosition(text, a)) ? 'certain' : 'ask';
 }
 
