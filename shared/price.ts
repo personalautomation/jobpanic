@@ -60,7 +60,7 @@ function usageCost(u: Usage, model: string): number | null {
   const hour = u.cache_creation?.ephemeral_1h_input_tokens ?? 0;
   const read = u.cache_read_input_tokens ?? 0;
   const long = p.long && input + write + read > p.long.at ? p.long.factor : 1;
-  const usd = input * p.input + write * p.input * 1.25 + hour * p.input * 0.75 + read * (p.cacheRead ?? p.input / 10) + (u.output_tokens ?? 0) * p.output;
+  const usd = input * p.input + (write - hour) * p.input * 1.25 + hour * p.input * 2 + read * (p.cacheRead ?? p.input / 10) + (u.output_tokens ?? 0) * p.output;
   return (usd * long) / 1e6;
 }
 

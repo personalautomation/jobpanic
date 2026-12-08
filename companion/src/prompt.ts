@@ -8,6 +8,7 @@ import { readCvLines } from './cv-diff.ts';
 import { findMasterCv } from './cv.ts';
 
 let resumes: { key: string; text: string } | undefined;
+const leftOut = (t: CvTemplate, e: unknown) => console.warn(`resume ${MASTER_FOLDERS[t]} left out of the prompt: ${errorText(e)}`);
 
 /**
  * The master resumes' text, one <resume> per template, for the overall score; read from Word again only when a file
@@ -21,7 +22,7 @@ export async function readResumes(masterCvDir: string): Promise<string> {
       return [{ t, file, key: `${file}:${fs.statSync(file).mtimeMs}` }];
     } catch (e) {
       // A template not used at all (no folder) says nothing.
-      if (fs.existsSync(path.join(masterCvDir, MASTER_FOLDERS[t]))) console.warn(`resume ${MASTER_FOLDERS[t]} left out of the prompt: ${errorText(e)}`);
+      if (fs.existsSync(path.join(masterCvDir, MASTER_FOLDERS[t]))) leftOut(t, e);
       return [];
     }
   });
@@ -31,7 +32,7 @@ export async function readResumes(masterCvDir: string): Promise<string> {
       files.map(({ t, file }) =>
         readCvLines(file).then(
           (lines) => `<resume template="${MASTER_FOLDERS[t]}">\n${lines.map((l) => l.text).join('\n')}\n</resume>`,
-          (e) => (console.warn(`resume ${MASTER_FOLDERS[t]} left out of the prompt: ${errorText(e)}`), ''),
+          (e) => (leftOut(t, e), ''),
         ),
       ),
     );
@@ -40,9 +41,9 @@ export async function readResumes(masterCvDir: string): Promise<string> {
   return resumes.text;
 }
 
-/** Rules are read from disk on every request, so editing rules/*.md needs no rebuild or restart. The resumes too, when the folder is given. */
-export async function readRules(masterCvDir?: string): Promise<Rules> {
+/** Rules are read from disk on every request, so editing rules/*.md needs no rebuild or restart; the resumes with them. */
+export async function readRules(masterCvDir: string): Promise<Rules> {
   const rules = Object.fromEntries(RULE_FILES.map((f) => [f, fs.readFileSync(ruleFile(f), 'utf8')])) as Rules;
-  const text = masterCvDir ? await readResumes(masterCvDir) : '';
+  const text = await readResumes(masterCvDir);
   return text ? { ...rules, [RESUMES_FILE]: text } : rules;
 }

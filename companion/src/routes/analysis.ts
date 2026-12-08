@@ -184,8 +184,7 @@ export function analysisRoutes(app: Hono) {
     return c.json(body, status);
   });
 
-  /** The rules, for the extension's own copy of them; POSTed with the folders, the master resumes too. */
-  app.get('/rules', async (c) => c.json(await readRules()));
+  /** The rules, for the extension's own copy of them; with the folders, the master resumes too. */
   app.post('/rules', async (c) => {
     const b = await c.req.json<{ settings?: Folders }>().catch(() => ({}) as { settings?: Folders });
     return c.json(await readRules(masterCvDirOf(b.settings)));

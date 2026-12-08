@@ -10,7 +10,7 @@ import {
   farLowPay,
   FILTERS,
   failedFilters,
-  lineNumber,
+  failedText,
   justificationText,
   renderReport,
   appTemplate,
@@ -19,7 +19,6 @@ import {
 } from '../../../shared/analysis.ts';
 import { tr } from '../../../shared/i18n.ts';
 import { type AnalyzeResponse, type Application } from '../../lib/companion.ts';
-import { fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
 import { Progress } from '../../lib/Progress.tsx';
@@ -150,7 +149,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
         // No status from the browser's memory: it may be old. It and the actions come with the companion.
         <div className={`banner small ${state.link === 'waiting' ? 'info' : 'warn'}`}>
           {state.link === 'waiting' && <span className="spinner-inline" />}{' '}
-          {d.cached ? <><span title={tr('Анализировали', 'Analysed')}>{fmtDate(d.cachedAt)}</span> <RepeatInfo d={d} /></> : tr('Анализ готов.', 'The analysis is ready.')}{' '}
+          {d.cached ? <RepeatInfo d={d} /> : tr('Анализ готов.', 'The analysis is ready.')}{' '}
           {state.link === 'waiting'
             ? tr('Связываюсь с companion…', 'Contacting the companion…')
             : state.link === 'unsaved'
@@ -189,7 +188,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
         </details>
       ) : failed.length && !r.score ? (
         // With a score the ring says it (a red dot): no line of its own.
-        <div className="banner warn">{tr('Не пройдены фильтры', 'Failed filters')}: {failed.map(lineNumber).join(', ')}</div>
+        <div className="banner warn">{failedText(failed)}</div>
       ) : null}
 
       <section>
@@ -244,9 +243,9 @@ function ScoreRing({ score, failed }: { score: Score; failed: QuestionId[] }) {
   const r = 18;
   const length = 2 * Math.PI * r;
   const tone = value >= 60 ? 'yes' : value >= 40 ? 'maybe' : 'no';
-  const failedText = failed.length ? `${tr('Не пройдены фильтры', 'Failed filters')}: ${failed.map(lineNumber).join(', ')}\n` : '';
+  const failedLine = failed.length ? `${failedText(failed)}\n` : '';
   return (
-    <div className={`score-ring ${tone}`} title={`${failedText}${tr('Общий скоринг', 'Overall score')}: ${value}/100\n${score.justification}`}>
+    <div className={`score-ring ${tone}`} title={`${failedLine}${tr('Общий скоринг', 'Overall score')}: ${value}/100\n${score.justification}`}>
       {failed.length > 0 && <i className="failed-dot" />}
       <svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
         <circle cx="22" cy="22" r={r} className="track" />

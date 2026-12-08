@@ -11,7 +11,7 @@ import { type KnownStatus, knownStatus } from '../../lib/engine-client.ts';
 import { AppliedButton } from './Lines.tsx';
 
 /**
- * Of a repeat: how sure it is the same vacancy (the same address, else the text's similarity), and how that vacancy ended
+ * Of a repeat: when it was analysed, how sure it is the same vacancy (the same address, else the text's similarity), and how that vacancy ended
  * (its outcome, else its phase), so that "Дубль" is pressed knowing it.
  */
 export function RepeatInfo({ d, v }: { d: AnalyzeResponse; /** That vacancy's row in the browser; none without the companion (the copy may be old). */ v?: Vacancy | null }) {
@@ -19,6 +19,7 @@ export function RepeatInfo({ d, v }: { d: AnalyzeResponse; /** That vacancy's ro
   const sure = !!by && (by.sameUrl || by.similarity >= SURE_SIMILARITY * 100);
   return (
     <>
+      <span title={tr('Анализировали', 'Analysed')}>{fmtDate(d.cachedAt)}</span>{' '}
       {by && (
         <span
           className={`repeat-by ${sure ? 'sure' : 'unsure'}`}
@@ -51,7 +52,7 @@ export function PreviousBanner({ d, app, v, onForce }: { d: AnalyzeResponse; app
       {d.cached ? (
         <div className="sub">
           {/* One line (the user, 2026-12-08): the words are in the tooltips. */}
-          <span title={tr('Анализировали', 'Analysed')}>{fmtDate(d.cachedAt)}</span> <RepeatInfo d={d} v={v} />{' '}
+          <RepeatInfo d={d} v={v} />{' '}
           <a href="#" title={tr('Проанализировать заново', 'Analyse again')} onClick={(e) => (e.preventDefault(), onForce())}>↻</a>
         </div>
       ) : same.length ? (

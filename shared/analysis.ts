@@ -221,6 +221,9 @@ export function cvTemplate(r: AnalysisResult): CvTemplate {
 
 export const templateLabel = (t: Template): string => (t === 'not_mine' ? tr('не моя', 'not mine') : t === 'pmo' ? PMO_LABEL : 'PM');
 
+/** "Не пройдены фильтры: 2, 3": the report, the panel's banner and the score ring's tooltip. */
+export const failedText = (failed: QuestionId[]): string => `${tr('Не пройдены фильтры', 'Failed filters')}: ${failed.map(lineNumber).join(', ')}`;
+
 export function failedFilters(r: AnalysisResult): QuestionId[] {
   return FAILING.filter((id) => r.answers[id].answer === 'no');
 }
@@ -255,8 +258,8 @@ export type ModelResult = Omit<AnalysisResult, 'answers' | 'q7parts'> & { answer
 export function answersFromList(m: ModelResult): { result: AnalysisResult; warnings: string[] } {
   const got = {} as Record<ModelQuestionId, Answer>;
   const warnings: string[] = [];
+  const placeholder = (x: Answer) => !x.justification.trim() && !x.confidence;
   for (const { id, ...a } of m.answers) {
-    const placeholder = (x: Answer) => !x.justification.trim() && !x.confidence;
     if (got[id] && placeholder(got[id]) && !placeholder(a)) got[id] = a;
     else if (got[id]) warnings.push(tr(`Модель ответила на вопрос ${id} дважды, взят первый ответ.`, `The model answered question ${id} twice; the first answer is kept.`));
     else got[id] = a;
@@ -390,7 +393,7 @@ export function renderReport(p: PostProcessed): string {
   const lines: string[] = [];
   const failed = failedFilters(r);
   if (p.template === 'not_mine') lines.push(tr('ВАКАНСИЯ СОВСЕМ НЕ МОЯ', 'THIS JOB IS NOT MINE AT ALL'), '');
-  else if (failed.length) lines.push(`${tr('Не пройдены фильтры', 'Failed filters')}: ${failed.map(lineNumber).join(', ')}`, '');
+  else if (failed.length) lines.push(failedText(failed), '');
   lines.push(`${r.vacancy.title} | ${r.vacancy.company} | ${r.vacancy.location}`, '');
   for (const id of visibleQuestions(r)) lines.push(renderLine(id, r.answers[id]!, lineMark(r, id)));
   lines.push('', r.looking_for);
