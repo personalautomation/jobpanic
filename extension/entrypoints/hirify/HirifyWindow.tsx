@@ -291,11 +291,8 @@ export function HirifyWindow() {
     : shownVacancy?.resolution === 'duplicate' ? 'duplicate' : shownVacancy?.resolution === 'notMine' ? 'no' : shownVacancy?.resolution === 'gone' ? 'gone'
     : item && later.some((l) => l.slug === item.slug) ? 'later' : undefined;
   const pressed = (d: Decision) => ({ 'aria-pressed': chosen === d });
-  // Its likely next step pulses, while it is not decided here (lib/likely.ts); in Hirify's archive "Снята", unless it was sent
-  // (its process may go on: as lib/likely.ts says) or nothing is to be done.
-  const shownLive = entry?.state.kind === 'done' ? appOf(entry.state, live) : null;
-  const next = !decision && !chosen && entry?.state.kind === 'done' ? likelyAction(entry.state.data, shownVacancy, shownLive, entry.state.at) : null;
-  const likely = next && entry?.archived && !shownVacancy?.sent && shownLive?.status !== 'applied' ? 'gone' : next;
+  // Its likely next step pulses, while it is not decided here (lib/likely.ts; in Hirify's archive "Снята").
+  const likely = !decision && !chosen && entry?.state.kind === 'done' ? likelyAction(entry.state.data, shownVacancy, appOf(entry.state, live), entry.state.at, entry.archived) : null;
   const left = undecided(shown, decided).length;
   /** Earlier vacancies not decided (of its own message too): until they are, this one's message is not marked read. */
   const waiting = item?.mail ? 0 : undecided(items, decided).filter((i) => !i.mail && i.messageId <= (item?.messageId ?? 0) && i !== item).length;
@@ -359,6 +356,7 @@ export function HirifyWindow() {
             setLive={(id, a) => setLiveMap((m) => ({ ...m, [id]: a }))}
             stateOf={stateOf}
             noOriginal
+            archived={entry.archived}
           />
         )}
         <SkippedList skipped={skipped} />

@@ -14,9 +14,10 @@ export const linkedByDuplicate = (d: AnalyzeResponse, url: string): boolean => !
  * `v`: the vacancy's row in the browser, `app`: its application, `shownAt`: when this panel or window showed the analysis. The user's
  * own outcome first (notMine, duplicate, gone: shown again, likely the same), then sent before or analysed before (a repeat, whatever
  * its address: "Дубль"; but not sent since it was shown, nor this very page sent, nor a repeat of a vacancy in work: a folder, not
- * sent), a failed filter ("Не моё"), else applying. Null: nothing to suggest.
+ * sent), a failed filter ("Не моё"), else applying. `archived`: Hirify says the vacancy is in its archive: "Снята" before the
+ * rest, unless it was sent (its process may go on). Null: nothing to suggest.
  */
-export function likelyAction(d: AnalyzeResponse, v: Vacancy | null | undefined, app: Application | null, shownAt = ''): Likely | null {
+export function likelyAction(d: AnalyzeResponse, v: Vacancy | null | undefined, app: Application | null, shownAt = '', archived = false): Likely | null {
   if (v?.resolution) return v.resolution === 'notMine' || v.resolution === 'duplicate' || v.resolution === 'gone' ? v.resolution : null;
   const sent = v?.sent || app?.status === 'applied';
   // Sent since it was shown (e.g. from the original opened from the Hirify window, then back to it; the time of the click or
@@ -25,6 +26,7 @@ export function likelyAction(d: AnalyzeResponse, v: Vacancy | null | undefined, 
   // The later of the two: either may be the stale copy (the panel's `previous.application`, the browser's row).
   const sentAt = [app?.appliedAt ?? '', v?.appliedAt ?? ''].sort().at(-1)!;
   if (sent && ((shownAt && sentAt >= shownAt) || (d.cached && d.cachedBy?.sameUrl))) return null;
+  if (archived && !sent) return 'gone';
   // Sent, or analysed before, on this page too: "Дубль" (the user, 2026-12-07, on a repeat that failed filters: "должно подсвечиваться дубль").
   // Not a repeat of a vacancy in work (its folder made, not sent): the same vacancy come back to, no duplicate (the user,
   // 2026-12-08: the original opened from Hirify, its resume made, was offered as "Дубль"); then a failed filter, else applying.

@@ -62,9 +62,11 @@ export const appOf = (state: State, live: Record<string, Application | null>): A
 export type StateOf = ReturnType<typeof useVacancyStates>;
 
 /** The analysis as the panel shows it; also in the Hirify queue's window. */
-export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal }: {
+export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, archived }: {
   state: State;
   onForce: () => void;
+  /** In Hirify's archive (the Hirify window): "Снята" is the likely step, not applying (lib/likely.ts). */
+  archived?: boolean;
   /** "Open the original" is shown elsewhere (the Hirify queue's row of actions). */
   noOriginal?: boolean;
   /** Application status changed in this panel, by session id: kept in App so it survives History (☰). */
@@ -114,7 +116,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal }:
         below={actions}
         sessionId={d.sessionId}
         file={cvFile}
-        likely={!app?.cvFile && likelyAction(d, v, app, state.at) === 'apply'}
+        likely={!app?.cvFile && likelyAction(d, v, app, state.at, archived) === 'apply'}
         other={app?.status === 'applied' ? undefined : otherTemplate}
         onReady={setApp}
       />

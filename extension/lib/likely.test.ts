@@ -37,4 +37,9 @@ it('suggests the outcome it has, then Дубль when sent or analysed before, �
   // This very page applied to: no duplicate; another page of a vacancy sent (found by its text): Дубль.
   expect(likelyAction(d({ cached: true, sameUrl: true }), v({ sent: true }), null)).toBeNull();
   expect(likelyAction(d({ cached: true, sameUrl: false }), v({ sent: true }), null)).toBe('duplicate');
+  // In Hirify's archive: Снята over any suggestion unless sent (2026-12-08).
+  expect(likelyAction(d({ cached: true }), null, null, '', true)).toBe('gone');
+  expect(likelyAction(d({ no: 'q2' }), null, null, '', true)).toBe('gone');
+  expect(likelyAction(d({ cached: true, sameUrl: false }), v({ sent: true }), null, '', true)).toBe('duplicate');
+  expect(likelyAction(d(), v({ resolution: 'offer' }), null, '', true)).toBeNull();
 });
