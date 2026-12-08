@@ -18,7 +18,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   (`entrypoints/hirify`): on the left the vacancy to read, from the API (`readHirifyVacancy`, one of 1000 reads a day; no
   tab): the employer's own text (`/original`, its own 1000 a day; the user's decision, 2026-12-03: Hirify's `description` is its AI's
   retelling, shown folded, and the text only when there is no original), shown and analysed, so the original posting found later is
-  usually a repeat; above it Hirify's facts, skills and the salary against its market; on the right the side panel's `Analysis` (exported from App.tsx; a little wider), analysed when shown (`lib/analyze-page.ts`), with
+  usually a repeat; above it Hirify's facts, skills and the salary against its market; on the right the side panel's `Analysis` (sidepanel/Analysis.tsx; a little wider), analysed when shown (`lib/analyze-page.ts`), with
   ← → through the queue. The user: the yellow "Hirify ↗" (`HirifySite`: its page on hirify.me, no reveal), "↗ Контакты" (= "Открыть оригинал", short to keep the row on one line) in the row of actions (`HirifyOriginal.tsx`; the reveal in the new tab, `original-job.ts`), "Дубль" (applied to already; also
   kept as a duplicate, below),
   "Не моё" or "Позже" (the browser's list `hirifyLater`). A vacancy the API does not know is read from its page (the bot's link, no cookies; `fromSite`): taken
