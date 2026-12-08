@@ -49,7 +49,7 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
     if (!inPlace || !slug) return;
     void savedReveal(slug).then(setKnown).catch((e) => logProblem('Hirify reveal not read back', e));
     void browser.windows.getCurrent().then((w) => setWindowId(w.id)).catch((e) => logProblem('Hirify window id not read', e));
-    // Revealed by the tab opened from here: only now is it decided in the window (a failed reveal decides nothing).
+    // Revealed by the tab opened from here: decided in the window now, not on the click (a failed first reveal decides nothing).
     return onReveal(slug, (r) => (setKnown(r), revealed.current?.()));
   }, [inPlace, slug]);
   if (!slug || !apiKey) return null;
@@ -59,7 +59,7 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
     const v = d.result.vacancy;
     await openOriginalTab({ slug, id, title: v.position || v.title, page, ...(inPlace && windowId !== undefined && { back: windowId }) });
     setOpened(true);
-    // Revealed before: the same reveal saved again changes nothing in storage, so no onReveal; it cannot fail either.
+    // Revealed before: decided on the click, since the same reveal saved again fires no onReveal (and it was revealed).
     if (!inPlace || known) onRevealed?.();
   });
 
