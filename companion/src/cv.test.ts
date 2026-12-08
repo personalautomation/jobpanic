@@ -41,6 +41,7 @@ describe('titleEditsFor (the job titles from the core of the position; the user\
     renameTitles: { standard: 2 },
     aiTitleSuffixes: { standard: [', AI'] },
     deliveryTitle: { pmo: { index: 2, title: 'Senior Delivery Manager', when: '\\b(?:delivery|professional services)\\b' } },
+    technicalTitles: { pmo: { titles: ['CTO', 'Senior Technical Program Manager'], when: '\\b(?:CTO|engineering|tech lead)\\b' } },
   };
   const names = (p: string) => titleEditsFor('standard', p, false, rules).edits?.rename;
   it('Senior + the core; qualifiers, levels and what follows a dash, comma or bracket go (real positions)', () => {
@@ -111,6 +112,11 @@ describe('titleEditsFor (the job titles from the core of the position; the user\
     const pmo = titleEditsFor('pmo', 'Head of PMO', false, rules);
     expect(pmo.edits).toBeNull();
     expect(pmo.why.join(' ')).toContain('deliveryTitle');
+  });
+  it('PMO: CTO and Senior Technical Program Manager when the role is close to a CTO or an engineering manager, before delivery', () => {
+    for (const p of ['Engineering Manager', 'CTO', 'Head of Engineering Delivery'])
+      expect(titleEditsFor('pmo', p, false, rules).edits?.rename).toEqual(['CTO', 'Senior Technical Program Manager']);
+    expect(titleEditsFor('standard', 'Engineering Manager', false, rules).edits).toBeNull();
   });
 });
 

@@ -23,7 +23,10 @@ Principal, Lead, Associate) and what follows the role word or a "/" after it go.
 when an AI word (AI, Agentic, GenAI, ML, LLM) stands before the role word; the 2nd (a real past employer) gets the plain core. "/" alternatives
 (`splitAlternatives`): next to Project or Program, Product and any other alternative are dropped, Project and Program split between the 1st
 and 2nd title. No family word right before the role word (AI Engagement Lead, Engineering Manager, Scrum Master, Head of…, Director…):
-the titles stay as in the master and the panel says so under line 9 (q8) (`titleEditsFor`). For the templates in `deliveryTitle` (PMO) only
+the titles stay as in the master and the panel says so under line 9 (q8) (`titleEditsFor`). For the templates in `technicalTitles` (PMO),
+when the role is close to a CTO, an engineering manager or lead (the position names CTO, chief technology officer, engineering, a tech lead,
+a technical director, head/director/VP of technology or R&D; the user, 2026-12-08), the 1st title becomes "CTO" (not CEO) and the 2nd
+"Senior Technical Program Manager"; otherwise, for those in `deliveryTitle` (PMO) only
 the 2nd title changes: to "Senior Delivery Manager" when the position is about delivery or professional services.
 Suffix first, then the rename, so the
 two insertions never nest.
