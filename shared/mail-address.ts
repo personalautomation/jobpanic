@@ -31,7 +31,8 @@ const decoded = (s: string) => {
 
 /** Who wrote a saved letter: the user, a person (or a mailbox that is read), or nobody (an automatic letter that cannot be answered). */
 export function writerOf({ from, url }: { from: string; url: string }): 'me' | 'person' | 'nobody' {
-  if (addressesIn(from).some((a) => ownAddresses([url]).includes(a))) return 'me';
+  const own = ownAddresses([url]);
+  if (addressesIn(from).some((a) => own.includes(a))) return 'me';
   return emailsIn(from).some((a) => !NOBODY.test(a)) ? 'person' : 'nobody';
 }
 

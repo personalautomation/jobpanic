@@ -59,7 +59,11 @@ export function withRole(url: string, vacancy: { title: string; position?: strin
 }
 
 /** Two addresses of one vacancy: the same canonical key, or, without a key (a list's), the very same address. */
-export const sameLink = (a: string, b: string) => a === b || (!!canonicalUrl(b) && canonicalUrl(a) === canonicalUrl(b));
+export const sameLink = (a: string, b: string) => {
+  if (a === b) return true;
+  const key = canonicalUrl(b);
+  return !!key && canonicalUrl(a) === key;
+};
 
 /** The link as sent to people (in the application's message or letter): without the role marker. */
 export const withoutRole = (url: string) => (/^https:\/\/(?:[\w-]+\.)*linkedin\.com\/(?:posts|feed\/update)\//.test(url) ? url.replace(/#role=[^#]*$/, '') : url);
@@ -132,7 +136,8 @@ export function namesOneJob(url: string): boolean {
   // The parameters the key kept: a click id (gclid, fbclid) ends in "id" too, but is dropped from it.
   if ([...new URLSearchParams(key.split('?')[1] ?? '').keys()].some((k) => JOB_PARAM.test(k))) return true;
   const parts = u.pathname.split('/').filter(Boolean);
-  const [before = '', last = ''] = parts.slice(-2).length === 2 ? parts.slice(-2) : ['', parts[0] ?? ''];
+  const last = parts.at(-1) ?? '';
+  const before = parts.at(-2) ?? '';
   return ID_PART.test(last) || /[-_](?:(?:j?r|req)\d{4,}|\d{6,})$/i.test(last) || (isAtsHost(url) && /^[jop]$/i.test(before) && !!last);
 }
 

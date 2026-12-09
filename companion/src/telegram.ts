@@ -13,6 +13,7 @@ import readline from 'node:readline';
 import { tr } from '../../shared/i18n.ts';
 import { type HirifyQueue, type HirifySkipped, hirifyApplicationIds, type TelegramChatKind, type TelegramChatLink, type TelegramLogin, type TelegramMessage, type TelegramStatus, type TelegramThread } from '../../shared/telegram.ts';
 import { type TelegramSender, TelegramUnconfirmed } from './telegram-send.ts';
+import { messageOf } from '../../shared/problems.ts';
 
 const BRIDGE = process.env.TG_BRIDGE || path.join(os.homedir(), '.local', 'lib', 'jobpanic', 'tg-bridge');
 const CONFIG = path.join(os.homedir(), '.config', 'jobpanic', 'telegram.json');
@@ -329,7 +330,7 @@ export async function telegramThreads(chats: TelegramChatLink[], usernames: stri
       const chat = await b.call({ '@type': 'searchPublicChat', username });
       targets.push({ chatId: Number(chat.id), title: String(chat.title ?? username), chat: kindOf(chat), username });
     } catch (e) {
-      threads.push({ chatId: 0, title: `@${username}`, chat: 'private', username, messages: [], error: e instanceof Error ? e.message : String(e) });
+      threads.push({ chatId: 0, title: `@${username}`, chat: 'private', username, messages: [], error: messageOf(e) });
     }
   for (const t of targets) {
     if (seen.has(t.chatId)) continue;
@@ -337,7 +338,7 @@ export async function telegramThreads(chats: TelegramChatLink[], usernames: stri
     try {
       threads.push({ ...t, messages: await history(t.chatId) });
     } catch (e) {
-      threads.push({ ...t, messages: [], error: e instanceof Error ? e.message : String(e) });
+      threads.push({ ...t, messages: [], error: messageOf(e) });
     }
   }
   return threads;

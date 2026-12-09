@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { WIN_HOME, toWindowsPath } from './config.ts';
 import { tr } from '../../shared/i18n.ts';
+import { messageOf } from '../../shared/problems.ts';
 
 // Word is driven through COM from Windows PowerShell. Scripts live in the Windows temp folder:
 // PowerShell does not run scripts from \\wsl.localhost paths without prompts.
@@ -220,7 +221,7 @@ export async function closeFolderWindows(folder: string): Promise<void> {
 /** Saves and closes the resume in Word if it is open; throws when Word could not (before sending: what goes out is what was saved). */
 export async function saveAndCloseDocument(file: string): Promise<void> {
   await runScript('close-doc.ps1', file, 30_000).catch((e) => {
-    const why = e instanceof Error ? e.message : String(e);
+    const why = messageOf(e);
     throw new Error(tr(`Word не смог сохранить резюме, ничего не отправлено. Сохраните его в Word и попробуйте снова. ${why}`, `Word could not save the resume, so nothing was sent. Save it in Word and try again. ${why}`));
   });
 }

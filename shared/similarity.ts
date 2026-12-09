@@ -1,8 +1,11 @@
 // Text similarity shared by the companion (repeat detection) and the extension (source verification).
 
+/** The words of the text: lower case, accents split off and dropped with the punctuation. */
+const wordsOf = (text: string): string[] => text.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
+
 /** Set of 3-word shingles of the normalised text. */
 export function shingles(text: string): Set<string> {
-  const words = text.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
+  const words = wordsOf(text);
   const out = new Set<string>();
   for (let i = 0; i + 2 < words.length; i++) out.add(`${words[i]} ${words[i + 1]} ${words[i + 2]}`);
   return out;
@@ -23,8 +26,7 @@ export function shingleSimilarity(sa: Set<string>, sb: Set<string>): number {
 
 /** Overlap of title words (0..1): share of the shorter title's words found in the other one. */
 export function titleSimilarity(a: string, b: string): number {
-  const words = (s: string) =>
-    new Set(s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter((w) => w.length > 1 && !/^\d+$/.test(w)));
+  const words = (s: string) => new Set(wordsOf(s).filter((w) => w.length > 1 && !/^\d+$/.test(w)));
   const wa = words(a);
   const wb = words(b);
   if (!wa.size || !wb.size) return 0;

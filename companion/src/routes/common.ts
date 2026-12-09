@@ -7,7 +7,7 @@ import type { PostProcessed } from '../../../shared/analysis.ts';
 import { type Application, type ApplicationRef, listApplications, listing, readApplication, scanApplications, setMark } from '../applications.ts';
 import { findSession, mustBeComplete, savedSessions } from '../vacancy-match.ts';
 import { type Mark, inOrder } from '../../../shared/marks.ts';
-import { errorText } from '../../../shared/problems.ts';
+import { errorText, messageOf } from '../../../shared/problems.ts';
 import { moveForms } from '../forms.ts';
 import { refreshMainUrl } from '../main-url.ts';
 import { readSource } from '../source.ts';
@@ -172,7 +172,7 @@ export const jsonOr400 = (run: (c: Context) => Promise<unknown>) => async (c: Co
   try {
     return c.json(await run(c));
   } catch (e) {
-    return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
+    return c.json({ error: messageOf(e) }, 400);
   }
 };
 

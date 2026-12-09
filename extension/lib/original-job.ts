@@ -4,7 +4,7 @@ import { readHirifyReveal, saveHirifyContacts } from './companion.ts';
 import { revealedKey } from './hirify-queue.ts';
 import { saveSource } from './engine-client.ts';
 import { type Revealed, hirifyOriginalText, revealHirify } from './hirify.ts';
-import { messageOf } from './action.ts';
+import { messageOf } from '../../shared/problems.ts';
 import { logProblem } from './problems.ts';
 import { type Settings, loadSettings } from './settings.ts';
 import { type OriginalJob, openHirifyOriginal, originalJobDone, toFront, waitingJobKey } from './source.ts';

@@ -62,10 +62,6 @@ export const isOutcome = (o: unknown): o is Outcome => {
   return !!x && USER_OUTCOMES.includes(x.kind) && typeof x.at === 'string' && (x.at === '' || !Number.isNaN(Date.parse(x.at)));
 };
 
-/**
- * The user's marks of no folder, kept in the browser and as <root>/user-marks.json (the extension's lib/user-data.ts, the
- * companion's user-marks.ts): outcomes and rounds by the vacancy's keys (canonical addresses, analysis ids), Hirify's "Later".
- */
 /** "Later" of the Hirify window (the user's decision, 2026-12-09: an attribute of the vacancy, as its outcome): put off, to come back to. */
 export interface Later {
   at: string;
@@ -76,6 +72,10 @@ export interface Later {
   id?: string;
 }
 
+/**
+ * The user's marks of no folder, kept in the browser and as <root>/user-marks.json (the extension's lib/user-data.ts, the
+ * companion's user-marks.ts): outcomes and rounds by the vacancy's keys (canonical addresses, analysis ids), Hirify's "Later".
+ */
 export interface UserMarks {
   /** When the browser last changed any of it; '' for a copy made before it was kept. */
   changedAt: string;

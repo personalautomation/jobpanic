@@ -8,6 +8,7 @@ import type { BoardRef, SourceResult, WebSearch, WebVacancy } from '../../../sha
 import { refreshMainUrl } from '../main-url.ts';
 import { saveSource, saveWeb, searchOnce, webCandidates, workdayJobs } from '../source.ts';
 import { type Folders, type Settings, rootDirOf, sessionsDirOf, noSessions } from './common.ts';
+import { messageOf } from '../../../shared/problems.ts';
 
 export function sourceRoutes(app: Hono) {
   /**
@@ -27,7 +28,7 @@ export function sourceRoutes(app: Hono) {
       const r = await searchOnce(sessionsDirOf(b.settings), b.sessionId, () => webCandidates(llm, b.vacancy));
       return c.json({ candidates: r.candidates, companyWebsite: r.companyWebsite });
     } catch (e) {
-      return c.json({ error: e instanceof Error ? e.message : String(e), sessionId: b.sessionId }, 500);
+      return c.json({ error: messageOf(e), sessionId: b.sessionId }, 500);
     }
   });
 
@@ -56,7 +57,7 @@ export function sourceRoutes(app: Hono) {
       if (ref) refreshMainUrl(ref.folder, sessionsDir);
       return c.json({ ok: true });
     } catch (e) {
-      return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
+      return c.json({ error: messageOf(e) }, 400);
     }
   });
 }

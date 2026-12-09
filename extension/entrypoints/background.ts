@@ -4,6 +4,7 @@ import type { Dashboard } from '../lib/engine-client.ts';
 import { aboutRequest, handle, serveChat } from '../lib/engine.ts';
 import { logProblem, onProblems, watchErrors } from '../lib/problems.ts';
 import { CODE } from '../lib/version.ts';
+import { messageOf } from '../../shared/problems.ts';
 
 export default defineBackground(() => {
   watchErrors();
@@ -27,7 +28,7 @@ export default defineBackground(() => {
       (ok) => reply({ build: CODE, ok }),
       async (e) => {
         await logProblem(`background: ${m.request.op}`, e, aboutRequest(m.request)); // here, where the stack is; the page only shows it
-        reply({ build: CODE, failed: e instanceof Error ? e.message : String(e) });
+        reply({ build: CODE, failed: messageOf(e) });
       },
     );
     return true; // replies later

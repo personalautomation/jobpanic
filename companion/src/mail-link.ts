@@ -6,7 +6,7 @@ import { tr } from '../../shared/i18n.ts';
 import { type FoundThread, gmailUrl, type LinkedLetter, type MailAnswer, type MailRef, type MailSearch, addLinked, inTelegram, trashWanted } from '../../shared/mail.ts';
 import { applyMark } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
-import { errorText } from '../../shared/problems.ts';
+import { errorText, messageOf } from '../../shared/problems.ts';
 import { type Application, type ApplicationRef, scanApplications, shownSession, updateApplication } from './applications.ts';
 import { type Letter, type MailDeps, changeState, pair, readState, shown, knownMailbox, ownOf } from './mail-state.ts';
 import { readThread } from './mail-read.ts';
@@ -43,7 +43,7 @@ export async function searchMail(rootDir: string, given: string, d: Pick<MailDep
     else problem = r && 'error' in r ? r.error : '?';
   } catch (e) {
     console.warn(`mail: not searched: ${errorText(e)}`);
-    problem = e instanceof Error ? e.message : String(e);
+    problem = messageOf(e);
   }
   const { apps } = scanApplications(rootDir);
   const linkOf = (threadId: string) => {
@@ -147,7 +147,7 @@ async function link(rootDir: string, folder: string, threadId: string, d: MailDe
       if (!stored().length) throw e;
       // Taken away before: its letters are here, also when Gmail does not have them any more.
       console.warn(`mail: a conversation taken away before was not read again: ${errorText(e)}`);
-      problems.push(`${tr('Привязаны сохранённые письма, новых в Gmail прочитать не удалось', 'The saved letters are linked, new ones could not be read in Gmail')}: ${e instanceof Error ? e.message : String(e)}`);
+      problems.push(`${tr('Привязаны сохранённые письма, новых в Gmail прочитать не удалось', 'The saved letters are linked, new ones could not be read in Gmail')}: ${messageOf(e)}`);
       judgement = undefined;
       ({ apps, ref } = read(rootDir, folder));
     }

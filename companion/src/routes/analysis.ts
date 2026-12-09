@@ -14,7 +14,7 @@ import { isHandoff, type MemoryEntry, processRaw } from '../../../shared/handoff
 import { type Match, type SeenMatch, matchAnalysed, repeatByOf, repeatOf, tooShort } from '../../../shared/match.ts';
 import { rawCost } from '../../../shared/price.ts';
 import { type PageCapture, buildPromptFrom } from '../../../shared/prompt.ts';
-import { errorText } from '../../../shared/problems.ts';
+import { errorText, messageOf } from '../../../shared/problems.ts';
 import { toWindowsPath } from '../config.ts';
 import { applicationOf, copyName, ensureApplication, findMasterCv, positionWanted } from '../cv.ts';
 import { sentCvDiff } from '../cv-diff.ts';
@@ -186,7 +186,7 @@ async function analyzeOrRepeat(page: PageCapture, settings: Settings, { force, s
         saveTimings(saved.dir, { matchBeforeMs, modelMs: answered - started, saveMs: stored - answered, matchAfterMs: done - stored, totalMs: done - received });
         return { status: 200, body: { sessionId: saved.id, sessionPath: toWindowsPath(saved.dir), model: out.model, cvFile, ...processed, report, cached: false, previous, source: null } };
       } catch (e) {
-        const error = e instanceof Error ? e.message : String(e);
+        const error = messageOf(e);
         // Never `ahead`: a failed one stays in History, its folder there to see why (no window marks it shown).
         const saved = saveSession({
           sessionsDir, page, system, user, rules, provider: settings.provider, model: settings.model, effort: settings.effort,
@@ -281,7 +281,7 @@ export function analysisRoutes(app: Hono) {
         try {
           processed = processRaw(item.raw);
         } catch (e) {
-          error = e instanceof Error ? e.message : String(e);
+          error = messageOf(e);
         }
       const { page, system, user, rules, effort, durationMs, clientId, raw } = item;
       const saved = saveSession({
@@ -344,7 +344,7 @@ export function analysisRoutes(app: Hono) {
       );
       return c.json({ ok: true });
     } catch (e) {
-      return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
+      return c.json({ error: messageOf(e) }, 400);
     }
   });
 

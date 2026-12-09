@@ -25,6 +25,9 @@ export interface Problem {
   site?: string;
 }
 
+/** The message of anything thrown, for the user (not for the log: see errorText). */
+export const messageOf = (e: unknown): string => (e instanceof Error ? e.message : String(e));
+
 /** An error whose message quotes the page or the model: `log` is the same without the quote, for the log. */
 export const withLog = <E extends Error>(e: E, log: string): E => Object.assign(e, { log });
 

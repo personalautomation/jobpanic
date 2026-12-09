@@ -9,7 +9,7 @@ import { type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplic
 import { sentByProof } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
 import { sumCosts } from '../../shared/price.ts';
-import { errorText } from '../../shared/problems.ts';
+import { errorText, messageOf } from '../../shared/problems.ts';
 import { type ApplicationRef, readApplication, scanApplications, shownSession, updateApplication } from './applications.ts';
 import { GMAIL_MODEL, gmail } from './gmail.ts';
 import { type LlmSettings, runStructured } from './llm.ts';
@@ -248,7 +248,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     } catch (e) {
       // The others are still read; these are tried again by the next check.
       console.warn(`mail: letters not read: ${errorText(e)}`);
-      problems.push(e instanceof Error ? e.message : String(e));
+      problems.push(messageOf(e));
     } finally {
       passed += ids.length;
     }
@@ -271,7 +271,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     if (notices && read - fromGmail === fresh.length) changeState(rootDir, (s) => void (s.telegramUntil = now.toISOString()));
   } catch (e) {
     console.warn(`mail: Hirify's messages in Telegram not read: ${errorText(e)}`);
-    problems.push(`${tr('Сообщения Hirify в Telegram не разобраны', "Hirify's messages in Telegram were not read")}: ${e instanceof Error ? e.message : String(e)}`);
+    problems.push(`${tr('Сообщения Hirify в Telegram не разобраны', "Hirify's messages in Telegram were not read")}: ${messageOf(e)}`);
   }
   progress('trash', 0.9, passed, toRead.length);
   const old = await readOldFacts(apps, d);

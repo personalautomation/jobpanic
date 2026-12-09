@@ -17,7 +17,7 @@ import { type Lang, getLang, setLang, tr } from '../../shared/i18n.ts';
 import { type Analysed, matchAnalysed, repeatByOf, repeatOf, tooShort } from '../../shared/match.ts';
 import { RULE_FILES, type Rules, buildPromptFrom, isRules, localRuleName } from '../../shared/prompt.ts';
 import { WEB_SCHEMA, WEB_SYSTEM, type WebAnswer, type WebSearch, type WebVacancy, webPrompt, webSearch } from '../../shared/source.ts';
-import { withLog } from '../../shared/problems.ts';
+import { messageOf, withLog } from '../../shared/problems.ts';
 import { canonicalUrl, hostOf, withRole } from '../../shared/urls.ts';
 import { type AnalyzeResponse, type Application, CompanionOffline, type HistoryData, type SavedVacancy, type SessionMeta, folders, pushSettings, request } from './companion.ts';
 import type { Analyzed, ChatQuestion, ChatReply, ChatState, Dashboard, Checked, EngineRequest, History, KnownStatus, LocalAnswer, Refused, Saved } from './engine-client.ts';
@@ -121,7 +121,7 @@ async function analyze(s: Settings, page: PageCapture, sourceOf?: string): Promi
       void logProblem('the API refused the browser: analysis', e);
       return { useCompanion };
     }
-    return failed(e instanceof Error ? e.message : String(e), e);
+    return failed(messageOf(e), e);
   }
 }
 
@@ -518,7 +518,7 @@ async function openChat(s: Settings, id: string) {
       offline = !(await call);
     } catch (e) {
       await logProblem('chat: not read from the companion', e, { sessionId: id });
-      error = e instanceof Error ? e.message : String(e);
+      error = messageOf(e);
     }
   };
   if (!row) {
@@ -609,7 +609,7 @@ export function serveChat(port: { postMessage: (m: ChatReply) => void; onMessage
       void keepAwake(flush).catch(() => {});
     } catch (e) {
       await logProblem('chat', e, { sessionId: m.id });
-      reply({ error: e instanceof Error ? e.message : String(e) });
+      reply({ error: messageOf(e) });
     }
   });
 }

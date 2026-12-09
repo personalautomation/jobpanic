@@ -24,6 +24,7 @@ import { scanApplications } from './applications.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { isRevealed } from './telegram-send.ts';
 import { syncUserMarks } from './user-marks.ts';
+import { messageOf } from '../../shared/problems.ts';
 
 const dir = (rootDir: string) => path.join(rootDir, 'hirify');
 const readJson = <T,>(file: string, empty: T): T => {
@@ -127,7 +128,7 @@ async function prepare(s: SavedSettings, i: QueueItem, again: boolean): Promise<
     if (e instanceof HirifyGone) return update(rootDir, key, { ...tag, status: 'gone' });
     // Only its kind in the journal: an analysis's error can quote the page or the model (its cause is in the session's error.txt).
     console.warn(`hirify prepare ${key}: failed (${(e as Error)?.name ?? 'error'})`);
-    update(rootDir, key, { ...tag, status: 'failed', error: e instanceof Error ? e.message : String(e) });
+    update(rootDir, key, { ...tag, status: 'failed', error: messageOf(e) });
   }
 }
 

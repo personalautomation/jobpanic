@@ -1,6 +1,6 @@
 // The panel's side of recording the forms the user fills in: while it is open, it keeps a recorder
 // (lib/form-recorder.ts) in every frame of its tab. Its ports close with it, and the recorders stop.
-import { withLog } from '../../shared/problems.ts';
+import { messageOf, withLog } from '../../shared/problems.ts';
 import { OldBackground } from './engine-client.ts';
 import type { FormAfter, FormRequest } from '../../shared/forms.ts';
 import { FORMS_PORT, type PanelMessage, type RecorderMessage } from './form-recorder.ts';
@@ -109,7 +109,7 @@ export function watchForms(
       const found = await browser.scripting.executeScript({ target: { tabId, ...target }, files: ['/form-recorder.js'], injectImmediately: true });
       found.forEach((f) => connect(f.documentId, f.frameId));
     } catch (e) {
-      if (!closed && !NO_PAGE.test(e instanceof Error ? e.message : String(e))) onError(e);
+      if (!closed && !NO_PAGE.test(messageOf(e))) onError(e);
     }
   }
 

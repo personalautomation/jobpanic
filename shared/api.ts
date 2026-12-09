@@ -60,7 +60,7 @@ export function readAnswer<T>(msg: any): T {
   const texts = content.flatMap((b) => (b.type === 'text' ? [b.text] : []));
   const joined = content.slice(lastTool + 1).flatMap((b) => (b.type === 'text' ? [b.text] : [])).join('');
   // Joined first (citations split the JSON), then the last block alone (a short preamble before it).
-  for (const text of [joined, texts[texts.length - 1]]) {
+  for (const text of [joined, texts.at(-1)]) {
     if (!text) continue;
     try {
       return JSON.parse(text) as T;

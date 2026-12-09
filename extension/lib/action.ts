@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { messageOf } from '../../shared/problems.ts';
 import { logProblem } from './problems.ts';
 
-export const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
+export { messageOf };
 
 /** Something a click starts: one at a time, its error is shown by the caller and goes to the log (`failed`: fixed words). */
 export function useAction(sessionId?: string) {

@@ -14,6 +14,7 @@ import { type TelegramChatKind, type TelegramContact, type TelegramSent, telegra
 import { audit } from './audit.ts';
 import { type Application, type ApplicationRef, readApplication, reportedOf, updateApplication } from './applications.ts';
 import { ruleFile } from './config.ts';
+import { messageOf } from '../../shared/problems.ts';
 
 /** The username written in the text as @name, t.me/name or telegram.me/name (not a part of a word, an address or a path). */
 const inText = (text: string, username: string) => new RegExp(`(?<![A-Za-z0-9_])(?:@|(?:t|telegram)\\.me/)${username}(?![A-Za-z0-9_])`, 'i').test(text);
@@ -202,7 +203,7 @@ export async function sendApplication(
   try {
     telegram = await getSender();
   } catch (e) {
-    return refuse(sendable, e instanceof Error ? e.message : String(e));
+    return refuse(sendable, messageOf(e));
   }
   let closed: Promise<void> | undefined; // `before`, once, right before the first file goes
   for (const username of sendable) {
@@ -223,7 +224,7 @@ export async function sendApplication(
         audit(rootDir, 'telegram', [{ ...line(username, e.message), at: sent.at, chat: chat.title }]);
       }
     } catch (e) {
-      fail(username, e instanceof Error ? e.message : String(e));
+      fail(username, messageOf(e));
       continue;
     }
     result.sent.push(sent);
@@ -233,7 +234,7 @@ export async function sendApplication(
         a.telegram = { ...a.telegram, sent: [...(a.telegram?.sent ?? []), sent] };
       });
     } catch (e) {
-      result.failed.push({ to: sent.to, error: `${tr('Не записано в application.json', 'Not written to application.json')}: ${e instanceof Error ? e.message : String(e)}` });
+      result.failed.push({ to: sent.to, error: `${tr('Не записано в application.json', 'Not written to application.json')}: ${messageOf(e)}` });
     }
   }
   return result;

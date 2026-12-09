@@ -9,6 +9,7 @@ import { unaskedLines } from './gmail.ts';
 import { type Letter, type MailDeps, audit, briefly, changeState, idOf, readState, unknownLetter, vacancyOf } from './mail-state.ts';
 import { writeLetter } from './mail-save.ts';
 import { byHirifyMail } from './mail-read.ts';
+import { messageOf } from '../../shared/problems.ts';
 
 /** Hirify's refusal of an application that is no vacancy here (the letters the model calls refusals): saved in <root>/mail/hirify, then to the trash. */
 export function trashLoose(rootDir: string, letters: Letter[]): void {
@@ -30,7 +31,7 @@ export interface Trashed {
 
 /** Moves the saved receipts and refusals to the trash in Gmail, also those that could not be moved before. Never throws: they are saved. */
 export const trashReceipts = (rootDir: string, d: MailDeps): Promise<Trashed> =>
-  moveReceipts(rootDir, d).catch((e) => ({ changed: [], moved: 0, letters: [], costUsd: null, problems: [e instanceof Error ? e.message : String(e)] }));
+  moveReceipts(rootDir, d).catch((e) => ({ changed: [], moved: 0, letters: [], costUsd: null, problems: [messageOf(e)] }));
 
 async function moveReceipts(rootDir: string, d: MailDeps): Promise<Trashed> {
   const { apps } = scanApplications(rootDir);
@@ -68,7 +69,7 @@ type Labeled = { labeled: MailBrief[]; problems: string[]; costUsd: number | nul
 
 /** Gives the letters about work WORK_LABEL in Gmail (made when there is none), also those that failed before. Never throws. */
 export const labelWork = (rootDir: string, d: MailDeps): Promise<Labeled> =>
-  putLabel(rootDir, d).catch((e) => ({ labeled: [], costUsd: null, problems: [`${tr('Ярлык Gmail не поставлен', 'The Gmail label was not set')}: ${e instanceof Error ? e.message : String(e)}`] }));
+  putLabel(rootDir, d).catch((e) => ({ labeled: [], costUsd: null, problems: [`${tr('Ярлык Gmail не поставлен', 'The Gmail label was not set')}: ${messageOf(e)}`] }));
 
 async function putLabel(rootDir: string, d: MailDeps): Promise<Labeled> {
   // Where Gmail is called: a message of Telegram is never labelled there, whoever put it in the list.

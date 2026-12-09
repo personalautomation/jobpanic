@@ -1,4 +1,4 @@
-// Shared between the companion (Node) and the extension (browser). No dependencies.
+// The analysis's questions, schema, post-processing and report: the same in the companion (Node) and the extension (browser).
 
 import { q, tr } from './i18n.ts';
 

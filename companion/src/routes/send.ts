@@ -16,6 +16,7 @@ import { applicationOf } from '../cv.ts';
 import { saveAndCloseDocument } from '../word.ts';
 import { type SessionMeta, sessionDir } from '../sessions.ts';
 import { type Folders, rootDirOf, sessionsDirOf, inFolderOrder, closeSent, jsonOr400, fromTelegram, pageFolder, withWindowsFolder, bodyOf } from './common.ts';
+import { messageOf } from '../../../shared/problems.ts';
 
 /** The ticked recipients of a sending, its folder and the analysis's answer (telegramTarget). */
 async function sending(c: Context, none: string): Promise<{ s: Folders; to: string[] } & ReturnType<typeof telegramTarget>> {
@@ -70,7 +71,7 @@ export function sendRoutes(app: Hono) {
     let telegramError = '';
     if (contacts.length) {
       // Briefly: the panel waits for this list. Only Telegram's "not found" (400) says a name is missing; a timeout, a rate limit or a refusal says nothing.
-      const sender = await fromTelegram(telegramSender(), 30_000).catch((e: unknown) => ((telegramError = e instanceof Error ? e.message : String(e)), null));
+      const sender = await fromTelegram(telegramSender(), 30_000).catch((e: unknown) => ((telegramError = messageOf(e)), null));
       if (sender)
         await Promise.all(contacts.map(async (t) => (t.chat = await fromTelegram(sender.resolve(t.username), 8000).then((r) => r.chat, (e) => (e instanceof TelegramError && e.code === 400 ? 'missing' as const : 'unknown' as const)))));
     }

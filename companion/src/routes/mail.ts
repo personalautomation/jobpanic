@@ -13,6 +13,7 @@ import { type HirifyApplication, isHirifyApplication } from '../../../shared/tel
 import { hirifyNotices } from '../telegram.ts';
 import { linkThread, searchMail, unlinkThread } from '../mail-link.ts';
 import { type Folders, type Settings, rootDirOf, sessionsDirOf, applyMarks, jsonOr400, withWindowsFolders, pageFolder } from './common.ts';
+import { messageOf } from '../../../shared/problems.ts';
 
 /**
  * The applications sent through Hirify as marks dated by Hirify, for the vacancies analysed here (by their page on
@@ -54,7 +55,7 @@ export function mailRoutes(app: Hono) {
       const applications = withWindowsFolders(r.applications);
       return c.json({ ...r, applications: [...marked.filter((m) => !applications.some((a) => a.folder === m.folder)), ...applications] });
     } catch (e) {
-      return c.json({ error: e instanceof Error ? e.message : String(e) }, 500);
+      return c.json({ error: messageOf(e) }, 500);
     }
   });
 

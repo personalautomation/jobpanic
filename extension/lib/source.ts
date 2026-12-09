@@ -9,6 +9,7 @@ import { type LocalAnswer, searchBoards, searchWebDirect } from './engine-client
 import { logProblem, withDetails } from './problems.ts';
 import { type PageCapture, capturePage } from './extract.ts';
 import type { Settings } from './settings.ts';
+import { messageOf } from '../../shared/problems.ts';
 
 interface Candidate {
   url: string;
@@ -152,7 +153,7 @@ export async function findSource(
   } catch (e) {
     if (e instanceof CompanionOffline) throw e;
     void logProblem('source search failed', e, { site: hostOf(base.url), sessionId: id });
-    return { status: 'error', error: e instanceof Error ? e.message : String(e), checkedAt: now() };
+    return { status: 'error', error: messageOf(e), checkedAt: now() };
   }
   const maybe = checked.filter(plausible).sort((a, b) => b.similarity - a.similarity);
   return maybe.length

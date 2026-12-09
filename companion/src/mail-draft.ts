@@ -21,6 +21,7 @@ import { type Gmail, type Returned, recipientsOf, unaskedLines } from './gmail.t
 import { CLI_WORKDIR } from './llm.ts';
 import { ownOf } from './mail-state.ts';
 import { notSendable, templateFor, titleOf, vacancyFileText, vacancyLink } from './telegram-send.ts';
+import { messageOf } from '../../shared/problems.ts';
 
 const ADDRESS = /^[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[A-Za-z]{2,}$/;
 
@@ -113,7 +114,7 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
   try {
     await before?.();
   } catch (e) {
-    return refuse(e instanceof Error ? e.message : String(e));
+    return refuse(messageOf(e));
   }
 
   const letter = offer ? replyLetter(processed, offer) : draftLetter(processed, vacancyLink(app), app.title);
@@ -145,7 +146,7 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
     if (made) recipients = recipientsOf(made.input);
     audit(rootDir, 'gmail', unaskedLines({ ...run, unasked: calls.filter((c) => c !== made) }, action, now().toISOString()).map((l) => ({ ...l, vacancy: reportedOf(app), file: app.cvFile })));
   } catch (e) {
-    returned = { error: e instanceof Error ? e.message : String(e) };
+    returned = { error: messageOf(e) };
   } finally {
     fs.rmSync(path.dirname(copy), { recursive: true, force: true });
   }

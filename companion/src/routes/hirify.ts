@@ -16,6 +16,7 @@ import { saveSettings, savedSettings } from '../saved-settings.ts';
 import { markShown } from '../sessions.ts';
 import { findMatches, savedSessions } from '../vacancy-match.ts';
 import { savedResponse } from './analysis.ts';
+import { messageOf } from '../../../shared/problems.ts';
 
 /** An entry without what Hirify gave (the texts): what the window polls. `revealed`: its analysis was revealed (hirify.json). */
 const brief = ({ read, ...p }: Prepared, sessionsDir: string) => ({
@@ -130,7 +131,7 @@ export function hirifyRoutes(app: Hono) {
     try {
       await fromTelegram(markHirifyRead(messageId));
     } catch (e) {
-      audit(rootDirOf(b), 'telegram', [line(e instanceof Error ? e.message : String(e))]);
+      audit(rootDirOf(b), 'telegram', [line(messageOf(e))]);
       throw e;
     }
     audit(rootDirOf(b), 'telegram', [line()]);
