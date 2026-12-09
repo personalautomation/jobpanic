@@ -173,22 +173,30 @@ const newest = <T extends { at: string }>(list: T[]): T | undefined => [...list]
 /** An analysis belongs to the application that lists it, else has its address. The rest with one address and company are one vacancy. */
 export function vacancies({ applications, analyses, notes, costs = [], outcomes = {}, rounds = {} }: Source, now = Date.now()): Vacancy[] {
   const marks = { outcomes, rounds };
+  // Each address made canonical once: the matching below compares every analysis with every vacancy.
+  const known = new Map<string, string>();
+  const canon = (u: string) => known.get(u) ?? known.set(u, canonicalUrl(u)).get(u)!;
+  // The first application that lists the id, or has the address (as a search in their order would find).
+  const byId = new Map<string, Application>();
+  const byUrl = new Map<string, Application>();
+  for (const a of applications) {
+    for (const id of a.sessionIds) if (!byId.has(id)) byId.set(id, a);
+    for (const u of a.urls ?? []) if (canon(u) && !byUrl.has(canon(u))) byUrl.set(canon(u), a);
+  }
   const groups = new Map<Application, Analysis[]>(applications.map((a) => [a, []]));
   const loose: Analysis[][] = [];
   for (const x of [...analyses].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
-    const url = canonicalUrl(x.url);
-    const app =
-      applications.find((a) => a.sessionIds.some((id) => id === x.id || id === x.clientId)) ??
-      (url ? applications.find((a) => a.urls?.some((u) => canonicalUrl(u) === url)) : undefined);
-    const same = !app && url ? loose.find(([y]) => canonicalUrl(y!.url) === url && sameCompany(y!.result.vacancy.company, x.result.vacancy.company)) : undefined;
+    const url = canon(x.url);
+    const app = byId.get(x.id) ?? (x.clientId ? byId.get(x.clientId) : undefined) ?? (url ? byUrl.get(url) : undefined);
+    const same = !app && url ? loose.find(([y]) => canon(y!.url) === url && sameCompany(y!.result.vacancy.company, x.result.vacancy.company)) : undefined;
     if (app) groups.get(app)!.push(x);
     else if (same) same.push(x);
     else loose.push([x]);
   }
   // An analysis of an original posting found from another one joins that one's vacancy, also without a folder.
-  const origins = (list: Analysis[]) => list.flatMap((y) => (y.sourceUrl ? [canonicalUrl(y.sourceUrl)] : []));
+  const origins = (list: Analysis[]) => list.flatMap((y) => (y.sourceUrl ? [canon(y.sourceUrl)] : []));
   for (const g of [...loose]) {
-    const home = [...groups.values(), ...loose].find((h) => h !== g && g.some((x) => origins(h).includes(canonicalUrl(x.url))));
+    const home = [...groups.values(), ...loose].find((h) => h !== g && g.some((x) => origins(h).includes(canon(x.url))));
     if (!home) continue;
     home.push(...g);
     home.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
