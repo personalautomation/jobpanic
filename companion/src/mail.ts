@@ -246,8 +246,8 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
         return [];
       });
       if (!got.length) continue;
-      // Only new letters: one saved before has the line in its saved text already.
-      costs.push(await addInvites(d.gmail, got.flat(), (l) => !seen.has(l.id) && !linkedTo(apps, l.threadId)?.app.mail?.some((m) => m.id === l.id), problems));
+      // Only letters not saved: one saved has the line in its saved text already (one only seen, asked about or left out, has not).
+      costs.push(await addInvites(d.gmail, got.flat(), (l) => !linkedTo(apps, l.threadId)?.app.mail?.some((m) => m.id === l.id), problems));
       reached('judge', passed + ids.length / 2);
       await judgeAndTake(got);
     } catch (e) {

@@ -73,10 +73,12 @@ export function inviteLine(ics: string, filename: string): string | null {
   const event = lines.slice(lines.findIndex((l) => /^BEGIN:VEVENT/i.test(l)));
   const prop = (name: string, from = lines) => from.find((l) => new RegExp(`^${name}[;:]`, 'i').test(l));
   const start = event[0] && /^BEGIN:VEVENT/i.test(event[0]) ? prop('DTSTART', event) : undefined;
-  const m = start?.match(/^DTSTART((?:;[^:]*)?):(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})\d{0,2}(Z?))?\s*$/i);
+  // A parameter's value may be quoted, with colons inside: TZID="(UTC+00:00) Dublin, Edinburgh, Lisbon, London".
+  const m = start?.match(/^DTSTART((?:;(?:[^:;"]|"[^"]*")*)*):(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})\d{0,2}(Z?))?\s*$/i);
   if (!m) return null;
   const [, params, y, mo, d, h, mi, utc] = m;
-  const zone = params!.match(/;TZID=("?)([^;:"]+)\1/i)?.[2];
+  const tz = params!.match(/;TZID=(?:"([^"]*)"|([^;]+))/i);
+  const zone = tz?.[1] ?? tz?.[2];
   const when = !h ? `${y}-${mo}-${d}` : utc ? `${y}-${mo}-${d}T${h}:${mi}:00Z` : `${y}-${mo}-${d}T${h}:${mi} (${zone ? `time zone: ${zone}` : 'no time zone'})`;
   const cancelled = /^METHOD:CANCEL/i.test(prop('METHOD') ?? '') || /^STATUS:CANCELLED/i.test(prop('STATUS', event) ?? '');
   return `Calendar invitation attached (${filename.replace(/[\r\n]/g, ' ').slice(0, 80)}): starts ${when}${cancelled ? ', cancelled' : ''}`;
@@ -91,6 +93,8 @@ function readDownloaded(data: unknown): string | null {
   if (!file) return /BEGIN:VCALENDAR/i.test(text) ? text : null;
   try {
     return fs.readFileSync(file, 'utf8');
+  } catch {
+    return null;
   } finally {
     fs.rmSync(file, { force: true });
   }

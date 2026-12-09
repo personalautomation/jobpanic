@@ -777,6 +777,7 @@ it('reads an invitation: its start in UTC, a day, a cancellation; nothing withou
   expect(inviteLine(ev('BEGIN:VEVENT\nDTSTART:20261210T113000Z\nEND:VEVENT'), 'a.ics')).toBe('Calendar invitation attached (a.ics): starts 2026-12-10T11:30:00Z');
   expect(inviteLine(ev('BEGIN:VEVENT\nDTSTART;VALUE=DATE:20261210\nSTATUS:CANCELLED\nEND:VEVENT'), 'a.ics')).toBe('Calendar invitation attached (a.ics): starts 2026-12-10, cancelled');
   expect(inviteLine(ev('METHOD:CANCEL\nBEGIN:VEVENT\nDTSTART;TZID="Europe/Lisbon":20261210T113000\nEND:VEVENT'), 'a.ics')).toBe('Calendar invitation attached (a.ics): starts 2026-12-10T11:30 (time zone: Europe/Lisbon), cancelled');
+  expect(inviteLine(ev('BEGIN:VEVENT\nDTSTART;TZID="(UTC+00:00) Dublin, Edinburgh, Lisbon, London":20261210T123000\nEND:VEVENT'), 'a.ics')).toBe('Calendar invitation attached (a.ics): starts 2026-12-10T12:30 (time zone: (UTC+00:00) Dublin, Edinburgh, Lisbon, London)');
   expect(inviteLine(ev('BEGIN:VTIMEZONE\nDTSTART:16010101T030000\nEND:VTIMEZONE'), 'a.ics')).toBeNull();
 });
 
