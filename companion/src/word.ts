@@ -216,10 +216,15 @@ export async function closeFolderWindows(folder: string): Promise<void> {
   }
 }
 
+/** Saves and closes the resume in Word if it is open; throws when Word could not (before sending: what goes out is what was saved). */
+export async function saveAndCloseDocument(file: string): Promise<void> {
+  await runScript('close-doc.ps1', file, 30_000);
+}
+
 /** Saves and closes the resume in Word if it is open (after the application went out). Best effort. */
 export async function closeDocument(file: string): Promise<void> {
   try {
-    await runScript('close-doc.ps1', file, 30_000);
+    await saveAndCloseDocument(file);
   } catch (e) {
     console.error(`Не удалось закрыть документ в Word: ${e instanceof Error ? e.message : e}`);
   }

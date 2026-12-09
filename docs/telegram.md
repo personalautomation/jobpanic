@@ -20,7 +20,7 @@ vacancy's analyses that is in the folder's vacancy.md, and one Hirify gave (`hir
 sending and their messages shown like those linked by hand; one unlinked on the page is kept in `telegram.removed`, never linked or offered again. Every sending, done, failed or refused, is an audit line (channel telegram).
 E-mail: next to it, "✉ Draft in Gmail" makes ONE Gmail DRAFT, and "📨 Send" (the user's decision, 2026-12-04: the text is shown, so the
 user can judge it) sends that letter at once (`send_message`, `/sessions/:id/email/send`; audited as `send`, channel gmail; it marks the
-application sent, as Telegram's does; an address gets it once, refused after). Before either, and before Telegram's, once their checks passed, the resume open in Word is saved and closed (`saveAndClose`).
+application sent, as Telegram's does; an address gets it once, refused after). Before either, and before Telegram's, once their checks passed, the resume open in Word is saved and closed (`saveAndClose`); when Word cannot save it, nothing is sent and the panel shows why.
 The draft (`companion/src/mail-draft.ts`, `/sessions/:id/email/draft`, connector tool `create_draft` alone in its run), to the ticked
 addresses (the letter sent the same way, its tool `send_message`) of the analysis's `contacts` to apply to (`apply`; one for privacy requests, questions or press, or one the model was unsure about, is not offered: the user's decision, 2026-12-08, a recruiter it missed is written to from Gmail) that are written whole in the folder's vacancy.md, and those linked by hand (never one unlinked, `emailsRemoved`), all ticked at first: the resume
 attached by a file reference (`sha256:<hash>:<path>`, filled in by Claude Code: its bytes never pass through the model; only a file in

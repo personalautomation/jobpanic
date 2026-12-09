@@ -13,7 +13,7 @@ import { autoTelegram, caption, sendApplication, telegramContacts, vacancyFileTe
 import { draftLetter, makeDraft, replyLetter, vacancyEmails } from '../mail-draft.ts';
 import { gmail } from '../gmail.ts';
 import { applicationOf } from '../cv.ts';
-import { closeDocument } from '../word.ts';
+import { saveAndCloseDocument } from '../word.ts';
 import { type SessionMeta, sessionDir } from '../sessions.ts';
 import { type Folders, rootDirOf, sessionsDirOf, inFolderOrder, closeSent, jsonOr400, fromTelegram, pageFolder, withWindowsFolder, bodyOf } from './common.ts';
 
@@ -35,9 +35,12 @@ function markSent(ref: ApplicationRef, at: string | undefined) {
   return withWindowsFolder(ref.folder, app);
 }
 
-/** The resume open in Word is saved and closed before it is sent (the user's decision, 2026-12-04): what goes out is what was saved. */
+/**
+ * The resume open in Word is saved and closed before it is sent (the user's decision, 2026-12-04): what goes out is what was
+ * saved, so a save that failed stops the sending.
+ */
 async function saveAndClose(ref: ApplicationRef): Promise<void> {
-  if (ref.app.cvFile) await closeDocument(path.join(ref.folder, ref.app.cvFile));
+  if (ref.app.cvFile) await saveAndCloseDocument(path.join(ref.folder, ref.app.cvFile));
 }
 
 /**
