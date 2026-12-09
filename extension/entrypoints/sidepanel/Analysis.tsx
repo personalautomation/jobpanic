@@ -1,7 +1,7 @@
 import { TelegramSend } from '../../lib/TelegramSend.tsx';
 import { useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { likelyAction } from '../../lib/likely.ts';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   type QuestionId,
   type Score,
@@ -196,7 +196,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
             </div>
           </div>
           {/* Collected to train a filter later (the user's decision, 2026-12-08); older analyses have none. */}
-          {r.score && <ScoreRing score={r.score} failed={d.template === 'not_mine' ? [] : failed} />}
+          {r.score && <ScoreRing key={d.clientId ?? d.sessionId} score={r.score} failed={d.template === 'not_mine' ? [] : failed} />}
         </div>
       </section>
 
@@ -240,21 +240,38 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
   );
 }
 
-/** The overall score as a ring beside the title; a red dot on it: the filters that failed (their banner is gone). */
+/** How long the score's justification stays open when the analysis is shown (the user's decision, 2026-12-09). */
+const SCORE_OPEN_MS = 6000;
+
+/**
+ * The overall score as a ring beside the title; a red dot on it: the filters that failed (their banner is gone). Its
+ * justification is open for a few seconds when the analysis is shown, then on hover: one sentence a line.
+ */
 function ScoreRing({ score, failed }: { score: Score; failed: QuestionId[] }) {
   const value = clampPct(score.value);
   const r = 18;
   const length = 2 * Math.PI * r;
   const tone = value >= 60 ? 'yes' : value >= 40 ? 'maybe' : 'no';
-  const failedLine = failed.length ? `${failedText(failed)}\n` : '';
+  const [shown, setShown] = useState(true);
+  const [hover, setHover] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setShown(false), SCORE_OPEN_MS);
+    return () => clearTimeout(t);
+  }, []);
+  const sentences = score.justification.split(/(?<=[.!?])\s+/).filter(Boolean);
   return (
-    <div className={`score-ring ${tone}`} title={`${failedLine}${tr('Общий скоринг', 'Overall score')}: ${value}/100\n${score.justification}`}>
+    <div className={`score-ring ${tone}`} onMouseEnter={() => setHover(true)} onMouseLeave={() => (setHover(false), setShown(false))}>
       {failed.length > 0 && <i className="failed-dot" />}
       <svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
         <circle cx="22" cy="22" r={r} className="track" />
         <circle cx="22" cy="22" r={r} className="bar" strokeDasharray={`${(length * value) / 100} ${length}`} transform="rotate(-90 22 22)" />
       </svg>
       <span>{value}</span>
+      {(shown || hover) && sentences.length > 0 && (
+        <div className="score-why" role="tooltip">
+          {sentences.map((x, i) => <p key={i}>{x}</p>)}
+        </div>
+      )}
     </div>
   );
 }

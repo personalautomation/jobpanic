@@ -226,7 +226,7 @@ export function cvTemplate(r: AnalysisResult): CvTemplate {
 
 export const templateLabel = (t: Template): string => (t === 'not_mine' ? tr('не моя', 'not mine') : t === 'pmo' ? PMO_LABEL : 'PM');
 
-/** "Не пройдены фильтры: 2, 3": the report, the panel's banner and the score ring's tooltip. */
+/** "Не пройдены фильтры: 2, 3": the report and the panel's banner. */
 export const failedText = (failed: QuestionId[]): string => `${tr('Не пройдены фильтры', 'Failed filters')}: ${failed.map(lineNumber).join(', ')}`;
 
 export function failedFilters(r: AnalysisResult): QuestionId[] {

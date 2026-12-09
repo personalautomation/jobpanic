@@ -71,6 +71,13 @@ h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: v
 .score-ring .bar { stroke: currentColor; stroke-linecap: round; }
 .score-ring .failed-dot { position: absolute; top: 0; right: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--no); border: 2px solid var(--bg, #fff); }
 .score-ring span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; font-weight: 600; }
+.score-why {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 20; width: min(340px, 85vw); cursor: default;
+  background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, .15); padding: 10px 12px; font-size: 13.5px; line-height: 1.5; font-weight: normal;
+}
+.score-why p { margin: 0; }
+.score-why p + p { margin-top: 6px; }
 .answers { margin: 0; padding-left: 0; list-style: none; }
 .answers li { padding: 2px 0; }
 b.yes { color: var(--yes); }
