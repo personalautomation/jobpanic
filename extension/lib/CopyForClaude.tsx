@@ -24,7 +24,7 @@ async function report(): Promise<string> {
   ].join('\n');
 }
 
-/** Every error banner, so none lacks "Copy for Claude". reload: only reloading the extension helps; small: inside a form or a list. */
+/** Every error banner, so none lacks "Copy for Claude" (a short error text beside a button has none: the user's decision). reload: only reloading the extension helps; small: inside a form or a list. */
 export function ErrorBanner({ message, reload, small }: { message: string; reload?: boolean; small?: boolean }) {
   return (
     <div className={small ? 'banner error small' : 'banner error'}>
