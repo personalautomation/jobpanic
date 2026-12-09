@@ -28,12 +28,14 @@ export function laterOf(list: unknown[] = []): Record<string, Later> {
 async function local(): Promise<UserMarks> {
   const got = await browser.storage.local.get([CHANGED, OLD_LATER, ...Object.values(KEYS)]);
   const later = { ...laterOf(got[OLD_LATER] as unknown[] | undefined), ...((got[KEYS.later] as UserMarks['later'] | undefined) ?? {}) };
+  // Turned into the new form: a change, so that the disk gets it (the companion reads `later`).
+  const changedAt = got[OLD_LATER] ? new Date().toISOString() : ((got[CHANGED] as string | undefined) ?? '');
   if (got[OLD_LATER]) {
-    await browser.storage.local.set({ [KEYS.later]: later });
+    await browser.storage.local.set({ [KEYS.later]: later, [CHANGED]: changedAt });
     await browser.storage.local.remove(OLD_LATER);
   }
   return {
-    changedAt: (got[CHANGED] as string | undefined) ?? '',
+    changedAt,
     outcomes: (got[KEYS.outcomes] as UserMarks['outcomes'] | undefined) ?? {},
     rounds: (got[KEYS.rounds] as UserMarks['rounds'] | undefined) ?? {},
     later,

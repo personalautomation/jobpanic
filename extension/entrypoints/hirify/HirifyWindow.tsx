@@ -122,10 +122,10 @@ export function HirifyWindow() {
       const s = await loadSettings();
       const finished = (p: Prepared | null | undefined) => p?.status === 'done' || p?.status === 'failed' || p?.status === 'gone';
       let r = force ? undefined : await hirifyItem(s, key);
-      if (!finished(r?.prepared)) {
+      // Failed before: on the screen it is tried again (the companion does so for the item shown).
+      if (!finished(r?.prepared) || r?.prepared?.status === 'failed') {
         await hirifyPrepare(s, key, force);
-        let asked = false;
-        const since = Date.now();
+        let since = Date.now();
         for (;;) {
           await new Promise((ok) => setTimeout(ok, 1500));
           r = await hirifyItem(s, key);
@@ -133,11 +133,14 @@ export function HirifyWindow() {
           if (p?.read) set(p.read);
           if (finished(p)) break;
           if (p?.status === 'analysing') loading('claude');
-          // Not taken up in 30 s: busy with another one (one at a time, waited for), or without the settings (said).
-          if (!asked && Date.now() - since > 30_000 && (!p || p.status === 'waiting')) {
-            asked = true;
-            if (!(await hirifyPrepared(s)).ready)
-              throw new Error(tr('У companion нет настроек расширения: откройте их и сохраните.', 'The companion has no settings of the extension: open them and save them.'));
+          // Not taken up, every 30 s: busy with another one (one at a time: waited for), else said — without the settings, or
+          // with nothing on its way (its work stopped: the queue not read, Telegram not answering; the journal says why).
+          if (Date.now() - since > 30_000 && (!p || p.status === 'waiting')) {
+            since = Date.now();
+            const now = await hirifyPrepared(s);
+            if (!now.ready) throw new Error(tr('У companion нет настроек расширения: откройте их и сохраните.', 'The companion has no settings of the extension: open them and save them.'));
+            if (!Object.values(now.prepared).some((x) => x.status === 'reading' || x.status === 'analysing'))
+              throw new Error(tr('Companion не готовит эту вакансию: его работа остановилась (журнал companion). Нажмите ↻.', 'The companion is not preparing this vacancy: its work stopped (the companion\'s journal). Press ↻.'));
           }
         }
       }
@@ -409,6 +412,11 @@ export function HirifyWindow() {
             noOriginal
             archived={entry.archived}
           />
+        )}
+        {entry?.state.kind === 'error' && (
+          <p className="small">
+            <a href="#" title={tr('Проанализировать заново: новый платный вызов', 'Analyse again: a new paid call')} onClick={(e) => (e.preventDefault(), void analyse(item!, true))}>↻ {tr('Проанализировать заново', 'Analyse again')}</a>
+          </p>
         )}
         <SkippedList skipped={skipped} />
         <LaterList later={later} setLater={setLaterState} />

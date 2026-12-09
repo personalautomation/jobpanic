@@ -10,6 +10,7 @@ import path from 'node:path';
 import { AHEAD, type Decisions, type HirifyDecisions, type Prepared, type QueueItem, decisionsOf, itemKey, letterPage, mailItem } from '../../shared/hirify.ts';
 import { HirifyGone, readHirifyVacancy } from './hirify-vacancy.ts';
 import { inLang } from './lang.ts';
+import { tr } from '../../shared/i18n.ts';
 import { mailOffers } from './mail-state.ts';
 import { readRules } from './prompt.ts';
 import { promptPrintOf } from './prompt-print.ts';
@@ -76,7 +77,7 @@ function decidedNow(s: SavedSettings, items: QueueItem[], prepared: Record<strin
     return !!at && fs.existsSync(path.join(at, HIRIFY_FILE));
   }).map(itemKey));
   const gone = new Set(items.filter((i) => prepared[itemKey(i)]?.status === 'gone').map(itemKey));
-  const pages = new Set(scanApplications(rootDir).apps.flatMap(({ app }) => app.urls.map(canonicalUrl)));
+  const pages = new Set(scanApplications(rootDir).apps.flatMap(({ app }) => app.urls.map(canonicalUrl)).filter(Boolean)); // a list's address has none
   return decisionsOf(items, { seen: readDecisions(rootDir).decided, outcomes: marks?.outcomes ?? {}, later: marks?.later ?? {}, revealed, gone, pages });
 }
 
@@ -120,7 +121,7 @@ async function prepare(s: SavedSettings, i: QueueItem, again: boolean): Promise<
     }
     update(rootDir, key, { ...tag, status: 'analysing', read, startedAt: new Date().toISOString(), error: undefined });
     const { body } = await analyzeVacancy(read.page, s, { force: again, ahead: true });
-    if (body.error || !body.sessionId) throw new Error(body.error ?? 'no session');
+    if (body.error || !body.sessionId) throw new Error(body.error ?? tr('Анализ не сохранился.', 'The analysis was not saved.'));
     update(rootDir, key, { ...tag, status: 'done', sessionId: body.sessionId, startedAt: undefined });
   } catch (e) {
     if (e instanceof HirifyGone) return update(rootDir, key, { ...tag, status: 'gone', startedAt: undefined });
@@ -149,7 +150,7 @@ export function prepareHirify(key?: string, force = false): Promise<void> {
     if (force) {
       forced.add(key);
       requeue(rootDir, key);
-    }
+    } else if (readPrepared(rootDir)[key]?.status === 'failed') requeue(rootDir, key); // on the screen: tried again (once a run), as a repeat if it can be
   }
   moved = true;
   if (running) return running;

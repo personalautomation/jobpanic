@@ -80,13 +80,17 @@ it('a new prompt: what was made ahead and not decided is analysed again (never a
   expect(m.read).toHaveBeenCalledTimes(11); // what Hirify gave is kept
 });
 
-it('a failure is not tried again, unless asked (↻)', async () => {
+it('a failure is not tried again by itself; the window showing it tries again, ↻ with force', async () => {
   m.items = [item(1, '1-job')];
-  m.analyze.mockResolvedValueOnce({ status: 500, body: { error: 'overloaded', sessionId: 'e1' } });
+  m.analyze.mockResolvedValue({ status: 500, body: { error: 'overloaded', sessionId: 'e1' } });
   await prepareHirify('1:1-job');
   expect(readPrepared(m.root)['1:1-job']).toMatchObject({ messageId: 1, slug: '1-job', status: 'failed', error: 'overloaded' });
-  await prepareHirify('1:1-job');
+  await prepareHirify(); // the timer
   expect(m.analyze).toHaveBeenCalledTimes(1);
+  await prepareHirify('1:1-job'); // on the screen again
+  expect(m.analyze).toHaveBeenCalledTimes(2);
+  expect(m.analyze.mock.calls.at(-1)![2]).toMatchObject({ force: false });
+  m.analyze.mockImplementation(async () => ({ status: 200, body: { sessionId: 'ok1', cached: false } }));
   await prepareHirify('1:1-job', true);
   expect(readPrepared(m.root)['1:1-job']).toMatchObject({ status: 'done' });
   expect(m.analyze.mock.calls.at(-1)![2]).toMatchObject({ force: true });

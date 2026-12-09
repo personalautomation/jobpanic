@@ -39,8 +39,9 @@ async function call(key: string, path: string): Promise<any> {
 }
 
 const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', laquo: '«', raquo: '»', hellip: '…', euro: '€', pound: '£', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', bull: '•', middot: '·' };
+const named = (k: string) => (Object.hasOwn(NAMED, k) ? NAMED[k] : undefined);
 const codePoint = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ');
-const decode = (s: string) => s.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (_, e: string) => (/^#x/i.test(e) ? codePoint(parseInt(e.slice(2), 16)) : e[0] === '#' ? codePoint(parseInt(e.slice(1), 10)) : (NAMED[e] ?? NAMED[e.toLowerCase()] ?? `&${e};`))); // one not in the table stays as written: the model reads it
+const decode = (s: string) => s.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (_, e: string) => (/^#x/i.test(e) ? codePoint(parseInt(e.slice(2), 16)) : e[0] === '#' ? codePoint(parseInt(e.slice(1), 10)) : (named(e) ?? named(e.toLowerCase()) ?? `&${e};`))); // one not in the table stays as written: the model reads it
 
 /** A text of the API (or a page) as plain text: tags out (a paragraph, item or line break keeps its line), entities decoded. */
 export function plain(html: string): string {
@@ -104,7 +105,8 @@ async function fromSite(slug: string): Promise<HirifyRead> {
  * original texts). `vacancy` is missing when only Hirify's page has it.
  */
 export async function readHirifyVacancy(key: string, slug: string): Promise<HirifyRead> {
-  const own = originalText(key, slug).catch(() => null);
+  // Without it the analysis reads Hirify's retelling: its kind in the journal (never its text).
+  const own = originalText(key, slug).catch((e) => (console.warn(`hirify original ${slug}: not read (${(e as Error)?.name ?? 'error'}${(e as { status?: number })?.status ? ` ${(e as { status?: number }).status}` : ''})`), null));
   const vacancy = (await call(key, `/vacancies/${slug.match(/^\d+/)?.[0] ?? slug}`).catch((e) => {
     if ((e as HirifyError).status !== 404) throw e;
     return null;

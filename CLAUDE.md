@@ -127,7 +127,7 @@ in that session's `error.txt` (when the session itself could not be saved, its k
 mkdir`); of `/source/candidates` nowhere (it can quote the model); of every other route in the
 companion's journal (`npm run service:logs` or `journalctl --user -u jobpanic-companion`), where every error answer
 is one line with the route, the status and the cause, except for those two and the routes that read letters or notes
-(`QUOTING_ROUTES` in server.ts: `/history`, `/sessions/:id/vacancy`, `/sessions/:id/notes`, `/sessions/:id/edit`, `/sessions/:id/telegram/messages`, `/audit`, `/mail/*`): of them only its kind (`Error EACCES`). "🐞 Скопировать для
+(`QUOTING_ROUTES` in server.ts: `/history`, `/hirify/item`, `/sessions/:id/vacancy`, `/sessions/:id/notes`, `/sessions/:id/edit`, `/sessions/:id/telegram/messages`, `/audit`, `/mail/*`): of them only its kind (`Error EACCES`). "🐞 Скопировать для
 Claude" next to an error copies the versions, the settings without the key and the latest entries. The build is not
 minified, so stacks have function names. In tests against a separate companion set `rootDir` in the extension's
 settings too: its default is the user's real folder.

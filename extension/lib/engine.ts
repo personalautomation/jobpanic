@@ -376,10 +376,12 @@ async function readHistory(s: Settings, refresh: boolean): Promise<History> {
     await flush();
     link = (await oneAtATime(() => fetchHistory(s))) ? 'ok' : 'offline';
   }
-  const [saved, outbox, marks, searches] = await Promise.all([store.getHistory(), store.listOutbox(), store.listMarks(), store.listSearches()]);
+  const [saved, outbox, marks, searches, memory] = await Promise.all([store.getHistory(), store.listOutbox(), store.listMarks(), store.listSearches(), store.listVacancies()]);
   const webOf = new Map(searches.map((x) => [x.id, x.parts.web]));
   const known = new Set((saved?.rows ?? []).map((r) => r.clientId));
-  const rows = [...(saved?.rows ?? []), ...outbox.filter((i) => !known.has(i.clientId)).map((i) => queuedRow(i, webOf.get(i.clientId)))].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  // Made ahead for the Hirify queue and not shown yet: not in History either, as on the dashboard (the user's decision, 2026-12-09).
+  const unshown = new Set((memory as MemoryEntry[]).filter((r) => r.ahead && !r.shownAt).map((r) => r.id));
+  const rows = [...(saved?.rows ?? []).filter((r) => !unshown.has(r.id)), ...outbox.filter((i) => !known.has(i.clientId)).map((i) => queuedRow(i, webOf.get(i.clientId)))].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   for (const row of rows) {
     // Always: the applications can be newer than the rows (putApplications).
     const app = vacancyState(saved, rows, marks, row.id);

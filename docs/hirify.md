@@ -64,14 +64,14 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   What belongs to the queue's item before it has an analysis is in `<root>\hirify\prepared.json` (by `itemKey`, the bot's
   Telegram message id and the slug: what Hirify gave, the status, the analysis's session, the error); the window's "read"
   until its message is marked read, and the cursor, in `decisions.json`; every other decision is the vacancy's attribute (above).
-  Each item is done once: done, failed or taken down, it is not done again; ↻ in the window analyses it again (`force`,
-  `requeue`). When the prompt of now is another one than an analysis made ahead was made with, every such vacancy not decided
+  Each item is done once: done, failed or taken down, it is not done again by itself; a failed one is tried again when the
+  window shows it, and ↻ in the window (also beside an error) analyses it again (`force`, `requeue`). When the prompt of now is another one than an analysis made ahead was made with, every such vacancy not decided
   yet is analysed again, with `force`, wherever it is in the queue; a repeat of an analysis made elsewhere is kept as it is.
   The window never analyses: it asks the companion, shows the item's state (`/hirify/item`, every 1.5 s) and then the
   analysis; it waits while the companion is busy with another one, and says so when the companion has no settings. The page of a vacancy only Hirify's site has is read by the companion without
   a DOM (`textOfPage`). Nothing is decided by it: the vacancy stays unread, and its q1 "no" decides nothing until the
   window has shown it; an analysis made ahead for this very page is given as new (no repeat, no "Duplicate" suggested:
-  `/hirify/item`), and it is on the dashboard only once shown.
+  `/hirify/item`), and it is on the dashboard and in History (☰) only once shown.
 - The dashboard's "Applications by day" (docs/dashboard.md) reads when each vacancy of the bot's alerts came over its days, read or not
   (`hirifyArrivals` in telegram.ts, `/hirify/arrivals`: only the times, never the texts; reading only, no "read" mark; null without Telegram).
 - Applications sent through Hirify (the user's decisions, 2026-12-03): on each mail check the extension reads them (`hirifyApplications`, free:
