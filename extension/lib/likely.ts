@@ -12,9 +12,9 @@ export const linkedByDuplicate = (d: AnalyzeResponse, url: string): boolean => !
 
 /**
  * `v`: the vacancy's row in the browser, `app`: its application, `shownAt`: when this panel or window showed the analysis. The user's
- * own outcome first (notMine, duplicate, gone: shown again, likely the same), then sent before or analysed before (a repeat, whatever
- * its address: "Дубль"; but not sent since it was shown, nor this very page sent, nor a repeat of a vacancy in work: a folder, not
- * sent), a failed filter ("Не моё"), else applying. `archived`: Hirify says the vacancy is in its archive: "Снята" before the
+ * own outcome first (notMine, duplicate, gone: shown again, likely the same), then sent before or a repeat from another page ("Дубль";
+ * but not sent since it was shown, nor this very page sent, nor a repeat of a vacancy in work: a folder, not sent; a repeat of
+ * this very page never applied to is as a fresh analysis), a failed filter ("Не моё"), else applying. `archived`: Hirify says the vacancy is in its archive: "Снята" before the
  * rest, unless it was sent (its process may go on). Null: nothing to suggest.
  */
 export function likelyAction(d: AnalyzeResponse, v: Vacancy | null | undefined, app: Application | null, shownAt = '', archived = false): Likely | null {
@@ -27,10 +27,11 @@ export function likelyAction(d: AnalyzeResponse, v: Vacancy | null | undefined, 
   const sentAt = [app?.appliedAt ?? '', v?.appliedAt ?? ''].sort().at(-1)!;
   if (sent && ((shownAt && sentAt >= shownAt) || (d.cached && d.cachedBy?.sameUrl))) return null;
   if (archived && !sent) return 'gone';
-  // Sent, or analysed before, on this page too: "Дубль" (the user, 2026-12-07, on a repeat that failed filters: "должно подсвечиваться дубль").
+  // Sent, or a repeat found from another page: "Дубль" (the user, 2026-12-07, on a repeat that failed filters: "должно подсвечиваться дубль").
+  // A repeat of this very page, never applied to, is as a fresh analysis (the user, 2026-12-09): "Дубль" means applied already.
   // Not a repeat of a vacancy in work (its folder made, not sent): the same vacancy come back to, no duplicate (the user,
   // 2026-12-08: the original opened from Hirify, its resume made, was offered as "Дубль"); then a failed filter, else applying.
-  if (sent || (d.cached && !app)) return 'duplicate';
+  if (sent || (d.cached && !d.cachedBy?.sameUrl && !app)) return 'duplicate';
   if (failedFilters(d.result).length) return 'notMine';
   return 'apply';
 }

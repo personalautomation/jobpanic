@@ -27,7 +27,10 @@ it('suggests the outcome it has, then Дубль when sent or analysed before, �
   const before = { status: 'applied', appliedAt: '2026-12-01T10:00:00.000Z' } as Application;
   expect(likelyAction(d(), v({ sent: true, appliedAt: '2026-12-08T10:05:00.000Z' }), before, shown)).toBeNull();
   expect(likelyAction(d(), v({ sent: true, appliedAt: '2026-12-01T10:00:00.000Z' }), { ...before, appliedAt: '2026-12-08T10:05:00.000Z' }, shown)).toBeNull();
-  expect(likelyAction(d({ no: 'q2', cached: true, sameUrl: true }), undefined, null)).toBe('duplicate');
+  // A repeat of this very page, never applied to: as a fresh analysis (the user, 2026-12-09); from another page: "Дубль".
+  expect(likelyAction(d({ no: 'q2', cached: true, sameUrl: true }), undefined, null)).toBe('notMine');
+  expect(likelyAction(d({ cached: true, sameUrl: true }), v({}), null)).toBe('apply');
+  expect(likelyAction(d({ no: 'q2', cached: true, sameUrl: false }), undefined, null)).toBe('duplicate');
   expect(likelyAction(d({ no: 'q2' }), undefined, null)).toBe('notMine');
   expect(likelyAction(d({ cached: true }), null, null)).toBe('duplicate');
   expect(likelyAction(d(), null, null)).toBe('apply');
