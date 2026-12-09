@@ -7,7 +7,7 @@ import { findSession } from '../vacancy-match.ts';
 import { audit } from '../audit.ts';
 import type { AuditEntry } from '../../../shared/mail.ts';
 import { HIRIFY_BOT, hirifyArrivals, hirifyQueue, markHirifyRead } from '../telegram.ts';
-import { HIRIFY_FILE } from '../telegram-send.ts';
+import { HIRIFY_FILE, isRevealed, readHirifyFile } from '../telegram-send.ts';
 import { type Folders, type Settings, rootDirOf, sessionsDirOf, jsonOr400, fromTelegram, bodyOf } from './common.ts';
 import type { Decisions, Prepared } from '../../../shared/hirify.ts';
 import { canonicalUrl } from '../../../shared/urls.ts';
@@ -17,21 +17,12 @@ import { markShown } from '../sessions.ts';
 import { findMatches, savedSessions } from '../vacancy-match.ts';
 import { savedResponse } from './analysis.ts';
 
-/** What the reveal gave for an analysis (its hirify.json; one saved before 2026-12-09 has only its Telegram contacts); null when not revealed. */
-function revealedIn(dir: string): { links: string[]; contacts: string[] } | null {
-  try {
-    const { links, contacts } = JSON.parse(fs.readFileSync(path.join(dir, HIRIFY_FILE), 'utf8')) as { links?: string[]; contacts?: string[] };
-    return { links: links ?? [], contacts: contacts ?? [] };
-  } catch {
-    return null;
-  }
-}
-
 /** An entry without what Hirify gave (the texts): what the window polls. `revealed`: its analysis was revealed (hirify.json). */
-const brief = ({ read, ...p }: Prepared, sessionsDir?: string) => {
-  const dir = sessionsDir && p.sessionId ? findSession(sessionsDir, p.sessionId) : null;
-  return { ...p, ...(read?.archived && { archived: true }), ...(dir && revealedIn(dir) && { revealed: true }) };
-};
+const brief = ({ read, ...p }: Prepared, sessionsDir: string) => ({
+  ...p,
+  ...(read?.archived && { archived: true }),
+  ...(p.sessionId && isRevealed(sessionsDir, p.sessionId) && { revealed: true }),
+});
 
 export function hirifyRoutes(app: Hono) {
   /**
@@ -64,7 +55,7 @@ export function hirifyRoutes(app: Hono) {
   /** What the reveal gave for the analysis, kept here; null when it was not revealed (or the companion did not get it). */
   app.post('/sessions/:id/hirify/read', jsonOr400(async (c) => {
     const dir = findSession(sessionsDirOf(await bodyOf<Folders>(c)), c.req.param('id')!);
-    return { revealed: dir ? revealedIn(dir) : null };
+    return { revealed: dir ? readHirifyFile(dir) : null };
   }));
 
   /** The queue's state: what is prepared (without the texts), the decisions not yet marked read, the item the window shows. */
@@ -80,8 +71,7 @@ export function hirifyRoutes(app: Hono) {
     const b = await bodyOf<Folders & { key?: unknown; force?: unknown }>(c);
     if (typeof b.key !== 'string' || !b.key) throw new Error(tr('Нет вакансии.', 'No vacancy.'));
     void prepareHirify(b.key, b.force === true);
-    const p = readPrepared(rootDirOf(b))[b.key];
-    return { prepared: p ? brief(p) : null };
+    return {};
   }));
 
   /**

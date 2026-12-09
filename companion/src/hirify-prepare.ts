@@ -19,10 +19,10 @@ import { type SavedSettings, savedSettings } from './saved-settings.ts';
 import { hirifyQueue, telegramSetUp } from './telegram.ts';
 import { masterCvDirOf, rootDirOf, sessionsDirOf } from './routes/common.ts';
 import { analyzeVacancy } from './routes/analysis.ts';
-import { findSession, savedSessions } from './vacancy-match.ts';
+import { savedSessions } from './vacancy-match.ts';
 import { scanApplications } from './applications.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
-import { HIRIFY_FILE } from './telegram-send.ts';
+import { isRevealed } from './telegram-send.ts';
 import { syncUserMarks } from './user-marks.ts';
 
 const dir = (rootDir: string) => path.join(rootDir, 'hirify');
@@ -56,9 +56,6 @@ async function queueOf(s: SavedSettings): Promise<QueueItem[]> {
   return [...hirify, ...mailOffers(rootDirOf(s)).map(mailItem)].sort((a, b) => a.at.localeCompare(b.at));
 }
 
-/** The analysis of a done item, when it was made here: its prompt's fingerprint. */
-const aheadOf = (s: SavedSettings, p: Prepared | undefined) =>
-  p?.status === 'done' && p.sessionId ? savedSessions(sessionsDirOf(s)).find((x) => x.id === p.sessionId && x.ahead) : undefined;
 
 /**
  * The decisions of the items, from the vacancies' attributes as the companion has them (`decisionsOf`): the window's "read",
@@ -66,7 +63,7 @@ const aheadOf = (s: SavedSettings, p: Prepared | undefined) =>
  * the analysis), taken down, and a page of any folder (it was sent, set an outcome or opened a resume: decided here, even
  * though the extension may count it not decided; then the window shows it, prepared when it is on the screen).
  */
-function decidedNow(s: SavedSettings, items: QueueItem[], prepared: Record<string, Prepared>): Decisions {
+function decidedNow(s: SavedSettings, items: QueueItem[], prepared: Record<string, Prepared>, pages: Set<string>): Decisions {
   const rootDir = rootDirOf(s);
   let marks: ReturnType<typeof syncUserMarks> = null;
   try {
@@ -74,11 +71,9 @@ function decidedNow(s: SavedSettings, items: QueueItem[], prepared: Record<strin
   } catch {} // damaged: only what is known otherwise
   const revealed = new Set(items.filter((i) => {
     const id = prepared[itemKey(i)]?.sessionId;
-    const at = id ? findSession(sessionsDirOf(s), id) : null;
-    return !!at && fs.existsSync(path.join(at, HIRIFY_FILE));
+    return !!id && isRevealed(sessionsDirOf(s), id);
   }).map(itemKey));
   const gone = new Set(items.filter((i) => prepared[itemKey(i)]?.status === 'gone').map(itemKey));
-  const pages = new Set(scanApplications(rootDir).apps.flatMap(({ app }) => app.urls.map(canonicalUrl)).filter(Boolean)); // a list's address has none
   return decisionsOf(items, { seen: readDecisions(rootDir).decided, outcomes: marks?.outcomes ?? {}, later: marks?.later ?? {}, revealed, gone, pages });
 }
 
@@ -180,21 +175,29 @@ async function run(): Promise<void> {
     // Out of the queue: forgotten (its analysis stays a session: shown or not, it is the vacancy's).
     writePrepared(rootDir, Object.fromEntries(Object.entries(before).filter(([k]) => keys.has(k))));
     const tried = new Set<string>();
+    // The pages of the folders: slow to read on /mnt/c (every application.json), so once a run and when the window moved.
+    const folderPages = () => new Set(scanApplications(rootDir).apps.flatMap(({ app }) => app.urls.map(canonicalUrl)).filter(Boolean)); // a list's address has none
+    let pages = folderPages();
     for (;;) {
       if (moved) {
         moved = false;
+        pages = folderPages();
         const d = readDecisions(rootDir);
         if (d.cursor && !items.some((i) => itemKey(i) === d.cursor)) items = await queueOf(s); // new since it was read
       }
       const prompt = promptPrintOf(await readRules(masterCvDirOf(s)), s.uiLanguage);
-      const stale = (p: Prepared | undefined) => aheadOf(s, p)?.prompt !== undefined && aheadOf(s, p)!.prompt !== prompt;
+      // The analyses made here, by id: their prompt's fingerprint.
+      const ahead = new Map(savedSessions(sessionsDirOf(s)).filter((x) => x.ahead).map((x) => [x.id, x.prompt]));
+      const stale = (p: Prepared | undefined) => {
+        const was = p?.status === 'done' && p.sessionId ? ahead.get(p.sessionId) : undefined;
+        return was !== undefined && was !== prompt;
+      };
       const now = readPrepared(rootDir);
-      const next = plan(items, { ...readDecisions(rootDir), decided: decidedNow(s, items, now) }, now, stale, forced).find((i) => !tried.has(itemKey(i)) || forced.has(itemKey(i)));
+      const next = plan(items, { ...readDecisions(rootDir), decided: decidedNow(s, items, now, pages) }, now, stale, forced).find((i) => !tried.has(itemKey(i)) || forced.has(itemKey(i)));
       if (!next) return;
       const k = itemKey(next);
       tried.add(k); // once per run: a failure of the model does not loop
-      const p = readPrepared(rootDir)[k];
-      await prepare(s, next, forced.delete(k) || stale(p));
+      await prepare(s, next, forced.delete(k) || stale(now[k]));
     }
   });
 }

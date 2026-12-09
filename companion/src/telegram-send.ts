@@ -20,14 +20,26 @@ const inText = (text: string, username: string) => new RegExp(`(?<![A-Za-z0-9_])
 
 /** What Hirify gave for an analysis (`<session>/hirify.json`): the Telegram usernames among its contacts. */
 export const HIRIFY_FILE = 'hirify.json';
-function hirifyTelegram(dir: string): string[] {
+/** What the reveal gave for the analysis in `dir` (one saved before 2026-12-09 has only its Telegram contacts); null when not revealed. */
+export function readHirifyFile(dir: string): { links: string[]; contacts: string[] } | null {
   try {
-    const { contacts } = JSON.parse(fs.readFileSync(path.join(dir, HIRIFY_FILE), 'utf8')) as { contacts?: unknown };
-    return Array.isArray(contacts) ? contacts.flatMap((c) => (typeof c === 'string' && telegramUsername(c)) || []) : [];
+    const { links, contacts } = JSON.parse(fs.readFileSync(path.join(dir, HIRIFY_FILE), 'utf8')) as { links?: unknown; contacts?: unknown };
+    const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+    return { links: strings(links), contacts: strings(contacts) };
   } catch {
-    return [];
+    return null;
   }
 }
+/** Revealed ones, known: hirify.json is written, never taken away (files on /mnt/c are slow to look for). */
+const revealedIds = new Set<string>();
+/** Whether the analysis `id` (its folder's name) was revealed. */
+export function isRevealed(sessionsDir: string, id: string): boolean {
+  if (revealedIds.has(id)) return true;
+  const yes = fs.existsSync(path.join(sessionsDir, id, HIRIFY_FILE));
+  if (yes) revealedIds.add(id);
+  return yes;
+}
+const hirifyTelegram = (dir: string): string[] => (readHirifyFile(dir)?.contacts ?? []).flatMap((c) => telegramUsername(c) || []);
 
 /**
  * The Telegram contacts linked to a vacancy by themselves (the user's decision): those to apply to, named so in the text of
