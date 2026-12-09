@@ -43,7 +43,7 @@ not shown to the user. Only about this vacancy: the context gets nothing from ou
 The details of each part, with the user's decisions, are in `docs/`. Before changing a part, read its document; a change
 that makes it say other than the code does updates it in the same commit, as this file. Reviews read the documents of the parts the change touches.
 - `docs/vacancies.md` — Same vacancy, repeats, vacancy folders, the main link, status, History (☰). Code: shared/urls.ts, shared/match.ts, companion/src/applications.ts, main-url.ts, cost.ts, extension History.
-- `docs/hirify.md` — Hirify: the API, the original, the queue window, letters offering a job, applications sent there. Code: extension/lib/hirify*.ts, HirifyOriginal.tsx, original-job.ts, entrypoints/hirify, shared/hirify.ts, companion/src/telegram.ts (queue), hirify-prepare.ts and hirify-vacancy.ts (the queue prepared ahead), saved-settings.ts.
+- `docs/hirify.md` — Hirify: the API, the original, the queue window, letters offering a job, applications sent there. Code: extension/lib/hirify*.ts, HirifyOriginal.tsx, original-job.ts, entrypoints/hirify, shared/hirify.ts, companion/src/telegram.ts (queue), hirify-prepare.ts, hirify-vacancy.ts and prompt-print.ts (the queue prepared ahead), saved-settings.ts.
 - `docs/dashboard.md` — Dashboard, the vacancy's page, outcomes, phase and todo, notes, manual applications, deletion, editing by hand. Code: extension/lib/dashboard.ts, decision.ts, stage.ts, outcome.ts, entrypoints/dashboard, entrypoints/vacancy, companion/src/manual.ts, remove.ts, edit.ts, join.ts.
 - `docs/earlier-applications.md` — Earlier applications to the same company, resume differences. Code: companion/src/cv-diff.ts, shared/company.ts.
 - `docs/original-posting.md` — Search for the original posting (ATS, boards, web search). Code: extension/lib/source.ts, boards.ts, original-job.ts.
@@ -139,7 +139,7 @@ Only our extension may call the companion: the first `chrome-extension://` origi
 
 ## Session logs (use them to improve the prompts)
 `C:\Users\<user>\Downloads\JobPanic\sessions\<date_time>_<company>_<title>\` (from WSL: `/mnt/c/Users/<user>/Downloads/JobPanic/sessions/`), one folder per analysis: `vacancy.md`, `prompt-system.md`,
-`prompt-user.md`, `page.html` (the page as captured, scripts dropped — look here first when the text came out wrong), `response.json`, `result.json`, `report.md`, `meta.json` (with `effort`; `durationMs` is the model call only), `timings.json` (every step of the request in the companion), `rules-snapshot/`,
+`prompt-user.md`, `page.html` (the page as captured, scripts dropped — look here first when the text came out wrong), `response.json`, `result.json`, `report.md`, `meta.json` (with `effort`; `durationMs` is the model call only; `prompt` its fingerprint, `ahead` made for the Hirify queue), `shown.json` (when one made ahead was shown to the user), `timings.json` (every step of the request in the companion), `rules-snapshot/`,
 `feedback.md` (written during follow-up chats: what was wrong and which rule changed), `CLAUDE.md`
 (instructions for the follow-up chat). Follow-up chats run in Claude for Windows (the `claude://code/new?folder=C:\...` link; it ignores
 `\\wsl.localhost` folders; no `q=` prompt, since a prompt makes Desktop ask "Trust this workspace?" every time:

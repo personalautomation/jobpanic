@@ -1,26 +1,23 @@
-// The Hirify queue prepared ahead by the companion (the user's decisions, 2026-12-09): the vacancies not decided (Hirify's
-// and the letters offering a job) are read and analysed one at a time, at the start, every 15 minutes and when the window
-// asks for one first, so the window shows each one ready. Each is done once: done, failed or taken down, it is not done
-// again, unless the prompt it was analysed with changed (`prompt`, the fingerprint of the rules, resumes, questions and
-// language). Nothing is decided by it: the vacancy stays unread in Telegram and in the queue, and its analysis is no
-// repeat of itself and stays off the dashboard until the window has shown it (shared/hirify.ts). The master copy of the
-// queue's state is here, on the disk (<root>\hirify\); the browser keeps only what it shows.
-import { createHash } from 'node:crypto';
+// The Hirify queue prepared ahead by the companion (the user's decisions, 2026-12-09): the vacancy the window shows and
+// the next AHEAD ones not decided are read and analysed, one at a time, so the window shows each one ready; going on in
+// the window moves that part of the queue (`cursor`). Not the whole queue: the prompt may change meanwhile. Each is done
+// once: done, failed or taken down, it is not done again; an analysis made here (`ahead` in its meta.json) whose prompt
+// is not the one of now (`prompt`) is made again for every vacancy not decided yet. Nothing is decided by it: the vacancy
+// stays unread in Telegram and in the queue, and its analysis is no repeat of itself and stays off the dashboard until
+// the window has shown it (shown.json). The master copy is here, on the disk (<root>\hirify\, the sessions).
 import fs from 'node:fs';
 import path from 'node:path';
-import { RESULT_JSON_SCHEMA } from '../../shared/analysis.ts';
-import { type HirifyDecisions, type Prepared, type QueueItem, itemKey, letterPage, mailItem } from '../../shared/hirify.ts';
-import { buildPromptFrom } from '../../shared/prompt.ts';
+import { AHEAD, type HirifyDecisions, type Prepared, type QueueItem, itemKey, letterPage, mailItem } from '../../shared/hirify.ts';
 import { HirifyGone, readHirifyVacancy } from './hirify-vacancy.ts';
 import { inLang } from './lang.ts';
 import { mailOffers } from './mail-state.ts';
 import { readRules } from './prompt.ts';
+import { promptPrintOf } from './prompt-print.ts';
 import { type SavedSettings, savedSettings } from './saved-settings.ts';
 import { hirifyQueue, telegramSetUp } from './telegram.ts';
-import { VERSION } from './version.ts';
 import { masterCvDirOf, rootDirOf, sessionsDirOf } from './routes/common.ts';
 import { analyzeVacancy } from './routes/analysis.ts';
-import { findSession } from './vacancy-match.ts';
+import { savedSessions } from './vacancy-match.ts';
 
 const dir = (rootDir: string) => path.join(rootDir, 'hirify');
 const readJson = <T,>(file: string, empty: T): T => {
@@ -37,7 +34,7 @@ function writeJson(file: string, data: unknown): void {
   fs.renameSync(`${file}.tmp`, file);
 }
 
-export const readDecisions = (rootDir: string): HirifyDecisions => ({ decided: {}, seen: [], ...readJson<Partial<HirifyDecisions>>(path.join(dir(rootDir), 'decisions.json'), {}) });
+export const readDecisions = (rootDir: string): HirifyDecisions => ({ decided: {}, ...readJson<Partial<HirifyDecisions>>(path.join(dir(rootDir), 'decisions.json'), {}) });
 export const writeDecisions = (rootDir: string, d: HirifyDecisions) => writeJson(path.join(dir(rootDir), 'decisions.json'), d);
 export const readPrepared = (rootDir: string): Record<string, Prepared> => readJson(path.join(dir(rootDir), 'prepared.json'), {});
 const writePrepared = (rootDir: string, p: Record<string, Prepared>) => writeJson(path.join(dir(rootDir), 'prepared.json'), p);
@@ -47,35 +44,32 @@ function update(rootDir: string, key: string, p: Partial<Prepared> & Pick<Prepar
   writePrepared(rootDir, all);
 }
 
-const hash = (s: string) => createHash('sha256').update(s).digest('hex').slice(0, 16);
-const SCHEMA = JSON.stringify(RESULT_JSON_SCHEMA);
-const NO_PAGE = { url: '', pageTitle: '', title: '', company: '', header: '', description: '', source: 'page' as const };
-
-/** What the model gets now besides the vacancy: the system prompt (rules, resumes, language) and the questions' schema. */
-async function promptNow(s: SavedSettings): Promise<string> {
-  return hash(buildPromptFrom(await readRules(masterCvDirOf(s)), NO_PAGE, s.uiLanguage).system + SCHEMA);
-}
-/** Of an analysis saved: the prompt it got (its prompt-system.md), with the schema of now (the session does not keep it). */
-const promptOf = (sessionsDir: string, id: string): string | undefined => {
-  const at = findSession(sessionsDir, id);
-  try {
-    return at ? hash(fs.readFileSync(path.join(at, 'prompt-system.md'), 'utf8') + SCHEMA) : undefined;
-  } catch {
-    return undefined;
-  }
-};
-
-/** The items to prepare: in the queue, not read in Telegram, not decided in the window. */
+/** The queue as the window has it: Hirify's vacancies and the letters, by date. */
 async function queueOf(s: SavedSettings): Promise<QueueItem[]> {
   const hirify = s.hirifyKey && telegramSetUp() ? (await hirifyQueue()).items : [];
-  return [...hirify, ...mailOffers(rootDirOf(s)).map(mailItem)];
+  return [...hirify, ...mailOffers(rootDirOf(s)).map(mailItem)].sort((a, b) => a.at.localeCompare(b.at));
 }
 
-/** Whether the background works on it: never done, or done here with another prompt than now (`force`: asked again). */
-function needs(p: Prepared | undefined, prompt: string, force: boolean): boolean {
-  if (force || !p || p.status === 'waiting') return true;
-  if (p.status === 'reading' || p.status === 'analysing') return false; // on its way (this process: one at a time)
-  return p.status === 'done' && !!p.own && !!p.prompt && p.prompt !== prompt;
+/** The analysis of a done item, when it was made here: its prompt's fingerprint. */
+const aheadOf = (s: SavedSettings, p: Prepared | undefined) =>
+  p?.status === 'done' && p.sessionId ? savedSessions(sessionsDirOf(s)).find((x) => x.id === p.sessionId && x.ahead) : undefined;
+
+/**
+ * What to work on, in order: the item shown and the next AHEAD ones not decided (never done, or asked again), then
+ * every item not decided whose analysis made here has another prompt than now.
+ */
+export function plan(items: QueueItem[], d: HirifyDecisions, prepared: Record<string, Prepared>, stale: (p: Prepared | undefined) => boolean, forced: Set<string>): QueueItem[] {
+  const open = (i: QueueItem) => !i.read && !d.decided[itemKey(i)];
+  const at = Math.max(0, items.findIndex((i) => itemKey(i) === d.cursor));
+  const shown = items[at];
+  const near = [...(shown ? [shown] : []), ...items.slice(at + 1).filter(open).slice(0, AHEAD)];
+  // The one shown is prepared even when read or decided (it is on the screen); analysed again for a new prompt only when not decided.
+  const needs = (i: QueueItem) => {
+    const p = prepared[itemKey(i)];
+    return forced.has(itemKey(i)) || !p || p.status === 'waiting' || (open(i) && stale(p));
+  };
+  const later = items.filter((i) => open(i) && !near.includes(i) && stale(prepared[itemKey(i)]));
+  return [...near.filter(needs), ...later];
 }
 
 /** ↻ in the window: analysed again, what Hirify gave kept. */
@@ -84,34 +78,21 @@ export function requeue(rootDir: string, key: string): void {
   if (p && p.status !== 'reading' && p.status !== 'analysing') update(rootDir, key, { messageId: p.messageId, slug: p.slug, status: 'waiting', error: undefined });
 }
 
-/** The work on its way: one at a time. */
-let running: Promise<void> | undefined;
-/** Asked first by the window (its vacancy shown), and those asked to be analysed again (↻). */
-const first: string[] = [];
-const forced = new Set<string>();
-
-/** One item: read, then analysed (a repeat of an earlier analysis costs nothing). */
-async function prepare(s: SavedSettings, i: QueueItem, prompt: string, force: boolean): Promise<void> {
+/** One item: read, then analysed (a repeat of an earlier analysis costs nothing; `again`: never a repeat). */
+async function prepare(s: SavedSettings, i: QueueItem, again: boolean): Promise<void> {
   const rootDir = rootDirOf(s);
   const key = itemKey(i);
   const tag = { messageId: i.messageId, slug: i.slug };
-  const had = readPrepared(rootDir)[key];
   try {
-    let read = had?.read;
+    let read = readPrepared(rootDir)[key]?.read;
     if (!read) {
       update(rootDir, key, { ...tag, status: 'reading', startedAt: new Date().toISOString(), error: undefined });
       read = i.mail ? { page: letterPage(i.mail) } : await readHirifyVacancy(s.hirifyKey, i.slug);
     }
     update(rootDir, key, { ...tag, status: 'analysing', read, startedAt: new Date().toISOString(), error: undefined });
-    // Analysed again: with the prompt of now, never the repeat of the one made before.
-    const again = force || (had?.status === 'done' && had.own);
-    const { body } = await analyzeVacancy(read.page, s, { force: again });
+    const { body } = await analyzeVacancy(read.page, s, { force: again, ahead: true });
     if (body.error || !body.sessionId) throw new Error(body.error ?? 'no session');
-    const own = !body.cached;
-    update(rootDir, key, {
-      ...tag, status: 'done', sessionId: body.sessionId, own, analysedAt: own ? new Date().toISOString() : String(body.cachedAt ?? ''),
-      prompt: own ? prompt : promptOf(sessionsDirOf(s), body.sessionId), commit: VERSION.commit, startedAt: undefined,
-    });
+    update(rootDir, key, { ...tag, status: 'done', sessionId: body.sessionId, startedAt: undefined });
   } catch (e) {
     if (e instanceof HirifyGone) return update(rootDir, key, { ...tag, status: 'gone', startedAt: undefined });
     // Only its kind in the journal: an analysis's error can quote the page or the model (its cause is in the session's error.txt).
@@ -120,12 +101,28 @@ async function prepare(s: SavedSettings, i: QueueItem, prompt: string, force: bo
   }
 }
 
-/** Prepares the queue, one item at a time, until nothing is left. `key`: shown in the window, first; `force`: analysed again. */
+/** The work on its way: one at a time. */
+let running: Promise<void> | undefined;
+/** Asked to be analysed again (↻). */
+const forced = new Set<string>();
+/** Moved meanwhile: the plan is made again after the item on its way. */
+let moved = false;
+
+/**
+ * The window shows `key` (the cursor; `force`: ↻, analysed again): it and the next ones are prepared, one at a time.
+ * Without a key (the start, the timer, new settings): what the cursor names, and what the prompt made stale.
+ */
 export function prepareHirify(key?: string, force = false): Promise<void> {
-  if (key) {
-    first.unshift(key);
-    if (force) forced.add(key);
+  const s = savedSettings();
+  if (s && key) {
+    const rootDir = rootDirOf(s);
+    writeDecisions(rootDir, { ...readDecisions(rootDir), cursor: key });
+    if (force) {
+      forced.add(key);
+      requeue(rootDir, key);
+    }
   }
+  moved = true;
   if (running) return running;
   running = run()
     .catch((e) => console.warn(`hirify prepare: ${(e as Error)?.name ?? 'error'}`))
@@ -145,31 +142,28 @@ async function run(): Promise<void> {
     for (const p of Object.values(before)) if (p.status === 'reading' || p.status === 'analysing') p.status = 'waiting';
     let items = await queueOf(s);
     const keys = new Set(items.map(itemKey));
-    // Out of the queue: forgotten (an analysis never shown then comes to the dashboard).
+    // Out of the queue: forgotten (its analysis stays a session: shown or not, it is the vacancy's).
     writePrepared(rootDir, Object.fromEntries(Object.entries(before).filter(([k]) => keys.has(k))));
+    const tried = new Set<string>();
     for (;;) {
-      const prompt = await promptNow(s);
-      const { decided } = readDecisions(rootDir);
-      const prepared = readPrepared(rootDir);
-      const open = (i: QueueItem) => !i.read && !decided[itemKey(i)];
-      // Asked by the window first (shown, so prepared even when read or decided), then the queue's order.
-      let asked: string | undefined;
-      while (first.length && !asked) {
-        const k = first.shift()!;
-        if (!items.some((i) => itemKey(i) === k)) items = await queueOf(s); // new since the queue was read
-        if (items.some((i) => itemKey(i) === k) && needs(prepared[k], prompt, forced.has(k))) asked = k;
-        else forced.delete(k);
+      if (moved) {
+        moved = false;
+        const d = readDecisions(rootDir);
+        if (d.cursor && !items.some((i) => itemKey(i) === d.cursor)) items = await queueOf(s); // new since it was read
       }
-      const next = asked ? items.find((i) => itemKey(i) === asked) : items.find((i) => open(i) && needs(prepared[itemKey(i)], prompt, false));
+      const prompt = promptPrintOf(await readRules(masterCvDirOf(s)), s.uiLanguage);
+      const stale = (p: Prepared | undefined) => aheadOf(s, p)?.prompt !== undefined && aheadOf(s, p)!.prompt !== prompt;
+      const next = plan(items, readDecisions(rootDir), readPrepared(rootDir), stale, forced).find((i) => !tried.has(itemKey(i)) || forced.has(itemKey(i)));
       if (!next) return;
       const k = itemKey(next);
-      const force = forced.delete(k);
-      await prepare(s, next, prompt, force);
+      tried.add(k); // once per run: a failure of the model does not loop
+      const p = readPrepared(rootDir)[k];
+      await prepare(s, next, forced.delete(k) || stale(p));
     }
   });
 }
 
-/** At the start (a minute after it) and every 15 minutes. */
+/** At the start (a minute after it) and every 15 minutes: the part the cursor names, and what a new prompt made stale. */
 export function startPreparing(): void {
   setTimeout(() => void prepareHirify(), 60_000).unref();
   setInterval(() => void prepareHirify(), 15 * 60_000).unref();

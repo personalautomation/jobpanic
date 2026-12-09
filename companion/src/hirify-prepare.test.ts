@@ -2,84 +2,89 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { promptPrintOf } from './prompt-print.ts';
 
-const m = vi.hoisted(() => ({ items: [] as object[], analyze: vi.fn(), read: vi.fn(), rules: { 'profile.md': 'p1' } as Record<string, string>, root: '' }));
+const m = vi.hoisted(() => ({
+  items: [] as object[], analyze: vi.fn(), read: vi.fn(), rules: { 'profile.md': 'p1' } as Record<string, string>, root: '',
+  sessions: [] as { id: string; ahead?: boolean; prompt?: string; url: string }[],
+}));
 vi.mock('./telegram.ts', () => ({ telegramSetUp: () => true, hirifyQueue: async () => ({ items: m.items, unread: 0, skipped: [] }) }));
 vi.mock('./mail-state.ts', () => ({ mailOffers: () => [] }));
 vi.mock('./hirify-vacancy.ts', () => ({ HirifyGone: class extends Error {}, readHirifyVacancy: m.read }));
 vi.mock('./routes/analysis.ts', () => ({ analyzeVacancy: m.analyze }));
 vi.mock('./prompt.ts', () => ({ readRules: async () => m.rules }));
+vi.mock('./vacancy-match.ts', () => ({ savedSessions: () => m.sessions }));
 vi.mock('./saved-settings.ts', () => ({ savedSettings: () => ({ provider: 'api', model: 'm', effort: 'low', rootDir: m.root, uiLanguage: 'ru', hirifyKey: 'k' }) }));
-vi.mock('./version.ts', () => ({ VERSION: { commit: 'abc1234' } }));
 
-const { prepareHirify, readPrepared, requeue, writeDecisions } = await import('./hirify-prepare.ts');
+const { prepareHirify, readDecisions, readPrepared, writeDecisions } = await import('./hirify-prepare.ts');
 
-const item = (messageId: number, slug: string) => ({ messageId, slug, at: '2026-12-09T08:00:00Z', title: slug });
+const item = (messageId: number, slug: string) => ({ messageId, slug, at: `2026-12-09T08:${String(messageId).padStart(2, '0')}:00Z`, title: slug });
+const analysed = () => m.analyze.mock.calls.map((c) => (c[0] as { url: string }).url.split('/').pop());
 let n = 0;
 beforeEach(() => {
   m.root = fs.mkdtempSync(path.join(os.tmpdir(), 'hirify-prepare-'));
   m.rules = { 'profile.md': 'p1' };
-  m.items = [item(10, '1-pm'), item(11, '2-dir'), item(11, '3-pmo')];
+  m.sessions = [];
+  // 15 vacancies; 11 and 12 in one message.
+  m.items = Array.from({ length: 15 }, (_, k) => item(k < 12 ? k + 1 : k, `${k + 1}-job`));
   vi.clearAllMocks();
   m.read.mockImplementation(async (_k: string, slug: string) => ({ page: { url: `https://hirify.me/jobs/${slug}`, description: 'x' } }));
   let running = 0;
-  m.analyze.mockImplementation(async (page: { url: string }) => {
+  m.analyze.mockImplementation(async (page: { url: string }, _s: unknown, o: { ahead?: boolean }) => {
     expect(++running).toBe(1); // one at a time
-    await new Promise((r) => setTimeout(r, 2));
+    await new Promise((r) => setTimeout(r, 1));
     running--;
-    return { status: 200, body: { sessionId: `s${++n}-${page.url.split('/').pop()}`, cached: false } };
+    const id = `s${++n}`;
+    m.sessions.push({ id, ahead: o.ahead, prompt: promptPrintOf(m.rules as never, 'ru'), url: page.url });
+    return { status: 200, body: { sessionId: id, cached: false } };
   });
 });
 
-it('prepares every vacancy of the queue once, one at a time, a message with several too, with the date and the code', async () => {
-  await prepareHirify();
-  const p = readPrepared(m.root);
-  expect(Object.keys(p).sort()).toEqual(['10:1-pm', '11:2-dir', '11:3-pmo']);
-  expect(p['11:3-pmo']).toMatchObject({ messageId: 11, slug: '3-pmo', status: 'done', own: true, commit: 'abc1234' });
-  expect(p['11:3-pmo']!.analysedAt).toBeTruthy();
-  expect(p['11:3-pmo']!.prompt).toMatch(/^[0-9a-f]{16}$/);
-  await prepareHirify();
-  expect(m.analyze).toHaveBeenCalledTimes(3);
-  expect(m.read).toHaveBeenCalledTimes(3);
+it('prepares the vacancy shown and the next 10 only, once, one at a time', async () => {
+  await prepareHirify('1:1-job');
+  expect(analysed()).toEqual(['1-job', '2-job', '3-job', '4-job', '5-job', '6-job', '7-job', '8-job', '9-job', '10-job', '11-job']);
+  expect(m.analyze.mock.calls.every((c) => c[2].ahead === true)).toBe(true);
+  await prepareHirify('1:1-job');
+  expect(m.analyze).toHaveBeenCalledTimes(11);
+  expect(readDecisions(m.root).cursor).toBe('1:1-job');
 });
 
-it('analyses again, with force, only what it made with another prompt than now', async () => {
-  await prepareHirify();
+it('going on in the window moves the part prepared; decided ones are passed', async () => {
+  await prepareHirify('1:1-job');
+  writeDecisions(m.root, { ...readDecisions(m.root), decided: { '1:1-job': 'no', '2:2-job': 'seen', '3:3-job': 'later' } });
+  await prepareHirify('4:4-job');
+  expect(analysed().slice(11)).toEqual(['12-job', '13-job', '14-job']);
+});
+
+it('a new prompt: what was made ahead and not decided is analysed again (never as a repeat), what was decided is not', async () => {
+  await prepareHirify('1:1-job');
+  writeDecisions(m.root, { ...readDecisions(m.root), decided: { '1:1-job': 'no' } });
   m.rules = { 'profile.md': 'p2' };
   await prepareHirify();
-  expect(m.analyze).toHaveBeenCalledTimes(6);
-  expect(m.analyze.mock.calls.slice(3).every((c) => c[2]?.force === true)).toBe(true);
-  expect(m.read).toHaveBeenCalledTimes(3); // what Hirify gave is kept
+  const again = m.analyze.mock.calls.slice(11);
+  expect(again.map((c) => (c[0] as { url: string }).url.split('/').pop())).toEqual(['2-job', '3-job', '4-job', '5-job', '6-job', '7-job', '8-job', '9-job', '10-job', '11-job']);
+  expect(again.every((c) => c[2].force === true)).toBe(true);
+  expect(m.read).toHaveBeenCalledTimes(11); // what Hirify gave is kept
 });
 
-it('a repeat of an earlier analysis is not its own, and is not analysed again', async () => {
-  m.analyze.mockResolvedValue({ status: 200, body: { sessionId: 'old', cached: true, cachedAt: '2026-11-01T10:00:00Z' } });
-  await prepareHirify();
-  m.rules = { 'profile.md': 'p2' };
-  await prepareHirify();
-  expect(m.analyze).toHaveBeenCalledTimes(3);
-  expect(readPrepared(m.root)['10:1-pm']).toMatchObject({ own: false, analysedAt: '2026-11-01T10:00:00Z' });
-});
-
-it('a failure is not tried again, unless asked (↻); decided items are left alone', async () => {
-  writeDecisions(m.root, { decided: { '11:2-dir': 'no' }, seen: [] });
+it('a failure is not tried again, unless asked (↻)', async () => {
+  m.items = [item(1, '1-job')];
   m.analyze.mockResolvedValueOnce({ status: 500, body: { error: 'overloaded', sessionId: 'e1' } });
-  await prepareHirify();
-  expect(readPrepared(m.root)['10:1-pm']).toMatchObject({ status: 'failed', error: 'overloaded' });
-  expect(readPrepared(m.root)['11:2-dir']).toBeUndefined();
-  await prepareHirify();
-  expect(m.analyze).toHaveBeenCalledTimes(2);
-  requeue(m.root, '10:1-pm');
-  await prepareHirify('10:1-pm', true);
-  expect(readPrepared(m.root)['10:1-pm']).toMatchObject({ status: 'done' });
-  expect(m.analyze.mock.calls.at(-1)![2]).toEqual({ force: true });
+  await prepareHirify('1:1-job');
+  expect(readPrepared(m.root)['1:1-job']).toMatchObject({ messageId: 1, slug: '1-job', status: 'failed', error: 'overloaded' });
+  await prepareHirify('1:1-job');
+  expect(m.analyze).toHaveBeenCalledTimes(1);
+  await prepareHirify('1:1-job', true);
+  expect(readPrepared(m.root)['1:1-job']).toMatchObject({ status: 'done' });
+  expect(m.analyze.mock.calls.at(-1)![2]).toMatchObject({ force: true });
 });
 
-it('the vacancy asked by the window goes first; one left the queue is forgotten', async () => {
-  m.items = [item(10, '1-pm'), item(11, '2-dir')];
-  await prepareHirify('11:2-dir');
-  expect(m.analyze.mock.calls[0]![0].url).toMatch(/2-dir$/);
-  m.items = [item(11, '2-dir')];
+it('a repeat of an earlier analysis is kept as it is, also after a new prompt', async () => {
+  m.items = [item(1, '1-job')];
+  m.analyze.mockResolvedValue({ status: 200, body: { sessionId: 'old', cached: true } });
+  m.sessions = [{ id: 'old', url: 'x', prompt: 'other' }];
+  await prepareHirify('1:1-job');
+  m.rules = { 'profile.md': 'p2' };
   await prepareHirify();
-  expect(Object.keys(readPrepared(m.root))).toEqual(['11:2-dir']);
+  expect(m.analyze).toHaveBeenCalledTimes(1);
 });

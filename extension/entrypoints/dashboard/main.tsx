@@ -2,11 +2,10 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { tr } from '../../../shared/i18n.ts';
 import type { MailQuestions } from '../../../shared/mail.ts';
 import { sameCompany } from '../../../shared/company.ts';
-import { hideUnseen, keepUnseen, unseenIds } from '../../lib/hirify-prepared.ts';
 import { fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { messageOf } from '../../lib/action.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
-import { type Application, hirifyArrivals, hirifyPrepared, hirifyQueue, mailOffers, mailQuestions } from '../../lib/companion.ts';
+import { type Application, hirifyArrivals, hirifyQueue, mailOffers, mailQuestions } from '../../lib/companion.ts';
 import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
 import { type Todo, type Vacancy, decidedPages, vacancies } from '../../lib/dashboard.ts';
 import { type Dashboard, dashboard, storeApplication } from '../../lib/engine-client.ts';
@@ -66,19 +65,8 @@ function DashboardPage() {
     const n = ++asked.current;
     setBusy(refresh);
     try {
-      // Without the Hirify vacancies analysed ahead and not shown in its window yet (lib/hirify-prefetch.ts).
-      // Asked of the companion with its data (its master copy), else the browser's copy of it.
-      const unseenNow = async () => {
-        if (refresh)
-          try {
-            const { unseen } = await hirifyPrepared(await loadSettings());
-            await keepUnseen(unseen);
-            return new Set(unseen);
-          } catch {} // off, or an older one: the copy
-        return unseenIds().catch((e) => (void logProblem('Hirify queue: unseen not read', e), new Set<string>()));
-      };
-      const [all, m, unseen] = await Promise.all([dashboard(refresh), userMarks(), unseenNow()]);
-      const d = hideUnseen(all, unseen);
+      // The Hirify vacancies analysed ahead and not shown yet are not in it (their rows say so: lib/engine.ts).
+      const [d, m] = await Promise.all([dashboard(refresh), userMarks()]);
       if (n !== asked.current) return;
       setMarks(m);
       setData(d);

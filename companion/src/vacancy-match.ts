@@ -32,6 +32,9 @@ interface SavedSession extends Analysed {
   address: string;
   /** The aggregator page's analysis this original posting was found from. */
   sourceOf?: string;
+  /** Made ahead for the Hirify queue (meta.json, hirify-prepare.ts), and the fingerprint of its prompt. */
+  ahead?: boolean;
+  prompt?: string;
 }
 
 // The sessions are on the Windows disk (/mnt/c), about 4 ms per file from WSL: reading them all took
@@ -55,6 +58,8 @@ function savedSession(sessionsDir: string, id: string): SavedSession {
       address: meta.url ?? '',
       sourceOf: meta.sourceOf,
       clientId: meta.clientId,
+      ...(meta.ahead === true && { ahead: true }),
+      ...(typeof meta.prompt === 'string' && { prompt: meta.prompt }),
       url: canonicalUrl(meta.url),
       createdAt: meta.createdAt,
       description: ok ? savedDescription(fs.readFileSync(path.join(dir, 'vacancy.md'), 'utf8')) : '',

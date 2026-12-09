@@ -60,13 +60,17 @@ export const letterPage = (o: MailOffer): PageCapture => ({ url: o.url, pageTitl
 export interface HirifyDecisions {
   /** Until their message is marked read in Telegram. */
   decided: Decisions;
-  /** The items the window has shown (by `itemKey`): an analysis made ahead is on the dashboard only after that. */
-  seen: string[];
+  /** The item the window shows (by `itemKey`): the companion prepares it and the next ones (`AHEAD`). */
+  cursor?: string;
 }
 
+/** How many vacancies after the one shown are prepared ahead (the user's decision, 2026-12-09: not the whole queue). */
+export const AHEAD = 10;
+
 /**
- * An item of the queue as the companion prepared it ahead (`<root>\hirify\prepared.json`), one at a time, each once
- * (the user's decisions, 2026-12-09); again only when the prompt it was analysed with changed (`prompt`).
+ * An item of the queue as the companion prepares it (`<root>\hirify\prepared.json`): only what belongs to the item
+ * before it has an analysis. What belongs to the analysis is in its session: made ahead (`ahead`), when, with which
+ * prompt and code (meta.json), when shown to the user (shown.json).
  */
 export interface Prepared {
   messageId: number;
@@ -76,19 +80,7 @@ export interface Prepared {
   read?: HirifyRead;
   /** The analysis: made here, or an earlier one this vacancy repeats. */
   sessionId?: string;
-  /** Made here (no repeat): shown as new, never as a repeat of itself, and off the dashboard until shown. */
-  own?: boolean;
-  /** When the analysis was made. */
-  analysedAt?: string;
-  /** The fingerprint of what the model got besides the vacancy (rules, resumes, questions, language): another one now means analysed again. */
-  prompt?: string;
-  /** The companion's code then, for the record. */
-  commit?: string;
   error?: string;
   /** When the work on it started (status reading or analysing). */
   startedAt?: string;
 }
-
-/** The ids of the analyses made ahead that the window has not shown yet: off the dashboard. */
-export const unseenOf = (prepared: Record<string, Prepared>, seen: string[]): string[] =>
-  Object.entries(prepared).flatMap(([key, p]) => (p.own && p.sessionId && !seen.includes(key) ? [p.sessionId] : []));

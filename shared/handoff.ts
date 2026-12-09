@@ -29,6 +29,9 @@ export interface Handoff {
 
 /** A saved analysis as the extension keeps it: enough to find the repeat and show it. */
 export interface MemoryEntry extends Analysed {
+  /** Made ahead for the Hirify queue: off the dashboard until shown to the user (`shownAt`). */
+  ahead?: boolean;
+  shownAt?: string;
   data: PostProcessed & {
     sessionId: string; sessionPath: string; model: string; report: string; source?: SourceResult | null;
     /** The web search made from the browser: never paid for twice, also when the panel was closed before its end. */

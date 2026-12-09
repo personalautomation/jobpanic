@@ -21,7 +21,9 @@ import { sentCvDiff } from '../cv-diff.ts';
 import { continueSession } from '../launch.ts';
 import { runLlm } from '../llm.ts';
 import { readRules } from '../prompt.ts';
-import { saveSession, saveTimings, sessionDir } from '../sessions.ts';
+import { saveSession, saveTimings, sessionDir, shownAt } from '../sessions.ts';
+import { promptPrint } from '../prompt-print.ts';
+import { VERSION } from '../version.ts';
 import { type Folders, type Settings, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, shownFolder, savedAnswer, sessionIdOf, takeForms, jsonOr400, withWindowsFolder, bodyOf } from './common.ts';
 
 /**
@@ -121,7 +123,7 @@ export type Analysed = { status: 200 | 400 | 500; body: { error?: string; sessio
 /**
  * The analysis of a page: a repeat from the log (no tokens) unless `force`, else the model's, saved as a session. Also the
  * Hirify queue prepared ahead (hirify-prepare.ts). */
-export async function analyzeVacancy(page: PageCapture, settings: Settings, { force, sourceOf, since }: { force?: boolean; sourceOf?: string; since?: string } = {}): Promise<Analysed> {
+export async function analyzeVacancy(page: PageCapture, settings: Settings, { force, sourceOf, since, ahead }: { force?: boolean; sourceOf?: string; since?: string; /** Made for the Hirify queue (meta.json). */ ahead?: boolean } = {}): Promise<Analysed> {
     const sessionsDir = sessionsDirOf(settings);
 
     // A text too short is saved anyway (page.html shows what the page held), as an error, so it is never a repeat.
@@ -159,6 +161,7 @@ export async function analyzeVacancy(page: PageCapture, settings: Settings, { fo
         const saved = saveSession({
           sessionsDir, page: answeredPage, system, user, rules, provider: settings.provider, model: out.model, effort: settings.effort,
           durationMs: answered - started, raw: out.raw, processed, report, sourceOf: sessionIdOf(sessionsDir, sourceOf), costUsd: out.costUsd,
+          ahead, prompt: promptPrint(system), commit: VERSION.commit,
         });
         const apps = joinFolder(saved, settings);
         const stored = Date.now();
@@ -216,12 +219,15 @@ export function analysisRoutes(app: Hono) {
     const missing = all.filter((s) => !have.has(s.id)).sort((a, b) => b.id.localeCompare(a.id));
     const entries = missing.slice(0, 50).flatMap((s): MemoryEntry[] => {
       try {
-        return [{ id: s.id, clientId: s.clientId, url: s.url, createdAt: s.createdAt, description: s.description, data: savedAnswer(sessionsDir, s.id).data }];
+        const shown = s.ahead ? shownAt(path.join(sessionsDir, s.id)) : undefined;
+        return [{ id: s.id, clientId: s.clientId, url: s.url, createdAt: s.createdAt, description: s.description, ...(s.ahead && { ahead: true }), ...(shown && { shownAt: shown }), data: savedAnswer(sessionsDir, s.id).data }];
       } catch {
         return [];
       }
     });
-    return c.json({ ids: [...all.map((s) => s.id), ...unreadable], entries, more: missing.length > 50 && entries.length > 0 });
+    // Of the analyses made ahead, when each was shown: it changes after the browser got the analysis (a few files, small).
+    const shown = Object.fromEntries(all.filter((s) => s.ahead).flatMap((s) => { const at = shownAt(path.join(sessionsDir, s.id)); return at ? [[s.id, at]] : []; }));
+    return c.json({ ids: [...all.map((s) => s.id), ...unreadable], entries, more: missing.length > 50 && entries.length > 0, shown });
   });
 
   /** A repeat as /analyze answers it (status, folder, original posting), but never a model call. */

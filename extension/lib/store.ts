@@ -166,6 +166,14 @@ export const dropForm = ({ id, rev }: WaitingForm) =>
 
 export const remember = (entries: MemoryEntry[]) => tx('readwrite', (s) => entries.forEach((e) => put(s, e)));
 
+/** When the analyses made ahead were shown to the user (the companion's shown.json): an attribute of each row. */
+export const putShown = (shown: Record<string, string>) =>
+  tx('readwrite', (s) =>
+    then(s.vacancies.getAll(), (rows: MemoryEntry[]) => {
+      for (const row of rows) if (row.ahead && shown[row.id] && row.shownAt !== shown[row.id]) s.vacancies.put({ ...row, shownAt: shown[row.id] });
+    }),
+  );
+
 /** Analyses deleted from the log. Their chats stay: they were paid for, and some may not be saved yet. */
 export async function forget(ids: string[]): Promise<void> {
   if (!ids.length) return;

@@ -11,10 +11,11 @@ import { HIRIFY_BOT, hirifyArrivals, hirifyQueue, markHirifyRead } from '../tele
 import { HIRIFY_FILE } from '../telegram-send.ts';
 import { type Folders, type Settings, rootDirOf, sessionsDirOf, jsonOr400, fromTelegram, bodyOf } from './common.ts';
 import type { Decisions, Prepared } from '../../../shared/hirify.ts';
-import { unseenOf } from '../../../shared/hirify.ts';
-import { prepareHirify, readDecisions, readPrepared, requeue, writeDecisions } from '../hirify-prepare.ts';
+import { canonicalUrl } from '../../../shared/urls.ts';
+import { prepareHirify, readDecisions, readPrepared, writeDecisions } from '../hirify-prepare.ts';
 import { saveSettings, savedSettings } from '../saved-settings.ts';
-import { findMatches } from '../vacancy-match.ts';
+import { markShown } from '../sessions.ts';
+import { findMatches, savedSessions } from '../vacancy-match.ts';
 import { savedResponse } from './analysis.ts';
 
 /** An entry without what Hirify gave (the texts): what the window polls. */
@@ -32,59 +33,57 @@ export function hirifyRoutes(app: Hono) {
     return { saved: !!saved };
   }));
 
-  /** The queue's state: what is prepared (without the texts), the decisions not yet marked read, the items shown, and the analyses made ahead not shown. */
+  /** The queue's state: what is prepared (without the texts), the decisions not yet marked read, the item the window shows. */
   app.post('/hirify/prepared', jsonOr400(async (c) => {
     const rootDir = rootDirOf(await bodyOf<Folders>(c));
     const prepared = readPrepared(rootDir);
-    const decisions = readDecisions(rootDir);
-    return { prepared: Object.fromEntries(Object.entries(prepared).map(([k, p]) => [k, brief(p)])), ...decisions, unseen: unseenOf(prepared, decisions.seen), ready: !!savedSettings() };
+    return { prepared: Object.fromEntries(Object.entries(prepared).map(([k, p]) => [k, brief(p)])), ...readDecisions(rootDir), ready: !!savedSettings() };
   }));
 
-  /** The window shows this item: prepared next (`force`: analysed again, ↻). */
+  /** The window shows this item: it and the next ones are prepared (`force`: analysed again, ↻). */
   app.post('/hirify/prepare', jsonOr400(async (c) => {
     const b = await bodyOf<Folders & { key?: unknown; force?: unknown }>(c);
     if (typeof b.key !== 'string' || !b.key) throw new Error(tr('Нет вакансии.', 'No vacancy.'));
-    if (b.force === true) requeue(rootDirOf(b), b.key);
     void prepareHirify(b.key, b.force === true);
     const p = readPrepared(rootDirOf(b))[b.key];
     return { prepared: p ? brief(p) : null };
   }));
 
-  /** One item whole: what Hirify gave, and its analysis as the panel shows it (as a repeat: the window shows one made here as new). */
+  /**
+   * One item whole: what Hirify gave, and its analysis as the panel shows it. One made ahead for this very page is no
+   * repeat of itself (shown as new: no "Duplicate" suggested); `ahead` says it was made so.
+   */
   app.post('/hirify/item', jsonOr400(async (c) => {
     const b = await bodyOf<Settings & { key?: unknown }>(c);
     const p = typeof b.key === 'string' ? readPrepared(rootDirOf(b))[b.key] : undefined;
     if (!p) return { prepared: null };
     if (p.status !== 'done' || !p.sessionId || !p.read) return { prepared: p };
     const sessionsDir = sessionsDirOf(b);
-    return { prepared: p, result: await savedResponse(sessionsDir, p.sessionId, b, p.read.page, findMatches(sessionsDir, p.read.page)) };
+    const r = await savedResponse(sessionsDir, p.sessionId, b, p.read.page, findMatches(sessionsDir, p.read.page));
+    const own = savedSessions(sessionsDir).find((x) => x.id === p.sessionId);
+    const ahead = !!own?.ahead && own.url === canonicalUrl(p.read.page.url);
+    return { prepared: p, ahead, result: ahead ? { ...r, cached: false, cachedAt: undefined, cachedBy: undefined } : r };
   }));
 
-  /** What the user did in the window: its decisions not yet marked read in Telegram, and the items shown. */
+  /** Shown to the user (the Hirify window): one made ahead comes to the dashboard (shown.json in its folder, the first time). */
+  app.post('/sessions/:id/shown', jsonOr400(async (c) => {
+    const b = await bodyOf<Folders>(c);
+    const dir = findSession(sessionsDirOf(b), c.req.param('id')!);
+    if (!dir) throw new Error(tr('Сессия не найдена.', 'Session not found.'));
+    return { shownAt: markShown(dir) };
+  }));
+
+  /** What the user decided in the window, not yet marked read in Telegram. */
   app.post('/hirify/decisions', jsonOr400(async (c) => readDecisions(rootDirOf(await bodyOf<Folders>(c)))));
 
-  /** `decided`: the window's decisions now (replaced); `seen`: items shown now (added). */
+  /** `decided`: the window's decisions now (replaced). */
   app.post('/hirify/decisions/save', jsonOr400(async (c) => {
-    const b = await bodyOf<Folders & { decided?: unknown; seen?: unknown }>(c);
+    const b = await bodyOf<Folders & { decided?: unknown }>(c);
     const rootDir = rootDirOf(b);
     const now = readDecisions(rootDir);
     const decided = b.decided && typeof b.decided === 'object' && !Array.isArray(b.decided) ? (b.decided as Decisions) : now.decided;
-    const seen = [...new Set([...now.seen, ...(Array.isArray(b.seen) ? b.seen.filter((x): x is string => typeof x === 'string') : [])])];
-    writeDecisions(rootDir, { decided, seen });
-    return { decided, seen };
-  }));
-
-  /**
-   * What Hirify gave for the analysis (the panel's "Open the original"): its Telegram contacts are linked to the vacancy by
-   * themselves (autoTelegram). An analysis the companion does not have yet is skipped: the same reveal again is free.
-   */
-  app.post('/sessions/:id/hirify', jsonOr400(async (c) => {
-    const b = await bodyOf<Folders & { contacts?: unknown }>(c);
-    const contacts = Array.isArray(b.contacts) ? b.contacts.filter((x): x is string => typeof x === 'string' && !!telegramUsername(x)) : [];
-    const dir = findSession(sessionsDirOf(b), c.req.param('id')!);
-    if (!dir || !contacts.length) return { saved: false };
-    fs.writeFileSync(path.join(dir, HIRIFY_FILE), JSON.stringify({ at: new Date().toISOString(), contacts }, null, 2));
-    return { saved: true };
+    writeDecisions(rootDir, { ...now, decided });
+    return { decided };
   }));
 
   /** The queue of vacancies: the Hirify bot's messages not read yet (reading only). */

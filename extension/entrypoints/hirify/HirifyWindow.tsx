@@ -14,14 +14,13 @@ import type { HirifySkipped } from '../../../shared/telegram.ts';
 import { messageOf } from '../../lib/action.ts';
 import { ApplicationLink, fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
-import { type Application, decideMailOffer, hirifyItem, hirifyPrepare, hirifyQueue, mailOffers, markHirifyRead } from '../../lib/companion.ts';
+import { type Application, decideMailOffer, hirifyItem, hirifyPrepare, hirifyQueue, mailOffers, markHirifyRead, markSessionShown } from '../../lib/companion.ts';
 import type { MailOffer } from '../../../shared/mail.ts';
 import type { PageCapture } from '../../lib/extract.ts';
 import type { HirifyVacancy, Prepared } from '../../../shared/hirify.ts';
-import { type Decision, type Decisions, type Later, type QueueItem, elsewhere, hirifyPage, itemKey, loadDecisions, loadLater, mailItem, markShown, messageOfKey, pageOf, readUpTo, saveDecisions, saveLater, settled, undecided } from '../../lib/hirify-queue.ts';
-import { asNew, pagesDecided } from '../../lib/hirify-prepared.ts';
-import { vacancies } from '../../lib/dashboard.ts';
-import { dashboard } from '../../lib/engine-client.ts';
+import { type Decision, type Decisions, type Later, type QueueItem, elsewhere, hirifyPage, itemKey, loadDecisions, loadLater, mailItem, messageOfKey, pageOf, readUpTo, saveDecisions, saveLater, settled, undecided } from '../../lib/hirify-queue.ts';
+import { decidedPages, vacancies } from '../../lib/dashboard.ts';
+import { dashboard, syncMemory } from '../../lib/engine-client.ts';
 import { likelyAction, linkedByDuplicate } from '../../lib/likely.ts';
 import { useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { setOutcome, userMarks } from '../../lib/duplicates.ts';
@@ -31,6 +30,12 @@ import { duplicateOfRepeat, useHold } from '../../lib/DecisionBar.tsx';
 import { logProblem, withDetails } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { Analysis, type State, appOf } from '../sidepanel/Analysis.tsx';
+
+/** The canonical addresses of the vacancies decided anywhere (the dashboard's rule), from the browser's copy. */
+async function pagesDecided(): Promise<Set<string>> {
+  const [d, m] = await Promise.all([dashboard(false), userMarks()]);
+  return decidedPages(vacancies({ ...d, ...m }), m.outcomes);
+}
 
 interface Entry {
   vacancy?: HirifyVacancy;
@@ -134,9 +139,14 @@ export function HirifyWindow() {
       if (p.read) set(p.read);
       if (p.status === 'gone') return gone.current(item);
       if (p.status === 'failed' || !r!.result) throw withDetails(new Error(p.error || tr('Анализ не удался.', 'The analysis failed.')), { logged: true });
-      // Made ahead: shown as new, not as a repeat of itself; from now on on the dashboard too.
-      set({ state: { kind: 'done', data: asNew(r!.result, p), page: p.read!.page, link: 'ok', at: new Date().toISOString() } });
-      if (p.own) void markShown(key).catch((e) => logProblem('Hirify queue: not marked shown', e));
+      // Made ahead: the companion gives it as new, not as a repeat of itself.
+      const data = r!.result;
+      set({ state: { kind: 'done', data, page: p.read!.page, link: 'ok', at: new Date().toISOString() } });
+      // Shown: an attribute of the analysis (its shown.json); the browser's copy gets it, and the dashboard the vacancy.
+      if (r!.ahead)
+        void markSessionShown(s, data.sessionId)
+          .then(() => syncMemory())
+          .catch((e) => logProblem('Hirify queue: not marked shown', e));
     } catch (e) {
       void logProblem('Hirify queue analysis', e);
       set({ state: { kind: 'error', message: messageOf(e) } });
@@ -151,6 +161,10 @@ export function HirifyWindow() {
   useEffect(() => {
     if (item && new URLSearchParams(location.search).get('job') !== item.slug) history.replaceState(null, '', `?job=${encodeURIComponent(item.slug)}`);
   }, [item]);
+  // The companion prepares the vacancy shown and the next ones: going on here moves that part of the queue.
+  useEffect(() => {
+    if (item) void loadSettings().then((s) => hirifyPrepare(s, itemKey(item))).catch((e) => logProblem('Hirify queue: position not sent', e));
+  }, [item && itemKey(item)]);
   useEffect(() => {
     if (!item || started.current.has(itemKey(item))) return;
     started.current.add(itemKey(item));

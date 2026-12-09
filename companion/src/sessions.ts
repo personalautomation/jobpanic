@@ -28,6 +28,12 @@ export interface SessionMeta {
   costUsd?: number;
   /** The extension made this analysis itself; its id there, so that sending it twice saves it once. */
   clientId?: string;
+  /** Made ahead for the Hirify queue (hirify-prepare.ts): off the dashboard until shown (shown.json). */
+  ahead?: boolean;
+  /** The fingerprint of what the model got besides the vacancy (`promptPrint`): another one now means the prompt changed. */
+  prompt?: string;
+  /** The companion's code it was made with, for the record. */
+  commit?: string;
 }
 
 interface SessionInput {
@@ -50,6 +56,9 @@ interface SessionInput {
   at?: Date;
   /** The rules the prompt was built from (with the resumes, resumes.md): written into rules-snapshot over the files on the disk. */
   rules?: Rules;
+  ahead?: boolean;
+  prompt?: string;
+  commit?: string;
 }
 
 function slug(s: string, max = 40): string {
@@ -101,6 +110,9 @@ export function saveSession(i: SessionInput): { id: string; dir: string } {
     sourceOf: i.sourceOf,
     costUsd: i.costUsd ?? undefined,
     clientId: i.clientId,
+    ...(i.ahead && { ahead: true }),
+    prompt: i.prompt,
+    commit: i.commit,
   };
   const w = (f: string, data: string) => fs.writeFileSync(path.join(dir, f), data);
   // The page as captured, to see why the text came out as it did.
@@ -199,6 +211,26 @@ export function listSessions(sessionsDir: string, limit = 50): SessionMeta[] {
         return [];
       }
     });
+}
+
+/**
+ * When the analysis was shown to the user (the Hirify window: one made ahead comes to the dashboard then). Its own file:
+ * meta.json never changes once saved (vacancy-match.ts keeps it in memory).
+ */
+export const SHOWN_FILE = 'shown.json';
+export function shownAt(dir: string): string | undefined {
+  try {
+    return (JSON.parse(fs.readFileSync(path.join(dir, SHOWN_FILE), 'utf8')) as { at?: string }).at;
+  } catch {
+    return undefined;
+  }
+}
+/** The first time only. */
+export function markShown(dir: string, at = new Date()): string {
+  const had = shownAt(dir);
+  if (had) return had;
+  fs.writeFileSync(path.join(dir, SHOWN_FILE), JSON.stringify({ at: at.toISOString() }, null, 2));
+  return at.toISOString();
 }
 
 /** Safe as a folder name in the sessions folder. */

@@ -326,9 +326,10 @@ async function sync(s: Settings): Promise<boolean> {
     if (isRules(rules)) await store.putRules(rules);
     for (;;) {
       const known = await store.listVacancyIds();
-      const r = await companion<{ ids: string[]; entries: MemoryEntry[]; more: boolean }>(s, '/memory', { settings: folders(s), known });
+      const r = await companion<{ ids: string[]; entries: MemoryEntry[]; more: boolean; shown?: Record<string, string> }>(s, '/memory', { settings: folders(s), known });
       if (!r) return false;
       await store.remember(r.entries);
+      if (r.shown) await store.putShown(r.shown);
       // Deleted from the log. Read after the answer, so that analyses made meanwhile (queued) are kept.
       const keep = new Set([...r.ids, ...(await store.listOutboxIds())]);
       await store.forget(known.filter((id) => !keep.has(id)));
@@ -412,7 +413,9 @@ async function readDashboard(s: Settings, refresh: boolean): Promise<Dashboard> 
     applications.push({ ...app, sessionIds: [m.id] });
   }
   const answerOf = new Map(answers.map((a) => [a.sessionId, a]));
-  const analyses = rows.flatMap(({ id, clientId, url, createdAt }) => {
+  // One made ahead for the Hirify queue and not shown to the user yet is no vacancy of the dashboard yet (the user's decision, 2026-12-09).
+  const analyses = (rows as MemoryEntry[]).flatMap(({ id, clientId, url, createdAt, ahead, shownAt }) => {
+    if (ahead && !shownAt) return [];
     const a = answerOf.get(id);
     return a ? [{ id, clientId, url, createdAt, result: a.result, template: a.template, sourceUrl: a.source?.status === 'found' ? a.source.url : undefined }] : [];
   });

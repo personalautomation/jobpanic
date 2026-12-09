@@ -36,18 +36,13 @@ export async function loadDecisions(): Promise<Decisions> {
   const s = await loadSettings();
   const old = (await browser.storage.local.get(DECIDED))[DECIDED] as Decisions | undefined;
   if (!old) return (await hirifyDecisions(s)).decided;
-  const { decided } = await saveHirifyDecisions(s, { decided: { ...old, ...(await hirifyDecisions(s)).decided } });
+  const { decided } = await saveHirifyDecisions(s, { ...old, ...(await hirifyDecisions(s)).decided });
   await browser.storage.local.remove(DECIDED);
   return decided;
 }
 export const saveDecisions = async (decided: Decisions) => {
   const [{ saveHirifyDecisions }, { loadSettings }] = await Promise.all([import('./companion.ts'), import('./settings.ts')]);
-  await saveHirifyDecisions(await loadSettings(), { decided });
-};
-/** The window showed it: an analysis made ahead comes to the dashboard. */
-export const markShown = async (key: string) => {
-  const [{ saveHirifyDecisions }, { loadSettings }] = await Promise.all([import('./companion.ts'), import('./settings.ts')]);
-  await saveHirifyDecisions(await loadSettings(), { seen: [key] });
+  await saveHirifyDecisions(await loadSettings(), decided);
 };
 export const loadLater = async (): Promise<Later[]> => ((await browser.storage.local.get(LATER))[LATER] as Later[] | undefined) ?? [];
 /** Kept on the disk too (lib/user-data.ts; imported when used: the rest of this file is pure, tested without the companion's client). */
