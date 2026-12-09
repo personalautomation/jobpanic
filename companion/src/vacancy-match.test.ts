@@ -38,6 +38,7 @@ describe('parseVacancyMd', () => {
   it('handles an empty header and a file without the headings', () => {
     expect(parseVacancyMd('# PM\n\nURL: u\n\n## Шапка\n\n\n\n## Описание\n\nText\n')).toEqual({ url: 'u', header: '', description: 'Text' });
     expect(parseVacancyMd('Just text')).toEqual({ url: '', header: '', description: 'Just text' });
+    expect(parseVacancyMd('## Описание\n\nText')).toEqual({ url: '', header: '', description: 'Text' });
   });
 });
 

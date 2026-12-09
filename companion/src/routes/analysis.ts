@@ -22,16 +22,7 @@ import { continueSession } from '../launch.ts';
 import { runLlm } from '../llm.ts';
 import { readRules } from '../prompt.ts';
 import { saveSession, saveTimings, sessionDir } from '../sessions.ts';
-import { type Folders, type Settings, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, shownFolder, savedAnswer, sessionIdOf, takeForms, jsonOr400, withWindowsFolder } from './common.ts';
-
-/** Name the tailored copy will get (master name, "_" at the end with Position); empty if no masterCV folder. */
-function cvFileName(s: Folders, template: 'standard' | 'pmo', keywords = 0): string {
-  try {
-    return copyName(path.basename(findMasterCv(masterCvDirOf(s), template)), keywords >= minKeywordsOf(s));
-  } catch {
-    return '';
-  }
-}
+import { type Folders, type Settings, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, shownFolder, savedAnswer, sessionIdOf, takeForms, jsonOr400, withWindowsFolder, bodyOf } from './common.ts';
 
 /**
  * What we already know about the vacancy of analysis `id`: earlier analyses (`all` matches), its folder with the application
@@ -64,27 +55,36 @@ async function previousInfo(id: string, all: Match[], settings: Folders, page: P
     const { title = '', company = '' } = known.find((s) => s.id === m.sessionId) ?? {};
     return { ...m, similarity: Math.round(m.similarity * 100), title, company, status: app?.status, appliedAt: app?.appliedAt };
   };
+  // Five at most, looked up one by one: the folder of an analysis it does not list is found by reading the analysis.
+  const similar: SeenMatch[] = [];
+  for (const m of all) {
+    if (similar.length === 5) break;
+    if (m.same || own.includes(m.sessionId)) continue;
+    const its = shownFolder(path.join(sessionsDir, m.sessionId), rootDir, apps);
+    if (!its || its !== ref) similar.push(seen(m, its?.app));
+  }
   return {
     sent,
     sameCount: sameIds.length,
     // Of the same vacancy only the best one is shown. The others' folders: not one that this vacancy has.
-    matches: [
-      ...all.filter((m) => m.same).slice(0, 1).map((m) => seen(m)),
-      ...all.flatMap((m) => {
-        if (m.same || own.includes(m.sessionId)) return [];
-        const its = shownFolder(path.join(sessionsDir, m.sessionId), rootDir, apps);
-        return its && its === ref ? [] : [seen(m, its?.app)];
-      }).slice(0, 5),
-    ],
+    matches: [...all.filter((m) => m.same).slice(0, 1).map((m) => seen(m)), ...similar],
     application: ref ? withWindowsFolder(ref.folder, ref.app) : null,
   };
 }
 
-/** The q8 file name: an existing vacancy folder decides (its copy, or its recorded master). */
+/**
+ * The q8 file name (the master's name, "_" at the end with Position): an existing vacancy folder decides (its copy, or its
+ * recorded master); empty without a master resume.
+ */
 function cvFileFor(settings: Folders, r: PostProcessed['result'], app: Application | null | undefined): string {
   if (app?.cvFile) return app.cvFile;
-  if (app?.masterFile) return copyName(app.masterFile, r.keywords.length >= minKeywordsOf(settings));
-  return cvFileName(settings, cvTemplate(r), r.keywords.length);
+  const withPosition = r.keywords.length >= minKeywordsOf(settings);
+  if (app?.masterFile) return copyName(app.masterFile, withPosition);
+  try {
+    return copyName(path.basename(findMasterCv(masterCvDirOf(settings), cvTemplate(r))), withPosition);
+  } catch {
+    return '';
+  }
 }
 
 /** A saved analysis as the panel shows it: instead of a new model call when the vacancy is the same, and after a handoff. */
@@ -188,7 +188,7 @@ export function analysisRoutes(app: Hono) {
 
   /** The rules, for the extension's own copy of them; with the folders, the master resumes too. */
   app.post('/rules', async (c) => {
-    const b = await c.req.json<{ settings?: Folders }>().catch(() => ({}) as { settings?: Folders });
+    const b = await bodyOf<{ settings?: Folders }>(c);
     return c.json(await readRules(masterCvDirOf(b.settings)));
   });
 
@@ -316,7 +316,7 @@ export function analysisRoutes(app: Hono) {
   });
 
   app.post('/sessions/:id/continue', jsonOr400(async (c) => {
-    const s = await c.req.json<Folders & { target?: 'desktop' | 'terminal' }>().catch(() => ({}) as Folders & { target?: 'desktop' | 'terminal' });
+    const s = await bodyOf<Folders & { target?: 'desktop' | 'terminal' }>(c);
     const dir = sessionDir(sessionsDirOf(s), c.req.param('id')!);
     const how = await continueSession(dir, s.target ?? 'desktop');
     return { ok: true, how, sessionPath: toWindowsPath(dir) };

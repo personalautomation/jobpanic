@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { type Note, mergeNotes } from '../../shared/notes.ts';
 import { type ApplicationRef, updateApplication } from './applications.ts';
+import { isMissing } from './vacancy-match.ts';
 
 type Loose = Record<string, Note[]>;
 
@@ -15,7 +16,7 @@ export function looseNotes(rootDir: string): Loose {
   try {
     text = fs.readFileSync(fileOf(rootDir), 'utf8');
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return {};
+    if (isMissing(e)) return {};
     throw e;
   }
   return JSON.parse(text);

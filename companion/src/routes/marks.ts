@@ -8,7 +8,7 @@ import { isMark } from '../../../shared/marks.ts';
 import type { LetterMeeting } from '../../../shared/mail.ts';
 import { ensureApplication } from '../cv.ts';
 import { sessionDir } from '../sessions.ts';
-import { type Folders, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, takeForms, applyMarks, inFolderOrder, closeSent, jsonOr400, pageFolder, withWindowsFolder } from './common.ts';
+import { type Folders, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, takeForms, applyMarks, inFolderOrder, closeSent, jsonOr400, pageFolder, withWindowsFolder, bodyOf } from './common.ts';
 
 /** The date the user gave a mark (the timeline's ✎ and "＋"), else none: the click's time. */
 const whenOf = (w: unknown, sent = false): string | undefined => {
@@ -38,7 +38,7 @@ export function marksRoutes(app: Hono) {
 
   /** The user corrects what the model read in letters (the timeline of the vacancy's page): whether one waits for the user's step, an interview's time (null: none), `checked` takes the flag "unsure" away. */
   app.post('/sessions/:id/letters', jsonOr400(async (c) => {
-    const s = await c.req.json<Folders & { letters?: unknown; asks?: unknown; meeting?: unknown; checked?: unknown }>().catch(() => ({}) as Folders & { letters?: unknown; asks?: unknown; meeting?: unknown; checked?: unknown });
+    const s = await bodyOf<Folders & { letters?: unknown; asks?: unknown; meeting?: unknown; checked?: unknown }>(c);
     const ids = s.letters;
     const m = s.meeting as LetterMeeting | null | undefined;
     if (!Array.isArray(ids) || !ids.length || !ids.every((x) => typeof x === 'string')) throw new Error(tr('Не названы письма.', 'No letters named.'));
@@ -63,7 +63,7 @@ export function marksRoutes(app: Hono) {
 
   /** The user marks the application as sent (or takes the mark back). Creates the folder if needed. */
   app.post('/sessions/:id/applied', jsonOr400(async (c) => {
-    const s = await c.req.json<Folders & { applied?: boolean; when?: unknown }>().catch(() => ({}) as Folders & { applied?: boolean; when?: unknown });
+    const s = await bodyOf<Folders & { applied?: boolean; when?: unknown }>(c);
     // Checked before the folder is made: a refused date makes nothing.
     const when = whenOf(s.when, true);
     const id = c.req.param('id')!;
@@ -87,7 +87,7 @@ export function marksRoutes(app: Hono) {
    */
   for (const kind of ['interview', 'rejected'] as const)
     app.post(`/sessions/:id/${kind}`, jsonOr400(async (c) => {
-      const s = await c.req.json<Folders & Partial<Record<typeof kind, boolean>> & { when?: unknown }>().catch(() => ({}) as Folders & Partial<Record<typeof kind, boolean>> & { when?: unknown });
+      const s = await bodyOf<Folders & Partial<Record<typeof kind, boolean>> & { when?: unknown }>(c);
       // Found as the vacancy's page finds it (it marks from there).
       const ref = pageFolder(s, c.req.param('id')!);
       const app = setMark(ref.folder, { kind, value: s[kind] !== false, at: new Date().toISOString() }, false, whenOf(s.when));

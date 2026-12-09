@@ -29,7 +29,7 @@ import { openFile, openInExplorer } from '../word.ts';
 import type { OpenTarget } from '../../../shared/open.ts';
 import { openPath } from '../open.ts';
 import { listSessions, isSessionId } from '../sessions.ts';
-import { type Folders, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, savedAnswer, takeForms, inFolderOrder, jsonOr400, withWindowsFolder, withWindowsFolders, folderOfSession, vacancyById, pageFolder } from './common.ts';
+import { type Folders, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, savedAnswer, takeForms, inFolderOrder, jsonOr400, withWindowsFolder, withWindowsFolders, folderOfSession, vacancyById, pageFolder, bodyOf } from './common.ts';
 
 /** Every analysis of the vacancy a page is opened by, the one asked for first: its notes can be under any of them. */
 const idsOfVacancy = (s: Folders, id: string, ref: ApplicationRef | null) => [
@@ -49,7 +49,7 @@ const chatOf = (dir: string): SavedTurn[] => {
 export function vacancyRoutes(app: Hono) {
   /** The history list, and every application's status (the list has only the newest analyses). */
   app.post('/history', async (c) => {
-    const s = await c.req.json<Folders>().catch(() => ({}) as Folders);
+    const s = await bodyOf<Folders>(c);
     const dir = sessionsDirOf(s);
     if (!fs.existsSync(dir)) return noSessions(c);
     const costs = new Map<string, number | null>();
@@ -103,7 +103,7 @@ export function vacancyRoutes(app: Hono) {
 
   /** The vacancy's data changed by hand on its page (edit.ts): only in its folder. */
   app.post('/sessions/:id/edit', jsonOr400(async (c) => {
-    const s = await c.req.json<Folders & { edit?: VacancyEdit }>().catch(() => ({}) as Folders & { edit?: VacancyEdit });
+    const s = await bodyOf<Folders & { edit?: VacancyEdit }>(c);
     const ref = pageFolder(s, c.req.param('id')!);
     const application = await inFolderOrder(ref.folder, async () => editVacancy(ref, sessionsDirOf(s), s.edit ?? {}));
     return { application: withWindowsFolder(ref.folder, application) };
@@ -111,7 +111,7 @@ export function vacancyRoutes(app: Hono) {
 
   /** "The same vacancy as…": the one without a folder joins the other's (`join.ts`). */
   app.post('/sessions/:id/join', jsonOr400(async (c) => {
-    const s = await c.req.json<Folders & { other?: string }>().catch(() => ({}) as Folders & { other?: string });
+    const s = await bodyOf<Folders & { other?: string }>(c);
     if (typeof s.other !== 'string' || !s.other) throw new Error(tr('Не выбрана вакансия, к которой присоединить.', 'No vacancy to join is picked.'));
     const sessionsDir = sessionsDirOf(s);
     const a = vacancyById(s, c.req.param('id')!);
@@ -127,7 +127,7 @@ export function vacancyRoutes(app: Hono) {
 
   /** "Дубль" of a repeat in the panel or the Hirify window: the page shown becomes an address of that vacancy's folder. */
   app.post('/sessions/:id/address', jsonOr400(async (c) => {
-    const s = await c.req.json<Folders & { url?: string }>().catch(() => ({}) as Folders & { url?: string });
+    const s = await bodyOf<Folders & { url?: string }>(c);
     const { ref } = vacancyById(s, c.req.param('id')!);
     if (!ref) return { application: null };
     const application = typeof s.url === 'string' && namesOneJob(s.url) ? await inFolderOrder(ref.folder, async () => addAddress(ref, s.url!, sessionsDirOf(s))) : ref.app;
@@ -136,7 +136,7 @@ export function vacancyRoutes(app: Hono) {
 
   /** The dashboard's 🗑: the vacancy's folder and analyses move to <root>\\deleted (remove.ts). */
   app.post('/vacancy/delete', jsonOr400(async (c) => {
-    const s = await c.req.json<Folders & { ids?: unknown }>().catch(() => ({}) as Folders & { ids?: unknown });
+    const s = await bodyOf<Folders & { ids?: unknown }>(c);
     const ids = Array.isArray(s.ids) ? s.ids.filter((x): x is string => typeof x === 'string' && !!x) : [];
     if (!ids.length) throw new Error(tr('Не указана вакансия.', 'No vacancy given.'));
     const r = removeVacancy(rootDirOf(s), sessionsDirOf(s), ids);
@@ -145,7 +145,7 @@ export function vacancyRoutes(app: Hono) {
 
   /** The position as the user writes it, by hand on the dashboard: the application's title (the folder's name stays). */
   app.post('/sessions/:id/title', jsonOr400(async (c) => {
-    const s = await c.req.json<Folders & { title?: unknown }>().catch(() => ({}) as Folders & { title?: unknown });
+    const s = await bodyOf<Folders & { title?: unknown }>(c);
     const title = typeof s.title === 'string' ? s.title.replace(/\s+/g, ' ').trim() : '';
     if (!title) throw new Error(tr('Позиция не может быть пустой.', 'The position cannot be empty.'));
     const { folder } = folderOfSession(s, c.req.param('id')!);
@@ -162,7 +162,7 @@ export function vacancyRoutes(app: Hono) {
 
   /** The user's outcome, rounds, whose move, interviews added by hand (the extension's `lib/outcome.ts`); each field given replaces the old, null takes it away. */
   app.post('/sessions/:id/outcome', jsonOr400(async (c) => {
-    const s = await c.req.json<Folders & { outcome?: unknown; rounds?: unknown; turn?: unknown; meetings?: unknown }>().catch(() => ({}) as Folders & { outcome?: unknown; rounds?: unknown; turn?: unknown; meetings?: unknown });
+    const s = await bodyOf<Folders & { outcome?: unknown; rounds?: unknown; turn?: unknown; meetings?: unknown }>(c);
     const o = s.outcome;
     if (o !== undefined && o !== null && !isOutcome(o))
       throw new Error(tr('Непонятный исход вакансии.', 'An unknown outcome of the vacancy.'));
@@ -191,7 +191,7 @@ export function vacancyRoutes(app: Hono) {
 
   /** Opens something of a vacancy on the computer, see open.ts. */
   app.post('/sessions/:id/open', jsonOr400(async (c) => {
-    const s = await c.req.json<Folders & OpenTarget>().catch(() => ({}) as Folders & OpenTarget);
+    const s = await bodyOf<Folders & OpenTarget>(c);
     const { id, ref } = vacancyById(s, c.req.param('id')!);
     const dir = isSessionId(id) ? path.join(sessionsDirOf(s), id) : null;
     const open = async () => {
@@ -205,7 +205,7 @@ export function vacancyRoutes(app: Hono) {
 
   /** A saved vacancy for its page: its text (the original may be gone), the analysis, and its application, if there is one. */
   app.post('/sessions/:id/vacancy', jsonOr400(async (c) => {
-    const s = await c.req.json<Folders>().catch(() => ({}) as Folders);
+    const s = await bodyOf<Folders>(c);
     const sessionsDir = sessionsDirOf(s);
     const { id, ref, apps } = vacancyById(s, c.req.param('id')!);
     // The folder's text (what the resume was made for); when it is missing or only a scrap (a bad first

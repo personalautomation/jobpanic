@@ -81,7 +81,6 @@ app.use('*', async (c, next) => {
   await requestLang.run(isLang(h) ? h : 'ru', () => next());
 });
 
-
 /** The code this process runs, read at its start: a forgotten restart shows. */
 const VERSION = (() => {
   const git = (...args: string[]) => execFileSync('git', ['-C', REPO_ROOT, ...args], { encoding: 'utf8' }).trim();

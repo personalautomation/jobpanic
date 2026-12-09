@@ -64,8 +64,6 @@ interface SessionInfo {
   id: string;
   /** The aggregator page's session, when this one is of the original posting found from it. */
   sourceOf?: string;
-  /** The vacancy's analyses, this one too. */
-  group: ReturnType<typeof vacancyGroup>;
   processed: PostProcessed;
   url: string;
   description: string;
@@ -76,18 +74,21 @@ function readSession(sessionDir: string): SessionInfo {
   const meta = JSON.parse(fs.readFileSync(path.join(sessionDir, 'meta.json'), 'utf8'));
   const description = savedDescription(fs.readFileSync(path.join(sessionDir, 'vacancy.md'), 'utf8'));
   const id = path.basename(sessionDir);
-  return { id, sourceOf: meta.sourceOf, group: vacancyGroup(path.dirname(sessionDir), [id]), processed, url: meta.url, description };
+  return { id, sourceOf: meta.sourceOf, processed, url: meta.url, description };
 }
 
-function folderFor(s: SessionInfo, sessionsDir: string, rootDir: string, apps: ApplicationRef[]): ApplicationRef | null {
+/** The vacancy's analyses, this one too. */
+type Group = ReturnType<typeof vacancyGroup>;
+
+function folderFor(s: SessionInfo, group: Group, sessionsDir: string, rootDir: string, apps: ApplicationRef[]): ApplicationRef | null {
   const url = canonicalUrl(s.url);
   const found =
     listing(apps, s.id) ??
     apps.find((a) => hasAddress(a, url)) ??
-    findApplication(rootDir, { sessionIds: s.group.ids, url: s.url, description: s.description }, apps);
+    findApplication(rootDir, { sessionIds: group.ids, url: s.url, description: s.description }, apps);
   if (found) return found;
   // The folder can have another page's text: one of the vacancy's analyses may be a copy of an analysis in it.
-  const same = s.group.sessions.flatMap((x) => findMatches(sessionsDir, x, x.id)).filter((m) => m.same).map((m) => m.sessionId);
+  const same = group.sessions.flatMap((x) => findMatches(sessionsDir, x, x.id)).filter((m) => m.same).map((m) => m.sessionId);
   const { ids } = vacancyGroup(sessionsDir, same);
   return apps.find((a) => a.app.sessionIds.some((id) => ids.includes(id))) ?? null;
 }
@@ -100,9 +101,12 @@ const positionOf = (r: AnalysisResult) => plainTitle(r.vacancy.position ?? '') |
  * analysis of the vacancy (see vacancyGroup), else has its text, else lists a copy of one of those analyses (or its
  * group). The only lookup: what is shown is what the buttons change.
  */
-export const applicationOf = (sessionDir: string, rootDir: string, apps = listApplications(rootDir)): ApplicationRef | null =>
+export function applicationOf(sessionDir: string, rootDir: string, apps = listApplications(rootDir)): ApplicationRef | null {
+  const id = path.basename(sessionDir);
+  const sessionsDir = path.dirname(sessionDir);
   // Listed: without reading the session, whose files may be damaged.
-  listing(apps, path.basename(sessionDir)) ?? folderFor(readSession(sessionDir), path.dirname(sessionDir), rootDir, apps);
+  return listing(apps, id) ?? folderFor(readSession(sessionDir), vacancyGroup(sessionsDir, [id]), sessionsDir, rootDir, apps);
+}
 
 /**
  * The vacancy folder for this analysis: found (and linked to this session) or created as
@@ -110,13 +114,15 @@ export const applicationOf = (sessionDir: string, rootDir: string, apps = listAp
  * A new one is added to `apps`, see findApplication. `found`: what applicationOf gave, when it was asked (it is slow).
  */
 export function ensureApplication(opts: { sessionDir: string; rootDir: string; masterCvDir: string; apps?: ApplicationRef[]; found?: ApplicationRef | null }): ApplicationRef {
+  const sessionsDir = path.dirname(opts.sessionDir);
   const s = readSession(opts.sessionDir);
+  const group = vacancyGroup(sessionsDir, [s.id]);
   const r = s.processed.result;
   const apps = opts.apps ?? listApplications(opts.rootDir);
-  let ref = opts.found !== undefined ? opts.found : folderFor(s, path.dirname(opts.sessionDir), opts.rootDir, apps);
+  let ref = opts.found !== undefined ? opts.found : folderFor(s, group, sessionsDir, opts.rootDir, apps);
   // With the vacancy's other analyses and their addresses, unless another folder has them already: each of those
   // pages, also analysed again, must find this folder and its status.
-  const others = s.group.sessions.filter((x) => x.id !== s.id && !apps.some((a) => a !== ref && (a.app.sessionIds.includes(x.id) || hasAddress(a, canonicalUrl(x.url)))));
+  const others = group.sessions.filter((x) => x.id !== s.id && !apps.some((a) => a !== ref && (a.app.sessionIds.includes(x.id) || hasAddress(a, canonicalUrl(x.url)))));
   const ids = [s.id, ...others.map((x) => x.id)];
   const addUrls = (urls: string[]) => {
     const had = urls.length;
@@ -126,7 +132,7 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
   // An aggregator can hide the company that the original posting names. Only the original may name it, the last one:
   // a page another original was found from can be an agency's, also when the last one names no company (then none: a
   // missed match is fine, a wrong one is not).
-  const { sessions } = s.group;
+  const { sessions } = group;
   const aggregators = sessions.filter((x) => sessions.some((y) => y.sourceOf === x.id)).map((x) => canonicalUrl(x.url));
   const original = sessions.find((x) => x.sourceOf && isNamed(x.company) && !aggregators.includes(canonicalUrl(x.url)))?.company;
   if (!ref) {
@@ -149,7 +155,7 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
       status: 'prepared',
     };
     addUrls(app.urls);
-    setMainUrl(folder, app, path.dirname(opts.sessionDir));
+    setMainUrl(folder, app, sessionsDir);
     ref = { folder, app };
     opts.apps?.push(ref); // before the writing: one half written must not get a second folder
     writeApplication(folder, app);
@@ -157,15 +163,14 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
     let dirty = addUrls(ref.app.urls);
     for (const id of ids) if (!ref.app.sessionIds.includes(id)) (ref.app.sessionIds.push(id), (dirty = true));
     if (original && !isNamed(ref.app.company)) ((ref.app.company = original), (dirty = true)); // the folder keeps its name
-    if (setMainUrl(ref.folder, ref.app, path.dirname(opts.sessionDir))) dirty = true;
+    if (setMainUrl(ref.folder, ref.app, sessionsDir)) dirty = true;
     if (dirty) writeApplication(ref.folder, ref.app);
   }
   const vacancy = path.join(ref.folder, 'vacancy.md');
   if (!fs.existsSync(vacancy)) fs.copyFileSync(path.join(opts.sessionDir, 'vacancy.md'), vacancy);
-  const sessionsRoot = path.dirname(opts.sessionDir);
   fs.writeFileSync(
     path.join(ref.folder, 'analysis-session.txt'),
-    ref.app.sessionIds.filter((id) => id !== ref.app.manual).map((id) => `${tr('Анализ вакансии', 'Vacancy analysis')}: ${toWindowsPath(path.join(sessionsRoot, id))}`).join('\r\n') + '\r\n',
+    ref.app.sessionIds.filter((id) => id !== ref.app.manual).map((id) => `${tr('Анализ вакансии', 'Vacancy analysis')}: ${toWindowsPath(path.join(sessionsDir, id))}`).join('\r\n') + '\r\n',
   );
   return ref;
 }

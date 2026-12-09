@@ -126,19 +126,27 @@ if ($opened) { $d.Close() } else { try { $d.ActiveWindow.View.SplitSpecial = 0 }
 
 const POWERSHELL = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
 
+// Written once per process (seven files on the slow Windows disk), again after a script failed: the temp folder may have been emptied.
+let scriptsWritten = false;
+
 function ensureScripts(): void {
+  if (scriptsWritten) return;
   fs.mkdirSync(SCRIPT_DIR, { recursive: true });
   for (const [name, body] of Object.entries(SCRIPTS)) {
     const file = path.join(SCRIPT_DIR, name);
     const content = body.replace(/\n/g, '\r\n');
     if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== content) fs.writeFileSync(file, content);
   }
+  scriptsWritten = true;
 }
 
 function runScript(name: string, file: string, timeoutMs?: number): Promise<string> {
   const who = name.includes('folder') ? tr('Проводник', 'Explorer') : name === 'open-file.ps1' ? 'Windows' : 'Word';
   ensureScripts();
-  return runPowerShell(['-ExecutionPolicy', 'Bypass', '-File', toWindowsPath(path.join(SCRIPT_DIR, name)), '-Path', toWindowsPath(file)], who, timeoutMs);
+  return runPowerShell(['-ExecutionPolicy', 'Bypass', '-File', toWindowsPath(path.join(SCRIPT_DIR, name)), '-Path', toWindowsPath(file)], who, timeoutMs).catch((e) => {
+    scriptsWritten = false;
+    throw e;
+  });
 }
 
 /** Runs Windows PowerShell and waits: resolves with its output, rejects with "<who>: <error>". */

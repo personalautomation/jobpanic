@@ -15,11 +15,11 @@ import { gmail } from '../gmail.ts';
 import { applicationOf } from '../cv.ts';
 import { closeDocument } from '../word.ts';
 import { type SessionMeta, sessionDir } from '../sessions.ts';
-import { type Folders, rootDirOf, sessionsDirOf, inFolderOrder, closeSent, jsonOr400, fromTelegram, pageFolder, withWindowsFolder } from './common.ts';
+import { type Folders, rootDirOf, sessionsDirOf, inFolderOrder, closeSent, jsonOr400, fromTelegram, pageFolder, withWindowsFolder, bodyOf } from './common.ts';
 
 /** The ticked recipients of a sending, its folder and the analysis's answer (telegramTarget). */
 async function sending(c: Context, none: string): Promise<{ s: Folders; to: string[] } & ReturnType<typeof telegramTarget>> {
-  const s = await c.req.json<Folders & { to?: unknown }>().catch(() => ({}) as Folders & { to?: unknown });
+  const s = await bodyOf<Folders & { to?: unknown }>(c);
   const to = Array.isArray(s.to) ? s.to.filter((t): t is string => typeof t === 'string') : [];
   if (!to.length) throw new Error(none);
   return { s, to, ...telegramTarget(s, c.req.param('id')!) };
@@ -58,7 +58,7 @@ export function sendRoutes(app: Hono) {
    * `telegramError` says why the kinds are not known), and those already sent to (the "Send" button).
    */
   app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
-    const s = await c.req.json<Folders>().catch(() => ({}) as Folders);
+    const s = await bodyOf<Folders>(c);
     const { ref, processed, offer } = telegramTarget(s, c.req.param('id')!);
     const text = caption(processed, '', ref.app.title).text; // the link is only in the entities
     const vacancyText = vacancyFileText(ref.folder);
@@ -104,7 +104,7 @@ export function sendRoutes(app: Hono) {
 
   /** The latest messages of the vacancy's linked chats and contacts, for its page (reading only, nothing saved). */
   app.post('/sessions/:id/telegram/messages', jsonOr400(async (c) => {
-    const s = await c.req.json<Folders>().catch(() => ({}) as Folders);
+    const s = await bodyOf<Folders>(c);
     const { app: a, folder } = pageFolder(s, c.req.param('id')!);
     const chats = a.telegram?.chats ?? [];
     // Linked by hand, and those linked by themselves (autoTelegram).

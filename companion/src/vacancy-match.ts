@@ -4,18 +4,14 @@ import { type Analysed, type Match, matchAnalysed } from '../../shared/match.ts'
 import { tr } from '../../shared/i18n.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 
-/** Description part of a saved vacancy.md. */
-export function savedDescription(vacancyMd: string): string {
-  return vacancyMd.split('## Описание')[1]?.trim() ?? vacancyMd;
-}
-
 /** vacancy.md of an analysis (and of an application added by hand): its «## Описание» is what the readers split on. */
 export const vacancyMd = (v: { title: string; company: string; url: string; source: string; header: string; description: string }) =>
   `# ${v.title}\n\n${v.company}\n\nURL: ${v.url}\nИсточник текста: ${v.source}\n\n## Шапка\n\n${v.header}\n\n## Описание\n\n${v.description}\n`;
 
-/** Address, page header and description of a saved vacancy.md, for showing it to the user. */
+/** Address, page header and description of a saved vacancy.md (all of it is the description without the heading). */
 export function parseVacancyMd(md: string): { url: string; header: string; description: string } {
-  const text = md.replace(/\r\n/g, '\n');
+  // Line breaks around: the heading is found also first or last in the file.
+  const text = `\n${md.replace(/\r\n/g, '\n')}\n`;
   const at = text.indexOf('\n## Описание\n');
   const top = at < 0 ? '' : text.slice(0, at);
   return {
@@ -24,6 +20,9 @@ export function parseVacancyMd(md: string): { url: string; header: string; descr
     description: (at < 0 ? text : text.slice(at + '\n## Описание\n'.length)).trim(),
   };
 }
+
+/** Description part of a saved vacancy.md: what repeats are compared by. */
+export const savedDescription = (md: string) => parseVacancyMd(md).description;
 
 interface SavedSession extends Analysed {
   ok: boolean;

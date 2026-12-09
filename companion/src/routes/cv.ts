@@ -9,11 +9,11 @@ import { toWindowsPath } from '../config.ts';
 import { ensureApplication, locateCv, prepareCv } from '../cv.ts';
 import { acceptAll, openForReview, openInExplorer, showInFolder } from '../word.ts';
 import { sessionDir } from '../sessions.ts';
-import { type Folders, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, takeForms, inFolderOrder, folderOfSession, jsonOr400, withWindowsFolder } from './common.ts';
+import { type Folders, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, takeForms, inFolderOrder, folderOfSession, jsonOr400, withWindowsFolder, bodyOf } from './common.ts';
 
 export function cvRoutes(app: Hono) {
   app.post('/sessions/:id/cv', jsonOr400(async (c) => {
-    const s = await c.req.json<Folders & { template?: CvTemplate }>().catch(() => ({}) as Folders & { template?: CvTemplate });
+    const s = await bodyOf<Folders & { template?: CvTemplate }>(c);
     if (s.template !== undefined && s.template !== 'standard' && s.template !== 'pmo') throw new Error(tr('Неизвестный шаблон резюме.', 'Unknown resume template.'));
     const dir = sessionDir(sessionsDirOf(s), c.req.param('id')!);
     const opts = { sessionDir: dir, rootDir: rootDirOf(s), masterCvDir: masterCvDirOf(s), positionMinKeywords: minKeywordsOf(s), template: s.template };
@@ -29,7 +29,7 @@ export function cvRoutes(app: Hono) {
   }));
 
   app.post('/sessions/:id/cv/accept', jsonOr400(async (c) => {
-    const s = await c.req.json<Folders>().catch(() => ({}) as Folders);
+    const s = await bodyOf<Folders>(c);
     const dir = sessionDir(sessionsDirOf(s), c.req.param('id')!);
     const where = () => locateCv({ sessionDir: dir, rootDir: rootDirOf(s) });
     const { folder, file: seen } = where();
@@ -47,7 +47,7 @@ export function cvRoutes(app: Hono) {
 
   /** Opens the vacancy folder in Explorer, with the resume selected when it is there. */
   app.post('/sessions/:id/open-folder', jsonOr400(async (c) => {
-    const s = await c.req.json<Folders>().catch(() => ({}) as Folders);
+    const s = await bodyOf<Folders>(c);
     const { folder } = folderOfSession(s, c.req.param('id')!);
     // In the folder's queue: a close still pending after "Отклик отправлен" must not shut this window.
     await inFolderOrder(folder, () => {

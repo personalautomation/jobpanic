@@ -39,7 +39,6 @@ export const rootDirOf = (s?: Folders) => (s?.rootDir?.trim() ? toLinuxPath(s.ro
 export const masterCvDirOf = (s?: Folders) =>
   s?.masterCvDir?.trim() ? toLinuxPath(s.masterCvDir) : path.join(rootDirOf(s), 'masterCV');
 
-
 /** Session logs: explicit setting, else <root folder>/sessions, else the default under Downloads\\JobPanic. */
 export const sessionsDirOf = (s?: Folders) => {
   if (s?.sessionsDir?.trim()) return toLinuxPath(s.sessionsDir);
@@ -99,7 +98,6 @@ export const formPlaced = (settings: Folders) => (folder: string) => refreshMain
 
 /** After a vacancy folder was made, or got another analysis: the forms filled in before that. */
 export const takeForms = (settings: Folders, apps?: ApplicationRef[]) => moveForms(rootDirOf(settings), folderOfForms(settings, apps), formPlaced(settings));
-
 
 export function applyMarks(marks: Mark[], settings: Folders): { settled: Mark[]; applications: (Application & { folder: string })[] } {
   const sessionsDir = sessionsDirOf(settings);
@@ -165,6 +163,9 @@ export function closeSent(folder: string): void {
     if (now?.cvFile) await closeDocument(path.join(folder, now.cvFile));
   });
 }
+
+/** The request's JSON; none, or not JSON, is an empty object: every field is checked where it is used. */
+export const bodyOf = <T extends object>(c: Context) => c.req.json<T>().catch(() => ({}) as T);
 
 /** A JSON answer, or the error's text with 400 (it goes to the journal: an error here must never quote what the user typed, such as a phone, code or password). */
 export const jsonOr400 = (run: (c: Context) => Promise<unknown>) => async (c: Context) => {

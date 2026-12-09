@@ -170,8 +170,10 @@ export function updateApplication(folder: string, change: (app: Application) => 
   return app;
 }
 
-/** A click made now, or (`waited`) earlier in the extension: then a later change made here wins. */
-/** `when`: the date the user gave it (a click now, of an event of another time). */
+/**
+ * A click made now, or (`waited`) earlier in the extension: then a later change made here wins. `when`: the date the user
+ * gave it (a click now, of an event of another time).
+ */
 export const setMark = (folder: string, m: Pick<Mark, 'kind' | 'value' | 'at'>, waited = false, when?: string) =>
   updateApplication(folder, (app) => {
     (waited ? applyMark : applyClick)(app, m);

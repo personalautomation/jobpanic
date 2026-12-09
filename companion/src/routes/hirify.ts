@@ -9,7 +9,7 @@ import type { AuditEntry } from '../../../shared/mail.ts';
 import { telegramUsername } from '../../../shared/telegram.ts';
 import { HIRIFY_BOT, hirifyArrivals, hirifyQueue, markHirifyRead } from '../telegram.ts';
 import { HIRIFY_FILE } from '../telegram-send.ts';
-import { type Folders, rootDirOf, sessionsDirOf, jsonOr400, fromTelegram } from './common.ts';
+import { type Folders, rootDirOf, sessionsDirOf, jsonOr400, fromTelegram, bodyOf } from './common.ts';
 
 export function hirifyRoutes(app: Hono) {
   /**
@@ -17,7 +17,7 @@ export function hirifyRoutes(app: Hono) {
    * themselves (autoTelegram). An analysis the companion does not have yet is skipped: the same reveal again is free.
    */
   app.post('/sessions/:id/hirify', jsonOr400(async (c) => {
-    const b = await c.req.json<Folders & { contacts?: unknown }>().catch(() => ({}) as Folders & { contacts?: unknown });
+    const b = await bodyOf<Folders & { contacts?: unknown }>(c);
     const contacts = Array.isArray(b.contacts) ? b.contacts.filter((x): x is string => typeof x === 'string' && !!telegramUsername(x)) : [];
     const dir = findSession(sessionsDirOf(b), c.req.param('id')!);
     if (!dir || !contacts.length) return { saved: false };
@@ -30,7 +30,7 @@ export function hirifyRoutes(app: Hono) {
 
   /** When the bot's vacancies came over the last `days` days (at most 60): only their times; `at` null without Telegram. */
   app.post('/hirify/arrivals', jsonOr400(async (c) => {
-    const b = await c.req.json<{ days?: unknown }>().catch(() => ({}) as { days?: unknown });
+    const b = await bodyOf<{ days?: unknown }>(c);
     const days = Math.min(60, Math.max(1, Math.floor(Number(b.days) || 14)));
     const since = new Date();
     since.setHours(0, 0, 0, 0);
@@ -40,7 +40,7 @@ export function hirifyRoutes(app: Hono) {
 
   /** A vacancy of the queue gone through: its message is marked read in the bot's chat, with those before it; audited. */
   app.post('/hirify/read', jsonOr400(async (c) => {
-    const b = await c.req.json<Folders & { messageId?: unknown; title?: unknown }>().catch(() => ({}) as Folders & { messageId?: unknown; title?: unknown });
+    const b = await bodyOf<Folders & { messageId?: unknown; title?: unknown }>(c);
     const messageId = Number(b.messageId);
     if (!Number.isSafeInteger(messageId) || messageId <= 0) throw new Error(tr('Нет сообщения.', 'No message.'));
     const line = (error?: string): AuditEntry => ({ at: new Date().toISOString(), action: 'read', ok: !error, to: `@${HIRIFY_BOT}`, messageId, ...(typeof b.title === 'string' && { chat: b.title.slice(0, 200) }), ...(error && { error }) });
