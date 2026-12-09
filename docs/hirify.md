@@ -48,7 +48,11 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
 - The queue prepared ahead (the user's decisions, 2026-12-09; `lib/hirify-prefetch.ts`): the background worker reads and analyses
   the vacancies of the queue not decided (Hirify's and the letters), one by one, at Chrome's start, every 15 minutes (`alarms`) and
   when the window or the dashboard opens, so the window shows each one ready. What Hirify gave is kept in `storage.local`
-  (`hirifyPrefetch`, by `itemKey`; forgotten once the item leaves the queue) and the window reads it from there; a vacancy only
+  (`hirifyPrefetch`, by `itemKey`: the bot's message id in Telegram and the slug, kept in the entry too; forgotten once the item
+  leaves the queue) and the window reads it from there. One vacancy at a time, each tried once (the user's decisions, 2026-12-09):
+  done, failed, or only on Hirify's page, it is never analysed again by the background; one the window analyses now (`started`,
+  cut off after 10 minutes) is left alone, and the window waits for one the background analyses (`waitDone`) instead of a second
+  call; the window marks what it analysed or read, so the background does not do it again; a vacancy only
   Hirify's page has is left to the window (a worker cannot parse a page). Nothing is decided by it: the vacancy stays unread, and
   its q1 "no" decides nothing until the window has shown it; its analysis is no repeat ("Duplicate" is not suggested: `asNew`), and
   it stays off the dashboard (`hideUnseen`, its ids in `ids` until `seen`) until the window shows it. The engine runs in the worker

@@ -20,7 +20,7 @@ import type { MailOffer } from '../../../shared/mail.ts';
 import type { PageCapture } from '../../lib/extract.ts';
 import { HirifyGone, type HirifyVacancy, readHirifyVacancy } from '../../lib/hirify.ts';
 import { type Decision, type Decisions, type Later, type QueueItem, elsewhere, hirifyPage, itemKey, letterPage, loadDecisions, loadLater, mailItem, messageOfKey, pageOf, readUpTo, saveDecisions, saveLater, settled, undecided } from '../../lib/hirify-queue.ts';
-import { asNew, loadPrefetch, pagesDecided, putPrefetch } from '../../lib/hirify-prefetch.ts';
+import { asNew, loadPrefetch, pagesDecided, putPrefetch, waitDone } from '../../lib/hirify-prefetch.ts';
 import { vacancies } from '../../lib/dashboard.ts';
 import { dashboard } from '../../lib/engine-client.ts';
 import { likelyAction, linkedByDuplicate } from '../../lib/likely.ts';
@@ -114,16 +114,28 @@ export function HirifyWindow() {
     try {
       const had = known.current[key];
       // Read once: each read is one of the day's allowance (the background may have read it). A letter is here already.
+      // Being analysed in the background: waited for, never a second call (then it is a repeat, at once).
+      if (!force) {
+        setEntries((x) => ({ ...x, [key]: { ...x[key], state: { kind: 'loading', url, step: 'claude' } } }));
+        await waitDone(key);
+      }
       const ahead = (await loadPrefetch().catch(() => ({}) as Awaited<ReturnType<typeof loadPrefetch>>))[key];
       if (ahead?.gone) throw new HirifyGone();
+      // The background leaves it alone meanwhile, and does not analyse it again after.
+      const mark = (p: Parameters<typeof putPrefetch>[1]) => void putPrefetch(key, { messageId: item.messageId, slug: item.slug, ...p }).catch((e) => logProblem('Hirify prefetch: not marked', e));
+      mark({ started: new Date().toISOString() });
       const read = had?.page ? { vacancy: had.vacancy, page: had.page, original: had.original, archived: had.archived } : item.mail ? { page: letterPage(item.mail) } : (ahead?.read ?? (await readHirifyVacancy((await loadSettings()).hirifyKey, item.slug)));
       set(read);
-      const { data, link } = await analyzePage(read.page, (step) => set({ state: { kind: 'loading', url, step } }), force);
+      if (!item.mail && !ahead?.read) mark({ read });
+      const { data, link } = await analyzePage(read.page, (step) => set({ state: { kind: 'loading', url, step } }), force).finally(() => mark({ started: undefined }));
+      mark({ done: true });
       // Analysed ahead: shown as new, not as a repeat of itself; from now on on the dashboard too.
       set({ state: { kind: 'done', data: force ? data : asNew(data, ahead), page: read.page, link, at: new Date().toISOString() } });
-      if (ahead?.ids && !ahead.seen) void putPrefetch(key, { seen: true }).catch((e) => logProblem('Hirify prefetch: not marked seen', e));
+      if (ahead?.ids && !ahead.seen) mark({ seen: true });
     } catch (e) {
       if (e instanceof HirifyGone) return gone.current(item);
+      // Not tried again by the background (↻ here does).
+      void putPrefetch(key, { messageId: item.messageId, slug: item.slug, failed: true }).catch(() => {});
       void logProblem('Hirify queue analysis', e);
       set({ state: { kind: 'error', message: messageOf(e) } });
     }

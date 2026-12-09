@@ -13,8 +13,15 @@ import { type QueueItem, itemKey, letterPage, loadDecisions, mailItem, settled, 
 import { logProblem } from './problems.ts';
 import { loadSettings } from './settings.ts';
 
-/** What the background prepared for one item of the queue (by `itemKey`). */
+/**
+ * What the background prepared for one item of the queue, by `itemKey`: the id of the bot's message in Telegram and the
+ * vacancy's slug (a letter: 0 and its thread). Each item is tried once: done, failed or left to the window, it is never
+ * analysed again by the background (the user's decision, 2026-12-09).
+ */
 export interface Prefetched {
+  /** The bot's message in Hirify's chat in Telegram (0: a letter). */
+  messageId?: number;
+  slug?: string;
   /** What Hirify gave (the window reads it from here: a read is one of the day's allowance). */
   read?: { vacancy?: HirifyVacancy; page: PageCapture; original?: boolean; archived?: boolean };
   /** Taken down from Hirify. */
@@ -25,13 +32,43 @@ export interface Prefetched {
   ids?: string[];
   /** Shown in the window. */
   seen?: true;
+  /** Its analysis failed: left to the window, never tried again here. */
+  failed?: true;
+  /** Only Hirify's page has it (a worker cannot parse a page): left to the window. */
+  pageOnly?: true;
+  /** When an analysis of it started (the background's or the window's): the other one waits for it, not a second call. */
+  started?: string;
+}
+
+/** An analysis started this long ago and not done was cut off (the worker stopped, the window closed). */
+const CUT_OFF_MS = 10 * 60_000;
+export const inProgress = (p: Prefetched | undefined, now = Date.now()) => !!p?.started && !p.done && now - Date.parse(p.started) < CUT_OFF_MS;
+
+/** Waits until the analysis started elsewhere is done (or cut off). */
+export async function waitDone(key: string): Promise<void> {
+  if (!inProgress((await loadPrefetch())[key])) return;
+  await new Promise<void>((resolve) => {
+    const done = () => (browser.storage.local.onChanged.removeListener(check), clearTimeout(t), resolve());
+    const check = (c: Record<string, { newValue?: unknown }>) => {
+      const p = (c[KEY]?.newValue as Record<string, Prefetched> | undefined)?.[key];
+      if (c[KEY] && !inProgress(p)) done();
+    };
+    const t = setTimeout(done, CUT_OFF_MS);
+    browser.storage.local.onChanged.addListener(check);
+  });
 }
 
 const KEY = 'hirifyPrefetch';
 export const loadPrefetch = async (): Promise<Record<string, Prefetched>> => ((await browser.storage.local.get(KEY))[KEY] as Record<string, Prefetched> | undefined) ?? {};
-export async function putPrefetch(key: string, p: Prefetched): Promise<void> {
-  const all = await loadPrefetch();
-  await browser.storage.local.set({ [KEY]: { ...all, [key]: { ...all[key], ...p } } });
+let writes: Promise<unknown> = Promise.resolve();
+/** One write after another (each reads the whole list and writes it back): none lost. */
+export function putPrefetch(key: string, p: Prefetched): Promise<void> {
+  const next = writes.then(async () => {
+    const all = await loadPrefetch();
+    await browser.storage.local.set({ [KEY]: { ...all, [key]: { ...all[key], ...p } } });
+  });
+  writes = next.catch(() => {});
+  return next;
 }
 
 /** The ids of the analyses made ahead and not shown yet. */
@@ -56,7 +93,7 @@ export async function pagesDecided(): Promise<Set<string>> {
 
 let running = false;
 
-/** Reads and analyses the queue's vacancies not decided, one by one. Runs in the background worker. */
+/** Reads and analyses the queue's vacancies not decided, one by one, never two at once. Runs in the background worker. */
 export async function prefetchHirify(): Promise<void> {
   if (running) return;
   running = true;
@@ -73,23 +110,32 @@ export async function prefetchHirify(): Promise<void> {
     const keys = new Set(all.map(itemKey));
     // Out of the queue: forgotten (an analysis never shown then comes to the dashboard).
     const kept = Object.fromEntries(Object.entries(await loadPrefetch()).filter(([k]) => keys.has(k)));
-    await browser.storage.local.set({ [KEY]: kept });
+    writes = writes.then(() => browser.storage.local.set({ [KEY]: kept })).catch(() => {});
+    await writes;
     const todo = undecided(all, settled(all, await loadDecisions(), await pagesDecided()));
     for (const i of todo) {
       const key = itemKey(i);
       const had = (await loadPrefetch())[key];
-      if (had?.done || had?.gone) continue;
+      // Tried once already, or the window analyses it now.
+      if (had?.done || had?.gone || had?.failed || had?.pageOnly || inProgress(had)) continue;
+      const tag = { messageId: i.messageId, slug: i.slug };
+      await putPrefetch(key, { ...tag, started: new Date().toISOString() });
       try {
         const read = had?.read ?? (i.mail ? { page: letterPage(i.mail) } : await readHirifyVacancy(s.hirifyKey, i.slug, false));
-        // Only Hirify's page has it: the window reads it (a worker cannot parse a page).
-        if (!read) continue;
+        if (!read) {
+          await putPrefetch(key, { pageOnly: true, started: undefined });
+          continue;
+        }
         if (!i.mail) await putPrefetch(key, { read });
         const { data } = await analyzePage(read.page);
         await putPrefetch(key, { done: true, ...(!data.cached && { ids: [data.sessionId, data.clientId ?? ''].filter(Boolean) }) });
       } catch (e) {
-        if (e instanceof HirifyGone) await putPrefetch(key, { gone: true });
-        else if (e instanceof CompanionOffline) return;
-        else void logProblem('Hirify prefetch: vacancy not analysed', e);
+        if (e instanceof HirifyGone) await putPrefetch(key, { gone: true, started: undefined });
+        else if (e instanceof CompanionOffline) return void (await putPrefetch(key, { started: undefined })); // tried again next time
+        else {
+          await putPrefetch(key, { failed: true, started: undefined });
+          void logProblem('Hirify prefetch: vacancy not analysed', e);
+        }
       }
     }
   } finally {
