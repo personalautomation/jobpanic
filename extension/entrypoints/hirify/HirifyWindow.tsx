@@ -13,7 +13,7 @@ import { locale, tr } from '../../../shared/i18n.ts';
 import type { HirifySkipped } from '../../../shared/telegram.ts';
 import { messageOf } from '../../lib/action.ts';
 import { ApplicationLink, fmtDate } from '../../lib/ApplicationInfo.tsx';
-import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
+import { CopyForClaude, ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
 import { type Application, decideMailOffer, addHirifySeen, hirifyItem, hirifyPrepare, hirifyPrepared, hirifyQueue, mailOffers, markHirifyRead, markSessionShown } from '../../lib/companion.ts';
 import type { MailOffer } from '../../../shared/mail.ts';
@@ -418,8 +418,8 @@ export function HirifyWindow() {
             <button {...pressed('later')} onClick={() => void decide('later')} title={item?.mail || item?.read ? tr('В список «Отложенные» и к следующей', 'To the "Later" list and on to the next one') : tr('В список «Отложенные» и к следующей; в Telegram пометить прочитанным', 'To the "Later" list and on to the next one; marked read in Telegram')}>⏸ {tr('Позже', 'Later')}</button>
           </span>
         </div>
-        {error && <div className="banner error small">{tr('Очередь Hirify не прочитана, показаны только письма', 'The Hirify queue was not read, only the letters are shown')}: {error}</div>}
-        {markError && <div className="banner error small">{tr('Telegram не пометил прочитанным', 'Telegram did not mark it read')}: {markError}</div>}
+        {error && <div className="banner error small">{tr('Очередь Hirify не прочитана, показаны только письма', 'The Hirify queue was not read, only the letters are shown')}: {error} <CopyForClaude /></div>}
+        {markError && <div className="banner error small">{tr('Telegram не пометил прочитанным', 'Telegram did not mark it read')}: {markError} <CopyForClaude /></div>}
         {entry && (
           <Analysis
             state={entry.state}
