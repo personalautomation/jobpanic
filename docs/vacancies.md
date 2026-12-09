@@ -6,8 +6,10 @@
   worse than missing a repeat. A key is its own key, and saved keys are brought to the current rules) or text
   similarity >= 85% (sessions whose saved text is under 200 characters never count; Jaccard of 3-word shingles of the description; 60-85% = "similar", shown as a hint).
   Thresholds in `shared/match.ts`. A repeat is answered from the earlier session
-  (`cached: true`, no LLM call); "↻ Проанализировать заново" sends `force`. Its banner says how it was found (`cachedBy`: the same
-  address, else the text's similarity; green when sure) and what became of that vacancy. "Дубль" of a repeat found by its text on another page
+  (`cached: true`, no LLM call); "↻ Заново" under the analysis (beside the model) sends `force`. No banner says "analysed before"
+  (the user's decision, 2026-12-09: it told nothing); only a repeat found from another address (the same vacancy from another
+  source, `cachedBy.sameUrl` false) gets one line: the text's similarity (green when sure) and what became of that vacancy.
+  An application to it is shown as before ("Уже откликались", the other applications to the company). "Дубль" of a repeat found by its text on another page
   (panel and Hirify window) marks that vacancy a duplicate and makes the page shown one of its folder's `urls` (`duplicateOfRepeat`,
   `/sessions/:id/address`; with the companion only, not queued; without a folder only the outcome is kept, on the page's address too). The user's likely next step pulses (`lib/likely.ts`, the user's decision
   2026-12-07): its outcome again (Не моё, Дубль, Снята), Дубль when sent or a repeat (any address, also over a failed filter: the user, 2026-12-07; but not when sent since the panel or window showed it (the click's or the waiting mark's time: back in the Hirify window after applying from the original; sent before it was shown, a fresh analysis too, is Дубль), nor on the very page sent, a repeat by its address, nor on a repeat of a vacancy in work, its folder made and not sent: 2026-12-08), Не моё

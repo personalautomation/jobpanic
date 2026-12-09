@@ -11,16 +11,18 @@ import { type KnownStatus, knownStatus } from '../../lib/engine-client.ts';
 import { AppliedButton } from './Lines.tsx';
 
 /**
- * Of a repeat: when it was analysed, how sure it is the same vacancy (the same address, else the text's similarity), and how that vacancy ended
- * (its outcome, else its phase), so that "Дубль" is pressed knowing it.
+ * Of a repeat found from another address (the same vacancy from another source): how sure it is the same vacancy (the
+ * text's similarity), and how that vacancy ended (its outcome, else its phase). Nothing for the same address: "analysed
+ * before" told nothing (the user's decision, 2026-12-09).
  */
 export function RepeatInfo({ d, v }: { d: AnalyzeResponse; /** That vacancy's row in the browser; none without the companion (the copy may be old). */ v?: Vacancy | null }) {
   const by = d.cachedBy;
-  const sure = !!by && (by.sameUrl || by.similarity >= SURE_SIMILARITY * 100);
+  if (!d.cached || !by || by.sameUrl) return null;
+  const sure = by.similarity >= SURE_SIMILARITY * 100;
   return (
-    <>
-      <span title={tr('Анализировали', 'Analysed')}>{fmtDate(d.cachedAt)}</span>{' '}
-      {by && (
+    <div className="sub">
+      {tr('Та же вакансия с другого адреса', 'The same vacancy from another address')}{' '}
+      {(
         <span
           className={`repeat-by ${sure ? 'sure' : 'unsure'}`}
           title={tr(
@@ -28,20 +30,20 @@ export function RepeatInfo({ d, v }: { d: AnalyzeResponse; /** That vacancy's ro
             `A repeat is found by the same address or by a text matching from ${SAME_SIMILARITY * 100}%. The closer to 100%, the surer; when in doubt press ↻.`,
           )}
         >
-          {sure ? '✓' : '≈'} {by.sameUrl ? tr(`адрес, ${by.similarity}%`, `address, ${by.similarity}%`) : tr(`текст ${by.similarity}%`, `text ${by.similarity}%`)}
+          {sure ? '✓' : '≈'} {tr(`текст ${by.similarity}%`, `text ${by.similarity}%`)}
         </span>
       )}
       {v && <> <StateBadge v={v} /></>}
-    </>
+    </div>
   );
 }
 
 /** What we know from before: same vacancy analysed earlier, its folder and application status. */
-export function PreviousBanner({ d, app, v, onForce }: { d: AnalyzeResponse; app: Application | null; v: Vacancy | null | undefined; onForce: () => void }) {
+export function PreviousBanner({ d, app, v }: { d: AnalyzeResponse; app: Application | null; v: Vacancy | null | undefined }) {
   const p = d.previous;
-  const same = p.matches.filter((m) => m.same);
   const similar = p.matches.filter((m) => !m.same);
-  if (!d.cached && !same.length && !similar.length && !app) return null;
+  const otherSource = d.cached && d.cachedBy?.sameUrl === false;
+  if (!otherSource && !similar.length && !app) return null;
   return (
     <div className={`banner ${app?.status === 'applied' ? 'applied' : 'info'}`}>
       {app?.status === 'applied' ? (
@@ -49,15 +51,7 @@ export function PreviousBanner({ d, app, v, onForce }: { d: AnalyzeResponse; app
       ) : app ? (
         <div>{tr('Эта вакансия уже в работе', 'This vacancy is already in progress')}: {statusLabel(app.status)}, {tr('отклик не отмечен', 'application not marked as sent')}</div>
       ) : null}
-      {d.cached ? (
-        <div className="sub">
-          {/* One line (the user, 2026-12-08): the words are in the tooltips. */}
-          <RepeatInfo d={d} v={v} />{' '}
-          <a href="#" title={tr('Проанализировать заново', 'Analyse again')} onClick={(e) => (e.preventDefault(), onForce())}>↻</a>
-        </div>
-      ) : same.length ? (
-        <div className="sub">{tr(`Анализировали ${fmtDate(same[0]?.createdAt)}.`, `Analysed on ${fmtDate(same[0]?.createdAt)}.`)}</div>
-      ) : null}
+      <RepeatInfo d={d} v={v} />
       {similar.length > 0 && (
         <div className="sub">
           {tr('Похожие вакансии (считаются другими: анализы и папки откликов у них отдельные)', 'Similar vacancies (they count as different: their analyses and application folders are separate)')}:

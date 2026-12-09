@@ -26,7 +26,7 @@ import { type PageCapture } from '../../lib/extract.ts';
 import { type OpenedFrom } from '../../lib/source.ts';
 import { HirifyOriginal } from '../../lib/HirifyOriginal.tsx';
 import { AppliedButton, AcceptButton, CopyButton, CopyCvPathButton, CvLine, Line } from './Lines.tsx';
-import { OfflineStatus, PreviousBanner, RepeatInfo, SentToCompany } from './Banners.tsx';
+import { OfflineStatus, PreviousBanner, SentToCompany } from './Banners.tsx';
 import { SourceBar } from './SourceBar.tsx';
 
 /** What an analysis is doing. companion: it asks Claude (with a key only when the API refused the browser). */
@@ -144,12 +144,12 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
     <div className="result">
       {/* Only for a vacancy already in work when analysed; its status line follows the buttons below. */}
       {linked ? (
-        <PreviousBanner d={d} app={d.previous?.application ? app : null} v={v} onForce={onForce} />
+        <PreviousBanner d={d} app={d.previous?.application ? app : null} v={v} />
       ) : (
         // No status from the browser's memory: it may be old. It and the actions come with the companion.
         <div className={`banner small ${state.link === 'waiting' ? 'info' : 'warn'}`}>
           {state.link === 'waiting' && <span className="spinner-inline" />}{' '}
-          {d.cached ? <RepeatInfo d={d} /> : tr('Анализ готов.', 'The analysis is ready.')}{' '}
+          {tr('Анализ готов.', 'The analysis is ready.')}{' '}
           {state.link === 'waiting'
             ? tr('Связываюсь с companion…', 'Contacting the companion…')
             : state.link === 'unsaved'
@@ -161,12 +161,6 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
                   'Companion недоступен, резюме пока нет. Анализ и отметки сохранены в браузере; когда companion заработает, нажмите ↻.',
                   'The companion is unavailable: no resume for now. The analysis and the marks are saved in the browser; when the companion runs again, press ↻.',
                 )}
-          {d.cached && state.link === 'offline' && (
-            <>
-              {' '}
-              <a href="#" onClick={(e) => (e.preventDefault(), onForce())}>↻ {tr('Проанализировать заново', 'Analyse again')}</a>
-            </>
-          )}
           {state.link === 'offline' && <OfflineStatus d={d} />}
         </div>
       )}
@@ -229,7 +223,8 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
         )}
         <Tools d={d} linked={linked} />
         <p className="muted small">
-          {d.model}
+          {/* Analysed again (after a rule changed, or a repeat that is not this vacancy): the only place, the banner of a repeat is gone. */}
+          <a href="#" title={tr('Проанализировать заново: новый платный вызов', 'Analyse again: a new paid call')} onClick={(e) => (e.preventDefault(), onForce())}>↻ {tr('Заново', 'Again')}</a> · {d.model}
           {d.sessionPath && ` · ${tr('лог', 'log')}: ${d.sessionPath}`}
         </p>
       </footer>
