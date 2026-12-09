@@ -19,8 +19,9 @@ import { type Application, decideMailOffer, hirifyQueue, mailOffers, markHirifyR
 import type { MailOffer } from '../../../shared/mail.ts';
 import type { PageCapture } from '../../lib/extract.ts';
 import { HirifyGone, type HirifyVacancy, readHirifyVacancy } from '../../lib/hirify.ts';
-import { type Decision, type Decisions, type Later, type QueueItem, elsewhere, hirifyPage, itemKey, loadDecisions, loadLater, mailItem, messageOfKey, pageOf, readUpTo, saveDecisions, saveLater, settled, undecided } from '../../lib/hirify-queue.ts';
-import { decidedPages, vacancies } from '../../lib/dashboard.ts';
+import { type Decision, type Decisions, type Later, type QueueItem, elsewhere, hirifyPage, itemKey, letterPage, loadDecisions, loadLater, mailItem, messageOfKey, pageOf, readUpTo, saveDecisions, saveLater, settled, undecided } from '../../lib/hirify-queue.ts';
+import { asNew, loadPrefetch, pagesDecided, putPrefetch } from '../../lib/hirify-prefetch.ts';
+import { vacancies } from '../../lib/dashboard.ts';
 import { dashboard } from '../../lib/engine-client.ts';
 import { likelyAction, linkedByDuplicate } from '../../lib/likely.ts';
 import { useVacancyStates } from '../../lib/vacancy-state.tsx';
@@ -40,12 +41,6 @@ interface Entry {
   /** Its page on Hirify says it is in the archive: "Снята" is suggested (the user, 2026-12-08). */
   archived?: boolean;
   state: State;
-}
-
-/** The canonical addresses of the vacancies decided anywhere (the dashboard's rule), from the browser's copy. */
-async function pagesDecided(): Promise<Set<string>> {
-  const [d, m] = await Promise.all([dashboard(false), userMarks()]);
-  return decidedPages(vacancies({ ...d, ...m }), m.outcomes);
 }
 
 export function HirifyWindow() {
@@ -107,6 +102,8 @@ export function HirifyWindow() {
       }
     })();
     void loadLater().then(setLater);
+    // The background prepares the rest meanwhile (lib/hirify-prefetch.ts): started now if it was not yet.
+    void browser.runtime.sendMessage({ type: 'hirify-prefetch' }).catch(() => {});
   }, []);
 
   const analyse = useCallback(async (item: QueueItem, force = false) => {
@@ -116,11 +113,15 @@ export function HirifyWindow() {
     setEntries((x) => ({ ...x, [key]: { ...x[key], state: { kind: 'loading', url, step: 'page' } } }));
     try {
       const had = known.current[key];
-      // Read once: each read is one of the day's allowance. A letter is here already.
-      const read = had?.page ? { vacancy: had.vacancy, page: had.page, original: had.original, archived: had.archived } : item.mail ? { page: letterPage(item.mail) } : await readHirifyVacancy((await loadSettings()).hirifyKey, item.slug);
+      // Read once: each read is one of the day's allowance (the background may have read it). A letter is here already.
+      const ahead = (await loadPrefetch().catch(() => ({}) as Awaited<ReturnType<typeof loadPrefetch>>))[key];
+      if (ahead?.gone) throw new HirifyGone();
+      const read = had?.page ? { vacancy: had.vacancy, page: had.page, original: had.original, archived: had.archived } : item.mail ? { page: letterPage(item.mail) } : (ahead?.read ?? (await readHirifyVacancy((await loadSettings()).hirifyKey, item.slug)));
       set(read);
       const { data, link } = await analyzePage(read.page, (step) => set({ state: { kind: 'loading', url, step } }), force);
-      set({ state: { kind: 'done', data, page: read.page, link, at: new Date().toISOString() } });
+      // Analysed ahead: shown as new, not as a repeat of itself; from now on on the dashboard too.
+      set({ state: { kind: 'done', data: force ? data : asNew(data, ahead), page: read.page, link, at: new Date().toISOString() } });
+      if (ahead?.ids && !ahead.seen) void putPrefetch(key, { seen: true }).catch((e) => logProblem('Hirify prefetch: not marked seen', e));
     } catch (e) {
       if (e instanceof HirifyGone) return gone.current(item);
       void logProblem('Hirify queue analysis', e);
@@ -397,9 +398,6 @@ type Read = QueueItem & { gone?: boolean };
 /** A letter decided: out of the companion's list (a failure only means it is offered again next time). */
 const forgetOffer = async (o: MailOffer) =>
   decideMailOffer(await loadSettings(), o.threadId).catch((e) => logProblem('mail offer not marked decided', e));
-
-/** The letter as the analysis reads it: its thread, with the senders (the address to answer is one of them). */
-const letterPage = (o: MailOffer): PageCapture => ({ url: o.url, pageTitle: o.subject, title: o.subject, company: '', header: o.subject, description: o.text, source: 'page' });
 
 /** A letter offering a job: who wrote it, its subject, and its text with the analysis's quotes marked (as Hirify's). */
 function LetterView({ o, text, result }: { o: MailOffer; text: string; result?: AnalysisResult }) {

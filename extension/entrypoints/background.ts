@@ -1,7 +1,8 @@
 import { decided, getHold, guardPage, releaseTab } from '../lib/decision.ts';
 import { isEmptyTab } from '../lib/empty-tab.ts';
-import type { Dashboard } from '../lib/engine-client.ts';
-import { aboutRequest, handle, serveChat } from '../lib/engine.ts';
+import { type Dashboard, runHere } from '../lib/engine-client.ts';
+import { aboutRequest, handle, keepAwake, serveChat } from '../lib/engine.ts';
+import { prefetchHirify } from '../lib/hirify-prefetch.ts';
 import { logProblem, onProblems, watchErrors } from '../lib/problems.ts';
 import { CODE } from '../lib/version.ts';
 
@@ -20,7 +21,15 @@ export default defineBackground(() => {
   const sync = () => handle({ op: 'sync' }).catch((e) => logProblem('memory not synced', e));
   browser.runtime.onInstalled.addListener(sync);
   browser.runtime.onStartup.addListener(sync);
+  // The Hirify queue read and analysed ahead (lib/hirify-prefetch.ts): at the start, then every 15 minutes.
+  runHere(handle);
+  const prefetch = () => void keepAwake(prefetchHirify).catch((e) => logProblem('Hirify prefetch', e));
+  const schedule = () => browser.alarms.create('hirify-prefetch', { delayInMinutes: 1, periodInMinutes: 15 });
+  browser.runtime.onInstalled.addListener(schedule);
+  browser.runtime.onStartup.addListener(schedule);
+  browser.alarms.onAlarm.addListener((a) => void (a.name === 'hirify-prefetch' && prefetch()));
   browser.runtime.onMessage.addListener((m, _sender, reply) => {
+    if (m?.type === 'hirify-prefetch') return void prefetch();
     if (m?.type !== 'engine') return;
     if (m.build !== CODE) return reply({ old: true, build: CODE });
     handle(m.request).then(

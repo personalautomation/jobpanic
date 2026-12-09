@@ -248,7 +248,10 @@ async function fromSite(slug: string): Promise<{ page: PageCapture; archived: bo
  * The vacancy, and its page as if captured from it: its title, company and text from the API (one of the day's 1000
  * reads). `vacancy` is missing when only Hirify's page has it (`fromSite`).
  */
-export async function readHirifyVacancy(key: string, slug: string): Promise<{ vacancy?: HirifyVacancy; page: PageCapture; original?: boolean; archived?: boolean }> {
+export async function readHirifyVacancy(key: string, slug: string): Promise<{ vacancy?: HirifyVacancy; page: PageCapture; original?: boolean; archived?: boolean }>;
+/** `site` false (the background worker, which cannot parse a page): null when only Hirify's page has it. */
+export async function readHirifyVacancy(key: string, slug: string, site: false): Promise<{ vacancy?: HirifyVacancy; page: PageCapture; original?: boolean; archived?: boolean } | null>;
+export async function readHirifyVacancy(key: string, slug: string, site = true): Promise<{ vacancy?: HirifyVacancy; page: PageCapture; original?: boolean; archived?: boolean } | null> {
   // The employer's own text is what is shown and analysed (the user's decision, 2026-12-03): Hirify's is its AI's
   // retelling. Asked together; one of the day's 1000 original texts, no reveal.
   const own = hirifyOriginalText(key, slug).catch((e) => (void logProblem('Hirify original text not read', e), null));
@@ -256,7 +259,7 @@ export async function readHirifyVacancy(key: string, slug: string): Promise<{ va
     if ((e as { status?: number }).status !== 404) throw e;
     return null;
   })) as HirifyVacancy | null;
-  if (!vacancy) return await fromSite(slug);
+  if (!vacancy) return site ? await fromSite(slug) : (void own.catch(() => {}), null);
   const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
   const title = str(vacancy.title);
   const company = vacancy.company_masked ? '' : str(vacancy.company);

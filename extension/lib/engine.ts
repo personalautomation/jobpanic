@@ -609,7 +609,7 @@ export function serveChat(port: { postMessage: (m: ChatReply) => void; onMessage
 }
 
 /** Chrome stops an idle background worker after 30 s; any extension API call starts the count again. */
-async function keepAwake<T>(job: () => Promise<T>): Promise<T> {
+export async function keepAwake<T>(job: () => Promise<T>): Promise<T> {
   const t = setInterval(() => browser.runtime.getPlatformInfo(), 20_000);
   try {
     return await job();

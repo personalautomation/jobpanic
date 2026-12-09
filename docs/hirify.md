@@ -45,6 +45,14 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   letter's questions, from the profile; empty when it asks none), the resume. The sender's address is `apply` (step C), so it is ticked;
   the user's own letters stay out of the offer's text, and their own address is never offered (`vacancyEmails`). No search for the original posting. A Gmail thread is never the vacancy's link in
   an application (`vacancyLink`): it names the user's mailbox.
+- The queue prepared ahead (the user's decisions, 2026-12-09; `lib/hirify-prefetch.ts`): the background worker reads and analyses
+  the vacancies of the queue not decided (Hirify's and the letters), one by one, at Chrome's start, every 15 minutes (`alarms`) and
+  when the window or the dashboard opens, so the window shows each one ready. What Hirify gave is kept in `storage.local`
+  (`hirifyPrefetch`, by `itemKey`; forgotten once the item leaves the queue) and the window reads it from there; a vacancy only
+  Hirify's page has is left to the window (a worker cannot parse a page). Nothing is decided by it: the vacancy stays unread, and
+  its q1 "no" decides nothing until the window has shown it; its analysis is no repeat ("Duplicate" is not suggested: `asNew`), and
+  it stays off the dashboard (`hideUnseen`, its ids in `ids` until `seen`) until the window shows it. The engine runs in the worker
+  itself there (`runHere` in engine-client.ts).
 - The dashboard's "Applications by day" (docs/dashboard.md) reads when each vacancy of the bot's alerts came over its days, read or not
   (`hirifyArrivals` in telegram.ts, `/hirify/arrivals`: only the times, never the texts; reading only, no "read" mark; null without Telegram).
 - Applications sent through Hirify (the user's decisions, 2026-12-03): on each mail check the extension reads them (`hirifyApplications`, free:

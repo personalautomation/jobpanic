@@ -1,5 +1,6 @@
 // What the Hirify queue keeps in the browser: the decisions not yet marked read in Telegram, and the list "Later".
 import type { MailOffer } from '../../shared/mail.ts';
+import type { PageCapture } from './extract.ts';
 import type { HirifyQueueItem } from '../../shared/telegram.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 
@@ -41,6 +42,9 @@ export type QueueItem = HirifyQueueItem & { mail?: MailOffer };
 export const mailItem = (o: MailOffer): QueueItem => ({ messageId: 0, at: o.at, slug: `mail-${o.threadId}`, title: `${o.subject} · ${o.from}`, mail: o });
 /** The vacancy's address: the letter's thread, else its page on Hirify. */
 export const pageOf = (i: QueueItem) => i.mail?.url ?? hirifyPage(i.slug);
+
+/** The letter as the analysis reads it: its thread, with the senders (the address to answer is one of them). */
+export const letterPage = (o: MailOffer): PageCapture => ({ url: o.url, pageTitle: o.subject, title: o.subject, company: '', header: o.subject, description: o.text, source: 'page' });
 
 const DECIDED = 'hirifyDecided';
 const LATER = 'hirifyLater';

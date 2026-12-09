@@ -92,3 +92,4 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   reading only). The folder's name and the resume stay.
   When chats or contacts are linked, their latest 40 messages each go into the timeline by date, marked ✈ Telegram and the chat, as letters are ✉ Gmail (`TelegramThreads.tsx`, `/sessions/:id/telegram/messages`,
   `telegramThreads`: getChatHistory, never a "read" mark; a contact's private chat by searchPublicChat), read on opening, not saved yet.
+- A Hirify vacancy analysed ahead in the background and not shown in the Hirify window yet is not on the dashboard (`hideUnseen`, docs/hirify.md).
