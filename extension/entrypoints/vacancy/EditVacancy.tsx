@@ -3,7 +3,7 @@ import { tr } from '../../../shared/i18n.ts';
 import type { TelegramChatLink } from '../../../shared/telegram.ts';
 import { useAction } from '../../lib/action.ts';
 import { type Application, type SavedVacancy, type VacancyEdit, editVacancy, telegramChats } from '../../lib/companion.ts';
-import { hasWords } from '../../lib/dashboard.ts';
+import { hasWords } from '../../../shared/similarity.ts';
 import { loadSettings } from '../../lib/settings.ts';
 
 /** True when it was saved (an error is shown beside). */

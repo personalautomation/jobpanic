@@ -299,7 +299,7 @@ async function searchWeb(s: Settings, id: string, v: WebVacancy, answerId: strin
       }),
     );
     await store.addSearch(id, { web }).catch((e) => logProblem('web search not stored', e, { sessionId: id }));
-    void keepAwake(flush).catch(() => {});
+    flushLater();
     return web;
   } catch (e) {
     const useCompanion = refusal(e);
@@ -606,12 +606,17 @@ export function serveChat(port: { postMessage: (m: ChatReply) => void; onMessage
       const s = await loadSettings();
       setLang(s.uiLanguage);
       reply({ turn: await keepAwake(() => askChat(s, m.id, m.question, (delta) => reply({ delta }))) });
-      void keepAwake(flush).catch(() => {});
+      flushLater();
     } catch (e) {
       await logProblem('chat', e, { sessionId: m.id });
       reply({ error: messageOf(e) });
     }
   });
+}
+
+/** The queue sent in the background, Chrome kept awake meanwhile; its errors are the queue's own. */
+function flushLater(): void {
+  void keepAwake(flush).catch(() => {});
 }
 
 /** Chrome stops an idle background worker after 30 s; any extension API call starts the count again. */
@@ -655,7 +660,7 @@ export async function handle(m: EngineRequest): Promise<unknown> {
       case 'web': return searchWebOnce(s, m.id, m.vacancy);
       case 'form': return store.putForm(m.form).then(flushForms);
       // Stored, then sent in the background: the panel need not wait for the whole queue.
-      case 'source': return store.addSearch(m.id, { source: m.result }).then(() => void keepAwake(flush).catch(() => {}));
+      case 'source': return store.addSearch(m.id, { source: m.result }).then(flushLater);
     }
   });
 }

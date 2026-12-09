@@ -11,7 +11,7 @@ import { hirifySlug } from '../../lib/hirify.ts';
 import { hostOf } from '../../../shared/urls.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import type { Link } from './Analysis.tsx';
-import { messageOf } from '../../lib/action.ts';
+import { messageOf } from '../../../shared/problems.ts';
 
 /** Searched for, or being searched for now. */
 export const searchedSources = new Set<string>();

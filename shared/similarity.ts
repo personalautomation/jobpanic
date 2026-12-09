@@ -3,6 +3,14 @@
 /** The words of the text: lower case, accents split off and dropped with the punctuation. */
 const wordsOf = (text: string): string[] => text.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
 
+/** Every word of the query is somewhere in the texts (the searches of the dashboard, its audit and "Same as…"); an empty query fits all. */
+export const hasWords = (query: string, ...texts: (string | undefined)[]): boolean => {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return true;
+  const all = texts.join(' ').toLowerCase();
+  return words.every((w) => all.includes(w));
+};
+
 /** Set of 3-word shingles of the normalised text. */
 export function shingles(text: string): Set<string> {
   const words = wordsOf(text);

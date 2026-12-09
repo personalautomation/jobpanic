@@ -2,10 +2,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { tr } from '../../../shared/i18n.ts';
 import { type AuditEntry, type AuditLetter, type MailAudit as AuditData, type MailBrief, type ReportedApplication, mailKindLabel, trashWanted } from '../../../shared/mail.ts';
 import { ApplicationLink, GmailLink, fmtDate, statusLabel } from '../../lib/ApplicationInfo.tsx';
-import { messageOf } from '../../lib/action.ts';
+import { messageOf } from '../../../shared/problems.ts';
 import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
 import { CompanionOffline, audit } from '../../lib/companion.ts';
-import { hasWords } from '../../lib/dashboard.ts';
+import { hasWords } from '../../../shared/similarity.ts';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 

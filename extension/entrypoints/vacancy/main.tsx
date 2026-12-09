@@ -6,7 +6,7 @@ import { asksOf, mailboxOf, writerOf } from '../../../shared/mail-address.ts';
 import type { Mark } from '../../../shared/marks.ts';
 import type { OpenTarget } from '../../../shared/open.ts';
 import { CopyPath, GmailLink, Letters, ResumeChanges, UNSURE_HINT, fmtDate, statusLabel } from '../../lib/ApplicationInfo.tsx';
-import { type Application, CompanionOffline, type SavedAnalysis, type SavedVacancy, markNow, setLetterFacts, setOutcomeIn, openFolder, openThing, prepareCv, saveNote, savedVacancy } from '../../lib/companion.ts';
+import { type Application, CompanionOffline, analysisIds, type SavedAnalysis, type SavedVacancy, markNow, setLetterFacts, setOutcomeIn, openFolder, openThing, prepareCv, saveNote, savedVacancy } from '../../lib/companion.ts';
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { history, rememberedVacancy, setMark, storeApplication } from '../../lib/engine-client.ts';
@@ -20,7 +20,8 @@ import { MarkButton } from '../../lib/MarkButton.tsx';
 import { type UserOutcome, outcomeOf, userMarks } from '../../lib/duplicates.ts';
 import { type Target, saveOutcome } from '../../lib/outcome.ts';
 import { AddEvent, AsksToggle, EventTools, type NewEvent } from './EventTools.tsx';
-import { messageOf, useAction } from '../../lib/action.ts';
+import { messageOf } from '../../../shared/problems.ts';
+import { useAction } from '../../lib/action.ts';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
 import { hirifySlug } from '../../lib/hirify.ts';
 import { mount } from '../../lib/mount.tsx';
@@ -70,7 +71,7 @@ function Vacancy() {
   useEffect(() => void load(), [load]);
   // With the companion and a folder: the chats and contacts linked to it, read again when they change.
   const linked = v?.statusAt === undefined ? v?.application?.telegram : undefined;
-  const decisionIds = v ? [ID, ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])].filter(Boolean) : [];
+  const decisionIds = v ? [ID, ...v.analyses.flatMap(analysisIds)].filter(Boolean) : [];
   // All the vacancy's ids: its analyses' and its application's.
   const vacancyIds = [...decisionIds, ...(v?.application?.sessionIds ?? [])];
   const hold = useHold({ ids: decisionIds, urls: v ? vacancyLinks(v.application, v.url) : [], reopen: location.href, site: false, active: DECIDE && !!v, known: v?.application?.status === 'applied', changed: v?.application });
@@ -90,7 +91,7 @@ function Vacancy() {
   const lastOutcome = [state?.userOutcome, a?.outcome].filter((o) => !!o).sort((x, y) => y.at.localeCompare(x.at))[0];
   const outcome = lastOutcome && state !== undefined && (!state || state.resolution === lastOutcome.kind) ? lastOutcome : undefined;
   const events = timeline(a, v.analyses, v.notes, telegram.threads, outcome);
-  const keys = [...vacancyLinks(a, v.url).filter(namesOneJob), ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap((x) => [x.id, x.clientId ?? ''])];
+  const keys = [...vacancyLinks(a, v.url).filter(namesOneJob), ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap(analysisIds)];
   const save: SaveNote | undefined = here ? async (note) => {
     const { notes, application } = await saveNote(await loadSettings(), ID, note);
     if (application) storeApplication(application);

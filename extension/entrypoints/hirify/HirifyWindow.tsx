@@ -11,11 +11,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { AnalysisResult } from '../../../shared/analysis.ts';
 import { locale, tr } from '../../../shared/i18n.ts';
 import type { HirifySkipped } from '../../../shared/telegram.ts';
-import { messageOf } from '../../lib/action.ts';
+import { messageOf } from '../../../shared/problems.ts';
 import { ApplicationLink, fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { CopyForClaude, ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
-import { type Application, decideMailOffer, addHirifySeen, hirifyItem, hirifyPrepare, hirifyPrepared, hirifyQueue, mailOffers, markHirifyRead, markSessionShown } from '../../lib/companion.ts';
+import { type Application, decideMailOffer, addHirifySeen, analysisIds, hirifyItem, hirifyPrepare, hirifyPrepared, hirifyQueue, mailOffers, markHirifyRead, markSessionShown } from '../../lib/companion.ts';
 import type { MailOffer } from '../../../shared/mail.ts';
 import type { PageCapture } from '../../lib/extract.ts';
 import type { HirifyVacancy, Prepared } from '../../../shared/hirify.ts';
@@ -32,7 +32,7 @@ import { useLang } from '../../lib/lang.ts';
 import { duplicateOfRepeat, useHold } from '../../lib/DecisionBar.tsx';
 import { logProblem, withDetails } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
-import { Analysis, type State, analysisIds, appOf } from '../sidepanel/Analysis.tsx';
+import { Analysis, type State, appOf } from '../sidepanel/Analysis.tsx';
 
 /**
  * When the item was first shown in this window, kept in storage.session: a reload of the window (⟳, the window reopened) keeps

@@ -194,7 +194,7 @@ export async function showInFolder(file: string): Promise<boolean> {
     await runScript('show-in-folder.ps1', file, 30_000);
     return true;
   } catch (e) {
-    console.error(`Не удалось открыть папку в Проводнике: ${e instanceof Error ? e.message : e}`);
+    console.error(`Не удалось открыть папку в Проводнике: ${messageOf(e)}`);
     return false;
   }
 }
@@ -214,7 +214,7 @@ export async function closeFolderWindows(folder: string): Promise<void> {
   try {
     await runScript('close-folder.ps1', folder, 30_000);
   } catch (e) {
-    console.error(`Не удалось закрыть окна Проводника: ${e instanceof Error ? e.message : e}`);
+    console.error(`Не удалось закрыть окна Проводника: ${messageOf(e)}`);
   }
 }
 
@@ -231,7 +231,7 @@ export async function closeDocument(file: string): Promise<void> {
   try {
     await runScript('close-doc.ps1', file, 30_000);
   } catch (e) {
-    console.error(`Не удалось закрыть документ в Word: ${e instanceof Error ? e.message : e}`);
+    console.error(`Не удалось закрыть документ в Word: ${messageOf(e)}`);
   }
 }
 

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { tr } from '../../../shared/i18n.ts';
 import { isGmail } from '../../../shared/mail.ts';
 import { useLang } from '../../lib/lang.ts';
-import { type AnalyzeResponse, type Application, analyze, insteadOfBrowser } from '../../lib/companion.ts';
+import { type AnalyzeResponse, type Application, analyze, analysisIds, insteadOfBrowser } from '../../lib/companion.ts';
 import { logProblem, withDetails } from '../../lib/problems.ts';
 import { type PageCapture, capturePage } from '../../lib/extract.ts';
 import { OldBackground, analyzeDirect, checkRepeat, recall, saveDirect, syncMemory } from '../../lib/engine-client.ts';
@@ -20,12 +20,12 @@ import { decidePage } from '../../lib/decision.ts';
 import { canonicalUrl, hostOf, isLinkedIn, postJobLink, sameLink } from '../../../shared/urls.ts';
 import { tooShort } from '../../../shared/match.ts';
 import { loadSettings } from '../../lib/settings.ts';
-import { Analysis, type LoadingStep, type Link, type State, type StateOf, analysisIds, appOf } from './Analysis.tsx';
+import { Analysis, type LoadingStep, type Link, type State, type StateOf, appOf } from './Analysis.tsx';
 import { FormsLine, useForms } from './FormsLine.tsx';
 import { History } from './History.tsx';
 import { searchedSources, unfinishedSources } from './SourceBar.tsx';
 import { TAB_ID, panelTab, waitTabComplete } from './tab.ts';
-import { messageOf } from '../../lib/action.ts';
+import { messageOf } from '../../../shared/problems.ts';
 
 const OFFLINE = { offline: true } as const;
 

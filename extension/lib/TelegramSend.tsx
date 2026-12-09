@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
 import type { EmailContact, EmailDraft, TelegramContact, TelegramSent } from '../../shared/telegram.ts';
-import { messageOf, useAction } from './action.ts';
+import { messageOf } from '../../shared/problems.ts';
+import { useAction } from './action.ts';
 import { type Application, emailDraft, emailSend, telegramContacts, telegramSend } from './companion.ts';
 import { storeApplication } from './engine-client.ts';
 import { logProblem } from './problems.ts';

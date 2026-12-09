@@ -14,7 +14,6 @@ import { MARK_KEYS, type UserMarks, duplicateKey } from './marks-of.ts';
 export type { Outcome, UserOutcome, UserMarks };
 export { duplicateKey, outcomeOf, roundsOf } from './marks-of.ts';
 
-const { outcomes: OUTCOMES, rounds: ROUNDS, later: LATER } = MARK_KEYS;
 /** The lists of the older builds, moved into `outcomes` when read; in the order they counted (a key on two keeps the first). */
 const OLD = { gone: 'gone', duplicates: 'duplicate', notMine: 'notMine' } as const;
 
@@ -22,22 +21,22 @@ const keysOf = (keys: string[]) => [...new Set(keys.map(duplicateKey).filter(Boo
 
 /** All the user's marks, for `vacancies`. */
 export async function userMarks(): Promise<UserMarks> {
-  const got = await browser.storage.local.get([OUTCOMES, ROUNDS, ...Object.keys(OLD)]);
-  const outcomes = { ...((got[OUTCOMES] as Record<string, Outcome> | undefined) ?? {}) };
+  const got = await browser.storage.local.get([MARK_KEYS.outcomes, MARK_KEYS.rounds, ...Object.keys(OLD)]);
+  const outcomes = { ...((got[MARK_KEYS.outcomes] as Record<string, Outcome> | undefined) ?? {}) };
   const old = Object.keys(OLD).filter((k) => k in got);
   if (old.length) {
     // Older than anything, as they counted: a refusal, an interview or a sending wins over them.
     for (const k of old) for (const key of (got[k] as string[]) ?? []) outcomes[key] ??= { kind: OLD[k as keyof typeof OLD], at: '' };
-    await browser.storage.local.set({ [OUTCOMES]: outcomes });
+    await browser.storage.local.set({ [MARK_KEYS.outcomes]: outcomes });
     await browser.storage.local.remove(old);
     await changed();
   }
-  return { outcomes, rounds: (got[ROUNDS] as Record<string, number> | undefined) ?? {} };
+  return { outcomes, rounds: (got[MARK_KEYS.rounds] as Record<string, number> | undefined) ?? {} };
 }
 
 /** "Later" of the Hirify window, by the vacancy's keys (lib/user-data.ts turns the older list into it on the first sync). */
 export async function laterMarks(): Promise<Record<string, Later>> {
-  return ((await browser.storage.local.get(LATER))[LATER] as Record<string, Later> | undefined) ?? {};
+  return ((await browser.storage.local.get(MARK_KEYS.later))[MARK_KEYS.later] as Record<string, Later> | undefined) ?? {};
 }
 
 /** On: "Later" on every key of the vacancy; off: taken away from every key of the page `url` it was put off with. */
@@ -45,13 +44,13 @@ export async function setLater(keys: string[], value: Omit<Later, 'at'>, on: boo
   const later = await laterMarks();
   if (on) for (const k of keysOf(keys)) later[k] = { ...value, at: new Date().toISOString() };
   else for (const [k, l] of Object.entries(later)) if (l.url === value.url || keysOf(keys).includes(k)) delete later[k];
-  await browser.storage.local.set({ [LATER]: later });
+  await browser.storage.local.set({ [MARK_KEYS.later]: later });
   await changed();
   return later;
 }
 
 /** The keys whose change changes them, for `storage.onChanged`. */
-export const USER_MARKS = [OUTCOMES, ROUNDS];
+export const USER_MARKS = [MARK_KEYS.outcomes, MARK_KEYS.rounds];
 
 /** On: the outcome on every key, in place of any other; off: taken away from every key that has it. */
 export async function setOutcome(keys: string[], kind: UserOutcome, on: boolean): Promise<void> {
@@ -61,7 +60,7 @@ export async function setOutcome(keys: string[], kind: UserOutcome, on: boolean)
     if (on) outcomes[k] = { kind, at };
     else if (outcomes[k]?.kind === kind) delete outcomes[k];
   }
-  await browser.storage.local.set({ [OUTCOMES]: outcomes });
+  await browser.storage.local.set({ [MARK_KEYS.outcomes]: outcomes });
   await changed();
 }
 
@@ -71,6 +70,6 @@ export async function forget(keys: string[]): Promise<void> {
   const mine = keysOf(keys).filter((k) => k in outcomes || k in rounds);
   if (!mine.length) return; // nothing kept here: no write, no tick in every open page, no copy to the disk
   for (const k of mine) delete outcomes[k], delete rounds[k];
-  await browser.storage.local.set({ [OUTCOMES]: outcomes, [ROUNDS]: rounds });
+  await browser.storage.local.set({ [MARK_KEYS.outcomes]: outcomes, [MARK_KEYS.rounds]: rounds });
   await changed();
 }

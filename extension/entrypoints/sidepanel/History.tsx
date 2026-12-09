@@ -12,7 +12,8 @@ import { type History as HistoryList, history, setMark } from '../../lib/engine-
 import { MarkButton } from '../../lib/MarkButton.tsx';
 import { loadSettings } from '../../lib/settings.ts';
 import { AppliedButton } from './Lines.tsx';
-import { messageOf, useAction } from '../../lib/action.ts';
+import { messageOf } from '../../../shared/problems.ts';
+import { useAction } from '../../lib/action.ts';
 
 /** Cost of preparing the application: all analyses of the vacancy and their searches (this one alone if no folder); none when unknown. */
 function CostLabel({ s }: { s: SessionMeta }) {

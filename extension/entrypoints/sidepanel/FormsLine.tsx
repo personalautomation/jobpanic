@@ -6,7 +6,7 @@ import { saveForm } from '../../lib/engine-client.ts';
 import { watchForms } from '../../lib/forms.ts';
 import { canonicalUrl, hostOf } from '../../../shared/urls.ts';
 import { TAB_ID } from './tab.ts';
-import { messageOf } from '../../lib/action.ts';
+import { messageOf } from '../../../shared/problems.ts';
 
 /**
  * Records the forms filled in on this panel's tab, and saves each under the analysis shown when it was begun. Without

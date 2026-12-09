@@ -17,6 +17,10 @@ import type { SourceResult, WebSearch, WebVacancy } from '../../shared/source.ts
 import type { MainUrl } from '../../shared/urls.ts';
 import type { HirifyDecisions, Prepared } from '../../shared/hirify.ts';
 
+/** The ids an analysis is known by: its session's (`sessionId` of an answer, `id` of a saved one), and the browser's before the companion gave it one. */
+export const analysisIds = (d: { clientId?: string } & ({ sessionId: string } | { id: string })): string[] =>
+  ['sessionId' in d ? d.sessionId : d.id, d.clientId ?? ''].filter(Boolean);
+
 export interface AnalyzeResponse extends PostProcessed {
   sessionId: string;
   sessionPath: string;

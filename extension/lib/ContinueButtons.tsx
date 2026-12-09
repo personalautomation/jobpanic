@@ -4,7 +4,7 @@ import { tr } from '../../shared/i18n.ts';
 import { continueSession } from './companion.ts';
 import { logProblem } from './problems.ts';
 import { loadSettings } from './settings.ts';
-import { messageOf } from './action.ts';
+import { messageOf } from '../../shared/problems.ts';
 
 /** The chat about the analysis in a new tab, through the API (no companion needed). */
 export function ChatButton({ id, label }: { id: string; label?: string }) {

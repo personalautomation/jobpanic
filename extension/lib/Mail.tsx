@@ -3,7 +3,7 @@ import { tr } from '../../shared/i18n.ts';
 import { writerOf } from '../../shared/mail-address.ts';
 import { type MailAnswer, type MailCheck, type MailProgress, type MailQuestion, type MailRef, type MailReport, addLinked, addReported, mailKindLabel, trashable } from '../../shared/mail.ts';
 import { usd } from '../../shared/price.ts';
-import { messageOf } from './action.ts';
+import { messageOf } from '../../shared/problems.ts';
 import { type Application, answerMail, checkMail, mailProgress } from './companion.ts';
 import { hirifyApplications } from './hirify.ts';
 import { ApplicationLink, Letters, fmtDate } from './ApplicationInfo.tsx';

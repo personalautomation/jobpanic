@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { tr } from '../../../shared/i18n.ts';
 import type { TelegramMessage, TelegramThread } from '../../../shared/telegram.ts';
-import { messageOf } from '../../lib/action.ts';
+import { messageOf } from '../../../shared/problems.ts';
 import { telegramThreads } from '../../lib/companion.ts';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';

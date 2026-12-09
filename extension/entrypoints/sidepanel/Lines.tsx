@@ -21,7 +21,7 @@ import { logProblem } from '../../lib/problems.ts';
 import { setMark } from '../../lib/engine-client.ts';
 import { MarkButton } from '../../lib/MarkButton.tsx';
 import { loadSettings } from '../../lib/settings.ts';
-import { messageOf } from '../../lib/action.ts';
+import { messageOf } from '../../../shared/problems.ts';
 
 /**
  * The lines whose "no" is orange, with its tooltip (the user's decisions, 2026-12-08): q2, the answer stays strict, but the

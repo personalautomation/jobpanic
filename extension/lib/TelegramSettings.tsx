@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
 import type { TelegramLogin, TelegramStatus } from '../../shared/telegram.ts';
-import { messageOf } from './action.ts';
+import { messageOf } from '../../shared/problems.ts';
 import { CompanionOffline, telegramLogin, telegramLogout, telegramStatus } from './companion.ts';
 import { logProblem } from './problems.ts';
 import { loadSettings } from './settings.ts';

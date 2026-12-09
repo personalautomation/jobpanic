@@ -8,7 +8,7 @@ import { sumCosts } from '../../shared/price.ts';
 import { asksOf, writerOf } from '../../shared/mail-address.ts';
 import { type Note, mergeNotes } from '../../shared/notes.ts';
 import { canonicalUrl, hostOf, vacancyLinks } from '../../shared/urls.ts';
-import type { Application, SessionMeta } from './companion.ts';
+import { type Application, type SessionMeta, analysisIds } from './companion.ts';
 import { type Outcome, type UserOutcome, handInvitedAt } from '../../shared/marks.ts';
 import { type UserMarks, outcomeOf, roundsOf } from './marks-of.ts';
 
@@ -168,12 +168,6 @@ export const isUndecided = (v: Pick<Vacancy, 'sent' | 'phase' | 'resolution' | '
 export const decidedPages = (vs: Vacancy[], outcomes: UserMarks['outcomes'] | undefined = {}): Set<string> =>
   new Set([...vs.filter(isDecided).flatMap((v) => v.links.map(canonicalUrl)), ...Object.keys(outcomes)].filter(Boolean));
 
-/** Every word of the query is somewhere in the texts (the searches of the dashboard, its audit and "Same as…"); an empty query fits all. */
-export const hasWords = (query: string, ...texts: (string | undefined)[]): boolean => {
-  const all = texts.join(' ').toLowerCase();
-  return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => all.includes(w));
-};
-
 const newest = <T extends { at: string }>(list: T[]): T | undefined => [...list].sort((a, b) => b.at.localeCompare(a.at))[0];
 
 /** An analysis belongs to the application that lists it, else has its address. The rest with one address and company are one vacancy. */
@@ -228,7 +222,7 @@ export function vacancies({ applications, analyses, notes, costs = [], outcomes 
  * analyses' own. A manual application without an analysis cost nothing.
  */
 function costOf(rowOf: (id: string) => CostRow | undefined, analyses: Analysis[], app?: Application): Pick<Vacancy, 'costUsd' | 'costApprox'> {
-  const own = [...new Set([...analyses.flatMap((x) => [x.id, x.clientId ?? '']), ...(app?.sessionIds ?? [])])].filter(Boolean);
+  const own = [...new Set([...analyses.flatMap(analysisIds), ...(app?.sessionIds ?? [])])].filter(Boolean);
   const found = own.map(rowOf).filter((r): r is CostRow => !!r);
   const costApprox = found.some((r) => r.provider === 'subscription');
   const whole = app?.folder ? found.find((r) => r.application && r.applicationCostUsd != null) : undefined;

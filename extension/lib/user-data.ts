@@ -2,7 +2,7 @@
 // the disk): the outcomes, interview rounds and "Later" (the Hirify window's) of vacancies without a folder (lib/duplicates.ts), as <root>/user-marks.json (the companion's user-marks.ts). Every change sets the time of
 // the browser's copy and sends it; each sync sends it too and takes the disk's when that is newer (a new browser).
 import type { Later, UserMarks } from '../../shared/marks.ts';
-import { MARK_KEYS as KEYS, duplicateKey } from './marks-of.ts';
+import { MARK_KEYS, duplicateKey } from './marks-of.ts';
 import { hirifyPage } from '../../shared/hirify.ts';
 import { CompanionOffline, folders, request } from './companion.ts';
 import { logProblem } from './problems.ts';
@@ -25,18 +25,18 @@ function laterOf(list: unknown[] = []): Record<string, Later> {
 }
 
 async function local(): Promise<UserMarks> {
-  const got = await browser.storage.local.get([CHANGED, OLD_LATER, ...Object.values(KEYS)]);
-  const later = { ...laterOf(got[OLD_LATER] as unknown[] | undefined), ...((got[KEYS.later] as UserMarks['later'] | undefined) ?? {}) };
+  const got = await browser.storage.local.get([CHANGED, OLD_LATER, ...Object.values(MARK_KEYS)]);
+  const later = { ...laterOf(got[OLD_LATER] as unknown[] | undefined), ...((got[MARK_KEYS.later] as UserMarks['later'] | undefined) ?? {}) };
   // Turned into the new form: a change, so that the disk gets it (the companion reads `later`).
   const changedAt = got[OLD_LATER] ? new Date().toISOString() : ((got[CHANGED] as string | undefined) ?? '');
   if (got[OLD_LATER]) {
-    await browser.storage.local.set({ [KEYS.later]: later, [CHANGED]: changedAt });
+    await browser.storage.local.set({ [MARK_KEYS.later]: later, [CHANGED]: changedAt });
     await browser.storage.local.remove(OLD_LATER);
   }
   return {
     changedAt,
-    outcomes: (got[KEYS.outcomes] as UserMarks['outcomes'] | undefined) ?? {},
-    rounds: (got[KEYS.rounds] as UserMarks['rounds'] | undefined) ?? {},
+    outcomes: (got[MARK_KEYS.outcomes] as UserMarks['outcomes'] | undefined) ?? {},
+    rounds: (got[MARK_KEYS.rounds] as UserMarks['rounds'] | undefined) ?? {},
     later,
   };
 }
@@ -44,7 +44,7 @@ async function local(): Promise<UserMarks> {
 const SYNCED = 'userMarksSynced';
 
 const write = (d: UserMarks) =>
-  browser.storage.local.set({ [CHANGED]: d.changedAt, [KEYS.outcomes]: d.outcomes, [KEYS.rounds]: d.rounds, [KEYS.later]: d.later ?? {} });
+  browser.storage.local.set({ [CHANGED]: d.changedAt, [MARK_KEYS.outcomes]: d.outcomes, [MARK_KEYS.rounds]: d.rounds, [MARK_KEYS.later]: d.later ?? {} });
 
 /** The disk's with the browser's on top: by key, the newer outcome and "Later". */
 function merge(disk: UserMarks, mine: UserMarks): UserMarks {

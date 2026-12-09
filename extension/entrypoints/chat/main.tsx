@@ -7,7 +7,7 @@ import { useLang } from '../../lib/lang.ts';
 import { mount } from '../../lib/mount.tsx';
 import { logProblem, withDetails } from '../../lib/problems.ts';
 import { BACKGROUND } from '../../lib/version.ts';
-import { messageOf } from '../../lib/action.ts';
+import { messageOf } from '../../../shared/problems.ts';
 
 const ID = new URLSearchParams(location.search).get('id') ?? '';
 
