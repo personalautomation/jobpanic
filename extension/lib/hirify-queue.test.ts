@@ -42,3 +42,11 @@ describe('elsewhere', () => {
 it('undecided leaves out the decided and the messages read before the queue', () => {
   expect(undecided([item(1), { ...item(2), read: true }, item(3)], { [`3:3-job`]: 'no' }).map((i) => i.messageId)).toEqual([1]);
 });
+
+it('a message with several vacancies: each stays to decide until decided, the message is marked read only after the last', () => {
+  const list = [item(20, 'a'), item(20, 'b'), item(20, 'c'), item(30)];
+  const decided = { '20:a': 'no', '20:b': 'later' } as const;
+  expect(undecided(list, decided).map((i) => i.slug)).toEqual(['c', '30-job']);
+  expect(readUpTo(list, decided)).toBe(0);
+  expect(readUpTo(list, { ...decided, '20:c': 'seen' })).toBe(20);
+});

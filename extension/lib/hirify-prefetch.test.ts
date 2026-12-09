@@ -67,3 +67,11 @@ it('the dashboard leaves out only the analyses made ahead and not shown, by eith
   expect(hideUnseen(d, new Set(['a', 'cb'])).analyses.map((x: { id: string }) => x.id)).toEqual(['c']);
   expect(hideUnseen(d, new Set())).toBe(d);
 });
+
+it('a message with several vacancies: each is prepared on its own, none lost', async () => {
+  m.hirifyQueue.mockResolvedValue({ items: ['1-a', '2-b', '3-c'].map((slug) => ({ messageId: 20, slug, at: '2026-12-09T08:00:00Z', title: slug })), unread: 1, skipped: [] });
+  m.analyzePage.mockImplementation(async (page: { url: string }) => ({ data: { sessionId: `s-${page.url}`, cached: false } }));
+  await prefetchHirify();
+  expect(Object.keys(await loadPrefetch()).sort()).toEqual(['20:1-a', '20:2-b', '20:3-c']);
+  expect(m.analyzePage).toHaveBeenCalledTimes(3);
+});
