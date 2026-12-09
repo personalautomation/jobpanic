@@ -15,7 +15,8 @@ export function mailAudit(rootDir: string): MailAudit {
   const { apps } = scanApplications(rootDir);
   const state = readState(rootDir);
   const journal = readAudit(rootDir); // every channel: Telegram's sendings are shown with Gmail's changes
-  const done = (action: AuditEntry['action'], id: string) => journal.some((e) => e.ok && e.action === action && e.letter?.id === id);
+  const journaled = new Set(journal.flatMap((e) => (e.ok && e.letter ? [`${e.action} ${e.letter.id}`] : [])));
+  const done = (action: AuditEntry['action'], id: string) => journaled.has(`${action} ${id}`);
 
   const letters: AuditLetter[] = apps.flatMap((ref) => (ref.app.mail ?? []).map((letter) => ({ ...vacancyOf(ref), status: ref.app.status, letter })));
   const restored: AuditEntry[] = [

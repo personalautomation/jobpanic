@@ -66,7 +66,7 @@ it('makes the caption in the vacancy’s language, the title a link (UTF-16 offs
 it('sends to the ticked contacts of the vacancy once each, writes every attempt to the audit', async () => {
   const p = processed([contact('@anna_hr'), contact('t.me/acme_jobs'), contact('@acme_news', 'other')]);
   const tg = fake([String('acme_jobs'.length)]);
-  const r = await sendApplication(root, { folder, app: readApplication(folder)! }, p, ['@anna_hr', 'acme_jobs', '@stranger'], async () => tg, () => new Date('2026-12-02T11:00:00Z'));
+  const r = await sendApplication(root, { folder, app: readApplication(folder)! }, p, ['@anna_hr', 'acme_jobs', '@stranger'], async () => tg, { now: () => new Date('2026-12-02T11:00:00Z') });
   expect(r.sent).toEqual([{ to: '@anna_hr', chatId: 7, messageId: 101, at: '2026-12-02T11:00:00.000Z' }]);
   expect(r.failed.map((f) => f.to)).toEqual(['@stranger', '@acme_jobs']);
   expect(tg.messages).toMatchObject([{ chatId: 7, file: path.join(folder, 'CV.docx'), text: expect.stringContaining('Вижу, что ищете') }]);
@@ -87,7 +87,7 @@ it('sends to the ticked contacts of the vacancy once each, writes every attempt 
 it('records a send Telegram did not confirm, audits it as maybe sent, and sends it again only when the user ticks it', async () => {
   const p = processed([contact('@anna_hr')]);
   const tg = fake([], [String('anna_hr'.length)]);
-  const r = await sendApplication(root, { folder, app: readApplication(folder)! }, p, ['anna_hr'], async () => tg, () => new Date('2026-12-02T11:00:00Z'));
+  const r = await sendApplication(root, { folder, app: readApplication(folder)! }, p, ['anna_hr'], async () => tg, { now: () => new Date('2026-12-02T11:00:00Z') });
   expect(r.sent).toEqual([{ to: '@anna_hr', chatId: 7, at: '2026-12-02T11:00:00.000Z', unconfirmed: true }]);
   expect(readApplication(folder)!.telegram!.sent).toEqual(r.sent);
   expect(readAudit(root)).toMatchObject([{ to: '@anna_hr', ok: false, error: expect.stringMatching(/проверьте чат/) }]);

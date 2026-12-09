@@ -314,17 +314,10 @@ export async function telegramThreads(chats: TelegramChatLink[], usernames: stri
   };
   const history = async (chatId: number): Promise<TelegramMessage[]> => {
     await known(chatId);
-    const all: Td[] = [];
     // The first answer may hold only what is on this computer: asked again from the oldest one got.
-    for (let tries = 0; tries < 4 && all.length < limit; tries++) {
-      const from = all.length ? Number(all.at(-1)!.id) : 0;
-      const r = await b.call({ '@type': 'getChatHistory', chat_id: chatId, from_message_id: from, offset: 0, limit: limit - all.length, only_local: false });
-      const got = ((r.messages as Td[] | undefined) ?? []).filter((m) => Number(m.id) !== from);
-      if (!got.length) break;
-      all.push(...got);
-    }
+    const { messages } = await chatHistory(b, chatId, (all) => all.length >= limit, 4);
     const out: TelegramMessage[] = [];
-    for (const m of all.reverse())
+    for (const m of messages.slice(0, limit).reverse())
       out.push({ id: Number(m.id), at: new Date(Number(m.date) * 1000).toISOString(), out: !!m.is_outgoing, from: m.is_outgoing ? '' : await nameOf(m.sender_id as Td), text: contentText(m.content as Td) });
     return out;
   };
@@ -352,6 +345,7 @@ export async function telegramThreads(chats: TelegramChatLink[], usernames: stri
 
 /** Hirify's bot: its alerts of new vacancies are the queue of vacancies to go through (the user's decision, 2026-12-02). */
 export const HIRIFY_BOT = 'hirifyme_bot';
+const botChat = (b: Bridge) => b.call({ '@type': 'searchPublicChat', username: HIRIFY_BOT });
 const HIRIFY_JOB = /^https?:\/\/(?:www\.)?hirify\.me\/(?:[a-z]{2}\/)?jobs\/(\d+-[\w-]+)/;
 
 /** Every address a message holds, with the words it stands on (a link's text, a button's), in their order. */
@@ -398,10 +392,10 @@ export function vacanciesOf(m: Td): { slug: string; title: string }[] {
 const atOf = (m: Td) => new Date(Number(m.date) * 1000).toISOString();
 const skippedOf = (m: Td): HirifySkipped => ({ messageId: Number(m.id), at: atOf(m), text: contentText(m.content as Td), links: [...new Set(linksOf(m).map((l) => l.url))] });
 
-/** The bot's chat from the newest message back, until `enough` says so of the oldest one got; `whole`: that, or the chat's start, was reached. */
-async function botHistory(b: Bridge, chatId: number, enough: (all: Td[]) => boolean): Promise<{ messages: Td[]; whole: boolean }> {
+/** A chat from the newest message back, until `enough` says so of those got; `whole`: that, or the chat's start, was reached. */
+async function chatHistory(b: Bridge, chatId: number, enough: (all: Td[]) => boolean, tries = 50): Promise<{ messages: Td[]; whole: boolean }> {
   const messages: Td[] = [];
-  for (let tries = 0; tries < 50; tries++) {
+  for (let n = 0; n < tries; n++) {
     const from = messages.length ? Number(messages.at(-1)!.id) : 0;
     const r = await b.call({ '@type': 'getChatHistory', chat_id: chatId, from_message_id: from, offset: 0, limit: 100, only_local: false });
     const got = ((r.messages as Td[] | undefined) ?? []).filter((m) => Number(m.id) !== from);
@@ -427,14 +421,14 @@ const PAST = 20;
  */
 export async function hirifyQueue(limit = 500): Promise<HirifyQueue> {
   const b = await ready();
-  const chat = await b.call({ '@type': 'searchPublicChat', username: HIRIFY_BOT });
+  const chat = await botChat(b);
   const lastRead = Number(chat.last_read_inbox_message_id ?? 0);
   const unread = Number(chat.unread_count ?? 0);
   // From the newest back to the last one read, all of them: a "read" mark covers every older message, so the queue
   // must start at the oldest unread one, or a decision would mark read alerts nobody saw. Then the oldest `limit`.
   // And the `PAST` messages read before them, so that "← Previous" goes back from the first unread one (the user's request, 2026-12-08).
   const readIn = (m: Td) => Number(m.id) <= lastRead && !m.is_outgoing;
-  const { messages, whole } = unread ? await botHistory(b, Number(chat.id), (all) => all.filter(readIn).length >= PAST) : { messages: [], whole: true };
+  const { messages, whole } = unread ? await chatHistory(b, Number(chat.id), (all) => all.filter(readIn).length >= PAST) : { messages: [], whole: true };
   // Whole messages: a message is marked read once all its vacancies are decided.
   const mine = !whole ? [] : messages.filter((m) => Number(m.id) > lastRead && !m.is_outgoing).reverse().slice(0, limit);
   const before = !whole ? [] : messages.filter(readIn).slice(0, PAST).reverse();
@@ -453,9 +447,9 @@ async function botSince(since: Date): Promise<Td[] | null> {
   if (!built() || !readConfig()) return null;
   const b = await open();
   if ((await b.settled())['@type'] !== 'authorizationStateReady') return null;
-  const chat = await b.call({ '@type': 'searchPublicChat', username: HIRIFY_BOT });
+  const chat = await botChat(b);
   const after = (m: Td) => Number(m.date) * 1000 >= since.getTime();
-  const { messages } = await botHistory(b, Number(chat.id), (all) => !after(all.at(-1)!));
+  const { messages } = await chatHistory(b, Number(chat.id), (all) => !after(all.at(-1)!));
   return messages.filter((m) => after(m) && !m.is_outgoing).reverse();
 }
 
@@ -480,7 +474,7 @@ export const hirifyArrivals = async (since: Date): Promise<string[] | null> =>
  */
 export async function markHirifyRead(messageId: number): Promise<void> {
   const b = await ready();
-  const chat = await b.call({ '@type': 'searchPublicChat', username: HIRIFY_BOT });
+  const chat = await botChat(b);
   await b.call({ '@type': 'viewMessages', chat_id: Number(chat.id), message_ids: [messageId], force_read: true });
 }
 

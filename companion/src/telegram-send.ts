@@ -134,10 +134,17 @@ interface SendResult {
   failed: { to: string; error: string }[];
 }
 
+/** Why the application cannot be sent yet (by e-mail or here): it must be accepted ("ready" or later) and have its resume file. */
+export function notSendable(folder: string, app: Application | null): string | undefined {
+  if (!app) return tr('В папке вакансии нет application.json.', 'The vacancy folder has no application.json.');
+  if (!app.readyAt) return tr('Сначала нажмите «Принять все правки».', 'Press “Accept all changes” first.');
+  if (!app.cvFile || !fs.existsSync(path.join(folder, app.cvFile))) return tr('В папке вакансии нет резюме.', 'The vacancy folder has no resume.');
+}
+
 /**
  * Sends the application to each of `to` (usernames, checked against the vacancy's contacts), once per contact and
- * vacancy. The application must be accepted ("ready" or later) and have its resume file. Telegram (`getSender`) is
- * asked only when there is something to send.
+ * vacancy (see `notSendable`). Telegram (`getSender`) is asked only when there is something to send. `sessionsDir`: for the
+ * contacts linked by themselves (`autoTelegram`); `before`: once the checks passed (Word saves and closes the resume).
  */
 export async function sendApplication(
   rootDir: string,
@@ -145,10 +152,7 @@ export async function sendApplication(
   processed: PostProcessed,
   to: string[],
   getSender: () => Promise<TelegramSender>,
-  now = () => new Date(),
-  sessionsDir = '',
-  /** Once the checks passed (Word saves and closes the resume). */
-  before?: () => Promise<void>,
+  { now = () => new Date(), sessionsDir = '', before }: { now?: () => Date; sessionsDir?: string; before?: () => Promise<void> } = {},
 ): Promise<SendResult> {
   const wanted = [...new Set(to.map((t) => t.replace(/^@/, '').toLowerCase()))];
   const app = readApplication(ref.folder);
@@ -159,10 +163,9 @@ export async function sendApplication(
     audit(rootDir, 'telegram', names.map((n) => line(n, error)));
     throw new Error(error);
   };
-  if (!app) return refuse(wanted, tr('В папке вакансии нет application.json.', 'The vacancy folder has no application.json.'));
-  if (!app.readyAt) return refuse(wanted, tr('Сначала нажмите «Принять все правки».', 'Press “Accept all changes” first.'));
-  const file = app.cvFile && path.join(ref.folder, app.cvFile);
-  if (!file || !fs.existsSync(file)) return refuse(wanted, tr('В папке вакансии нет резюме.', 'The vacancy folder has no resume.'));
+  const why = notSendable(ref.folder, app);
+  if (why || !app?.cvFile) return refuse(wanted, why ?? '');
+  const file = path.join(ref.folder, app.cvFile);
   const auto = sessionsDir ? autoTelegram(app, ref.folder, sessionsDir) : [];
   const known = new Map(telegramContacts(processed, vacancyFileText(ref.folder), app, auto).map((c) => [c.username.toLowerCase(), c.username]));
   // Confirmed ones only: an unconfirmed one goes again when the user ticks it, after checking the chat.

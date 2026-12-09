@@ -20,7 +20,7 @@ import { type Application, type ApplicationRef, readApplication, reportedOf, upd
 import { type Gmail, type Returned, recipientsOf, unaskedLines } from './gmail.ts';
 import { CLI_WORKDIR } from './llm.ts';
 import { ownOf } from './mail-state.ts';
-import { templateFor, titleOf, vacancyFileText, vacancyLink } from './telegram-send.ts';
+import { notSendable, templateFor, titleOf, vacancyFileText, vacancyLink } from './telegram-send.ts';
 
 const ADDRESS = /^[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[A-Za-z]{2,}$/;
 
@@ -87,8 +87,7 @@ export function draftLetter(processed: PostProcessed, url: string, given = ''): 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 /**
- * Makes the Gmail draft to `to` (addresses, checked against the vacancy's contacts). The application must be accepted
- * and have its resume file. A refusal is audited and thrown; Gmail's failure is audited and thrown.
+ * Makes the Gmail draft to `to` (addresses, checked against the vacancy's contacts), see `notSendable`. A refusal is audited and thrown; Gmail's failure is audited and thrown.
  * `send`: the letter goes out at once (send_message), else a draft (create_draft). `before`: once the checks passed (Word saves and
  * closes the resume). `offer`: the letter this analysis was made from (`offerAt` its own address), answered in its thread.
  */
@@ -101,10 +100,9 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
     audit(rootDir, 'gmail', [line(error)]);
     throw new Error(error);
   };
-  if (!app) return refuse(tr('В папке вакансии нет application.json.', 'The vacancy folder has no application.json.'));
-  if (!app.readyAt) return refuse(tr('Сначала нажмите «Принять все правки».', 'Press “Accept all changes” first.'));
-  const file = app.cvFile && path.join(ref.folder, app.cvFile);
-  if (!file || !fs.existsSync(file)) return refuse(tr('В папке вакансии нет резюме.', 'The vacancy folder has no resume.'));
+  const why = notSendable(ref.folder, app);
+  if (why || !app?.cvFile) return refuse(why ?? '');
+  const file = path.join(ref.folder, app.cvFile);
   const known = new Set(vacancyEmails(rootDir, processed, vacancyFileText(ref.folder), app, offer).map((c) => c.address));
   const strangers = wanted.filter((a) => !known.has(a));
   if (!wanted.length || strangers.length) return refuse(tr(`Этих адресов нет среди адресов вакансии для отклика: ${strangers.join(', ')}`, `These addresses are not among the vacancy's addresses to apply to: ${strangers.join(', ')}`));

@@ -17,7 +17,9 @@ export function telegramLetter(m: HirifySkipped): Letter {
   };
 }
 
-export const isHirify = (l: Letter) => /@hirify\.me\b/i.test(l.from) || inTelegram(l.id);
+/** Sent by Hirify from its own address. */
+export const byHirifyMail = (from: string) => /@hirify\.me\b/i.test(from);
+export const isHirify = (l: Letter) => byHirifyMail(l.from) || inTelegram(l.id);
 
 // ---- Reading
 

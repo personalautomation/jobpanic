@@ -12,7 +12,7 @@ import { mailAudit } from '../mail-audit.ts';
 import { type HirifyApplication, isHirifyApplication } from '../../../shared/telegram.ts';
 import { hirifyNotices } from '../telegram.ts';
 import { linkThread, searchMail, unlinkThread } from '../mail-link.ts';
-import { type Folders, type Settings, rootDirOf, sessionsDirOf, applyMarks, jsonOr400, withWindowsFolders, vacancyById } from './common.ts';
+import { type Folders, type Settings, rootDirOf, sessionsDirOf, applyMarks, jsonOr400, withWindowsFolders, pageFolder } from './common.ts';
 
 /**
  * The applications sent through Hirify as marks dated by Hirify, for the vacancies analysed here (by their page on
@@ -64,15 +64,11 @@ export function mailRoutes(app: Hono) {
     return c.json({ progress: mailProgress(rootDirOf(s)) });
   });
 
-  app.post('/mail/answer', async (c) => {
+  app.post('/mail/answer', jsonOr400(async (c) => {
     const { settings, id, yes } = await c.req.json<{ settings: Settings; id: string; yes: boolean }>();
-    try {
-      const r = await answerMail(rootDirOf(settings), id, yes === true, mailDeps(settings, sessionsDirOf(settings)));
-      return c.json({ ...r, applications: withWindowsFolders(r.applications) });
-    } catch (e) {
-      return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
-    }
-  });
+    const r = await answerMail(rootDirOf(settings), id, yes === true, mailDeps(settings, sessionsDirOf(settings)));
+    return { ...r, applications: withWindowsFolders(r.applications) };
+  }));
 
   /** The questions waiting for an answer: no check, nothing is paid. */
   app.post('/mail/questions', async (c) => c.json(mailQuestions(rootDirOf(await c.req.json<Folders>()))));
@@ -90,27 +86,17 @@ export function mailRoutes(app: Hono) {
   /** The dashboard's audit page: what was done in Gmail (later Telegram), and what is linked where (nothing paid, Gmail not asked). */
   app.post('/audit', async (c) => c.json(mailAudit(rootDirOf(await c.req.json<Folders>()))));
 
-  app.post('/mail/search', async (c) => {
+  app.post('/mail/search', jsonOr400(async (c) => {
     const { settings, query } = await c.req.json<{ settings: Settings; query: string }>();
-    try {
-      return c.json(await searchMail(rootDirOf(settings), String(query ?? ''), mailDeps(settings, sessionsDirOf(settings))));
-    } catch (e) {
-      return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
-    }
-  });
+    return searchMail(rootDirOf(settings), String(query ?? ''), mailDeps(settings, sessionsDirOf(settings)));
+  }));
 
   /** The user links a conversation to the vacancy of this analysis, or takes it away. */
   for (const [route, change] of [['link', linkThread], ['unlink', unlinkThread]] as const)
-    app.post(`/mail/${route}`, async (c) => {
+    app.post(`/mail/${route}`, jsonOr400(async (c) => {
       const { settings, id, threadId } = await c.req.json<{ settings: Settings; id: string; threadId: string }>();
-      if (typeof id !== 'string' || typeof threadId !== 'string' || !/^\w{1,64}$/.test(threadId)) return c.json({ error: tr('Неверный запрос.', 'Bad request.') }, 400);
-      try {
-        const { ref } = vacancyById(settings, id);
-        if (!ref) throw new Error(tr('У этой вакансии ещё нет папки отклика.', 'This vacancy has no application folder yet.'));
-        const r = await change(rootDirOf(settings), ref.folder, threadId, mailDeps(settings, sessionsDirOf(settings)));
-        return c.json({ ...r, applications: withWindowsFolders(r.applications) });
-      } catch (e) {
-        return c.json({ error: e instanceof Error ? e.message : String(e) }, 400);
-      }
-    });
+      if (typeof id !== 'string' || typeof threadId !== 'string' || !/^\w{1,64}$/.test(threadId)) throw new Error(tr('Неверный запрос.', 'Bad request.'));
+      const r = await change(rootDirOf(settings), pageFolder(settings, id).folder, threadId, mailDeps(settings, sessionsDirOf(settings)));
+      return { ...r, applications: withWindowsFolders(r.applications) };
+    }));
 }

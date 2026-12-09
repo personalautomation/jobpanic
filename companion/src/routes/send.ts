@@ -12,11 +12,10 @@ import { TelegramError, telegramChats, telegramLogin, telegramThreads, telegramL
 import { autoTelegram, caption, sendApplication, telegramContacts, vacancyFileText, vacancyLink } from '../telegram-send.ts';
 import { draftLetter, makeDraft, replyLetter, vacancyEmails } from '../mail-draft.ts';
 import { gmail } from '../gmail.ts';
-import { toWindowsPath } from '../config.ts';
 import { applicationOf } from '../cv.ts';
 import { closeDocument } from '../word.ts';
 import { type SessionMeta, sessionDir } from '../sessions.ts';
-import { type Folders, rootDirOf, sessionsDirOf, inFolderOrder, closeSent, jsonOr400, fromTelegram, pageFolder } from './common.ts';
+import { type Folders, rootDirOf, sessionsDirOf, inFolderOrder, closeSent, jsonOr400, fromTelegram, pageFolder, withWindowsFolder } from './common.ts';
 
 /** The ticked recipients of a sending, its folder and the analysis's answer (telegramTarget). */
 async function sending(c: Context, none: string): Promise<{ s: Folders; to: string[] } & ReturnType<typeof telegramTarget>> {
@@ -33,7 +32,7 @@ function markSent(ref: ApplicationRef, at: string | undefined) {
     app = setMark(ref.folder, { kind: 'applied', value: true, at });
     closeSent(ref.folder);
   }
-  return { ...app, folder: toWindowsPath(ref.folder) };
+  return withWindowsFolder(ref.folder, app);
 }
 
 /** The resume open in Word is saved and closed before it is sent (the user's decision, 2026-12-04): what goes out is what was saved. */
@@ -94,7 +93,7 @@ export function sendRoutes(app: Hono) {
   /** Sends the application in Telegram to the ticked contacts; one that went out (confirmed) marks it sent, as its button. */
   app.post('/sessions/:id/telegram/send', jsonOr400(async (c) => {
     const { s, to, ref, processed } = await sending(c, tr('Не выбран ни один контакт.', 'No contact is ticked.'));
-    const r = await inFolderOrder(ref.folder, () => sendApplication(rootDirOf(s), ref, processed, to, telegramSender, undefined, sessionsDirOf(s), () => saveAndClose(ref)));
+    const r = await inFolderOrder(ref.folder, () => sendApplication(rootDirOf(s), ref, processed, to, telegramSender, { sessionsDir: sessionsDirOf(s), before: () => saveAndClose(ref) }));
     return { ...r, application: markSent(ref, r.sent.find((x) => !x.unconfirmed)?.at) };
   }));
 

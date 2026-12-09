@@ -8,13 +8,14 @@ import { type ApplicationRef, scanApplications, updateApplication } from './appl
 import { unaskedLines } from './gmail.ts';
 import { type Letter, type MailDeps, audit, briefly, changeState, idOf, readState, unknownLetter, vacancyOf } from './mail-state.ts';
 import { writeLetter } from './mail-save.ts';
+import { byHirifyMail } from './mail-read.ts';
 
 /** Hirify's refusal of an application that is no vacancy here (the letters the model calls refusals): saved in <root>/mail/hirify, then to the trash. */
 export function trashLoose(rootDir: string, letters: Letter[]): void {
   // One saved before was dealt with: taken back from the trash, it stays there.
   const dir = path.join(rootDir, 'mail', 'hirify');
   const saved = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
-  const mine = letters.filter((l) => !l.sent && /@hirify\.me\b/i.test(l.from) && !saved.some((f) => f.endsWith(`_${l.id}.md`)));
+  const mine = letters.filter((l) => !l.sent && byHirifyMail(l.from) && !saved.some((f) => f.endsWith(`_${l.id}.md`)));
   const refs = mine.map((l) => writeLetter(path.join(rootDir, 'mail'), { ...l, kind: 'rejected', sure: true }, true, 'hirify'));
   changeState(rootDir, (s) => void (s.trashLoose = [...(s.trashLoose ?? []).filter((m) => !refs.some((r) => r.id === m.id)), ...refs]));
 }
@@ -51,7 +52,7 @@ async function moveReceipts(rootDir: string, d: MailDeps): Promise<Trashed> {
     if ('error' in r) return void (failed = r.error);
     letters.push(brief);
     if (!ref) return void (moved++, changeState(rootDir, (s) => void (s.trashLoose = s.trashLoose?.filter((m) => m.id !== id))));
-    ref.app = updateApplication(ref.folder, (a) => a.mail?.filter((m) => m.id === id).forEach((m) => (m.trash = d.now().toISOString())));
+    ref.app = updateApplication(ref.folder, (a) => a.mail?.filter((m) => m.id === id).forEach((m) => (m.trash = at)));
     changed.add(ref);
     moved++;
   });
@@ -71,10 +72,11 @@ export const labelWork = (rootDir: string, d: MailDeps): Promise<Labeled> =>
 
 async function putLabel(rootDir: string, d: MailDeps): Promise<Labeled> {
   // Where Gmail is called: a message of Telegram is never labelled there, whoever put it in the list.
-  const wanted = (readState(rootDir).toLabel ?? []).filter((x) => !inTelegram(idOf(x)));
+  const state = readState(rootDir);
+  const wanted = (state.toLabel ?? []).filter((x) => !inTelegram(idOf(x)));
   if (!wanted.length) return { labeled: [], problems: [], costUsd: 0 };
   const costs: (number | null)[] = [];
-  let label = readState(rootDir).workLabel;
+  let label = state.workLabel;
   if (!label) {
     const list = await d.gmail('list_labels', [{}]);
     costs.push(list.costUsd);
@@ -86,8 +88,10 @@ async function putLabel(rootDir: string, d: MailDeps): Promise<Labeled> {
       costs.push(made.costUsd);
       const m = made.results[0]!;
       label = 'data' in m ? (m.data?.labelId ?? m.data?.label?.labelId) : undefined;
-      audit(rootDir, [{ at: d.now().toISOString(), action: 'create-label', label: WORK_LABEL, ok: !!label, ...(!label && { error: 'error' in m ? m.error : 'no label id' }) }, ...unaskedLines(made, 'create-label', d.now().toISOString())]);
-      if (!label) throw new Error('error' in m ? m.error : tr('нет id ярлыка', 'no label id'));
+      const error = 'error' in m ? m.error : tr('нет id ярлыка', 'no label id');
+      const at = d.now().toISOString();
+      audit(rootDir, [{ at, action: 'create-label', label: WORK_LABEL, ok: !!label, ...(!label && { error }) }, ...unaskedLines(made, 'create-label', at)]);
+      if (!label) throw new Error(error);
     }
     changeState(rootDir, (s) => void (s.workLabel = label));
   }

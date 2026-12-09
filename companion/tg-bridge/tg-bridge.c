@@ -36,13 +36,19 @@ static const char *OBJECTS[] = {"chatListMain", "chatListArchive", "phoneNumberA
 // @hirifyme_bot: the id of a private chat is the user id of the other side, which never changes.
 #define HIRIFY_BOT_CHAT "7132934089"
 
-/** The one viewMessages let through: exactly this shape (an id of the companion's own), in the bot's chat, message ids only. */
-static int hirify_view(const char *extra, size_t extra_len) {
+/** An id of the companion's own: 1 to 64 letters, digits and '-'. */
+static int is_id(const char *extra, size_t extra_len) {
   if (!extra_len || extra_len > 64) return 0;
   for (size_t i = 0; i < extra_len; i++) {
     char c = extra[i];
     if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-')) return 0;
   }
+  return 1;
+}
+
+/** The one viewMessages let through: exactly this shape (an id of the companion's own), in the bot's chat, message ids only. */
+static int hirify_view(const char *extra, size_t extra_len) {
+  if (!is_id(extra, extra_len)) return 0;
   const char *after_extra = extra + extra_len;
   static const char HEAD[] = "\",\"chat_id\":" HIRIFY_BOT_CHAT ",\"message_ids\":[";
   static const char TAIL[] = "],\"force_read\":true}";
@@ -71,15 +77,8 @@ static void say(const char *line) {
 
 static void refuse(const char *extra, size_t extra_len, const char *why) {
   char buf[512];
-  // The id is the companion's own (letters, digits, '-'), copied only when it is one.
-  for (size_t i = 0; i < extra_len; i++) {
-    char c = extra[i];
-    if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-')) {
-      extra_len = 0;
-      break;
-    }
-  }
-  if (extra_len > 64) extra_len = 0;
+  // The id is copied only when it is the companion's own.
+  if (!is_id(extra, extra_len)) extra_len = 0;
   snprintf(buf, sizeof buf, "{\"@type\":\"error\",\"code\":403,\"message\":\"tg-bridge refused: %s\",\"@extra\":\"%.*s\"}",
            why, (int)extra_len, extra);
   say(buf);

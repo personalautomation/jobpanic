@@ -16,7 +16,7 @@ import { type LlmSettings, runStructured } from './llm.ts';
 import { contactsIn, ownWords, readTexts, saveEmails, withAddress } from './mail-contacts.ts';
 import { mustBeComplete } from './vacancy-match.ts';
 import { type Judgement, type Letter, type MailDeps, addOffer, briefly, changeState, knownMailbox, offerOf, ownOf, pair, readState, shown, toLabel } from './mail-state.ts';
-import { chunks, daySearches, readThread, telegramLetter } from './mail-read.ts';
+import { byHirifyMail, chunks, daySearches, readThread, telegramLetter } from './mail-read.ts';
 import { type Known, TRIAGE_SCHEMA, TRIAGE_SYSTEM, choose, decide, hirifyOf, judge, linkedTo, readOldFacts } from './mail-judge.ts';
 import { refreshed, saveLetters, savedText, settle } from './mail-save.ts';
 import { type Trashed, labelWork, trashLoose, trashReceipts, writerIsMe } from './mail-trash.ts';
@@ -169,7 +169,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     }
   }
   // Hirify's letters name the application only in their text: read once more when the extension gave its applications.
-  const fromHirify = (id: string, t: Listed) => !!d.hirify?.length && /@hirify\.me\b/i.test(t.from) && !linkedTo(apps, id) && !revisited.has(pair(id, 'hirify'));
+  const fromHirify = (id: string, t: Listed) => !!d.hirify?.length && byHirifyMail(t.from) && !linkedTo(apps, id) && !revisited.has(pair(id, 'hirify'));
   const hirifyRead = new Set([...threads].filter(([id, t]) => fromHirify(id, t)).map(([id]) => id));
   for (const id of hirifyRead) addressed.set(id, addressed.get(id) ?? []);
   for (const [id, t] of threads) {

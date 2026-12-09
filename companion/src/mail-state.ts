@@ -7,6 +7,7 @@ import { type ApplicationRef, reportedOf, shownSession } from './applications.ts
 import type { Gmail } from './gmail.ts';
 import type { HirifyApplication, HirifySkipped } from '../../shared/telegram.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
+import { isMissing } from './vacancy-match.ts';
 
 export interface Letter {
   id: string;
@@ -112,7 +113,7 @@ export function readState(rootDir: string): State {
   try {
     text = fs.readFileSync(stateFile(rootDir), 'utf8');
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return { seen: [], questions: [] };
+    if (isMissing(e)) return { seen: [], questions: [] };
     throw e;
   }
   return JSON.parse(text); // damaged: an error, never a new start that asks everything again
