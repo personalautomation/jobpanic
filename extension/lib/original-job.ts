@@ -62,7 +62,7 @@ export async function savedReveal(slug: string, id?: string): Promise<SavedRevea
   const k = revealedKey(slug);
   const kept = (await browser.storage.local.get(k))[k] as SavedReveal | undefined;
   if (kept || !id) return kept;
-  const { revealed } = await readHirifyReveal(await loadSettings(), id).catch(() => ({ revealed: null })); // off: not known here
+  const { revealed } = await readHirifyReveal(await loadSettings(), id).catch((e) => (void logProblem('Hirify reveal not read from the companion', e, { sessionId: id }), { revealed: null })); // off: not known here
   if (revealed) await browser.storage.local.set({ [k]: revealed });
   return revealed ?? undefined;
 }

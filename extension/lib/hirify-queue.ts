@@ -14,13 +14,13 @@ export { type Decision, type Decisions, type QueueItem, decisionsOf, hirifyPage,
  * `pages`: decided outside the window. Imported when used: the rest of this file is pure.
  */
 export async function queueDecisions(items: QueueItem[], pages: Set<string>, outcomes: Record<string, Outcome>): Promise<Decisions> {
-  const [{ hirifyPrepared }, { loadSettings }, { laterMarks }] = await Promise.all([import('./companion.ts'), import('./settings.ts'), import('./duplicates.ts')]);
+  const [{ hirifyPrepared }, { loadSettings }, { laterMarks }, { logProblem }] = await Promise.all([import('./companion.ts'), import('./settings.ts'), import('./duplicates.ts'), import('./problems.ts')]);
   const s = await loadSettings();
   const [seen, later, prepared, cached] = await Promise.all([
     loadDecisions(),
     laterMarks(),
     // An older companion has none: nothing known there as revealed or taken down.
-    hirifyPrepared(s).then((r) => r.prepared).catch(() => ({}) as Awaited<ReturnType<typeof hirifyPrepared>>['prepared']),
+    hirifyPrepared(s).then((r) => r.prepared).catch((e) => (void logProblem('Hirify queue: prepared not read', e), {} as Awaited<ReturnType<typeof hirifyPrepared>>['prepared'])),
     browser.storage.local.get(items.map((i) => `hirifyRevealed:${i.slug}`)),
   ]);
   const revealed = new Set(items.filter((i) => prepared[itemKey(i)]?.revealed || cached[`hirifyRevealed:${i.slug}`]).map(itemKey));

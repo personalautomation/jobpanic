@@ -38,9 +38,9 @@ async function call(key: string, path: string): Promise<any> {
   throw new HirifyError(`${tr('Hirify ответил ошибкой', 'Hirify answered with an error')}: HTTP ${r.status}`, r.status);
 }
 
-const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', laquo: '«', raquo: '»', hellip: '…' };
+const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', laquo: '«', raquo: '»', hellip: '…', euro: '€', pound: '£', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', bull: '•', middot: '·' };
 const codePoint = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ');
-const decode = (s: string) => s.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (_, e: string) => (/^#x/i.test(e) ? codePoint(parseInt(e.slice(2), 16)) : e[0] === '#' ? codePoint(parseInt(e.slice(1), 10)) : (NAMED[e.toLowerCase()] ?? ' ')));
+const decode = (s: string) => s.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (_, e: string) => (/^#x/i.test(e) ? codePoint(parseInt(e.slice(2), 16)) : e[0] === '#' ? codePoint(parseInt(e.slice(1), 10)) : (NAMED[e] ?? NAMED[e.toLowerCase()] ?? `&${e};`))); // one not in the table stays as written: the model reads it
 
 /** A text of the API (or a page) as plain text: tags out (a paragraph, item or line break keeps its line), entities decoded. */
 export function plain(html: string): string {

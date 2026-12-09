@@ -52,6 +52,14 @@ it('prepares the vacancy shown and the next 10 only, once, one at a time', async
 const page = (slug: string) => `https://hirify.me/jobs/${slug}`;
 const marks = (d: object) => fs.writeFileSync(path.join(m.root, 'user-marks.json'), JSON.stringify({ changedAt: 'x', rounds: {}, outcomes: {}, ...d }));
 
+it('without a cursor: from the first one open, never the messages read before; a page of a folder is decided', async () => {
+  m.items = m.items.map((i, k) => (k < 3 ? { ...i, read: true } : i));
+  fs.mkdirSync(path.join(m.root, 'Acme (PM) 2026-12-09 1000'));
+  fs.writeFileSync(path.join(m.root, 'Acme (PM) 2026-12-09 1000', 'application.json'), JSON.stringify({ urls: [page('5-job')], sessions: [] }));
+  await prepareHirify();
+  expect(analysed()).toEqual(['4-job', '6-job', '7-job', '8-job', '9-job', '10-job', '11-job', '12-job', '13-job', '14-job']);
+});
+
 it('going on in the window moves the part prepared; decided ones are passed', async () => {
   await prepareHirify('1:1-job');
   // Not mine and "Later" are the vacancies' own marks (user-marks.json); only "read" is the window's.

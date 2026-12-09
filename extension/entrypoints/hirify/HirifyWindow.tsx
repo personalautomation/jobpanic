@@ -14,7 +14,7 @@ import type { HirifySkipped } from '../../../shared/telegram.ts';
 import { messageOf } from '../../lib/action.ts';
 import { ApplicationLink, fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
-import { type Application, decideMailOffer, hirifyItem, hirifyPrepare, hirifyQueue, mailOffers, markHirifyRead, markSessionShown } from '../../lib/companion.ts';
+import { type Application, decideMailOffer, hirifyItem, hirifyPrepare, hirifyPrepared, hirifyQueue, mailOffers, markHirifyRead, markSessionShown } from '../../lib/companion.ts';
 import type { MailOffer } from '../../../shared/mail.ts';
 import type { PageCapture } from '../../lib/extract.ts';
 import type { HirifyVacancy, Prepared } from '../../../shared/hirify.ts';
@@ -124,6 +124,7 @@ export function HirifyWindow() {
       let r = force ? undefined : await hirifyItem(s, key);
       if (!finished(r?.prepared)) {
         await hirifyPrepare(s, key, force);
+        let asked = false;
         const since = Date.now();
         for (;;) {
           await new Promise((ok) => setTimeout(ok, 1500));
@@ -132,9 +133,12 @@ export function HirifyWindow() {
           if (p?.read) set(p.read);
           if (finished(p)) break;
           if (p?.status === 'analysing') loading('claude');
-          // Not taken up (no settings there yet, Telegram not answering): said, not waited for forever.
-          if (Date.now() - since > 30_000 && (!p || p.status === 'waiting'))
-            throw new Error(tr('Companion не взялся за эту вакансию. Нажмите ↻ или откройте настройки расширения и сохраните их.', 'The companion has not taken up this vacancy. Press ↻, or open the extension settings and save them.'));
+          // Not taken up in 30 s: busy with another one (one at a time, waited for), or without the settings (said).
+          if (!asked && Date.now() - since > 30_000 && (!p || p.status === 'waiting')) {
+            asked = true;
+            if (!(await hirifyPrepared(s)).ready)
+              throw new Error(tr('У companion нет настроек расширения: откройте их и сохраните.', 'The companion has no settings of the extension: open them and save them.'));
+          }
         }
       }
       const p = r!.prepared!;
@@ -145,16 +149,28 @@ export function HirifyWindow() {
       const data = r!.result;
       set({ state: { kind: 'done', data, page: p.read!.page, link: 'ok', at: new Date().toISOString() } });
       // Shown: an attribute of the analysis (its shown.json); the browser's copy gets it, and the dashboard the vacancy.
-      if (r!.ahead)
-        void markSessionShown(s, data.sessionId)
-          .then(() => syncMemory())
-          .catch((e) => logProblem('Hirify queue: not marked shown', e));
+      // Only when it is on the screen: one moved past while it was being prepared is marked when the window comes back to it.
+      if (r!.ahead) unshown.current.set(key, data.sessionId);
+      if (current.current === key) markShown(key);
     } catch (e) {
       void logProblem('Hirify queue analysis', e);
       set({ state: { kind: 'error', message: messageOf(e) } });
     }
   }, []);
   const gone = useRef<(item: QueueItem) => void>(() => {});
+  /** The key of the item on the screen. */
+  const current = useRef('');
+  /** Made ahead, its analysis ready and not yet on the screen: by item, its session. */
+  const unshown = useRef(new Map<string, string>());
+  const markShown = (key: string) => {
+    const id = unshown.current.get(key);
+    if (!id) return;
+    unshown.current.delete(key);
+    void loadSettings()
+      .then((s) => markSessionShown(s, id))
+      .then(() => syncMemory())
+      .catch((e) => logProblem('Hirify queue: not marked shown', e));
+  };
 
   /** The queue without the vacancies taken down. */
   const shown = (items ?? []).filter((i) => !i.gone);
@@ -166,6 +182,10 @@ export function HirifyWindow() {
   // The companion prepares the vacancy shown and the next ones: going on here moves that part of the queue.
   useEffect(() => {
     if (item) void loadSettings().then((s) => hirifyPrepare(s, itemKey(item))).catch((e) => logProblem('Hirify queue: position not sent', e));
+  }, [item && itemKey(item)]);
+  current.current = item ? itemKey(item) : '';
+  useEffect(() => {
+    if (item) markShown(itemKey(item));
   }, [item && itemKey(item)]);
   useEffect(() => {
     if (!item || started.current.has(itemKey(item))) return;

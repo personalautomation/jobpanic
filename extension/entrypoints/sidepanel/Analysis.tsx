@@ -26,7 +26,7 @@ import { type PageCapture } from '../../lib/extract.ts';
 import { type OpenedFrom } from '../../lib/source.ts';
 import { HirifyOriginal } from '../../lib/HirifyOriginal.tsx';
 import { AppliedButton, AcceptButton, CopyButton, CopyCvPathButton, CvLine, Line } from './Lines.tsx';
-import { OfflineStatus, PreviousBanner, SentToCompany } from './Banners.tsx';
+import { OfflineStatus, PreviousBanner, RepeatInfo, SentToCompany } from './Banners.tsx';
 import { SourceBar } from './SourceBar.tsx';
 
 /** What an analysis is doing. companion: it asks Claude (with a key only when the API refused the browser). */
@@ -162,6 +162,8 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
                   'The companion is unavailable: no resume for now. The analysis and the marks are saved in the browser; when the companion runs again, press ↻.',
                 )}
           {state.link === 'offline' && <OfflineStatus d={d} />}
+          {/* A repeat from another address says so before the companion too: what it repeats and how sure (docs/vacancies.md). */}
+          <RepeatInfo d={d} />
         </div>
       )}
       {/* An older companion (not restarted) does not send it. */}
@@ -223,8 +225,14 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
         )}
         <Tools d={d} linked={linked} />
         <p className="muted small">
-          {/* Analysed again (after a rule changed, or a repeat that is not this vacancy): the only place, the banner of a repeat is gone. */}
-          <a href="#" title={tr('Проанализировать заново: новый платный вызов', 'Analyse again: a new paid call')} onClick={(e) => (e.preventDefault(), onForce())}>↻ {tr('Проанализировать заново', 'Analyse again')}</a> · {d.model}
+          {/* Analysed again (after a rule changed, or a repeat that is not this vacancy): the only place, the banner of a repeat is gone.
+              Before the companion has answered only a repeat (the browser can analyse it again itself; CLAUDE.md). */}
+          {(linked || (d.cached && state.link === 'offline')) && (
+            <>
+              <a href="#" title={tr('Проанализировать заново: новый платный вызов', 'Analyse again: a new paid call')} onClick={(e) => (e.preventDefault(), onForce())}>↻ {tr('Проанализировать заново', 'Analyse again')}</a> ·{' '}
+            </>
+          )}
+          {d.model}
           {d.sessionPath && ` · ${tr('лог', 'log')}: ${d.sessionPath}`}
         </p>
       </footer>

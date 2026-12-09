@@ -21,7 +21,7 @@ import { sentCvDiff } from '../cv-diff.ts';
 import { continueSession } from '../launch.ts';
 import { runLlm } from '../llm.ts';
 import { readRules } from '../prompt.ts';
-import { saveSession, saveTimings, sessionDir, shownAt } from '../sessions.ts';
+import { markShown, saveSession, saveTimings, sessionDir, shownAt } from '../sessions.ts';
 import { promptPrint } from '../prompt-print.ts';
 import { VERSION } from '../version.ts';
 import { type Folders, type Settings, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, shownFolder, savedAnswer, sessionIdOf, takeForms, jsonOr400, withWindowsFolder, bodyOf } from './common.ts';
@@ -123,7 +123,21 @@ export type Analysed = { status: 200 | 400 | 500; body: { error?: string; sessio
 /**
  * The analysis of a page: a repeat from the log (no tokens) unless `force`, else the model's, saved as a session. Also the
  * Hirify queue prepared ahead (hirify-prepare.ts). */
-export async function analyzeVacancy(page: PageCapture, settings: Settings, { force, sourceOf, since, ahead }: { force?: boolean; sourceOf?: string; since?: string; /** Made for the Hirify queue (meta.json). */ ahead?: boolean } = {}): Promise<Analysed> {
+export async function analyzeVacancy(page: PageCapture, settings: Settings, opts: { force?: boolean; sourceOf?: string; since?: string; /** Made for the Hirify queue (meta.json). */ ahead?: boolean } = {}): Promise<Analysed> {
+  const r = await analyzeOrRepeat(page, settings, opts);
+  // Asked by the user (a panel): one made ahead for the Hirify queue is shown now, wherever (a repeat, a call joined).
+  if (!opts.ahead && r.body.sessionId) shownNow(sessionsDirOf(settings), r.body.sessionId);
+  return r;
+}
+
+/** An analysis made ahead for the Hirify queue and shown to the user (outside its window too): shown.json, the first time. */
+export function shownNow(sessionsDir: string, id: string): void {
+  if (!savedSessions(sessionsDir).some((s) => s.id === id && s.ahead)) return;
+  const dir = findSession(sessionsDir, id);
+  if (dir) markShown(dir);
+}
+
+async function analyzeOrRepeat(page: PageCapture, settings: Settings, { force, sourceOf, since, ahead }: { force?: boolean; sourceOf?: string; since?: string; ahead?: boolean }): Promise<Analysed> {
     const sessionsDir = sessionsDirOf(settings);
 
     // A text too short is saved anyway (page.html shows what the page held), as an error, so it is never a repeat.
@@ -242,6 +256,8 @@ export function analysisRoutes(app: Hono) {
       mustBeComplete(unreadable);
       return c.json({ missing: true });
     }
+    // The browser's copy shown (a repeat in a panel): one made ahead is shown now.
+    shownNow(sessionsDir, repeat.sessionId);
     return c.json({ answer: await savedResponse(sessionsDir, repeat.sessionId, settings, page, matches) });
   });
 

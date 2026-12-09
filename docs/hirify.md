@@ -26,7 +26,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   публикации»), the status `gone`, decided by itself and not shown (any other failure may be Hirify broken); a live page is analysed from its
   text and shown itself in a frame on the left. A page so read that says «Эта вакансия в архиве» (`ARCHIVED`, the user's decision 2026-12-08) is analysed and shown as well,
   with "🪦 Снята" in the row of actions once analysed (or its analysis failed, then without a pulse), pulsing in place of any other suggestion (the q8 resume link's too) unless the vacancy was sent (its process may go on) or nothing is to be done (`archived` in lib/likely.ts): it sets the outcome `gone` (as the panel's "Снята") and goes on; a vacancy decided so is left out of the window later, as one taken down. In the API's text the analysis's quotes are marked (`lib/highlight.ts`): red what
-  speaks against it (a failed filter, q9), green what speaks for it (a passed filter, a strength found, q10). ← → count as read (`seen`) for a vacancy whose analysis was shown. The window is a Chrome tab of its own; its address names the vacancy shown (`?job=<Hirify's slug>`), and opens on it. A decision is the vacancy's own attribute, read where it is kept (`decisionsOf` in shared/hirify.ts, the user's decision 2026-12-09: no list of the window's): its outcome ("Не моё", "Дубль", "Снята", any other = decided elsewhere), its "Later", its reveal (the companion keeps what the reveal gave as `hirify.json` of the analysis, links and contacts, the browser a copy `hirifyRevealed:<slug>`), taken down (the companion's `gone`), a vacancy decided outside the window by its folder; only "read" (`seen`), which is no attribute of the vacancy, waits in the companion's `<root>\hirify\decisions.json` (`lib/hirify-queue.ts`; the browser's `hirifyDecided` of before is handed over once). The companion reads the same to know what is decided (`decidedNow` in hirify-prepare.ts), all but the folders; a message is marked read (`/hirify/read`, audited
+  speaks against it (a failed filter, q9), green what speaks for it (a passed filter, a strength found, q10). ← → count as read (`seen`) for a vacancy whose analysis was shown. The window is a Chrome tab of its own; its address names the vacancy shown (`?job=<Hirify's slug>`), and opens on it. A decision is the vacancy's own attribute, read where it is kept (`decisionsOf` in shared/hirify.ts, the user's decision 2026-12-09: no list of the window's): its outcome ("Не моё", "Дубль", "Снята", any other = decided elsewhere), its "Later", its reveal (the companion keeps what the reveal gave as `hirify.json` of the analysis, links and contacts, the browser a copy `hirifyRevealed:<slug>`), taken down (the companion's `gone`), a vacancy decided outside the window by its folder; only "read" (`seen`), which is no attribute of the vacancy, waits in the companion's `<root>\hirify\decisions.json` (`lib/hirify-queue.ts`; the browser's `hirifyDecided` of before is handed over once). The companion reads the same to know what is decided (`decidedNow` in hirify-prepare.ts), a page of any folder counting as decided (pessimistic: no paid analysis for it); a message is marked read (`/hirify/read`, audited
   as `read`, channel telegram) once every one before it is decided too (`readUpTo`): Telegram keeps one "read up to" per chat.
   One message may name several vacancies (a list of a new company's): each is an item of its own (`vacanciesOf` in telegram.ts),
   decisions are kept by `itemKey` (message:slug), and the message is marked read once all of them are decided. A vacancy decided
@@ -49,14 +49,17 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   analyses the vacancy the window shows and the next `AHEAD` (10) not decided (Hirify's and the letters), one at a time, so
   the window shows each one ready. Not the whole queue: the prompt may be tuned meanwhile. The window moves that part: each
   vacancy it shows is the `cursor` (`/hirify/prepare`), and going on prepares one more. Also a minute after the companion's
-  start, every 15 minutes and when the settings come, with the cursor saved, also with Chrome closed. It keeps the extension's
+  start, every 15 minutes and when the settings come, with the cursor saved (without one, or one that left the queue: from
+  the first vacancy open, never the messages read before), also with Chrome closed. It keeps the extension's
   settings for that (`~/.config/jobpanic/settings.json`, 600: the analysis's settings, the Claude and Hirify keys; sent by
   the extension on every sync and on saving the settings: `pushSettings`).
   Where things are kept (the master copy is the companion's, on the disk; the browser's storage is no place for one):
   what belongs to an analysis is in its session: `ahead` (made for the queue), `createdAt`, `prompt` (the fingerprint of the
   system prompt, rules, resumes and language, with the questions' schema: `promptPrint`, written for every analysis the
   companion makes) and `commit` in meta.json, which never changes once saved; when it was shown to the user in `shown.json`
-  (`/sessions/:id/shown`, the first time). The browser has the same as attributes of its rows of analyses (`ahead`,
+  (`/sessions/:id/shown`, the first time; the window writes it when the analysis is on its screen, one moved past while
+  it was being prepared when the window comes back to it; the companion when a panel shows it, a repeat or a call joined:
+  `shownNow`). The browser has the same as attributes of its rows of analyses (`ahead`,
   `shownAt`: `/memory` gives them, `putShown`), and the dashboard leaves out a row made ahead and not shown (`readDashboard`).
   What belongs to the queue's item before it has an analysis is in `<root>\hirify\prepared.json` (by `itemKey`, the bot's
   Telegram message id and the slug: what Hirify gave, the status, the analysis's session, the error); the window's "read"
@@ -65,11 +68,10 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   `requeue`). When the prompt of now is another one than an analysis made ahead was made with, every such vacancy not decided
   yet is analysed again, with `force`, wherever it is in the queue; a repeat of an analysis made elsewhere is kept as it is.
   The window never analyses: it asks the companion, shows the item's state (`/hirify/item`, every 1.5 s) and then the
-  analysis; not taken up in 30 s, it says so. The page of a vacancy only Hirify's site has is read by the companion without
+  analysis; it waits while the companion is busy with another one, and says so when the companion has no settings. The page of a vacancy only Hirify's site has is read by the companion without
   a DOM (`textOfPage`). Nothing is decided by it: the vacancy stays unread, and its q1 "no" decides nothing until the
   window has shown it; an analysis made ahead for this very page is given as new (no repeat, no "Duplicate" suggested:
-  `/hirify/item`), and it is on the dashboard only once shown. A vacancy decided outside the window (sent elsewhere) is
-  still prepared when it comes in the part: usually a repeat, which costs nothing.
+  `/hirify/item`), and it is on the dashboard only once shown.
 - The dashboard's "Applications by day" (docs/dashboard.md) reads when each vacancy of the bot's alerts came over its days, read or not
   (`hirifyArrivals` in telegram.ts, `/hirify/arrivals`: only the times, never the texts; reading only, no "read" mark; null without Telegram).
 - Applications sent through Hirify (the user's decisions, 2026-12-03): on each mail check the extension reads them (`hirifyApplications`, free:

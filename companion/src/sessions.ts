@@ -218,9 +218,14 @@ export function listSessions(sessionsDir: string, limit = 50): SessionMeta[] {
  * meta.json never changes once saved (vacancy-match.ts keeps it in memory).
  */
 export const SHOWN_FILE = 'shown.json';
+/** Found ones only (written once, never changed): every /memory asks of each analysis made ahead. */
+const shownKnown = new Map<string, string>();
 export function shownAt(dir: string): string | undefined {
+  if (shownKnown.has(dir)) return shownKnown.get(dir);
   try {
-    return (JSON.parse(fs.readFileSync(path.join(dir, SHOWN_FILE), 'utf8')) as { at?: string }).at;
+    const at = (JSON.parse(fs.readFileSync(path.join(dir, SHOWN_FILE), 'utf8')) as { at?: string }).at;
+    if (at) shownKnown.set(dir, at);
+    return at;
   } catch {
     return undefined;
   }

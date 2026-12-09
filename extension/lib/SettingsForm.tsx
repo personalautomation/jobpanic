@@ -1,3 +1,4 @@
+import { logProblem } from './problems.ts';
 import { useEffect, useState } from 'react';
 import { type Lang, setLang, tr } from '../../shared/i18n.ts';
 import { HIRIFY_MCP, checkHirify } from './hirify.ts';
@@ -81,7 +82,7 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
           await saveSettings(s);
           setStatus(tr('Сохранено.', 'Saved.'));
           // The companion keeps them for the Hirify queue it prepares ahead; off, it gets them at the next sync.
-          void pushSettings(s).catch(() => {});
+          void pushSettings(s).catch((e) => logProblem('settings not sent to the companion', e));
         }}
       >
         <label>{tr('Язык интерфейса', 'Interface language')}</label>

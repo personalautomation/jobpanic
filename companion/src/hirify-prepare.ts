@@ -18,6 +18,8 @@ import { hirifyQueue, telegramSetUp } from './telegram.ts';
 import { masterCvDirOf, rootDirOf, sessionsDirOf } from './routes/common.ts';
 import { analyzeVacancy } from './routes/analysis.ts';
 import { findSession, savedSessions } from './vacancy-match.ts';
+import { scanApplications } from './applications.ts';
+import { canonicalUrl } from '../../shared/urls.ts';
 import { HIRIFY_FILE } from './telegram-send.ts';
 import { syncUserMarks } from './user-marks.ts';
 
@@ -59,7 +61,8 @@ const aheadOf = (s: SavedSettings, p: Prepared | undefined) =>
 /**
  * The decisions of the items, from the vacancies' attributes as the companion has them (`decisionsOf`): the window's "read",
  * the outcomes and "Later" of vacancies without a folder (user-marks.json, the browser's copy), the reveal (hirify.json of
- * the analysis), taken down. Those decided outside the window by a folder are not known here: usually a repeat, no cost.
+ * the analysis), taken down, and a page of any folder (it was sent, set an outcome or opened a resume: decided here, even
+ * though the extension may count it not decided; then the window shows it, prepared when it is on the screen).
  */
 function decidedNow(s: SavedSettings, items: QueueItem[], prepared: Record<string, Prepared>): Decisions {
   const rootDir = rootDirOf(s);
@@ -73,7 +76,8 @@ function decidedNow(s: SavedSettings, items: QueueItem[], prepared: Record<strin
     return !!at && fs.existsSync(path.join(at, HIRIFY_FILE));
   }).map(itemKey));
   const gone = new Set(items.filter((i) => prepared[itemKey(i)]?.status === 'gone').map(itemKey));
-  return decisionsOf(items, { seen: readDecisions(rootDir).decided, outcomes: marks?.outcomes ?? {}, later: marks?.later ?? {}, revealed, gone, pages: new Set() });
+  const pages = new Set(scanApplications(rootDir).apps.flatMap(({ app }) => app.urls.map(canonicalUrl)));
+  return decisionsOf(items, { seen: readDecisions(rootDir).decided, outcomes: marks?.outcomes ?? {}, later: marks?.later ?? {}, revealed, gone, pages });
 }
 
 /**
@@ -82,9 +86,12 @@ function decidedNow(s: SavedSettings, items: QueueItem[], prepared: Record<strin
  */
 export function plan(items: QueueItem[], d: HirifyDecisions, prepared: Record<string, Prepared>, stale: (p: Prepared | undefined) => boolean, forced: Set<string>): QueueItem[] {
   const open = (i: QueueItem) => !i.read && !d.decided[itemKey(i)];
-  const at = Math.max(0, items.findIndex((i) => itemKey(i) === d.cursor));
-  const shown = items[at];
-  const near = [...(shown ? [shown] : []), ...items.slice(at + 1).filter(open).slice(0, AHEAD)];
+  // Without a cursor (the window not opened since the start) or one that left the queue: from the first one open, as the
+  // window opens (never the messages read before, shown first only to go back to).
+  const cursor = items.findIndex((i) => itemKey(i) === d.cursor);
+  const at = cursor >= 0 ? cursor : items.findIndex(open);
+  const shown = cursor >= 0 ? items[at] : undefined;
+  const near = at < 0 ? [] : [...(shown ? [shown] : []), ...items.slice(at).filter((i) => i !== shown && open(i)).slice(0, AHEAD)];
   // The one shown is prepared even when read or decided (it is on the screen); analysed again for a new prompt only when not decided.
   const needs = (i: QueueItem) => {
     const p = prepared[itemKey(i)];
