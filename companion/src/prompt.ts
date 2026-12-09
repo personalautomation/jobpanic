@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { errorText } from '../../shared/problems.ts';
+import { addressesIn } from '../../shared/mail-address.ts';
 import { MASTER_FOLDERS, type CvTemplate } from '../../shared/analysis.ts';
 import { RESUMES_FILE, RULE_FILES, type Rules } from '../../shared/prompt.ts';
 import { ruleFile } from './config.ts';
@@ -40,6 +41,9 @@ async function readResumes(masterCvDir: string): Promise<string> {
   }
   return resumes.text;
 }
+
+/** The user's own addresses (as keys) in the master resumes: letters come to them, they are never a vacancy's (docs/mail.md). */
+export const resumeAddresses = async (masterCvDir: string): Promise<string[]> => addressesIn(await readResumes(masterCvDir));
 
 /** Rules are read from disk on every request, so editing rules/*.md needs no rebuild or restart; the resumes with them. */
 export async function readRules(masterCvDir: string): Promise<Rules> {

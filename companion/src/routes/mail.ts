@@ -1,4 +1,5 @@
 /** Letters in Gmail: the check, its questions and offers, the audit, the search and linking by hand. */
+import { resumeAddresses } from '../prompt.ts';
 import type { Hono } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
 import { scanApplications } from '../applications.ts';
@@ -12,7 +13,7 @@ import { mailAudit } from '../mail-audit.ts';
 import { type HirifyApplication, isHirifyApplication } from '../../../shared/telegram.ts';
 import { hirifyNotices } from '../telegram.ts';
 import { linkThread, searchMail, unlinkThread } from '../mail-link.ts';
-import { type Folders, type Settings, rootDirOf, sessionsDirOf, applyMarks, jsonOr400, withWindowsFolders, pageFolder } from './common.ts';
+import { type Folders, type Settings, masterCvDirOf, rootDirOf, sessionsDirOf, applyMarks, jsonOr400, withWindowsFolders, pageFolder } from './common.ts';
 import { messageOf } from '../../../shared/problems.ts';
 
 /**
@@ -51,7 +52,7 @@ export function mailRoutes(app: Hono) {
     try {
       // Hirify's marks first: then its letters find the folders they make.
       const marked = hirify.length ? applyMarks(hirifyMarks(hirify, settings), settings).applications : [];
-      const r = await checkMail(rootDirOf(settings), { ...mailDeps(settings, sessionsDirOf(settings)), hirify, telegram: hirifyNotices });
+      const r = await checkMail(rootDirOf(settings), { ...mailDeps(settings, sessionsDirOf(settings)), hirify, telegram: hirifyNotices, addresses: await resumeAddresses(masterCvDirOf(settings)) });
       const applications = withWindowsFolders(r.applications);
       return c.json({ ...r, applications: [...marked.filter((m) => !applications.some((a) => a.folder === m.folder)), ...applications] });
     } catch (e) {

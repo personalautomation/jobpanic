@@ -3,6 +3,7 @@
 // a refusal or an invitation sets its mark. What is not certain is asked (the user's decision), so the model's word is
 // checked here. An automatic "we got your application" goes to the trash in Gmail once it is saved (the user's
 // decision), no other letter does. In <root>/mail/state.json: what was seen, and the questions with their letters.
+import { isDeepStrictEqual } from 'node:util';
 import { mentions, sameCompany } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
 import { type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplication, type MailCheck, type MailProgress, type MailQuestions, type MailRef, type MailReport, addLinked, addReported, inTelegram } from '../../shared/mail.ts';
@@ -101,6 +102,8 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   const links = [...apps.flatMap(({ app }) => [...app.urls, ...(app.mail ?? []).map((m) => m.url)]), ...(state.offers ?? []).map((o) => o.url)];
   const mailbox = knownMailbox(state, links);
   if (mailbox && !state.mailbox) changeState(rootDir, (s) => void (s.mailbox = mailbox));
+  // A resume that cannot be read keeps those known (an empty list is not saved).
+  if (d.addresses?.length && !isDeepStrictEqual(d.addresses, state.addresses)) changeState(rootDir, (s) => void (s.addresses = d.addresses));
   const own = [...new Set(ownOf(rootDir, links))];
   for (const ref of saveEmails(texts, own, (ref) => ref.app.mail!.map((m) => savedText(ref.folder, m)).join('\n'))) changed.add(ref);
   const known: Known = {

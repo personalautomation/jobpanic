@@ -1130,6 +1130,16 @@ it('keeps the mailbox of Gmail\'s links only', async () => {
   expect(mailOffers(root)).toHaveLength(1);
 });
 
+it('the addresses of the master resumes are the user\'s: kept, and taken out of a vacancy\'s addresses', async () => {
+  const folder = application('Perle', 'Operations Specialist');
+  writeApplication(folder, { ...readApplication(folder)!, emails: [{ address: 'anna@perle.com', source: 'letter' }, { address: 'me@mydomain.dev', source: 'letter' }] });
+  await checkMail(root, { ...deps, addresses: ['me@mydomain.dev'] });
+  expect(readState(root).addresses).toEqual(['me@mydomain.dev']);
+  expect(readApplication(folder)!.emails!.map((e) => e.address)).toEqual(['anna@perle.com']);
+  await checkMail(root, { ...deps, addresses: [] }); // a resume not read keeps those known
+  expect(readState(root).addresses).toEqual(['me@mydomain.dev']);
+});
+
 it('ownOf: the mailbox kept, and the account every link names', () => {
   fs.mkdirSync(path.join(root, 'mail'), { recursive: true });
   fs.writeFileSync(path.join(root, 'mail', 'state.json'), JSON.stringify({ seen: [], questions: [], mailbox: 'jane.doe@company.pt' }));

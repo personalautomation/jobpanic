@@ -76,6 +76,8 @@ interface State {
   offers?: MailOffer[];
   /** The user's mailbox, as Gmail's links name it (dots and all): never a contact of a vacancy (`knownMailbox`, `ownOf`). */
   mailbox?: string;
+  /** The user's other addresses, those in the master resumes (as keys), set by each check: never a contact either (`ownOf`). */
+  addresses?: string[];
 }
 
 /** The model's answer about one thread. */
@@ -100,6 +102,8 @@ export interface MailDeps {
   sessionsDir: string;
   /** The applications sent through Hirify (read by the extension with its key): its letters name them. */
   hirify?: HirifyApplication[];
+  /** The user's addresses in the master resumes (`resumeAddresses`): letters come to them too; kept as `addresses` in state.json. */
+  addresses?: string[];
   /** The messages of Hirify's bot in Telegram that name no vacancy, since a time; null: Telegram is not set up. */
   telegram?: (since: Date) => Promise<HirifySkipped[] | null>;
 }
@@ -188,12 +192,12 @@ export function addOffer(rootDir: string, offer: MailOffer): boolean {
 export const knownMailbox = (state: Pick<State, 'mailbox'>, urls: string[]): string => state.mailbox || mailboxOf(urls.filter(isGmail));
 
 /**
- * The user's own addresses as keys: the mailbox the mail check keeps, and every one these links name (authuser=, any site: a page
+ * The user's own addresses as keys: the mailbox the mail check keeps, those of the master resumes, and every one these links name (authuser=, any site: a page
  * captured in the user's browser names the user's account; only the one mailbox kept is taken from Gmail's links alone). Never a contact.
  */
 export const ownOf = (rootDir: string, urls: string[]): string[] => {
-  const { mailbox } = readState(rootDir);
-  return [...(mailbox ? [addressKey(mailbox)] : []), ...ownAddresses(urls)];
+  const { mailbox, addresses = [] } = readState(rootDir);
+  return [...(mailbox ? [addressKey(mailbox)] : []), ...addresses, ...ownAddresses(urls)];
 };
 
 /** The offers not decided yet, the oldest first. */
