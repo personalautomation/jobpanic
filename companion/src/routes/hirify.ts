@@ -9,7 +9,7 @@ import type { AuditEntry } from '../../../shared/mail.ts';
 import { HIRIFY_BOT, hirifyArrivals, hirifyQueue, markHirifyRead } from '../telegram.ts';
 import { HIRIFY_FILE, isRevealed, readHirifyFile } from '../telegram-send.ts';
 import { type Folders, type Settings, rootDirOf, sessionsDirOf, jsonOr400, fromTelegram, bodyOf } from './common.ts';
-import type { Decisions, Prepared } from '../../../shared/hirify.ts';
+import { type Prepared, messageOfKey } from '../../../shared/hirify.ts';
 import { canonicalUrl } from '../../../shared/urls.ts';
 import { prepareHirify, readDecisions, readPrepared, writeDecisions } from '../hirify-prepare.ts';
 import { saveSettings, savedSettings } from '../saved-settings.ts';
@@ -98,17 +98,14 @@ export function hirifyRoutes(app: Hono) {
     return { shownAt: markShown(dir) };
   }));
 
-  /** What the user decided in the window, not yet marked read in Telegram. */
-  app.post('/hirify/decisions', jsonOr400(async (c) => readDecisions(rootDirOf(await bodyOf<Folders>(c)))));
-
-  /** `decided`: the window's decisions now (replaced). */
-  app.post('/hirify/decisions/save', jsonOr400(async (c) => {
-    const b = await bodyOf<Folders & { decided?: unknown }>(c);
+  /** Items read in the window (`keys`), kept until their message is marked read (`/hirify/read`). */
+  app.post('/hirify/seen', jsonOr400(async (c) => {
+    const b = await bodyOf<Folders & { keys?: unknown }>(c);
+    const keys = Array.isArray(b.keys) ? b.keys.filter((k): k is string => typeof k === 'string') : [];
     const rootDir = rootDirOf(b);
     const now = readDecisions(rootDir);
-    const decided = b.decided && typeof b.decided === 'object' && !Array.isArray(b.decided) ? (b.decided as Decisions) : now.decided;
-    writeDecisions(rootDir, { ...now, decided });
-    return { decided };
+    writeDecisions(rootDir, { ...now, seen: [...new Set([...now.seen, ...keys])] });
+    return {};
   }));
 
   /** The queue of vacancies: the Hirify bot's messages not read yet (reading only). */
@@ -137,6 +134,9 @@ export function hirifyRoutes(app: Hono) {
       throw e;
     }
     audit(rootDirOf(b), 'telegram', [line()]);
+    // Read in Telegram now: "read in the window" is done with for those messages (a letter has none: kept).
+    const now = readDecisions(rootDirOf(b));
+    writeDecisions(rootDirOf(b), { ...now, seen: now.seen.filter((k) => !messageOfKey(k) || messageOfKey(k) > messageId) });
     return { read: true };
   }));
 }

@@ -5,6 +5,7 @@ import { tr } from '../../shared/i18n.ts';
 import { hostOf, isLink, isLinkedIn } from '../../shared/urls.ts';
 import { withLog } from '../../shared/problems.ts';
 import { withDetails } from './problems.ts';
+import { originalOf } from '../../shared/hirify.ts';
 import { type HirifyApplication, telegramUsername } from '../../shared/telegram.ts';
 
 const API = 'https://api.hirify.me/api/agent';
@@ -138,32 +139,7 @@ export async function revealHirify(key: string, slug: string): Promise<Revealed>
   };
 }
 
-/**
- * The employer's own text (Hirify rewrites the one on its page), or null. The name of its field is not documented:
- * the longest text of the answer. A wrong one only leaves the original posting unlinked.
- */
+/** The employer's own text (Hirify rewrites the one on its page), or null. A wrong one only leaves the original posting unlinked. */
 export async function hirifyOriginalText(key: string, slug: string): Promise<string | null> {
-  const d = await call(key, `/vacancies/${slug}/original`);
-  if (d.available === false) return null;
-  const texts = (v: unknown): string[] => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(texts) : []);
-  const longest = texts(d).sort((a, b) => b.length - a.length)[0] ?? '';
-  const text = plain(longest);
-  return text.length >= 200 ? text : null;
-}
-
-/** A text of the API as plain text: tags out (a paragraph, item or line break keeps its line), entities decoded. */
-const codePoint = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ');
-
-function plain(html: string): string {
-  const named: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', laquo: '«', raquo: '»', hellip: '…' };
-  return html
-    .replace(/<li\b[^>]*>/gi, '\n- ')
-    .replace(/<h\d[^>]*>/gi, '\n\n')
-    .replace(/<br\s*\/?>|<\/(p|div|h\d|ul|ol)>/gi, '\n')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (_, e: string) => (/^#x/i.test(e) ? codePoint(parseInt(e.slice(2), 16)) : e[0] === '#' ? codePoint(parseInt(e.slice(1), 10)) : (named[e.toLowerCase()] ?? ' ')))
-    .replace(/[ \t]+/g, ' ')
-    .replace(/ *\n */g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  return originalOf(await call(key, `/vacancies/${slug}/original`));
 }

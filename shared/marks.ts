@@ -83,13 +83,11 @@ export interface UserMarks {
   rounds: Record<string, number>;
   /** By the vacancy's keys (its addresses and analyses), as the outcomes. */
   later?: Record<string, Later>;
-  /** The list of the older builds (until 2026-12-09), turned into `later` when read. */
-  hirifyLater?: unknown[];
 }
 
 export const isUserMarks = (x: unknown): x is UserMarks => {
   const d = x as UserMarks;
-  return !!d && typeof d.changedAt === 'string' && typeof d.outcomes === 'object' && !!d.outcomes && Object.values(d.outcomes).every(isOutcome) && typeof d.rounds === 'object' && !!d.rounds && (d.later === undefined || (typeof d.later === 'object' && !!d.later)) && (d.hirifyLater === undefined || Array.isArray(d.hirifyLater));
+  return !!d && typeof d.changedAt === 'string' && typeof d.outcomes === 'object' && !!d.outcomes && Object.values(d.outcomes).every(isOutcome) && typeof d.rounds === 'object' && !!d.rounds && (d.later === undefined || (typeof d.later === 'object' && !!d.later));
 };
 
 export interface Markable {

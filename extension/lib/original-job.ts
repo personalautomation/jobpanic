@@ -1,6 +1,7 @@
 // The panel of an original's tab (`openOriginalTab`) does the job first: the reveal, the link, the check. It runs in
 // that panel, so it is not lost when the panel that was clicked goes away (the user's decision, 2026-12-03).
 import { readHirifyReveal, saveHirifyContacts } from './companion.ts';
+import { revealedKey } from './hirify-queue.ts';
 import { saveSource } from './engine-client.ts';
 import { type Revealed, hirifyOriginalText, revealHirify } from './hirify.ts';
 import { messageOf } from './action.ts';
@@ -54,7 +55,6 @@ async function revealAndSave(s: Settings, slug: string, id: string | undefined):
   return found;
 }
 
-const revealedKey = (slug: string) => `hirifyRevealed:${slug}`;
 
 /** What an earlier reveal of the vacancy gave: the browser's copy, else the companion's of its analysis `id` (then copied here). */
 export type SavedReveal = Pick<Revealed, 'links' | 'contacts'>;

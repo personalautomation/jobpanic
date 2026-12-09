@@ -40,7 +40,7 @@ function writeJson(file: string, data: unknown): void {
   fs.renameSync(`${file}.tmp`, file);
 }
 
-export const readDecisions = (rootDir: string): HirifyDecisions => ({ decided: {}, ...readJson<Partial<HirifyDecisions>>(path.join(dir(rootDir), 'decisions.json'), {}) });
+export const readDecisions = (rootDir: string): HirifyDecisions => ({ seen: [], ...readJson<Partial<HirifyDecisions>>(path.join(dir(rootDir), 'decisions.json'), {}) });
 export const writeDecisions = (rootDir: string, d: HirifyDecisions) => writeJson(path.join(dir(rootDir), 'decisions.json'), d);
 export const readPrepared = (rootDir: string): Record<string, Prepared> => readJson(path.join(dir(rootDir), 'prepared.json'), {});
 const writePrepared = (rootDir: string, p: Record<string, Prepared>) => writeJson(path.join(dir(rootDir), 'prepared.json'), p);
@@ -74,14 +74,14 @@ function decidedNow(s: SavedSettings, items: QueueItem[], prepared: Record<strin
     return !!id && isRevealed(sessionsDirOf(s), id);
   }).map(itemKey));
   const gone = new Set(items.filter((i) => prepared[itemKey(i)]?.status === 'gone').map(itemKey));
-  return decisionsOf(items, { seen: readDecisions(rootDir).decided, outcomes: marks?.outcomes ?? {}, later: marks?.later ?? {}, revealed, gone, pages });
+  return decisionsOf(items, { seen: new Set(readDecisions(rootDir).seen), outcomes: marks?.outcomes ?? {}, later: marks?.later ?? {}, revealed, gone, pages });
 }
 
 /**
  * What to work on, in order: the item shown and the next AHEAD ones not decided (never done, or asked again), then
  * every item not decided whose analysis made here has another prompt than now.
  */
-export function plan(items: QueueItem[], d: HirifyDecisions, prepared: Record<string, Prepared>, stale: (p: Prepared | undefined) => boolean, forced: Set<string>): QueueItem[] {
+export function plan(items: QueueItem[], d: { decided: Decisions; cursor?: string }, prepared: Record<string, Prepared>, stale: (p: Prepared | undefined) => boolean, forced: Set<string>): QueueItem[] {
   const open = (i: QueueItem) => !i.read && !d.decided[itemKey(i)];
   // Without a cursor (the window not opened since the start) or one that left the queue: from the first one open, as the
   // window opens (never the messages read before, shown first only to go back to).
@@ -116,18 +116,18 @@ async function prepare(s: SavedSettings, i: QueueItem, again: boolean): Promise<
   try {
     let read = readPrepared(rootDir)[key]?.read;
     if (!read) {
-      update(rootDir, key, { ...tag, status: 'reading', startedAt: new Date().toISOString(), error: undefined });
+      update(rootDir, key, { ...tag, status: 'reading', error: undefined });
       read = i.mail ? { page: letterPage(i.mail) } : await readHirifyVacancy(s.hirifyKey, i.slug);
     }
-    update(rootDir, key, { ...tag, status: 'analysing', read, startedAt: new Date().toISOString(), error: undefined });
+    update(rootDir, key, { ...tag, status: 'analysing', read, error: undefined });
     const { body } = await analyzeVacancy(read.page, s, { force: again, ahead: true });
     if (body.error || !body.sessionId) throw new Error(body.error ?? tr('Анализ не сохранился.', 'The analysis was not saved.'));
-    update(rootDir, key, { ...tag, status: 'done', sessionId: body.sessionId, startedAt: undefined });
+    update(rootDir, key, { ...tag, status: 'done', sessionId: body.sessionId });
   } catch (e) {
-    if (e instanceof HirifyGone) return update(rootDir, key, { ...tag, status: 'gone', startedAt: undefined });
+    if (e instanceof HirifyGone) return update(rootDir, key, { ...tag, status: 'gone' });
     // Only its kind in the journal: an analysis's error can quote the page or the model (its cause is in the session's error.txt).
     console.warn(`hirify prepare ${key}: failed (${(e as Error)?.name ?? 'error'})`);
-    update(rootDir, key, { ...tag, status: 'failed', error: e instanceof Error ? e.message : String(e), startedAt: undefined });
+    update(rootDir, key, { ...tag, status: 'failed', error: e instanceof Error ? e.message : String(e) });
   }
 }
 
@@ -193,7 +193,7 @@ async function run(): Promise<void> {
         return was !== undefined && was !== prompt;
       };
       const now = readPrepared(rootDir);
-      const next = plan(items, { ...readDecisions(rootDir), decided: decidedNow(s, items, now, pages) }, now, stale, forced).find((i) => !tried.has(itemKey(i)) || forced.has(itemKey(i)));
+      const next = plan(items, { cursor: readDecisions(rootDir).cursor, decided: decidedNow(s, items, now, pages) }, now, stale, forced).find((i) => !tried.has(itemKey(i)) || forced.has(itemKey(i)));
       if (!next) return;
       const k = itemKey(next);
       tried.add(k); // once per run: a failure of the model does not loop

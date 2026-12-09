@@ -3,6 +3,7 @@
 // the browser's copy and sends it; each sync sends it too and takes the disk's when that is newer (a new browser).
 import type { Later, UserMarks } from '../../shared/marks.ts';
 import { duplicateKey } from './marks-of.ts';
+import { hirifyPage } from '../../shared/hirify.ts';
 import { CompanionOffline, folders, request } from './companion.ts';
 import { logProblem } from './problems.ts';
 import { loadSettings, type Settings } from './settings.ts';
@@ -14,10 +15,10 @@ const KEYS = { outcomes: 'outcomes', rounds: 'interviewRounds', later: 'later' }
 const OLD_LATER = 'hirifyLater';
 
 /** The older builds' list as attributes of the vacancies: by its page and its analysis. */
-export function laterOf(list: unknown[] = []): Record<string, Later> {
+function laterOf(list: unknown[] = []): Record<string, Later> {
   const out: Record<string, Later> = {};
   for (const x of list as { slug?: string; title?: string; id?: string; at?: string; url?: string }[]) {
-    const url = x.url ?? (x.slug ? `https://hirify.me/jobs/${x.slug}` : '');
+    const url = x.url ?? (x.slug ? hirifyPage(x.slug) : '');
     if (!url) continue;
     const value: Later = { at: x.at ?? '', title: x.title ?? '', url, ...(x.id && { id: x.id }) };
     for (const k of [url, x.id].filter((k): k is string => !!k)) out[duplicateKey(k)] = value;
@@ -45,13 +46,13 @@ async function local(): Promise<UserMarks> {
 const SYNCED = 'userMarksSynced';
 
 const write = (d: UserMarks) =>
-  browser.storage.local.set({ [CHANGED]: d.changedAt, [KEYS.outcomes]: d.outcomes, [KEYS.rounds]: d.rounds, [KEYS.later]: { ...laterOf(d.hirifyLater), ...d.later } });
+  browser.storage.local.set({ [CHANGED]: d.changedAt, [KEYS.outcomes]: d.outcomes, [KEYS.rounds]: d.rounds, [KEYS.later]: d.later ?? {} });
 
 /** The disk's with the browser's on top: by key, the newer outcome and "Later". */
 function merge(disk: UserMarks, mine: UserMarks): UserMarks {
   const outcomes = { ...disk.outcomes };
   for (const [k, o] of Object.entries(mine.outcomes)) if (!outcomes[k] || o.at >= outcomes[k].at) outcomes[k] = o;
-  const later = { ...laterOf(disk.hirifyLater), ...disk.later };
+  const later = { ...disk.later };
   for (const [k, l] of Object.entries(mine.later ?? {})) if (!later[k] || l.at >= later[k].at) later[k] = l;
   const any = Object.keys(mine.outcomes).length + Object.keys(mine.rounds).length + Object.keys(mine.later ?? {}).length > 0;
   return { changedAt: any ? new Date().toISOString() : disk.changedAt, outcomes, rounds: { ...disk.rounds, ...mine.rounds }, later };

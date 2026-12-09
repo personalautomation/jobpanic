@@ -14,11 +14,11 @@ import type { HirifySkipped } from '../../../shared/telegram.ts';
 import { messageOf } from '../../lib/action.ts';
 import { ApplicationLink, fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
-import { type Application, decideMailOffer, hirifyItem, hirifyPrepare, hirifyPrepared, hirifyQueue, mailOffers, markHirifyRead, markSessionShown } from '../../lib/companion.ts';
+import { type Application, decideMailOffer, addHirifySeen, hirifyItem, hirifyPrepare, hirifyPrepared, hirifyQueue, mailOffers, markHirifyRead, markSessionShown } from '../../lib/companion.ts';
 import type { MailOffer } from '../../../shared/mail.ts';
 import type { PageCapture } from '../../lib/extract.ts';
 import type { HirifyVacancy, Prepared } from '../../../shared/hirify.ts';
-import { type Decision, type Decisions, type QueueItem, elsewhere, hirifyPage, itemKey, mailItem, messageOfKey, pageOf, queueDecisions, readUpTo, saveDecisions, undecided } from '../../lib/hirify-queue.ts';
+import { type Decision, type Decisions, type QueueItem, elsewhere, hirifyPage, itemKey, mailItem, messageOfKey, pageOf, queueDecisions, readUpTo, undecided } from '../../lib/hirify-queue.ts';
 import type { Later } from '../../../shared/marks.ts';
 import { canonicalUrl } from '../../../shared/urls.ts';
 import { decidedPages, vacancies } from '../../lib/dashboard.ts';
@@ -217,7 +217,6 @@ export function HirifyWindow() {
         const items = now.current.items?.map((i) => (!i.mail && i.messageId <= upTo ? { ...i, read: true } : i)) ?? null;
         now.current = { decided: rest, items };
         setDecided(rest);
-        void saveDecisions(rest);
         setItems(items);
       }
     } catch (e) {
@@ -237,7 +236,8 @@ export function HirifyWindow() {
     const next = { ...now.current.decided, ...Object.fromEntries(fresh.map((i) => [itemKey(i), kind])) };
     now.current = { ...now.current, decided: next };
     setDecided(next);
-    void saveDecisions(next);
+    // "Read" is the only decision of the window's own (the others are the vacancy's attributes, set by `decide`).
+    if (kind === 'seen') void loadSettings().then((s) => addHirifySeen(s, fresh.map(itemKey))).catch((e) => logProblem('Hirify queue: read not kept', e));
     void markDecided();
     return next;
   };
@@ -298,7 +298,7 @@ export function HirifyWindow() {
     if (kind === 'later') {
       // An attribute of the vacancy, by its keys, as its outcome.
       const ids = st?.kind === 'done' ? [st.data.sessionId, st.data.clientId ?? ''] : [];
-      void setLaterMark([page, ...ids], { title: item.title, url: page, ...(ids[0] && { id: st?.kind === 'done' ? (st.data.clientId ?? st.data.sessionId) : undefined }) }, true)
+      void setLaterMark([page, ...ids], { title: item.title, url: page, ...(st?.kind === 'done' && { id: st.data.clientId ?? st.data.sessionId }) }, true)
         .then(setLaterState)
         .catch((e) => logProblem('Hirify later not saved', e));
     }

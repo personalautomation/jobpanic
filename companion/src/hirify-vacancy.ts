@@ -3,10 +3,9 @@
 // The contract leaves the answers open; the fields are those Hirify's own CLI reads (npm hirify-cli). The texts of the
 // answers hold contacts: errors carry only fixed words and the status.
 import { tr } from '../../shared/i18n.ts';
-import type { HirifyRead, HirifyVacancy } from '../../shared/hirify.ts';
+import { type HirifyRead, type HirifyVacancy, hirifyPage, originalOf, plain } from '../../shared/hirify.ts';
 
 const API = 'https://api.hirify.me/api/agent';
-export const hirifyPage = (slug: string) => `https://hirify.me/jobs/${slug}`;
 
 /** The vacancy was taken down: the API does not know it, and its page on Hirify says so. */
 export class HirifyGone extends Error {
@@ -38,33 +37,9 @@ async function call(key: string, path: string): Promise<any> {
   throw new HirifyError(`${tr('Hirify ответил ошибкой', 'Hirify answered with an error')}: HTTP ${r.status}`, r.status);
 }
 
-const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', laquo: '«', raquo: '»', hellip: '…', euro: '€', pound: '£', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', bull: '•', middot: '·' };
-const named = (k: string) => (Object.hasOwn(NAMED, k) ? NAMED[k] : undefined);
-const codePoint = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ');
-const decode = (s: string) => s.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (_, e: string) => (/^#x/i.test(e) ? codePoint(parseInt(e.slice(2), 16)) : e[0] === '#' ? codePoint(parseInt(e.slice(1), 10)) : (named(e) ?? named(e.toLowerCase()) ?? `&${e};`))); // one not in the table stays as written: the model reads it
-
-/** A text of the API (or a page) as plain text: tags out (a paragraph, item or line break keeps its line), entities decoded. */
-export function plain(html: string): string {
-  return decode(
-    html
-      .replace(/<li\b[^>]*>/gi, '\n- ')
-      .replace(/<h\d[^>]*>/gi, '\n\n')
-      .replace(/<br\s*\/?>|<\/(p|div|h\d|ul|ol|section|article|header|footer|li|tr)>/gi, '\n')
-      .replace(/<[^>]+>/g, ' '),
-  )
-    .replace(/[ \t]+/g, ' ')
-    .replace(/ *\n */g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-}
-
-/** The employer's own text, or null. Its field is not documented: the longest text of the answer. */
+/** The employer's own text, or null. */
 async function originalText(key: string, slug: string): Promise<string | null> {
-  const d = await call(key, `/vacancies/${slug}/original`);
-  if (d.available === false) return null;
-  const texts = (v: unknown): string[] => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(texts) : []);
-  const text = plain(texts(d).sort((a, b) => b.length - a.length)[0] ?? '');
-  return text.length >= 200 ? text : null;
+  return originalOf(await call(key, `/vacancies/${slug}/original`));
 }
 
 /** Hirify's banner on the page of a vacancy taken down after complaints (seen 2026-12-02). */

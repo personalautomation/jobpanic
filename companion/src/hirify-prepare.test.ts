@@ -63,7 +63,7 @@ it('without a cursor: from the first one open, never the messages read before; a
 it('going on in the window moves the part prepared; decided ones are passed', async () => {
   await prepareHirify('1:1-job');
   // Not mine and "Later" are the vacancies' own marks (user-marks.json); only "read" is the window's.
-  writeDecisions(m.root, { ...readDecisions(m.root), decided: { '2:2-job': 'seen' } });
+  writeDecisions(m.root, { ...readDecisions(m.root), seen: ['2:2-job'] });
   marks({ outcomes: { [page('1-job')]: { kind: 'notMine', at: 'x' } }, later: { [page('3-job')]: { at: 'x', title: '', url: page('3-job') } } });
   await prepareHirify('4:4-job');
   expect(analysed().slice(11)).toEqual(['12-job', '13-job', '14-job']);

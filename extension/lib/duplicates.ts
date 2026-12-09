@@ -8,7 +8,7 @@
 // set while the companion was off, and those of the decision bar and the Hirify window (which do not know the folder), until
 // the dashboard moves them there.
 import type { Later, Outcome, UserOutcome } from '../../shared/marks.ts';
-import { changed, laterOf } from './user-data.ts';
+import { changed } from './user-data.ts';
 
 import { type UserMarks, duplicateKey } from './marks-of.ts';
 
@@ -40,8 +40,7 @@ export async function userMarks(): Promise<UserMarks> {
 
 /** "Later" of the Hirify window, by the vacancy's keys (lib/user-data.ts turns the older list into it on the first sync). */
 export async function laterMarks(): Promise<Record<string, Later>> {
-  const got = await browser.storage.local.get([LATER, 'hirifyLater']);
-  return { ...laterOf(got.hirifyLater as unknown[] | undefined), ...((got[LATER] as Record<string, Later> | undefined) ?? {}) };
+  return ((await browser.storage.local.get(LATER))[LATER] as Record<string, Later> | undefined) ?? {};
 }
 
 /** On: "Later" on every key of the vacancy; off: taken away from every key of the page `url` it was put off with. */

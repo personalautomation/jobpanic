@@ -352,18 +352,17 @@ export const hirifyArrivals = (s: Settings, days: number) => request<{ at: strin
 export const markHirifyRead = (s: Settings, messageId: number, title: string) => request<{ read: true }>(s, '/hirify/read', { ...folders(s), messageId, title }, getLang(), TELEGRAM_MS);
 /** The settings, kept by the companion for the work it does by itself (the Hirify queue prepared ahead), the Hirify key too. */
 export const pushSettings = (s: Settings) => request<{ saved: boolean }>(s, '/settings', { settings: s }, getLang(), 15_000);
-/** The Hirify queue's state kept by the companion: what it prepared (no texts), the decisions, the item the window shows. */
+/** The Hirify queue's state kept by the companion: what it prepared (no texts), the items read in the window, the item it shows. */
 export const hirifyPrepared = (s: Settings) =>
   request<HirifyDecisions & { prepared: Record<string, Omit<Prepared, 'read'> & { archived?: boolean; revealed?: boolean }>; ready: boolean }>(s, '/hirify/prepared', folders(s), getLang(), 15_000);
 /** The window shows this vacancy: the companion prepares it and the next ones (`force`: analysed again). */
-export const hirifyPrepare = (s: Settings, key: string, force = false) => request<{ prepared: Omit<Prepared, 'read'> | null }>(s, '/hirify/prepare', { ...folders(s), key, force }, getLang(), 15_000);
+export const hirifyPrepare = (s: Settings, key: string, force = false) => request<object>(s, '/hirify/prepare', { ...folders(s), key, force }, getLang(), 15_000);
 /** One item whole: what Hirify gave, and its analysis once done (one made ahead for it as new: `ahead`). */
 export const hirifyItem = (s: Settings, key: string) => request<{ prepared: Prepared | null; ahead?: boolean; result?: AnalyzeResponse }>(s, '/hirify/item', { ...folders(s), key });
-/** The window's decisions (replaced), kept by the companion. */
-export const saveHirifyDecisions = (s: Settings, decided: HirifyDecisions['decided']) => request<{ decided: HirifyDecisions['decided'] }>(s, '/hirify/decisions/save', { ...folders(s), decided }, getLang(), 15_000);
+/** Items read in the window, kept by the companion until their message is marked read. */
+export const addHirifySeen = (s: Settings, keys: string[]) => request<object>(s, '/hirify/seen', { ...folders(s), keys }, getLang(), 15_000);
 /** Shown to the user: an analysis made ahead comes to the dashboard (shown.json in its folder). */
 export const markSessionShown = (s: Settings, id: string) => inSession<{ shownAt: string }>(s, id, 'shown', {});
-export const hirifyDecisions = (s: Settings) => request<HirifyDecisions>(s, '/hirify/decisions', folders(s), getLang(), 15_000);
 /** The letters offering a job found by the mail checks, not decided yet (the queue of the Hirify window too). */
 export const mailOffers = (s: Settings) => request<{ offers: MailOffer[] }>(s, '/mail/offers', folders(s));
 /** One of them decided in the queue: not offered there again. */

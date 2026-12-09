@@ -59,10 +59,10 @@ export const mailItem = (o: MailOffer): QueueItem => ({ messageId: 0, at: o.at, 
 /** The letter as the analysis reads it: its thread, with the senders (the address to answer is one of them). */
 export const letterPage = (o: MailOffer): PageCapture => ({ url: o.url, pageTitle: o.subject, title: o.subject, company: '', header: o.subject, description: o.text, source: 'page' });
 
-/** What the user did in the window: kept by the companion (`<root>\hirify\decisions.json`). */
+/** The window's state kept by the companion (`<root>\hirify\decisions.json`): no decision of the vacancy (those are its attributes). */
 export interface HirifyDecisions {
-  /** Until their message is marked read in Telegram. */
-  decided: Decisions;
+  /** The items read in the window ("read" is no attribute of the vacancy), by `itemKey`, until their message is marked read. */
+  seen: string[];
   /** The item the window shows (by `itemKey`): the companion prepares it and the next ones (`AHEAD`). */
   cursor?: string;
 }
@@ -84,8 +84,6 @@ export interface Prepared {
   /** The analysis: made here, or an earlier one this vacancy repeats. */
   sessionId?: string;
   error?: string;
-  /** When the work on it started (status reading or analysing). */
-  startedAt?: string;
 }
 
 /** The address of a vacancy's page on Hirify. */
@@ -100,7 +98,7 @@ export const pageOf = (i: QueueItem) => i.mail?.url ?? hirifyPage(i.slug);
  * else "read" (`seen`, the only decision the companion keeps for the window, until its message is marked read), else
  * decided outside the window (`pages`, `decidedPages` in dashboard.ts).
  */
-export function decisionsOf(items: QueueItem[], k: { seen: Decisions; outcomes: Record<string, Outcome>; later: Record<string, Later>; revealed: Set<string>; gone: Set<string>; pages: Set<string> }): Decisions {
+export function decisionsOf(items: QueueItem[], k: { seen: Set<string>; outcomes: Record<string, Outcome>; later: Record<string, Later>; revealed: Set<string>; gone: Set<string>; pages: Set<string> }): Decisions {
   const out: Decisions = {};
   for (const i of items) {
     const key = itemKey(i);
@@ -108,11 +106,39 @@ export function decisionsOf(items: QueueItem[], k: { seen: Decisions; outcomes: 
     const o = k.outcomes[page]?.kind;
     const d: Decision | undefined =
       o === 'notMine' ? 'no' : o === 'duplicate' ? 'duplicate' : o === 'gone' ? 'gone' : o ? 'elsewhere'
-      : k.later[page] ? 'later' : k.revealed.has(key) ? 'revealed' : k.seen[key] === 'seen' ? 'seen' : k.gone.has(key) ? 'gone' : k.pages.has(page) ? 'elsewhere' : undefined;
+      : k.later[page] ? 'later' : k.revealed.has(key) ? 'revealed' : k.seen.has(key) ? 'seen' : k.gone.has(key) ? 'gone' : k.pages.has(page) ? 'elsewhere' : undefined;
     if (d) out[key] = d;
   }
   return out;
 }
 
-/** Of the window's decisions only "read" is kept (the others are the vacancy's attributes, `decisionsOf`). */
-export const toKeep = (d: Decisions): Decisions => Object.fromEntries(Object.entries(d).filter(([, v]) => v === 'seen'));
+const NAMED: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', mdash: '—', ndash: '–', laquo: '«', raquo: '»', hellip: '…', euro: '€', pound: '£', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', bull: '•', middot: '·' };
+const named = (k: string) => (Object.hasOwn(NAMED, k) ? NAMED[k] : undefined);
+const codePoint = (n: number) => (n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ');
+const decode = (s: string) => s.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (_, e: string) => (/^#x/i.test(e) ? codePoint(parseInt(e.slice(2), 16)) : e[0] === '#' ? codePoint(parseInt(e.slice(1), 10)) : (named(e) ?? named(e.toLowerCase()) ?? `&${e};`))); // one not in the table stays as written: the model reads it
+
+/** A text of the API (or a page) as plain text: tags out (a paragraph, item or line break keeps its line), entities decoded. */
+export function plain(html: string): string {
+  return decode(
+    html
+      .replace(/<li\b[^>]*>/gi, '\n- ')
+      .replace(/<h\d[^>]*>/gi, '\n\n')
+      .replace(/<br\s*\/?>|<\/(p|div|h\d|ul|ol|section|article|header|footer|li|tr)>/gi, '\n')
+      .replace(/<[^>]+>/g, ' '),
+  )
+    .replace(/[ \t]+/g, ' ')
+    .replace(/ *\n */g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
+/**
+ * The employer's own text in the answer of Hirify's `/vacancies/<slug>/original` (Hirify rewrites the one on its page), or
+ * null. The name of its field is not documented: the longest text of the answer.
+ */
+export function originalOf(d: Record<string, unknown>): string | null {
+  if (d.available === false) return null;
+  const texts = (v: unknown): string[] => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(texts) : []);
+  const text = plain(texts(d).sort((a, b) => b.length - a.length)[0] ?? '');
+  return text.length >= 200 ? text : null;
+}
