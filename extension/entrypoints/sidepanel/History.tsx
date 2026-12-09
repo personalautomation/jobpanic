@@ -12,6 +12,7 @@ import { type History as HistoryList, history, setMark } from '../../lib/engine-
 import { MarkButton } from '../../lib/MarkButton.tsx';
 import { loadSettings } from '../../lib/settings.ts';
 import { AppliedButton } from './Lines.tsx';
+import { messageOf, useAction } from '../../lib/action.ts';
 
 /** Cost of preparing the application: all analyses of the vacancy and their searches (this one alone if no folder); none when unknown. */
 function CostLabel({ s }: { s: SessionMeta }) {
@@ -78,31 +79,24 @@ function OpenSentButton({ id }: { id: string }) {
 
 /** Rows without a vacancy folder: the q8 step from the history (folder, tailored copy, Word); the row then gets "Application sent". */
 function ResumeButton({ s, onDone }: { s: SessionMeta; onDone: () => void }) {
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState('');
+  const { busy, error, run } = useAction(s.id);
+  const [note, setNote] = useState('');
   return (
     <>
       <button
         disabled={busy}
         title={tr('Создать папку вакансии, подготовить резюме под неё и открыть в Word', 'Create the vacancy folder, tailor the resume to it and open it in Word')}
-        onClick={async () => {
-          setBusy(true);
-          setMsg('');
-          try {
-            const r = await prepareCv(await loadSettings(), s.id);
-            setMsg(r.note ?? '');
+        onClick={() =>
+          void run('resume not prepared', async () => {
+            setNote('');
+            setNote((await prepareCv(await loadSettings(), s.id)).note ?? '');
             onDone();
-          } catch (e) {
-            void logProblem('resume not prepared', e, { sessionId: s.id });
-            setMsg(e instanceof Error ? e.message : String(e));
-          } finally {
-            setBusy(false);
-          }
-        }}
+          })
+        }
       >
         {busy ? tr('Готовлю…', 'Preparing…') : `📄 ${tr('Резюме', 'Resume')}`}
       </button>
-      {msg && <span className="muted small">{msg}</span>}
+      {(error || note) && <span className="muted small">{error || note}</span>}
     </>
   );
 }
@@ -123,7 +117,7 @@ export function History({ onApplied }: { onApplied: (a: Application) => void }) 
       },
       (e) => {
         void logProblem('history', e);
-        if (n === asked.current) setError(e instanceof Error ? e.message : String(e));
+        if (n === asked.current) setError(messageOf(e));
       },
     );
   }, []);

@@ -7,6 +7,7 @@ import { useLang } from '../../lib/lang.ts';
 import { mount } from '../../lib/mount.tsx';
 import { logProblem, withDetails } from '../../lib/problems.ts';
 import { BACKGROUND } from '../../lib/version.ts';
+import { messageOf } from '../../lib/action.ts';
 
 const ID = new URLSearchParams(location.search).get('id') ?? '';
 
@@ -29,7 +30,7 @@ function Chat() {
   const fail = useCallback((e: unknown) => {
     void logProblem('chat page', e, { sessionId: ID });
     setOld(e instanceof OldBackground);
-    setError(e instanceof Error ? e.message : String(e));
+    setError(messageOf(e));
   }, []);
   const load = useCallback(
     () =>

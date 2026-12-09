@@ -6,6 +6,7 @@ import { saveForm } from '../../lib/engine-client.ts';
 import { watchForms } from '../../lib/forms.ts';
 import { canonicalUrl, hostOf } from '../../../shared/urls.ts';
 import { TAB_ID } from './tab.ts';
+import { messageOf } from '../../lib/action.ts';
 
 /**
  * Records the forms filled in on this panel's tab, and saves each under the analysis shown when it was begun. Without
@@ -28,7 +29,7 @@ export function useForms() {
       () => setError(''),
       (e) => {
         void logProblem('form not saved', e, { site: hostOf(form.record.url) });
-        setError(e instanceof Error ? e.message : String(e));
+        setError(messageOf(e));
       },
     );
   }, []);
@@ -57,7 +58,7 @@ export function useForms() {
       },
       (e) => {
         void logProblem('form recorder not started', e);
-        setError(e instanceof Error ? e.message : String(e));
+        setError(messageOf(e));
       },
       (id, after, network) => {
         const known = now.current.forms.find((f) => f.record.id === id);

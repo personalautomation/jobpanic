@@ -11,6 +11,7 @@ import { hirifySlug } from '../../lib/hirify.ts';
 import { hostOf } from '../../../shared/urls.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import type { Link } from './Analysis.tsx';
+import { messageOf } from '../../lib/action.ts';
 
 /** Searched for, or being searched for now. */
 export const searchedSources = new Set<string>();
@@ -52,7 +53,7 @@ export function SourceBar({ d, page, link, from }: { d: AnalyzeResponse; page: P
       if (e instanceof CompanionOffline) unfinishedSources.add(key);
       void logProblem('source search', e, { sessionId: key });
       setProgress('');
-      setR({ status: 'error', error: e instanceof Error ? e.message : String(e), checkedAt: new Date().toISOString() });
+      setR({ status: 'error', error: messageOf(e), checkedAt: new Date().toISOString() });
     });
   }, [key, ready, d.source, from]);
 

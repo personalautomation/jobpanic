@@ -124,7 +124,7 @@ function Chats({ linked, onChange, busy }: { linked: TelegramChatLink[]; onChang
   const shown = (all ?? []).filter((c) => !ids.has(c.chatId) && c.title.toLowerCase().includes(query.toLowerCase())).slice(0, 30);
   return (
     <div className="linked">
-      <div title={tr('Переписка по вакансии в Telegram. Читать и сохранять её JobPanic будет на следующем шаге.', 'The correspondence about the vacancy in Telegram. Reading and saving it comes next.')}>
+      <div title={tr('Переписка по вакансии в Telegram: её последние сообщения показаны в хронологии ниже (не сохраняются).', 'The correspondence about the vacancy in Telegram: its latest messages are shown in the timeline below (not saved).')}>
         <b className="small">{tr('Чаты Telegram', 'Telegram chats')}</b>
       </div>
       <div className="row chips">

@@ -63,9 +63,10 @@ function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolea
           label={on[kind] ? `✓${MARK_ICON[kind]}` : MARK_ICON[kind]}
           title={`${markName(kind)}: ${on[kind] ? tr('снять отметку', 'take the mark back') : tr('поставить отметку', 'set the mark')}`}
           toggle={async () => {
-            // Behind the marks still waiting, as in History.
-            const app = await setMark(v.id, kind, !on[kind], !online || waiting);
-            onChanged(app ? [app] : []);
+            // Behind the marks still waiting, as in History. Nothing to store here: setMark stores the companion's answer
+            // itself, and a queued mark's answer is only the waiting marks' stand-in (the dashboard reads them anyway).
+            await setMark(v.id, kind, !on[kind], !online || waiting);
+            onChanged([]);
           }}
         />
       ))}

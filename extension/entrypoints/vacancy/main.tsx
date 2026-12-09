@@ -19,7 +19,7 @@ import { MarkButton } from '../../lib/MarkButton.tsx';
 import { type UserOutcome, outcomeOf, userMarks } from '../../lib/duplicates.ts';
 import { type Target, saveOutcome } from '../../lib/outcome.ts';
 import { AddEvent, AsksToggle, EventTools, type NewEvent } from './EventTools.tsx';
-import { useAction } from '../../lib/action.ts';
+import { messageOf, useAction } from '../../lib/action.ts';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
 import { hirifySlug } from '../../lib/hirify.ts';
 import { mount } from '../../lib/mount.tsx';
@@ -65,7 +65,7 @@ function Vacancy() {
         setError('');
         document.title = [r.title, r.company].filter(Boolean).join(' · ') || 'JobPanic';
       })
-      .catch((e) => (void logProblem('vacancy page', e, { sessionId: ID }), setError(e instanceof Error ? e.message : String(e)))), []);
+      .catch((e) => (void logProblem('vacancy page', e, { sessionId: ID }), setError(messageOf(e)))), []);
   useEffect(() => void load(), [load]);
   // With the companion and a folder: the chats and contacts linked to it, read again when they change.
   const linked = v?.statusAt === undefined ? v?.application?.telegram : undefined;
@@ -109,21 +109,20 @@ function Vacancy() {
     await storeApplication(application);
     setV((old) => old && { ...old, application });
   };
-  const settings = loadSettings;
-  const markOn = async (kind: Mark['kind'], when: string) => changed((await markNow(await settings(), ID, kind, true, when)).application);
+  const markOn = async (kind: Mark['kind'], when: string) => changed((await markNow(await loadSettings(), ID, kind, true, when)).application);
   // Behind the marks still waiting, as in History.
   // A queued mark's answer is the waiting marks' stand-in (engine's withMarks): shown, never stored. Without the companion the page
   // reads the browser's memory, which has the waiting marks.
-  const markOff = async (kind: Mark['kind']) => {
+  const setMarkTo = async (kind: Mark['kind'], value: boolean) => {
     const queued = !here || (await history(false)).waiting > 0;
-    const app = await setMark(ID, kind, false, queued);
+    const app = await setMark(ID, kind, value, queued);
     // Only the mark's own fields over what the companion served: the stand-in is an older copy, and the page saves whole lists from it.
     if (queued && here && app)
       setV((old) => old && { ...old, application: old.application && { ...old.application, status: app.status, appliedAt: app.appliedAt, appliedBy: app.appliedBy, [`${kind}At`]: app[`${kind}At`], [`${kind}ChangedAt`]: app[`${kind}ChangedAt`] } });
     else await load();
   };
-  const saveMeetings = async (list: NonNullable<Application['meetings']>) => changed((await setOutcomeIn(await settings(), ID, { meetings: list })).application);
-  const letterFacts = async (ids: string[], change: Parameters<typeof setLetterFacts>[3]) => changed((await setLetterFacts(await settings(), ID, ids, change)).application);
+  const saveMeetings = async (list: NonNullable<Application['meetings']>) => changed((await setOutcomeIn(await loadSettings(), ID, { meetings: list })).application);
+  const letterFacts = async (ids: string[], change: Parameters<typeof setLetterFacts>[3]) => changed((await setLetterFacts(await loadSettings(), ID, ids, change)).application);
   const meetingTools = (m: Meeting) => {
     if (!editable) return null;
     const hand = a?.meetings ?? [];
@@ -147,9 +146,9 @@ function Vacancy() {
       <h1>{v.title}</h1>
       <div className="muted">{v.company}</div>
       {/* At the top, as in the Hirify window (the user's decision, 2026-12-03). */}
-      <Marks v={v} state={state} here={here} keys={keys} onChange={(application) => (setV({ ...v, application }), here && void load())} reload={() => void load()} />
+      <Marks v={v} state={state} target={target} onChange={(application) => (setV({ ...v, application }), here && void load())} reload={() => void load()} setMarkTo={setMarkTo} />
       {DECIDE && (
-        <DecisionBar id={ID} ids={vacancyIds} urls={vacancyLinks(a, v.url)} company={v.company} online={here} onApp={(application) => void (application && storeApplication(application), load())} hold={hold} />
+        <DecisionBar id={ID} ids={vacancyIds} urls={vacancyLinks(a, v.url)} company={v.company} online={here} onApp={() => void load()} hold={hold} />
       )}
       {DECIDE && hold.free && <div className="banner small">{tr('Ответ есть: эту вкладку можно закрыть.', 'Answered: this tab can be closed.')}</div>}
       {here && !hold.held && (
@@ -284,7 +283,7 @@ function Vacancy() {
                   </b>
                   {/* Without the companion a mark is taken back through the queue; its date needs the companion. */}
                   {!!a && (editable || !here) && (e.kind === 'applied' || e.kind === 'interview' || e.kind === 'rejected') && (
-                    <EventTools at={e.at} past failed={`${e.kind} mark not changed`} onSave={editable ? (when) => markOn(e.kind as Mark['kind'], when) : undefined} onRemove={() => markOff(e.kind as Mark['kind'])} />
+                    <EventTools at={e.at} past failed={`${e.kind} mark not changed`} onSave={editable ? (when) => markOn(e.kind as Mark['kind'], when) : undefined} onRemove={() => setMarkTo(e.kind as Mark['kind'], false)} />
                   )}
                   {here && e.kind === 'outcome' && (
                     <EventTools at={e.at} failed="outcome not changed" onRemove={async () => {
@@ -364,9 +363,10 @@ const eventLabel = (kind: 'interview' | 'rejected' | 'applied' | 'ready' | 'fold
 const OPEN_OUTCOMES: UserOutcome[] = ['duplicate', 'notMine', 'gone'];
 const SENT_OUTCOMES: UserOutcome[] = ['gone', 'withdrawn', 'offer'];
 
-/** `keys`: the vacancy's addresses and analyses, any of which may carry the user's outcome; `state`: its row (lib/dashboard.ts). */
-function Marks({ v, state, here, keys, onChange, reload }: { v: SavedVacancy; state: Vacancy | null | undefined; here: boolean; keys: string[]; onChange: (a: Application | null) => void; reload: () => void }) {
+/** `target.keys`: the vacancy's addresses and analyses, any of which may carry the user's outcome; `state`: its row (lib/dashboard.ts). */
+function Marks({ v, state, target, onChange, reload, setMarkTo }: { v: SavedVacancy; state: Vacancy | null | undefined; target: Target; onChange: (a: Application) => void; reload: () => void; setMarkTo: (kind: Mark['kind'], value: boolean) => Promise<void> }) {
   const app = v.application;
+  const { keys, online: here } = target;
   // The folder's at once; the browser's, when newer, once read.
   const [outcome, setOutcome] = useState<UserOutcome | undefined>(app?.outcome?.kind);
   const key = keys.join(' ');
@@ -380,7 +380,6 @@ function Marks({ v, state, here, keys, onChange, reload }: { v: SavedVacancy; st
       setOutcome((mine && (!saved || mine.at > saved.at) ? mine : saved)?.kind);
     }, (e) => void logProblem('vacancy marks not read', e, { sessionId: ID }));
   }, [key, marksChanged, app?.outcome?.at]);
-  const target = { id: ID, keys, folder: !!app?.folder, online: here, saved: app?.outcome };
   const outcomeAction = useAction(ID);
   const turnAction = useAction(ID);
   const sent = app?.status === 'applied' || !!state?.sent;
@@ -434,7 +433,7 @@ function Marks({ v, state, here, keys, onChange, reload }: { v: SavedVacancy; st
           className={rejected ? 'active' : ''}
           label={`${rejected ? '✓' : '❌'} ${tr('Отказ', 'Rejected')}`}
           title={rejected ? tr('Снять отметку', 'Take the mark back') : tr('Компания отказала', 'The company said no')}
-          toggle={async () => onChange(await setMark(ID, 'rejected', !rejected, !here || (await history(false)).waiting > 0))}
+          toggle={() => setMarkTo('rejected', !rejected)}
         />
       )}
       {!app?.folder && main && here && outcome !== 'notMine' && outcome !== 'duplicate' && (
@@ -491,8 +490,7 @@ function showLetter(id: string) {
 
 /** Opens it on the computer; only text when the companion cannot (`here`). `id`: the vacancy's, or the analysis's. */
 function OpenLink({ id, here, what, letter, title, children }: OpenTarget & { id: string; here: boolean; title: string; children: ReactNode }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const { busy, error, run } = useAction(id);
   if (!here) return <>{children}</>;
   return (
     <>
@@ -500,19 +498,10 @@ function OpenLink({ id, here, what, letter, title, children }: OpenTarget & { id
         href="#"
         title={title}
         aria-disabled={busy}
-        onClick={async (e) => {
+        onClick={(e) => {
           e.preventDefault(); // also keeps a <details> as it is
-          if (busy) return; // PowerShell takes a second or two
-          setBusy(true);
-          setError('');
-          try {
-            await openThing(await loadSettings(), id, { what, letter });
-          } catch (err) {
-            void logProblem(`not opened: ${what}`, err, { sessionId: id });
-            setError(err instanceof Error ? err.message : String(err));
-          } finally {
-            setBusy(false);
-          }
+          // One at a time: PowerShell takes a second or two.
+          void run(`not opened: ${what}`, async () => void (await openThing(await loadSettings(), id, { what, letter })));
         }}
       >
         {children}

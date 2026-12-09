@@ -1,8 +1,9 @@
-import { writerOf } from '../../shared/mail-address.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
+import { writerOf } from '../../shared/mail-address.ts';
 import { type MailAnswer, type MailCheck, type MailProgress, type MailQuestion, type MailRef, type MailReport, addLinked, addReported, mailKindLabel, trashable } from '../../shared/mail.ts';
 import { usd } from '../../shared/price.ts';
+import { messageOf } from './action.ts';
 import { type Application, answerMail, checkMail, mailProgress } from './companion.ts';
 import { hirifyApplications } from './hirify.ts';
 import { ApplicationLink, Letters, fmtDate } from './ApplicationInfo.tsx';
@@ -11,8 +12,6 @@ import { storeApplication } from './engine-client.ts';
 import { Progress } from './Progress.tsx';
 import { logProblem } from './problems.ts';
 import { loadSettings } from './settings.ts';
-
-const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** The ✉ button, or a click on the icon over Gmail: opening it checks Gmail. The companion goes on when the panel is closed; a check on its way is joined. */
 export function Mail({ onChanged }: { onChanged: (a: Application) => void }) {
@@ -106,6 +105,7 @@ function Checking() {
 
 function Report({ title, r }: { title: string; r: MailReport }) {
   const marked = (kind: MailRef['kind']) => r.linked.filter((l) => l.marked && l.letter.kind === kind).length;
+  const addresses = (r.newEmails ?? []).reduce((n, x) => n + x.addresses.length, 0);
   const facts: [string, number][] = [
     [tr('Новых писем', 'New letters'), r.found],
     [tr('Рассылки вакансий, пропущены', 'Lists of jobs, skipped'), r.digests],
@@ -117,7 +117,7 @@ function Report({ title, r }: { title: string; r: MailReport }) {
     [tr('Новых отметок «📨 отклик отправлен» по письмам, отказам и собесам', 'New “📨 sent” marks by letters, refusals and interviews'), r.sentMarked?.length ?? 0],
     [tr('Убрано в корзину Gmail 🗑', 'Moved to the trash in Gmail 🗑'), r.trashed],
     [tr('Ярлык «B Work» поставлен на письма', 'Letters labelled “B Work”'), r.labeled ?? 0],
-    [tr('Новых адресов вакансий', 'New addresses of vacancies'), (r.newEmails ?? []).reduce((n, x) => n + x.addresses.length, 0)],
+    [tr('Новых адресов вакансий', 'New addresses of vacancies'), addresses],
     [tr('Писем с предложением работы, в очередь «Разобрать Hirify»', 'Letters offering a job, to the queue "Go through Hirify"'), r.offers?.length ?? 0],
   ];
   return (
@@ -164,7 +164,7 @@ function Report({ title, r }: { title: string; r: MailReport }) {
       )}
       {(r.newEmails?.length ?? 0) > 0 && (
         <details className="small" open>
-          <summary>{tr('Новые адреса вакансий (письма с них привязываются к вакансии)', 'New addresses of vacancies (letters from them are linked to the vacancy)')}: {r.newEmails!.reduce((n, x) => n + x.addresses.length, 0)}</summary>
+          <summary>{tr('Новые адреса вакансий (письма с них привязываются к вакансии)', 'New addresses of vacancies (letters from them are linked to the vacancy)')}: {addresses}</summary>
           {r.newEmails!.map((x) => (
             <div key={x.application}>
               <ApplicationLink id={x.application}>{x.company} · {x.title}</ApplicationLink>: {x.addresses.join(', ')}

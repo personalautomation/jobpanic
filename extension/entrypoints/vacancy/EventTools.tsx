@@ -13,8 +13,7 @@ const toInput = (at: string): string => {
 };
 const fromInput = (v: string): string => (isDay(v) ? v : new Date(v).toISOString());
 
-/** ✎ and ✕ of one event; either may be missing. `day`: a day alone (a last day) is edited as a day. */
-/** `past`: a mark, what happened: no date ahead. */
+/** ✎ and ✕ of one event; either may be missing. `day`: a day alone (a last day) is edited as a day; `past`: a mark, what happened: no date ahead. */
 export function EventTools({ at, day, past, onSave, onRemove, failed, removeTitle }: { at: string; day?: boolean; past?: boolean; onSave?: (when: string) => Promise<void>; onRemove?: () => Promise<void>; failed: string; removeTitle?: string }) {
   const [mode, setMode] = useState<'read' | 'edit' | 'remove'>('read');
   const [value, setValue] = useState('');
@@ -50,8 +49,10 @@ export function EventTools({ at, day, past, onSave, onRemove, failed, removeTitl
 
 export type NewEvent = 'applied' | 'interview';
 
-/** "＋ Add an event": sent (until it is) or an interview (`interview`: it can be kept), at the time given (ahead too, for an interview). */
-/** `now`: without the companion the mark waits with the time of the click: no time to type. */
+/**
+ * "＋ Add an event": sent (until it is) or an interview (`interview`: it can be kept), at the time given (ahead too, for an
+ * interview). `now`: without the companion the mark waits with the time of the click: no time to type.
+ */
 export function AddEvent({ sent, interview, now = false, onAdd }: { sent: boolean; interview: boolean; now?: boolean; onAdd: (kind: NewEvent, when: string) => Promise<void> }) {
   const kinds: NewEvent[] = [...(sent ? [] : ['applied' as const]), ...(interview ? ['interview' as const] : [])];
   const [open, setOpen] = useState(false);

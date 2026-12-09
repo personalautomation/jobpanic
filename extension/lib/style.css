@@ -71,8 +71,6 @@ h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: v
 .score-ring .bar { stroke: currentColor; stroke-linecap: round; }
 .score-ring .failed-dot { position: absolute; top: 0; right: 0; width: 10px; height: 10px; border-radius: 50%; background: var(--no); border: 2px solid var(--bg, #fff); }
 .score-ring span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; font-weight: 600; }
-.template { margin-top: 8px; padding: 6px 10px; border-radius: 8px; background: var(--card); }
-.template.t-not_mine { background: var(--err-bg); color: var(--err-fg); }
 .answers { margin: 0; padding-left: 0; list-style: none; }
 .answers li { padding: 2px 0; }
 b.yes { color: var(--yes); }
@@ -121,7 +119,6 @@ b.neutral { color: var(--accent); }
 button.switch { padding: 0 2px; margin-right: 4px; border-radius: 4px; border-color: var(--no); font-size: 11px; line-height: 1.4; color: var(--no); }
 button.switch:hover { background: var(--no); border-color: var(--no); color: var(--bg); }
 button.switch[aria-disabled='true'] { opacity: .5; cursor: default; }
-.brand { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
 .build .fresh { color: var(--yes); }
 .corner-badge { position: fixed; bottom: 6px; right: 6px; z-index: 1000; }
 button.stale { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-fg); font-size: 14px; padding: 2px 8px; }
@@ -138,7 +135,6 @@ footer .tools button { min-width: 0; padding: 2px 8px; }
 .accept-row button.narrow { flex: 0 0 auto; padding: 4px 6px; }
 button.accepted { background: #1a7f37; border-color: #1a7f37; color: #fff; } /* fixed: --yes is too light for white text in dark mode */
 .moved { font-weight: 500; }
-.moved .linklike { border: none; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; }
 .banner.info { background: var(--card); color: var(--fg); font-weight: 500; border-left: 3px solid var(--accent); }
 .banner.applied { background: var(--warn-bg); color: var(--warn-fg); border-left: 3px solid var(--warn-fg); }
 .banner .sub { font-weight: 400; margin-top: 2px; }
@@ -185,7 +181,7 @@ button.applied-on { border-color: var(--yes); color: var(--yes); }
 .chat-page .msg { white-space: pre-wrap; overflow-wrap: anywhere; margin: 14px 0; line-height: 1.55; }
 .chat-page .mine { margin-left: 15%; padding: 10px 14px; border-radius: 12px; background: var(--card); }
 .chat-page form { display: flex; gap: 8px; align-items: flex-end; margin-top: 20px; }
-.chat-page textarea { flex: 1; resize: vertical; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
+.chat-page textarea { flex: 1; }
 
 button.linklike { border: none; background: none; padding: 0; font: inherit; color: var(--accent); cursor: pointer; text-decoration: underline; }
 .error-text { color: var(--err-fg); }
@@ -309,9 +305,6 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .vacancy-page .edit-fields textarea { width: 100%; font: inherit; }
 .vacancy-page .linked .chips { align-items: center; gap: 6px; }
 .vacancy-page .chat-picker { max-height: 260px; overflow-y: auto; border: 1px solid #ddd; border-radius: 6px; padding: 6px; }
-.vacancy-page .telegram-threads .messages { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-direction: column; gap: 6px; max-height: 480px; overflow-y: auto; }
-.vacancy-page .telegram-threads .messages li { max-width: 80%; padding: 4px 8px; border-radius: 8px; background: #f1f3f5; white-space: pre-wrap; }
-.vacancy-page .telegram-threads .messages li.out { align-self: flex-end; background: #e3f2fd; }
 .vacancy-page .source { font-weight: 600; color: #555; }
 .vacancy-page .tg-message .text { white-space: pre-wrap; padding: 4px 8px; border-radius: 8px; background: #f1f3f5; display: inline-block; max-width: 90%; }
 .vacancy-page .tg-message.out .text { background: #e3f2fd; }

@@ -4,6 +4,7 @@ import { tr } from '../../shared/i18n.ts';
 import { continueSession } from './companion.ts';
 import { logProblem } from './problems.ts';
 import { loadSettings } from './settings.ts';
+import { messageOf } from './action.ts';
 
 /** The chat about the analysis in a new tab, through the API (no companion needed). */
 export function ChatButton({ id, label }: { id: string; label?: string }) {
@@ -33,7 +34,7 @@ export function ContinueButton({ id, onMessage }: { id: string; onMessage?: (msg
             setMsg(r.how === 'desktop' ? tr('Открыто в Claude для Windows', 'Opened in Claude for Windows') : tr('Открыто в Windows Terminal', 'Opened in Windows Terminal'));
           } catch (e) {
             void logProblem('chat in Claude not opened', e, { sessionId: id });
-            setMsg(e instanceof Error ? e.message : String(e));
+            setMsg(messageOf(e));
           }
         }}
       >

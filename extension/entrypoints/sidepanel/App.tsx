@@ -24,6 +24,7 @@ import { FormsLine, useForms } from './FormsLine.tsx';
 import { History } from './History.tsx';
 import { searchedSources, unfinishedSources } from './SourceBar.tsx';
 import { TAB_ID, panelTab, waitTabComplete } from './tab.ts';
+import { messageOf } from '../../lib/action.ts';
 
 const OFFLINE = { offline: true } as const;
 
@@ -216,7 +217,7 @@ export default function App() {
       void syncMemory();
     } catch (e) {
       void logProblem('analysis', e);
-      if (no === runNo.current) setState({ kind: 'error', message: e instanceof Error ? e.message : String(e), reload: e instanceof OldBackground });
+      if (no === runNo.current) setState({ kind: 'error', message: messageOf(e), reload: e instanceof OldBackground });
     } finally {
       if (no === runNo.current) busy.current = false;
     }
@@ -291,9 +292,9 @@ export default function App() {
           {revealed && <RevealedInfo o={revealed} />}
           {/* The tab is not on Hirify (its waiting page): its vacancy there, without a reveal. */}
           {revealed && state.kind === 'done' && hirifySlug(state.page.url) && <p><HirifySite url={state.page.url} /></p>}
-          {/* Without a link there is no page to analyse: "open a job page" would only confuse. */}
-          {/* Hirify gave no link here: "Open the original" would only reveal the same again. */}
-          {state.kind === 'done' && TAB_ID && <PanelHold tabId={TAB_ID} state={state} app={appOf(state, live)} setLive={setLive} stateOf={stateOf} />}
+          {state.kind === 'done' && TAB_ID && <PanelHold tabId={TAB_ID} state={state} app={shownApp} setLive={setLive} stateOf={stateOf} />}
+          {/* Without a link there is no page to analyse: "open a job page" would only confuse. Hirify gave no link here
+              (noOriginal): "Open the original" would only reveal the same again. */}
           {!(revealed && state.kind === 'idle') && <Analysis state={state} onForce={() => run(true)} live={live} setLive={setLive} stateOf={stateOf} noOriginal={!!revealed && !revealed.revealed?.links.length} />}
         </>
       )}

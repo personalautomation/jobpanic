@@ -21,6 +21,7 @@ import { logProblem } from '../../lib/problems.ts';
 import { setMark } from '../../lib/engine-client.ts';
 import { MarkButton } from '../../lib/MarkButton.tsx';
 import { loadSettings } from '../../lib/settings.ts';
+import { messageOf } from '../../lib/action.ts';
 
 /**
  * The lines whose "no" is orange, with its tooltip (the user's decisions, 2026-12-08): q2, the answer stays strict, but the
@@ -107,7 +108,7 @@ export function CvLine({ a, below, sessionId, file, other, onReady, likely }: {
       onReady(r.application);
     } catch (err) {
       void logProblem('resume not prepared', err, { sessionId });
-      setMsg(err instanceof Error ? err.message : String(err));
+      setMsg(messageOf(err));
     } finally {
       setBusy(false);
     }
@@ -172,7 +173,7 @@ export function AcceptButton({ sessionId, app, onChange }: { sessionId: string; 
             setErr(errs.join('. '));
           } catch (e) {
             void logProblem('changes not accepted', e, { sessionId });
-            setErr(e instanceof Error ? e.message : String(e));
+            setErr(messageOf(e));
           } finally {
             setBusy(false);
           }
@@ -185,10 +186,11 @@ export function AcceptButton({ sessionId, app, onChange }: { sessionId: string; 
   );
 }
 
-export function CopyButton({ text, label, doneLabel, title }: { text: string; label: string; doneLabel?: string; title?: string }) {
+export function CopyButton({ text, label, doneLabel, title, className }: { text: string; label: string; doneLabel?: string; title?: string; className?: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
+      className={className}
       title={title}
       onClick={async () => {
         await navigator.clipboard.writeText(text);
@@ -202,22 +204,9 @@ export function CopyButton({ text, label, doneLabel, title }: { text: string; la
 }
 
 /** Narrow 📋 between the two: the accepted resume's path to the clipboard again (accept put it there once). */
-export function CopyCvPathButton({ app }: { app: Application }) {
-  const [done, setDone] = useState(false);
-  return (
-    <button
-      className="narrow"
-      title={tr('Скопировать путь к итоговому резюме', 'Copy the path to the final resume')}
-      onClick={async () => {
-        await navigator.clipboard.writeText(`${app.folder}\\${app.cvFile}`);
-        setDone(true);
-        setTimeout(() => setDone(false), 1500);
-      }}
-    >
-      {done ? '✓' : '📋'}
-    </button>
-  );
-}
+export const CopyCvPathButton = ({ app }: { app: Application }) => (
+  <CopyButton className="narrow" text={`${app.folder}\\${app.cvFile}`} label="📋" doneLabel="✓" title={tr('Скопировать путь к итоговому резюме', 'Copy the path to the final resume')} />
+);
 
 /** "Sent" mark: the user confirms the application went out (letters may have set it before: shared/marks.ts sentByProof). */
 export function AppliedButton({ sessionId, app, queued, onChange }: {

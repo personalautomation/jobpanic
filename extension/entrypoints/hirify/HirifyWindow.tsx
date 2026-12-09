@@ -242,8 +242,7 @@ export function HirifyWindow() {
       void setOutcome([page, ...(st?.kind === 'done' ? [st.data.sessionId, st.data.clientId ?? ''] : [])], kind === 'no' ? 'notMine' : kind, true).catch((e) => logProblem('Hirify outcome not saved', e));
     }
     if (kind === 'later') {
-      const d = entries[itemKey(item)]?.state;
-      const id = d?.kind === 'done' ? (d.data.clientId ?? d.data.sessionId) : '';
+      const id = st?.kind === 'done' ? (st.data.clientId ?? st.data.sessionId) : '';
       const list = [...later.filter((l) => l.slug !== item.slug), { slug: item.slug, title: item.title, id, at: new Date().toISOString(), ...(item.mail && { url: item.mail.url }) }];
       setLater(list);
       void saveLater(list);
