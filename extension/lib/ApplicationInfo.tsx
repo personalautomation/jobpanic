@@ -32,6 +32,9 @@ export function ApplicationLink({ id, children }: { id: string; children: ReactN
 export const fmtDate = (iso?: string, year?: 'numeric') =>
   iso ? new Date(iso).toLocaleString(locale(), { year, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
 
+/** A time as <input type="datetime-local"> shows it: in the browser's own time. */
+export const inputTime = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+
 export const statusLabel = (st: ApplicationStatus): string =>
   ({
     prepared: tr('резюме подготовлено', 'resume prepared'),

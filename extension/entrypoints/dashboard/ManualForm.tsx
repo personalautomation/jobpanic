@@ -1,15 +1,13 @@
 import { useState } from 'react';
 import { tr } from '../../../shared/i18n.ts';
 import { type ManualApplication, type ManualChoice, isManual } from '../../../shared/manual.ts';
-import { fmtDate, statusLabel, vacancyPage } from '../../lib/ApplicationInfo.tsx';
+import { fmtDate, inputTime, statusLabel, vacancyPage } from '../../lib/ApplicationInfo.tsx';
 import { useAction } from '../../lib/action.ts';
 import { type Application, addManual } from '../../lib/companion.ts';
+import { withDetails } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 
-/** For <input type="datetime-local">: the browser's own time. */
-const localTime = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
-
-const empty = () => ({ id: `manual-${crypto.randomUUID()}`, company: '', title: '', url: '', appliedAt: localTime(new Date()), text: '', emails: '', note: '' });
+const empty = () => ({ id: `manual-${crypto.randomUUID()}`, company: '', title: '', url: '', appliedAt: inputTime(new Date()), text: '', emails: '', note: '' });
 
 /** An application sent without the extension. Its id is kept until it is added: sent again, it is added once. */
 export function ManualForm({ onAdded, onClose }: { onAdded: (a: Application) => void; onClose: () => void }) {
@@ -28,7 +26,7 @@ export function ManualForm({ onAdded, onClose }: { onAdded: (a: Application) => 
     run('manual application not added', async () => {
       const at = new Date(form.appliedAt);
       const m: ManualApplication = { ...form, url: form.url.trim(), appliedAt: Number.isNaN(at.getTime()) ? '' : at.toISOString() };
-      if (!isManual(m)) throw Object.assign(new Error(tr('Заполните компанию, позицию и дату, а ссылку укажите целиком, с https://.', 'Fill in the company, the position and the date; a link must be a whole one, with https://.')), { expected: true });
+      if (!isManual(m)) throw withDetails(new Error(tr('Заполните компанию, позицию и дату, а ссылку укажите целиком, с https://.', 'Fill in the company, the position and the date; a link must be a whole one, with https://.')), { expected: true });
       const r = await addManual(await loadSettings(), m, choice);
       if ('exists' in r) return setExists(r.exists);
       setExists(null);
@@ -44,7 +42,7 @@ export function ManualForm({ onAdded, onClose }: { onAdded: (a: Application) => 
       <div className="fields">
         <label>{tr('Компания', 'Company')} *<input {...set('company')} required maxLength={200} autoFocus /></label>
         <label>{tr('Позиция', 'Position')} *<input {...set('title')} required maxLength={300} /></label>
-        <label>{tr('Когда отправлен', 'When it was sent')} *<input {...set('appliedAt')} type="datetime-local" required max={localTime(new Date())} /></label>
+        <label>{tr('Когда отправлен', 'When it was sent')} *<input {...set('appliedAt')} type="datetime-local" required max={inputTime(new Date())} /></label>
         <label>{tr('Ссылка на вакансию', 'Link to the vacancy')}<input {...set('url')} type="url" placeholder="https://" /></label>
         <label className="wide">
           {tr('Адреса компании или рекрутера', 'Addresses of the company or the recruiter')}<input {...set('emails')} placeholder="anna@company.com" />

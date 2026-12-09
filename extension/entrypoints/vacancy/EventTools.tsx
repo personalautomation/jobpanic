@@ -1,16 +1,12 @@
 // Correcting the timeline by hand (the user's decision, 2026-12-07): ✎ the date of an event, ✕ to take it away, "＋" to add one.
 import { useState } from 'react';
 import { tr } from '../../../shared/i18n.ts';
+import { inputTime } from '../../lib/ApplicationInfo.tsx';
 import { useAction } from '../../lib/action.ts';
 import { isDay } from '../../lib/meetings.ts';
 
-const pad = (n: number) => String(n).padStart(2, '0');
 /** An ISO time (or a day alone) as the input shows it, in the user's time. */
-const toInput = (at: string): string => {
-  if (isDay(at)) return at;
-  const d = new Date(at);
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
+const toInput = (at: string): string => (isDay(at) ? at : inputTime(new Date(at)));
 const fromInput = (v: string): string => (isDay(v) ? v : new Date(v).toISOString());
 
 /** ✎ and ✕ of one event; either may be missing. `day`: a day alone (a last day) is edited as a day; `past`: a mark, what happened: no date ahead. */

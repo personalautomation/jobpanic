@@ -36,6 +36,7 @@ function DashboardPage() {
     document.title = `JobPanic: ${tr('вакансии', 'vacancies')}`;
   });
   const [data, setData] = useState<Dashboard | null>(null);
+  const [marks, setMarks] = useState<Awaited<ReturnType<typeof userMarks>>>({ outcomes: {}, rounds: {} });
   const [mail, setMail] = useState<MailQuestions | null>(null);
   /** The Hirify queue's vacancies not decided yet (null: no key, or not read). */
   const [hirify, setHirify] = useState<number | null>(null);
@@ -132,7 +133,6 @@ function DashboardPage() {
     void load(true);
   }, [load]);
 
-  const [marks, setMarks] = useState<Awaited<ReturnType<typeof userMarks>>>({ outcomes: {}, rounds: {} });
   const all = useMemo(() => (data ? vacancies({ ...data, ...marks }) : []), [data, marks]);
   const shown = useMemo(() => {
     if (company) return all.filter((v) => sameCompany(v.company, company)).sort(ORDER.applied);

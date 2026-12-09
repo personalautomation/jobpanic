@@ -62,6 +62,9 @@ export type Link = 'ok' | 'waiting' | 'offline' | 'unsaved';
 export const appOf = (state: State, live: Record<string, Application | null>): Application | null =>
   state.kind !== 'done' ? null : state.data.sessionId in live ? live[state.data.sessionId]! : (state.data.previous?.application ?? null);
 
+/** The ids an analysis is known by: its session's, and the browser's before the companion gave it one. */
+export const analysisIds = (d: Pick<AnalyzeResponse, 'sessionId' | 'clientId'>): string[] => [d.sessionId, d.clientId ?? ''].filter(Boolean);
+
 export type StateOf = ReturnType<typeof useVacancyStates>;
 
 /** The analysis as the panel shows it; also in the Hirify queue's window. */

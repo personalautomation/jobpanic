@@ -8,6 +8,7 @@ import type { OpenTarget } from '../../../shared/open.ts';
 import { CopyPath, GmailLink, Letters, ResumeChanges, UNSURE_HINT, fmtDate, statusLabel } from '../../lib/ApplicationInfo.tsx';
 import { type Application, CompanionOffline, type SavedAnalysis, type SavedVacancy, markNow, setLetterFacts, setOutcomeIn, openFolder, openThing, prepareCv, saveNote, savedVacancy } from '../../lib/companion.ts';
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
+import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { history, rememberedVacancy, setMark, storeApplication } from '../../lib/engine-client.ts';
 import type { Turn, Vacancy } from '../../lib/dashboard.ts';
 import { type Meeting, meetingEnd } from '../../lib/meetings.ts';
@@ -77,7 +78,7 @@ function Vacancy() {
   const stateOf = useVacancyStates(v);
   const state = v ? stateOf(...vacancyIds) : undefined;
   const telegram = useTelegramThreads(ID, linked && (linked.chats?.length || linked.contacts?.length) ? JSON.stringify([linked.chats?.map((c) => c.chatId), linked.contacts]) : null);
-  if (error && !v) return <div className="vacancy-page"><div className="banner error">{error}</div></div>;
+  if (error && !v) return <div className="vacancy-page"><ErrorBanner message={error} /></div>;
   if (!v) return <div className="vacancy-page muted">{tr('Загружаю…', 'Loading…')}</div>;
   const a = v.application;
   // Searched in the user's mailbox, as the saved letters' links are (of any vacancy): account 0 of the browser may be another one.
@@ -159,7 +160,7 @@ function Vacancy() {
           onJoined={async (application) => (storeApplication(application), await load())}
         />
       )}
-      {error && <div className="banner error">{error}</div>}
+      {error && <ErrorBanner message={error} />}
       <section className="facts">
         {a ? (
           <div>

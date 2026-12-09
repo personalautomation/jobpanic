@@ -13,6 +13,7 @@ import { locale, tr } from '../../../shared/i18n.ts';
 import type { HirifySkipped } from '../../../shared/telegram.ts';
 import { messageOf } from '../../lib/action.ts';
 import { ApplicationLink, fmtDate } from '../../lib/ApplicationInfo.tsx';
+import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
 import { type Application, decideMailOffer, addHirifySeen, hirifyItem, hirifyPrepare, hirifyPrepared, hirifyQueue, mailOffers, markHirifyRead, markSessionShown } from '../../lib/companion.ts';
 import type { MailOffer } from '../../../shared/mail.ts';
@@ -31,7 +32,7 @@ import { useLang } from '../../lib/lang.ts';
 import { duplicateOfRepeat, useHold } from '../../lib/DecisionBar.tsx';
 import { logProblem, withDetails } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
-import { Analysis, type State, appOf } from '../sidepanel/Analysis.tsx';
+import { Analysis, type State, analysisIds, appOf } from '../sidepanel/Analysis.tsx';
 
 /**
  * When the item was first shown in this window, kept in storage.session: a reload of the window (⟳, the window reopened) keeps
@@ -270,7 +271,7 @@ export function HirifyWindow() {
         .catch((e) => logProblem('Hirify queue: decided vacancies not read', e));
       const st = shownRef.current;
       if (st?.kind !== 'done') return;
-      void applicationOf([st.data.sessionId, st.data.clientId ?? ''].filter(Boolean))
+      void applicationOf(analysisIds(st.data))
         .then((a) => a && setLiveMap((m) => ({ ...m, [st.data.sessionId]: a })))
         .catch((e) => logProblem('Hirify queue: application not read again', e));
     };
@@ -300,19 +301,20 @@ export function HirifyWindow() {
     // Shown on the dashboard and the vacancy's page too (stage "Duplicate", or "unfit").
     const st = entries[itemKey(item)]?.state;
     const page = pageOf(item);
+    // The vacancy's keys, as its outcome is kept by them.
+    const keys = [page, ...(st?.kind === 'done' ? analysisIds(st.data) : [])];
     if (kind === 'duplicate' && st?.kind === 'done' && linkedByDuplicate(st.data, page)) {
       // A repeat from another page: that vacancy is the duplicate, and Hirify's page becomes one of its addresses.
       const id = st.data.sessionId;
-      void duplicateOfRepeat([page, id, st.data.clientId ?? ''], id, page, st.link === 'ok')
+      void duplicateOfRepeat(keys, id, page, st.link === 'ok')
         .then((a) => a && setLiveMap((m) => ({ ...m, [id]: a })))
         .catch((e) => logProblem('repeat not marked a duplicate', e));
     } else if (kind === 'duplicate' || kind === 'no' || kind === 'gone') {
-      void setOutcome([page, ...(st?.kind === 'done' ? [st.data.sessionId, st.data.clientId ?? ''] : [])], kind === 'no' ? 'notMine' : kind, true).catch((e) => logProblem('Hirify outcome not saved', e));
+      void setOutcome(keys, kind === 'no' ? 'notMine' : kind, true).catch((e) => logProblem('Hirify outcome not saved', e));
     }
     if (kind === 'later') {
       // An attribute of the vacancy, by its keys, as its outcome.
-      const ids = st?.kind === 'done' ? [st.data.sessionId, st.data.clientId ?? ''] : [];
-      void setLaterMark([page, ...ids], { title: item.title, url: page, ...(st?.kind === 'done' && { id: st.data.clientId ?? st.data.sessionId }) }, true)
+      void setLaterMark(keys, { title: item.title, url: page, ...(st?.kind === 'done' && { id: st.data.clientId ?? st.data.sessionId }) }, true)
         .then(setLaterState)
         .catch((e) => logProblem('Hirify later not saved', e));
     }
@@ -326,7 +328,7 @@ export function HirifyWindow() {
   const shownState = item ? entries[itemKey(item)]?.state : undefined;
   shownRef.current = shownState;
   const outcome = item ? decided[itemKey(item)] : undefined;
-  const holdIds = shownState?.kind === 'done' ? [shownState.data.sessionId, shownState.data.clientId ?? ''].filter(Boolean) : [];
+  const holdIds = shownState?.kind === 'done' ? analysisIds(shownState.data) : [];
   useHold({
     ids: holdIds,
     reopen: item ? `${location.origin}${location.pathname}?job=${encodeURIComponent(item.slug)}` : location.href,
@@ -345,7 +347,7 @@ export function HirifyWindow() {
     setAt(n);
   };
 
-  if (error && !items?.length) return <main className="app"><div className="banner error">{error}</div></main>;
+  if (error && !items?.length) return <main className="app"><ErrorBanner message={error} /></main>;
   if (!items) return <main className="app"><p className="muted">{tr('Читаю очередь Hirify в Telegram…', 'Reading the Hirify queue in Telegram…')}</p></main>;
   if (!shown.length) return <main className="app"><p>{tr('В очереди Hirify ничего нет: все сообщения бота прочитаны.', 'The Hirify queue is empty: every message of the bot is read.')}</p><SkippedList skipped={skipped} /><LaterList later={later} setLater={setLaterState} /></main>;
 

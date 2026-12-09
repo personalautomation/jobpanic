@@ -20,7 +20,7 @@ import { decidePage } from '../../lib/decision.ts';
 import { canonicalUrl, hostOf, isLinkedIn, postJobLink, sameLink } from '../../../shared/urls.ts';
 import { tooShort } from '../../../shared/match.ts';
 import { loadSettings } from '../../lib/settings.ts';
-import { Analysis, type LoadingStep, type Link, type State, type StateOf, appOf } from './Analysis.tsx';
+import { Analysis, type LoadingStep, type Link, type State, type StateOf, analysisIds, appOf } from './Analysis.tsx';
 import { FormsLine, useForms } from './FormsLine.tsx';
 import { History } from './History.tsx';
 import { searchedSources, unfinishedSources } from './SourceBar.tsx';
@@ -319,7 +319,7 @@ export default function App() {
 /** The tab is held until the vacancy has its outcome (lib/decision.ts); the outcomes above the analysis. */
 function PanelHold({ tabId, state, app, setLive, stateOf }: { tabId: number; state: Extract<State, { kind: 'done' }>; app: Application | null; setLive: (id: string, a: Application | null) => void; stateOf: StateOf }) {
   const d = state.data;
-  const ids = [d.sessionId, d.clientId ?? ''].filter(Boolean);
+  const ids = analysisIds(d);
   const site = /^https?:/.test(state.page.url);
   const urls = [state.page.url, ...(app?.urls ?? [])];
   // The model's "not mine at all" (q1 no) needs no answer, also before the browser has its row.

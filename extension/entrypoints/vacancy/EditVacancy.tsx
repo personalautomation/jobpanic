@@ -3,6 +3,7 @@ import { tr } from '../../../shared/i18n.ts';
 import type { TelegramChatLink } from '../../../shared/telegram.ts';
 import { useAction } from '../../lib/action.ts';
 import { type Application, type SavedVacancy, type VacancyEdit, editVacancy, telegramChats } from '../../lib/companion.ts';
+import { hasWords } from '../../lib/dashboard.ts';
 import { loadSettings } from '../../lib/settings.ts';
 
 /** True when it was saved (an error is shown beside). */
@@ -121,7 +122,7 @@ function Chats({ linked, onChange, busy }: { linked: TelegramChatLink[]; onChang
   const [query, setQuery] = useState('');
   const load = useAction();
   const ids = new Set(linked.map((c) => c.chatId));
-  const shown = (all ?? []).filter((c) => !ids.has(c.chatId) && c.title.toLowerCase().includes(query.toLowerCase())).slice(0, 30);
+  const shown = (all ?? []).filter((c) => !ids.has(c.chatId) && hasWords(query, c.title)).slice(0, 30);
   return (
     <div className="linked">
       <div title={tr('Переписка по вакансии в Telegram: её последние сообщения показаны в хронологии ниже (не сохраняются).', 'The correspondence about the vacancy in Telegram: its latest messages are shown in the timeline below (not saved).')}>

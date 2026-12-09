@@ -22,17 +22,15 @@ export function RepeatInfo({ d, v }: { d: AnalyzeResponse; /** That vacancy's ro
   return (
     <div className="sub">
       {tr('Та же вакансия с другого адреса', 'The same vacancy from another address')}{' '}
-      {(
-        <span
-          className={`repeat-by ${sure ? 'sure' : 'unsure'}`}
-          title={tr(
-            `Повтор находится по тому же адресу или по тексту, совпадающему от ${SAME_SIMILARITY * 100}%. Чем ближе к 100%, тем вернее; при сомнении нажмите ↻.`,
-            `A repeat is found by the same address or by a text matching from ${SAME_SIMILARITY * 100}%. The closer to 100%, the surer; when in doubt press ↻.`,
-          )}
-        >
-          {sure ? '✓' : '≈'} {tr(`текст ${by.similarity}%`, `text ${by.similarity}%`)}
-        </span>
-      )}
+      <span
+        className={`repeat-by ${sure ? 'sure' : 'unsure'}`}
+        title={tr(
+          `Повтор находится по тому же адресу или по тексту, совпадающему от ${SAME_SIMILARITY * 100}%. Чем ближе к 100%, тем вернее; при сомнении нажмите ↻.`,
+          `A repeat is found by the same address or by a text matching from ${SAME_SIMILARITY * 100}%. The closer to 100%, the surer; when in doubt press ↻.`,
+        )}
+      >
+        {sure ? '✓' : '≈'} {tr(`текст ${by.similarity}%`, `text ${by.similarity}%`)}
+      </span>
       {v && <> <StateBadge v={v} /></>}
     </div>
   );

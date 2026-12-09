@@ -10,6 +10,14 @@ import { loadSettings } from './settings.ts';
 /** This sending went to this contact. */
 const isTo = (s: TelegramSent, c: TelegramContact) => s.to.toLowerCase() === `@${c.username}`.toLowerCase();
 
+/** A copy of the ticked ones, with `key` ticked or not. */
+const toggled = (set: Set<string>, key: string, on: boolean): Set<string> => {
+  const next = new Set(set);
+  if (on) next.add(key);
+  else next.delete(key);
+  return next;
+};
+
 /**
  * "Send" in Telegram, once the changes of the resume are accepted: the resume with its caption, from the user's own
  * account, to the vacancy's Telegram contacts the user ticks (private accounts for the application are ticked at first;
@@ -116,12 +124,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
             type="checkbox"
             disabled={mail.busy || mailedTo.has(m.address)}
             checked={mailTicked.has(m.address)}
-            onChange={(e) => setMailTicked((t) => {
-              const n = new Set(t);
-              if (e.target.checked) n.add(m.address);
-              else n.delete(m.address);
-              return n;
-            })}
+            onChange={(e) => setMailTicked((t) => toggled(t, m.address, e.target.checked))}
           />{' '}
           {m.address}
           {mailedTo.has(m.address) ? ` ✓ ${tr('отправлено', 'sent')}` : drafted.has(m.address) && ` ✓ ${tr('черновик есть', 'drafted')}`}
@@ -152,12 +155,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
             type="checkbox"
             disabled={busy || confirmed || c.chat === 'channel'}
             checked={confirmed || ticked.has(c.username)}
-            onChange={(e) => setTicked((t) => {
-              const n = new Set(t);
-              if (e.target.checked) n.add(c.username);
-              else n.delete(c.username);
-              return n;
-            })}
+            onChange={(e) => setTicked((t) => toggled(t, c.username, e.target.checked))}
           />{' '}
           <a href={`https://t.me/${c.username}`} target="_blank" rel="noreferrer">@{c.username}</a>
           {kind(c) && <span className="muted"> · {kind(c)}</span>}
