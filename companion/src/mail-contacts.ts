@@ -26,6 +26,8 @@ export const isContact = (address: string, own: string[]) =>
 /**
  * The user's (key `o`): the same, or glued to the words around it in a letter, "Email addressme@gmail.comPhone": letters after
  * the domain, the user's address the end of what is before the @. Not cecilia@gmail.com for ilia@gmail.com, nor x@gmail.com.br.
+ * Rarer gluings (digits after the domain, cecilia@gmail.comPhone, an unlinked hr@acme.co against hr@acme.com) are left as they
+ * are, the user's decision 2026-12-09: such an address is unlinked by hand.
  */
 const isOwn = (key: string, o: string) => {
   if (key === o) return true;
