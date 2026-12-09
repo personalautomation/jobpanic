@@ -60,12 +60,28 @@ describe('applicationFolderName', () => {
   });
 });
 
-import { copyName } from './cv.ts';
+import { copyName, positionWanted } from './cv.ts';
+import { cvTemplate } from '../../shared/analysis.ts';
 describe('copyName', () => {
   it('adds "_" when the copy has the Position section', () => {
     expect(copyName('CV_DoeAlex.docx', true)).toBe('CV_DoeAlex_.docx');
     expect(copyName('CV_DoeAlex.docx', false)).toBe('CV_DoeAlex.docx');
     expect(copyName('CV_PMO_DoeAlex_.docx', false)).toBe('CV_PMO_DoeAlex.docx');
     expect(copyName('CV_PMO_DoeAlex_.docx', true)).toBe('CV_PMO_DoeAlex_.docx');
+  });
+});
+
+describe('positionWanted', () => {
+  const r = (n: number, needed?: boolean) =>
+    ({ keywords: Array(n).fill('k'), answers: { q8: { answer: 'yes' } }, ...(needed != null && { position_section: { needed, why: '' } }) }) as unknown as Parameters<typeof positionWanted>[0];
+  const t = cvTemplate(r(0));
+  it('needs enough keywords and no "not needed" from the model; an older session without the answer counts as needed', () => {
+    expect(positionWanted(r(15), 15, t)).toBe(true);
+    expect(positionWanted(r(15, true), 15, t)).toBe(true);
+    expect(positionWanted(r(15, false), 15, t)).toBe(false);
+    expect(positionWanted(r(14, true), 15, t)).toBe(false);
+  });
+  it('ignores the model for a template it did not judge', () => {
+    expect(positionWanted(r(15, false), 15, t === 'pmo' ? 'standard' : 'pmo')).toBe(true);
   });
 });

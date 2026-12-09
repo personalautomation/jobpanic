@@ -179,7 +179,7 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
 
         <label>{tr('Раздел Position в резюме: от скольких ключевых слов', 'Position section in the resume: from how many keywords')}</label>
         <input type="number" min={0} value={s.positionMinKeywords} onChange={(e) => set('positionMinKeywords', Number(e.target.value))} />
-        <div className="hint">{tr('Если ключевых слов из вакансии меньше, раздел не добавляется, а старый удаляется.', 'With fewer keywords from the vacancy the section is not added, and an old one is removed.')}</div>
+        <div className="hint">{tr('Если ключевых слов из вакансии меньше (или анализ решил, что резюме их и так покрывает), раздел не добавляется, а старый удаляется.', 'With fewer keywords from the vacancy (or when the analysis found the resume already covers them) the section is not added, and an old one is removed.')}</div>
 
         <label>
           <input type="checkbox" style={{ width: 'auto', marginRight: 8 }} checked={s.findSource} onChange={(e) => set('findSource', e.target.checked)} />

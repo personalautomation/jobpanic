@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Hono } from 'hono';
 import { getLang, tr } from '../../../shared/i18n.ts';
-import { cvTemplate, type PostProcessed, postProcess, renderReport } from '../../../shared/analysis.ts';
+import { cvTemplate, type PostProcessed, postProcess, renderReport, templateOfFile } from '../../../shared/analysis.ts';
 import { type Application, type ApplicationRef, hasAddress, listApplications, shownSession } from '../applications.ts';
 import { findMatches, findSession, mustBeComplete, savedSessions, scanSessions, vacancyGroup } from '../vacancy-match.ts';
 import { once } from '../../../shared/once.ts';
@@ -16,7 +16,7 @@ import { rawCost } from '../../../shared/price.ts';
 import { type PageCapture, buildPromptFrom } from '../../../shared/prompt.ts';
 import { errorText } from '../../../shared/problems.ts';
 import { toWindowsPath } from '../config.ts';
-import { applicationOf, copyName, ensureApplication, findMasterCv } from '../cv.ts';
+import { applicationOf, copyName, ensureApplication, findMasterCv, positionWanted } from '../cv.ts';
 import { sentCvDiff } from '../cv-diff.ts';
 import { continueSession } from '../launch.ts';
 import { runLlm } from '../llm.ts';
@@ -80,10 +80,10 @@ async function previousInfo(id: string, all: Match[], settings: Folders, page: P
  */
 function cvFileFor(settings: Folders, r: PostProcessed['result'], app: Application | null | undefined): string {
   if (app?.cvFile) return app.cvFile;
-  const withPosition = r.keywords.length >= minKeywordsOf(settings);
-  if (app?.masterFile) return copyName(app.masterFile, withPosition);
+  const min = minKeywordsOf(settings);
+  if (app?.masterFile) return copyName(app.masterFile, positionWanted(r, min, templateOfFile(app.masterFile)));
   try {
-    return copyName(path.basename(findMasterCv(masterCvDirOf(settings), cvTemplate(r))), withPosition);
+    return copyName(path.basename(findMasterCv(masterCvDirOf(settings), cvTemplate(r))), positionWanted(r, min, cvTemplate(r)));
   } catch {
     return '';
   }

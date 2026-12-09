@@ -42,7 +42,7 @@ export function buildPromptFrom(rules: Rules, page: PageCapture, lang: Lang): { 
   const resumes = rules[RESUMES_FILE]?.trim();
   const system = [
     // Rarely changed and large: first, cached apart from the rules (RESUMES_END).
-    resumes ? `<candidate_resumes>\nThe candidate's current resumes, for the overall score (see the question rules).\n${resumes}\n${RESUMES_END.trim()}` : '',
+    resumes ? `<candidate_resumes>\nThe candidate's current resumes, for the overall score (see the question rules) and step E.\n${resumes}\n${RESUMES_END.trim()}` : '',
     'You analyse job vacancies for one candidate and fill the structured output.',
     'Follow the rules below exactly.',
     `Output language: ${output}. Justifications and list items are in ${output}; quotes and keywords stay in the language of the vacancy.`,

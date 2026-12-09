@@ -175,6 +175,14 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
   return ref;
 }
 
+/**
+ * The Position section goes into the copy when step A found enough keywords and the model did not say the resume
+ * already has them (position_section, step E; older sessions have none). Step E judged the q8 master: for another
+ * template (the user's choice) only the keyword count decides.
+ */
+export const positionWanted = (r: AnalysisResult, minKeywords: number, template: CvTemplate) =>
+  r.keywords.length >= minKeywords && (template !== cvTemplate(r) || r.position_section?.needed !== false);
+
 /** "CV_X.docx" -> "CV_X_.docx" when the copy has the Position section, so it is visible in the name. */
 export function copyName(masterFile: string, withPosition: boolean): string {
   const ext = path.extname(masterFile);
@@ -234,7 +242,7 @@ export async function prepareCv(opts: {
   const titles = titleEditsFor(template, plainTitle(position), r.answers.q4.answer === 'yes');
   let result = app;
   if (created) {
-    const enough = r.keywords.length >= opts.positionMinKeywords;
+    const enough = positionWanted(r, opts.positionMinKeywords, template);
     const name = copyName(path.basename(master), enough);
     // Tailor a temporary copy and move it in place only when it worked: a failed attempt must not
     // leave the raw master behind as if it were the finished copy.
@@ -280,7 +288,7 @@ export async function prepareCv(opts: {
       path.join(folder, 'changes.md'),
       changesReport({
         master, template, position: plainTitle(position), keywords: r.keywords.length,
-        min: opts.positionMinKeywords, tailored, lookingFor: r.looking_for, industry: summaryIndustry(r),
+        min: opts.positionMinKeywords, notNeeded: !enough && r.position_section?.needed === false ? r.position_section.why || '—' : undefined, tailored, lookingFor: r.looking_for, industry: summaryIndustry(r),
         titlesWhy: titles.why, titlesReason: titles.reason, chosen: template === chosen,
       }),
     );
@@ -515,6 +523,8 @@ function changesReport(c: {
   position: string;
   keywords: number;
   min: number;
+  /** The model's reason why the resume needs no Position section (step E), when it said so. */
+  notNeeded?: string;
   tailored: TailorResult;
   lookingFor: string;
   industry: { industry: Industry; reason: string };
@@ -550,12 +560,16 @@ function changesReport(c: {
     tr('## Раздел Position', '## Position section'),
     '',
   ];
-  const why = tr(`ключевых слов из вакансии: ${c.keywords}, порог: ${c.min}`, `keywords from the vacancy: ${c.keywords}, threshold: ${c.min}`);
+  const notNeeded = c.notNeeded != null && c.keywords >= c.min;
+  const why = notNeeded
+    ? tr(`резюме и так покрывает ключевые слова: ${c.notNeeded}`, `the resume already covers the keywords: ${c.notNeeded}`)
+    : tr(`ключевых слов из вакансии: ${c.keywords}, порог: ${c.min}`, `keywords from the vacancy: ${c.keywords}, threshold: ${c.min}`);
+  const few = notNeeded ? tr('не нужен', 'not needed') : tr('ключевых слов мало', 'too few keywords');
   if (c.tailored.position === 'added') lines.push(tr(`Добавлен (${why}). Текст:`, `Added (${why}). Text:`), '', c.lookingFor);
   else if (c.tailored.position === 'updated') lines.push(tr(`Текст заменён на текст под эту вакансию (${why}):`, `Text replaced with one for this vacancy (${why}):`), '', c.lookingFor);
   else if (c.tailored.position === 'removed')
-    lines.push(tr(`Удалён: ключевых слов мало (${why}), а в мастере был раздел от другой вакансии.`, `Removed: too few keywords (${why}), and the master had a section from another vacancy.`));
-  else lines.push(tr(`Не добавлен: ключевых слов мало (${why}).`, `Not added: too few keywords (${why}).`));
+    lines.push(tr(`Удалён: ${few} (${why}), а в мастере был раздел от другой вакансии.`, `Removed: ${few} (${why}), and the master had a section from another vacancy.`));
+  else lines.push(tr(`Не добавлен: ${few} (${why}).`, `Not added: ${few} (${why}).`));
   lines.push('', '## Summary', '');
   const area = `${industryLabel(c.industry.industry)} (${c.industry.reason})`;
   if (c.tailored.summary)

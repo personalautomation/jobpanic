@@ -7,7 +7,10 @@ On the q8 link click (`companion/src/cv.ts`), a fresh copy of the master resume 
 tracked changes (author JobPanic, `companion/src/docx-xml.ts`, pure XML edits, tested):
 the title line "Name | Role" gets the clean position (`vacancy.position` from the model, fallback
 `cleanPositionTitle`); the "Position" section (bold paragraph at 20 pt + plain text, appended at
-the end) gets text B when step A found >= `positionMinKeywords` (setting, default 15), otherwise an
+the end) gets text B when step A found >= `positionMinKeywords` (setting, default 15) and the model did not answer
+that the resume needs none (`position_section`, step E in rules/ats-text.md: the q8 master already has most keywords, or the
+rest are said there in other words or add nothing; the user, 2026-12-09; `positionWanted`, its reason in changes.md; for
+another template chosen by hand only the count decides, and without resumes in the prompt the answer is "needed"), otherwise an
 old section is deleted; the summary gets an industry clause (crypto, pharma, banking: only when its question is yes with
 confidence >= 50% — q6 pharma; q7 is asked as two questions, q7_crypto and q7_banking, crypto winning;
 the panel shows them as one line, 8 (q7); `summaryIndustry` in cv.ts) inserted right after an anchor, as one pinpoint insertion — anchors and clauses

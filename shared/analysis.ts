@@ -45,6 +45,11 @@ export interface AnalysisResult {
   keywords: string[];
   looking_for: string;
   /**
+   * Step E: does the resume need the Position section (text B)? "No" when the master resume of q8 already has most of the
+   * keywords, or the rest are said there in other words or add nothing (the user, 2026-12-09). Not shown; older sessions have none (= needed).
+   */
+  position_section?: { needed: boolean; why: string };
+  /**
    * The overall fit of the vacancy to the candidate's resumes, 0 to 100 (the user's decision, 2026-12-08): collected to train
    * a filter that will later hide low scores from the manual review. Shown in the panel, not in the copied report. Older sessions have none.
    */
@@ -330,6 +335,16 @@ export const RESULT_JSON_SCHEMA = {
     },
     keywords: { type: 'array', items: { type: 'string' }, description: 'Step A: ATS keywords from the vacancy text' },
     looking_for: { type: 'string', description: 'Step B: plain English text starting with "The company is looking for a"' },
+    position_section: {
+      type: 'object',
+      description: 'Step E: whether the resume needs the Position section with the step B text',
+      properties: {
+        why: { type: 'string', description: 'In the output language: one short sentence, which keywords the resume lacks or why it needs none' },
+        needed: { type: 'boolean' },
+      },
+      required: ['why', 'needed'],
+      additionalProperties: false,
+    },
     score: {
       type: 'object',
       description: 'The overall score: how well the vacancy fits the candidate (see the question rules)',
@@ -342,7 +357,7 @@ export const RESULT_JSON_SCHEMA = {
     },
     reply: { type: 'string', description: 'Step D: short answers to the questions a letter asks the candidate, one per line; empty when none' },
   },
-  required: ['vacancy', 'answers', 'contacts', 'keywords', 'looking_for', 'score', 'reply'],
+  required: ['vacancy', 'answers', 'contacts', 'keywords', 'looking_for', 'position_section', 'score', 'reply'],
   additionalProperties: false,
 };
 
