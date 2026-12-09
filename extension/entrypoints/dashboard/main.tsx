@@ -6,7 +6,7 @@ import { fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { messageOf } from '../../../shared/problems.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { type Application, hirifyArrivals, hirifyQueue, mailOffers, mailQuestions } from '../../lib/companion.ts';
-import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
+import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { hasWords } from '../../../shared/similarity.ts';
 import { type Todo, decidedPages, vacancies } from '../../lib/dashboard.ts';
 import { type Dashboard, dashboard, storeApplication } from '../../lib/engine-client.ts';
@@ -168,7 +168,7 @@ function DashboardPage() {
   );
   if (page === 'audit') return <main className="dashboard">{header}{pages}<Audit /></main>;
   if (page === 'settings') return <main className="dashboard">{header}{pages}<SettingsForm /></main>;
-  const failed = error && <div className="banner error">{error} <CopyForClaude /></div>;
+  const failed = error && <ErrorBanner message={error} />;
   if (!data) return <main className="dashboard">{header}{failed || <p className="muted">{tr('Загружаю…', 'Loading…')}</p>}</main>;
 
   const count = (f: Filter) => all.filter((v) => matches(v, f)).length;

@@ -24,10 +24,10 @@ async function report(): Promise<string> {
   ].join('\n');
 }
 
-/** reload: only reloading the extension helps. */
-export function ErrorBanner({ message, reload }: { message: string; reload?: boolean }) {
+/** Every error banner, so none lacks "Copy for Claude". reload: only reloading the extension helps; small: inside a form or a list. */
+export function ErrorBanner({ message, reload, small }: { message: string; reload?: boolean; small?: boolean }) {
   return (
-    <div className="banner error">
+    <div className={small ? 'banner error small' : 'banner error'}>
       {message}
       <div className="sub row">
         {reload && <button className="primary" onClick={() => browser.runtime.reload()}>⟳ {tr('Обновить', 'Update')}</button>}

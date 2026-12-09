@@ -5,7 +5,7 @@ import { locale, tr } from '../../../shared/i18n.ts';
 import { usd } from '../../../shared/price.ts';
 import { type Application, type SessionMeta, openFolder, prepareCv } from '../../lib/companion.ts';
 import { Letters, answerLabel, fmtDate, statusLabel, vacancyPage } from '../../lib/ApplicationInfo.tsx';
-import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
+import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { type History as HistoryList, history, setMark } from '../../lib/engine-client.ts';
@@ -135,7 +135,7 @@ export function History({ onApplied }: { onApplied: (a: Application) => void }) 
     if (a) onApplied(a);
   };
   // Above the list: what the browser has stays usable when the companion answers with an error.
-  const failed = error && <div className="banner error">{error} <CopyForClaude /></div>;
+  const failed = error && <ErrorBanner message={error} />;
   if (!list || (!list.rows.length && list.link === 'waiting')) return failed || <p className="muted">{tr('Загружаю…', 'Loading…')}</p>;
   // Behind the marks still waiting: the folder an interview needs may come from one of them.
   const queued = (s: SessionMeta) => !!s.queued || list.waiting > 0;

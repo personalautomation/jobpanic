@@ -3,7 +3,7 @@ import { tr } from '../../../shared/i18n.ts';
 import { type AuditEntry, type AuditLetter, type MailAudit as AuditData, type MailBrief, type ReportedApplication, mailKindLabel, trashWanted } from '../../../shared/mail.ts';
 import { ApplicationLink, GmailLink, fmtDate, statusLabel } from '../../lib/ApplicationInfo.tsx';
 import { messageOf } from '../../../shared/problems.ts';
-import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
+import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { CompanionOffline, audit } from '../../lib/companion.ts';
 import { hasWords } from '../../../shared/similarity.ts';
 import { logProblem } from '../../lib/problems.ts';
@@ -60,7 +60,7 @@ export function Audit() {
   useEffect(() => void load(), [load]);
 
   if (offline) return <div className="banner warn small">{tr('Журнал аудита хранится у companion, а он недоступен.', 'The audit journal is kept by the companion, which is unavailable.')}</div>;
-  if (error) return <div className="banner error">{error} <CopyForClaude /></div>;
+  if (error) return <ErrorBanner message={error} />;
   if (!data) return <p className="muted">{tr('Загружаю…', 'Loading…')}</p>;
 
   const tabs: [Tab, string, number][] = [

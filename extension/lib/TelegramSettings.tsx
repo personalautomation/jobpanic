@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ErrorBanner } from './CopyForClaude.tsx';
 import { tr } from '../../shared/i18n.ts';
 import type { TelegramLogin, TelegramStatus } from '../../shared/telegram.ts';
 import { messageOf } from '../../shared/problems.ts';
@@ -129,7 +130,7 @@ export function TelegramSettings() {
           {setup}
         </details>
       )}
-      {error && <div className="banner error small">{error}</div>}
+      {error && <ErrorBanner small message={error} />}
     </section>
   );
 }

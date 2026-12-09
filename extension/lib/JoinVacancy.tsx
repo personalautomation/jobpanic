@@ -1,5 +1,6 @@
 // "Duplicate: the same vacancy as…" (the user's decision, 2026-12-04): the user names the other row of the same vacancy,
 // and the one without a folder joins the other's (`/sessions/:id/join`). The list is the dashboard's, from the browser.
+import { ErrorBanner } from './CopyForClaude.tsx';
 import { useState } from 'react';
 import { sameCompany } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
@@ -64,7 +65,7 @@ export function JoinVacancy({ id, ids, company, short, onJoined }: { id: string;
         </div>
       ))}
       {!shown.length && <div className="muted small">{tr('Ничего не найдено.', 'Nothing found.')}</div>}
-      {join.error && <div className="banner error small">{join.error}</div>}
+      {join.error && <ErrorBanner small message={join.error} />}
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { messageOf } from '../../shared/problems.ts';
 import { type Application, answerMail, checkMail, mailProgress } from './companion.ts';
 import { hirifyApplications } from './hirify.ts';
 import { ApplicationLink, Letters, fmtDate } from './ApplicationInfo.tsx';
-import { CopyForClaude } from './CopyForClaude.tsx';
+import { CopyForClaude, ErrorBanner } from './CopyForClaude.tsx';
 import { storeApplication } from './engine-client.ts';
 import { Progress } from './Progress.tsx';
 import { logProblem } from './problems.ts';
@@ -39,7 +39,7 @@ export function Mail({ onChanged }: { onChanged: (a: Application) => void }) {
     // Once per opening: every check costs calls of Claude.
   }, []);
 
-  if (error) return <div className="banner error">{error} <CopyForClaude /></div>;
+  if (error) return <ErrorBanner message={error} />;
   if (!result) return <Checking />;
   const { report, previous, questions } = result;
   return (
