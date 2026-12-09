@@ -45,7 +45,7 @@ it('keeps every address in lower case and refuses a shared one whatever its case
   expect(() => editVacancy(ref(), '', { emails: ['No-Reply@Acme.com'] })).toThrow(/no-reply/);
   expect(() => editVacancy(ref(), '', { emails: ['x@Greenhouse-Mail.io'] })).toThrow(/no-reply/);
   expect(addEmails([], 'Write to HR@Acme.com', 'vacancy', [])).toEqual([{ address: 'hr@acme.com', source: 'vacancy' }]);
-  expect(addEmails([], 'Email addressme.self@gmail.comPhone, HR@Acme.com', 'letter', ['meself@gmail.com']).map((e) => e.address)).toEqual(['hr@acme.com']); // the user's, glued to the words around it
+  expect(addEmails([], 'Email addressme.self@gmail.comPhone, HR@Acme.com, cecilia@gmail.com, techjobs@acme.com, x@gmail.com.br', 'letter', ['meself@gmail.com', 'ilia@gmail.com', 'jobs@acme.com', 'x@gmail.com']).map((e) => e.address)).toEqual(['hr@acme.com', 'cecilia@gmail.com', 'techjobs@acme.com', 'x@gmail.com.br']); // the user's, glued to the words around it
 });
 
 it('remembers an unlinked address, so that a letter or the text never brings it back, until it is linked again', () => {

@@ -20,9 +20,19 @@ export type Contacts = Map<string, { ref: ApplicationRef; own: boolean }[]>;
  */
 const SERVICES = /[@.](?:greenhouse-mail\.io|workablemail\.com|teamtailor-mail\.com|jobs2web\.com|calendly\.com|reclaim\.ai|mixmax\.com|goodtime\.io|zoom\.us|linkedin\.com|indeed\.com|indeedemail\.com|glassdoor\.com|wellfound\.com|ziprecruiter\.com|workingnomads\.com)$/i;
 
-/** `own`: the user's addresses (keys); one glued to the words around it in a letter ("addressme@gmail.comphone") is the user's too. */
 export const isContact = (address: string, own: string[]) =>
-  !NOBODY.test(address) && !SERVICES.test(address) && !isAtsHost(`https://${address.replace(/^.*@/, '')}`) && !own.some((o) => addressKey(address).includes(o));
+  !NOBODY.test(address) && !SERVICES.test(address) && !isAtsHost(`https://${address.replace(/^.*@/, '')}`) && !own.some((o) => isOwn(addressKey(address), o));
+
+/**
+ * The user's (key `o`): the same, or glued to the words around it in a letter, "Email addressme@gmail.comPhone": letters after
+ * the domain, the user's address the end of what is before the @. Not cecilia@gmail.com for ilia@gmail.com, nor x@gmail.com.br.
+ */
+const isOwn = (key: string, o: string) => {
+  if (key === o) return true;
+  const [local = '', domain = ''] = key.split('@');
+  const [ownLocal = '', ownDomain = ''] = o.split('@');
+  return local.endsWith(ownLocal) && domain.startsWith(ownDomain) && /^[a-z]+$/.test(domain.slice(ownDomain.length));
+};
 
 /** The list with the addresses of the text; one in the vacancy stays its own. `own`: the user's, never in the list. */
 export function addEmails(list: VacancyEmail[], text: string, source: VacancyEmail['source'], own: string[]): VacancyEmail[] {
