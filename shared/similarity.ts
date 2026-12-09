@@ -3,11 +3,14 @@
 /** The words of the text: lower case, accents split off and dropped with the punctuation. */
 const wordsOf = (text: string): string[] => text.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
 
-/** Every word of the query is somewhere in the texts (the searches of the dashboard, its audit and "Same as…"); an empty query fits all. */
+/** Lower case, accents dropped: a search for "gestao" finds "Gestão". */
+const folded = (text: string): string => text.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '');
+
+/** Every word of the query is somewhere in the texts (the searches of the dashboard, its audit, "Same as…" and the Telegram chat picker); an empty query fits all. */
 export const hasWords = (query: string, ...texts: (string | undefined)[]): boolean => {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const words = folded(query).split(/\s+/).filter(Boolean);
   if (!words.length) return true;
-  const all = texts.join(' ').toLowerCase();
+  const all = folded(texts.join(' '));
   return words.every((w) => all.includes(w));
 };
 
