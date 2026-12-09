@@ -39,7 +39,8 @@ import { Analysis, type State, appOf } from '../sidepanel/Analysis.tsx';
  */
 async function firstShown(key: string): Promise<string> {
   const k = `hirify-shown:${key}`;
-  const was = (await browser.storage.session.get(k).catch(() => ({})) as Record<string, string | undefined>)[k];
+  const got = await browser.storage.session.get(k).catch((e) => (void logProblem('Hirify queue: shown time not read', e), {}));
+  const was = (got as Record<string, string | undefined>)[k];
   if (was) return was;
   const now = new Date().toISOString();
   await browser.storage.session.set({ [k]: now }).catch((e) => logProblem('Hirify queue: shown time not kept', e));
@@ -359,9 +360,10 @@ export function HirifyWindow() {
     : item && later[canonicalUrl(pageOf(item))] ? 'later' : undefined;
   const pressed = (d: Decision) => ({ 'aria-pressed': chosen === d });
   // Its likely next step pulses, while it is not decided here (lib/likely.ts; in Hirify's archive "Снята").
-  const likely = !decision && !chosen && entry?.state.kind === 'done' ? likelyAction(entry.state.data, shownVacancy, appOf(entry.state, live), entry.state.at, entry.archived) : null;
-  // Sent since it was shown (back from the original's page): nothing to do on it, "Следующая" pulses (the user, 2026-12-09).
-  const sentHere = !decision && !chosen && !likely && entry?.state.kind === 'done' && (!!shownVacancy?.sent || appOf(entry.state, live)?.status === 'applied');
+  // A reveal, a view or a sending elsewhere is no choice of a button (after a reload of the window they come back as decisions).
+  // Sent since it was shown (back from the original's page): `next`, "Следующая" pulses (the user, 2026-12-09).
+  const open = !decision || decision === 'revealed' || decision === 'seen' || decision === 'elsewhere';
+  const likely = open && !chosen && entry?.state.kind === 'done' ? likelyAction(entry.state.data, shownVacancy, appOf(entry.state, live), entry.state.at, entry.archived) : null;
   const left = undecided(shown, decided).length;
   /** Earlier vacancies not decided (of its own message too): until they are, this one's message is not marked read. */
   const waiting = item?.mail ? 0 : undecided(items, decided).filter((i) => !i.mail && i.messageId <= (item?.messageId ?? 0) && i !== item).length;
@@ -394,7 +396,7 @@ export function HirifyWindow() {
         <div className="row hirify-nav">
           <button disabled={at === 0} onClick={() => go(Math.min(at, shown.length - 1) - 1)}>← {tr('Предыдущая', 'Previous')}</button>
           <span className="muted">{tr(`${shown.indexOf(item!) + 1} из ${shown.length} · не разобрано: ${left}`, `${shown.indexOf(item!) + 1} of ${shown.length} · left: ${left}`)}</span>
-          <button className={sentHere ? 'pulse' : undefined} disabled={at >= shown.length - 1} onClick={() => go(Math.min(at, shown.length - 1) + 1)}>{tr('Следующая', 'Next')} →</button>
+          <button className={likely === 'next' && at < shown.length - 1 ? 'pulse' : undefined} disabled={at >= shown.length - 1} onClick={() => go(Math.min(at, shown.length - 1) + 1)}>{tr('Следующая', 'Next')} →</button>
         </div>
         <div className="row hirify-nav hirify-actions">
           {/* A choice on a button is said by its highlight; a reveal by the contacts shown beside "Apply". */}
