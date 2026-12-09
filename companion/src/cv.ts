@@ -242,8 +242,8 @@ export async function prepareCv(opts: {
   const titles = titleEditsFor(template, plainTitle(position), r.answers.q4.answer === 'yes');
   let result = app;
   if (created) {
-    const enough = positionWanted(r, opts.positionMinKeywords, template);
-    const name = copyName(path.basename(master), enough);
+    const withPosition = positionWanted(r, opts.positionMinKeywords, template);
+    const name = copyName(path.basename(master), withPosition);
     // Tailor a temporary copy and move it in place only when it worked: a failed attempt must not
     // leave the raw master behind as if it were the finished copy.
     const tmp = path.join(folder, `.${name}.tmp`);
@@ -254,7 +254,7 @@ export async function prepareCv(opts: {
       masterLines = JSON.stringify(await readCvLines(tmp));
       tailored = await tailorDocx(tmp, {
         position: plainTitle(position),
-        lookingFor: enough ? r.looking_for : null,
+        lookingFor: withPosition ? r.looking_for : null,
         summaryClause: summaryClauseFor(template, summaryIndustry(r).industry),
         titles: titles.edits,
       });
@@ -288,7 +288,7 @@ export async function prepareCv(opts: {
       path.join(folder, 'changes.md'),
       changesReport({
         master, template, position: plainTitle(position), keywords: r.keywords.length,
-        min: opts.positionMinKeywords, notNeeded: !enough && r.position_section?.needed === false ? r.position_section.why || '—' : undefined, tailored, lookingFor: r.looking_for, industry: summaryIndustry(r),
+        min: opts.positionMinKeywords, notNeeded: !withPosition && r.keywords.length >= opts.positionMinKeywords ? r.position_section?.why || '—' : undefined, tailored, lookingFor: r.looking_for, industry: summaryIndustry(r),
         titlesWhy: titles.why, titlesReason: titles.reason, chosen: template === chosen,
       }),
     );
@@ -560,7 +560,7 @@ function changesReport(c: {
     tr('## Раздел Position', '## Position section'),
     '',
   ];
-  const notNeeded = c.notNeeded != null && c.keywords >= c.min;
+  const notNeeded = c.notNeeded != null;
   const why = notNeeded
     ? tr(`резюме и так покрывает ключевые слова: ${c.notNeeded}`, `the resume already covers the keywords: ${c.notNeeded}`)
     : tr(`ключевых слов из вакансии: ${c.keywords}, порог: ${c.min}`, `keywords from the vacancy: ${c.keywords}, threshold: ${c.min}`);

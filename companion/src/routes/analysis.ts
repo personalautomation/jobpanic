@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Hono } from 'hono';
 import { getLang, tr } from '../../../shared/i18n.ts';
-import { cvTemplate, type PostProcessed, postProcess, renderReport, templateOfFile } from '../../../shared/analysis.ts';
+import { cvTemplate, type PostProcessed, postProcess, renderReport, appTemplate } from '../../../shared/analysis.ts';
 import { type Application, type ApplicationRef, hasAddress, listApplications, shownSession } from '../applications.ts';
 import { findMatches, findSession, mustBeComplete, savedSessions, scanSessions, vacancyGroup } from '../vacancy-match.ts';
 import { once } from '../../../shared/once.ts';
@@ -80,10 +80,11 @@ async function previousInfo(id: string, all: Match[], settings: Folders, page: P
  */
 function cvFileFor(settings: Folders, r: PostProcessed['result'], app: Application | null | undefined): string {
   if (app?.cvFile) return app.cvFile;
-  const min = minKeywordsOf(settings);
-  if (app?.masterFile) return copyName(app.masterFile, positionWanted(r, min, templateOfFile(app.masterFile)));
+  const template = appTemplate(app, cvTemplate(r));
+  const withPosition = positionWanted(r, minKeywordsOf(settings), template);
+  if (app?.masterFile) return copyName(app.masterFile, withPosition);
   try {
-    return copyName(path.basename(findMasterCv(masterCvDirOf(settings), cvTemplate(r))), positionWanted(r, min, cvTemplate(r)));
+    return copyName(path.basename(findMasterCv(masterCvDirOf(settings), template)), withPosition);
   } catch {
     return '';
   }
