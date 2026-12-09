@@ -486,10 +486,9 @@ async function mark(m: Mark): Promise<Application | null> {
 
 /** The vacancy from the memory, for its page. */
 async function vacancy(id: string): Promise<SavedVacancy | null> {
-  const row = await store.findRow(id);
+  const [row, { application, at }, saved] = await Promise.all([store.findRow(id), status(id), store.getHistory()]);
   const data = row && (await store.getAnswer(row.id));
-  const { application, at } = await status(id);
-  const loose = (await store.getHistory())?.notes ?? {};
+  const loose = saved?.notes ?? {};
   const notes = mergeNotes(...[id, row?.id ?? '', ...(application?.sessionIds ?? [])].map((x) => (Object.hasOwn(loose, x) ? loose[x] : [])), application?.notes);
   // Added by hand, without an analysis.
   if (!row || !data) return !application?.folder ? null : { company: application.company, title: application.title, url: application.urls?.[0] ?? '', header: '', description: '', analyses: [], notes, application, statusAt: at };

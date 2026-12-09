@@ -9,7 +9,7 @@ export interface Problem {
   count: number;
   /** Not a bug: the companion is off, the background is from another build. Not shown in Chrome's error list. */
   expected: boolean;
-  where: 'panel' | 'background' | 'chat' | 'options' | 'vacancy' | 'dashboard';
+  where: 'panel' | 'background' | 'chat' | 'options' | 'vacancy' | 'dashboard' | 'hirify' | 'waiting';
   /** Build of the place above. */
   build: string;
   /** What was being done, in fixed words of the code: "memory not synced". */

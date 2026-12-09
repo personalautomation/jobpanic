@@ -29,7 +29,7 @@ export async function userMarks(): Promise<UserMarks> {
   const old = Object.keys(OLD).filter((k) => k in got);
   if (old.length) {
     // Older than anything, as they counted: a refusal, an interview or a sending wins over them.
-    for (const k of Object.keys(OLD).filter((x) => old.includes(x))) for (const key of (got[k] as string[]) ?? []) outcomes[key] ??= { kind: OLD[k as keyof typeof OLD], at: '' };
+    for (const k of old) for (const key of (got[k] as string[]) ?? []) outcomes[key] ??= { kind: OLD[k as keyof typeof OLD], at: '' };
     await browser.storage.local.set({ [OUTCOMES]: outcomes });
     await browser.storage.local.remove(old);
     await changed();

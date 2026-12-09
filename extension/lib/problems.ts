@@ -22,7 +22,7 @@ export const withDetails = <E extends Error>(e: E, details: Details): E => Objec
 function place(): Problem['where'] {
   if (typeof document === 'undefined') return 'background';
   const page = location.pathname.slice(1).replace('.html', '');
-  return page === 'sidepanel' ? 'panel' : page === 'chat' || page === 'vacancy' || page === 'dashboard' ? page : 'options';
+  return page === 'sidepanel' ? 'panel' : (['chat', 'vacancy', 'dashboard', 'hirify', 'waiting'] as const).find((p) => p === page) ?? 'options';
 }
 
 /**

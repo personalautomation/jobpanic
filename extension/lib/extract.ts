@@ -12,6 +12,7 @@ export interface PageCapture extends SharedCapture {
  * Order: selected text (any length: the user's choice), LinkedIn job view, known ATS layouts, then the main text of the page.
  */
 export function capturePage(withHtml = false): PageCapture {
+  const onLinkedIn = location.hostname.endsWith('linkedin.com');
   const text = (el: Element | null | undefined) => ((el as HTMLElement | null)?.innerText ?? '').trim();
   // LinkedIn's new pages (saved posts, 2026-12-04) are shown in a frame of the same site over the feed, which stays in the
   // page unseen: what is shown, and selected, is in the frame.
@@ -64,7 +65,7 @@ export function capturePage(withHtml = false): PageCapture {
   const selection = String(selected ?? '').trim();
   // Only on a list (the feed, saved items, a search): a job's or a post's own page keeps its address, its own key.
   const postUrl = (): string | undefined => {
-    if (!location.hostname.endsWith('linkedin.com') || /\/jobs\/view\/|currentJobId=|^\/(?:posts|feed\/update)\//.test(location.pathname + location.search)) return undefined;
+    if (!onLinkedIn || /\/jobs\/view\/|currentJobId=|^\/(?:posts|feed\/update)\//.test(location.pathname + location.search)) return undefined;
     const node = selected?.anchorNode;
     const el = node?.nodeType === Node.ELEMENT_NODE ? (node as Element) : node?.parentElement;
     const post = el?.closest('[data-chameleon-result-urn^="urn:li:activity:"], [data-urn^="urn:li:activity:"], [data-id^="urn:li:activity:"]');
@@ -76,7 +77,7 @@ export function capturePage(withHtml = false): PageCapture {
   // link card, never the comments or the page around (in LinkedIn's frame when shown: the feed under it stays in the page).
   // The post: the paragraph's parent around the text box (2026-12-08), on the older pages the text and the card blocks.
   const postLinks = (): string[] | undefined => {
-    if (!location.hostname.endsWith('linkedin.com') || !/^\/(?:posts|feed\/update)\//.test(location.pathname)) return undefined;
+    if (!onLinkedIn || !/^\/(?:posts|feed\/update)\//.test(location.pathname)) return undefined;
     const box = doc.querySelector('[data-testid="expandable-text-box"]');
     const areas = box ? [box.closest('p')?.parentElement ?? box] : [doc.querySelector('.update-components-text'), doc.querySelector('.update-components-article')];
     const out = new Set<string>();
@@ -94,9 +95,9 @@ export function capturePage(withHtml = false): PageCapture {
   };
   // On a list the "Apply" link of the page may be another post's.
   // A post's link opened from here may carry the role of an earlier analysis (withRole): the capture is the post.
-  const base = { url: post ?? (location.hostname.endsWith('linkedin.com') ? location.href.replace(/#role=[^#]*$/, '') : location.href), pageTitle: document.title, html: withHtml ? html() : undefined, applyUrl: location.hostname.endsWith('linkedin.com') && !post ? findApplyUrl() : undefined, postLinks: selection ? undefined : postLinks() };
+  const base = { url: post ?? (onLinkedIn ? location.href.replace(/#role=[^#]*$/, '') : location.href), pageTitle: document.title, html: withHtml ? html() : undefined, applyUrl: onLinkedIn && !post ? findApplyUrl() : undefined, postLinks: selection ? undefined : postLinks() };
 
-  if (location.hostname.endsWith('linkedin.com')) {
+  if (onLinkedIn) {
     // The description block: one of the known ones can be just the "About the job" heading while the
     // text sits next to it (LinkedIn changes its markup). From that heading, climb until the block holds
     // more than the heading itself, but not the whole page.

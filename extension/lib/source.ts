@@ -198,7 +198,7 @@ export async function openOriginalTab(job: OriginalJob): Promise<void> {
 }
 
 /** The page an original's tab shows until its panel leads it to the link. */
-export const waitingPage = () => browser.runtime.getURL('/waiting.html');
+const waitingPage = () => browser.runtime.getURL('/waiting.html');
 
 /** The job of a tab still on the waiting page (by its address: `pendingUrl` while it loads), not dealt with yet. */
 export async function originalJob(tab: { url?: string; pendingUrl?: string }): Promise<{ key: string; job: OriginalJob } | undefined> {

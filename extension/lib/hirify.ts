@@ -7,6 +7,7 @@ import { withLog } from '../../shared/problems.ts';
 import { logProblem, withDetails } from './problems.ts';
 import type { PageCapture } from './extract.ts';
 import { type HirifyApplication, telegramUsername } from '../../shared/telegram.ts';
+import { hirifyPage } from './hirify-queue.ts';
 
 const API = 'https://api.hirify.me/api/agent';
 /** For Claude, not for the extension: the sign-in is in the browser, there is no key. */
@@ -162,7 +163,7 @@ function plain(html: string): string {
     .replace(/<h\d[^>]*>/gi, '\n\n')
     .replace(/<br\s*\/?>|<\/(p|div|h\d|ul|ol)>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
-    .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (_, e: string) => (e[0] === '#' ? codePoint(parseInt(e.slice(e[1] === 'x' || e[1] === 'X' ? 2 : 1), e[1] === 'x' || e[1] === 'X' ? 16 : 10)) : (named[e.toLowerCase()] ?? ' ')))
+    .replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (_, e: string) => (/^#x/i.test(e) ? codePoint(parseInt(e.slice(2), 16)) : e[0] === '#' ? codePoint(parseInt(e.slice(1), 10)) : (named[e.toLowerCase()] ?? ' ')))
     .replace(/[ \t]+/g, ' ')
     .replace(/ *\n */g, '\n')
     .replace(/\n{3,}/g, '\n\n')
@@ -226,7 +227,7 @@ function textOf(html: string): { title: string; text: string } {
  * `archived`: the page says the vacancy is in the archive (closed): the window suggests "Снята".
  */
 async function fromSite(slug: string): Promise<{ page: PageCapture; archived: boolean }> {
-  const r = await fetch(`https://hirify.me/jobs/${slug}`, { credentials: 'omit', signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  const r = await fetch(hirifyPage(slug), { credentials: 'omit', signal: AbortSignal.timeout(15_000) }).catch(() => null);
   const status = r?.status ?? 0;
   if (status === 410) {
     const body = (await r!.json().catch(() => null)) as { statusMessage?: string; data?: { vacancy_id?: number } } | null;
@@ -235,7 +236,7 @@ async function fromSite(slug: string): Promise<{ page: PageCapture; archived: bo
   if (status === 200) {
     const { title, text } = textOf(await r!.text());
     if (TAKEN_DOWN.test(text)) throw new HirifyGone();
-    if (text.length >= 200) return { page: { url: `https://hirify.me/jobs/${slug}`, pageTitle: title, title, company: '', header: title, description: text, source: 'page' }, archived: ARCHIVED.test(text) };
+    if (text.length >= 200) return { page: { url: hirifyPage(slug), pageTitle: title, title, company: '', header: title, description: text, source: 'page' }, archived: ARCHIVED.test(text) };
   }
   throw withDetails(
     withLog(new Error(tr(`API Hirify не знает эту вакансию, а её страницу прочитать не удалось${status ? ` (HTTP ${status})` : ''}. Откройте её по ссылке «Открыть на hirify.me».`, `Hirify's API does not know this vacancy, and its page could not be read${status ? ` (HTTP ${status})` : ''}. Open it with "Open on hirify.me".`)), 'vacancy not found'),
@@ -262,5 +263,5 @@ export async function readHirifyVacancy(key: string, slug: string): Promise<{ va
   const employer = await own;
   const description = employer ?? plain(str(vacancy.description));
   if (!description) throw withLog(new Error(tr('Hirify не дал текста вакансии.', 'Hirify gave no text of the vacancy.')), 'no vacancy text');
-  return { vacancy, original: !!employer, page: { url: `https://hirify.me/jobs/${slug}`, pageTitle: title, title, company, header: [title, company].filter(Boolean).join('\n'), description, source: 'page' } };
+  return { vacancy, original: !!employer, page: { url: hirifyPage(slug), pageTitle: title, title, company, header: [title, company].filter(Boolean).join('\n'), description, source: 'page' } };
 }

@@ -224,8 +224,9 @@ export const markNow = (s: Settings, id: string, kind: Mark['kind'], value: bool
 export const setLetterFacts = (s: Settings, id: string, letters: string[], change: { asks?: boolean; meeting?: LetterMeeting | null; checked?: true }) =>
   inSession<{ application: Application }>(s, id, 'letters', { letters, ...change });
 
-/** Reads the new letters in Gmail (with Claude: minutes at first). */
-/** `hirify`: the applications sent through Hirify (`hirifyApplications`), read in the browser with its key, which never goes to the companion. */
+/**
+ * Reads the new letters in Gmail (with Claude: minutes at first). `hirify`: the applications sent through Hirify (`hirifyApplications`), read in the browser with its key, which never goes to the companion.
+ */
 export const checkMail = (s: Settings, hirify: HirifyApplication[] = []) => request<MailCheck<Application>>(s, '/mail/check', { settings: s, sentOnSite: hirify });
 
 /** How far the check is; null when that is not known. Asked every second, so no error is logged. */
@@ -322,7 +323,7 @@ export const telegramLogout = (s: Settings) => request<TelegramStatus>(s, '/tele
 export const telegramContacts = (s: Settings, id: string) =>
   inSession<{ contacts: TelegramContact[]; telegramError: string; sent: TelegramSent[]; caption: string; emails: EmailContact[]; drafts: EmailDraft[]; letter: string }>(s, id, 'telegram', {}, TELEGRAM_MS);
 /** The dashboard's 🗑: the vacancy's folder and every analysis of it move to <root>\\deleted. */
-export const deleteVacancy = (s: Settings, ids: string[]) => request<{ to: string; folder: boolean; sessions: string[] }>(s, '/vacancy/delete', { ...folders(s), ids }, getLang());
+export const deleteVacancy = (s: Settings, ids: string[]) => request<{ to: string; folder: boolean; sessions: string[] }>(s, '/vacancy/delete', { ...folders(s), ids });
 /** The vacancy's data changed by hand on its page: lists are whole. */
 export interface VacancyEdit {
   company?: string;
@@ -337,7 +338,6 @@ export interface VacancyEdit {
 export const editVacancy = (s: Settings, id: string, edit: VacancyEdit) => inSession<{ application: Application }>(s, id, 'edit', { edit });
 /** The latest messages of the vacancy's linked chats and contacts. */
 export const telegramThreads = (s: Settings, id: string) => inSession<{ threads: TelegramThread[] }>(s, id, 'telegram/messages', {}, TELEGRAM_MS);
-/** The newest Telegram chats, to link one to a vacancy. */
 /** Hirify's contacts of the analysis: its Telegram ones are linked to the vacancy by themselves. */
 export const saveHirifyContacts = (s: Settings, id: string, contacts: string[]) => inSession<{ saved: boolean }>(s, id, 'hirify', { contacts });
 
@@ -352,6 +352,7 @@ export const mailOffers = (s: Settings) => request<{ offers: MailOffer[] }>(s, '
 /** One of them decided in the queue: not offered there again. */
 export const decideMailOffer = (s: Settings, threadId: string) => request<{ decided: true }>(s, '/mail/offers/decide', { ...folders(s), threadId });
 
+/** The newest Telegram chats, to link one to a vacancy. */
 export const telegramChats = (s: Settings) => request<{ chats: TelegramChatLink[] }>(s, '/telegram/chats', {}, getLang(), TELEGRAM_MS);
 /** The position written by hand: the application's title. */
 export const setTitle = (s: Settings, id: string, title: string) => inSession<{ application: Application }>(s, id, 'title', { title });

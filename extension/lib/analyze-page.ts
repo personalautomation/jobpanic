@@ -17,11 +17,11 @@ export interface Analysed { data: AnalyzeResponse; link: 'ok' | 'offline' | 'uns
 
 /** Throws what to tell the user. `force`: analysed again, never a repeat. */
 export async function analyzePage(page: PageCapture, step: (s: AnalyzeStep) => void = () => {}, force = false): Promise<Analysed> {
-  /** The companion's answer when it has this one; null when it was deleted from the log meanwhile. */
+  /** The companion's answer to a repeat; null when it was deleted from the log meanwhile. */
   const settled = async (local: LocalAnswer): Promise<Analysed | null> => {
     const checked = await checkRepeat(page).catch((e) => (void logProblem('repeat not checked', e), { offline: true as const }));
-    if ('answer' in checked && (!local.clientId || checked.answer.clientId === local.clientId || local.cached)) return { data: checked.answer, link: 'ok' };
-    return 'answer' in checked || 'offline' in checked ? { data: fromLocal(local), link: 'offline' } : null;
+    if ('answer' in checked) return { data: checked.answer, link: 'ok' };
+    return 'offline' in checked ? { data: fromLocal(local), link: 'offline' } : null;
   };
   if (!force) {
     step('repeat');
