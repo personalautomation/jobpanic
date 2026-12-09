@@ -13,7 +13,7 @@ vi.mock('./mail-state.ts', () => ({ mailOffers: () => [] }));
 vi.mock('./hirify-vacancy.ts', () => ({ HirifyGone: class extends Error {}, readHirifyVacancy: m.read }));
 vi.mock('./routes/analysis.ts', () => ({ analyzeVacancy: m.analyze }));
 vi.mock('./prompt.ts', () => ({ readRules: async () => m.rules }));
-vi.mock('./vacancy-match.ts', () => ({ savedSessions: () => m.sessions }));
+vi.mock('./vacancy-match.ts', () => ({ savedSessions: () => m.sessions, findSession: () => null, isMissing: (e: any) => e?.code === 'ENOENT' }));
 vi.mock('./saved-settings.ts', () => ({ savedSettings: () => ({ provider: 'api', model: 'm', effort: 'low', rootDir: m.root, uiLanguage: 'ru', hirifyKey: 'k' }) }));
 
 const { prepareHirify, readDecisions, readPrepared, writeDecisions } = await import('./hirify-prepare.ts');
@@ -49,16 +49,21 @@ it('prepares the vacancy shown and the next 10 only, once, one at a time', async
   expect(readDecisions(m.root).cursor).toBe('1:1-job');
 });
 
+const page = (slug: string) => `https://hirify.me/jobs/${slug}`;
+const marks = (d: object) => fs.writeFileSync(path.join(m.root, 'user-marks.json'), JSON.stringify({ changedAt: 'x', rounds: {}, outcomes: {}, ...d }));
+
 it('going on in the window moves the part prepared; decided ones are passed', async () => {
   await prepareHirify('1:1-job');
-  writeDecisions(m.root, { ...readDecisions(m.root), decided: { '1:1-job': 'no', '2:2-job': 'seen', '3:3-job': 'later' } });
+  // Not mine and "Later" are the vacancies' own marks (user-marks.json); only "read" is the window's.
+  writeDecisions(m.root, { ...readDecisions(m.root), decided: { '2:2-job': 'seen' } });
+  marks({ outcomes: { [page('1-job')]: { kind: 'notMine', at: 'x' } }, later: { [page('3-job')]: { at: 'x', title: '', url: page('3-job') } } });
   await prepareHirify('4:4-job');
   expect(analysed().slice(11)).toEqual(['12-job', '13-job', '14-job']);
 });
 
 it('a new prompt: what was made ahead and not decided is analysed again (never as a repeat), what was decided is not', async () => {
   await prepareHirify('1:1-job');
-  writeDecisions(m.root, { ...readDecisions(m.root), decided: { '1:1-job': 'no' } });
+  marks({ outcomes: { [page('1-job')]: { kind: 'notMine', at: 'x' } } });
   m.rules = { 'profile.md': 'p2' };
   await prepareHirify();
   const again = m.analyze.mock.calls.slice(11);

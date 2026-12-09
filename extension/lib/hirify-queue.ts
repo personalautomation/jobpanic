@@ -1,31 +1,34 @@
-// The Hirify queue in the browser: what to decide, what may be marked read in Telegram, and the list "Later". The
+// The Hirify queue in the browser: what to decide and what may be marked read in Telegram. The
 // decisions are kept by the companion (shared/hirify.ts: the browser's storage is no place for a master copy).
-import { type Decisions, type QueueItem, itemKey } from '../../shared/hirify.ts';
+import { type Decisions, type QueueItem, decisionsOf, itemKey, pageOf, toKeep } from '../../shared/hirify.ts';
+import type { Outcome } from '../../shared/marks.ts';
 import type { HirifyQueueItem } from '../../shared/telegram.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 
-export { type Decision, type Decisions, type QueueItem, itemKey, letterPage, mailItem, messageOfKey } from '../../shared/hirify.ts';
+export { type Decision, type Decisions, type QueueItem, decisionsOf, hirifyPage, itemKey, letterPage, mailItem, messageOfKey, pageOf, toKeep } from '../../shared/hirify.ts';
+
 
 /**
- * The stored decisions of the items still in the queue (one of a message read meanwhile, here or in Telegram, is done
- * with), and 'elsewhere' for those decided outside the window: by `pages` (`decidedPages` in dashboard.ts).
+ * The decisions of the queue's items, read from where each is kept (`decisionsOf`): the window's "read" and the companion's
+ * state of the items (revealed, taken down), the outcomes and "Later" (lib/duplicates.ts), the browser's reveals.
+ * `pages`: decided outside the window. Imported when used: the rest of this file is pure.
  */
-export function settled(items: QueueItem[], stored: Decisions, pages: Set<string>): Decisions {
-  const out = Object.fromEntries(items.flatMap((i) => (stored[itemKey(i)] ? [[itemKey(i), stored[itemKey(i)]!]] : []))) as Decisions;
-  for (const i of elsewhere(items, out, pages)) out[itemKey(i)] = 'elsewhere';
-  return out;
+export async function queueDecisions(items: QueueItem[], pages: Set<string>, outcomes: Record<string, Outcome>): Promise<Decisions> {
+  const [{ hirifyPrepared }, { loadSettings }, { laterMarks }] = await Promise.all([import('./companion.ts'), import('./settings.ts'), import('./duplicates.ts')]);
+  const s = await loadSettings();
+  const [seen, later, prepared, cached] = await Promise.all([
+    loadDecisions(),
+    laterMarks(),
+    // An older companion has none: nothing known there as revealed or taken down.
+    hirifyPrepared(s).then((r) => r.prepared).catch(() => ({}) as Awaited<ReturnType<typeof hirifyPrepared>>['prepared']),
+    browser.storage.local.get(items.map((i) => `hirifyRevealed:${i.slug}`)),
+  ]);
+  const revealed = new Set(items.filter((i) => prepared[itemKey(i)]?.revealed || cached[`hirifyRevealed:${i.slug}`]).map(itemKey));
+  const gone = new Set(items.filter((i) => prepared[itemKey(i)]?.status === 'gone').map(itemKey));
+  return decisionsOf(items, { seen, outcomes, later, revealed, gone, pages });
 }
 
-/** The address of a vacancy's page on Hirify. */
-export const hirifyPage = (slug: string) => `https://hirify.me/jobs/${slug}`;
-/** `url`: of a letter (its Gmail thread); Hirify's vacancies have none (`hirifyPage`). */
-export interface Later { slug: string; title: string; id: string; at: string; url?: string }
-
-/** The vacancy's address: the letter's thread, else its page on Hirify. */
-export const pageOf = (i: QueueItem) => i.mail?.url ?? hirifyPage(i.slug);
-
 const DECIDED = 'hirifyDecided';
-const LATER = 'hirifyLater';
 
 /**
  * The decisions not yet marked read, from the companion (the queue needs it anyway: Telegram is read there). Those the
@@ -36,17 +39,14 @@ export async function loadDecisions(): Promise<Decisions> {
   const s = await loadSettings();
   const old = (await browser.storage.local.get(DECIDED))[DECIDED] as Decisions | undefined;
   if (!old) return (await hirifyDecisions(s)).decided;
-  const { decided } = await saveHirifyDecisions(s, { ...old, ...(await hirifyDecisions(s)).decided });
+  const { decided } = await saveHirifyDecisions(s, toKeep({ ...old, ...(await hirifyDecisions(s)).decided }));
   await browser.storage.local.remove(DECIDED);
   return decided;
 }
 export const saveDecisions = async (decided: Decisions) => {
   const [{ saveHirifyDecisions }, { loadSettings }] = await Promise.all([import('./companion.ts'), import('./settings.ts')]);
-  await saveHirifyDecisions(await loadSettings(), decided);
+  await saveHirifyDecisions(await loadSettings(), toKeep(decided));
 };
-export const loadLater = async (): Promise<Later[]> => ((await browser.storage.local.get(LATER))[LATER] as Later[] | undefined) ?? [];
-/** Kept on the disk too (lib/user-data.ts; imported when used: the rest of this file is pure, tested without the companion's client). */
-export const saveLater = async (list: Later[]) => (await browser.storage.local.set({ [LATER]: list }), await (await import('./user-data.ts')).changed());
 
 /**
  * The newest message that may be marked read, 0 for none: Telegram keeps one "read up to" per chat, so a message is

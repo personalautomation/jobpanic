@@ -15,7 +15,7 @@ import { mount } from '../../lib/mount.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { SettingsForm } from '../../lib/SettingsForm.tsx';
-import { loadDecisions, mailItem, settled, undecided } from '../../lib/hirify-queue.ts';
+import { mailItem, queueDecisions, undecided } from '../../lib/hirify-queue.ts';
 import { userMarks } from '../../lib/duplicates.ts';
 import { moveToFolders } from '../../lib/outcome.ts';
 import { phaseLabel, resolutionLabel, turnLabel } from '../../lib/stage.ts';
@@ -87,12 +87,12 @@ function DashboardPage() {
       void Promise.all([
         settings.hirifyKey ? hirifyQueue(settings).then((q) => q.items).catch((e) => (void logProblem('Hirify queue not read', e), [])) : [],
         mailOffers(settings).then((r) => (r.offers ?? []).map(mailItem)).catch((e) => (void logProblem('mail offers not read', e), [])),
-        loadDecisions(),
       ])
         // Those decided outside the Hirify window need nothing there either (the window marks them when opened).
-        .then(([q, offers, stored]) => {
+        .then(async ([q, offers]) => {
           const items = [...q, ...offers];
-          if (n === asked.current) setHirify(undecided(items, settled(items, stored, decidedPages(vs, m.outcomes))).length);
+          const decided = await queueDecisions(items, decidedPages(vs, m.outcomes), m.outcomes);
+          if (n === asked.current) setHirify(undecided(items, decided).length);
         })
         .catch((e) => void logProblem('Hirify queue not read', e));
       const questions = await mailQuestions(settings);

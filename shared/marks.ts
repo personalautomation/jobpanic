@@ -66,17 +66,30 @@ export const isOutcome = (o: unknown): o is Outcome => {
  * The user's marks of no folder, kept in the browser and as <root>/user-marks.json (the extension's lib/user-data.ts, the
  * companion's user-marks.ts): outcomes and rounds by the vacancy's keys (canonical addresses, analysis ids), Hirify's "Later".
  */
+/** "Later" of the Hirify window (the user's decision, 2026-12-09: an attribute of the vacancy, as its outcome): put off, to come back to. */
+export interface Later {
+  at: string;
+  title: string;
+  /** The page to open: Hirify's, or the letter's thread. */
+  url: string;
+  /** Its analysis, when it had one. */
+  id?: string;
+}
+
 export interface UserMarks {
   /** When the browser last changed any of it; '' for a copy made before it was kept. */
   changedAt: string;
   outcomes: Record<string, Outcome>;
   rounds: Record<string, number>;
-  hirifyLater: unknown[];
+  /** By the vacancy's keys (its addresses and analyses), as the outcomes. */
+  later?: Record<string, Later>;
+  /** The list of the older builds (until 2026-12-09), turned into `later` when read. */
+  hirifyLater?: unknown[];
 }
 
 export const isUserMarks = (x: unknown): x is UserMarks => {
   const d = x as UserMarks;
-  return !!d && typeof d.changedAt === 'string' && typeof d.outcomes === 'object' && !!d.outcomes && Object.values(d.outcomes).every(isOutcome) && typeof d.rounds === 'object' && !!d.rounds && Array.isArray(d.hirifyLater);
+  return !!d && typeof d.changedAt === 'string' && typeof d.outcomes === 'object' && !!d.outcomes && Object.values(d.outcomes).every(isOutcome) && typeof d.rounds === 'object' && !!d.rounds && (d.later === undefined || (typeof d.later === 'object' && !!d.later)) && (d.hirifyLater === undefined || Array.isArray(d.hirifyLater));
 };
 
 export interface Markable {

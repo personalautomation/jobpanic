@@ -43,7 +43,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   application.json (`outcome`, `interviewRounds`; `/sessions/:id/outcome`) when there is a folder and the companion answers
   (`lib/outcome.ts`), else in the browser by the vacancy's keys (`outcomes`, `interviewRounds` in `storage.local`, `lib/duplicates.ts`),
   moved to the folder by the dashboard once there is one (`moveToFolders`); the newer of the two counts. What the browser keeps of
-  no folder (those, and Hirify's "Later" list) is on the disk too, `<root>\user-marks.json` (`lib/user-data.ts`, `/user-marks`,
+  no folder (those, and "Later" of the Hirify window, an attribute of the vacancy too) is on the disk too, `<root>\user-marks.json` (`lib/user-data.ts`, `/user-marks`,
   `companion/src/user-marks.ts`): every change and every sync sends the browser's copy, and the newer copy wins whole. The newest wins against the
   refusal too; an interview after it reopens it (but an offer), and a sending after notMine/duplicate/gone. The funnel (sent → answered → interview, an interview counted
   once invited, then a step for each round held) is drawn around a zero line (the user's requests, 2026-12-08): on the left what stopped at each

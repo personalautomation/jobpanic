@@ -1,7 +1,10 @@
 // The Hirify queue as the companion and the extension both see it. The companion keeps its master copy on the disk
-// (<root>\hirify\): the decisions not yet marked read in Telegram, the vacancies shown, and what it prepared ahead
-// (the user's decisions, 2026-12-09: the browser's storage is no place for a master copy).
+// (<root>\hirify\): the window's "read" not yet marked so in Telegram, the cursor, and the state of what it prepared
+// ahead (the user's decisions, 2026-12-09: the browser's storage is no place for a master copy). Every other decision
+// is an attribute of the vacancy (`decisionsOf`).
 import type { MailOffer } from './mail.ts';
+import type { Later, Outcome } from './marks.ts';
+import { canonicalUrl } from './urls.ts';
 import type { PageCapture } from './prompt.ts';
 import type { HirifyQueueItem } from './telegram.ts';
 
@@ -84,3 +87,32 @@ export interface Prepared {
   /** When the work on it started (status reading or analysing). */
   startedAt?: string;
 }
+
+/** The address of a vacancy's page on Hirify. */
+export const hirifyPage = (slug: string) => `https://hirify.me/jobs/${slug}`;
+
+/** The vacancy's address: the letter's thread, else its page on Hirify. */
+export const pageOf = (i: QueueItem) => i.mail?.url ?? hirifyPage(i.slug);
+
+/**
+ * The decision of each item, from where it is kept (the user's decision, 2026-12-09: the vacancy's own attributes, not a
+ * list of the window's): its outcome (Не моё, Дубль, Снята), its "Later", its reveal, taken down (the companion found it so),
+ * else "read" (`seen`, the only decision the companion keeps for the window, until its message is marked read), else
+ * decided outside the window (`pages`, `decidedPages` in dashboard.ts).
+ */
+export function decisionsOf(items: QueueItem[], k: { seen: Decisions; outcomes: Record<string, Outcome>; later: Record<string, Later>; revealed: Set<string>; gone: Set<string>; pages: Set<string> }): Decisions {
+  const out: Decisions = {};
+  for (const i of items) {
+    const key = itemKey(i);
+    const page = canonicalUrl(pageOf(i));
+    const o = k.outcomes[page]?.kind;
+    const d: Decision | undefined =
+      o === 'notMine' ? 'no' : o === 'duplicate' ? 'duplicate' : o === 'gone' ? 'gone' : o ? 'elsewhere'
+      : k.later[page] ? 'later' : k.revealed.has(key) ? 'revealed' : k.seen[key] === 'seen' ? 'seen' : k.gone.has(key) ? 'gone' : k.pages.has(page) ? 'elsewhere' : undefined;
+    if (d) out[key] = d;
+  }
+  return out;
+}
+
+/** Of the window's decisions only "read" is kept (the others are the vacancy's attributes, `decisionsOf`). */
+export const toKeep = (d: Decisions): Decisions => Object.fromEntries(Object.entries(d).filter(([, v]) => v === 'seen'));

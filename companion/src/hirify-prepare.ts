@@ -7,7 +7,7 @@
 // the window has shown it (shown.json). The master copy is here, on the disk (<root>\hirify\, the sessions).
 import fs from 'node:fs';
 import path from 'node:path';
-import { AHEAD, type HirifyDecisions, type Prepared, type QueueItem, itemKey, letterPage, mailItem } from '../../shared/hirify.ts';
+import { AHEAD, type Decisions, type HirifyDecisions, type Prepared, type QueueItem, decisionsOf, itemKey, letterPage, mailItem } from '../../shared/hirify.ts';
 import { HirifyGone, readHirifyVacancy } from './hirify-vacancy.ts';
 import { inLang } from './lang.ts';
 import { mailOffers } from './mail-state.ts';
@@ -17,7 +17,9 @@ import { type SavedSettings, savedSettings } from './saved-settings.ts';
 import { hirifyQueue, telegramSetUp } from './telegram.ts';
 import { masterCvDirOf, rootDirOf, sessionsDirOf } from './routes/common.ts';
 import { analyzeVacancy } from './routes/analysis.ts';
-import { savedSessions } from './vacancy-match.ts';
+import { findSession, savedSessions } from './vacancy-match.ts';
+import { HIRIFY_FILE } from './telegram-send.ts';
+import { syncUserMarks } from './user-marks.ts';
 
 const dir = (rootDir: string) => path.join(rootDir, 'hirify');
 const readJson = <T,>(file: string, empty: T): T => {
@@ -53,6 +55,26 @@ async function queueOf(s: SavedSettings): Promise<QueueItem[]> {
 /** The analysis of a done item, when it was made here: its prompt's fingerprint. */
 const aheadOf = (s: SavedSettings, p: Prepared | undefined) =>
   p?.status === 'done' && p.sessionId ? savedSessions(sessionsDirOf(s)).find((x) => x.id === p.sessionId && x.ahead) : undefined;
+
+/**
+ * The decisions of the items, from the vacancies' attributes as the companion has them (`decisionsOf`): the window's "read",
+ * the outcomes and "Later" of vacancies without a folder (user-marks.json, the browser's copy), the reveal (hirify.json of
+ * the analysis), taken down. Those decided outside the window by a folder are not known here: usually a repeat, no cost.
+ */
+function decidedNow(s: SavedSettings, items: QueueItem[], prepared: Record<string, Prepared>): Decisions {
+  const rootDir = rootDirOf(s);
+  let marks: ReturnType<typeof syncUserMarks> = null;
+  try {
+    marks = syncUserMarks(rootDir);
+  } catch {} // damaged: only what is known otherwise
+  const revealed = new Set(items.filter((i) => {
+    const id = prepared[itemKey(i)]?.sessionId;
+    const at = id ? findSession(sessionsDirOf(s), id) : null;
+    return !!at && fs.existsSync(path.join(at, HIRIFY_FILE));
+  }).map(itemKey));
+  const gone = new Set(items.filter((i) => prepared[itemKey(i)]?.status === 'gone').map(itemKey));
+  return decisionsOf(items, { seen: readDecisions(rootDir).decided, outcomes: marks?.outcomes ?? {}, later: marks?.later ?? {}, revealed, gone, pages: new Set() });
+}
 
 /**
  * What to work on, in order: the item shown and the next AHEAD ones not decided (never done, or asked again), then
@@ -153,7 +175,8 @@ async function run(): Promise<void> {
       }
       const prompt = promptPrintOf(await readRules(masterCvDirOf(s)), s.uiLanguage);
       const stale = (p: Prepared | undefined) => aheadOf(s, p)?.prompt !== undefined && aheadOf(s, p)!.prompt !== prompt;
-      const next = plan(items, readDecisions(rootDir), readPrepared(rootDir), stale, forced).find((i) => !tried.has(itemKey(i)) || forced.has(itemKey(i)));
+      const now = readPrepared(rootDir);
+      const next = plan(items, { ...readDecisions(rootDir), decided: decidedNow(s, items, now) }, now, stale, forced).find((i) => !tried.has(itemKey(i)) || forced.has(itemKey(i)));
       if (!next) return;
       const k = itemKey(next);
       tried.add(k); // once per run: a failure of the model does not loop

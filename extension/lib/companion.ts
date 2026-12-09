@@ -340,7 +340,9 @@ export const editVacancy = (s: Settings, id: string, edit: VacancyEdit) => inSes
 /** The latest messages of the vacancy's linked chats and contacts. */
 export const telegramThreads = (s: Settings, id: string) => inSession<{ threads: TelegramThread[] }>(s, id, 'telegram/messages', {}, TELEGRAM_MS);
 /** Hirify's contacts of the analysis: its Telegram ones are linked to the vacancy by themselves. */
-export const saveHirifyContacts = (s: Settings, id: string, contacts: string[]) => inSession<{ saved: boolean }>(s, id, 'hirify', { contacts });
+export const saveHirifyContacts = (s: Settings, id: string, revealed: { links: string[]; contacts: string[] }) => inSession<{ saved: boolean }>(s, id, 'hirify', revealed);
+/** What the reveal gave for the analysis, as the companion keeps it (null: not revealed, or it did not get it). */
+export const readHirifyReveal = (s: Settings, id: string) => inSession<{ revealed: { links: string[]; contacts: string[] } | null }>(s, id, 'hirify/read', {});
 
 /** The queue of vacancies: the Hirify bot's messages not read yet. */
 export const hirifyQueue = (s: Settings) => request<HirifyQueue>(s, '/hirify/queue', {}, getLang(), TELEGRAM_MS);
@@ -352,7 +354,7 @@ export const markHirifyRead = (s: Settings, messageId: number, title: string) =>
 export const pushSettings = (s: Settings) => request<{ saved: boolean }>(s, '/settings', { settings: s }, getLang(), 15_000);
 /** The Hirify queue's state kept by the companion: what it prepared (no texts), the decisions, the item the window shows. */
 export const hirifyPrepared = (s: Settings) =>
-  request<HirifyDecisions & { prepared: Record<string, Omit<Prepared, 'read'> & { archived?: boolean }>; ready: boolean }>(s, '/hirify/prepared', folders(s), getLang(), 15_000);
+  request<HirifyDecisions & { prepared: Record<string, Omit<Prepared, 'read'> & { archived?: boolean; revealed?: boolean }>; ready: boolean }>(s, '/hirify/prepared', folders(s), getLang(), 15_000);
 /** The window shows this vacancy: the companion prepares it and the next ones (`force`: analysed again). */
 export const hirifyPrepare = (s: Settings, key: string, force = false) => request<{ prepared: Omit<Prepared, 'read'> | null }>(s, '/hirify/prepare', { ...folders(s), key, force }, getLang(), 15_000);
 /** One item whole: what Hirify gave, and its analysis once done (one made ahead for it as new: `ahead`). */

@@ -1,7 +1,6 @@
 // The panel of an original's tab (`openOriginalTab`) does the job first: the reveal, the link, the check. It runs in
 // that panel, so it is not lost when the panel that was clicked goes away (the user's decision, 2026-12-03).
-import { telegramUsername } from '../../shared/telegram.ts';
-import { saveHirifyContacts } from './companion.ts';
+import { readHirifyReveal, saveHirifyContacts } from './companion.ts';
 import { saveSource } from './engine-client.ts';
 import { type Revealed, hirifyOriginalText, revealHirify } from './hirify.ts';
 import { messageOf } from './action.ts';
@@ -48,20 +47,24 @@ export async function doneOriginalJob(tab: { url?: string; pendingUrl?: string }
  */
 async function revealAndSave(s: Settings, slug: string, id: string | undefined): Promise<Revealed> {
   const found = await revealHirify(s.hirifyKey, slug);
-  // Kept, so that the Hirify window knows it is revealed when it shows it again (no Hirify call: not every one is free).
+  // Kept with the analysis by the companion (its master copy), and in the browser: the Hirify window knows it is revealed
+  // when it shows it again (no Hirify call: not every one is free), and follows it (onReveal).
   void browser.storage.local.set({ [revealedKey(slug)]: { links: found.links, contacts: found.contacts } }).catch((e) => logProblem('Hirify reveal not kept', e));
-  const telegram = found.contacts.filter((c) => telegramUsername(c));
-  if (telegram.length && id) void saveHirifyContacts(s, id, telegram).catch((e) => logProblem('Hirify contacts not saved', e, { sessionId: id }));
+  if (id) void saveHirifyContacts(s, id, { links: found.links, contacts: found.contacts }).catch((e) => logProblem('Hirify contacts not saved', e, { sessionId: id }));
   return found;
 }
 
 const revealedKey = (slug: string) => `hirifyRevealed:${slug}`;
 
-/** What an earlier reveal of the vacancy gave, in this browser (since 2026-12-08). */
+/** What an earlier reveal of the vacancy gave: the browser's copy, else the companion's of its analysis `id` (then copied here). */
 export type SavedReveal = Pick<Revealed, 'links' | 'contacts'>;
-export async function savedReveal(slug: string): Promise<SavedReveal | undefined> {
+export async function savedReveal(slug: string, id?: string): Promise<SavedReveal | undefined> {
   const k = revealedKey(slug);
-  return (await browser.storage.local.get(k))[k] as SavedReveal | undefined;
+  const kept = (await browser.storage.local.get(k))[k] as SavedReveal | undefined;
+  if (kept || !id) return kept;
+  const { revealed } = await readHirifyReveal(await loadSettings(), id).catch(() => ({ revealed: null })); // off: not known here
+  if (revealed) await browser.storage.local.set({ [k]: revealed });
+  return revealed ?? undefined;
 }
 
 /** Calls `on` with each reveal of the vacancy saved from now on (by the original's tab too); returns the unsubscribe. */

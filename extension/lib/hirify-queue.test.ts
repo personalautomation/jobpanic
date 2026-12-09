@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { elsewhere, readUpTo, settled, undecided } from './hirify-queue.ts';
+import { decisionsOf, elsewhere, readUpTo, toKeep, undecided } from './hirify-queue.ts';
 
 const at = '2026-12-05T10:00:00.000Z';
 const item = (messageId: number, slug = `${messageId}-job`) => ({ messageId, slug, at, title: '' });
@@ -24,10 +24,26 @@ describe('readUpTo', () => {
   });
 });
 
-describe('settled', () => {
-  it('keeps the decisions of the items still queued, and decides those decided elsewhere', () => {
-    const list = [item(20, 'a'), item(20, 'b'), item(30)];
-    expect(settled(list, { '20:a': 'no', '40:x': 'no' }, new Set(['https://hirify.me/jobs/30-job']))).toEqual({ '20:a': 'no', '30:30-job': 'elsewhere' });
+describe('decisionsOf', () => {
+  const page = (slug: string) => `https://hirify.me/jobs/${slug}`;
+  const none = { seen: {}, outcomes: {}, later: {}, revealed: new Set<string>(), gone: new Set<string>(), pages: new Set<string>() };
+  it('reads each decision from the vacancy\'s attributes, not from a list of the window', () => {
+    const list = [item(10, 'a'), item(20, 'b'), item(20, 'c'), item(30, 'd'), item(40, 'e'), item(50, 'f'), item(60, 'g'), item(70, 'h')];
+    const d = decisionsOf(list, {
+      seen: { '30:d': 'seen', '10:a': 'no' }, // an old build's "no" here counts for nothing: the outcome does
+      outcomes: { [page('a')]: { kind: 'notMine', at }, [page('b')]: { kind: 'duplicate', at }, [page('h')]: { kind: 'offer', at } },
+      later: { [page('c')]: { at, title: '', url: page('c') } },
+      revealed: new Set(['40:e']),
+      gone: new Set(['50:f']),
+      pages: new Set([page('g')]),
+    });
+    expect(d).toEqual({ '10:a': 'no', '20:b': 'duplicate', '20:c': 'later', '30:d': 'seen', '40:e': 'revealed', '50:f': 'gone', '60:g': 'elsewhere', '70:h': 'elsewhere' });
+  });
+  it('an outcome taken away undecides it', () => {
+    expect(decisionsOf([item(10, 'a')], none)).toEqual({});
+  });
+  it('keeps only "read" for the companion', () => {
+    expect(toKeep({ '1:a': 'no', '2:b': 'seen', '3:c': 'later' })).toEqual({ '2:b': 'seen' });
   });
 });
 

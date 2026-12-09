@@ -48,7 +48,7 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
   useEffect(() => void loadSettings().then((s) => setApiKey(s.hirifyKey)), []);
   useEffect(() => {
     if (!inPlace || !slug) return;
-    void savedReveal(slug).then(setKnown).catch((e) => logProblem('Hirify reveal not read back', e));
+    void savedReveal(slug, d.sessionId).then(setKnown).catch((e) => logProblem('Hirify reveal not read back', e));
     void browser.windows.getCurrent().then((w) => setWindowId(w.id)).catch((e) => logProblem('Hirify window id not read', e));
     // Revealed by the tab opened from here: decided in the window now, not on the click (a failed first reveal decides nothing).
     return onReveal(slug, (r) => (setKnown(r), revealed.current?.()));

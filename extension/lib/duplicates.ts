@@ -7,8 +7,8 @@
 // With a folder, they are kept in its application.json instead (`lib/outcome.ts`); here those of vacancies without one, those
 // set while the companion was off, and those of the decision bar and the Hirify window (which do not know the folder), until
 // the dashboard moves them there.
-import type { Outcome, UserOutcome } from '../../shared/marks.ts';
-import { changed } from './user-data.ts';
+import type { Later, Outcome, UserOutcome } from '../../shared/marks.ts';
+import { changed, laterOf } from './user-data.ts';
 
 import { type UserMarks, duplicateKey } from './marks-of.ts';
 
@@ -17,6 +17,7 @@ export { duplicateKey, outcomeOf, roundsOf } from './marks-of.ts';
 
 const OUTCOMES = 'outcomes';
 const ROUNDS = 'interviewRounds';
+const LATER = 'later';
 /** The lists of the older builds, moved into `outcomes` when read; in the order they counted (a key on two keeps the first). */
 const OLD = { gone: 'gone', duplicates: 'duplicate', notMine: 'notMine' } as const;
 
@@ -35,6 +36,22 @@ export async function userMarks(): Promise<UserMarks> {
     await changed();
   }
   return { outcomes, rounds: (got[ROUNDS] as Record<string, number> | undefined) ?? {} };
+}
+
+/** "Later" of the Hirify window, by the vacancy's keys (lib/user-data.ts turns the older list into it on the first sync). */
+export async function laterMarks(): Promise<Record<string, Later>> {
+  const got = await browser.storage.local.get([LATER, 'hirifyLater']);
+  return { ...laterOf(got.hirifyLater as unknown[] | undefined), ...((got[LATER] as Record<string, Later> | undefined) ?? {}) };
+}
+
+/** On: "Later" on every key of the vacancy; off: taken away from every key of the page `url` it was put off with. */
+export async function setLater(keys: string[], value: Omit<Later, 'at'>, on: boolean): Promise<Record<string, Later>> {
+  const later = await laterMarks();
+  if (on) for (const k of keysOf(keys)) later[k] = { ...value, at: new Date().toISOString() };
+  else for (const [k, l] of Object.entries(later)) if (l.url === value.url || keysOf(keys).includes(k)) delete later[k];
+  await browser.storage.local.set({ [LATER]: later });
+  await changed();
+  return later;
 }
 
 /** The keys whose change changes them, for `storage.onChanged`. */

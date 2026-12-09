@@ -6,7 +6,6 @@ import { tr } from '../../../shared/i18n.ts';
 import { findSession } from '../vacancy-match.ts';
 import { audit } from '../audit.ts';
 import type { AuditEntry } from '../../../shared/mail.ts';
-import { telegramUsername } from '../../../shared/telegram.ts';
 import { HIRIFY_BOT, hirifyArrivals, hirifyQueue, markHirifyRead } from '../telegram.ts';
 import { HIRIFY_FILE } from '../telegram-send.ts';
 import { type Folders, type Settings, rootDirOf, sessionsDirOf, jsonOr400, fromTelegram, bodyOf } from './common.ts';
@@ -18,8 +17,21 @@ import { markShown } from '../sessions.ts';
 import { findMatches, savedSessions } from '../vacancy-match.ts';
 import { savedResponse } from './analysis.ts';
 
-/** An entry without what Hirify gave (the texts): what the window polls. */
-const brief = ({ read, ...p }: Prepared) => ({ ...p, ...(read?.archived && { archived: true }) });
+/** What the reveal gave for an analysis (its hirify.json; one saved before 2026-12-09 has only its Telegram contacts); null when not revealed. */
+function revealedIn(dir: string): { links: string[]; contacts: string[] } | null {
+  try {
+    const { links, contacts } = JSON.parse(fs.readFileSync(path.join(dir, HIRIFY_FILE), 'utf8')) as { links?: string[]; contacts?: string[] };
+    return { links: links ?? [], contacts: contacts ?? [] };
+  } catch {
+    return null;
+  }
+}
+
+/** An entry without what Hirify gave (the texts): what the window polls. `revealed`: its analysis was revealed (hirify.json). */
+const brief = ({ read, ...p }: Prepared, sessionsDir?: string) => {
+  const dir = sessionsDir && p.sessionId ? findSession(sessionsDir, p.sessionId) : null;
+  return { ...p, ...(read?.archived && { archived: true }), ...(dir && revealedIn(dir) && { revealed: true }) };
+};
 
 export function hirifyRoutes(app: Hono) {
   /**
@@ -33,11 +45,34 @@ export function hirifyRoutes(app: Hono) {
     return { saved: !!saved };
   }));
 
+  /**
+   * What Hirify's reveal gave for the analysis (the panel's "Open the original", the window's "Apply"): the master copy of
+   * it (the user's decision, 2026-12-09; the browser keeps a copy); its Telegram contacts are linked to the vacancy by
+   * themselves (autoTelegram). An analysis the companion does not have yet is skipped: the same reveal again is free.
+   */
+  app.post('/sessions/:id/hirify', jsonOr400(async (c) => {
+    const b = await bodyOf<Folders & { contacts?: unknown; links?: unknown }>(c);
+    const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x.trim()) : []);
+    const contacts = strings(b.contacts);
+    const links = strings(b.links);
+    const dir = findSession(sessionsDirOf(b), c.req.param('id')!);
+    if (!dir || !(contacts.length || links.length)) return { saved: false };
+    fs.writeFileSync(path.join(dir, HIRIFY_FILE), JSON.stringify({ at: new Date().toISOString(), links, contacts }, null, 2));
+    return { saved: true };
+  }));
+
+  /** What the reveal gave for the analysis, kept here; null when it was not revealed (or the companion did not get it). */
+  app.post('/sessions/:id/hirify/read', jsonOr400(async (c) => {
+    const dir = findSession(sessionsDirOf(await bodyOf<Folders>(c)), c.req.param('id')!);
+    return { revealed: dir ? revealedIn(dir) : null };
+  }));
+
   /** The queue's state: what is prepared (without the texts), the decisions not yet marked read, the item the window shows. */
   app.post('/hirify/prepared', jsonOr400(async (c) => {
-    const rootDir = rootDirOf(await bodyOf<Folders>(c));
+    const b = await bodyOf<Folders>(c);
+    const rootDir = rootDirOf(b);
     const prepared = readPrepared(rootDir);
-    return { prepared: Object.fromEntries(Object.entries(prepared).map(([k, p]) => [k, brief(p)])), ...readDecisions(rootDir), ready: !!savedSettings() };
+    return { prepared: Object.fromEntries(Object.entries(prepared).map(([k, p]) => [k, brief(p, sessionsDirOf(b))])), ...readDecisions(rootDir), ready: !!savedSettings() };
   }));
 
   /** The window shows this item: it and the next ones are prepared (`force`: analysed again, ↻). */
