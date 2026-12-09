@@ -359,7 +359,7 @@ export function HirifyWindow() {
     : shownVacancy?.resolution === 'duplicate' ? 'duplicate' : shownVacancy?.resolution === 'notMine' ? 'no' : shownVacancy?.resolution === 'gone' ? 'gone'
     : item && later[canonicalUrl(pageOf(item))] ? 'later' : undefined;
   const pressed = (d: Decision) => ({ 'aria-pressed': chosen === d });
-  // Its likely next step pulses, while it is not decided here (lib/likely.ts; in Hirify's archive "Снята").
+  // Its likely next step pulses, while no button's choice is made here (lib/likely.ts; in Hirify's archive "Снята").
   // A reveal, a view or a sending elsewhere is no choice of a button (after a reload of the window they come back as decisions).
   // Sent since it was shown (back from the original's page): `next`, "Следующая" pulses (the user, 2026-12-09).
   const open = !decision || decision === 'revealed' || decision === 'seen' || decision === 'elsewhere';
