@@ -5,7 +5,7 @@ import { withLog } from './problems.ts';
 import { rawCost, sumCosts } from './price.ts';
 import { RESUMES_END } from './prompt.ts';
 
-export interface ApiCall {
+interface ApiCall {
   model: string;
   effort: 'low' | 'medium' | 'high' | 'xhigh' | 'max';
   system: string;

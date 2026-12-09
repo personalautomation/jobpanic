@@ -63,7 +63,7 @@ export interface Score {
 
 export type Industry = 'crypto' | 'pharma' | 'banking' | 'none';
 
-export const QUESTION_IDS: QuestionId[] = ['q1', 'q2', 'q3', 'qs', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10'];
+const QUESTION_IDS: QuestionId[] = ['q1', 'q2', 'q3', 'qs', 'q4', 'q5', 'q6', 'q7', 'q8', 'q9', 'q10'];
 
 /** The number a line shows, in the panel and the report: its place in QUESTION_IDS (qs = 4, q8 = 9). */
 export const lineNumber = (id: QuestionId): number => QUESTION_IDS.indexOf(id) + 1;
@@ -142,7 +142,7 @@ const FAILING = ['q1', 'q2', 'q3'] as const;
 export const FILTERS: QuestionId[] = [...FAILING, 'qs'];
 
 /** The pay stated is below the minimum: a red flag, not a failed filter (the user's decision, 2026-12-08). */
-export const lowPay = (r: AnalysisResult): boolean => r.answers.qs?.answer === 'no';
+const lowPay = (r: AnalysisResult): boolean => r.answers.qs?.answer === 'no';
 /** Far below the minimum (qs_far): its "no" is red (the user's decision, 2026-12-08). */
 export const farLowPay = (r: AnalysisResult): boolean => lowPay(r) && r.payFar?.answer === 'yes';
 
@@ -150,7 +150,7 @@ export const farLowPay = (r: AnalysisResult): boolean => lowPay(r) && r.payFar?.
  * In the copied report the justification is shown for filters when the answer is "no", for 4-8 when
  * "yes", always for 9 and 10. In the panel every line has it behind a collapsed <details>.
  */
-export function showsJustification(id: QuestionId, a: Answer): boolean {
+function showsJustification(id: QuestionId, a: Answer): boolean {
   if (id === 'q9' || id === 'q10') return true;
   return FILTERS.includes(id) ? a.answer === 'no' : a.answer === 'yes';
 }
@@ -346,7 +346,7 @@ export const RESULT_JSON_SCHEMA = {
   additionalProperties: false,
 };
 
-export const B_PREFIX = 'The company is looking for a';
+const B_PREFIX = 'The company is looking for a';
 
 /** Enforces the plain-text rules for step B in code, not only in the prompt. */
 export function cleanLookingFor(text: string): string {

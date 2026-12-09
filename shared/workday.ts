@@ -2,7 +2,7 @@
 // browser) with curl; the request and the reading of its answer are the same.
 import type { BoardRef } from './source.ts';
 
-export interface WorkdayRequest {
+interface WorkdayRequest {
   url: string;
   body: object;
   /** Jobs in the answer; null when it is not a list of jobs (refused, an error page). */

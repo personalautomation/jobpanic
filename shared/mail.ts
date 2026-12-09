@@ -99,8 +99,7 @@ export interface LetterMeeting {
   unsure?: boolean;
 }
 
-/** The model's answer about a letter (companion/src/mail-judge.ts JUDGE_SCHEMA), as kept in application.json. */
-/** `date`: the letter's. */
+/** The model's answer about a letter (companion/src/mail-judge.ts JUDGE_SCHEMA), as kept in application.json; `date`: the letter's. */
 export function letterFacts(x: { asks: boolean; meeting: string; deadline: boolean; held: boolean; cancelled?: boolean; unsure?: boolean }, date: string): Pick<MailRef, 'asks' | 'meeting'> {
   const day = /^\d{4}-\d\d-\d\d$/.test(x.meeting);
   // A time that is none ("to be confirmed") is left out.
@@ -138,7 +137,7 @@ export interface MailQuestion {
   title: string;
   /** Its vacancy is certain, only the meaning is asked about. */
   linked: boolean;
-  letters: Pick<MailRef, 'id' | 'url' | 'date' | 'from' | 'subject' | 'kind' | 'asks'>[];
+  letters: (MailBrief & Pick<MailRef, 'asks'>)[];
 }
 
 /** A letter saved to its vacancy folder. */
@@ -176,7 +175,7 @@ export interface MailReport {
   read: number;
   linked: LinkedLetter[];
   /** Read, but about no application. */
-  unlinked: Pick<MailRef, 'id' | 'url' | 'date' | 'from' | 'subject' | 'kind'>[];
+  unlinked: MailBrief[];
   /** Moved to the trash in Gmail, also those of earlier checks. */
   trashed: number;
   /** Which (older reports lack it). */
@@ -266,7 +265,7 @@ export function addReported(old: Pick<MailReport, 'sentMarked' | 'newEmails'>, m
  * Gmail: trash, label, create-label, draft and send (the application letter with the resume: a draft, or sent on the
  * user's click). Telegram: send (the application, a message with the resume file), read (the Hirify queue).
  */
-export type AuditAction = 'trash' | 'label' | 'create-label' | 'draft' | 'send' | 'read';
+type AuditAction = 'trash' | 'label' | 'create-label' | 'draft' | 'send' | 'read';
 
 /** The outside service a change was made in (lines written before there was a channel are Gmail's). */
 export type AuditChannel = 'gmail' | 'telegram';
@@ -308,8 +307,7 @@ export interface MailAudit {
   since?: string;
   /** The newest first. */
   events: AuditEntry[];
-  /** Still to be done by the next check. */
-  /** `loose`: Hirify's refusals of applications that are no vacancy here, to the trash too. */
+  /** Still to be done by the next check; `loose`: Hirify's refusals of applications that are no vacancy here, to the trash too. */
   waiting: { trash: AuditLetter[]; label: MailBrief[]; loose?: MailBrief[] };
   letters: AuditLetter[];
   emails: (ReportedApplication & { emails: VacancyEmail[] })[];

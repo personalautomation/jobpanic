@@ -9,7 +9,7 @@ export const SAME_SIMILARITY = 0.85;
 /** A repeat by its text this close is shown as sure (the panel's badge); between SAME_SIMILARITY and it, as likely. */
 export const SURE_SIMILARITY = 0.95;
 /** Similar vacancy (e.g. a reposted or edited ad): shown as a hint, analysis still runs. */
-export const SIMILAR_SIMILARITY = 0.6;
+const SIMILAR_SIMILARITY = 0.6;
 /** A shorter text (a heading, a stray selection) is not a vacancy. */
 export const MIN_TEXT = 200;
 
@@ -32,6 +32,17 @@ export interface Match {
   same: boolean;
 }
 
+/**
+ * The shingles of a saved analysis, kept with it: the companion keeps its sessions between calls and compares every
+ * one on each analysis (several times). Built again when its text is not the one they were made of.
+ */
+const shinglesOf = new WeakMap<Analysed, { text: string; set: Set<string> }>();
+function savedShingles(s: Analysed): Set<string> {
+  let got = shinglesOf.get(s);
+  if (got?.text !== s.description) shinglesOf.set(s, (got = { text: s.description, set: shingles(s.description) }));
+  return got.set;
+}
+
 /** Analyses of this vacancy or similar ones, best first. */
 export function matchAnalysed(list: Iterable<Analysed>, page: { url: string; description: string }): Match[] {
   const url = canonicalUrl(page.url);
@@ -41,7 +52,7 @@ export function matchAnalysed(list: Iterable<Analysed>, page: { url: string; des
     // Never answer a repeat with the analysis of a scrap.
     if (s.description.length < MIN_TEXT) continue;
     const sameUrl = !!url && canonicalUrl(s.url) === url; // saved keys may come from older rules
-    const sim = shingleSimilarity(wanted, shingles(s.description));
+    const sim = shingleSimilarity(wanted, savedShingles(s));
     if (sameUrl || sim >= SIMILAR_SIMILARITY) {
       out.push({ sessionId: s.id, createdAt: s.createdAt, similarity: sim, sameUrl, same: sameUrl || sim >= SAME_SIMILARITY });
     }

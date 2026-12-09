@@ -16,7 +16,7 @@ export interface Mark {
 }
 
 /** The user's own outcomes of a vacancy (the user's decisions, 2026-12-05): one at a time, a new one replaces the old. */
-export const USER_OUTCOMES = ['duplicate', 'notMine', 'gone', 'offer', 'withdrawn'] as const;
+const USER_OUTCOMES = ['duplicate', 'notMine', 'gone', 'offer', 'withdrawn'] as const;
 export type UserOutcome = (typeof USER_OUTCOMES)[number];
 export interface Outcome {
   kind: UserOutcome;
@@ -133,7 +133,7 @@ export function applyClick(app: Markable, m: Pick<Mark, 'kind' | 'value' | 'at'>
 type SavedLetter = { kind: string; from: string; url: string; date: string };
 
 /** The first letter that says the application was sent: a receipt, a refusal, an invitation, or the user's own letter. */
-export const sentLetter = (mail: SavedLetter[] = []): SavedLetter | undefined =>
+const sentLetter = (mail: SavedLetter[] = []): SavedLetter | undefined =>
   [...mail].sort((a, b) => a.date.localeCompare(b.date)).find((m) => m.kind !== 'other' || writerOf(m) === 'me');
 
 /** What says it was sent without its mark: the first such letter, a refusal or an interview (clicked, by a letter or added by hand); the earliest. */
@@ -174,4 +174,4 @@ export const inOrder = (marks: Mark[]): Mark[] =>
   [...marks].sort((a, b) => a.kind.localeCompare(b.kind) || a.at.localeCompare(b.at));
 
 export const isMark = (v: any): v is Mark =>
-  typeof v?.id === 'string' && ['applied', 'interview', 'rejected'].includes(v.kind) && typeof v.value === 'boolean' && !Number.isNaN(Date.parse(v.at));
+  typeof v?.id === 'string' && ['applied', 'interview', 'rejected'].includes(v.kind) && typeof v.value === 'boolean' && typeof v.at === 'string' && !Number.isNaN(Date.parse(v.at));

@@ -45,7 +45,7 @@ export function processRaw(raw: unknown): PostProcessed {
 /** clientId becomes part of nothing on the disk but meta.json; `rules` names files, so only known names pass. */
 export function isHandoff(v: any): v is Handoff {
   return (
-    typeof v?.clientId === 'string' && /^[\w-]{8,64}$/.test(v.clientId) && !Number.isNaN(Date.parse(v.at)) &&
+    typeof v?.clientId === 'string' && /^[\w-]{8,64}$/.test(v.clientId) && typeof v.at === 'string' && !Number.isNaN(Date.parse(v.at)) &&
     typeof v.page?.url === 'string' && typeof v.page.description === 'string' && typeof v.model === 'string' &&
     typeof v.system === 'string' && typeof v.user === 'string' && (v.raw !== undefined || typeof v.error === 'string') &&
     (v.sourceOf === undefined || typeof v.sourceOf === 'string') &&
