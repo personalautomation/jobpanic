@@ -6,7 +6,7 @@
   worse than missing a repeat. A key is its own key, and saved keys are brought to the current rules) or text
   similarity >= 85% (sessions whose saved text is under 200 characters never count; Jaccard of 3-word shingles of the description; 60-85% = "similar", shown as a hint).
   Thresholds in `shared/match.ts`. A repeat is answered from the earlier session
-  (`cached: true`, no LLM call); "↻ Заново" under the analysis (beside the model) sends `force`. No banner says "analysed before"
+  (`cached: true`, no LLM call); "↻ Проанализировать заново" under the analysis (beside the model) sends `force`. No banner says "analysed before"
   (the user's decision, 2026-12-09: it told nothing); only a repeat found from another address (the same vacancy from another
   source, `cachedBy.sameUrl` false) gets one line: the text's similarity (green when sure) and what became of that vacancy.
   An application to it is shown as before ("Уже откликались", the other applications to the company). "Дубль" of a repeat found by its text on another page

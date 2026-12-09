@@ -224,7 +224,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
         <Tools d={d} linked={linked} />
         <p className="muted small">
           {/* Analysed again (after a rule changed, or a repeat that is not this vacancy): the only place, the banner of a repeat is gone. */}
-          <a href="#" title={tr('Проанализировать заново: новый платный вызов', 'Analyse again: a new paid call')} onClick={(e) => (e.preventDefault(), onForce())}>↻ {tr('Заново', 'Again')}</a> · {d.model}
+          <a href="#" title={tr('Проанализировать заново: новый платный вызов', 'Analyse again: a new paid call')} onClick={(e) => (e.preventDefault(), onForce())}>↻ {tr('Проанализировать заново', 'Analyse again')}</a> · {d.model}
           {d.sessionPath && ` · ${tr('лог', 'log')}: ${d.sessionPath}`}
         </p>
       </footer>
