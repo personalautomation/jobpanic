@@ -92,8 +92,9 @@ foreach ($win in @((New-Object -ComObject Shell.Application).Windows())) {
 }
 "closed $n"
 `,
-  // After "Отклик отправлен": the copy is done. Saved first (nothing typed in it is lost), then closed;
-  // a hidden Word left with no documents (one we started) quits.
+  // Before an application is sent (a failure stops the sending: what goes out is what was saved) and after
+  // "Отклик отправлен" (best effort). Saved first (nothing typed in it is lost), then closed; a hidden Word left
+  // with no documents (one we started) quits.
   'close-doc.ps1': COMMON + String.raw`
 $w = Get-Word
 $d = Find-Doc $w $Path
@@ -218,13 +219,16 @@ export async function closeFolderWindows(folder: string): Promise<void> {
 
 /** Saves and closes the resume in Word if it is open; throws when Word could not (before sending: what goes out is what was saved). */
 export async function saveAndCloseDocument(file: string): Promise<void> {
-  await runScript('close-doc.ps1', file, 30_000);
+  await runScript('close-doc.ps1', file, 30_000).catch((e) => {
+    const why = e instanceof Error ? e.message : String(e);
+    throw new Error(tr(`Word не смог сохранить резюме, ничего не отправлено. Сохраните его в Word и попробуйте снова. ${why}`, `Word could not save the resume, so nothing was sent. Save it in Word and try again. ${why}`));
+  });
 }
 
 /** Saves and closes the resume in Word if it is open (after the application went out). Best effort. */
 export async function closeDocument(file: string): Promise<void> {
   try {
-    await saveAndCloseDocument(file);
+    await runScript('close-doc.ps1', file, 30_000);
   } catch (e) {
     console.error(`Не удалось закрыть документ в Word: ${e instanceof Error ? e.message : e}`);
   }
