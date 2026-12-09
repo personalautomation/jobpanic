@@ -7,8 +7,9 @@ start="\"$node_bin\" \"$here/src/server.ts\""
 node_dir="$(dirname "$node_bin"):"
 # Node from nvm: its default version is looked up on every start, since an upgrade removes the old version's folder
 # (a fixed path then fails with 203/EXEC and the service stays down).
-nvm_sh="${NVM_DIR:-$HOME/.nvm}/nvm.sh"
-if [[ "$node_bin" == "${NVM_DIR:-$HOME/.nvm}/"* && -f "$nvm_sh" ]]; then
+nvm_dir="${NVM_DIR:-$HOME/.nvm}"
+nvm_sh="$nvm_dir/nvm.sh"
+if [[ "$node_bin" == "$nvm_dir/"* && -f "$nvm_sh" ]]; then
   start="/bin/bash -c '. \"$nvm_sh\" --no-use && nvm use default >/dev/null && exec node \"$here/src/server.ts\"'"
   node_dir="" # nvm use puts the default version's folder on PATH
 fi
