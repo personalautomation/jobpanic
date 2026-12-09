@@ -19,7 +19,7 @@ import { RULE_FILES, type Rules, buildPromptFrom, isRules, localRuleName } from 
 import { WEB_SCHEMA, WEB_SYSTEM, type WebAnswer, type WebSearch, type WebVacancy, webPrompt, webSearch } from '../../shared/source.ts';
 import { withLog } from '../../shared/problems.ts';
 import { canonicalUrl, hostOf, withRole } from '../../shared/urls.ts';
-import { type AnalyzeResponse, type Application, CompanionOffline, type HistoryData, type SavedVacancy, type SessionMeta, folders, request } from './companion.ts';
+import { type AnalyzeResponse, type Application, CompanionOffline, type HistoryData, type SavedVacancy, type SessionMeta, folders, pushSettings, request } from './companion.ts';
 import type { Analyzed, ChatQuestion, ChatReply, ChatState, Dashboard, Checked, EngineRequest, History, KnownStatus, LocalAnswer, Refused, Saved } from './engine-client.ts';
 import type { PageCapture } from './extract.ts';
 import { logProblem, sendProblems, withDetails } from './problems.ts';
@@ -321,6 +321,8 @@ async function sync(s: Settings): Promise<boolean> {
   return oneAtATime(async () => {
     const rules = await companion<Rules>(s, '/rules', { settings: folders(s) });
     if (!rules) return false;
+    // Kept by the companion for the work it does by itself (the Hirify queue prepared ahead); an older one has no such route.
+    void pushSettings(s).catch((e) => logProblem('settings not sent to the companion', e));
     if (isRules(rules)) await store.putRules(rules);
     for (;;) {
       const known = await store.listVacancyIds();
@@ -609,7 +611,7 @@ export function serveChat(port: { postMessage: (m: ChatReply) => void; onMessage
 }
 
 /** Chrome stops an idle background worker after 30 s; any extension API call starts the count again. */
-export async function keepAwake<T>(job: () => Promise<T>): Promise<T> {
+async function keepAwake<T>(job: () => Promise<T>): Promise<T> {
   const t = setInterval(() => browser.runtime.getPlatformInfo(), 20_000);
   try {
     return await job();

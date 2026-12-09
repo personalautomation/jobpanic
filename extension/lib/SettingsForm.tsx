@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { type Lang, setLang, tr } from '../../shared/i18n.ts';
 import { HIRIFY_MCP, checkHirify } from './hirify.ts';
 import { type Settings, loadSettings, saveSettings } from './settings.ts';
+import { pushSettings } from './companion.ts';
 import { TelegramSettings } from './TelegramSettings.tsx';
 
 const models = (): [id: string, label: string][] => [
@@ -70,8 +71,8 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
       {standalone && <h2>JobPanic: {tr('настройки', 'settings')}</h2>}
       <p className="hint">
         {tr(
-          'JobPanic ничего не собирает: нет аналитики, счётчиков и своих серверов. Всё хранится на вашем компьютере: в браузере и в папке ниже. Текст вакансии уходит только в Claude (по вашему ключу API или подписке), ключ Hirify только в Hirify, письма Gmail читает ваш Claude, отклик в Telegram уходит только по вашей кнопке. Поиск первоисточника (ниже) спрашивает открытые списки вакансий сайтов подбора по названию компании и открывает страницы-кандидаты в фоновых вкладках.',
-          'JobPanic collects nothing: no analytics, no counters, no servers of its own. Everything is stored on your computer: in the browser and in the folder below. The vacancy text goes only to Claude (with your API key or subscription), the Hirify key only to Hirify, Gmail letters are read by your own Claude, and an application in Telegram goes only on your click. The original posting search (below) asks the public job lists of job sites by the company’s name and opens candidate pages in background tabs.',
+          'JobPanic ничего не собирает: нет аналитики, счётчиков и своих серверов. Всё хранится на вашем компьютере: в браузере и в папке ниже. Текст вакансии уходит только в Claude (по вашему ключу API или подписке), ключ Hirify только в Hirify и вашему companion на этом компьютере, письма Gmail читает ваш Claude, отклик в Telegram уходит только по вашей кнопке. Поиск первоисточника (ниже) спрашивает открытые списки вакансий сайтов подбора по названию компании и открывает страницы-кандидаты в фоновых вкладках.',
+          'JobPanic collects nothing: no analytics, no counters, no servers of its own. Everything is stored on your computer: in the browser and in the folder below. The vacancy text goes only to Claude (with your API key or subscription), the Hirify key only to Hirify and to your companion on this computer, Gmail letters are read by your own Claude, and an application in Telegram goes only on your click. The original posting search (below) asks the public job lists of job sites by the company’s name and opens candidate pages in background tabs.',
         )}
       </p>
       <form
@@ -79,6 +80,8 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
           e.preventDefault();
           await saveSettings(s);
           setStatus(tr('Сохранено.', 'Saved.'));
+          // The companion keeps them for the Hirify queue it prepares ahead; off, it gets them at the next sync.
+          void pushSettings(s).catch(() => {});
         }}
       >
         <label>{tr('Язык интерфейса', 'Interface language')}</label>
@@ -127,8 +130,8 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
           {tr('Создайте ключ в разделе API на странице ', 'Create a key in the API section of ')}
           <a href="https://hirify.me/account/mcp-api" target="_blank" rel="noreferrer">hirify.me/account/mcp-api</a>
           {tr(
-            '. Хранится локально в Chrome и отправляется только в Hirify. С ключом на страницах вакансий Hirify в панели есть кнопка «Открыть оригинал»; первоисточник там сам больше не ищется.',
-            '. Stored locally in Chrome and sent only to Hirify. With a key the panel has the button “Open the original” on Hirify’s vacancy pages; the original posting is no longer searched for there by itself.',
+            '. Хранится локально в Chrome и у вашего companion (он заранее читает и анализирует очередь Hirify), отправляется только в Hirify. С ключом на страницах вакансий Hirify в панели есть кнопка «Открыть оригинал»; первоисточник там сам больше не ищется.',
+            '. Stored locally in Chrome and by your companion (it reads and analyses the Hirify queue ahead), sent only to Hirify. With a key the panel has the button “Open the original” on Hirify’s vacancy pages; the original posting is no longer searched for there by itself.',
           )}
         </div>
 

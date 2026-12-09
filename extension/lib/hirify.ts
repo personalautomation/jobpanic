@@ -4,10 +4,8 @@
 import { tr } from '../../shared/i18n.ts';
 import { hostOf, isLink, isLinkedIn } from '../../shared/urls.ts';
 import { withLog } from '../../shared/problems.ts';
-import { logProblem, withDetails } from './problems.ts';
-import type { PageCapture } from './extract.ts';
+import { withDetails } from './problems.ts';
 import { type HirifyApplication, telegramUsername } from '../../shared/telegram.ts';
-import { hirifyPage } from './hirify-queue.ts';
 
 const API = 'https://api.hirify.me/api/agent';
 /** For Claude, not for the extension: the sign-in is in the browser, there is no key. */
@@ -168,103 +166,4 @@ function plain(html: string): string {
     .replace(/ *\n */g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
-}
-
-/** The vacancy as Hirify's API gives it: the fields are not documented, so all are optional. */
-export interface HirifyVacancy {
-  title?: string;
-  company?: string;
-  company_masked?: boolean;
-  description?: string;
-  cities?: string[];
-  regions?: { name?: string; name_en?: string }[];
-  specializations?: { name?: string; name_en?: string }[];
-  work_format?: string[];
-  work_type?: string;
-  remote_type?: string;
-  grades?: string[];
-  english_level?: string;
-  skills?: string[];
-  salary?: { min?: number | null; max?: number | null; currency?: string } | null;
-  /** How the salary stands on its market: Hirify's statistics of similar vacancies. */
-  salary_stats?: { primary?: { period?: string; currency?: string; median?: number; p25?: number; p75?: number; sufficient?: boolean } | null } | null;
-  created_at?: string;
-}
-
-/** The vacancy was taken down: the API does not know it, and its page on Hirify says so. */
-export class HirifyGone extends Error {
-  constructor() {
-    super(tr('Вакансию сняли с Hirify.', 'The vacancy was taken down from Hirify.'));
-  }
-}
-
-/** Hirify's banner on the page of a vacancy taken down after complaints (seen 2026-12-02, in Russian without cookies). */
-const TAKEN_DOWN = /сняли её с публикации|Подозрительная вакансия|removed it from publication|Suspicious (?:job|vacancy)/i;
-/** Hirify's banner on the page of a vacancy closed (seen 2026-12-08): still shown and analysed, "Снята" is suggested. */
-const ARCHIVED = /Эта вакансия в архиве|This (?:job|vacancy) is archived/i;
-
-/** The text of a page's markup: block by block, scripts and styles left out. */
-function textOf(html: string): { title: string; text: string } {
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  doc.querySelectorAll('script, style, noscript, svg').forEach((e) => e.remove());
-  const root = doc.querySelector('main') ?? doc.body;
-  const lines: string[] = [];
-  const walk = (n: Node) => {
-    if (n.nodeType === Node.TEXT_NODE) {
-      const t = n.textContent?.replace(/\s+/g, ' ').trim();
-      if (t) lines.push(t);
-    } else n.childNodes.forEach(walk);
-  };
-  if (root) walk(root);
-  return { title: doc.querySelector('h1')?.textContent?.trim() ?? '', text: lines.join('\n') };
-}
-
-/**
- * The API does not know the vacancy: its page on Hirify (the link of the bot's message), without the site's cookies
- * (Hirify's terms). Taken down only on Hirify's own word for it (seen 2026-12-02): 410 with "Job no longer available"
- * about this very vacancy, or the page's banner of one taken down after complaints; any other failure (a 404, a 5xx, a
- * page of nginx) may be Hirify broken. A live page gives the text to analyse; the window shows the page itself.
- * `archived`: the page says the vacancy is in the archive (closed): the window suggests "Снята".
- */
-async function fromSite(slug: string): Promise<{ page: PageCapture; archived: boolean }> {
-  const r = await fetch(hirifyPage(slug), { credentials: 'omit', signal: AbortSignal.timeout(15_000) }).catch(() => null);
-  const status = r?.status ?? 0;
-  if (status === 410) {
-    const body = (await r!.json().catch(() => null)) as { statusMessage?: string; data?: { vacancy_id?: number } } | null;
-    if (/no longer available/i.test(body?.statusMessage ?? '') && String(body?.data?.vacancy_id) === slug.match(/^\d+/)?.[0]) throw new HirifyGone();
-  }
-  if (status === 200) {
-    const { title, text } = textOf(await r!.text());
-    if (TAKEN_DOWN.test(text)) throw new HirifyGone();
-    if (text.length >= 200) return { page: { url: hirifyPage(slug), pageTitle: title, title, company: '', header: title, description: text, source: 'page' }, archived: ARCHIVED.test(text) };
-  }
-  throw withDetails(
-    withLog(new Error(tr(`API Hirify не знает эту вакансию, а её страницу прочитать не удалось${status ? ` (HTTP ${status})` : ''}. Откройте её по ссылке «Открыть на hirify.me».`, `Hirify's API does not know this vacancy, and its page could not be read${status ? ` (HTTP ${status})` : ''}. Open it with "Open on hirify.me".`)), 'vacancy not found'),
-    { expected: true, status: 404 },
-  );
-}
-
-/**
- * The vacancy, and its page as if captured from it: its title, company and text from the API (one of the day's 1000
- * reads). `vacancy` is missing when only Hirify's page has it (`fromSite`).
- */
-export async function readHirifyVacancy(key: string, slug: string): Promise<{ vacancy?: HirifyVacancy; page: PageCapture; original?: boolean; archived?: boolean }>;
-/** `site` false (the background worker, which cannot parse a page): null when only Hirify's page has it. */
-export async function readHirifyVacancy(key: string, slug: string, site: false): Promise<{ vacancy?: HirifyVacancy; page: PageCapture; original?: boolean; archived?: boolean } | null>;
-export async function readHirifyVacancy(key: string, slug: string, site = true): Promise<{ vacancy?: HirifyVacancy; page: PageCapture; original?: boolean; archived?: boolean } | null> {
-  // The employer's own text is what is shown and analysed (the user's decision, 2026-12-03): Hirify's is its AI's
-  // retelling. Asked together; one of the day's 1000 original texts, no reveal.
-  const own = hirifyOriginalText(key, slug).catch((e) => (void logProblem('Hirify original text not read', e), null));
-  const vacancy = (await call(key, `/vacancies/${slug.match(/^\d+/)?.[0] ?? slug}`).catch((e) => {
-    if ((e as { status?: number }).status !== 404) throw e;
-    return null;
-  })) as HirifyVacancy | null;
-  if (!vacancy) return site ? await fromSite(slug) : (void own.catch(() => {}), null);
-  const str = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
-  const title = str(vacancy.title);
-  const company = vacancy.company_masked ? '' : str(vacancy.company);
-  const employer = await own;
-  const description = employer ?? plain(str(vacancy.description));
-  if (!description) throw withLog(new Error(tr('Hirify не дал текста вакансии.', 'Hirify gave no text of the vacancy.')), 'no vacancy text');
-  return { vacancy, original: !!employer, page: { url: hirifyPage(slug), pageTitle: title, title, company, header: [title, company].filter(Boolean).join('\n'), description, source: 'page' } };
 }

@@ -103,12 +103,7 @@ export class OldBackground extends Error {
   }
 }
 
-/** In the background itself (lib/hirify-prefetch.ts) the engine is called directly: a message to itself has no receiver. */
-let here: ((r: EngineRequest) => Promise<unknown>) | undefined;
-export const runHere = (handle: (r: EngineRequest) => Promise<unknown>) => void (here = handle);
-
 async function ask<T>(request: EngineRequest): Promise<T> {
-  if (here) return (await here(request)) as T;
   const r = (await browser.runtime.sendMessage({ type: 'engine', build: BACKGROUND, request }).catch((e) => {
     throw /Receiving end does not exist/i.test(String(e?.message)) ? new OldBackground() : e;
   })) as ({ build?: string } & ({ ok: T } | { failed: string })) | { build?: string; old: true } | undefined;

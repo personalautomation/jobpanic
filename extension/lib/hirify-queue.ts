@@ -1,21 +1,10 @@
-// What the Hirify queue keeps in the browser: the decisions not yet marked read in Telegram, and the list "Later".
-import type { MailOffer } from '../../shared/mail.ts';
-import type { PageCapture } from './extract.ts';
+// The Hirify queue in the browser: what to decide, what may be marked read in Telegram, and the list "Later". The
+// decisions are kept by the companion (shared/hirify.ts: the browser's storage is no place for a master copy).
+import { type Decisions, type QueueItem, itemKey } from '../../shared/hirify.ts';
 import type { HirifyQueueItem } from '../../shared/telegram.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 
-/**
- * `duplicate`: applied to already (the vacancy fits, but there is nothing to do); `seen`: left with ← → once shown (the
- * user's decision: read); `gone`: taken down from Hirify, by itself, not shown; `elsewhere`: its vacancy is decided
- * outside this window (sent, an outcome, the model's "not mine at all": `isDecided`, the user's decision 2026-12-05).
- */
-export type Decision = 'duplicate' | 'no' | 'later' | 'revealed' | 'seen' | 'gone' | 'elsewhere';
-/** By `itemKey`: one message may name several vacancies. */
-export type Decisions = Record<string, Decision>;
-
-/** A vacancy of the queue: its message and its slug. */
-export const itemKey = (i: Pick<HirifyQueueItem, 'messageId' | 'slug'>) => `${i.messageId}:${i.slug}`;
-export const messageOfKey = (key: string) => Number(key.split(':')[0]);
+export { type Decision, type Decisions, type QueueItem, itemKey, letterPage, mailItem, messageOfKey } from '../../shared/hirify.ts';
 
 /**
  * The stored decisions of the items still in the queue (one of a message read meanwhile, here or in Telegram, is done
@@ -32,25 +21,34 @@ export const hirifyPage = (slug: string) => `https://hirify.me/jobs/${slug}`;
 /** `url`: of a letter (its Gmail thread); Hirify's vacancies have none (`hirifyPage`). */
 export interface Later { slug: string; title: string; id: string; at: string; url?: string }
 
-/**
- * A vacancy of the queue: Hirify's (its bot's message in Telegram), or a letter offering a job found by the mail check
- * (`mail`, the user's decision 2026-12-07): never a message in Telegram, so it is no part of "read up to"; decided, it
- * leaves the companion's list (`/mail/offers/decide`).
- */
-export type QueueItem = HirifyQueueItem & { mail?: MailOffer };
-/** `messageId` 0: no message in Telegram (`messageOfKey` of its key is 0 too). */
-export const mailItem = (o: MailOffer): QueueItem => ({ messageId: 0, at: o.at, slug: `mail-${o.threadId}`, title: `${o.subject} · ${o.from}`, mail: o });
 /** The vacancy's address: the letter's thread, else its page on Hirify. */
 export const pageOf = (i: QueueItem) => i.mail?.url ?? hirifyPage(i.slug);
-
-/** The letter as the analysis reads it: its thread, with the senders (the address to answer is one of them). */
-export const letterPage = (o: MailOffer): PageCapture => ({ url: o.url, pageTitle: o.subject, title: o.subject, company: '', header: o.subject, description: o.text, source: 'page' });
 
 const DECIDED = 'hirifyDecided';
 const LATER = 'hirifyLater';
 
-export const loadDecisions = async (): Promise<Decisions> => ((await browser.storage.local.get(DECIDED))[DECIDED] as Decisions | undefined) ?? {};
-export const saveDecisions = (d: Decisions) => browser.storage.local.set({ [DECIDED]: d });
+/**
+ * The decisions not yet marked read, from the companion (the queue needs it anyway: Telegram is read there). Those the
+ * browser kept before (until 2026-12-09) are handed to it once. Imported when used: the rest of this file is pure.
+ */
+export async function loadDecisions(): Promise<Decisions> {
+  const [{ hirifyDecisions, saveHirifyDecisions }, { loadSettings }] = await Promise.all([import('./companion.ts'), import('./settings.ts')]);
+  const s = await loadSettings();
+  const old = (await browser.storage.local.get(DECIDED))[DECIDED] as Decisions | undefined;
+  if (!old) return (await hirifyDecisions(s)).decided;
+  const { decided } = await saveHirifyDecisions(s, { decided: { ...old, ...(await hirifyDecisions(s)).decided } });
+  await browser.storage.local.remove(DECIDED);
+  return decided;
+}
+export const saveDecisions = async (decided: Decisions) => {
+  const [{ saveHirifyDecisions }, { loadSettings }] = await Promise.all([import('./companion.ts'), import('./settings.ts')]);
+  await saveHirifyDecisions(await loadSettings(), { decided });
+};
+/** The window showed it: an analysis made ahead comes to the dashboard. */
+export const markShown = async (key: string) => {
+  const [{ saveHirifyDecisions }, { loadSettings }] = await Promise.all([import('./companion.ts'), import('./settings.ts')]);
+  await saveHirifyDecisions(await loadSettings(), { seen: [key] });
+};
 export const loadLater = async (): Promise<Later[]> => ((await browser.storage.local.get(LATER))[LATER] as Later[] | undefined) ?? [];
 /** Kept on the disk too (lib/user-data.ts; imported when used: the rest of this file is pure, tested without the companion's client). */
 export const saveLater = async (list: Later[]) => (await browser.storage.local.set({ [LATER]: list }), await (await import('./user-data.ts')).changed());

@@ -34,7 +34,7 @@ not shown to the user. Only about this vacancy: the context gets nothing from ou
   `/health`, `/problems`, start); the routes are in `src/routes/*.ts` by group, their shared helpers in `src/routes/common.ts`.
 - `shared/` what the companion and the extension must do the same way: `analysis.ts` (JSON schema, question wording,
   post-processing, report format), `company.ts` (same company), `prompt.ts`, `api.ts` (the API request and reading its answer; each side sends it with
-  its own SDK client), `price.ts`, `match.ts` (repeats), `handoff.ts`, `source.ts` (web search prompt), `once.ts` (a paid call on its way is joined).
+  its own SDK client), `price.ts`, `match.ts` (repeats), `hirify.ts` (the Hirify queue's state), `handoff.ts`, `source.ts` (web search prompt), `once.ts` (a paid call on its way is joined).
 - `rules/*.md` the prompt. The companion reads them from disk on every request; the extension has its own copy (below).
   `rules/X.local.md` (or `.json`) is the user's own copy and wins over `rules/X.md` (`localRuleName` in shared/prompt.ts, used by `ruleFile` in config.ts and the built-in rules in engine.ts):
   the published files are an example (`profile.md` is made up), the `.local` ones stay out of git. Improve the rule in effect: the `.local` one when there is one.
@@ -43,7 +43,7 @@ not shown to the user. Only about this vacancy: the context gets nothing from ou
 The details of each part, with the user's decisions, are in `docs/`. Before changing a part, read its document; a change
 that makes it say other than the code does updates it in the same commit, as this file. Reviews read the documents of the parts the change touches.
 - `docs/vacancies.md` — Same vacancy, repeats, vacancy folders, the main link, status, History (☰). Code: shared/urls.ts, shared/match.ts, companion/src/applications.ts, main-url.ts, cost.ts, extension History.
-- `docs/hirify.md` — Hirify: the API, the original, the queue window, letters offering a job, applications sent there. Code: extension/lib/hirify*.ts, HirifyOriginal.tsx, original-job.ts, entrypoints/hirify, companion/src/telegram.ts (queue).
+- `docs/hirify.md` — Hirify: the API, the original, the queue window, letters offering a job, applications sent there. Code: extension/lib/hirify*.ts, HirifyOriginal.tsx, original-job.ts, entrypoints/hirify, shared/hirify.ts, companion/src/telegram.ts (queue), hirify-prepare.ts and hirify-vacancy.ts (the queue prepared ahead), saved-settings.ts.
 - `docs/dashboard.md` — Dashboard, the vacancy's page, outcomes, phase and todo, notes, manual applications, deletion, editing by hand. Code: extension/lib/dashboard.ts, decision.ts, stage.ts, outcome.ts, entrypoints/dashboard, entrypoints/vacancy, companion/src/manual.ts, remove.ts, edit.ts, join.ts.
 - `docs/earlier-applications.md` — Earlier applications to the same company, resume differences. Code: companion/src/cv-diff.ts, shared/company.ts.
 - `docs/original-posting.md` — Search for the original posting (ATS, boards, web search). Code: extension/lib/source.ts, boards.ts, original-job.ts.

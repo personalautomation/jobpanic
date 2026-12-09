@@ -11,7 +11,10 @@ On your own computer only:
 
 - in the browser (the extension's storage and IndexedDB): settings, keys, copies of analyses, waiting marks;
 - in your folder (by default `Downloads\JobPanic`), written by the local companion on `127.0.0.1`: analyses,
-  vacancy folders, resumes, saved letters, recorded application forms, the problem log;
+  vacancy folders, resumes, saved letters, recorded application forms, the Hirify queue's state (`hirify\`), the problem log;
+- in WSL, a copy of the extension's settings the companion needs for the work it does by itself (preparing the Hirify
+  queue ahead): the analysis's settings, your Claude API key and your Hirify key (`~/.config/jobpanic/settings.json`),
+  readable only by your user;
 - in WSL, when you sign in to Telegram: the session (`~/.local/share/jobpanic/tdlib`) and your app's api_id and api_hash
   (`~/.config/jobpanic/telegram.json`), readable only by your user. Never in the browser.
 
@@ -25,10 +28,11 @@ To services you set up yourself:
   and, when you check letters, their senders, subjects and texts (and the words of a letter search you type), and the
   messages of Hirify's bot in Telegram that name no vacancy (its news of your applications, such as a refusal). It goes
   with your own API key or your own Claude subscription, under Anthropic's terms.
-- **Hirify**, only when you enter its key: the vacancy's address, when you ask to open its original or go through the
-  Hirify queue on the dashboard (its text is read from Hirify then), and, when you check your mail, the list of applications
-  you sent through Hirify (which vacancy and its stage, to mark your vacancies and to know Hirify's letters). The key is never
-  sent anywhere else. The Telegram contacts Hirify gives for a vacancy are kept with its analysis on your computer.
+- **Hirify**, only when you enter its key: the vacancy's address, when you ask to open its original, and the vacancies
+  of the Hirify queue (the unread messages of its bot), whose texts the companion reads ahead to analyse them before you
+  open the queue; and, when you check your mail, the list of applications you sent through Hirify (which vacancy and its
+  stage, to mark your vacancies and to know Hirify's letters). The key goes only to Hirify and to your own companion on
+  this computer. The Telegram contacts Hirify gives for a vacancy are kept with its analysis on your computer.
 - **Gmail**, only when you ask for it (✉, or the extension's icon or ↻ on a Gmail page): through your own Claude's
   Gmail connector. JobPanic sends a letter only on your click: the application (your resume attached, the text shown
   to you first) as a draft for you to send, or sent at once with "Send". Every change made in your mailbox (a label, a

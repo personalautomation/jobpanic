@@ -88,7 +88,7 @@ function cvFileFor(settings: Folders, r: PostProcessed['result'], app: Applicati
 }
 
 /** A saved analysis as the panel shows it: instead of a new model call when the vacancy is the same, and after a handoff. */
-async function savedResponse(sessionsDir: string, id: string, settings: Folders, page: PageCapture, matches: Match[], apps?: ApplicationRef[]) {
+export async function savedResponse(sessionsDir: string, id: string, settings: Folders, page: PageCapture, matches: Match[], apps?: ApplicationRef[]) {
   const { createdAt, data } = savedAnswer(sessionsDir, id);
   const previous = await previousInfo(id, matches, settings, page, data.result.vacancy.company, apps);
   const m = matches.find((x) => x.sessionId === id);
@@ -116,26 +116,19 @@ function joinFolder(saved: { id: string; dir: string }, settings: Folders): Appl
   }
 }
 
-export function analysisRoutes(app: Hono) {
-  app.post('/analyze', async (c) => {
-    const { page, settings, force, sourceOf, since } = await c.req.json<{
-      page: PageCapture;
-      settings: Settings;
-      force?: boolean;
-      /** Session of the aggregator page this original posting was found from. */
-      sourceOf?: string;
-      /** When that page's tab was opened: an analysis made before it is no repeat. */
-      since?: string;
-    }>();
-    if (!page) return c.json({ error: tr('Нет данных страницы.', 'No page data.') }, 400);
-    if (!settings?.provider) return c.json({ error: tr('Нет настроек (settings.provider).', 'No settings (settings.provider).') }, 400);
+export type Analysed = { status: 200 | 400 | 500; body: { error?: string; sessionId?: string; cached?: boolean } & Record<string, unknown> };
+
+/**
+ * The analysis of a page: a repeat from the log (no tokens) unless `force`, else the model's, saved as a session. Also the
+ * Hirify queue prepared ahead (hirify-prepare.ts). */
+export async function analyzeVacancy(page: PageCapture, settings: Settings, { force, sourceOf, since }: { force?: boolean; sourceOf?: string; since?: string } = {}): Promise<Analysed> {
     const sessionsDir = sessionsDirOf(settings);
 
     // A text too short is saved anyway (page.html shows what the page held), as an error, so it is never a repeat.
     const error = tooShort(page);
     if (error) {
       const saved = saveSession({ sessionsDir, page, system: '', user: '', provider: settings.provider, model: settings.model, durationMs: 0, error });
-      return c.json({ error, sessionId: saved.id }, 400);
+      return { status: 400, body: { error, sessionId: saved.id } };
     }
 
     // Same vacancy analysed before (same URL or near-identical text): answer from the log, no tokens.
@@ -147,13 +140,13 @@ export function analysisRoutes(app: Hono) {
     const repeat = repeatOf(matches, since);
     if (repeat) {
       try {
-        return c.json(await savedResponse(sessionsDir, repeat.sessionId, settings, page, matches));
+        return { status: 200, body: await savedResponse(sessionsDir, repeat.sessionId, settings, page, matches) };
       } catch {}
     }
 
     // The panel may be closed and opened again while the answer is on its way.
     const { provider, model, effort } = settings;
-    const { body, status } = await once(['analyze', page.url, page.description, sourceOf, provider, model, effort, getLang(), sessionsDir], async (): Promise<{ body: object; status: 200 | 500 }> => {
+    return once(['analyze', page.url, page.description, sourceOf, provider, model, effort, getLang(), sessionsDir], async (): Promise<Analysed> => {
       const rules = await readRules(masterCvDirOf(settings));
       const { system, user } = buildPromptFrom(rules, page, getLang());
       const started = Date.now();
@@ -183,6 +176,22 @@ export function analysisRoutes(app: Hono) {
         return { status: 500, body: { error, sessionId: saved.id } };
       }
     });
+}
+
+export function analysisRoutes(app: Hono) {
+  app.post('/analyze', async (c) => {
+    const { page, settings, force, sourceOf, since } = await c.req.json<{
+      page: PageCapture;
+      settings: Settings;
+      force?: boolean;
+      /** Session of the aggregator page this original posting was found from. */
+      sourceOf?: string;
+      /** When that page's tab was opened: an analysis made before it is no repeat. */
+      since?: string;
+    }>();
+    if (!page) return c.json({ error: tr('Нет данных страницы.', 'No page data.') }, 400);
+    if (!settings?.provider) return c.json({ error: tr('Нет настроек (settings.provider).', 'No settings (settings.provider).') }, 400);
+    const { body, status } = await analyzeVacancy(page, settings, { force, sourceOf, since });
     return c.json(body, status);
   });
 

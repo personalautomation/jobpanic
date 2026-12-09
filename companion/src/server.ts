@@ -1,5 +1,3 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
-import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,12 +5,15 @@ import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { routePath } from 'hono/route';
-import { LANG_HEADER, type Lang, isLang, setLangSource } from '../../shared/i18n.ts';
+import { LANG_HEADER, isLang } from '../../shared/i18n.ts';
+import { inLang } from './lang.ts';
+import { VERSION } from './version.ts';
+import { startPreparing } from './hirify-prepare.ts';
 import { findApplication, listApplications } from './applications.ts';
 import { findMatches } from './vacancy-match.ts';
 import { type Problem, errorStack, errorText, isProblem, mergeProblems } from '../../shared/problems.ts';
 import { refreshMainUrl } from './main-url.ts';
-import { DEFAULT_ROOT_DIR, DEFAULT_SESSIONS_DIR, PORT, REPO_ROOT, toWindowsPath } from './config.ts';
+import { DEFAULT_ROOT_DIR, DEFAULT_SESSIONS_DIR, PORT, toWindowsPath } from './config.ts';
 import { type Folders, rootDirOf, takeForms } from './routes/common.ts';
 import { analysisRoutes } from './routes/analysis.ts';
 import { cvRoutes } from './routes/cv.ts';
@@ -27,7 +28,7 @@ import { formsRoutes } from './routes/forms.ts';
 const app = new Hono();
 
 /** Their error texts can quote the model: of an error nobody caught only its kind is logged (Error EACCES mkdir). */
-const QUOTING_ROUTES = ['/analyze', '/sessions/:id/edit', '/sessions/:id/telegram/messages', '/source/candidates', '/history', '/sessions/:id/vacancy', '/sessions/:id/notes', '/audit', '/mail/questions', '/mail/progress', '/mail/check', '/mail/answer', '/mail/search', '/mail/link', '/mail/unlink', '/mail/offers', '/mail/offers/decide'];
+const QUOTING_ROUTES = ['/analyze', '/sessions/:id/edit', '/sessions/:id/telegram/messages', '/source/candidates', '/history', '/sessions/:id/vacancy', '/sessions/:id/notes', '/audit', '/mail/questions', '/mail/progress', '/mail/check', '/mail/answer', '/mail/search', '/mail/link', '/mail/unlink', '/mail/offers', '/mail/offers/decide', '/hirify/item'];
 const kindOf = (e?: Error & { code?: unknown; syscall?: unknown }) => (e ? [e.name, e.code, e.syscall].filter((x) => typeof x === 'string').join(' ') : '');
 
 // Every error answer goes to the journal with its cause; the extension's log has only the route and the status.
@@ -74,23 +75,11 @@ app.use('*', async (c, next) => {
   await next();
 });
 // Messages, the report and the model's justifications in the extension's interface language (default Russian).
-const requestLang = new AsyncLocalStorage<Lang>();
-setLangSource(() => requestLang.getStore() ?? 'ru');
 app.use('*', async (c, next) => {
   const h = c.req.header(LANG_HEADER);
-  await requestLang.run(isLang(h) ? h : 'ru', () => next());
+  await inLang(isLang(h) ? h : 'ru', () => next());
 });
 
-/** The code this process runs, read at its start: a forgotten restart shows. */
-const VERSION = (() => {
-  const git = (...args: string[]) => execFileSync('git', ['-C', REPO_ROOT, ...args], { encoding: 'utf8' }).trim();
-  const startedAt = new Date().toISOString();
-  try {
-    return { commit: git('rev-parse', '--short', 'HEAD'), dirty: !!git('status', '--porcelain', '--', 'companion', 'shared'), startedAt };
-  } catch {
-    return { commit: 'unknown', dirty: false, startedAt };
-  }
-})();
 
 app.get('/health', (c) =>
   c.json({ ok: true, version: VERSION, sessionsDir: toWindowsPath(DEFAULT_SESSIONS_DIR) }),
@@ -119,6 +108,7 @@ sendRoutes(app);
 sourceRoutes(app);
 vacancyRoutes(app);
 hirifyRoutes(app);
+startPreparing(); // the Hirify queue prepared ahead
 formsRoutes(app);
 
 serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, (i) => {

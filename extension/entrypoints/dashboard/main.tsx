@@ -2,11 +2,11 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { tr } from '../../../shared/i18n.ts';
 import type { MailQuestions } from '../../../shared/mail.ts';
 import { sameCompany } from '../../../shared/company.ts';
-import { hideUnseen, unseenIds } from '../../lib/hirify-prefetch.ts';
+import { hideUnseen, keepUnseen, unseenIds } from '../../lib/hirify-prepared.ts';
 import { fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { messageOf } from '../../lib/action.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
-import { type Application, hirifyArrivals, hirifyQueue, mailOffers, mailQuestions } from '../../lib/companion.ts';
+import { type Application, hirifyArrivals, hirifyPrepared, hirifyQueue, mailOffers, mailQuestions } from '../../lib/companion.ts';
 import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
 import { type Todo, type Vacancy, decidedPages, vacancies } from '../../lib/dashboard.ts';
 import { type Dashboard, dashboard, storeApplication } from '../../lib/engine-client.ts';
@@ -67,7 +67,17 @@ function DashboardPage() {
     setBusy(refresh);
     try {
       // Without the Hirify vacancies analysed ahead and not shown in its window yet (lib/hirify-prefetch.ts).
-      const [all, m, unseen] = await Promise.all([dashboard(refresh), userMarks(), unseenIds().catch((e) => (void logProblem('Hirify prefetch: unseen not read', e), new Set<string>()))]);
+      // Asked of the companion with its data (its master copy), else the browser's copy of it.
+      const unseenNow = async () => {
+        if (refresh)
+          try {
+            const { unseen } = await hirifyPrepared(await loadSettings());
+            await keepUnseen(unseen);
+            return new Set(unseen);
+          } catch {} // off, or an older one: the copy
+        return unseenIds().catch((e) => (void logProblem('Hirify queue: unseen not read', e), new Set<string>()));
+      };
+      const [all, m, unseen] = await Promise.all([dashboard(refresh), userMarks(), unseenNow()]);
       const d = hideUnseen(all, unseen);
       if (n !== asked.current) return;
       setMarks(m);
@@ -111,8 +121,6 @@ function DashboardPage() {
     // The browser's copy at once, the companion's data when it answers; again when the user comes back to the page.
     let last = Date.now();
     void load(false).then(() => load(true));
-    // The Hirify queue prepared in the background (lib/hirify-prefetch.ts) while the dashboard is read.
-    void browser.runtime.sendMessage({ type: 'hirify-prefetch' }).catch(() => {});
     const again = () => {
       if (document.visibilityState !== 'visible' || Date.now() - last < 5000) return;
       last = Date.now();

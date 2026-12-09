@@ -344,6 +344,9 @@ export async function telegramThreads(chats: TelegramChatLink[], usernames: stri
 }
 
 /** Hirify's bot: its alerts of new vacancies are the queue of vacancies to go through (the user's decision, 2026-12-02). */
+/** Telegram is set up here (the bridge built, signed in once): the queue can be read. */
+export const telegramSetUp = () => built() && !!readConfig();
+
 export const HIRIFY_BOT = 'hirifyme_bot';
 const botChat = (b: Bridge) => b.call({ '@type': 'searchPublicChat', username: HIRIFY_BOT });
 const HIRIFY_JOB = /^https?:\/\/(?:www\.)?hirify\.me\/(?:[a-z]{2}\/)?jobs\/(\d+-[\w-]+)/;

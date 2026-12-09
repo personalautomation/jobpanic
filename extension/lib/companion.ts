@@ -15,6 +15,7 @@ import type { PageCapture } from './extract.ts';
 import type { Settings } from './settings.ts';
 import type { SourceResult, WebSearch, WebVacancy } from '../../shared/source.ts';
 import type { MainUrl } from '../../shared/urls.ts';
+import type { HirifyDecisions, Prepared } from '../../shared/hirify.ts';
 
 export interface AnalyzeResponse extends PostProcessed {
   sessionId: string;
@@ -156,8 +157,8 @@ export async function request<T>(s: Settings, path: string, body?: unknown, lang
     res = await fetch(urlOf(s, path), {
       method: body ? 'POST' : 'GET',
       headers: { 'content-type': 'application/json', [LANG_HEADER]: lang },
-      // Some requests carry the whole settings; the companion does not need this key.
-      body: body ? JSON.stringify(body, (k, v) => (k === 'hirifyKey' ? undefined : v)) : undefined,
+      // Some requests carry the whole settings: the Hirify key goes only with the settings kept by the companion (/settings).
+      body: body ? JSON.stringify(body, (k, v) => (k === 'hirifyKey' && path !== '/settings' ? undefined : v)) : undefined,
       signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
     });
   } catch (e) {
@@ -347,6 +348,18 @@ export const hirifyQueue = (s: Settings) => request<HirifyQueue>(s, '/hirify/que
 export const hirifyArrivals = (s: Settings, days: number) => request<{ at: string[] | null }>(s, '/hirify/arrivals', { days }, getLang(), TELEGRAM_MS);
 /** A vacancy of the queue gone through: its message, with those before it, marked read in the bot's chat. */
 export const markHirifyRead = (s: Settings, messageId: number, title: string) => request<{ read: true }>(s, '/hirify/read', { ...folders(s), messageId, title }, getLang(), TELEGRAM_MS);
+/** The settings, kept by the companion for the work it does by itself (the Hirify queue prepared ahead), the Hirify key too. */
+export const pushSettings = (s: Settings) => request<{ saved: boolean }>(s, '/settings', { settings: s }, getLang(), 15_000);
+/** The Hirify queue's state kept by the companion: what it prepared (no texts), the decisions, the items shown, the analyses made ahead not shown. */
+export const hirifyPrepared = (s: Settings) =>
+  request<HirifyDecisions & { prepared: Record<string, Omit<Prepared, 'read'> & { archived?: boolean }>; unseen: string[]; ready: boolean }>(s, '/hirify/prepared', folders(s), getLang(), 15_000);
+/** The vacancy shown in the window: prepared next by the companion (`force`: analysed again). */
+export const hirifyPrepare = (s: Settings, key: string, force = false) => request<{ prepared: Omit<Prepared, 'read'> | null }>(s, '/hirify/prepare', { ...folders(s), key, force }, getLang(), 15_000);
+/** One item whole: what Hirify gave, and its analysis once done. */
+export const hirifyItem = (s: Settings, key: string) => request<{ prepared: Prepared | null; result?: AnalyzeResponse }>(s, '/hirify/item', { ...folders(s), key });
+/** The window's decisions (replaced) and the items it showed (added), kept by the companion. */
+export const saveHirifyDecisions = (s: Settings, d: Partial<HirifyDecisions>) => request<HirifyDecisions>(s, '/hirify/decisions/save', { ...folders(s), ...d }, getLang(), 15_000);
+export const hirifyDecisions = (s: Settings) => request<HirifyDecisions>(s, '/hirify/decisions', folders(s), getLang(), 15_000);
 /** The letters offering a job found by the mail checks, not decided yet (the queue of the Hirify window too). */
 export const mailOffers = (s: Settings) => request<{ offers: MailOffer[] }>(s, '/mail/offers', folders(s));
 /** One of them decided in the queue: not offered there again. */

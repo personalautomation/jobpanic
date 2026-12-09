@@ -12,15 +12,14 @@ import type { AnalysisResult } from '../../../shared/analysis.ts';
 import { locale, tr } from '../../../shared/i18n.ts';
 import type { HirifySkipped } from '../../../shared/telegram.ts';
 import { messageOf } from '../../lib/action.ts';
-import { analyzePage } from '../../lib/analyze-page.ts';
 import { ApplicationLink, fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
-import { type Application, decideMailOffer, hirifyQueue, mailOffers, markHirifyRead } from '../../lib/companion.ts';
+import { type Application, decideMailOffer, hirifyItem, hirifyPrepare, hirifyQueue, mailOffers, markHirifyRead } from '../../lib/companion.ts';
 import type { MailOffer } from '../../../shared/mail.ts';
 import type { PageCapture } from '../../lib/extract.ts';
-import { HirifyGone, type HirifyVacancy, readHirifyVacancy } from '../../lib/hirify.ts';
-import { type Decision, type Decisions, type Later, type QueueItem, elsewhere, hirifyPage, itemKey, letterPage, loadDecisions, loadLater, mailItem, messageOfKey, pageOf, readUpTo, saveDecisions, saveLater, settled, undecided } from '../../lib/hirify-queue.ts';
-import { asNew, loadPrefetch, pagesDecided, putPrefetch, waitDone } from '../../lib/hirify-prefetch.ts';
+import type { HirifyVacancy, Prepared } from '../../../shared/hirify.ts';
+import { type Decision, type Decisions, type Later, type QueueItem, elsewhere, hirifyPage, itemKey, loadDecisions, loadLater, mailItem, markShown, messageOfKey, pageOf, readUpTo, saveDecisions, saveLater, settled, undecided } from '../../lib/hirify-queue.ts';
+import { asNew, pagesDecided } from '../../lib/hirify-prepared.ts';
 import { vacancies } from '../../lib/dashboard.ts';
 import { dashboard } from '../../lib/engine-client.ts';
 import { likelyAction, linkedByDuplicate } from '../../lib/likely.ts';
@@ -29,7 +28,7 @@ import { setOutcome, userMarks } from '../../lib/duplicates.ts';
 import { highlight, quotesOf } from '../../lib/highlight.ts';
 import { useLang } from '../../lib/lang.ts';
 import { duplicateOfRepeat, useHold } from '../../lib/DecisionBar.tsx';
-import { logProblem } from '../../lib/problems.ts';
+import { logProblem, withDetails } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { Analysis, type State, appOf } from '../sidepanel/Analysis.tsx';
 
@@ -55,8 +54,6 @@ export function HirifyWindow() {
   const [live, setLiveMap] = useState<Record<string, Application | null>>({});
   const [markError, setMarkError] = useState('');
   const started = useRef(new Set<string>());
-  const known = useRef(entries);
-  known.current = entries;
 
   useEffect(() => {
     void (async () => {
@@ -102,40 +99,45 @@ export function HirifyWindow() {
       }
     })();
     void loadLater().then(setLater);
-    // The background prepares the rest meanwhile (lib/hirify-prefetch.ts): started now if it was not yet.
-    void browser.runtime.sendMessage({ type: 'hirify-prefetch' }).catch(() => {});
   }, []);
 
+  /**
+   * The companion prepares the vacancy (read and analysed, one at a time: companion/src/hirify-prepare.ts); the window asks
+   * it to take this one first and shows its state until it is done, never analysing it itself. `force`: ↻, analysed again.
+   */
   const analyse = useCallback(async (item: QueueItem, force = false) => {
     const key = itemKey(item);
     const set = (e: Partial<Entry>) => setEntries((x) => ({ ...x, [key]: { ...x[key]!, ...e } }));
     const url = pageOf(item);
+    const loading = (step: 'page' | 'claude') => set({ state: { kind: 'loading', url, step } });
     setEntries((x) => ({ ...x, [key]: { ...x[key], state: { kind: 'loading', url, step: 'page' } } }));
     try {
-      const had = known.current[key];
-      // Read once: each read is one of the day's allowance (the background may have read it). A letter is here already.
-      // Being analysed in the background: waited for, never a second call (then it is a repeat, at once).
-      if (!force) {
-        setEntries((x) => ({ ...x, [key]: { ...x[key], state: { kind: 'loading', url, step: 'claude' } } }));
-        await waitDone(key);
+      const s = await loadSettings();
+      const finished = (p: Prepared | null | undefined) => p?.status === 'done' || p?.status === 'failed' || p?.status === 'gone';
+      let r = force ? undefined : await hirifyItem(s, key);
+      if (!finished(r?.prepared)) {
+        await hirifyPrepare(s, key, force);
+        const since = Date.now();
+        for (;;) {
+          await new Promise((ok) => setTimeout(ok, 1500));
+          r = await hirifyItem(s, key);
+          const p = r.prepared;
+          if (p?.read) set(p.read);
+          if (finished(p)) break;
+          if (p?.status === 'analysing') loading('claude');
+          // Not taken up (no settings there yet, Telegram not answering): said, not waited for forever.
+          if (Date.now() - since > 30_000 && (!p || p.status === 'waiting'))
+            throw new Error(tr('Companion не взялся за эту вакансию. Нажмите ↻ или откройте настройки расширения и сохраните их.', 'The companion has not taken up this vacancy. Press ↻, or open the extension settings and save them.'));
+        }
       }
-      const ahead = (await loadPrefetch().catch(() => ({}) as Awaited<ReturnType<typeof loadPrefetch>>))[key];
-      if (ahead?.gone) throw new HirifyGone();
-      // The background leaves it alone meanwhile, and does not analyse it again after.
-      const mark = (p: Parameters<typeof putPrefetch>[1]) => void putPrefetch(key, { messageId: item.messageId, slug: item.slug, ...p }).catch((e) => logProblem('Hirify prefetch: not marked', e));
-      mark({ started: new Date().toISOString() });
-      const read = had?.page ? { vacancy: had.vacancy, page: had.page, original: had.original, archived: had.archived } : item.mail ? { page: letterPage(item.mail) } : (ahead?.read ?? (await readHirifyVacancy((await loadSettings()).hirifyKey, item.slug)));
-      set(read);
-      if (!item.mail && !ahead?.read) mark({ read });
-      const { data, link } = await analyzePage(read.page, (step) => set({ state: { kind: 'loading', url, step } }), force).finally(() => mark({ started: undefined }));
-      mark({ done: true });
-      // Analysed ahead: shown as new, not as a repeat of itself; from now on on the dashboard too.
-      set({ state: { kind: 'done', data: force ? data : asNew(data, ahead), page: read.page, link, at: new Date().toISOString() } });
-      if (ahead?.ids && !ahead.seen) mark({ seen: true });
+      const p = r!.prepared!;
+      if (p.read) set(p.read);
+      if (p.status === 'gone') return gone.current(item);
+      if (p.status === 'failed' || !r!.result) throw withDetails(new Error(p.error || tr('Анализ не удался.', 'The analysis failed.')), { logged: true });
+      // Made ahead: shown as new, not as a repeat of itself; from now on on the dashboard too.
+      set({ state: { kind: 'done', data: asNew(r!.result, p), page: p.read!.page, link: 'ok', at: new Date().toISOString() } });
+      if (p.own) void markShown(key).catch((e) => logProblem('Hirify queue: not marked shown', e));
     } catch (e) {
-      if (e instanceof HirifyGone) return gone.current(item);
-      // Not tried again by the background (↻ here does).
-      void putPrefetch(key, { messageId: item.messageId, slug: item.slug, failed: true }).catch(() => {});
       void logProblem('Hirify queue analysis', e);
       set({ state: { kind: 'error', message: messageOf(e) } });
     }

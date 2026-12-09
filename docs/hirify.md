@@ -1,7 +1,7 @@
 # Hirify
 The user finds vacancies on hirify.me (its alerts come to Telegram). `hirifyKey` on the options page, checked there by `/me` (shows what is left).
-`lib/hirify.ts` calls the official Agent API from the pages, never with the site's cookies (Hirify's terms). The key is never sent to
-the companion: `request` drops it, since some requests carry the whole settings. The log gets only fixed words and the status: answers
+`lib/hirify.ts` calls the official Agent API from the pages, never with the site's cookies (Hirify's terms). The key goes to the
+companion only with the settings it keeps for the queue prepared ahead (`/settings`, below); every other request drops it. The log gets only fixed words and the status: answers
 hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the answers open; the fields are those Hirify's CLI reads (npm `hirify-cli`).
 - With a key, on `hirify.me/jobs/<slug>`: "↗ Открыть оригинал" (`lib/HirifyOriginal.tsx`) instead of the search for the original. One reveal,
   only on a click (100 a day, carried over up to 200; the same vacancy again is free). The API takes the slug of the address as the id.
@@ -15,18 +15,18 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
 - The queue (the user's decisions, 2026-12-02): new vacancies are the messages of Hirify's bot (@hirifyme_bot, alerts of the saved
   searches) not read yet in Telegram, the oldest first (`hirifyQueue` in telegram.ts, `/hirify/queue`; never by Hirify's ids or the feed:
   their logic is not known; read back to the last one read, all of them: the "read" mark covers every older one; and the 20 messages read before them, `read`, shown first so that ← goes back: the window opens on the first one not decided; "read in Telegram" is not shown, and the choice made before is highlighted on its button, also by the outcome or the "Later" list). "Разобрать Hirify" in the dashboard's "What to do" (the number not decided) opens its window
-  (`entrypoints/hirify`): on the left the vacancy to read, from the API (`readHirifyVacancy`, one of 1000 reads a day; no
+  (`entrypoints/hirify`): on the left the vacancy to read, from the API (read by the companion, `companion/src/hirify-vacancy.ts`, one of 1000 reads a day; no
   tab): the employer's own text (`/original`, its own 1000 a day; the user's decision, 2026-12-03: Hirify's `description` is its AI's
   retelling, shown folded, and the text only when there is no original), shown and analysed, so the original posting found later is
-  usually a repeat; above it Hirify's facts, skills and the salary against its market; on the right the side panel's `Analysis` (sidepanel/Analysis.tsx; a little wider), analysed when shown (`lib/analyze-page.ts`), with
+  usually a repeat; above it Hirify's facts, skills and the salary against its market; on the right the side panel's `Analysis` (sidepanel/Analysis.tsx; a little wider), prepared by the companion ahead (below), with
   ← → through the queue. The user: the yellow "Hirify ↗" (`HirifySite`: its page on hirify.me, no reveal), "↗ Откликнуться" (= "Открыть оригинал", short to keep the row on one line) in the row of actions (`HirifyOriginal.tsx`; the reveal in the new tab, `original-job.ts`), "Дубль" (applied to already; also
   kept as a duplicate, below),
-  "Не моё" or "Позже" (the browser's list `hirifyLater`). A vacancy the API does not know is read from its page (the bot's link, no cookies; `fromSite`): taken
+  "Не моё" or "Позже" (the browser's list `hirifyLater`). A vacancy the API does not know is read from its page by the companion (the bot's link, no cookies; `fromSite`): taken
   down only on Hirify's own word (410 "Job no longer available" for that id, or the page's banner «Подозрительная вакансия… сняли её с
   публикации»), the status `gone`, decided by itself and not shown (any other failure may be Hirify broken); a live page is analysed from its
   text and shown itself in a frame on the left. A page so read that says «Эта вакансия в архиве» (`ARCHIVED`, the user's decision 2026-12-08) is analysed and shown as well,
   with "🪦 Снята" in the row of actions once analysed (or its analysis failed, then without a pulse), pulsing in place of any other suggestion (the q8 resume link's too) unless the vacancy was sent (its process may go on) or nothing is to be done (`archived` in lib/likely.ts): it sets the outcome `gone` (as the panel's "Снята") and goes on; a vacancy decided so is left out of the window later, as one taken down. In the API's text the analysis's quotes are marked (`lib/highlight.ts`): red what
-  speaks against it (a failed filter, q9), green what speaks for it (a passed filter, a strength found, q10). ← → count as read (`seen`) for a vacancy whose analysis was shown. The window is a Chrome tab of its own; its address names the vacancy shown (`?job=<Hirify's slug>`), and opens on it. Decisions wait in `hirifyDecided` (`lib/hirify-queue.ts`); a message is marked read (`/hirify/read`, audited
+  speaks against it (a failed filter, q9), green what speaks for it (a passed filter, a strength found, q10). ← → count as read (`seen`) for a vacancy whose analysis was shown. The window is a Chrome tab of its own; its address names the vacancy shown (`?job=<Hirify's slug>`), and opens on it. Decisions wait in the companion's `<root>\hirify\decisions.json` (`lib/hirify-queue.ts`; the browser's `hirifyDecided` of before is handed over once); a message is marked read (`/hirify/read`, audited
   as `read`, channel telegram) once every one before it is decided too (`readUpTo`): Telegram keeps one "read up to" per chat.
   One message may name several vacancies (a list of a new company's): each is an item of its own (`vacanciesOf` in telegram.ts),
   decisions are kept by `itemKey` (message:slug), and the message is marked read once all of them are decided. A vacancy decided
@@ -45,18 +45,25 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   letter's questions, from the profile; empty when it asks none), the resume. The sender's address is `apply` (step C), so it is ticked;
   the user's own letters stay out of the offer's text, and their own address is never offered (`vacancyEmails`). No search for the original posting. A Gmail thread is never the vacancy's link in
   an application (`vacancyLink`): it names the user's mailbox.
-- The queue prepared ahead (the user's decisions, 2026-12-09; `lib/hirify-prefetch.ts`): the background worker reads and analyses
-  the vacancies of the queue not decided (Hirify's and the letters), one by one, at Chrome's start, every 15 minutes (`alarms`) and
-  when the window or the dashboard opens, so the window shows each one ready. What Hirify gave is kept in `storage.local`
-  (`hirifyPrefetch`, by `itemKey`: the bot's message id in Telegram and the slug, kept in the entry too; forgotten once the item
-  leaves the queue) and the window reads it from there. One vacancy at a time, each tried once (the user's decisions, 2026-12-09):
-  done, failed, or only on Hirify's page, it is never analysed again by the background; one the window analyses now (`started`,
-  cut off after 10 minutes) is left alone, and the window waits for one the background analyses (`waitDone`) instead of a second
-  call; the window marks what it analysed or read, so the background does not do it again; a vacancy only
-  Hirify's page has is left to the window (a worker cannot parse a page). Nothing is decided by it: the vacancy stays unread, and
-  its q1 "no" decides nothing until the window has shown it; its analysis is no repeat ("Duplicate" is not suggested: `asNew`), and
-  it stays off the dashboard (`hideUnseen`, its ids in `ids` until `seen`) until the window shows it. The engine runs in the worker
-  itself there (`runHere` in engine-client.ts).
+- The queue prepared ahead (the user's decisions, 2026-12-09; `companion/src/hirify-prepare.ts`): the companion reads and
+  analyses the vacancies of the queue not decided (Hirify's and the letters), one at a time, a minute after its start, every
+  15 minutes, when the settings come and when the window asks for one first, also with Chrome closed. It keeps the extension's
+  settings for that (`~/.config/jobpanic/settings.json`, 600: the analysis's settings, the Claude and Hirify keys; sent by
+  the extension on every sync and on saving the settings: `pushSettings`). The master copy of the queue's state is the
+  companion's, on the disk (`<root>\hirify\`; the browser's storage is no place for one): `prepared.json` (what it prepared,
+  by `itemKey`, the bot's Telegram message id and the slug: what Hirify gave, the status, the analysis's session, the date
+  it was made `analysedAt`, the fingerprint of its prompt `prompt` and the companion's commit) and `decisions.json` (the
+  window's decisions until their message is marked read, and the items it has shown, `seen`). The browser keeps only a copy
+  of the analyses made ahead and not shown (`hirifyUnseen`, lib/hirify-prepared.ts), for the dashboard without the companion.
+  Each item is done once: done, failed or taken down, it is not done again; only one it analysed itself (no repeat) with
+  another prompt than now (the system prompt: rules, resumes, language; with the questions' schema) is analysed again, with
+  `force` (the user's decision, 2026-12-09: prompts get tuned). The window never analyses: it asks the companion to take
+  the vacancy shown first (`/hirify/prepare`), shows its state (`/hirify/item`, every 1.5 s) and then the analysis; ↻
+  there analyses it again (`force`, `requeue`); not taken up in 30 s, it says so. The page of a vacancy only Hirify's site
+  has is read by the companion without a DOM (`textOfPage`). Nothing is decided by it: the vacancy stays unread, and its
+  q1 "no" decides nothing until the window has shown it; its analysis is no repeat ("Duplicate" is not suggested: `asNew`),
+  and it stays off the dashboard (`hideUnseen`) until the window shows it. A vacancy decided outside the window (sent
+  elsewhere) is still prepared: usually a repeat, which costs nothing.
 - The dashboard's "Applications by day" (docs/dashboard.md) reads when each vacancy of the bot's alerts came over its days, read or not
   (`hirifyArrivals` in telegram.ts, `/hirify/arrivals`: only the times, never the texts; reading only, no "read" mark; null without Telegram).
 - Applications sent through Hirify (the user's decisions, 2026-12-03): on each mail check the extension reads them (`hirifyApplications`, free:
