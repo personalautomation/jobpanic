@@ -121,18 +121,18 @@ export default function App() {
       // The original-posting tab is opened by us and may still be loading (and rendering scripts).
       if (tab.status !== 'complete') await waitTabComplete(tab.id);
       // A page may draw its vacancy after loading (Oracle HCM, 2026-12-09: "complete" at once, the text seconds later; the
-      // original-posting tab, opened by us): read until the text has not grown for a second (no longer than the longest so
-      // far: a carousel or a "minutes ago" changes it without growing), up to 15 s, then once more with the markup.
+      // original-posting tab, opened by us): read until the text has not grown for a second (each reading no longer than the
+      // one before: a carousel or a "minutes ago" changes it without growing), up to 15 s, then once more with the markup.
       // Not LinkedIn (its own extraction), Gmail (the mail view), nor a selection (the user's choice).
       const id0 = tab.id;
       const read = async () => (await browser.scripting.executeScript({ target: { tabId: id0 }, func: capturePage }))[0]?.result;
       let seen = await read();
-      for (let t = 0, same = 0, longest = 0; seen && seen.source !== 'selection' && !isLinkedIn(seen.url) && !isGmail(seen.url) && t < 30; t++) {
-        longest = Math.max(longest, seen.description.length);
+      for (let t = 0, same = 0; seen && seen.source !== 'selection' && !isLinkedIn(seen.url) && !isGmail(seen.url) && t < 30; t++) {
         await new Promise((r) => setTimeout(r, 500));
         if (no !== runNo.current) return;
+        const before = seen.description.length;
         seen = await read();
-        same = seen && seen.description.length <= longest ? same + 1 : 0;
+        same = seen && seen.description.length <= before ? same + 1 : 0;
         if (same >= 2 && !tooShort(seen!)) break;
       }
       // With the page markup (saved as page.html); the source search's background tabs need only the text.
