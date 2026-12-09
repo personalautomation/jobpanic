@@ -177,17 +177,18 @@ export function vacancies({ applications, analyses, notes, costs = [], outcomes 
   const known = new Map<string, string>();
   const canon = (u: string) => known.get(u) ?? known.set(u, canonicalUrl(u)).get(u)!;
   // The first application that lists the id, or has the address (as a search in their order would find).
-  const byId = new Map<string, Application>();
+  const byId = new Map<string, number>(); // the index of the first application that lists the id
   const byUrl = new Map<string, Application>();
-  for (const a of applications) {
-    for (const id of a.sessionIds) if (!byId.has(id)) byId.set(id, a);
+  applications.forEach((a, i) => {
+    for (const id of a.sessionIds) if (!byId.has(id)) byId.set(id, i);
     for (const u of a.urls ?? []) if (canon(u) && !byUrl.has(canon(u))) byUrl.set(canon(u), a);
-  }
+  });
+  const listing = (id?: string) => (id ? byId.get(id) : undefined) ?? Infinity;
   const groups = new Map<Application, Analysis[]>(applications.map((a) => [a, []]));
   const loose: Analysis[][] = [];
   for (const x of [...analyses].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
     const url = canon(x.url);
-    const app = byId.get(x.id) ?? (x.clientId ? byId.get(x.clientId) : undefined) ?? (url ? byUrl.get(url) : undefined);
+    const app = applications[Math.min(listing(x.id), listing(x.clientId))] ?? (url ? byUrl.get(url) : undefined);
     const same = !app && url ? loose.find(([y]) => canon(y!.url) === url && sameCompany(y!.result.vacancy.company, x.result.vacancy.company)) : undefined;
     if (app) groups.get(app)!.push(x);
     else if (same) same.push(x);

@@ -315,7 +315,7 @@ export async function telegramThreads(chats: TelegramChatLink[], usernames: stri
   const history = async (chatId: number): Promise<TelegramMessage[]> => {
     await known(chatId);
     // The first answer may hold only what is on this computer: asked again from the oldest one got.
-    const { messages } = await chatHistory(b, chatId, (all) => all.length >= limit, 4);
+    const { messages } = await chatHistory(b, chatId, (all) => all.length >= limit, 4, limit);
     const out: TelegramMessage[] = [];
     for (const m of messages.slice(0, limit).reverse())
       out.push({ id: Number(m.id), at: new Date(Number(m.date) * 1000).toISOString(), out: !!m.is_outgoing, from: m.is_outgoing ? '' : await nameOf(m.sender_id as Td), text: contentText(m.content as Td) });
@@ -393,11 +393,11 @@ const atOf = (m: Td) => new Date(Number(m.date) * 1000).toISOString();
 const skippedOf = (m: Td): HirifySkipped => ({ messageId: Number(m.id), at: atOf(m), text: contentText(m.content as Td), links: [...new Set(linksOf(m).map((l) => l.url))] });
 
 /** A chat from the newest message back, until `enough` says so of those got; `whole`: that, or the chat's start, was reached. */
-async function chatHistory(b: Bridge, chatId: number, enough: (all: Td[]) => boolean, tries = 50): Promise<{ messages: Td[]; whole: boolean }> {
+async function chatHistory(b: Bridge, chatId: number, enough: (all: Td[]) => boolean, tries = 50, size = 100): Promise<{ messages: Td[]; whole: boolean }> {
   const messages: Td[] = [];
   for (let n = 0; n < tries; n++) {
     const from = messages.length ? Number(messages.at(-1)!.id) : 0;
-    const r = await b.call({ '@type': 'getChatHistory', chat_id: chatId, from_message_id: from, offset: 0, limit: 100, only_local: false });
+    const r = await b.call({ '@type': 'getChatHistory', chat_id: chatId, from_message_id: from, offset: 0, limit: size, only_local: false });
     const got = ((r.messages as Td[] | undefined) ?? []).filter((m) => Number(m.id) !== from);
     messages.push(...got);
     if (!got.length || enough(messages)) return { messages, whole: true };
