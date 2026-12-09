@@ -57,7 +57,7 @@ greeting, not "I am interested", not the resume: they are added by themselves. A
 # Step E: is the Position section needed (internal, decides whether step B goes into the resume)
 
 position_section: compare the step A keywords with the master resume that q8 picks: the resume
-block template="PM" for PM, template="Director" for Dir. needed false when the resume already has most of the keywords, or the ones it lacks are
+block template="PM" when q8 is yes, template="Director" when q8 is no. needed false when the resume already has most of the keywords, or the ones it lacks are
 said there in other words or would add nothing for this vacancy (generic terms, ones the candidate
 does not have anyway). needed true when keywords that matter for this role (its methods, tools,
 domains, certifications) are missing from the resume. why: one short sentence in the output language
