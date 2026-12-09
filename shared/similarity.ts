@@ -3,8 +3,8 @@
 /** The words of the text: lower case, accents split off and dropped with the punctuation. */
 const wordsOf = (text: string): string[] => text.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').filter(Boolean);
 
-/** Lower case, accents dropped: a search for "gestao" finds "Gestão". */
-const folded = (text: string): string => text.toLowerCase().normalize('NFKD').replace(/\p{M}/gu, '');
+/** Lower case, the accents of Latin letters dropped: "gestao" finds "Gestão" (й and ё stay; ł, ß and the like do not come apart). */
+const folded = (text: string): string => text.toLowerCase().normalize('NFKD').replace(/(\p{Script=Latin})\p{M}+/gu, '$1').normalize('NFC');
 
 /** Every word of the query is somewhere in the texts (the searches of the dashboard, its audit, "Same as…" and the Telegram chat picker); an empty query fits all. */
 export const hasWords = (query: string, ...texts: (string | undefined)[]): boolean => {

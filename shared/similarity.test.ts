@@ -7,5 +7,6 @@ describe('hasWords', () => {
     expect(hasWords('Gestão', 'gestao')).toBe(true);
     expect(hasWords('gestao lisboa', 'Gestão de projetos')).toBe(false);
   });
+  it('keeps й apart from и', () => expect(hasWords('мои', 'мой чат')).toBe(false));
   it('an empty query fits all', () => expect(hasWords('  ', undefined)).toBe(true));
 });
