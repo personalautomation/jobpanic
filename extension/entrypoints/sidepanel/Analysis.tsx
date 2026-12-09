@@ -258,7 +258,7 @@ function ScoreRing({ score, failed }: { score: Score; failed: QuestionId[] }) {
     const t = setTimeout(() => setShown(false), SCORE_OPEN_MS);
     return () => clearTimeout(t);
   }, []);
-  const sentences = score.justification.split(/(?<=[.!?])\s+/).filter(Boolean);
+  const sentences = score.justification.split(/(?<=[.!?])\s+(?=\p{Lu})/u).filter(Boolean);
   return (
     <div className={`score-ring ${tone}`} onMouseEnter={() => setHover(true)} onMouseLeave={() => (setHover(false), setShown(false))}>
       {failed.length > 0 && <i className="failed-dot" />}
