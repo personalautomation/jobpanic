@@ -360,10 +360,9 @@ export function HirifyWindow() {
     : item && later[canonicalUrl(pageOf(item))] ? 'later' : undefined;
   const pressed = (d: Decision) => ({ 'aria-pressed': chosen === d });
   // Its likely next step pulses, while no button's choice is made here (lib/likely.ts; in Hirify's archive "Снята").
-  // A reveal, a view or a sending elsewhere is no choice of a button (after a reload of the window they come back as decisions).
-  // Sent since it was shown (back from the original's page): `next`, "Следующая" pulses (the user, 2026-12-09).
-  const open = !decision || decision === 'revealed' || decision === 'seen' || decision === 'elsewhere';
-  const likely = open && !chosen && entry?.state.kind === 'done' ? likelyAction(entry.state.data, shownVacancy, appOf(entry.state, live), entry.state.at, entry.archived) : null;
+  // A reveal, a view or a sending elsewhere is none (after a reload of the window they come back as decisions). Sent since it
+  // was shown (back from the original's page): `next`, "Следующая" pulses (the user, 2026-12-09).
+  const likely = !chosen && entry?.state.kind === 'done' ? likelyAction(entry.state.data, shownVacancy, appOf(entry.state, live), entry.state.at, entry.archived) : null;
   const left = undecided(shown, decided).length;
   /** Earlier vacancies not decided (of its own message too): until they are, this one's message is not marked read. */
   const waiting = item?.mail ? 0 : undecided(items, decided).filter((i) => !i.mail && i.messageId <= (item?.messageId ?? 0) && i !== item).length;
