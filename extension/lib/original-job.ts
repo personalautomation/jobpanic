@@ -55,7 +55,6 @@ async function revealAndSave(s: Settings, slug: string, id: string | undefined):
   return found;
 }
 
-
 /** What an earlier reveal of the vacancy gave: the browser's copy, else the companion's of its analysis `id` (then copied here). */
 export type SavedReveal = Pick<Revealed, 'links' | 'contacts'>;
 export async function savedReveal(slug: string, id?: string): Promise<SavedReveal | undefined> {

@@ -27,8 +27,8 @@ import { type Settings, loadSettings } from './settings.ts';
 import * as store from './store.ts';
 import { CODE } from './version.ts';
 
-/** The rules as they were at the build: used until the companion has been reached once. */
-// The rules built in: rules/X.local.md (the user's own, not in git) wins over rules/X.md (the published example).
+// The rules as they were at the build, used until the companion has been reached once: rules/X.local.md (the user's
+// own, not in git) wins over rules/X.md (the published example).
 const ruleTexts = import.meta.glob<string>('../../rules/*.md', { query: '?raw', import: 'default', eager: true });
 const BUILT_IN = Object.fromEntries(
   RULE_FILES.map((f) => [f, ruleTexts[`../../rules/${localRuleName(f)}`] ?? ruleTexts[`../../rules/${f}`] ?? '']),
@@ -654,7 +654,8 @@ export async function handle(m: EngineRequest): Promise<unknown> {
       case 'boards': return searchBoards(s, m.company, m.title);
       case 'web': return searchWebOnce(s, m.id, m.vacancy);
       case 'form': return store.putForm(m.form).then(flushForms);
-      case 'source': return store.addSearch(m.id, { source: m.result }).then(flush);
+      // Stored, then sent in the background: the panel need not wait for the whole queue.
+      case 'source': return store.addSearch(m.id, { source: m.result }).then(() => void keepAwake(flush).catch(() => {}));
     }
   });
 }

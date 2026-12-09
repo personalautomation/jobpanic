@@ -168,6 +168,12 @@ export const isUndecided = (v: Pick<Vacancy, 'sent' | 'phase' | 'resolution' | '
 export const decidedPages = (vs: Vacancy[], outcomes: UserMarks['outcomes'] | undefined = {}): Set<string> =>
   new Set([...vs.filter(isDecided).flatMap((v) => v.links.map(canonicalUrl)), ...Object.keys(outcomes)].filter(Boolean));
 
+/** Every word of the query is somewhere in the texts (the searches of the dashboard, its audit and "Same as…"); an empty query fits all. */
+export const hasWords = (query: string, ...texts: (string | undefined)[]): boolean => {
+  const all = texts.join(' ').toLowerCase();
+  return query.toLowerCase().split(/\s+/).filter(Boolean).every((w) => all.includes(w));
+};
+
 const newest = <T extends { at: string }>(list: T[]): T | undefined => [...list].sort((a, b) => b.at.localeCompare(a.at))[0];
 
 /** An analysis belongs to the application that lists it, else has its address. The rest with one address and company are one vacancy. */
@@ -204,11 +210,16 @@ export function vacancies({ applications, analyses, notes, costs = [], outcomes 
     loose.splice(loose.indexOf(g), 1);
   }
   const notesOf = (list: Analysis[], app?: Application) => mergeNotes(...[...list.map((x) => x.id), ...(app?.sessionIds ?? [])].map((id) => (Object.hasOwn(notes, id) ? notes[id] : [])), app?.notes);
+  // A row by its id or clientId, the first one as a search in their order would find.
+  const rowById = new Map<string, CostRow>();
+  for (const r of costs) for (const k of [r.id, r.clientId]) if (k && !rowById.has(k)) rowById.set(k, r);
+  const rowOf = (id: string) => rowById.get(id);
   const all = [
-    ...[...groups].map(([app, list]) => ({ ...vacancy(list, notesOf(list, app), now, marks, app), ...costOf(costs, list, app) })),
-    ...loose.map((list) => ({ ...vacancy(list, notesOf(list), now, marks), ...costOf(costs, list) })),
+    ...[...groups].map(([app, list]) => ({ ...vacancy(list, notesOf(list, app), now, marks, app), ...costOf(rowOf, list, app) })),
+    ...loose.map((list) => ({ ...vacancy(list, notesOf(list), now, marks), ...costOf(rowOf, list) })),
   ];
-  for (const v of all) v.sameCompany = all.filter((x) => x !== v && x.sent && sameCompany(x.company, v.company)).length;
+  const sent = all.filter((x) => x.sent);
+  for (const v of all) v.sameCompany = sent.filter((x) => x !== v && sameCompany(x.company, v.company)).length;
   return all;
 }
 
@@ -216,8 +227,7 @@ export function vacancies({ applications, analyses, notes, costs = [], outcomes 
  * The application's cost as the companion counts it (all its analyses, their searches and chats), else the sum of its
  * analyses' own. A manual application without an analysis cost nothing.
  */
-export function costOf(rows: CostRow[], analyses: Analysis[], app?: Application): Pick<Vacancy, 'costUsd' | 'costApprox'> {
-  const rowOf = (id: string) => rows.find((r) => r.id === id || r.clientId === id);
+function costOf(rowOf: (id: string) => CostRow | undefined, analyses: Analysis[], app?: Application): Pick<Vacancy, 'costUsd' | 'costApprox'> {
   const own = [...new Set([...analyses.flatMap((x) => [x.id, x.clientId ?? '']), ...(app?.sessionIds ?? [])])].filter(Boolean);
   const found = own.map(rowOf).filter((r): r is CostRow => !!r);
   const costApprox = found.some((r) => r.provider === 'subscription');

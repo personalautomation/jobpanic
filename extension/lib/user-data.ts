@@ -2,15 +2,13 @@
 // the disk): the outcomes, interview rounds and "Later" (the Hirify window's) of vacancies without a folder (lib/duplicates.ts), as <root>/user-marks.json (the companion's user-marks.ts). Every change sets the time of
 // the browser's copy and sends it; each sync sends it too and takes the disk's when that is newer (a new browser).
 import type { Later, UserMarks } from '../../shared/marks.ts';
-import { duplicateKey } from './marks-of.ts';
+import { MARK_KEYS as KEYS, duplicateKey } from './marks-of.ts';
 import { hirifyPage } from '../../shared/hirify.ts';
 import { CompanionOffline, folders, request } from './companion.ts';
 import { logProblem } from './problems.ts';
 import { loadSettings, type Settings } from './settings.ts';
 
 const CHANGED = 'userMarksChangedAt';
-/** The storage.local keys kept in the file, by its fields. */
-const KEYS = { outcomes: 'outcomes', rounds: 'interviewRounds', later: 'later' } as const;
 /** The list "Later" of the older builds (until 2026-12-09). */
 const OLD_LATER = 'hirifyLater';
 

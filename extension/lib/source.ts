@@ -216,10 +216,9 @@ export const originalJobDone = (key: string) => browser.storage.session.remove(k
 /**
  * Leads the tab to the first link, and links the page to the analysis only when its text is confirmed, as any other
  * original posting (the link can lead to a list of jobs). Returns the result to keep, or null when nothing was
- * confirmed. `text`: the employer's own text, when there is one (asked meanwhile). `step`: told which link is being
- * checked (each can take 20 s).
+ * confirmed. `text`: the employer's own text, when there is one (asked meanwhile).
  */
-export async function openHirifyOriginal(tabId: number, links: string[], id: string, title: string, page: PageCapture, text: Promise<string | null>, step?: (n: number, of: number) => void): Promise<SourceResult | null> {
+export async function openHirifyOriginal(tabId: number, links: string[], id: string, title: string, page: PageCapture, text: Promise<string | null>): Promise<SourceResult | null> {
   if (!links[0]) return null;
   // Where the first link led (after its redirects), read once when it commits: not later, when the user may have moved on.
   const arrived = new Promise<string>((resolve) => {
@@ -232,9 +231,7 @@ export async function openHirifyOriginal(tabId: number, links: string[], id: str
   const employer = await text;
   const base = employer ? { ...page, description: employer } : page;
   const sameText = !!employer && employer.trim() === page.description.trim();
-  const tried = links.slice(0, 3);
-  for (const [i, url] of tried.entries()) {
-    step?.(i + 1, tried.length);
+  for (const url of links.slice(0, 3)) {
     const c = await check({ url, method: 'hirify' }, base, title);
     if (!c || !confident(c) || siteOf(c.finalUrl) === siteOf(page.url)) continue;
     const shown = (await browser.tabs.get(tabId).catch(() => null))?.url ?? '';

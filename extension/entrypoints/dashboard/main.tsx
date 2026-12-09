@@ -7,7 +7,7 @@ import { messageOf } from '../../lib/action.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { type Application, hirifyArrivals, hirifyQueue, mailOffers, mailQuestions } from '../../lib/companion.ts';
 import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
-import { type Todo, type Vacancy, decidedPages, vacancies } from '../../lib/dashboard.ts';
+import { type Todo, decidedPages, hasWords, vacancies } from '../../lib/dashboard.ts';
 import { type Dashboard, dashboard, storeApplication } from '../../lib/engine-client.ts';
 import { useLang } from '../../lib/lang.ts';
 import { Mail, Question } from '../../lib/Mail.tsx';
@@ -135,10 +135,8 @@ function DashboardPage() {
   const [marks, setMarks] = useState<Awaited<ReturnType<typeof userMarks>>>({ outcomes: {}, rounds: {} });
   const all = useMemo(() => (data ? vacancies({ ...data, ...marks }) : []), [data, marks]);
   const shown = useMemo(() => {
-    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-    const text = (v: Vacancy) => [v.company, v.title, v.location, v.site, v.note?.text, ...v.emails, ...v.links].join(' ').toLowerCase();
     if (company) return all.filter((v) => sameCompany(v.company, company)).sort(ORDER.applied);
-    return all.filter((v) => matches(v, filter) && words.every((w) => text(v).includes(w))).sort(ORDER[sort]);
+    return all.filter((v) => matches(v, filter) && hasWords(query, v.company, v.title, v.location, v.site, v.note?.text, ...v.emails, ...v.links)).sort(ORDER[sort]);
   }, [all, filter, query, sort, company]);
   const byCompany = useCallback((name: string) => {
     setCompany((c) => (c === name ? '' : name));

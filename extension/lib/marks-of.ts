@@ -4,6 +4,9 @@ import { canonicalUrl } from '../../shared/urls.ts';
 
 export type UserMarks = Pick<Kept, 'outcomes' | 'rounds'>;
 
+/** Where the user's marks are kept in storage.local, by their fields (lib/duplicates.ts writes them, lib/user-data.ts copies them to the disk). */
+export const MARK_KEYS = { outcomes: 'outcomes', rounds: 'interviewRounds', later: 'later' } as const;
+
 /** An address by its canonical form, an analysis by its id. */
 export const duplicateKey = (k: string) => (/^https?:/.test(k) ? canonicalUrl(k) : k);
 /** The newest outcome on any of the keys. */

@@ -5,6 +5,7 @@ import { ApplicationLink, GmailLink, fmtDate, statusLabel } from '../../lib/Appl
 import { messageOf } from '../../lib/action.ts';
 import { CopyForClaude } from '../../lib/CopyForClaude.tsx';
 import { CompanionOffline, audit } from '../../lib/companion.ts';
+import { hasWords } from '../../lib/dashboard.ts';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 
@@ -36,12 +37,6 @@ function Letter({ m }: { m?: MailBrief & { trash?: string } }) {
     </span>
   );
 }
-
-const words = (q: string) => q.toLowerCase().split(/\s+/).filter(Boolean);
-const fits = (q: string, ...texts: (string | undefined)[]) => {
-  const all = texts.join(' ').toLowerCase();
-  return words(q).every((w) => all.includes(w));
-};
 
 /** The audit page of the dashboard: what the extension changed in outside services (Gmail), and what is linked where. */
 export function Audit() {
@@ -96,7 +91,7 @@ export function Audit() {
 function Journal({ data, query }: { data: AuditData; query: string }) {
   const [only, setOnly] = useState<'all' | AuditEntry['action'] | 'failed'>('all');
   const shown = useMemo(
-    () => data.events.filter((e) => (only === 'all' || (only === 'failed' ? failed(e) : e.action === only)) && fits(query, e.letter?.subject, e.letter?.from, e.vacancy?.company, e.vacancy?.title, e.label, e.to, e.chat, e.unasked)),
+    () => data.events.filter((e) => (only === 'all' || (only === 'failed' ? failed(e) : e.action === only)) && hasWords(query, e.letter?.subject, e.letter?.from, e.vacancy?.company, e.vacancy?.title, e.label, e.to, e.chat, e.unasked)),
     [data, only, query],
   );
   const count = (f: typeof only) => data.events.filter((e) => (f === 'all' ? true : f === 'failed' ? failed(e) : e.action === f)).length;
@@ -146,7 +141,7 @@ function Journal({ data, query }: { data: AuditData; query: string }) {
 }
 
 function LinkedLetters({ list, query }: { list: AuditLetter[]; query: string }) {
-  const shown = list.filter((l) => fits(query, l.letter.subject, l.letter.from, l.company, l.title));
+  const shown = list.filter((l) => hasWords(query, l.letter.subject, l.letter.from, l.company, l.title));
   return (
     <>
       <p className="muted small">
@@ -174,7 +169,7 @@ function LinkedLetters({ list, query }: { list: AuditLetter[]; query: string }) 
 }
 
 function Emails({ data, query }: { data: AuditData; query: string }) {
-  const shown = data.emails.filter((v) => fits(query, v.company, v.title, ...v.emails.map((e) => e.address)));
+  const shown = data.emails.filter((v) => hasWords(query, v.company, v.title, ...v.emails.map((e) => e.address)));
   return (
     <>
       <p className="muted small">
@@ -202,8 +197,8 @@ function Emails({ data, query }: { data: AuditData; query: string }) {
 }
 
 function Unlinked({ data, query }: { data: AuditData; query: string }) {
-  const letters = data.unlinked.filter((m) => fits(query, m.subject, m.from));
-  const refused = data.refused.filter((r) => fits(query, r.company, r.title));
+  const letters = data.unlinked.filter((m) => hasWords(query, m.subject, m.from));
+  const refused = data.refused.filter((r) => hasWords(query, r.company, r.title));
   return (
     <>
       <h3>{tr('Отвязанные вами письма', 'Letters you unlinked')}</h3>

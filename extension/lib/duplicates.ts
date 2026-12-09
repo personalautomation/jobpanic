@@ -9,15 +9,12 @@
 // the dashboard moves them there.
 import type { Later, Outcome, UserOutcome } from '../../shared/marks.ts';
 import { changed } from './user-data.ts';
-
-import { type UserMarks, duplicateKey } from './marks-of.ts';
+import { MARK_KEYS, type UserMarks, duplicateKey } from './marks-of.ts';
 
 export type { Outcome, UserOutcome, UserMarks };
 export { duplicateKey, outcomeOf, roundsOf } from './marks-of.ts';
 
-const OUTCOMES = 'outcomes';
-const ROUNDS = 'interviewRounds';
-const LATER = 'later';
+const { outcomes: OUTCOMES, rounds: ROUNDS, later: LATER } = MARK_KEYS;
 /** The lists of the older builds, moved into `outcomes` when read; in the order they counted (a key on two keeps the first). */
 const OLD = { gone: 'gone', duplicates: 'duplicate', notMine: 'notMine' } as const;
 

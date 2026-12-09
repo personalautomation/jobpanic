@@ -291,6 +291,7 @@ describe('the search for the original posting', () => {
     expect(await searchWeb('S-https://a.com/1')).toEqual(web);
     expect(apiCalls).toHaveLength(2);
     await saveSource('S-https://a.com/1');
+    await flushed();
     expect(searches[1]).toEqual({ id: data.clientId, source: { status: 'not_found', checkedAt: 'now' }, web: undefined });
   });
 
@@ -339,6 +340,7 @@ describe('the search for the original posting', () => {
     await vi.waitFor(async () => expect((await (await import('./store.ts')).listSearches())[0]!.parts.source).toBeTruthy());
     release();
     await saved;
+    await flushed();
     expect(searches.map((b) => [!!b.result, !!b.web])).toEqual([[false, true], [true, true]]);
     expect(await (await import('./store.ts')).listSearches()).toEqual([]);
   });
