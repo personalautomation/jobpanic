@@ -6,7 +6,7 @@ import { type Application, readApplication, setMark, updateApplication, writeApp
 import { type Gmail, readCalls, unaskedLines } from './gmail.ts';
 import { answerMail, checkMail, mailProgress } from './mail.ts';
 import { type Judgement, type MailDeps, decideOffer, mailOffers, ownOf, readState, offerOf } from './mail-state.ts';
-import { daySearches } from './mail-read.ts';
+import { daySearches, inviteLine } from './mail-read.ts';
 import { readLetter } from './mail-save.ts';
 import { readAudit } from './audit.ts';
 import { mailAudit } from './mail-audit.ts';
@@ -16,7 +16,7 @@ import { TELEGRAM_LETTER, letterFacts, trashWanted } from '../../shared/mail.ts'
 
 let root: string;
 /** Gmail: threads by id, each with its letters. */
-let box: Record<string, { id: string; from: string; to?: string[]; subject: string; text: string; date?: string; sent?: boolean }[]>;
+let box: Record<string, { id: string; from: string; to?: string[]; subject: string; text: string; date?: string; sent?: boolean; ics?: string }[]>;
 /** What the model says of a thread; without one it is not chosen to be read. */
 let says: Record<string, { application?: string; sure?: boolean; letters: Partial<Judgement['letters'][number]>[] }>;
 let calls: { tool: string; inputs: any[] }[];
@@ -39,7 +39,14 @@ const gmail: Gmail = async (tool, inputs) => {
       if (tool === 'create_label') return { data: { labelId: 'Label_new', name: i.displayName } };
       if (tool === 'label_message') return labelFails ? { error: 'denied' } : { data: {} };
       if (tool === 'get_thread')
-        return { data: { messages: box[String(i.threadId)]!.map((l) => ({ id: l.id, threadId: i.threadId, sender: l.from, subject: l.subject, plaintextBody: l.text, date: l.date ?? '2026-12-01T10:00:00Z', labelIds: l.sent ? ['SENT'] : ['INBOX'], viewUrl, toRecipients: l.to ?? ['me@gmail.com'] })) } };
+        return { data: { messages: box[String(i.threadId)]!.map((l) => ({ id: l.id, threadId: i.threadId, sender: l.from, subject: l.subject, plaintextBody: l.text, date: l.date ?? '2026-12-01T10:00:00Z', labelIds: l.sent ? ['SENT'] : ['INBOX'], viewUrl, toRecipients: l.to ?? ['me@gmail.com'], ...(l.ics && { attachments: [{ filename: 'invite.ics', id: `att-${l.id}`, mimeType: 'text/calendar' }] }) })) } };
+      if (tool === 'download_gmail_attachment') {
+        // As claude -p gives it: the file saved among its tool results.
+        const file = path.join(root, '.claude/projects/p/s/tool-results', `mcp-claude_ai_Gmail-blob-1-${i.messageId}.bin`);
+        fs.mkdirSync(path.dirname(file), { recursive: true });
+        fs.writeFileSync(file, Object.values(box).flat().find((l) => l.id === i.messageId)!.ics!);
+        return { data: `Downloaded from Gmail: "${i.filename}" (text/calendar, 1 bytes).[Resource from claude.ai Gmail at gmail-attachment://${i.messageId}/0] Binary content (text/calendar, 1KB) saved to ${file}` };
+      }
       return { data: String(i.query).includes('before:') ? {} : { threads: Object.entries(box).map(([id, ls]) => ({ id, messages: ls.slice(-1).map((l) => ({ id: l.id, sender: undotted(l.from), subject: l.subject, toRecipients: (l.to ?? ['me@gmail.com']).map(undotted) })) })) } };
     }),
   };
@@ -749,6 +756,28 @@ it('keeps whether a letter waits for the user, and the time of the interview it 
     { id: 't1', kind: 'interview', asks: true, meeting: { at: '2026-12-07', by: true } },
     { id: 't2', kind: 'other', asks: false, meeting: { at: '', held: true } },
   ]);
+});
+
+it('reads the time of a calendar invitation attached to a letter (its text has none), and keeps it in the saved letter', async () => {
+  const perle = application('Perle', 'Lead');
+  const ics = 'BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VTIMEZONE\r\nBEGIN:STANDARD\r\nDTSTART:16010101T030000\r\nEND:STANDARD\r\nEND:VTIMEZONE\r\nBEGIN:VEVENT\r\nSUMMARY:Intro\r\nDTSTART;TZID=Central Europe Standard \r\n Time:20261210T123000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
+  box.t1 = [{ id: 't1', from: 'anna@perle.com', subject: 'Introduction to Perle', text: 'Microsoft Teams meeting\nJoin: https://teams.microsoft.com/x', ics }];
+  says.t1 = { letters: [{ kind: 'interview', quote: 'Microsoft Teams meeting', meeting: '2026-12-10T12:30:00+01:00' } as any] };
+  await linkThread(root, perle, 't1', deps);
+  const line = 'Calendar invitation attached (invite.ics): starts 2026-12-10T12:30 (time zone: Central Europe Standard Time)';
+  expect(prompts.at(-1)).toContain(line);
+  expect(readLetter(perle, readApplication(perle)!.mail![0]!)!.text).toContain(line);
+  expect(readApplication(perle)!.mail![0]).toMatchObject({ meeting: { at: '2026-12-10T12:30:00+01:00' } });
+  // The downloaded file is not left behind.
+  expect(fs.readdirSync(path.join(root, '.claude/projects/p/s/tool-results'))).toEqual([]);
+});
+
+it('reads an invitation: its start in UTC, a day, a cancellation; nothing without a start', () => {
+  const ev = (lines: string) => `BEGIN:VCALENDAR\n${lines}\nEND:VCALENDAR`;
+  expect(inviteLine(ev('BEGIN:VEVENT\nDTSTART:20261210T113000Z\nEND:VEVENT'), 'a.ics')).toBe('Calendar invitation attached (a.ics): starts 2026-12-10T11:30:00Z');
+  expect(inviteLine(ev('BEGIN:VEVENT\nDTSTART;VALUE=DATE:20261210\nSTATUS:CANCELLED\nEND:VEVENT'), 'a.ics')).toBe('Calendar invitation attached (a.ics): starts 2026-12-10, cancelled');
+  expect(inviteLine(ev('METHOD:CANCEL\nBEGIN:VEVENT\nDTSTART;TZID="Europe/Lisbon":20261210T113000\nEND:VEVENT'), 'a.ics')).toBe('Calendar invitation attached (a.ics): starts 2026-12-10T11:30 (time zone: Europe/Lisbon), cancelled');
+  expect(inviteLine(ev('BEGIN:VTIMEZONE\nDTSTART:16010101T030000\nEND:VTIMEZONE'), 'a.ics')).toBeNull();
 });
 
 it('moves a receipt linked by hand to the trash, and asks what an unclear letter means', async () => {

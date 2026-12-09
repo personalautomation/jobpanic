@@ -12,7 +12,7 @@ import { withLog } from '../../shared/problems.ts';
 import { rawCost } from '../../shared/price.ts';
 import { runClaude } from './llm.ts';
 
-type GmailTool = 'search_threads' | 'get_thread' | 'trash_message' | 'list_labels' | 'create_label' | 'label_message' | 'create_draft' | 'send_message';
+type GmailTool = 'search_threads' | 'get_thread' | 'trash_message' | 'list_labels' | 'create_label' | 'label_message' | 'create_draft' | 'send_message' | 'download_gmail_attachment';
 type Input = Record<string, string | number | boolean | string[] | Record<string, string>[]>;
 /** One call's result: what the tool returned, or why there is none. */
 export type Returned = { data: any } | { error: string };

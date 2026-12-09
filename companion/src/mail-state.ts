@@ -19,6 +19,8 @@ export interface Letter {
   subject: string;
   text: string;
   attachments: string[];
+  /** Calendar invitations attached (.ics), as Gmail lists them: their times are added to the text by `addInvites`. */
+  invites?: { id: string; filename: string; mimeType: string }[];
   /** Written by the user. */
   sent: boolean;
 }

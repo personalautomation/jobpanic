@@ -17,7 +17,7 @@ import { type LlmSettings, runStructured } from './llm.ts';
 import { contactsIn, ownWords, readTexts, saveEmails, withAddress } from './mail-contacts.ts';
 import { mustBeComplete } from './vacancy-match.ts';
 import { type Judgement, type Letter, type MailDeps, addOffer, briefly, changeState, knownMailbox, offerOf, ownOf, pair, readState, shown, toLabel } from './mail-state.ts';
-import { byHirifyMail, chunks, daySearches, readThread, telegramLetter } from './mail-read.ts';
+import { addInvites, byHirifyMail, chunks, daySearches, readThread, telegramLetter } from './mail-read.ts';
 import { type Known, TRIAGE_SCHEMA, TRIAGE_SYSTEM, choose, decide, hirifyOf, judge, linkedTo, readOldFacts } from './mail-judge.ts';
 import { refreshed, saveLetters, savedText, settle } from './mail-save.ts';
 import { type Trashed, labelWork, trashLoose, trashReceipts, writerIsMe } from './mail-trash.ts';
@@ -246,6 +246,8 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
         return [];
       });
       if (!got.length) continue;
+      // Only new letters: one saved before has the line in its saved text already.
+      costs.push(await addInvites(d.gmail, got.flat(), (l) => !seen.has(l.id) && !linkedTo(apps, l.threadId)?.app.mail?.some((m) => m.id === l.id), problems));
       reached('judge', passed + ids.length / 2);
       await judgeAndTake(got);
     } catch (e) {

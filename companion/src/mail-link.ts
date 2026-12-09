@@ -9,7 +9,7 @@ import { once } from '../../shared/once.ts';
 import { errorText, messageOf } from '../../shared/problems.ts';
 import { type Application, type ApplicationRef, scanApplications, shownSession, updateApplication } from './applications.ts';
 import { type Letter, type MailDeps, changeState, pair, readState, shown, knownMailbox, ownOf } from './mail-state.ts';
-import { readThread } from './mail-read.ts';
+import { addInvites, readThread } from './mail-read.ts';
 import { decide, judge, linkedTo } from './mail-judge.ts';
 import { addLetterEmails, isStatus, linkedLetters, refreshed, savedText, settle } from './mail-save.ts';
 import { trashReceipts } from './mail-trash.ts';
@@ -139,6 +139,7 @@ async function link(rootDir: string, folder: string, threadId: string, d: MailDe
       const [r] = (await d.gmail('get_thread', [{ threadId }])).results;
       letters = (r && 'data' in r && readThread(r.data)) || [];
       if (!letters.length || letters.some((l) => l.threadId !== threadId)) throw new Error(`${tr('Письмо не прочитано', 'The letter was not read')}${r && 'error' in r ? `: ${r.error}` : ''}`);
+      await addInvites(d.gmail, letters, () => true, problems);
       judgement = (await judge(d, [letters], apps, known(), ref)).result.threads.find((j) => j.thread === 1);
       if (!judgement) throw new Error(tr('Письмо не разобрано, попробуйте ещё раз.', 'The letter was not understood, try again.'));
       // It may have been linked meanwhile, by a check. From here nothing waits.
