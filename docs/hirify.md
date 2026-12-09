@@ -68,7 +68,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   window shows it, and ↻ in the window (also beside an error) analyses it again (`force`, `requeue`). When the prompt of now is another one than an analysis made ahead was made with, every such vacancy not decided
   yet is analysed again, with `force`, wherever it is in the queue; a repeat of an analysis made elsewhere is kept as it is.
   The window never analyses: it asks the companion, shows the item's state (`/hirify/item`, every 1.5 s) and then the
-  analysis; it waits while the companion is busy with another one, and says so when the companion has no settings. The page of a vacancy only Hirify's site has is read by the companion without
+  analysis; it waits while the companion is busy with another one, and says so when the companion has no settings or nothing is on its way (its work stopped); an extra paid analysis in such a moment is accepted (the user's decision, 2026-12-09: kept simple). The page of a vacancy only Hirify's site has is read by the companion without
   a DOM (`textOfPage`). Nothing is decided by it: the vacancy stays unread, and its q1 "no" decides nothing until the
   window has shown it; an analysis made ahead for this very page is given as new (no repeat, no "Duplicate" suggested:
   `/hirify/item`), and it is on the dashboard and in History (☰) only once shown.

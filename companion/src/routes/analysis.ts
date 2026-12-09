@@ -143,7 +143,7 @@ async function analyzeOrRepeat(page: PageCapture, settings: Settings, { force, s
     // A text too short is saved anyway (page.html shows what the page held), as an error, so it is never a repeat.
     const error = tooShort(page);
     if (error) {
-      const saved = saveSession({ sessionsDir, page, system: '', user: '', provider: settings.provider, model: settings.model, durationMs: 0, error });
+      const saved = saveSession({ sessionsDir, page, system: '', user: '', provider: settings.provider, model: settings.model, durationMs: 0, error, ahead });
       return { status: 400, body: { error, sessionId: saved.id } };
     }
 
@@ -188,7 +188,7 @@ async function analyzeOrRepeat(page: PageCapture, settings: Settings, { force, s
         const error = e instanceof Error ? e.message : String(e);
         const saved = saveSession({
           sessionsDir, page, system, user, rules, provider: settings.provider, model: settings.model, effort: settings.effort,
-          durationMs: Date.now() - started, error, raw: (e as { raw?: unknown })?.raw,
+          durationMs: Date.now() - started, error, raw: (e as { raw?: unknown })?.raw, ahead,
         });
         return { status: 500, body: { error, sessionId: saved.id } };
       }

@@ -105,8 +105,9 @@ async function fromSite(slug: string): Promise<HirifyRead> {
  * original texts). `vacancy` is missing when only Hirify's page has it.
  */
 export async function readHirifyVacancy(key: string, slug: string): Promise<HirifyRead> {
-  // Without it the analysis reads Hirify's retelling: its kind in the journal (never its text).
-  const own = originalText(key, slug).catch((e) => (console.warn(`hirify original ${slug}: not read (${(e as Error)?.name ?? 'error'}${(e as { status?: number })?.status ? ` ${(e as { status?: number }).status}` : ''})`), null));
+  // Without it the analysis reads Hirify's retelling: said in the journal (its status, never its text) when the API knows the vacancy.
+  let lost = '';
+  const own = originalText(key, slug).catch((e) => ((lost = String((e as { status?: number })?.status ?? (e as Error)?.name ?? 'error')), null));
   const vacancy = (await call(key, `/vacancies/${slug.match(/^\d+/)?.[0] ?? slug}`).catch((e) => {
     if ((e as HirifyError).status !== 404) throw e;
     return null;
@@ -116,6 +117,7 @@ export async function readHirifyVacancy(key: string, slug: string): Promise<Hiri
   const title = str(vacancy.title);
   const company = vacancy.company_masked ? '' : str(vacancy.company);
   const employer = await own;
+  if (lost) console.warn(`hirify original ${slug}: not read (${lost})`);
   const description = employer ?? plain(str(vacancy.description));
   if (!description) throw new HirifyError(tr('Hirify не дал текста вакансии.', 'Hirify gave no text of the vacancy.'));
   return { vacancy, original: !!employer, page: { url: hirifyPage(slug), pageTitle: title, title, company, header: [title, company].filter(Boolean).join('\n'), description, source: 'page' } };

@@ -197,20 +197,18 @@ export function sessionInstructions(dir: string): string {
 `;
 }
 
+/** The newest `limit` sessions for History; one made ahead for the Hirify queue and not shown yet is not one of them. */
 export function listSessions(sessionsDir: string, limit = 50): SessionMeta[] {
   if (!fs.existsSync(sessionsDir)) return [];
-  return fs
-    .readdirSync(sessionsDir)
-    .sort()
-    .reverse()
-    .slice(0, limit)
-    .flatMap((d) => {
-      try {
-        return [JSON.parse(fs.readFileSync(path.join(sessionsDir, d, 'meta.json'), 'utf8')) as SessionMeta];
-      } catch {
-        return [];
-      }
-    });
+  const out: SessionMeta[] = [];
+  for (const d of fs.readdirSync(sessionsDir).sort().reverse()) {
+    if (out.length >= limit) break;
+    try {
+      const meta = JSON.parse(fs.readFileSync(path.join(sessionsDir, d, 'meta.json'), 'utf8')) as SessionMeta;
+      if (!meta.ahead || shownAt(path.join(sessionsDir, d))) out.push(meta);
+    } catch {}
+  }
+  return out;
 }
 
 /**

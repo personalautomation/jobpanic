@@ -1,7 +1,8 @@
 // The Hirify queue prepared ahead by the companion (the user's decisions, 2026-12-09): the vacancy the window shows and
 // the next AHEAD ones not decided are read and analysed, one at a time, so the window shows each one ready; going on in
 // the window moves that part of the queue (`cursor`). Not the whole queue: the prompt may change meanwhile. Each is done
-// once: done, failed or taken down, it is not done again; an analysis made here (`ahead` in its meta.json) whose prompt
+// once: done, failed or taken down, it is not done again by itself (a failed one is tried again when the window shows it);
+// an analysis made here (`ahead` in its meta.json) whose prompt
 // is not the one of now (`prompt`) is made again for every vacancy not decided yet. Nothing is decided by it: the vacancy
 // stays unread in Telegram and in the queue, and its analysis is no repeat of itself and stays off the dashboard until
 // the window has shown it (shown.json). The master copy is here, on the disk (<root>\hirify\, the sessions).
@@ -102,7 +103,11 @@ export function plan(items: QueueItem[], d: HirifyDecisions, prepared: Record<st
   return [...near.filter(needs), ...later];
 }
 
-/** ↻ in the window: analysed again, what Hirify gave kept. */
+/**
+ * Analysed again, what Hirify gave kept: ↻ in the window, or a failed item the window shows. The window and this queue
+ * are kept simple (the user's decision, 2026-12-09): an extra paid analysis now and then (a failed item shown again while
+ * a run goes on, a moment's gap read as "stopped") is accepted; such corner cases are not fixed.
+ */
 export function requeue(rootDir: string, key: string): void {
   const p = readPrepared(rootDir)[key];
   if (p && p.status !== 'reading' && p.status !== 'analysing') update(rootDir, key, { messageId: p.messageId, slug: p.slug, status: 'waiting', error: undefined });

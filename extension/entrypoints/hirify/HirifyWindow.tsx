@@ -138,9 +138,9 @@ export function HirifyWindow() {
           if (Date.now() - since > 30_000 && (!p || p.status === 'waiting')) {
             since = Date.now();
             const now = await hirifyPrepared(s);
-            if (!now.ready) throw new Error(tr('У companion нет настроек расширения: откройте их и сохраните.', 'The companion has no settings of the extension: open them and save them.'));
+            if (!now.ready) throw withDetails(new Error(tr('У companion нет настроек расширения: откройте их и сохраните.', 'The companion has no settings of the extension: open them and save them.')), { expected: true });
             if (!Object.values(now.prepared).some((x) => x.status === 'reading' || x.status === 'analysing'))
-              throw new Error(tr('Companion не готовит эту вакансию: его работа остановилась (журнал companion). Нажмите ↻.', 'The companion is not preparing this vacancy: its work stopped (the companion\'s journal). Press ↻.'));
+              throw withDetails(new Error(tr('Companion не готовит эту вакансию: его работа остановилась или её нет в его очереди (журнал companion).', 'The companion is not preparing this vacancy: its work stopped, or it is not in its queue (the companion\'s journal).')), { expected: true });
           }
         }
       }
