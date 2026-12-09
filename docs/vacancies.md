@@ -20,6 +20,8 @@
   `application.json` is always read from disk, all of them once per request (`scanApplications`) in `/marks` and when
   an analysis is saved. The memory is filled when the service starts. Before the model
   call only the sessions are searched; the vacancy folder is looked up for a repeat or after the answer.
+- The panel reads the page every half second until its text stays the same for a second (up to 15 s while under
+  200 characters): a page may draw its vacancy after loading (Oracle HCM). Not on LinkedIn, not for a selection.
 - A captured text under 200 characters (not a selection; any selection is the description) is refused
   before the model call and saved as an error session; its page.html shows what the page held.
 - One folder per vacancy in the root: `<Company> (<Position>) YYYY-MM-DD HHmm`, self-describing

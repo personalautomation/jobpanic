@@ -18,6 +18,7 @@ import { Mail } from '../../lib/Mail.tsx';
 import { DecisionBar, useHold } from '../../lib/DecisionBar.tsx';
 import { decidePage } from '../../lib/decision.ts';
 import { canonicalUrl, hostOf, isLinkedIn, postJobLink, sameLink } from '../../../shared/urls.ts';
+import { tooShort } from '../../../shared/match.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { Analysis, type LoadingStep, type Link, type State, type StateOf, appOf } from './Analysis.tsx';
 import { FormsLine, useForms } from './FormsLine.tsx';
@@ -121,6 +122,20 @@ export default function App() {
       if (tab.status !== 'complete') await waitTabComplete(tab.id);
       from = await openedFrom(tab.id, (await browser.tabs.get(tab.id)).url ?? tab.url);
       if (from && Date.now() - Date.parse(from.at) < 15_000) await new Promise((r) => setTimeout(r, 2000));
+      // A page may draw its vacancy after loading (Oracle HCM, 2026-12-09: "complete" at once, the text seconds later):
+      // read until the text stays the same for a second (too short: up to 15 s), then once more with the markup.
+      // Not LinkedIn (its own extraction) nor a selection (the user's choice).
+      const id0 = tab.id;
+      const read = async () => (await browser.scripting.executeScript({ target: { tabId: id0 }, func: capturePage }))[0]?.result;
+      let seen = await read();
+      for (let t = 0, same = 0; seen && seen.source !== 'selection' && !isLinkedIn(seen.url) && t < 30; t++) {
+        await new Promise((r) => setTimeout(r, 500));
+        if (no !== runNo.current) return;
+        const next = await read();
+        same = next?.description === seen.description ? same + 1 : 0;
+        seen = next;
+        if (same >= 2 && !tooShort(seen!)) break;
+      }
       // With the page markup (saved as page.html); the source search's background tabs need only the text.
       let [inj] = await browser.scripting.executeScript({ target: { tabId: tab.id }, func: capturePage, args: [true] });
       // A LinkedIn post that names one vacancy by its link: the tab goes there and the vacancy's own page is analysed,
