@@ -120,20 +120,19 @@ export default function App() {
       step('page');
       // The original-posting tab is opened by us and may still be loading (and rendering scripts).
       if (tab.status !== 'complete') await waitTabComplete(tab.id);
-      from = await openedFrom(tab.id, (await browser.tabs.get(tab.id)).url ?? tab.url);
-      if (from && Date.now() - Date.parse(from.at) < 15_000) await new Promise((r) => setTimeout(r, 2000));
-      // A page may draw its vacancy after loading (Oracle HCM, 2026-12-09: "complete" at once, the text seconds later):
-      // read until the text stays the same for a second (too short: up to 15 s), then once more with the markup.
-      // Not LinkedIn (its own extraction) nor a selection (the user's choice).
+      // A page may draw its vacancy after loading (Oracle HCM, 2026-12-09: "complete" at once, the text seconds later; the
+      // original-posting tab, opened by us): read until the text has not grown for a second (no longer than the longest so
+      // far: a carousel or a "minutes ago" changes it without growing), up to 15 s, then once more with the markup.
+      // Not LinkedIn (its own extraction), Gmail (the mail view), nor a selection (the user's choice).
       const id0 = tab.id;
       const read = async () => (await browser.scripting.executeScript({ target: { tabId: id0 }, func: capturePage }))[0]?.result;
       let seen = await read();
-      for (let t = 0, same = 0; seen && seen.source !== 'selection' && !isLinkedIn(seen.url) && t < 30; t++) {
+      for (let t = 0, same = 0, longest = 0; seen && seen.source !== 'selection' && !isLinkedIn(seen.url) && !isGmail(seen.url) && t < 30; t++) {
+        longest = Math.max(longest, seen.description.length);
         await new Promise((r) => setTimeout(r, 500));
         if (no !== runNo.current) return;
-        const next = await read();
-        same = next?.description === seen.description ? same + 1 : 0;
-        seen = next;
+        seen = await read();
+        same = seen && seen.description.length <= longest ? same + 1 : 0;
         if (same >= 2 && !tooShort(seen!)) break;
       }
       // With the page markup (saved as page.html); the source search's background tabs need only the text.
