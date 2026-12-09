@@ -174,10 +174,12 @@ async function run(): Promise<void> {
     const keys = new Set(items.map(itemKey));
     // Out of the queue: forgotten (its analysis stays a session: shown or not, it is the vacancy's).
     writePrepared(rootDir, Object.fromEntries(Object.entries(before).filter(([k]) => keys.has(k))));
+    const d = readDecisions(rootDir);
+    writeDecisions(rootDir, { ...d, seen: d.seen.filter((k) => keys.has(k)) }); // a letter decided is out of the queue: its "read" too
     const tried = new Set<string>();
     // The pages of the folders: slow to read on /mnt/c (every application.json), so once a run and when the window moved.
     const folderPages = () => new Set(scanApplications(rootDir).apps.flatMap(({ app }) => app.urls.map(canonicalUrl)).filter(Boolean)); // a list's address has none
-    let pages = folderPages();
+    let pages = new Set<string>(); // read on the first pass: `moved` is set by every start
     for (;;) {
       if (moved) {
         moved = false;
