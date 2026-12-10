@@ -285,11 +285,16 @@ export function HirifyWindow() {
   }, []);
 
   // Marked sent in the original's tab, which closed itself and brought this window back (lib/hirify-back.ts; the user's
-  // request, 2026-12-10): a green flash with a tick, then on to the next vacancy not decided.
+  // request, 2026-12-10): a green flash with a tick, then on to the next vacancy not decided. Only when the vacancy shown is
+  // sent by the browser's copy: the tab may have moved on to another job and marked that one.
   const [sentFlash, setSentFlash] = useState(false);
-  const sentBack = useRef<(slug: string) => void>(() => {});
-  sentBack.current = (slug) => {
-    if (!item || item.slug !== slug) return;
+  const sentBack = useRef<(slug: string) => Promise<void>>(async () => {});
+  sentBack.current = async (slug) => {
+    const st = item && entries[itemKey(item)]?.state;
+    if (!item || item.slug !== slug || st?.kind !== 'done') return;
+    const a = await applicationOf(analysisIds(st.data)).catch((e) => void logProblem('Hirify queue: application not read again', e));
+    if (a?.status !== 'applied') return;
+    setLiveMap((m) => ({ ...m, [st.data.sessionId]: a }));
     const next = record([item], 'elsewhere');
     setSentFlash(true);
     setTimeout(() => {
@@ -298,7 +303,7 @@ export function HirifyWindow() {
       if (after >= 0) setAt(after);
     }, 1400);
   };
-  useEffect(() => onSentBack((s) => sentBack.current(s.slug)), []);
+  useEffect(() => onSentBack((s) => void sentBack.current(s.slug)), []);
 
   // Taken down: decided by itself and left out of the window; the one after it takes its place.
   gone.current = (i) => {
