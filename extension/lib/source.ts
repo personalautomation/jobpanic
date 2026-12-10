@@ -235,14 +235,16 @@ export const originalJobDone = (key: string) => browser.storage.session.remove(k
 export async function openHirifyOriginal(tabId: number, links: string[], id: string, title: string, page: PageCapture, text: Promise<string | null>): Promise<SourceResult | null> {
   if (!links[0]) return null;
   // Where the first link led (after its redirects), read once when it commits: not later, when the user may have moved on.
-  // After it, a page the tab commits that is not a redirect (a click there, an address typed) is the user moving on.
+  // After it, a page the tab commits that is not a redirect during a page's load (a click there, an address typed) is the
+  // user moving on. A script's navigation after the load looks the same to Chrome and counts too: the posting is then not
+  // linked, pessimistic, which is left so (isleep — to confirm, 2026-12-11: no signal tells the two apart).
   let resolveArrived = (_: string) => {};
   const arrived = new Promise<string>((r) => (resolveArrived = r));
   let came = false;
   let movedOn = false;
   const on = (d: { tabId: number; frameId: number; url: string; transitionQualifiers?: string[] }) => {
     if (d.tabId !== tabId || d.frameId !== 0 || !isLink(d.url)) return;
-    // Only a script's redirect: a click of the user that the server redirects carries 'server_redirect' too.
+    // Only a redirect during the load: a click of the user that the server redirects carries 'server_redirect' too.
     if (came) movedOn ||= !d.transitionQualifiers?.includes('client_redirect');
     else (came = true), resolveArrived(d.url);
   };

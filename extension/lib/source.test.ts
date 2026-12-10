@@ -131,7 +131,9 @@ it('opens the tab with its panel and its job, then leads it to the page Hirify n
     expect(session['openedFrom:1']).toMatchObject({ byLink: true, url: final });
     // Also when the server redirects that click.
     then = { ...then, transitionQualifiers: ['server_redirect'] };
+    delete session['openedFrom:1'];
     expect(await open(words('employer'))).toBeNull();
+    expect(session['openedFrom:1']).toMatchObject({ byLink: true, url: final });
     // A redirect of the page itself is not the user moving on.
     then = { ...then, transitionQualifiers: ['client_redirect'] };
     expect(await open(words('employer'))).toMatchObject({ status: 'found' });
