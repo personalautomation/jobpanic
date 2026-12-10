@@ -33,6 +33,7 @@ import { duplicateOfRepeat, useHold } from '../../lib/DecisionBar.tsx';
 import { logProblem, withDetails } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { Analysis, type State, appOf } from '../sidepanel/Analysis.tsx';
+import { onSentBack } from '../../lib/hirify-back.ts';
 
 /**
  * When the item was first shown in this window, kept in storage.session: a reload of the window (⟳, the window reopened) keeps
@@ -283,6 +284,22 @@ export function HirifyWindow() {
     };
   }, []);
 
+  // Marked sent in the original's tab, which closed itself and brought this window back (lib/hirify-back.ts; the user's
+  // request, 2026-12-10): a green flash with a tick, then on to the next vacancy not decided.
+  const [sentFlash, setSentFlash] = useState(false);
+  const sentBack = useRef<(slug: string) => void>(() => {});
+  sentBack.current = (slug) => {
+    if (!item || item.slug !== slug) return;
+    const next = record([item], 'elsewhere');
+    setSentFlash(true);
+    setTimeout(() => {
+      setSentFlash(false);
+      const after = shown.findIndex((i, n) => n > at && !next[itemKey(i)] && !i.read);
+      if (after >= 0) setAt(after);
+    }, 1400);
+  };
+  useEffect(() => onSentBack((s) => sentBack.current(s.slug)), []);
+
   // Taken down: decided by itself and left out of the window; the one after it takes its place.
   gone.current = (i) => {
     // One before the vacancy shown leaves the list: the index follows, or the window would jump past one.
@@ -378,6 +395,12 @@ export function HirifyWindow() {
 
   return (
     <div className="hirify-page">
+      {sentFlash && (
+        <div className="sent-flash" role="status">
+          <div className="sent-tick">✓</div>
+          <div className="sent-words">{tr('Отклик отправлен', 'Application sent')}</div>
+        </div>
+      )}
       <article className="hirify-vacancy">
         {item?.mail ? (
           <LetterView o={item.mail} text={entry?.page?.description ?? item.mail.text} result={entry?.state.kind === 'done' ? entry.state.data.result : undefined} />

@@ -9,6 +9,7 @@ import { dashboard, history, setMark, storeApplication } from './engine-client.t
 import { type Application, addAddress } from './companion.ts';
 import { loadSettings } from './settings.ts';
 import { useAction } from './action.ts';
+import { backAfterSent } from './hirify-back.ts';
 import { logProblem } from './problems.ts';
 import { JoinVacancy } from './JoinVacancy.tsx';
 import type { Likely } from './likely.ts';
@@ -138,7 +139,7 @@ export function DecisionBar({ id, ids, urls, company, online, canSend = true, on
         <span className="note">{tr('без ответа вкладка откроется снова', 'without an answer the tab opens again')}</span>
       </div>
       <div className="outcomes">
-        {canSend && <button disabled={busy} title={tr('Отклик отправлен', 'Application sent')} onClick={run('sent mark not set', async () => onApp(await setMark(id, 'applied', true, !online || (await history(false)).waiting > 0)))}>
+        {canSend && <button disabled={busy} title={tr('Отклик отправлен', 'Application sent')} onClick={run('sent mark not set', async () => (onApp(await setMark(id, 'applied', true, !online || (await history(false)).waiting > 0)), void backAfterSent()))}>
           📨 {tr('Отправлен', 'Sent')}
         </button>}
         {(['notMine', 'duplicate', 'gone'] as const).map((kind) => {

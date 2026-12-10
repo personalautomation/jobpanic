@@ -43,6 +43,7 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
   const [known, setKnown] = useState<SavedReveal>();
   // This window's id, known before the click: no await may come before openOriginalTab.
   const [windowId, setWindowId] = useState<number>();
+  const [tabId, setTabId] = useState<number>();
   const revealed = useRef(onRevealed);
   revealed.current = onRevealed;
   useEffect(() => void loadSettings().then((s) => setApiKey(s.hirifyKey)), []);
@@ -50,6 +51,7 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
     if (!inPlace || !slug) return;
     void savedReveal(slug, d.sessionId).then(setKnown).catch((e) => logProblem('Hirify reveal not read back', e));
     void browser.windows.getCurrent().then((w) => setWindowId(w.id)).catch((e) => logProblem('Hirify window id not read', e));
+    void browser.tabs.getCurrent().then((t) => setTabId(t?.id)).catch((e) => logProblem('Hirify window tab not read', e));
     // Revealed by the tab opened from here: decided in the window now, not on the click (a failed first reveal decides nothing).
     return onReveal(slug, (r) => (setKnown(r), revealed.current?.()));
   }, [inPlace, slug]);
@@ -58,7 +60,7 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
   // No await before openOriginalTab: it must run inside the click's user gesture.
   const open = () => run('Hirify original tab not opened', async () => {
     const v = d.result.vacancy;
-    await openOriginalTab({ slug, id, title: v.position || v.title, page, ...(inPlace && windowId !== undefined && { back: windowId }) });
+    await openOriginalTab({ slug, id, title: v.position || v.title, page, ...(inPlace && windowId !== undefined && { back: windowId, backTab: tabId }) });
     setOpened(true);
     // Revealed before: decided on the click, since the same reveal saved again fires no onReveal (and it was revealed).
     if (!inPlace || known) onRevealed?.();

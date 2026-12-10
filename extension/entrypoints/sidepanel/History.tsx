@@ -183,7 +183,7 @@ export function History({ onApplied }: { onApplied: (a: Application) => void }) 
             {!s.queued && list.link !== 'offline' && <ContinueButton id={s.id} />}
             {s.application && s.applicationStatus !== 'applied' && !s.interviewAt ? (
               // Not sent yet: an interview can only follow the application. An interview mark already set stays removable.
-              <AppliedButton sessionId={s.id} app={null} queued={queued(s)} onChange={(a) => sent(s, a)} />
+              <AppliedButton stay sessionId={s.id} app={null} queued={queued(s)} onChange={(a) => sent(s, a)} />
             ) : s.application ? (
               <>
                 <InterviewButton s={s} queued={queued(s)} onChange={(interviewAt) => change(s, { interviewAt })} />
@@ -193,7 +193,7 @@ export function History({ onApplied }: { onApplied: (a: Application) => void }) 
               s.status === 'ok' && s.template && (
                 list.link === 'offline' || s.queued ? (
                   // No resume without the companion, but the application may be sent all the same.
-                  <AppliedButton sessionId={s.id} app={null} queued={queued(s)} onChange={(a) => sent(s, a)} />
+                  <AppliedButton stay sessionId={s.id} app={null} queued={queued(s)} onChange={(a) => sent(s, a)} />
                 ) : (
                   <ResumeButton s={s} onDone={() => load(true)} />
                 )

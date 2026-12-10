@@ -179,6 +179,8 @@ export interface OriginalJob {
    * that window is brought back, where they are applied to (the user's decision, 2026-12-08).
    */
   back?: number;
+  /** The Hirify window's own tab: a vacancy marked sent in this tab brings it back and closes this one (lib/hirify-back.ts). */
+  backTab?: number;
 }
 
 /**

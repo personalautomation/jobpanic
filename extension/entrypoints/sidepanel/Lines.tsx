@@ -20,6 +20,7 @@ import { fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { acceptCv, prepareCv, setMark } from '../../lib/engine-client.ts';
 import { MarkButton } from '../../lib/MarkButton.tsx';
+import { backAfterSent } from '../../lib/hirify-back.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { messageOf } from '../../../shared/problems.ts';
 
@@ -209,11 +210,13 @@ export const CopyCvPathButton = ({ app }: { app: Application }) => (
 );
 
 /** "Sent" mark: the user confirms the application went out (letters may have set it before: shared/marks.ts sentByProof). */
-export function AppliedButton({ sessionId, app, queued, onChange }: {
+export function AppliedButton({ sessionId, app, queued, stay, onChange }: {
   sessionId: string;
   app: Application | null;
   /** The companion must get something else first (see setMark). */
   queued?: boolean;
+  /** Another vacancy than the tab's (History): the tab opened from the Hirify window stays (lib/hirify-back.ts). */
+  stay?: boolean;
   onChange: (a: Application | null) => void;
 }) {
   const applied = app?.status === 'applied';
@@ -224,7 +227,11 @@ export function AppliedButton({ sessionId, app, queued, onChange }: {
       on={applied}
       label={applied ? `✓ ${tr('Отклик отправлен', 'Application sent')} ${fmtDate(app?.appliedAt)}` : `📨 ${tr('Отклик отправлен', 'Application sent')}`}
       title={applied ? tr('Снять отметку об отклике', 'Remove the sent mark') : tr('Отметить, что отклик отправлен', 'Mark the application as sent')}
-      toggle={async () => onChange(await setMark(sessionId, 'applied', !applied, queued))}
+      toggle={async () => {
+        const a = await setMark(sessionId, 'applied', !applied, queued);
+        onChange(a);
+        if (!applied && !stay) void backAfterSent();
+      }}
     />
   );
 }

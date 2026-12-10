@@ -1,6 +1,7 @@
 // The panel of an original's tab (`openOriginalTab`) does the job first: the reveal, the link, the check. It runs in
 // that panel, so it is not lost when the panel that was clicked goes away (the user's decision, 2026-12-03).
 import { readHirifyReveal, saveHirifyContacts } from './companion.ts';
+import { keepBack } from './hirify-back.ts';
 import { revealedKey } from './hirify-queue.ts';
 import { saveSource } from './engine-client.ts';
 import { type Revealed, hirifyOriginalText, revealHirify } from './hirify.ts';
@@ -24,6 +25,7 @@ export async function runOriginalJob(tabId: number, key: string, job: OriginalJo
   // With the job: without a link the panel analyses Hirify's page here, also on its later runs (`doneOriginalJob`).
   if (!close) await browser.storage.session.set({ [outcomeKey(key)]: outcome.revealed?.links.length ? outcome : { ...outcome, job } }).catch(() => {});
   await originalJobDone(key);
+  if (!close && job.back !== undefined && job.backTab !== undefined) await keepBack(tabId, { windowId: job.back, tabId: job.backTab, slug: job.slug });
   if (close) {
     await toFront({ windowId: job.back });
     await browser.tabs.remove(tabId).catch((e) => logProblem('Hirify contacts tab not closed', e));
