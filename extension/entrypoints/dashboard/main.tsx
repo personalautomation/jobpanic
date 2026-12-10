@@ -1,3 +1,4 @@
+import { ScoreFeedbackButton } from './ScoreFeedback.tsx';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { tr } from '../../../shared/i18n.ts';
 import type { MailQuestions } from '../../../shared/mail.ts';
@@ -219,6 +220,7 @@ function DashboardPage() {
         <div className="row actions">
           <button className="primary" onClick={() => setAdding(!adding)} aria-expanded={adding}>＋ {tr('Добавить отклик вручную', 'Add an application by hand')}</button>
           <button title={tr('Найти в Gmail новые письма по вакансиям', 'Find new letters about the vacancies in Gmail')} onClick={() => setChecking(checking + 1)}>✉ {tr('Проверить почту', 'Check the mail')}</button>
+          <ScoreFeedbackButton />
           {mail?.checkedAt && <span className="muted small">{tr('Почта проверена', 'The mail was checked')} {fmtDate(mail.checkedAt)}</span>}
         </div>
         {adding && <ManualForm onAdded={(a) => changed([a])} onClose={() => setAdding(false)} />}

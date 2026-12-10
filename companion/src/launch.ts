@@ -6,13 +6,16 @@ import { chatsDir, sessionInstructions } from './sessions.ts';
 import { launchDetached, runPowerShell } from './word.ts';
 import { tr } from '../../shared/i18n.ts';
 
-type ContinueTarget = 'desktop' | 'terminal';
+export type ContinueTarget = 'desktop' | 'terminal';
 
 const FIRST_PROMPT = 'Начни по инструкции в CLAUDE.md и жди моих вопросов.';
 
-/** CLAUDE.md is rewritten first, so a folder from an older template gets the current instructions. */
-export async function continueSession(dir: string, target: ContinueTarget): Promise<string> {
-  fs.writeFileSync(path.join(dir, 'CLAUDE.md'), sessionInstructions(dir));
+/**
+ * CLAUDE.md is rewritten first, so a folder from an older template gets the current instructions. `instructions`: of a
+ * folder that is not one session (the review of the comments on the score).
+ */
+export async function continueSession(dir: string, target: ContinueTarget, instructions = sessionInstructions(dir)): Promise<string> {
+  fs.writeFileSync(path.join(dir, 'CLAUDE.md'), instructions);
   return target === 'terminal' ? openTerminal(dir) : openDesktop(dir);
 }
 

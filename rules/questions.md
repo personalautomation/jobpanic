@@ -136,3 +136,8 @@ Overall score (score: value and points):
   nothing: a temporary or contract engagement, a sales part of the role, frequent travel, a customer success
   leaning), plus (raises it a little: a fitting duty or stack), good (raises it much: the role and level the
   resumes show, a strength q4 to q7 yes).
+- calculation: how the value was reached, in the output language, one step a line: first the starting value for the role
+  and its level against the resumes (by the bands above), then each change with its sign and size and the reason in a
+  few words ("+8: AI in the title, the resumes show it"; "−5: East Coast hours"), a cap when a filter or a narrow
+  specialization applies ("cap 30: q2 no"), and last the total, equal to value ("= 78"). Every point above is one of
+  these steps or the start; a neutral fact is not a step.

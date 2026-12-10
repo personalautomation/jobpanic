@@ -16,6 +16,7 @@ import type { Settings } from './settings.ts';
 import type { SourceResult, WebSearch, WebVacancy } from '../../shared/source.ts';
 import type { MainUrl } from '../../shared/urls.ts';
 import type { HirifyDecisions, Prepared } from '../../shared/hirify.ts';
+import type { ScoreFeedback } from '../../shared/score-feedback.ts';
 
 /** The ids an analysis is known by: its session's (`sessionId` of an answer, `id` of a saved one), and the browser's before the companion gave it one. */
 export const analysisIds = (d: { clientId?: string } & ({ sessionId: string } | { id: string })): string[] =>
@@ -388,3 +389,7 @@ export const emailSend = (s: Settings, id: string, to: string[]) => inSession<{ 
 export const telegramSend = (s: Settings, id: string, to: string[]) =>
   // No time limit: each contact may take minutes of upload, and the companion goes on whatever the panel does.
   inSession<{ sent: TelegramSent[]; failed: { to: string; error: string }[]; application: Application }>(s, id, 'telegram/send', { to });
+
+/** The comments on the score sent for review: the companion writes them into a folder of their own and opens Claude there. */
+export const reviewScoreFeedback = (s: Settings, items: ScoreFeedback[]) =>
+  request<{ how: string; folder: string }>(s, '/score-feedback/review', { ...folders(s), items, target: s.continueTarget });

@@ -93,3 +93,10 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   When chats or contacts are linked, their latest 40 messages each go into the timeline by date, marked ✈ Telegram and the chat, as letters are ✉ Gmail (`TelegramThreads.tsx`, `/sessions/:id/telegram/messages`,
   `telegramThreads`: getChatHistory, never a "read" mark; a contact's private chat by searchPublicChat), read on opening, not saved yet.
 - A Hirify vacancy analysed ahead in the background and not shown in the Hirify window yet is not on the dashboard: its row says it was made ahead (`ahead`) and not shown (`shownAt`; `readDashboard` in engine.ts, docs/hirify.md).
+- "💬 Разобрать фидбек (N)" right of "✉ Проверить почту" (the user's decision, 2026-12-10), while comments on the score wait: in the
+  score's card (CLAUDE.md, "Rules for the report") the user selects text and right-clicks it to say what he disagrees with; the comment
+  (`shared/score-feedback.ts`: the analysis's id, title, score, the text selected, the comment) is kept in `storage.local`
+  (`lib/score-feedback.ts`, no companion needed). The button sends them all to `/score-feedback/review` (`companion/src/score-feedback.ts`):
+  they go into `<sessions>\..\feedback\<date_time>\` (`feedback.md`, `feedback.json` with each analysis's session folder) with a
+  `CLAUDE.md` saying how to correct the score's rules and other prompts, and Claude opens there as "Продолжить в Claude" does
+  (`continueTarget`); the comments the companion got are then forgotten in the browser.

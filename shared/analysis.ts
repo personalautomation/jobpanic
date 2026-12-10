@@ -65,6 +65,12 @@ export interface Score {
   value: number;
   /** What raised and what lowered it, one point each, with how good or bad it is for the candidate (the user's decision, 2026-12-10). */
   points?: ScorePoint[];
+  /**
+   * How the value was reached, one step a line: the start for the role and level, each change with its sign and why, the
+   * total (the user's decision, 2026-12-10): under the points in the score's card, where the user marks what he disagrees with.
+   * Older sessions have none.
+   */
+  calculation?: string[];
   /** Older sessions: plain sentences, shown uncoloured. */
   justification?: string;
 }
@@ -372,9 +378,14 @@ export const RESULT_JSON_SCHEMA = {
             additionalProperties: false,
           },
         },
+        calculation: {
+          type: 'array',
+          description: 'How the value was reached, one step a line (see the question rules)',
+          items: { type: 'string', description: 'In the output language: one step' },
+        },
         value: { type: 'integer', description: '0 to 100' },
       },
-      required: ['value', 'points'],
+      required: ['value', 'points', 'calculation'],
       additionalProperties: false,
     },
     reply: { type: 'string', description: 'Step D: short answers to the questions a letter asks the candidate, one per line; empty when none' },
