@@ -139,6 +139,6 @@ Overall score (score: value, points and calculation):
 - calculation: how the value was reached, in the output language, one step a line: first the starting value for the role
   and its level against the resumes (by the bands above), then each change with its sign and size and the reason in a
   few words ("+8: AI in the title, the resumes show it"; "−5: East Coast hours"), a cap when a filter or a narrow
-  specialization applies ("cap 30: not remote from Portugal"), and last the total, equal to value ("= 78"). Name a
-  question by its subject, never by its id (q2, q4): the user sees other numbers. Every point that is not neutral is
-  one of these steps or the start; a neutral point is no step.
+  specialization applies ("cap 30: not remote from Portugal"), and last the total, equal to value ("= 78"). Every point
+  that is not neutral is one of these steps or the start; a neutral point is no step.
+- In points and calculation name a question by its subject, never by its id (q2, q4): the user sees other numbers.

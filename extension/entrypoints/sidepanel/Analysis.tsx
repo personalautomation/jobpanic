@@ -288,7 +288,8 @@ function ScoreRing({ score, failed, about }: { score: Score; failed: QuestionId[
   };
   const points: (Pick<ScorePoint, 'text'> & Partial<ScorePoint>)[] =
     score.points ?? (score.justification ?? '').split(/(?<=[.!?])\s+(?=\p{Lu})/u).filter(Boolean).map((text) => ({ text }));
-  const card = (shown || hover || pinned) && (points.length > 0 || !!score.calculation?.length) && (
+  const has = points.length > 0 || !!score.calculation?.length;
+  const card = (shown || hover || pinned) && has && (
     <ScoreCard
       score={score}
       points={points}
@@ -301,19 +302,18 @@ function ScoreRing({ score, failed, about }: { score: Score; failed: QuestionId[
   );
   return (
     <div
-      className={`score-ring ${tone}`}
-      onClick={() => setPinned(!pinned)}
+      className={`score-ring ${tone}${has ? '' : ' bare'}`}
+      onClick={() => has && setPinned(!pinned)}
       onMouseEnter={() => onHover(true)}
       onMouseLeave={() => onHover(false)}
     >
       {failed.length > 0 && <i className="failed-dot" />}
-      {/* On the svg, not the ring: the card under the ring in the side panel would show it too. */}
       <svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
-        <title>{pinned ? '' : tr('Нажмите, чтобы закрепить расшифровку', 'Click to keep the breakdown open')}</title>
         <circle cx="22" cy="22" r={r} className="track" />
         <circle cx="22" cy="22" r={r} className="bar" strokeDasharray={`${(length * value) / 100} ${length}`} transform="rotate(-90 22 22)" />
       </svg>
-      <span>{value}</span>
+      {/* On the number, which covers the ring, not on the ring: the card under it in the side panel would show it too. */}
+      <span title={has && !pinned ? tr('Нажмите, чтобы закрепить расшифровку', 'Click to keep the breakdown open') : undefined}>{value}</span>
       {card && (slot ? createPortal(card, slot) : card)}
     </div>
   );
@@ -337,10 +337,17 @@ function ScoreCard({ score, points, about, inSlot, onHover, onPin, onClose }: {
   const [quote, setQuote] = useState('');
   const [comment, setComment] = useState('');
   const [saved, setSaved] = useState('');
-  const onContext = (e: React.MouseEvent) => {
+  /** The text selected in the card, '' when none (a selection elsewhere on the page does not count). */
+  const selected = () => {
     const sel = window.getSelection();
-    const text = sel?.toString().trim();
-    if (!text || !sel?.anchorNode || !ref.current?.contains(sel.anchorNode)) return;
+    return sel?.anchorNode && ref.current?.contains(sel.anchorNode) ? sel.toString().trim() : '';
+  };
+  /** A selection made in the card keeps it open; a drag that ended outside the card closes it as a leave does. */
+  const mouseUp = (outside: boolean) => (selected() ? onPin() : outside && !ref.current?.matches(':hover') && onHover(false));
+  const onContext = (e: React.MouseEvent) => {
+    const text = selected();
+    // The comment's own field keeps the browser's menu (spelling, paste).
+    if (!text || e.target instanceof HTMLTextAreaElement) return;
     e.preventDefault();
     onPin();
     setQuote(text);
@@ -365,9 +372,10 @@ function ScoreCard({ score, points, about, inSlot, onHover, onPin, onClose }: {
       // Inside the ring: its clicks would pin and unpin it.
       onClick={(e) => e.stopPropagation()}
       // Text selected: kept open for the right click; a plain click pins nothing.
-      onMouseUp={() => window.getSelection()?.toString().trim() && onPin()}
+      onMouseUp={() => mouseUp(false)}
       onMouseEnter={() => onHover(true)}
-      onMouseLeave={() => onHover(false)}
+      // A selection dragged past the edge: decided when the button is let go.
+      onMouseLeave={(e) => (e.buttons ? document.addEventListener('mouseup', () => mouseUp(true), { once: true }) : onHover(false))}
       onContextMenu={onContext}
     >
       <button className="linklike close" title={tr('Закрыть', 'Close')} onClick={onClose}>✕</button>

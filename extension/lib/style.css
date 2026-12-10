@@ -63,6 +63,7 @@ h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: v
 .vacancy-text { flex: 1; min-width: 0; }
 .score-ring { position: relative; flex: none; width: 44px; height: 44px; cursor: help; }
 .score-ring svg { display: block; }
+.score-ring.bare { cursor: default; }
 .score-ring circle { fill: none; stroke-width: 4; }
 .score-ring .track { stroke: var(--line); }
 .score-ring.yes { color: var(--yes); }
