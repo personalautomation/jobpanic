@@ -17,7 +17,7 @@ export const FeedbackAbout = createContext<Pick<Feedback, 'id' | 'title' | 'comp
 export function Disputable({ field, ...props }: Omit<Props, 'field'> & { field: FeedbackField | QuestionId }) {
   const about = useContext(FeedbackAbout);
   // q8 (a choice of template) has no ready answers: nothing to dispute.
-  if (!about || !(field in FEEDBACK_PRESETS)) return <div className={props.className}>{props.children}</div>;
+  if (!about || !Object.hasOwn(FEEDBACK_PRESETS, field)) return <div className={props.className}>{props.children}</div>;
   // Another analysis in the same place (the Hirify window's next vacancy): a form begun on the last one is gone.
   return <Form key={about.id} about={about} field={field as FeedbackField} {...props} />;
 }
