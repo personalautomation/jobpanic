@@ -5,15 +5,14 @@ import { logProblem } from './problems.ts';
 
 /** Where the original's tab goes back to: the Hirify window's tab, and the vacancy it was opened for (Hirify's slug). */
 export interface HirifyBack {
-  windowId: number;
   tabId: number;
   slug: string;
 }
 
 const backKey = (tabId: number) => `hirifyBack:${tabId}`;
 /** Said by the tab going back, read by the window: this vacancy was just sent (`at` makes each saying a change). */
-export const SENT_BACK = 'hirifySentBack';
-export interface SentBack {
+const SENT_BACK = 'hirifySentBack';
+interface SentBack {
   slug: string;
   at: number;
 }
@@ -47,10 +46,10 @@ export async function backAfterSent(): Promise<void> {
   }
 }
 
-/** Calls `on` each time an original's tab goes back to the window after its vacancy was sent; returns the unsubscribe. */
-export function onSentBack(on: (s: SentBack) => void): () => void {
+/** Calls `on` with the vacancy's slug each time an original's tab goes back to the window after it was sent; returns the unsubscribe. */
+export function onSentBack(on: (slug: string) => void): () => void {
   const listener = (changes: Record<string, { newValue?: unknown }>, area: string) => {
-    if (area === 'session' && changes[SENT_BACK]?.newValue) on(changes[SENT_BACK].newValue as SentBack);
+    if (area === 'session' && changes[SENT_BACK]?.newValue) on((changes[SENT_BACK].newValue as SentBack).slug);
   };
   browser.storage.onChanged.addListener(listener);
   return () => browser.storage.onChanged.removeListener(listener);

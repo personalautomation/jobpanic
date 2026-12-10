@@ -272,8 +272,8 @@ export function HirifyWindow() {
         .catch((e) => logProblem('Hirify queue: decided vacancies not read', e));
       const st = shownRef.current;
       if (st?.kind !== 'done') return;
-      void applicationOf(analysisIds(st.data))
-        .then((a) => a && setLiveMap((m) => ({ ...m, [st.data.sessionId]: a })))
+      void sentOf(analysisIds(st.data))
+        .then(({ app: a }) => a && setLiveMap((m) => ({ ...m, [st.data.sessionId]: a })))
         .catch((e) => logProblem('Hirify queue: application not read again', e));
     };
     document.addEventListener('visibilitychange', again);
@@ -308,11 +308,10 @@ export function HirifyWindow() {
     if (!item || item.slug !== slug || st?.kind !== 'done') return;
     const got = await sentOf(analysisIds(st.data)).catch((e) => void logProblem('Hirify queue: application not read again', e));
     if (!got) return; // not read: nothing to say
-    if (!got.sent) return setAskSent(itemKey(item));
-    if (got.app) setLiveMap((m) => ({ ...m, [st.data.sessionId]: got.app! }));
+    if (!got.sent) return setAskSent(itemKey(item)); // its application is read again by `again`, on the focus before this
     flashAndGo(item, 'elsewhere');
   };
-  useEffect(() => onSentBack((s) => void sentBack.current(s.slug)), []);
+  useEffect(() => onSentBack((slug) => void sentBack.current(slug)), []);
 
   // Taken down: decided by itself and left out of the window; the one after it takes its place.
   gone.current = (i) => {
@@ -504,14 +503,9 @@ function SkippedList({ skipped }: { skipped: HirifySkipped[] }) {
 }
 
 /**
- * The application of the vacancy of these analyses, from the browser's copy: one made or marked sent in another tab (the
- * original's, opened by "Apply") is shown here too. Undefined when it has none.
+ * Whether the vacancy of these analyses is sent (a mark waiting in the queue too), and its application, from the browser's
+ * copy: one made or marked sent in another tab (the original's, opened by "Apply") is shown here too.
  */
-async function applicationOf(ids: string[]): Promise<Application | undefined> {
-  return (await sentOf(ids)).app;
-}
-
-/** Whether the vacancy of these analyses is sent (a mark waiting in the queue too), and its application. */
 async function sentOf(ids: string[]): Promise<{ sent: boolean; app?: Application }> {
   const [d, m] = await Promise.all([dashboard(false), userMarks()]);
   const v = vacancies({ ...d, ...m }).find((x) => ids.some((id) => x.ids.includes(id)));
