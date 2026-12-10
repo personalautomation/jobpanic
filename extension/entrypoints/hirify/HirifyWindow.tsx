@@ -308,7 +308,8 @@ export function HirifyWindow() {
     if (!item || item.slug !== slug || st?.kind !== 'done') return;
     const got = await sentOf(analysisIds(st.data)).catch((e) => void logProblem('Hirify queue: application not read again', e));
     if (!got) return; // not read: nothing to say
-    if (!got.sent) return setAskSent(itemKey(item)); // its application is read again by `again`, on the focus before this
+    if (!got.sent) return setAskSent(itemKey(item));
+    if (got.app) setLiveMap((m) => ({ ...m, [st.data.sessionId]: got.app! }));
     flashAndGo(item, 'elsewhere');
   };
   useEffect(() => onSentBack((slug) => void sentBack.current(slug)), []);
