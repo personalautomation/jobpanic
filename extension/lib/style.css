@@ -84,8 +84,11 @@ h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: v
 .score-why .calculation { margin: 0; padding-left: 0; list-style: none; font-size: 13px; }
 .score-why .calculation li + li { margin-top: 2px; }
 .score-why .hint { margin-top: 8px; }
-.score-why .score-comment { margin-top: 10px; display: grid; gap: 6px; }
-.score-why .score-comment .row.end { justify-content: flex-end; }
+/* A disagreement with the model (lib/Disputable.tsx): under the text selected. */
+.feedback-form { margin: 8px 0; display: grid; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); }
+.feedback-form .presets { display: flex; flex-wrap: wrap; gap: 4px; }
+.feedback-form .presets .chip { font-size: 12.5px; text-align: left; }
+.feedback-form .row.end { justify-content: flex-end; }
 /* The Hirify window: the card over the vacancy's top right corner, beside the panel (HirifyWindow's scoreSlot). */
 .score-slot { position: fixed; top: 12px; right: calc(540px + 16px); z-index: 30; }
 .score-slot > .score-why { position: static; width: min(480px, 45vw); max-height: calc(100vh - 24px); overflow-y: auto; font-size: 14.5px; }

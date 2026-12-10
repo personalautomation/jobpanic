@@ -14,12 +14,13 @@ import {
   failedFilters,
   failedText,
   justificationText,
+  question,
   renderReport,
   appTemplate,
   lineMark,
   visibleQuestions,
 } from '../../../shared/analysis.ts';
-import { q, tr } from '../../../shared/i18n.ts';
+import { tr } from '../../../shared/i18n.ts';
 import { type AnalyzeResponse, type Application } from '../../lib/companion.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
@@ -30,10 +31,7 @@ import { HirifyOriginal } from '../../lib/HirifyOriginal.tsx';
 import { AppliedButton, AcceptButton, CopyButton, CopyCvPathButton, CvLine, Line } from './Lines.tsx';
 import { OfflineStatus, PreviousBanner, RepeatInfo, SentToCompany } from './Banners.tsx';
 import { SourceBar } from './SourceBar.tsx';
-import { messageOf } from '../../../shared/problems.ts';
-import { addScoreFeedback } from '../../lib/score-feedback.ts';
-import { logProblem } from '../../lib/problems.ts';
-import type { ScoreFeedback } from '../../../shared/score-feedback.ts';
+import { Disputable, FeedbackAbout } from '../../lib/Disputable.tsx';
 
 /** What an analysis is doing. companion: it asks Claude (with a key only when the API refused the browser). */
 export type LoadingStep = 'page' | 'follow' | 'repeat' | 'claude' | 'companion' | 'reveal' | 'check';
@@ -149,6 +147,8 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
     ) : null;
 
   return (
+    // What a disagreement with the model is about (lib/Disputable.tsx).
+    <FeedbackAbout.Provider value={{ id: d.clientId ?? d.sessionId, title: r.vacancy.title, company: r.vacancy.company || undefined }}>
     <div className="result">
       {/* Only for a vacancy already in work when analysed; its status line follows the buttons below. */}
       {linked ? (
@@ -188,7 +188,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
           <summary>
             <span className="q">{tr('Вакансия совсем не моя', 'This job is not mine at all')}</span>
           </summary>
-          <div className="sub">{justificationText(r.answers.q1)}</div>
+          <Disputable field="q1" label={question('q1')} className="sub">{justificationText(r.answers.q1)}</Disputable>
         </details>
       ) : failed.length && !r.score ? (
         // With a score the ring says it (a red dot): no line of its own.
@@ -210,7 +210,6 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
               score={r.score}
               failed={d.template === 'not_mine' ? [] : failed}
               slot={scoreSlot}
-              about={{ id: d.clientId ?? d.sessionId, title: r.vacancy.title, company: r.vacancy.company || undefined }}
             />
           )}
         </div>
@@ -227,7 +226,9 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
           <h3>{tr('Что они ищут', 'What they look for')}</h3>
           <CopyButton text={r.looking_for} label={tr('Копировать', 'Copy')} />
         </div>
-        <pre className="copytext">{r.looking_for}</pre>
+        <Disputable field="looking_for" label={tr('Что они ищут', 'What they look for')}>
+          <pre className="copytext">{r.looking_for}</pre>
+        </Disputable>
         {d.warnings.map((w) => (
           <p key={w} className="muted small">⚠ {w}</p>
         ))}
@@ -253,6 +254,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
         </p>
       </footer>
     </div>
+    </FeedbackAbout.Provider>
   );
 }
 
@@ -262,16 +264,13 @@ const SCORE_OPEN_MS = 40_000;
 const LEAVE_MS = 1_000;
 /** A point of the score as shown: an older session's sentences have no tone. */
 type ShownPoint = Pick<ScorePoint, 'text'> & Partial<ScorePoint>;
-/** What a comment on the score says of its analysis. */
-type About = Omit<ScoreFeedback, 'quote' | 'comment' | 'at'>;
-
 /**
  * The overall score as a ring beside the title; a red dot on it: the filters that failed (their banner is gone). Its card
  * is open for SCORE_OPEN_MS when the analysis is shown, then on hover; it closes LEAVE_MS after the mouse left both the ring
  * and the card (the mouse needs that to get to the card, far from the ring in the Hirify window). A click on the ring, or
  * a press in the card (selecting its text too), keeps it open until ✕.
  */
-function ScoreRing({ score, failed, about, slot }: { score: Score; failed: QuestionId[]; about: Omit<About, 'value'>; slot?: HTMLElement | null }) {
+function ScoreRing({ score, failed, slot }: { score: Score; failed: QuestionId[]; slot?: HTMLElement | null }) {
   const value = clampPct(score.value);
   const r = 18;
   const length = 2 * Math.PI * r;
@@ -296,7 +295,7 @@ function ScoreRing({ score, failed, about, slot }: { score: Score; failed: Quest
     <ScoreCard
       score={score}
       points={points}
-      about={{ ...about, value }}
+      value={value}
       onHover={onHover}
       onPin={() => setPinned(true)}
       onClose={() => (setPinned(false), setShown(false), setHover(false))}
@@ -323,46 +322,16 @@ function ScoreRing({ score, failed, about, slot }: { score: Score; failed: Quest
 
 /**
  * The score's card: the points, one a line, coloured by how good or bad each is for the candidate (a blocker in dark
- * burgundy, an older session's sentences uncoloured), a line, then how the value was reached. Text selected in it and a
- * right click: the user disagrees with it, and his comment waits in the browser for "Разобрать фидбек" on the dashboard.
+ * burgundy, an older session's sentences uncoloured), a line, then how the value was reached; both may be disputed.
  */
-function ScoreCard({ score, points, about, onHover, onPin, onClose }: {
+function ScoreCard({ score, points, value, onHover, onPin, onClose }: {
   score: Score;
   points: ShownPoint[];
-  about: About;
+  value: number;
   onHover: (on: boolean) => void;
   onPin: () => void;
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [quote, setQuote] = useState('');
-  const [comment, setComment] = useState('');
-  const [saved, setSaved] = useState('');
-  /** The text selected in the points and the calculation, '' when none or when it runs out of them. */
-  const selected = () => {
-    const sel = window.getSelection();
-    const inCard = (n: Node | null | undefined) => !!n && !!ref.current?.contains(n);
-    return inCard(sel?.anchorNode) && inCard(sel?.focusNode) ? sel!.toString().trim() : '';
-  };
-  const onContext = (e: React.MouseEvent) => {
-    const text = selected();
-    // The comment's own field keeps the browser's menu (spelling, paste).
-    if (!text || e.target instanceof HTMLTextAreaElement) return;
-    e.preventDefault();
-    setQuote(text);
-    setSaved('');
-  };
-  const save = async () => {
-    try {
-      const n = await addScoreFeedback({ ...about, quote, comment: comment.trim(), at: new Date().toISOString() });
-      setQuote('');
-      setComment('');
-      setSaved(tr(`✓ Сохранено. Ждут разбора на дашборде: ${n}`, `✓ Saved. Waiting for review on the dashboard: ${n}`));
-    } catch (e) {
-      void logProblem('score feedback not saved', e, { sessionId: about.id });
-      setSaved(messageOf(e));
-    }
-  };
   return (
     <div
       className="score-why"
@@ -373,11 +342,9 @@ function ScoreCard({ score, points, about, onHover, onPin, onClose }: {
       onMouseDown={onPin}
       onMouseEnter={() => onHover(true)}
       onMouseLeave={() => onHover(false)}
-      onContextMenu={onContext}
     >
       <button className="linklike close" title={tr('Закрыть', 'Close')} onClick={onClose}>✕</button>
-      {/* What may be disputed: the points and the calculation, not the card's own words. */}
-      <div ref={ref}>
+      <Disputable field="score" label={tr('Скоринг', 'Score')} value={value}>
         {points.map((x, i) => <p key={i} className={x.tone}>{x.text}</p>)}
         {!!score.calculation?.length && (
           <>
@@ -385,28 +352,8 @@ function ScoreCard({ score, points, about, onHover, onPin, onClose }: {
             <ol className="calculation">{score.calculation.map((x, i) => <li key={i}>{x}</li>)}</ol>
           </>
         )}
-      </div>
-      {quote ? (
-        <div className="score-comment">
-          <div className="muted small">{tr('Не согласен с', 'I disagree with')}: {q(quote)}</div>
-          <textarea
-            autoFocus
-            rows={3}
-            value={comment}
-            placeholder={tr('Как должно быть и почему', 'What it should be, and why')}
-            onChange={(e) => setComment(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && comment.trim() && void save()}
-          />
-          <div className="row end">
-            <button onClick={() => setQuote('')}>{tr('Отмена', 'Cancel')}</button>
-            <button className="primary" disabled={!comment.trim()} onClick={() => void save()}>{tr('Сохранить', 'Save')}</button>
-          </div>
-        </div>
-      ) : (
-        <div className="muted small hint">
-          {saved || tr('Не согласны? Выделите текст и нажмите правую кнопку мыши.', 'Disagree? Select the text and right-click it.')}
-        </div>
-      )}
+      </Disputable>
+      <div className="muted small hint">{tr('Не согласны? Выделите текст и нажмите правую кнопку мыши.', 'Disagree? Select the text and right-click it.')}</div>
     </div>
   );
 }

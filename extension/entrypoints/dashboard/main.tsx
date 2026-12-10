@@ -24,7 +24,7 @@ import { Audit } from './Audit.tsx';
 import { Breakdown, DAYS, Days, Funnel } from './Charts.tsx';
 import { type Filter, ORDER, PHASES, RESOLUTIONS, type Sort, TODOS, TURNS, matches, percent, todoText } from './common.ts';
 import { ManualForm } from './ManualForm.tsx';
-import { ScoreFeedbackButton } from './ScoreFeedback.tsx';
+import { FeedbackButton } from './FeedbackButton.tsx';
 import { Spent, Table } from './Table.tsx';
 
 /** A tab of its own (the user's decision, 2026-12-02): the originals it opens go next to it, in the same window. */
@@ -220,7 +220,7 @@ function DashboardPage() {
         <div className="row actions">
           <button className="primary" onClick={() => setAdding(!adding)} aria-expanded={adding}>＋ {tr('Добавить отклик вручную', 'Add an application by hand')}</button>
           <button title={tr('Найти в Gmail новые письма по вакансиям', 'Find new letters about the vacancies in Gmail')} onClick={() => setChecking(checking + 1)}>✉ {tr('Проверить почту', 'Check the mail')}</button>
-          <ScoreFeedbackButton />
+          <FeedbackButton />
           {mail?.checkedAt && <span className="muted small">{tr('Почта проверена', 'The mail was checked')} {fmtDate(mail.checkedAt)}</span>}
         </div>
         {adding && <ManualForm onAdded={(a) => changed([a])} onClose={() => setAdding(false)} />}

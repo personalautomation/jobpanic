@@ -1,27 +1,27 @@
 import { useEffect, useState } from 'react';
 import { tr } from '../../../shared/i18n.ts';
 import { messageOf } from '../../../shared/problems.ts';
-import type { ScoreFeedback } from '../../../shared/score-feedback.ts';
-import { reviewScoreFeedback } from '../../lib/companion.ts';
+import type { Feedback } from '../../../shared/feedback.ts';
+import { reviewFeedback } from '../../lib/companion.ts';
 import { openedIn } from '../../lib/ContinueButtons.tsx';
 import { logProblem } from '../../lib/problems.ts';
-import { forgetScoreFeedback, watchScoreFeedback } from '../../lib/score-feedback.ts';
+import { forgetFeedback, watchFeedback } from '../../lib/feedback.ts';
 import { loadSettings } from '../../lib/settings.ts';
 
 /**
- * "Разобрать фидбек": shown while comments on the score wait in the browser. The companion writes them into a folder of
+ * "Разобрать фидбек": shown while disagreements with the model wait in the browser. The companion writes them into a folder of
  * their own and opens Claude there to correct the rules; the ones it got are forgotten here.
  */
-export function ScoreFeedbackButton() {
-  const [list, setList] = useState<ScoreFeedback[]>([]);
+export function FeedbackButton() {
+  const [list, setList] = useState<Feedback[]>([]);
   const [msg, setMsg] = useState('');
-  useEffect(() => watchScoreFeedback(setList), []);
+  useEffect(() => watchFeedback(setList), []);
   if (!list.length && !msg) return null;
   const review = async () => {
     setMsg(tr('Открываю…', 'Opening…'));
     try {
-      const r = await reviewScoreFeedback(await loadSettings(), list);
-      await forgetScoreFeedback(list);
+      const r = await reviewFeedback(await loadSettings(), list);
+      await forgetFeedback(list);
       setMsg(`${openedIn(r.how)}: ${r.folder}`);
     } catch (e) {
       void logProblem('score feedback review not opened', e);
@@ -31,7 +31,7 @@ export function ScoreFeedbackButton() {
   return (
     <>
       {list.length > 0 && (
-        <button title={tr('Ваши несогласия со скорингом: открыть по ним сессию Claude и поправить скоринг и другие промпты', 'Your disagreements with the score: open a Claude session on them to correct the score and other prompts')} onClick={() => void review()}>
+        <button title={tr('Ваши несогласия с моделью: открыть по ним сессию Claude и поправить скоринг и другие промпты', 'Your disagreements with the model: open a Claude session on them to correct the score and other prompts')} onClick={() => void review()}>
           💬 {tr(`Разобрать фидбек (${list.length})`, `Review the feedback (${list.length})`)}
         </button>
       )}

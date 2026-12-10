@@ -11,7 +11,7 @@ export type ContinueTarget = 'desktop' | 'terminal';
 const FIRST_PROMPT = 'Начни по инструкции в CLAUDE.md и жди моих вопросов.';
 
 /**
- * Claude in folder `dir` with `instructions` as its CLAUDE.md (a session's, the review of the comments on the score's),
+ * Claude in folder `dir` with `instructions` as its CLAUDE.md (a session's, the review of the disagreements with the model's),
  * rewritten first, so a folder from an older template gets the current instructions.
  */
 export async function openClaude(dir: string, target: ContinueTarget, instructions: string): Promise<string> {

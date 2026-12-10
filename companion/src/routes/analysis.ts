@@ -1,4 +1,4 @@
-/** The analysis: /analyze, its repeats and handoffs, the memory and rules the extension syncs, the chat's contexts and turns, "Continue in Claude", the review of the comments on the score. */
+/** The analysis: /analyze, its repeats and handoffs, the memory and rules the extension syncs, the chat's contexts and turns, "Continue in Claude", the review of the disagreements with the model. */
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Hono } from 'hono';
@@ -19,7 +19,7 @@ import { toWindowsPath } from '../config.ts';
 import { applicationOf, copyName, ensureApplication, findMasterCv, positionWanted } from '../cv.ts';
 import { sentCvDiff } from '../cv-diff.ts';
 import { type ContinueTarget, openClaude } from '../launch.ts';
-import { reviewInstructions, writeReview } from '../score-feedback.ts';
+import { reviewInstructions, writeReview } from '../feedback.ts';
 import { runLlm } from '../llm.ts';
 import { readRules } from '../prompt.ts';
 import { markShown, saveSession, saveTimings, sessionDir, sessionInstructions, shownAt } from '../sessions.ts';
@@ -356,8 +356,8 @@ export function analysisRoutes(app: Hono) {
     return { ok: true, how, sessionPath: toWindowsPath(dir) };
   }));
 
-  /** The comments on the score the extension kept: into a folder of their own, and Claude opens there to correct the rules. */
-  app.post('/score-feedback/review', jsonOr400(async (c) => {
+  /** The disagreements with the model the extension kept: into a folder of their own, and Claude opens there to correct the rules. */
+  app.post('/feedback/review', jsonOr400(async (c) => {
     const s = await bodyOf<Folders & { items?: unknown[]; target?: ContinueTarget }>(c);
     const sessionsDir = sessionsDirOf(s);
     const folderOf = (id: string) => {
