@@ -81,7 +81,7 @@ h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: v
 /* The score's points, from a blocker to a strong plus (shared/analysis.ts SCORE_TONES). */
 .score-why p[class] { padding: 2px 8px; border-left: 4px solid transparent; border-radius: 3px; }
 .score-why p.blocker { background: #7a0026; border-color: #4a0016; color: #fff; font-weight: 600; }
-.score-why p.bad { background: color-mix(in srgb, var(--no) 16%, transparent); border-color: var(--no); }
+.score-why p.bad { background: rgba(211, 47, 47, .18); border-color: #d32f2f; } /* a true red: --no is orange-red, next to --maybe */
 .score-why p.minus { background: color-mix(in srgb, var(--maybe) 16%, transparent); border-color: var(--maybe); }
 .score-why p.neutral { border-color: var(--line); }
 .score-why p.plus { background: color-mix(in srgb, var(--yes) 12%, transparent); border-color: color-mix(in srgb, var(--yes) 55%, transparent); }
