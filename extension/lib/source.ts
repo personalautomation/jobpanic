@@ -242,7 +242,8 @@ export async function openHirifyOriginal(tabId: number, links: string[], id: str
   let movedOn = false;
   const on = (d: { tabId: number; frameId: number; url: string; transitionQualifiers?: string[] }) => {
     if (d.tabId !== tabId || d.frameId !== 0 || !isLink(d.url)) return;
-    if (came) movedOn ||= !d.transitionQualifiers?.some((q) => q === 'client_redirect' || q === 'server_redirect');
+    // Only a script's redirect: a click of the user that the server redirects carries 'server_redirect' too.
+    if (came) movedOn ||= !d.transitionQualifiers?.includes('client_redirect');
     else (came = true), resolveArrived(d.url);
   };
   const timer = setTimeout(() => resolveArrived(''), 20_000);
