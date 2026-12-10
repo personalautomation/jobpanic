@@ -116,8 +116,9 @@ Overall score (score: value and points):
 - A failed filter (q1, q2 or q3 no) keeps the value at 30 or below. When you are at least 90% sure the candidate can work neither
   remotely from Portugal nor on site in Lisbon (q2 no with confidence 90 or more), lower it much further, to 15 or
   below. Working Portuguese required, or the stated pay below the minimum, lowers it by about 15.
-- A temporary, fixed-term or contract engagement (B2B, contractor, freelance, a set number of months) and a sales part
-  of the role (pre-sales, quota, business development, selling to clients) neither lower nor raise the value, even pre-sales that
+- A temporary, fixed-term or contract engagement (B2B, contractor, freelance, a set number of months), a sales part
+  of the role (pre-sales, quota, business development, selling to clients), frequent travel, and a role closer to
+  customer success (client onboarding, retention, account care) neither lower nor raise the value, even pre-sales that
   q10 names: judge the rest as if they were not there. A role that is itself a pre-sales or consulting role of the fit
   rules is judged as any other role. The pay still counts as above (qs).
 - A narrow specialization named in the job title that the resumes do not show lowers the value strongly, to 40 or
@@ -131,5 +132,6 @@ Overall score (score: value and points):
   the worst first, and each with its tone for the candidate: blocker (rules the vacancy out by itself: q1 or q3
   no, q2 no with confidence 90 or more, a specialization the resumes do not show in the title), bad (lowers it much: q2 no below 90, Portuguese required, pay far
   below the minimum), minus (lowers it a little: a gap, a desirable skill missing), neutral (a fact that moves
-  nothing: a temporary or contract engagement, a sales part of the role), plus (raises it a little: a fitting duty or stack), good (raises it much: the role and level the
+  nothing: a temporary or contract engagement, a sales part of the role, frequent travel, a customer success
+  leaning), plus (raises it a little: a fitting duty or stack), good (raises it much: the role and level the
   resumes show, a strength q4 to q7 yes).
