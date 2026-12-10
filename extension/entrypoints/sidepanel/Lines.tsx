@@ -1,4 +1,3 @@
-import { Disputable } from '../../lib/Disputable.tsx';
 import { useState } from 'react';
 import {
   type Answer,
@@ -16,6 +15,7 @@ import {
   templateLabel,
 } from '../../../shared/analysis.ts';
 import { tr } from '../../../shared/i18n.ts';
+import { Disputable } from '../../lib/Disputable.tsx';
 import { type Application } from '../../lib/companion.ts';
 import { fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { logProblem } from '../../lib/problems.ts';
@@ -66,14 +66,9 @@ export function Line({ id, a, extra, aside, below, far }: {
             {word && <b className={cls} title={maybe ? MAYBE[id]!() : far ? tr('Зарплата намного ниже минимума', 'The pay is far below the minimum') : undefined}>{word}</b>} <span className={pct < LOW_CONFIDENCE ? 'lowconf' : 'muted'}>{pct}%</span>
           </span>
         </summary>
-        {/* q8 is a choice of template, its justification nothing to dispute. */}
-        {id === 'q8' ? (
-          <div className="why">{justificationText(a)}</div>
-        ) : (
-          <Disputable field={id} label={question(id)} className="why">
-            {points ? <ul>{points.map((p) => <li key={p}>{p}</li>)}</ul> : justificationText(a)}
-          </Disputable>
-        )}
+        <Disputable field={id} className="why">
+          {points ? <ul>{points.map((p) => <li key={p}>{p}</li>)}</ul> : justificationText(a)}
+        </Disputable>
       </details>
       {below}
     </li>

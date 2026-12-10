@@ -1,3 +1,4 @@
+import { type QuestionId, question } from './analysis.ts';
 import { tr } from './i18n.ts';
 
 /**
@@ -25,21 +26,24 @@ export interface Feedback {
   at: string;
 }
 
-export type FeedbackField = 'score' | 'looking_for' | 'q1' | 'q2' | 'q3' | 'qs' | 'q4' | 'q5' | 'q6' | 'q7' | 'q9' | 'q10';
+/** q8 is a choice of template: nothing to dispute. */
+export type FeedbackField = 'score' | 'looking_for' | Exclude<QuestionId, 'q8'>;
 
-/** Which way the rule should move: the same three for the score and for a part without its own. */
-const DIRECTION = () => [
-  tr('Этот фактор не влияет', 'This factor does not matter'),
-  tr('Влияет в другую сторону', 'It works the other way'),
-  tr('Вес не тот: влияет сильнее или слабее', 'Wrong weight: it matters more or less'),
-];
+/** The part's name as the user sees it. */
+export const feedbackLabel = (field: FeedbackField): string =>
+  field === 'score' ? tr('Скоринг', 'Score') : field === 'looking_for' ? tr('Что они ищут', 'What they look for') : question(field);
 
 /**
  * Three ready answers for each part, chosen for its question (the user's request, 2026-12-10): mostly which way the
  * model is wrong, so that the review knows where to turn the rule.
  */
 export const FEEDBACK_PRESETS: Record<FeedbackField, () => string[]> = {
-  score: DIRECTION,
+  // Which way the rule should move.
+  score: () => [
+    tr('Этот фактор не влияет', 'This factor does not matter'),
+    tr('Влияет в другую сторону', 'It works the other way'),
+    tr('Вес не тот: влияет сильнее или слабее', 'Wrong weight: it matters more or less'),
+  ],
   q1: () => [
     tr('Это IT-роль: зря отсеяна', 'It is an IT role: wrongly rejected'),
     tr('Это не IT-роль: зря пропущена', 'It is not an IT role: wrongly passed'),

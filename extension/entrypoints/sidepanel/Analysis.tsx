@@ -14,7 +14,6 @@ import {
   failedFilters,
   failedText,
   justificationText,
-  question,
   renderReport,
   appTemplate,
   lineMark,
@@ -188,7 +187,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
           <summary>
             <span className="q">{tr('Вакансия совсем не моя', 'This job is not mine at all')}</span>
           </summary>
-          <Disputable field="q1" label={question('q1')} className="sub">{justificationText(r.answers.q1)}</Disputable>
+          <Disputable field="q1" className="sub">{justificationText(r.answers.q1)}</Disputable>
         </details>
       ) : failed.length && !r.score ? (
         // With a score the ring says it (a red dot): no line of its own.
@@ -226,7 +225,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
           <h3>{tr('Что они ищут', 'What they look for')}</h3>
           <CopyButton text={r.looking_for} label={tr('Копировать', 'Copy')} />
         </div>
-        <Disputable field="looking_for" label={tr('Что они ищут', 'What they look for')}>
+        <Disputable field="looking_for">
           <pre className="copytext">{r.looking_for}</pre>
         </Disputable>
         {d.warnings.map((w) => (
@@ -295,7 +294,6 @@ function ScoreRing({ score, failed, slot }: { score: Score; failed: QuestionId[]
     <ScoreCard
       score={score}
       points={points}
-      value={value}
       onHover={onHover}
       onPin={() => setPinned(true)}
       onClose={() => (setPinned(false), setShown(false), setHover(false))}
@@ -324,10 +322,9 @@ function ScoreRing({ score, failed, slot }: { score: Score; failed: QuestionId[]
  * The score's card: the points, one a line, coloured by how good or bad each is for the candidate (a blocker in dark
  * burgundy, an older session's sentences uncoloured), a line, then how the value was reached; both may be disputed.
  */
-function ScoreCard({ score, points, value, onHover, onPin, onClose }: {
+function ScoreCard({ score, points, onHover, onPin, onClose }: {
   score: Score;
   points: ShownPoint[];
-  value: number;
   onHover: (on: boolean) => void;
   onPin: () => void;
   onClose: () => void;
@@ -344,7 +341,7 @@ function ScoreCard({ score, points, value, onHover, onPin, onClose }: {
       onMouseLeave={() => onHover(false)}
     >
       <button className="linklike close" title={tr('Закрыть', 'Close')} onClick={onClose}>✕</button>
-      <Disputable field="score" label={tr('Скоринг', 'Score')} value={value} hint={tr('Не согласны? Выделите текст и нажмите правую кнопку мыши.', 'Disagree? Select the text and right-click it.')}>
+      <Disputable field="score" value={clampPct(score.value)} hint={tr('Не согласны? Выделите текст и нажмите правую кнопку мыши.', 'Disagree? Select the text and right-click it.')}>
         {points.map((x, i) => <p key={i} className={x.tone}>{x.text}</p>)}
         {!!score.calculation?.length && (
           <>

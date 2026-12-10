@@ -1,5 +1,6 @@
 import { createContext, useContext, useRef, useState } from 'react';
-import { type Feedback, type FeedbackField, FEEDBACK_PRESETS } from '../../shared/feedback.ts';
+import type { QuestionId } from '../../shared/analysis.ts';
+import { type Feedback, type FeedbackField, FEEDBACK_PRESETS, feedbackLabel } from '../../shared/feedback.ts';
 import { q, tr } from '../../shared/i18n.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { addFeedback } from './feedback.ts';
@@ -13,16 +14,16 @@ export const FeedbackAbout = createContext<Pick<Feedback, 'id' | 'title' | 'comp
  * under it with the part's three ready answers and a comment; saved, it waits in the browser for "Разобрать фидбек" on
  * the dashboard. A selection that runs out of it does not count; the form's own field keeps the browser's menu.
  */
-export function Disputable(props: Props) {
+export function Disputable({ field, ...props }: Omit<Props, 'field'> & { field: FeedbackField | QuestionId }) {
   const about = useContext(FeedbackAbout);
-  if (!about) return <div className={props.className}>{props.children}</div>;
+  // q8 (a choice of template) has no ready answers: nothing to dispute.
+  if (!about || !(field in FEEDBACK_PRESETS)) return <div className={props.className}>{props.children}</div>;
   // Another analysis in the same place (the Hirify window's next vacancy): a form begun on the last one is gone.
-  return <Form key={about.id} about={about} {...props} />;
+  return <Form key={about.id} about={about} field={field as FeedbackField} {...props} />;
 }
 
 interface Props {
   field: FeedbackField;
-  label: string;
   /** The score, for its card. */
   value?: number;
   className?: string;
@@ -31,7 +32,7 @@ interface Props {
   children: React.ReactNode;
 }
 
-function Form({ about, field, label, value, className, hint, children }: Props & { about: Pick<Feedback, 'id' | 'title' | 'company'> }) {
+function Form({ about, field, value, className, hint, children }: Props & { about: Pick<Feedback, 'id' | 'title' | 'company'> }) {
   const ref = useRef<HTMLDivElement>(null);
   const [quote, setQuote] = useState('');
   const [preset, setPreset] = useState('');
@@ -51,7 +52,7 @@ function Form({ about, field, label, value, className, hint, children }: Props &
   const close = () => (setQuote(''), setPreset(''), setComment(''));
   const save = async () => {
     try {
-      const n = await addFeedback({ ...about, field, label, value, quote, preset: preset || undefined, comment: comment.trim(), at: new Date().toISOString() });
+      const n = await addFeedback({ ...about, field, label: feedbackLabel(field), value, quote, preset: preset || undefined, comment: comment.trim(), at: new Date().toISOString() });
       close();
       setSaved(tr(`✓ Сохранено. Ждут разбора на дашборде: ${n}`, `✓ Saved. Waiting for review on the dashboard: ${n}`));
     } catch (e) {
