@@ -1,4 +1,3 @@
-import { ScoreFeedbackButton } from './ScoreFeedback.tsx';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { tr } from '../../../shared/i18n.ts';
 import type { MailQuestions } from '../../../shared/mail.ts';
@@ -25,6 +24,7 @@ import { Audit } from './Audit.tsx';
 import { Breakdown, DAYS, Days, Funnel } from './Charts.tsx';
 import { type Filter, ORDER, PHASES, RESOLUTIONS, type Sort, TODOS, TURNS, matches, percent, todoText } from './common.ts';
 import { ManualForm } from './ManualForm.tsx';
+import { ScoreFeedbackButton } from './ScoreFeedback.tsx';
 import { Spent, Table } from './Table.tsx';
 
 /** A tab of its own (the user's decision, 2026-12-02): the originals it opens go next to it, in the same window. */

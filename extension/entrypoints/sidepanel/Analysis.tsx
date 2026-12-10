@@ -19,7 +19,7 @@ import {
   lineMark,
   visibleQuestions,
 } from '../../../shared/analysis.ts';
-import { tr } from '../../../shared/i18n.ts';
+import { q, tr } from '../../../shared/i18n.ts';
 import { type AnalyzeResponse, type Application } from '../../lib/companion.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
@@ -255,12 +255,16 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
 
 /** How long the score's card stays open when the analysis is shown (the user's decision, 2026-12-10). */
 const SCORE_OPEN_MS = 40_000;
+/** How long the card stays after the mouse left the ring and the card. */
+const LEAVE_MS = 1_000;
 /** Where a page puts the score's card instead of under the ring: the Hirify window, over the vacancy's top right corner. */
 export const SCORE_SLOT = 'score-slot';
 
 /**
  * The overall score as a ring beside the title; a red dot on it: the filters that failed (their banner is gone). Its card
- * is open for SCORE_OPEN_MS when the analysis is shown, then on hover; a click on the ring, or one in the card, keeps it open.
+ * is open for SCORE_OPEN_MS when the analysis is shown, then on hover; it closes LEAVE_MS after the mouse left both the ring
+ * and the card (the mouse needs that to get to the card, far from the ring in the Hirify window). A click on the ring, or
+ * text selected in the card, keeps it open.
  */
 function ScoreRing({ score, failed, about }: { score: Score; failed: QuestionId[]; about: Omit<ScoreFeedback, 'quote' | 'comment' | 'at' | 'value'> }) {
   const value = clampPct(score.value);
@@ -271,17 +275,26 @@ function ScoreRing({ score, failed, about }: { score: Score; failed: QuestionId[
   const [hover, setHover] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [slot, setSlot] = useState<HTMLElement | null>(null);
+  const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
     setSlot(document.getElementById(SCORE_SLOT));
     const t = setTimeout(() => setShown(false), SCORE_OPEN_MS);
-    return () => clearTimeout(t);
+    return () => (clearTimeout(t), clearTimeout(leaving.current));
   }, []);
-  const card = (shown || hover || pinned) && (
+  const onHover = (on: boolean) => {
+    clearTimeout(leaving.current);
+    if (on) setHover(true);
+    else leaving.current = setTimeout(() => (setHover(false), setShown(false)), LEAVE_MS);
+  };
+  const points: (Pick<ScorePoint, 'text'> & Partial<ScorePoint>)[] =
+    score.points ?? (score.justification ?? '').split(/(?<=[.!?])\s+(?=\p{Lu})/u).filter(Boolean).map((text) => ({ text }));
+  const card = (shown || hover || pinned) && (points.length > 0 || !!score.calculation?.length) && (
     <ScoreCard
       score={score}
+      points={points}
       about={{ ...about, value }}
       inSlot={!!slot}
-      onHover={setHover}
+      onHover={onHover}
       onPin={() => setPinned(true)}
       onClose={() => (setPinned(false), setShown(false), setHover(false))}
     />
@@ -289,13 +302,14 @@ function ScoreRing({ score, failed, about }: { score: Score; failed: QuestionId[
   return (
     <div
       className={`score-ring ${tone}`}
-      title={pinned ? undefined : tr('Нажмите, чтобы закрепить расшифровку', 'Click to keep the breakdown open')}
       onClick={() => setPinned(!pinned)}
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => (setHover(false), setShown(false))}
+      onMouseEnter={() => onHover(true)}
+      onMouseLeave={() => onHover(false)}
     >
       {failed.length > 0 && <i className="failed-dot" />}
+      {/* On the svg, not the ring: the card under the ring in the side panel would show it too. */}
       <svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <title>{pinned ? '' : tr('Нажмите, чтобы закрепить расшифровку', 'Click to keep the breakdown open')}</title>
         <circle cx="22" cy="22" r={r} className="track" />
         <circle cx="22" cy="22" r={r} className="bar" strokeDasharray={`${(length * value) / 100} ${length}`} transform="rotate(-90 22 22)" />
       </svg>
@@ -310,8 +324,9 @@ function ScoreRing({ score, failed, about }: { score: Score; failed: QuestionId[
  * burgundy, an older session's sentences uncoloured), a line, then how the value was reached. Text selected in it and a
  * right click: the user disagrees with it, and his comment waits in the browser for "Разобрать фидбек" on the dashboard.
  */
-function ScoreCard({ score, about, inSlot, onHover, onPin, onClose }: {
+function ScoreCard({ score, points, about, inSlot, onHover, onPin, onClose }: {
   score: Score;
+  points: (Pick<ScorePoint, 'text'> & Partial<ScorePoint>)[];
   about: Omit<ScoreFeedback, 'quote' | 'comment' | 'at'>;
   inSlot: boolean;
   onHover: (on: boolean) => void;
@@ -322,8 +337,6 @@ function ScoreCard({ score, about, inSlot, onHover, onPin, onClose }: {
   const [quote, setQuote] = useState('');
   const [comment, setComment] = useState('');
   const [saved, setSaved] = useState('');
-  const points: (Pick<ScorePoint, 'text'> & Partial<ScorePoint>)[] =
-    score.points ?? (score.justification ?? '').split(/(?<=[.!?])\s+(?=\p{Lu})/u).filter(Boolean).map((text) => ({ text }));
   const onContext = (e: React.MouseEvent) => {
     const sel = window.getSelection();
     const text = sel?.toString().trim();
@@ -351,7 +364,8 @@ function ScoreCard({ score, about, inSlot, onHover, onPin, onClose }: {
       role="dialog"
       // Inside the ring: its clicks would pin and unpin it.
       onClick={(e) => e.stopPropagation()}
-      onMouseDown={onPin}
+      // Text selected: kept open for the right click; a plain click pins nothing.
+      onMouseUp={() => window.getSelection()?.toString().trim() && onPin()}
       onMouseEnter={() => onHover(true)}
       onMouseLeave={() => onHover(false)}
       onContextMenu={onContext}
@@ -366,7 +380,7 @@ function ScoreCard({ score, about, inSlot, onHover, onPin, onClose }: {
       )}
       {quote ? (
         <div className="score-comment">
-          <div className="muted small">{tr('Не согласен с', 'I disagree with')}: «{quote}»</div>
+          <div className="muted small">{tr('Не согласен с', 'I disagree with')}: {q(quote)}</div>
           <textarea
             autoFocus
             rows={3}

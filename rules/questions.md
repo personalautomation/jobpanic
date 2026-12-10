@@ -108,7 +108,7 @@ Format of the justification for q9 and q10: 1 to 5 bullet items, one per line, e
 "- ". Each item is one short point in the output language followed by the exact supporting quote from the vacancy
 in «». For q9 and q10 leave the quotes list empty: the quotes live inside the items.
 
-Overall score (score: value and points):
+Overall score (score: value, points and calculation):
 - value, 0 to 100: how well this vacancy fits the candidate as a whole, judged against the candidate's resumes
   (<candidate_resumes>; without them, the profile): the role and its level, the domain, the duties and the stack
   the resumes show, and the filters above. 80 to 100: the resumes could have been written for it; 60 to 79: a good
@@ -139,5 +139,6 @@ Overall score (score: value and points):
 - calculation: how the value was reached, in the output language, one step a line: first the starting value for the role
   and its level against the resumes (by the bands above), then each change with its sign and size and the reason in a
   few words ("+8: AI in the title, the resumes show it"; "−5: East Coast hours"), a cap when a filter or a narrow
-  specialization applies ("cap 30: q2 no"), and last the total, equal to value ("= 78"). Every point above is one of
-  these steps or the start; a neutral fact is not a step.
+  specialization applies ("cap 30: not remote from Portugal"), and last the total, equal to value ("= 78"). Name a
+  question by its subject, never by its id (q2, q4): the user sees other numbers. Every point that is not neutral is
+  one of these steps or the start; a neutral point is no step.

@@ -18,7 +18,7 @@ import { errorText, messageOf } from '../../../shared/problems.ts';
 import { toWindowsPath } from '../config.ts';
 import { applicationOf, copyName, ensureApplication, findMasterCv, positionWanted } from '../cv.ts';
 import { sentCvDiff } from '../cv-diff.ts';
-import { continueSession } from '../launch.ts';
+import { type ContinueTarget, continueSession } from '../launch.ts';
 import { reviewInstructions, writeReview } from '../score-feedback.ts';
 import { runLlm } from '../llm.ts';
 import { readRules } from '../prompt.ts';
@@ -350,7 +350,7 @@ export function analysisRoutes(app: Hono) {
   });
 
   app.post('/sessions/:id/continue', jsonOr400(async (c) => {
-    const s = await bodyOf<Folders & { target?: 'desktop' | 'terminal' }>(c);
+    const s = await bodyOf<Folders & { target?: ContinueTarget }>(c);
     const dir = sessionDir(sessionsDirOf(s), c.req.param('id')!);
     const how = await continueSession(dir, s.target ?? 'desktop');
     return { ok: true, how, sessionPath: toWindowsPath(dir) };
@@ -358,7 +358,7 @@ export function analysisRoutes(app: Hono) {
 
   /** The comments on the score the extension kept: into a folder of their own, and Claude opens there to correct the rules. */
   app.post('/score-feedback/review', jsonOr400(async (c) => {
-    const s = await bodyOf<Folders & { items?: unknown[]; target?: 'desktop' | 'terminal' }>(c);
+    const s = await bodyOf<Folders & { items?: unknown[]; target?: ContinueTarget }>(c);
     const sessionsDir = sessionsDirOf(s);
     const dir = writeReview(sessionsDir, Array.isArray(s.items) ? s.items : [], (id) => sessionIdOf(sessionsDir, id));
     const how = await continueSession(dir, s.target ?? 'desktop', reviewInstructions(dir));

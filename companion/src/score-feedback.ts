@@ -11,7 +11,8 @@ import { RULES_DIR, toWindowsPath } from './config.ts';
 import { isSessionId } from './sessions.ts';
 
 const isFeedback = (f: unknown): f is ScoreFeedback =>
-  !!f && typeof f === 'object' && ['id', 'title', 'quote', 'comment', 'at'].every((k) => typeof (f as Record<string, unknown>)[k] === 'string');
+  !!f && typeof f === 'object' && typeof (f as ScoreFeedback).value === 'number' &&
+  ['id', 'title', 'quote', 'comment', 'at'].every((k) => typeof (f as Record<string, unknown>)[k] === 'string');
 
 /** `sessionOf`: the session id of an analysis (a clientId is resolved), undefined when it is not saved (or deleted). */
 export function writeReview(sessionsDir: string, items: unknown[], sessionOf: (id: string) => string | undefined, now = new Date()): string {
@@ -24,7 +25,7 @@ export function writeReview(sessionsDir: string, items: unknown[], sessionOf: (i
   const rows = list.map((f) => {
     const id = sessionOf(f.id);
     const folder = id && isSessionId(id) && fs.existsSync(path.join(sessionsDir, id, 'meta.json')) ? path.join(sessionsDir, id) : undefined;
-    return { ...f, session: folder && toWindowsPath(folder) };
+    return { id: f.id, title: f.title, company: f.company, value: f.value, quote: f.quote, comment: f.comment, at: f.at, session: folder && toWindowsPath(folder) };
   });
   fs.writeFileSync(path.join(dir, 'feedback.json'), JSON.stringify(rows, null, 2));
   fs.writeFileSync(
