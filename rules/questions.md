@@ -118,9 +118,10 @@ Overall score (score: value and points):
   below. Working Portuguese required, or the stated pay below the minimum, lowers it by about 15.
 - A temporary, fixed-term or contract engagement (B2B, contractor, freelance, a set number of months), a sales part
   of the role (pre-sales, quota, business development, selling to clients), frequent travel, and a role closer to
-  customer success (client onboarding, retention, account care) neither lower nor raise the value, even pre-sales that
+  customer success (client onboarding, retention) neither lower nor raise the value, even pre-sales that
   q10 names: judge the rest as if they were not there. A role that is itself a pre-sales or consulting role of the fit
-  rules is judged as any other role. The pay still counts as above (qs).
+  rules is judged as any other role; a role that is itself customer success in an IT company is judged as the
+  delivery or account delivery role of its level that is closest to it (the user's decision, 2026-12-10). The pay still counts as above (qs).
 - A narrow specialization named in the job title that the resumes do not show lowers the value strongly, to 40 or
   below even when the rest fits: Cybersecurity, Information Security, SAP, Salesforce, Oracle, Workday, Network,
   Telecom, Hardware, Embedded, Manufacturing, Construction, Clinical Operations without software, Marketing,
