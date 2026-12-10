@@ -17,7 +17,7 @@ Filters:
   location)" or "Remote (anywhere)" ("Dallas, TX - Remote (any location)") means anywhere in that city's country:
   no unless it is Portugal, when the text opens the role to no wider area. Confidence: remote limited to another
   EU or EEA country ("Romania, remote", "Remote (Poland)") is no at about 60% (such employers often take another EU
-  country too); a country outside the EU (US, UK, Canada, India…), or on site or hybrid elsewhere, is a confident no. A country written only as the
+  country too); a country outside the EU (US, UK, Canada, India…), or on site or hybrid elsewhere, is a confident no (90 or more). A country written only as the
   company's or the agency's address (its legal entity, a registration number) is not the work place. When
   the text also opens the role to a wider area that includes Portugal ("anywhere in the EU", "EMEA"), the
   wider area wins over the countries named in the location line. Time zones are working hours, not a place: "Remote (EST/PST/CT)",
@@ -113,12 +113,12 @@ Overall score (score: value and points):
   (<candidate_resumes>; without them, the profile): the role and its level, the domain, the duties and the stack
   the resumes show, and the filters above. 80 to 100: the resumes could have been written for it; 60 to 79: a good
   fit with gaps; 40 to 59: a stretch; 20 to 39: little in common; 0 to 19: not the candidate's field at all.
-- A failed filter (q1, q2 or q3 no) keeps the value at 30 or below. When you are at least 90% sure the job cannot be
-  done from Lisbon in any way, remote included (q2 no with confidence 90 or more), lower it much further, to 15 or
+- A failed filter (q1, q2 or q3 no) keeps the value at 30 or below. When you are at least 90% sure the candidate can work neither
+  remotely from Portugal nor on site in Lisbon (q2 no with confidence 90 or more), lower it much further, to 15 or
   below. Working Portuguese required, or the stated pay below the minimum, lowers it by about 15.
 - A temporary, fixed-term or contract engagement (B2B, contractor, freelance, a set number of months) and a sales part
-  of the role (pre-sales, quota, business development, selling to clients) neither lower nor raise the value: judge
-  the rest as if they were not there.
+  of the role (pre-sales, quota, business development, selling to clients) neither lower nor raise the value, even pre-sales that
+  q10 names: judge the rest as if they were not there. The pay still counts as above (qs, commission-only pay).
 - A narrow specialization named in the job title that the resumes do not show lowers the value strongly, to 40 or
   below even when the rest fits: Cybersecurity, Information Security, SAP, Salesforce, Oracle, Workday, Network,
   Telecom, Hardware, Embedded, Manufacturing, Construction, Clinical Operations without software, Marketing,
@@ -128,7 +128,7 @@ Overall score (score: value and points):
 - The value is not shown in the report.
 - points: 2 to 5 points, what raised the value and what lowered it, each one short sentence in the output language,
   the worst first, and each with its tone for the candidate: blocker (rules the vacancy out by itself: q1 or q3
-  no, q2 no with confidence 90 or more, a specialization the resumes do not show in the title), bad (lowers it much: q2 no, Portuguese required, pay far
+  no, q2 no with confidence 90 or more, a specialization the resumes do not show in the title), bad (lowers it much: q2 no below 90, Portuguese required, pay far
   below the minimum), minus (lowers it a little: a gap, a desirable skill missing), neutral (a fact that moves
   nothing: a temporary or contract engagement, a sales part of the role), plus (raises it a little: a fitting duty or stack), good (raises it much: the role and level the
   resumes show, a strength q4 to q7 yes).
