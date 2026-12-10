@@ -118,8 +118,8 @@ Overall score (score: value and points):
   below. Working Portuguese required, or the stated pay below the minimum, lowers it by about 15.
 - A temporary, fixed-term or contract engagement (B2B, contractor, freelance, a set number of months) and a sales part
   of the role (pre-sales, quota, business development, selling to clients) neither lower nor raise the value, even pre-sales that
-  q10 names: judge the rest as if they were not there. A role that is pre-sales or solution consulting itself (the fit
-  rules) is judged as any other role. The pay still counts as above (qs).
+  q10 names: judge the rest as if they were not there. A role that is itself a pre-sales or consulting role of the fit
+  rules is judged as any other role. The pay still counts as above (qs).
 - A narrow specialization named in the job title that the resumes do not show lowers the value strongly, to 40 or
   below even when the rest fits: Cybersecurity, Information Security, SAP, Salesforce, Oracle, Workday, Network,
   Telecom, Hardware, Embedded, Manufacturing, Construction, Clinical Operations without software, Marketing,
@@ -130,6 +130,6 @@ Overall score (score: value and points):
 - points: 2 to 5 points, what raised the value and what lowered it, each one short sentence in the output language,
   the worst first, and each with its tone for the candidate: blocker (rules the vacancy out by itself: q1 or q3
   no, q2 no with confidence 90 or more, a specialization the resumes do not show in the title), bad (lowers it much: q2 no below 90, Portuguese required, pay far
-  below the minimum), minus (lowers it a little: the stated pay below the minimum but not far, a gap, a desirable skill missing), neutral (a fact that moves
+  below the minimum), minus (lowers it a little: a gap, a desirable skill missing), neutral (a fact that moves
   nothing: a temporary or contract engagement, a sales part of the role), plus (raises it a little: a fitting duty or stack), good (raises it much: the role and level the
   resumes show, a strength q4 to q7 yes).
