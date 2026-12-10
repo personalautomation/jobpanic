@@ -337,7 +337,7 @@ function ScoreCard({ score, points, about, inSlot, onHover, onPin, onClose }: {
   const [quote, setQuote] = useState('');
   const [comment, setComment] = useState('');
   const [saved, setSaved] = useState('');
-  /** The text selected in the card, '' when none or when it runs out of the card (only the card's text is disputed). */
+  /** The text selected in the points and the calculation, '' when none or when it runs out of them. */
   const selected = () => {
     const sel = window.getSelection();
     const inCard = (n: Node | null | undefined) => !!n && !!ref.current?.contains(n);
@@ -365,7 +365,6 @@ function ScoreCard({ score, points, about, inSlot, onHover, onPin, onClose }: {
   };
   return (
     <div
-      ref={ref}
       className={`score-why${inSlot ? ' in-slot' : ''}`}
       role="dialog"
       // Inside the ring: its clicks would pin and unpin it.
@@ -377,13 +376,16 @@ function ScoreCard({ score, points, about, inSlot, onHover, onPin, onClose }: {
       onContextMenu={onContext}
     >
       <button className="linklike close" title={tr('Закрыть', 'Close')} onClick={onClose}>✕</button>
-      {points.map((x, i) => <p key={i} className={x.tone}>{x.text}</p>)}
-      {!!score.calculation?.length && (
-        <>
-          <hr />
-          <ol className="calculation">{score.calculation.map((x, i) => <li key={i}>{x}</li>)}</ol>
-        </>
-      )}
+      {/* What may be disputed: the points and the calculation, not the card's own words. */}
+      <div ref={ref}>
+        {points.map((x, i) => <p key={i} className={x.tone}>{x.text}</p>)}
+        {!!score.calculation?.length && (
+          <>
+            <hr />
+            <ol className="calculation">{score.calculation.map((x, i) => <li key={i}>{x}</li>)}</ol>
+          </>
+        )}
+      </div>
       {quote ? (
         <div className="score-comment">
           <div className="muted small">{tr('Не согласен с', 'I disagree with')}: {q(quote)}</div>
