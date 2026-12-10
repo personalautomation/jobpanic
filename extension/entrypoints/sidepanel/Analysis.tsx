@@ -245,7 +245,8 @@ const SCORE_OPEN_MS = 40_000;
 
 /**
  * The overall score as a ring beside the title; a red dot on it: the filters that failed (their banner is gone). Its
- * justification is open for 40 seconds when the analysis is shown, then on hover: one sentence a line.
+ * points are open for 40 seconds when the analysis is shown, then on hover: one a line, coloured by how good or bad it is
+ * for the candidate, a blocker in dark burgundy (an older session's sentences uncoloured).
  */
 function ScoreRing({ score, failed }: { score: Score; failed: QuestionId[] }) {
   const value = clampPct(score.value);
@@ -258,7 +259,8 @@ function ScoreRing({ score, failed }: { score: Score; failed: QuestionId[] }) {
     const t = setTimeout(() => setShown(false), SCORE_OPEN_MS);
     return () => clearTimeout(t);
   }, []);
-  const sentences = score.justification.split(/(?<=[.!?])\s+(?=\p{Lu})/u).filter(Boolean);
+  const points: { text: string; tone?: string }[] =
+    score.points ?? (score.justification ?? '').split(/(?<=[.!?])\s+(?=\p{Lu})/u).filter(Boolean).map((text) => ({ text }));
   return (
     <div className={`score-ring ${tone}`} onMouseEnter={() => setHover(true)} onMouseLeave={() => (setHover(false), setShown(false))}>
       {failed.length > 0 && <i className="failed-dot" />}
@@ -267,9 +269,9 @@ function ScoreRing({ score, failed }: { score: Score; failed: QuestionId[] }) {
         <circle cx="22" cy="22" r={r} className="bar" strokeDasharray={`${(length * value) / 100} ${length}`} transform="rotate(-90 22 22)" />
       </svg>
       <span>{value}</span>
-      {(shown || hover) && sentences.length > 0 && (
+      {(shown || hover) && points.length > 0 && (
         <div className="score-why" role="tooltip">
-          {sentences.map((x, i) => <p key={i}>{x}</p>)}
+          {points.map((x, i) => <p key={i} className={x.tone}>{x.text}</p>)}
         </div>
       )}
     </div>

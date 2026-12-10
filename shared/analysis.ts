@@ -63,7 +63,17 @@ export interface AnalysisResult {
 
 export interface Score {
   value: number;
-  justification: string;
+  /** What raised and what lowered it, one point each, with how good or bad it is for the candidate (the user's decision, 2026-12-10). */
+  points?: ScorePoint[];
+  /** Older sessions: plain sentences, shown uncoloured. */
+  justification?: string;
+}
+
+/** From a blocker to a strong plus: the colour of the point in the score's tooltip. */
+export const SCORE_TONES = ['blocker', 'bad', 'minus', 'neutral', 'plus', 'good'] as const;
+export interface ScorePoint {
+  text: string;
+  tone: (typeof SCORE_TONES)[number];
 }
 
 export type Industry = 'crypto' | 'pharma' | 'banking' | 'none';
@@ -349,10 +359,22 @@ export const RESULT_JSON_SCHEMA = {
       type: 'object',
       description: 'The overall score: how well the vacancy fits the candidate (see the question rules)',
       properties: {
-        justification: { type: 'string', description: 'In the output language: 1 to 3 short sentences, what raised and what lowered it' },
+        points: {
+          type: 'array',
+          description: 'What raised and what lowered the value, one short point each (see the question rules)',
+          items: {
+            type: 'object',
+            properties: {
+              text: { type: 'string', description: 'In the output language: one short sentence' },
+              tone: { type: 'string', enum: [...SCORE_TONES], description: 'How good or bad this point is for the candidate' },
+            },
+            required: ['text', 'tone'],
+            additionalProperties: false,
+          },
+        },
         value: { type: 'integer', description: '0 to 100' },
       },
-      required: ['value', 'justification'],
+      required: ['value', 'points'],
       additionalProperties: false,
     },
     reply: { type: 'string', description: 'Step D: short answers to the questions a letter asks the candidate, one per line; empty when none' },

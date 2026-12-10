@@ -173,8 +173,8 @@ Format is fixed by the user: `N. <question> **Да**/**Нет** — NN%: justifi
 (in English: English wording and **Yes**/**No**). A note goes right after the percent: `— NN% (нужен PT): …` on line 3.
 Ids and numbers: the ids q1-q10 (data, rules, code) are as before; the pay `qs` came later and is line 4, so the number a
 line shows is its place in `QUESTION_IDS` (`lineNumber`): q4 is line 5, q8 line 9, q9 line 10, q10 line 11. Below, qN is an id.
-The overall score (`score`: value 0-100 and justification; the user's decision, 2026-12-08) is collected to train a filter
-that will later hide low scores from the manual review: shown in the panel as a ring beside the vacancy's title (its justification, one sentence a line, is open for 40 seconds when the analysis is shown, then on hover; a red dot on it = failed filters, which then have no banner of their own), never in the copied report.
+The overall score (`score`: value 0-100 and points, each with its tone; the user's decision, 2026-12-08) is collected to train a filter
+that will later hide low scores from the manual review: shown in the panel as a ring beside the vacancy's title (its points, one a line, coloured by their tone for the candidate from a blocker in dark burgundy to a strong plus in green, are open for 40 seconds when the analysis is shown, then on hover; a red dot on it = failed filters, which then have no banner of their own), never in the copied report.
 The model judges it against the master resumes: the companion reads them from masterCV (PM, Director) as `resumes.md` of the
 rules (`readResumes`, read again when a file changes; also sent with `POST /rules`, so the extension has them after a sync), and
 they go first in the system prompt, cached for an hour apart from the rules (`RESUMES_END`, `systemBlocks` in shared/api.ts).
