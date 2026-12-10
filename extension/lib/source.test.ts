@@ -81,17 +81,17 @@ it('opens the tab with its panel and its job, then leads it to the page Hirify n
   const captured: number[] = [];
   vi.stubGlobal('crypto', { randomUUID: () => 'u1' });
   let final = 'https://acme.com/jobs/1';
-  let away = '';
-  let reads = 0;
+  // A page the tab commits while the first link is being read: a click of the user, or a redirect.
+  let then: { url: string; transitionQualifiers: string[] } | undefined;
   const committed = new Set<(d: object) => void>();
-  // The page loads as soon as the tab is moved: waited for from before the move.
+  // The page the tab is moved to loads a while after the waiting page's own load, which does not count.
+  let linkLoaded = false;
   const loads = new Set<(...a: unknown[]) => void>();
   vi.stubGlobal('browser', {
     tabs: {
       create: async (o: any) => (opened.push(o), { id: opened.length, windowId: 1 }),
-      // `away`: the user clicks on to another page while the first link is being read.
-      get: async () => ({ url: away && reads++ > 0 ? away : final }),
-      update: async (_: number, o: { url: string }) => (moved.push(o.url), committed.forEach((on) => on({ tabId: 1, frameId: 0, url: final })), loads.forEach((on) => on(1, { status: 'complete' }, { url: final }))),
+      get: async () => ({ url: final }),
+      update: async (_: number, o: { url: string }) => (moved.push(o.url), committed.forEach((on) => on({ tabId: 1, frameId: 0, url: final })), (linkLoaded = false), loads.forEach((on) => on(1, { status: 'complete' }, { url: 'ext:/waiting.html?job=x' })), setTimeout(() => ((linkLoaded = true), loads.forEach((on) => on(1, { status: 'complete' }, { url: final }))), 5000)),
       remove: async () => {},
       onUpdated: { addListener: (on: (...a: unknown[]) => void) => loads.add(on), removeListener: (on: (...a: unknown[]) => void) => loads.delete(on) },
     },
@@ -99,7 +99,7 @@ it('opens the tab with its panel and its job, then leads it to the page Hirify n
     webNavigation: { onCommitted: { addListener: (on: (d: object) => void) => committed.add(on), removeListener: (on: (d: object) => void) => committed.delete(on) } },
     windows: { update: async () => {} },
     runtime: { getURL: (p: string) => `ext:${p}` },
-    scripting: { executeScript: async ({ target }: { target: { tabId: number } }) => (captured.push(target.tabId), [{ result: { description: words('employer'), title: 'PM' } }]) },
+    scripting: { executeScript: async ({ target }: { target: { tabId: number } }) => (captured.push(linkLoaded ? target.tabId : -1), then && committed.forEach((on) => on({ tabId: 1, frameId: 0, ...then })), [{ result: { description: words('employer'), title: 'PM' } }]) },
     sidePanel: { setOptions: async () => {}, open: async ({ tabId }: { tabId: number }) => void panels.push(tabId) },
     storage: { session: { get: async (k: string) => ({ [k]: session[k] }), set: async (v: object) => void Object.assign(session, v), remove: async (k: string) => void delete session[k] } },
   });
@@ -118,18 +118,21 @@ it('opens the tab with its panel and its job, then leads it to the page Hirify n
   try {
     expect(await open(words('employer'))).toMatchObject({ status: 'found', method: 'hirify', url: final, similarity: 100 });
     expect(moved[0]).toBe('https://go.example/1');
-    // Checked in the tab that shows it: no second tab of the same page.
+    // Checked in the tab that shows it, once its page loaded: no second tab of the same page.
     expect(opened).toHaveLength(1);
     expect(captured).toEqual([1]);
     expect(session['openedFrom:1']).toMatchObject({ id: 'S1', via: 'hirify.me', url: final });
-    // Moved on meanwhile: what the tab shows now is not taken for the posting.
-    // Still known as Hirify's link to one vacancy, by where the link led (byLink).
+    // Moved on meanwhile by the user: what the tab shows now is not taken for the posting; still known as Hirify's link to
+    // one vacancy, by where the link led (byLink).
     final = 'https://acme.com/jobs/123456';
-    away = 'https://acme.com/jobs/123456/apply';
+    then = { url: 'https://acme.com/jobs/123456/apply', transitionQualifiers: [] };
     delete session['openedFrom:1'];
     expect(await open(words('employer'))).toBeNull();
     expect(session['openedFrom:1']).toMatchObject({ byLink: true, url: final });
-    away = '';
+    // A redirect of the page itself is not the user moving on.
+    then = { ...then, transitionQualifiers: ['client_redirect'] };
+    expect(await open(words('employer'))).toMatchObject({ status: 'found' });
+    then = undefined;
     final = 'https://acme.com/jobs/1';
     // The same title is not enough, and a page of Hirify itself is not the original: open, not linked.
     for (const [text, url] of [[null, final], [words('employer'), 'https://hirify.me/jobs/8-pm']] as const) {
