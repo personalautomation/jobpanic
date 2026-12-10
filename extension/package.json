@@ -16,16 +16,16 @@
     "build:win": "wxt build && bash scripts/copy-win.sh"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.15.0",
+    "@anthropic-ai/sdk": "^1.19.0",
     "react": "^19.2.4",
     "react-dom": "^19.2.4"
   },
   "devDependencies": {
-    "@types/react": "^19.2.14",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.2.3",
     "@wxt-dev/module-react": "^1.1.5",
     "typescript": "^5.9.3",
-    "web-ext": "^10.5.0",
+    "web-ext": "^10.9.0",
     "wxt": "^0.21.3"
   }
 }
