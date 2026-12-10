@@ -292,8 +292,9 @@ export function HirifyWindow() {
   const [askSent, setAskSent] = useState('');
   const flashAndGo = (item: QueueItem, kind: Decision) => {
     setAskSent('');
-    // Back in focus first: `again` may have decided it already, and marked its message read.
-    const next = now.current.decided[itemKey(item)] || item.read ? now.current.decided : record([item], kind);
+    // Back in focus first: `again` may have decided it already, and marked its message read. "Apply" decided it `revealed`: replaced.
+    const was = now.current.decided[itemKey(item)];
+    const next = (was && was !== 'revealed') || item.read ? now.current.decided : record([item], kind);
     setSentFlash(true);
     setTimeout(() => {
       setSentFlash(false);
@@ -305,9 +306,10 @@ export function HirifyWindow() {
   sentBack.current = async (slug) => {
     const st = item && entries[itemKey(item)]?.state;
     if (!item || item.slug !== slug || st?.kind !== 'done') return;
-    const a = await applicationOf(analysisIds(st.data)).catch((e) => void logProblem('Hirify queue: application not read again', e));
-    if (a?.status !== 'applied') return setAskSent(itemKey(item));
-    setLiveMap((m) => ({ ...m, [st.data.sessionId]: a }));
+    const got = await sentOf(analysisIds(st.data)).catch((e) => void logProblem('Hirify queue: application not read again', e));
+    if (!got) return; // not read: nothing to say
+    if (!got.sent) return setAskSent(itemKey(item));
+    if (got.app) setLiveMap((m) => ({ ...m, [st.data.sessionId]: got.app! }));
     flashAndGo(item, 'elsewhere');
   };
   useEffect(() => onSentBack((s) => void sentBack.current(s.slug)), []);
@@ -455,7 +457,7 @@ export function HirifyWindow() {
         </div>
         {item && askSent === itemKey(item) && (
           <div className="banner warn">
-            {tr('Отклик отправлен на эту вакансию? Страница работодателя не подтверждена как её.', 'Was the application sent to this vacancy? The employer’s page was not confirmed as its.')}{' '}
+            {tr('Отклик отправлен на эту вакансию? Не подтверждено, что во вкладке отмечена именно она.', 'Was the application sent to this vacancy? It is not confirmed that the tab marked this one.')}{' '}
             <button onClick={() => flashAndGo(item, 'seen')}>✓ {tr('Да, к следующей', 'Yes, next one')}</button>{' '}
             <button onClick={() => setAskSent('')}>{tr('Нет', 'No')}</button>
           </div>
@@ -506,9 +508,14 @@ function SkippedList({ skipped }: { skipped: HirifySkipped[] }) {
  * original's, opened by "Apply") is shown here too. Undefined when it has none.
  */
 async function applicationOf(ids: string[]): Promise<Application | undefined> {
+  return (await sentOf(ids)).app;
+}
+
+/** Whether the vacancy of these analyses is sent (a mark waiting in the queue too), and its application. */
+async function sentOf(ids: string[]): Promise<{ sent: boolean; app?: Application }> {
   const [d, m] = await Promise.all([dashboard(false), userMarks()]);
   const v = vacancies({ ...d, ...m }).find((x) => ids.some((id) => x.ids.includes(id)));
-  return v && d.applications.find((a) => a.sessionIds.some((id) => v.ids.includes(id)));
+  return { sent: !!v?.sent, app: v && d.applications.find((a) => a.sessionIds.some((id) => v.ids.includes(id))) };
 }
 
 /** `gone`: taken down from Hirify, not shown. */
