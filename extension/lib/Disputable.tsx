@@ -13,21 +13,30 @@ export const FeedbackAbout = createContext<Pick<Feedback, 'id' | 'title' | 'comp
  * under it with the part's three ready answers and a comment; saved, it waits in the browser for "Разобрать фидбек" on
  * the dashboard. A selection that runs out of it does not count; the form's own field keeps the browser's menu.
  */
-export function Disputable({ field, label, value, className, children }: {
+export function Disputable(props: Props) {
+  const about = useContext(FeedbackAbout);
+  if (!about) return <div className={props.className}>{props.children}</div>;
+  // Another analysis in the same place (the Hirify window's next vacancy): a form begun on the last one is gone.
+  return <Form key={about.id} about={about} {...props} />;
+}
+
+interface Props {
   field: FeedbackField;
   label: string;
   /** The score, for its card. */
   value?: number;
   className?: string;
+  /** Shown under it while no form or message is. */
+  hint?: string;
   children: React.ReactNode;
-}) {
-  const about = useContext(FeedbackAbout);
+}
+
+function Form({ about, field, label, value, className, hint, children }: Props & { about: Pick<Feedback, 'id' | 'title' | 'company'> }) {
   const ref = useRef<HTMLDivElement>(null);
   const [quote, setQuote] = useState('');
   const [preset, setPreset] = useState('');
   const [comment, setComment] = useState('');
   const [saved, setSaved] = useState('');
-  if (!about) return <div className={className}>{children}</div>;
   const onContext = (e: React.MouseEvent) => {
     const sel = window.getSelection();
     const inside = (n: Node | null | undefined) => !!n && !!ref.current?.contains(n);
@@ -38,12 +47,11 @@ export function Disputable({ field, label, value, className, children }: {
     setSaved('');
   };
   const ready = !!preset || !!comment.trim();
+  const close = () => (setQuote(''), setPreset(''), setComment(''));
   const save = async () => {
     try {
       const n = await addFeedback({ ...about, field, label, value, quote, preset: preset || undefined, comment: comment.trim(), at: new Date().toISOString() });
-      setQuote('');
-      setPreset('');
-      setComment('');
+      close();
       setSaved(tr(`✓ Сохранено. Ждут разбора на дашборде: ${n}`, `✓ Saved. Waiting for review on the dashboard: ${n}`));
     } catch (e) {
       void logProblem('feedback not saved', e, { sessionId: about.id });
@@ -70,12 +78,12 @@ export function Disputable({ field, label, value, className, children }: {
             onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && ready && void save()}
           />
           <div className="row end">
-            <button onClick={() => setQuote('')}>{tr('Отмена', 'Cancel')}</button>
+            <button onClick={close}>{tr('Отмена', 'Cancel')}</button>
             <button className="primary" disabled={!ready} onClick={() => void save()}>{tr('Сохранить', 'Save')}</button>
           </div>
         </div>
       ) : (
-        saved && <div className="muted small">{saved}</div>
+        (saved || hint) && <div className="muted small hint">{saved || hint}</div>
       )}
     </>
   );

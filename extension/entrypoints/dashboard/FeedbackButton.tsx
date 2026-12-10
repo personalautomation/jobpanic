@@ -24,14 +24,14 @@ export function FeedbackButton() {
       await forgetFeedback(list);
       setMsg(`${openedIn(r.how)}: ${r.folder}`);
     } catch (e) {
-      void logProblem('score feedback review not opened', e);
+      void logProblem('feedback review not opened', e);
       setMsg(messageOf(e));
     }
   };
   return (
     <>
       {list.length > 0 && (
-        <button title={tr('Ваши несогласия с моделью: открыть по ним сессию Claude и поправить скоринг и другие промпты', 'Your disagreements with the model: open a Claude session on them to correct the score and other prompts')} onClick={() => void review()}>
+        <button title={tr('Ваши несогласия с моделью: открыть по ним сессию Claude и поправить промпты', 'Your disagreements with the model: open a Claude session on them to correct the prompts')} onClick={() => void review()}>
           💬 {tr(`Разобрать фидбек (${list.length})`, `Review the feedback (${list.length})`)}
         </button>
       )}

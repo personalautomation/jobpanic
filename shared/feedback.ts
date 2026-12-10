@@ -46,6 +46,7 @@ export const FEEDBACK_PRESETS: Record<FeedbackField, () => string[]> = {
     tr('Этот признак не говорит, IT ли роль', 'This sign says nothing about IT'),
   ],
   q2: () => [
+    // The user's own words (2026-12-10).
     tr('Модель не права: высок риск, что из Лиссабона можно', 'The model is wrong: quite likely it can be done from Lisbon'),
     tr('Модель не права: из Португалии / Лиссабона нельзя', 'The model is wrong: not possible from Portugal / Lisbon'),
     tr('Эта фраза о локации ничего не решает', 'This phrase about the location decides nothing'),
@@ -73,12 +74,12 @@ export const FEEDBACK_PRESETS: Record<FeedbackField, () => string[]> = {
   q6: () => [
     tr('Компания не из фармы/healthcare', 'The company is not in pharma/healthcare'),
     tr('Компания из фармы/healthcare: модель пропустила', 'The company is in pharma/healthcare: the model missed it'),
-    tr('Отрасль клиента или продукта не в счёт', 'A client\'s or product\'s industry does not count'),
+    tr('Этот признак не про отрасль', 'This sign is not about the industry'),
   ],
   q7: () => [
     tr('Компания не из крипто/банкинга', 'The company is not in crypto/banking'),
     tr('Компания из крипто/банкинга: модель пропустила', 'The company is in crypto/banking: the model missed it'),
-    tr('Отрасль клиента или продукта не в счёт', 'A client\'s or product\'s industry does not count'),
+    tr('Этот признак не про отрасль', 'This sign is not about the industry'),
   ],
   q9: () => [
     tr('Это не красный флаг', 'This is no red flag'),

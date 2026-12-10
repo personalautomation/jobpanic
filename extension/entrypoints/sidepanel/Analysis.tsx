@@ -344,7 +344,7 @@ function ScoreCard({ score, points, value, onHover, onPin, onClose }: {
       onMouseLeave={() => onHover(false)}
     >
       <button className="linklike close" title={tr('Закрыть', 'Close')} onClick={onClose}>✕</button>
-      <Disputable field="score" label={tr('Скоринг', 'Score')} value={value}>
+      <Disputable field="score" label={tr('Скоринг', 'Score')} value={value} hint={tr('Не согласны? Выделите текст и нажмите правую кнопку мыши.', 'Disagree? Select the text and right-click it.')}>
         {points.map((x, i) => <p key={i} className={x.tone}>{x.text}</p>)}
         {!!score.calculation?.length && (
           <>
@@ -353,7 +353,6 @@ function ScoreCard({ score, points, value, onHover, onPin, onClose }: {
           </>
         )}
       </Disputable>
-      <div className="muted small hint">{tr('Не согласны? Выделите текст и нажмите правую кнопку мыши.', 'Disagree? Select the text and right-click it.')}</div>
     </div>
   );
 }
