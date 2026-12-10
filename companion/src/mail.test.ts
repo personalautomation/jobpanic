@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { type Application, readApplication, setMark, updateApplication, writeApplication } from './applications.ts';
-import { type Gmail, readCalls, unaskedLines } from './gmail.ts';
+import { type Gmail, readCalls, readSaved, unaskedLines } from './gmail.ts';
 import { answerMail, checkMail, mailProgress } from './mail.ts';
 import { type Judgement, type MailDeps, decideOffer, mailOffers, ownOf, readState, offerOf } from './mail-state.ts';
 import { daySearches, inviteLine } from './mail-read.ts';
@@ -45,7 +45,7 @@ const gmail: Gmail = async (tool, inputs) => {
         const file = path.join(root, '.claude/projects/p/s/tool-results', `mcp-claude_ai_Gmail-blob-1-${i.messageId}.bin`);
         fs.mkdirSync(path.dirname(file), { recursive: true });
         fs.writeFileSync(file, Object.values(box).flat().find((l) => l.id === i.messageId)!.ics!);
-        return { data: `Downloaded from Gmail: "${i.filename}" (text/calendar, 1 bytes).[Resource from claude.ai Gmail at gmail-attachment://${i.messageId}/0] Binary content (text/calendar, 1KB) saved to ${file}` };
+        return readSaved({ data: `Downloaded from Gmail: "${i.filename}" (text/calendar, 1 bytes).[Resource from claude.ai Gmail at gmail-attachment://${i.messageId}/0] Binary content (text/calendar, 1KB) saved to ${file}` });
       }
       return { data: String(i.query).includes('before:') ? {} : { threads: Object.entries(box).map(([id, ls]) => ({ id, messages: ls.slice(-1).map((l) => ({ id: l.id, sender: undotted(l.from), subject: l.subject, toRecipients: (l.to ?? ['me@gmail.com']).map(undotted) })) })) } };
     }),

@@ -1,6 +1,5 @@
 import { HIRIFY_BOT_URL, TELEGRAM_LETTER, inTelegram } from '../../shared/mail.ts';
 import type { HirifySkipped } from '../../shared/telegram.ts';
-import fs from 'node:fs';
 import { tr } from '../../shared/i18n.ts';
 import { messageOf } from '../../shared/problems.ts';
 import type { Gmail } from './gmail.ts';
@@ -84,22 +83,6 @@ export function inviteLine(ics: string, filename: string): string | null {
   return `Calendar invitation attached (${filename.replace(/[\r\n]/g, ' ').slice(0, 80)}): starts ${when}${cancelled ? ', cancelled' : ''}`;
 }
 
-/** Where claude -p saved a downloaded attachment: only a file of its own tool results (the text before it names the file, written by strangers). */
-const SAVED = /\[Resource from [^\]]*\] Binary content \([^)]*\) saved to (\/[^\s]*\/\.claude\/projects\/[^\s/]+\/[^\s/]+\/tool-results\/mcp-[\w-]+-blob-[\w-]+\.bin)\s*$/;
-
-function readDownloaded(data: unknown): string | null {
-  const text = typeof data === 'string' ? data : JSON.stringify(data ?? '');
-  const file = text.match(SAVED)?.[1];
-  if (!file) return /BEGIN:VCALENDAR/i.test(text) ? text : null;
-  try {
-    return fs.readFileSync(file, 'utf8');
-  } catch {
-    return null;
-  } finally {
-    fs.rmSync(file, { force: true });
-  }
-}
-
 /**
  * Adds the time of each calendar invitation attached to the letters `wanted` takes to their texts: one run of the
  * connector for all. What fails leaves the letter as it is, said in `problems`.
@@ -111,7 +94,7 @@ export async function addInvites(gmail: Gmail, letters: Letter[], wanted: (l: Le
     const run = await gmail('download_gmail_attachment', asked.map(({ l, a }) => ({ messageId: l.id, attachmentId: a.id, filename: a.filename, mimeType: a.mimeType })));
     run.results.forEach((r, i) => {
       const { l, a } = asked[i]!;
-      const line = 'data' in r ? inviteLine(readDownloaded(r.data) ?? '', a.filename) : null;
+      const line = 'data' in r ? inviteLine(typeof r.data === 'string' ? r.data : '', a.filename) : null;
       if (line) l.text = `${l.text}\n\n${line}`;
       else problems.push(`${tr('Приглашение в календарь не прочитано', 'A calendar invitation was not read')}: ${l.subject}${'error' in r ? ` (${r.error})` : ''}`);
     });
