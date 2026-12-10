@@ -87,7 +87,7 @@ export function readSaved(r: Returned): Returned {
   try {
     return { data: fs.readFileSync(file, 'utf8') };
   } catch (e) {
-    return { error: `the saved file was not read: ${(e as NodeJS.ErrnoException).code ?? 'error'}` };
+    return { error: `${tr('сохранённый файл не прочитан', 'the saved file was not read')}: ${(e as NodeJS.ErrnoException).code ?? 'error'}` };
   } finally {
     fs.rmSync(file, { force: true });
   }
