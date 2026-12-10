@@ -7,6 +7,7 @@ import type { Mark } from '../../shared/marks.ts';
 import type { MemoryEntry } from '../../shared/handoff.ts';
 import type { SourceResult, WebSearch, WebVacancy } from '../../shared/source.ts';
 import type { Candidate } from './boards.ts';
+import * as companion from './companion.ts';
 import { type AnalyzeResponse, type Application, CompanionOffline, type SavedVacancy, type SessionMeta, markNow } from './companion.ts';
 import type { RepeatBy } from '../../shared/match.ts';
 import type { Source } from './dashboard.ts';
@@ -138,6 +139,21 @@ export const chatState = (id: string) => ask<ChatState>({ op: 'chat', id });
 /** Into the browser's copy, which is all there is when the companion is off. Never rejects: a failure is logged. */
 export const storeApplication = (application: Application): Promise<void> =>
   ask<void>({ op: 'application', application }).catch((e) => logProblem('application not stored', e));
+
+/**
+ * The resume made or its changes accepted, also in the browser's copy before it returns: a page reads that copy again (the
+ * Hirify window on focus, after accept opened the folder), and without it would go back to the application before.
+ */
+export async function prepareCv(...args: Parameters<typeof companion.prepareCv>) {
+  const r = await companion.prepareCv(...args);
+  await storeApplication(r.application);
+  return r;
+}
+export async function acceptCv(...args: Parameters<typeof companion.acceptCv>) {
+  const r = await companion.acceptCv(...args);
+  await storeApplication(r.application);
+  return r;
+}
 
 /**
  * A click on a mark: the companion does it at once (and closes what is open); when it is off, or must get

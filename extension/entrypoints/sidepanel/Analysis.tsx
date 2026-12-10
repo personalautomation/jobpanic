@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import {
   type QuestionId,
   type Score,
+  type ScorePoint,
   clampPct,
   cvTemplate,
   farLowPay,
@@ -245,7 +246,7 @@ const SCORE_OPEN_MS = 40_000;
 
 /**
  * The overall score as a ring beside the title; a red dot on it: the filters that failed (their banner is gone). Its
- * points are open for 40 seconds when the analysis is shown, then on hover: one a line, coloured by how good or bad it is
+ * points are open for SCORE_OPEN_MS when the analysis is shown, then on hover: one a line, coloured by how good or bad it is
  * for the candidate, a blocker in dark burgundy (an older session's sentences uncoloured).
  */
 function ScoreRing({ score, failed }: { score: Score; failed: QuestionId[] }) {
@@ -259,7 +260,7 @@ function ScoreRing({ score, failed }: { score: Score; failed: QuestionId[] }) {
     const t = setTimeout(() => setShown(false), SCORE_OPEN_MS);
     return () => clearTimeout(t);
   }, []);
-  const points: { text: string; tone?: string }[] =
+  const points: (Pick<ScorePoint, 'text'> & Partial<ScorePoint>)[] =
     score.points ?? (score.justification ?? '').split(/(?<=[.!?])\s+(?=\p{Lu})/u).filter(Boolean).map((text) => ({ text }));
   return (
     <div className={`score-ring ${tone}`} onMouseEnter={() => setHover(true)} onMouseLeave={() => (setHover(false), setShown(false))}>
