@@ -285,23 +285,30 @@ export function HirifyWindow() {
   }, []);
 
   // Marked sent in the original's tab, which closed itself and brought this window back (lib/hirify-back.ts; the user's
-  // request, 2026-12-10): a green flash with a tick, then on to the next vacancy not decided. Only when the vacancy shown is
-  // sent by the browser's copy: the tab may have moved on to another job and marked that one.
+  // request, 2026-12-10): a green flash with a tick, then on to the next vacancy not decided. When the browser's copy does not
+  // have the vacancy shown sent (the original's page was not confirmed as its, or the tab moved on to another job), the
+  // window asks instead (the user's decision, 2026-12-10: pessimistic, as letters): "yes" counts it read and goes on, nothing is linked.
   const [sentFlash, setSentFlash] = useState(false);
-  const sentBack = useRef<(slug: string) => Promise<void>>(async () => {});
-  sentBack.current = async (slug) => {
-    const st = item && entries[itemKey(item)]?.state;
-    if (!item || item.slug !== slug || st?.kind !== 'done') return;
-    const a = await applicationOf(analysisIds(st.data)).catch((e) => void logProblem('Hirify queue: application not read again', e));
-    if (a?.status !== 'applied') return;
-    setLiveMap((m) => ({ ...m, [st.data.sessionId]: a }));
-    const next = record([item], 'elsewhere');
+  const [askSent, setAskSent] = useState('');
+  const flashAndGo = (item: QueueItem, kind: Decision) => {
+    setAskSent('');
+    // Back in focus first: `again` may have decided it already, and marked its message read.
+    const next = now.current.decided[itemKey(item)] || item.read ? now.current.decided : record([item], kind);
     setSentFlash(true);
     setTimeout(() => {
       setSentFlash(false);
       const after = shown.findIndex((i, n) => n > at && !next[itemKey(i)] && !i.read);
       if (after >= 0) setAt(after);
     }, 1400);
+  };
+  const sentBack = useRef<(slug: string) => Promise<void>>(async () => {});
+  sentBack.current = async (slug) => {
+    const st = item && entries[itemKey(item)]?.state;
+    if (!item || item.slug !== slug || st?.kind !== 'done') return;
+    const a = await applicationOf(analysisIds(st.data)).catch((e) => void logProblem('Hirify queue: application not read again', e));
+    if (a?.status !== 'applied') return setAskSent(itemKey(item));
+    setLiveMap((m) => ({ ...m, [st.data.sessionId]: a }));
+    flashAndGo(item, 'elsewhere');
   };
   useEffect(() => onSentBack((s) => void sentBack.current(s.slug)), []);
 
@@ -446,6 +453,13 @@ export function HirifyWindow() {
             <button {...pressed('later')} onClick={() => void decide('later')} title={item?.mail || item?.read ? tr('В список «Отложенные» и к следующей', 'To the "Later" list and on to the next one') : tr('В список «Отложенные» и к следующей; в Telegram пометить прочитанным', 'To the "Later" list and on to the next one; marked read in Telegram')}>⏸ {tr('Позже', 'Later')}</button>
           </span>
         </div>
+        {item && askSent === itemKey(item) && (
+          <div className="banner warn">
+            {tr('Отклик отправлен на эту вакансию? Страница работодателя не подтверждена как её.', 'Was the application sent to this vacancy? The employer’s page was not confirmed as its.')}{' '}
+            <button onClick={() => flashAndGo(item, 'seen')}>✓ {tr('Да, к следующей', 'Yes, next one')}</button>{' '}
+            <button onClick={() => setAskSent('')}>{tr('Нет', 'No')}</button>
+          </div>
+        )}
         {error && <ErrorBanner small message={`${tr('Очередь Hirify не прочитана, показаны только письма', 'The Hirify queue was not read, only the letters are shown')}: ${error}`} />}
         {markError && <ErrorBanner small message={`${tr('Telegram не пометил прочитанным', 'Telegram did not mark it read')}: ${markError}`} />}
         {entry && (
