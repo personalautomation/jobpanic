@@ -3,6 +3,7 @@ import { tr } from '../../../shared/i18n.ts';
 import { messageOf } from '../../../shared/problems.ts';
 import type { ScoreFeedback } from '../../../shared/score-feedback.ts';
 import { reviewScoreFeedback } from '../../lib/companion.ts';
+import { openedIn } from '../../lib/ContinueButtons.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { forgetScoreFeedback, watchScoreFeedback } from '../../lib/score-feedback.ts';
 import { loadSettings } from '../../lib/settings.ts';
@@ -21,7 +22,7 @@ export function ScoreFeedbackButton() {
     try {
       const r = await reviewScoreFeedback(await loadSettings(), list);
       await forgetScoreFeedback(list);
-      setMsg(`${r.how === 'desktop' ? tr('Открыто в Claude для Windows', 'Opened in Claude for Windows') : tr('Открыто в Windows Terminal', 'Opened in Windows Terminal')}: ${r.folder}`);
+      setMsg(`${openedIn(r.how)}: ${r.folder}`);
     } catch (e) {
       void logProblem('score feedback review not opened', e);
       setMsg(messageOf(e));

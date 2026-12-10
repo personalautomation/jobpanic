@@ -71,13 +71,15 @@ export const appOf = (state: State, live: Record<string, Application | null>): A
 export type StateOf = ReturnType<typeof useVacancyStates>;
 
 /** The analysis as the panel shows it; also in the Hirify queue's window. */
-export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, archived }: {
+export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, archived, scoreSlot }: {
   state: State;
   onForce: () => void;
   /** In Hirify's archive (the Hirify window): "Снята" is the likely step, not applying (lib/likely.ts). */
   archived?: boolean;
   /** "Open the original" is shown elsewhere (the Hirify queue's row of actions). */
   noOriginal?: boolean;
+  /** Where the score's card goes instead of under the ring: the Hirify window, over the vacancy's top right corner. */
+  scoreSlot?: HTMLElement | null;
   /** Application status changed in this panel, by session id: kept in App so it survives History (☰). */
   live: Record<string, Application | null>;
   setLive: (id: string, a: Application | null) => void;
@@ -207,6 +209,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
               key={d.clientId ?? d.sessionId}
               score={r.score}
               failed={d.template === 'not_mine' ? [] : failed}
+              slot={scoreSlot}
               about={{ id: d.clientId ?? d.sessionId, title: r.vacancy.title, company: r.vacancy.company || undefined }}
             />
           )}
@@ -257,8 +260,10 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
 const SCORE_OPEN_MS = 40_000;
 /** How long the card stays after the mouse left the ring and the card. */
 const LEAVE_MS = 1_000;
-/** Where a page puts the score's card instead of under the ring: the Hirify window, over the vacancy's top right corner. */
-export const SCORE_SLOT = 'score-slot';
+/** A point of the score as shown: an older session's sentences have no tone. */
+type ShownPoint = Pick<ScorePoint, 'text'> & Partial<ScorePoint>;
+/** What a comment on the score says of its analysis. */
+type About = Omit<ScoreFeedback, 'quote' | 'comment' | 'at'>;
 
 /**
  * The overall score as a ring beside the title; a red dot on it: the filters that failed (their banner is gone). Its card
@@ -266,7 +271,7 @@ export const SCORE_SLOT = 'score-slot';
  * and the card (the mouse needs that to get to the card, far from the ring in the Hirify window). A click on the ring, or
  * a press in the card (selecting its text too), keeps it open until ✕.
  */
-function ScoreRing({ score, failed, about }: { score: Score; failed: QuestionId[]; about: Omit<ScoreFeedback, 'quote' | 'comment' | 'at' | 'value'> }) {
+function ScoreRing({ score, failed, about, slot }: { score: Score; failed: QuestionId[]; about: Omit<About, 'value'>; slot?: HTMLElement | null }) {
   const value = clampPct(score.value);
   const r = 18;
   const length = 2 * Math.PI * r;
@@ -274,10 +279,8 @@ function ScoreRing({ score, failed, about }: { score: Score; failed: QuestionId[
   const [shown, setShown] = useState(true);
   const [hover, setHover] = useState(false);
   const [pinned, setPinned] = useState(false);
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
-    setSlot(document.getElementById(SCORE_SLOT));
     const t = setTimeout(() => setShown(false), SCORE_OPEN_MS);
     return () => (clearTimeout(t), clearTimeout(leaving.current));
   }, []);
@@ -286,7 +289,7 @@ function ScoreRing({ score, failed, about }: { score: Score; failed: QuestionId[
     if (on) setHover(true);
     else leaving.current = setTimeout(() => (setHover(false), setShown(false)), LEAVE_MS);
   };
-  const points: (Pick<ScorePoint, 'text'> & Partial<ScorePoint>)[] =
+  const points: ShownPoint[] =
     score.points ?? (score.justification ?? '').split(/(?<=[.!?])\s+(?=\p{Lu})/u).filter(Boolean).map((text) => ({ text }));
   const has = points.length > 0 || !!score.calculation?.length;
   const card = (shown || hover || pinned) && has && (
@@ -294,7 +297,6 @@ function ScoreRing({ score, failed, about }: { score: Score; failed: QuestionId[
       score={score}
       points={points}
       about={{ ...about, value }}
-      inSlot={!!slot}
       onHover={onHover}
       onPin={() => setPinned(true)}
       onClose={() => (setPinned(false), setShown(false), setHover(false))}
@@ -324,11 +326,10 @@ function ScoreRing({ score, failed, about }: { score: Score; failed: QuestionId[
  * burgundy, an older session's sentences uncoloured), a line, then how the value was reached. Text selected in it and a
  * right click: the user disagrees with it, and his comment waits in the browser for "Разобрать фидбек" on the dashboard.
  */
-function ScoreCard({ score, points, about, inSlot, onHover, onPin, onClose }: {
+function ScoreCard({ score, points, about, onHover, onPin, onClose }: {
   score: Score;
-  points: (Pick<ScorePoint, 'text'> & Partial<ScorePoint>)[];
-  about: Omit<ScoreFeedback, 'quote' | 'comment' | 'at'>;
-  inSlot: boolean;
+  points: ShownPoint[];
+  about: About;
   onHover: (on: boolean) => void;
   onPin: () => void;
   onClose: () => void;
@@ -348,7 +349,6 @@ function ScoreCard({ score, points, about, inSlot, onHover, onPin, onClose }: {
     // The comment's own field keeps the browser's menu (spelling, paste).
     if (!text || e.target instanceof HTMLTextAreaElement) return;
     e.preventDefault();
-    onPin();
     setQuote(text);
     setSaved('');
   };
@@ -365,7 +365,7 @@ function ScoreCard({ score, points, about, inSlot, onHover, onPin, onClose }: {
   };
   return (
     <div
-      className={`score-why${inSlot ? ' in-slot' : ''}`}
+      className="score-why"
       role="dialog"
       // Inside the ring: its clicks would pin and unpin it.
       onClick={(e) => e.stopPropagation()}

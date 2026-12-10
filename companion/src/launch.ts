@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { CLAUDE_BIN, DISTRO, RULES_DIR, WT_EXE, toWindowsPath } from './config.ts';
-import { chatsDir, sessionInstructions } from './sessions.ts';
+import { chatsDir } from './sessions.ts';
 import { launchDetached, runPowerShell } from './word.ts';
 import { tr } from '../../shared/i18n.ts';
 
@@ -11,10 +11,10 @@ export type ContinueTarget = 'desktop' | 'terminal';
 const FIRST_PROMPT = 'Начни по инструкции в CLAUDE.md и жди моих вопросов.';
 
 /**
- * CLAUDE.md is rewritten first, so a folder from an older template gets the current instructions. `instructions`: of a
- * folder that is not one session (the review of the comments on the score).
+ * Claude in folder `dir` with `instructions` as its CLAUDE.md (a session's, the review of the comments on the score's),
+ * rewritten first, so a folder from an older template gets the current instructions.
  */
-export async function continueSession(dir: string, target: ContinueTarget, instructions = sessionInstructions(dir)): Promise<string> {
+export async function openClaude(dir: string, target: ContinueTarget, instructions: string): Promise<string> {
   fs.writeFileSync(path.join(dir, 'CLAUDE.md'), instructions);
   return target === 'terminal' ? openTerminal(dir) : openDesktop(dir);
 }

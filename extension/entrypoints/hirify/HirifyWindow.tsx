@@ -32,7 +32,7 @@ import { useLang } from '../../lib/lang.ts';
 import { duplicateOfRepeat, useHold } from '../../lib/DecisionBar.tsx';
 import { logProblem, withDetails } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
-import { Analysis, SCORE_SLOT, type State, appOf } from '../sidepanel/Analysis.tsx';
+import { Analysis, type State, appOf } from '../sidepanel/Analysis.tsx';
 import { onSentBack } from '../../lib/hirify-back.ts';
 
 /**
@@ -70,6 +70,8 @@ export function HirifyWindow() {
   const [items, setItems] = useState<Read[] | null>(null);
   const [error, setError] = useState('');
   const [at, setAt] = useState(0);
+  /** Where the score's card goes: over the vacancy's top right corner (the user's decision, 2026-12-10). */
+  const [scoreSlot, setScoreSlot] = useState<HTMLDivElement | null>(null);
   const [entries, setEntries] = useState<Record<string, Entry>>({});
   const [skipped, setSkipped] = useState<HirifySkipped[]>([]);
   const [decided, setDecided] = useState<Decisions>({});
@@ -416,7 +418,7 @@ export function HirifyWindow() {
         </div>
       )}
       {/* The score's card goes here: over the vacancy's top right corner (the user's decision, 2026-12-10). */}
-      <div id={SCORE_SLOT} className="score-slot" />
+      <div ref={setScoreSlot} className="score-slot" />
       <article className="hirify-vacancy">
         {item?.mail ? (
           <LetterView o={item.mail} text={entry?.page?.description ?? item.mail.text} result={entry?.state.kind === 'done' ? entry.state.data.result : undefined} />
@@ -475,6 +477,7 @@ export function HirifyWindow() {
             stateOf={stateOf}
             noOriginal
             archived={entry.archived}
+            scoreSlot={scoreSlot}
           />
         )}
         {entry?.state.kind === 'error' && (

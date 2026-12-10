@@ -1,6 +1,6 @@
 /**
  * The review of the user's comments on the score (the user's decision, 2026-12-10): the extension sends the comments it
- * kept, they go into a folder of their own beside the sessions (`feedback/<date_time>/`), and Claude opens there (launch.ts writes its CLAUDE.md) with
+ * kept, they go into a folder of their own beside the sessions (`feedback/<date_time>/`), and Claude opens there (openClaude writes its CLAUDE.md) with
  * instructions to correct the score's rules and other prompts. Nothing is kept here before that: the browser keeps them.
  */
 import fs from 'node:fs';
@@ -8,23 +8,20 @@ import path from 'node:path';
 import type { ScoreFeedback } from '../../shared/score-feedback.ts';
 import { tr } from '../../shared/i18n.ts';
 import { RULES_DIR, toWindowsPath } from './config.ts';
-import { isSessionId } from './sessions.ts';
+import { stamp } from './sessions.ts';
 
 const isFeedback = (f: unknown): f is ScoreFeedback =>
   !!f && typeof f === 'object' && typeof (f as ScoreFeedback).value === 'number' &&
   ['id', 'title', 'quote', 'comment', 'at'].every((k) => typeof (f as Record<string, unknown>)[k] === 'string');
 
-/** `sessionOf`: the session id of an analysis (a clientId is resolved), undefined when it is not saved (or deleted). */
-export function writeReview(sessionsDir: string, items: unknown[], sessionOf: (id: string) => string | undefined, now = new Date()): string {
+/** `folderOf`: the session folder of an analysis (its clientId or session id), undefined when it is not saved (or deleted). */
+export function writeReview(sessionsDir: string, items: unknown[], folderOf: (id: string) => string | undefined, now = new Date()): string {
   const list = items.filter(isFeedback);
   if (!list.length) throw new Error(tr('Нет комментариев для разбора.', 'No comments to review.'));
-  const p = (n: number) => String(n).padStart(2, '0');
-  const stamp = `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}_${p(now.getHours())}${p(now.getMinutes())}${p(now.getSeconds())}`;
-  const dir = path.join(path.dirname(sessionsDir), 'feedback', stamp);
+  const dir = path.join(path.dirname(sessionsDir), 'feedback', stamp(now));
   fs.mkdirSync(dir, { recursive: true });
   const rows = list.map((f) => {
-    const id = sessionOf(f.id);
-    const folder = id && isSessionId(id) && fs.existsSync(path.join(sessionsDir, id, 'meta.json')) ? path.join(sessionsDir, id) : undefined;
+    const folder = folderOf(f.id);
     return { id: f.id, title: f.title, company: f.company, value: f.value, quote: f.quote, comment: f.comment, at: f.at, session: folder && toWindowsPath(folder) };
   });
   fs.writeFileSync(path.join(dir, 'feedback.json'), JSON.stringify(rows, null, 2));

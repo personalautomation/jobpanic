@@ -18,11 +18,11 @@ import { errorText, messageOf } from '../../../shared/problems.ts';
 import { toWindowsPath } from '../config.ts';
 import { applicationOf, copyName, ensureApplication, findMasterCv, positionWanted } from '../cv.ts';
 import { sentCvDiff } from '../cv-diff.ts';
-import { type ContinueTarget, continueSession } from '../launch.ts';
+import { type ContinueTarget, openClaude } from '../launch.ts';
 import { reviewInstructions, writeReview } from '../score-feedback.ts';
 import { runLlm } from '../llm.ts';
 import { readRules } from '../prompt.ts';
-import { markShown, saveSession, saveTimings, sessionDir, shownAt } from '../sessions.ts';
+import { markShown, saveSession, saveTimings, sessionDir, sessionInstructions, shownAt } from '../sessions.ts';
 import { promptPrint } from '../prompt-print.ts';
 import { VERSION } from '../version.ts';
 import { type Folders, type Settings, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, shownFolder, savedAnswer, sessionIdOf, takeForms, jsonOr400, withWindowsFolder, bodyOf } from './common.ts';
@@ -352,7 +352,7 @@ export function analysisRoutes(app: Hono) {
   app.post('/sessions/:id/continue', jsonOr400(async (c) => {
     const s = await bodyOf<Folders & { target?: ContinueTarget }>(c);
     const dir = sessionDir(sessionsDirOf(s), c.req.param('id')!);
-    const how = await continueSession(dir, s.target ?? 'desktop');
+    const how = await openClaude(dir, s.target ?? 'desktop', sessionInstructions(dir));
     return { ok: true, how, sessionPath: toWindowsPath(dir) };
   }));
 
@@ -360,8 +360,16 @@ export function analysisRoutes(app: Hono) {
   app.post('/score-feedback/review', jsonOr400(async (c) => {
     const s = await bodyOf<Folders & { items?: unknown[]; target?: ContinueTarget }>(c);
     const sessionsDir = sessionsDirOf(s);
-    const dir = writeReview(sessionsDir, Array.isArray(s.items) ? s.items : [], (id) => sessionIdOf(sessionsDir, id));
-    const how = await continueSession(dir, s.target ?? 'desktop', reviewInstructions(dir));
+    const saved = savedSessions(sessionsDir);
+    const folderOf = (id: string) => {
+      try {
+        return sessionDir(sessionsDir, saved.find((x) => x.clientId === id)?.id ?? id);
+      } catch {
+        return undefined;
+      }
+    };
+    const dir = writeReview(sessionsDir, Array.isArray(s.items) ? s.items : [], folderOf);
+    const how = await openClaude(dir, s.target ?? 'desktop', reviewInstructions(dir));
     return { ok: true, how, folder: toWindowsPath(dir) };
   }));
 }

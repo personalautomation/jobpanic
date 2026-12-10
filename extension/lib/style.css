@@ -78,6 +78,7 @@ h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: v
   box-shadow: 0 4px 16px rgba(0, 0, 0, .15); padding: 10px 12px; font-size: 13.5px; line-height: 1.5; font-weight: normal;
 }
 .score-why p { margin: 0; }
+.score-why p + p { margin-top: 6px; }
 .score-why .close { float: right; margin: -4px -4px 0 8px; color: var(--muted); text-decoration: none; }
 .score-why hr { border: none; border-top: 1px solid var(--line); margin: 10px 0 8px; }
 .score-why .calculation { margin: 0; padding-left: 0; list-style: none; font-size: 13px; }
@@ -85,10 +86,9 @@ h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: v
 .score-why .hint { margin-top: 8px; }
 .score-why .score-comment { margin-top: 10px; display: grid; gap: 6px; }
 .score-why .score-comment .row.end { justify-content: flex-end; }
-/* The Hirify window: the card over the vacancy's top right corner, beside the panel (HirifyWindow, SCORE_SLOT). */
+/* The Hirify window: the card over the vacancy's top right corner, beside the panel (HirifyWindow's scoreSlot). */
 .score-slot { position: fixed; top: 12px; right: calc(540px + 16px); z-index: 30; }
-.score-why.in-slot { position: static; width: min(480px, 45vw); max-height: calc(100vh - 24px); overflow-y: auto; font-size: 14.5px; }
-.score-why p + p { margin-top: 6px; }
+.score-slot > .score-why { position: static; width: min(480px, 45vw); max-height: calc(100vh - 24px); overflow-y: auto; font-size: 14.5px; }
 /* The score's points, from a blocker to a strong plus (shared/analysis.ts SCORE_TONES). */
 .score-why p[class] { padding: 2px 8px; border-left: 4px solid transparent; border-radius: 3px; }
 .score-why p.blocker { background: #7a0026; border-color: #4a0016; color: #fff; font-weight: 600; }

@@ -11,7 +11,7 @@ describe('the review of the comments on the score', () => {
     fs.mkdirSync(path.join(sessions, 'S1'), { recursive: true });
     fs.writeFileSync(path.join(sessions, 'S1', 'meta.json'), '{}');
     const item = { id: 'C1', title: 'PM', company: 'Acme', value: 78, quote: '−5: East Coast hours', comment: 'Hours do not matter', at: '2026-12-10T10:00:00Z' };
-    const dir = writeReview(sessions, [item, { ...item, id: 'gone', at: '2026-12-10T11:00:00Z' }, { junk: 1 }], (id) => (id === 'C1' ? 'S1' : id), new Date(2026, 11, 10, 15, 4, 5));
+    const dir = writeReview(sessions, [item, { ...item, id: 'gone', at: '2026-12-10T11:00:00Z' }, { junk: 1 }], (id) => (id === 'C1' ? path.join(sessions, 'S1') : undefined), new Date(2026, 11, 10, 15, 4, 5));
     expect(dir).toBe(path.join(root, 'feedback', '2026-12-10_150405'));
     const rows = JSON.parse(fs.readFileSync(path.join(dir, 'feedback.json'), 'utf8'));
     expect(rows).toHaveLength(2);
@@ -23,6 +23,6 @@ describe('the review of the comments on the score', () => {
   });
 
   it('refuses an empty list', () => {
-    expect(() => writeReview(os.tmpdir(), [], (id) => id)).toThrow();
+    expect(() => writeReview(os.tmpdir(), [], () => undefined)).toThrow();
   });
 });
