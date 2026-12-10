@@ -18,7 +18,7 @@ import { tr } from '../../../shared/i18n.ts';
 import { type Application, acceptCv, prepareCv } from '../../lib/companion.ts';
 import { fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { logProblem } from '../../lib/problems.ts';
-import { setMark } from '../../lib/engine-client.ts';
+import { setMark, storeApplication } from '../../lib/engine-client.ts';
 import { MarkButton } from '../../lib/MarkButton.tsx';
 import { loadSettings } from '../../lib/settings.ts';
 import { messageOf } from '../../../shared/problems.ts';
@@ -105,6 +105,8 @@ export function CvLine({ a, below, sessionId, file, other, onReady, likely }: {
       const r = await prepareCv(await loadSettings(), sessionId, template);
       // Only what the user must know: e.g. the job titles were left as they are (unusual position).
       setMsg(r.note ?? '');
+      // Into the browser's copy too, as accept below: the Hirify window reads it again on focus.
+      void storeApplication(r.application);
       onReady(r.application);
     } catch (err) {
       void logProblem('resume not prepared', err, { sessionId });
@@ -160,6 +162,9 @@ export function AcceptButton({ sessionId, app, onChange }: { sessionId: string; 
           setErr('');
           try {
             const r = await acceptCv(await loadSettings(), sessionId);
+            // Into the browser's copy too: accept opens the folder, and the Hirify window, back in focus, reads that copy
+            // again (applicationOf); without readyAt there it would hide "Send in Telegram".
+            void storeApplication(r.application);
             onChange(r.application);
             const errs: string[] = [];
             if (!r.pdf) {
