@@ -100,6 +100,10 @@ describe('q8, q9, q10', () => {
     expect(opensByDefault('q4', yes())).toBe(false);
     expect(opensByDefault('q5', { ...yes(), confidence: 50 })).toBe(false);
     expect(opensByDefault('q2', { ...yes(), confidence: 50 })).toBe(true);
+    expect(opensByDefault('q2', no())).toBe(true);
+    expect(opensByDefault('qs', no())).toBe(true);
+    expect(opensByDefault('q1', no())).toBe(false);
+    expect(opensByDefault('q3', yes())).toBe(false);
   });
   it('q9 and q10 have no answer word and always a justification', () => {
     expect(renderLine('q9', yes('немецкий обязателен', ['German C1']))).toBe('10. Красные флаги или почему это не моё — 90%: немецкий обязателен; «German C1»');

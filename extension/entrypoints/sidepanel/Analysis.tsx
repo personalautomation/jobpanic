@@ -240,12 +240,12 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
   );
 }
 
-/** How long the score's justification stays open when the analysis is shown (the user's decision, 2026-12-09). */
-const SCORE_OPEN_MS = 6000;
+/** How long the score's justification stays open when the analysis is shown (the user's decision, 2026-12-10). */
+const SCORE_OPEN_MS = 40_000;
 
 /**
  * The overall score as a ring beside the title; a red dot on it: the filters that failed (their banner is gone). Its
- * justification is open for a few seconds when the analysis is shown, then on hover: one sentence a line.
+ * justification is open for 40 seconds when the analysis is shown, then on hover: one sentence a line.
  */
 function ScoreRing({ score, failed }: { score: Score; failed: QuestionId[] }) {
   const value = clampPct(score.value);

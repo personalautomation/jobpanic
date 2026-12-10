@@ -440,9 +440,13 @@ export function justificationPoints(id: QuestionId, a: Answer): string[] | null 
 /** The strengths: they raise the overall score but decide nothing, so their line stays closed even when unsure (the user, 2026-12-08). */
 const STRENGTHS: QuestionId[] = ['q4', 'q5', 'q6', 'q7'];
 
-/** q10 is shown only when something is strongly mine, so it opens right away; others but the strengths open when unsure. */
+/**
+ * q10 is shown only when something is strongly mine, so it opens right away; so does a filter answered "no" (the user's
+ * decision, 2026-12-10), but q1, whose justification the red banner already shows; others but the strengths open when unsure.
+ */
 export function opensByDefault(id: QuestionId, a: Answer): boolean {
-  return id === 'q10' || (!STRENGTHS.includes(id) && clampPct(a.confidence) < LOW_CONFIDENCE);
+  if (id === 'q10' || (id !== 'q1' && FILTERS.includes(id) && a.answer === 'no')) return true;
+  return !STRENGTHS.includes(id) && clampPct(a.confidence) < LOW_CONFIDENCE;
 }
 
 export function justificationText(a: Answer, id?: QuestionId): string {

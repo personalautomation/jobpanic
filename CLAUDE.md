@@ -174,12 +174,12 @@ Format is fixed by the user: `N. <question> **Да**/**Нет** — NN%: justifi
 Ids and numbers: the ids q1-q10 (data, rules, code) are as before; the pay `qs` came later and is line 4, so the number a
 line shows is its place in `QUESTION_IDS` (`lineNumber`): q4 is line 5, q8 line 9, q9 line 10, q10 line 11. Below, qN is an id.
 The overall score (`score`: value 0-100 and justification; the user's decision, 2026-12-08) is collected to train a filter
-that will later hide low scores from the manual review: shown in the panel as a ring beside the vacancy's title (its justification, one sentence a line, is open for a few seconds when the analysis is shown, then on hover; a red dot on it = failed filters, which then have no banner of their own), never in the copied report.
+that will later hide low scores from the manual review: shown in the panel as a ring beside the vacancy's title (its justification, one sentence a line, is open for 40 seconds when the analysis is shown, then on hover; a red dot on it = failed filters, which then have no banner of their own), never in the copied report.
 The model judges it against the master resumes: the companion reads them from masterCV (PM, Director) as `resumes.md` of the
 rules (`readResumes`, read again when a file changes; also sent with `POST /rules`, so the extension has them after a sync), and
 they go first in the system prompt, cached for an hour apart from the rules (`RESUMES_END`, `systemBlocks` in shared/api.ts).
 A narrow specialization in the title the resumes do not show (Cybersecurity, SAP, Hardware…) lowers it, every strength (q4-q7 yes) raises it (rules/questions.md).
-In the panel every line is a `<details>` with the justification, collapsed unless confidence < 70% (the strengths q4-q7 stay collapsed always).
+In the panel every line is a `<details>` with the justification, collapsed unless confidence < 70% or it is a filter answered Нет (not q1: the banner below shows it; the strengths q4-q7 stay collapsed always).
 When the vacancy is not mine at all (q1 Нет), the red banner «Вакансия совсем не моя» is an open `<details>`
 with q1's justification under it.
 In the copied report the filters (q1-q3, qs) show the justification on Нет, q4-q8 on Да (with quotes).
