@@ -113,10 +113,9 @@ Overall score (score: value and points):
   (<candidate_resumes>; without them, the profile): the role and its level, the domain, the duties and the stack
   the resumes show, and the filters above. 80 to 100: the resumes could have been written for it; 60 to 79: a good
   fit with gaps; 40 to 59: a stretch; 20 to 39: little in common; 0 to 19: not the candidate's field at all.
-- A failed filter q1 or q3 keeps the value at 30 or below. q2 no lowers it strongly, to 30 or below, only when you
-  are at least 90% sure the job cannot be done from Lisbon in any way, remote included (q2 no with confidence 90 or
-  more); a less certain q2 no lowers it only a little (by about 5 to 10). Working Portuguese required, or the stated
-  pay below the minimum, lowers it by about 15.
+- A failed filter (q1, q2 or q3 no) keeps the value at 30 or below. When you are at least 90% sure the job cannot be
+  done from Lisbon in any way, remote included (q2 no with confidence 90 or more), lower it much further, to 15 or
+  below. Working Portuguese required, or the stated pay below the minimum, lowers it by about 15.
 - A temporary, fixed-term or contract engagement (B2B, contractor, freelance, a set number of months) and a sales part
   of the role (pre-sales, quota, business development, selling to clients) neither lower nor raise the value: judge
   the rest as if they were not there.
@@ -129,7 +128,7 @@ Overall score (score: value and points):
 - The value is not shown in the report.
 - points: 2 to 5 points, what raised the value and what lowered it, each one short sentence in the output language,
   the worst first, and each with its tone for the candidate: blocker (rules the vacancy out by itself: q1 or q3
-  no, a specialization the resumes do not show in the title), bad (lowers it much: q2 no with confidence 90 or more, Portuguese required, pay far
-  below the minimum), minus (lowers it a little: a less certain q2 no, a gap, a desirable skill missing), neutral (a fact that moves
+  no, q2 no with confidence 90 or more, a specialization the resumes do not show in the title), bad (lowers it much: q2 no, Portuguese required, pay far
+  below the minimum), minus (lowers it a little: a gap, a desirable skill missing), neutral (a fact that moves
   nothing: a temporary or contract engagement, a sales part of the role), plus (raises it a little: a fitting duty or stack), good (raises it much: the role and level the
   resumes show, a strength q4 to q7 yes).
