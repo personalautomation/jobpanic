@@ -30,15 +30,16 @@ const confident = (c: Checked) => c.similarity >= 0.8 || (c.similarity >= 0.5 &&
 /** Worth showing as "maybe". */
 const plausible = (c: Checked) => c.similarity >= 0.3 || c.titleSimilarity >= 0.8;
 
-function waitForLoad(tabId: number, timeoutMs: number): Promise<void> {
+/** `from`: a page the tab is leaving, whose own 'complete' does not count. */
+function waitForLoad(tabId: number, timeoutMs: number, from?: string): Promise<void> {
   return new Promise((resolve) => {
     const done = () => {
       clearTimeout(timer);
       browser.tabs.onUpdated.removeListener(listener);
       resolve();
     };
-    const listener = (id: number, info: { status?: string }) => {
-      if (id === tabId && info.status === 'complete') done();
+    const listener = (id: number, info: { status?: string }, tab?: { url?: string }) => {
+      if (id === tabId && info.status === 'complete' && !(from && tab?.url?.startsWith(from))) done();
     };
     const timer = setTimeout(done, timeoutMs);
     browser.tabs.onUpdated.addListener(listener);
@@ -55,15 +56,19 @@ async function check(c: Candidate, base: PageCapture, baseTitle: string): Promis
   }
 }
 
-/** Captures the page a tab shows once `loaded`, and compares it; the tab is left as it is. */
+/**
+ * Captures the page a tab shows once `loaded`, and compares it; the tab is left as it is. Null when the tab moved on
+ * meanwhile (the user's own tab: a click there leads elsewhere, which is not this posting).
+ */
 async function checkTab(tabId: number, loaded: Promise<void>, c: Candidate, base: PageCapture, baseTitle: string): Promise<Checked | null> {
   try {
     await loaded;
+    const at = (await browser.tabs.get(tabId)).url;
     await new Promise((r) => setTimeout(r, 2500));
     const [inj] = await browser.scripting.executeScript({ target: { tabId }, func: capturePage });
     const page = inj?.result as PageCapture | undefined;
     const final = (await browser.tabs.get(tabId)).url ?? c.url;
-    if (!page?.description) return null;
+    if (!page?.description || final !== at) return null;
     return {
       url: c.url,
       finalUrl: final,
@@ -237,8 +242,9 @@ export async function openHirifyOriginal(tabId: number, links: string[], id: str
     const timer = setTimeout(() => done(''), 20_000);
     browser.webNavigation.onCommitted.addListener(on);
   });
-  // Waited for from before the move: a fast page may finish before a listener added after it.
-  const loaded = waitForLoad(tabId, 20_000);
+  // Waited for from before the move: a fast page may finish before a listener added after it; the waiting page's own
+  // 'complete' does not count.
+  const loaded = waitForLoad(tabId, 20_000, waitingPage());
   await browser.tabs.update(tabId, { url: links[0] });
   const employer = await text;
   const base = employer ? { ...page, description: employer } : page;

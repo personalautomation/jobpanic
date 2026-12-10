@@ -81,14 +81,19 @@ it('opens the tab with its panel and its job, then leads it to the page Hirify n
   const captured: number[] = [];
   vi.stubGlobal('crypto', { randomUUID: () => 'u1' });
   let final = 'https://acme.com/jobs/1';
+  let away = '';
+  let reads = 0;
   const committed = new Set<(d: object) => void>();
+  // The page loads as soon as the tab is moved: waited for from before the move.
+  const loads = new Set<(...a: unknown[]) => void>();
   vi.stubGlobal('browser', {
     tabs: {
       create: async (o: any) => (opened.push(o), { id: opened.length, windowId: 1 }),
-      get: async () => ({ url: final }),
-      update: async (_: number, o: { url: string }) => (moved.push(o.url), committed.forEach((on) => on({ tabId: 1, frameId: 0, url: final }))),
+      // `away`: the user clicks on to another page while the first link is being read.
+      get: async () => ({ url: away && reads++ > 0 ? away : final }),
+      update: async (_: number, o: { url: string }) => (moved.push(o.url), committed.forEach((on) => on({ tabId: 1, frameId: 0, url: final })), loads.forEach((on) => on(1, { status: 'complete' }, { url: final }))),
       remove: async () => {},
-      onUpdated: { addListener: () => {}, removeListener: () => {} },
+      onUpdated: { addListener: (on: (...a: unknown[]) => void) => loads.add(on), removeListener: (on: (...a: unknown[]) => void) => loads.delete(on) },
     },
     // The first link commits at the page it redirects to.
     webNavigation: { onCommitted: { addListener: (on: (d: object) => void) => committed.add(on), removeListener: (on: (d: object) => void) => committed.delete(on) } },
@@ -117,6 +122,15 @@ it('opens the tab with its panel and its job, then leads it to the page Hirify n
     expect(opened).toHaveLength(1);
     expect(captured).toEqual([1]);
     expect(session['openedFrom:1']).toMatchObject({ id: 'S1', via: 'hirify.me', url: final });
+    // Moved on meanwhile: what the tab shows now is not taken for the posting.
+    // Still known as Hirify's link to one vacancy, by where the link led (byLink).
+    final = 'https://acme.com/jobs/123456';
+    away = 'https://acme.com/jobs/123456/apply';
+    delete session['openedFrom:1'];
+    expect(await open(words('employer'))).toBeNull();
+    expect(session['openedFrom:1']).toMatchObject({ byLink: true, url: final });
+    away = '';
+    final = 'https://acme.com/jobs/1';
     // The same title is not enough, and a page of Hirify itself is not the original: open, not linked.
     for (const [text, url] of [[null, final], [words('employer'), 'https://hirify.me/jobs/8-pm']] as const) {
       final = url;
