@@ -108,7 +108,7 @@ Format of the justification for q9 and q10: 1 to 5 bullet items, one per line, e
 "- ". Each item is one short point in the output language followed by the exact supporting quote from the vacancy
 in «». For q9 and q10 leave the quotes list empty: the quotes live inside the items.
 
-Overall score (score: value and justification):
+Overall score (score: value and points):
 - value, 0 to 100: how well this vacancy fits the candidate as a whole, judged against the candidate's resumes
   (<candidate_resumes>; without them, the profile): the role and its level, the domain, the duties and the stack
   the resumes show, and the filters above. 80 to 100: the resumes could have been written for it; 60 to 79: a good
@@ -123,8 +123,8 @@ Overall score (score: value and justification):
   DWH or BI, AI) raises it, and so does every strength (q4 to q6, q7_crypto, q7_banking yes): each adds to the value.
 - The value is not shown in the report.
 - points: 2 to 5 points, what raised the value and what lowered it, each one short sentence in the output language,
-  the worst first, and each with its tone for the candidate: blocker (rules the vacancy out by itself: a failed
-  filter, a specialization the resumes do not show in the title), bad (lowers it much: Portuguese required, pay far
+  the worst first, and each with its tone for the candidate: blocker (rules the vacancy out by itself: q1 or q3
+  no, a specialization the resumes do not show in the title), bad (lowers it much: q2 no, Portuguese required, pay far
   below the minimum), minus (lowers it a little: a gap, a desirable skill missing), neutral (a fact that moves
   nothing), plus (raises it a little: a fitting duty or stack), good (raises it much: the role and level the
   resumes show, a strength q4 to q7 yes).
