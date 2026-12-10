@@ -264,7 +264,7 @@ export const SCORE_SLOT = 'score-slot';
  * The overall score as a ring beside the title; a red dot on it: the filters that failed (their banner is gone). Its card
  * is open for SCORE_OPEN_MS when the analysis is shown, then on hover; it closes LEAVE_MS after the mouse left both the ring
  * and the card (the mouse needs that to get to the card, far from the ring in the Hirify window). A click on the ring, or
- * text selected in the card, keeps it open.
+ * a press in the card (selecting its text too), keeps it open until ✕.
  */
 function ScoreRing({ score, failed, about }: { score: Score; failed: QuestionId[]; about: Omit<ScoreFeedback, 'quote' | 'comment' | 'at' | 'value'> }) {
   const value = clampPct(score.value);
@@ -337,13 +337,12 @@ function ScoreCard({ score, points, about, inSlot, onHover, onPin, onClose }: {
   const [quote, setQuote] = useState('');
   const [comment, setComment] = useState('');
   const [saved, setSaved] = useState('');
-  /** The text selected in the card, '' when none (a selection elsewhere on the page does not count). */
+  /** The text selected in the card, '' when none or when it runs out of the card (only the card's text is disputed). */
   const selected = () => {
     const sel = window.getSelection();
-    return sel?.anchorNode && ref.current?.contains(sel.anchorNode) ? sel.toString().trim() : '';
+    const inCard = (n: Node | null | undefined) => !!n && !!ref.current?.contains(n);
+    return inCard(sel?.anchorNode) && inCard(sel?.focusNode) ? sel!.toString().trim() : '';
   };
-  /** A selection made in the card keeps it open; a drag that ended outside the card closes it as a leave does. */
-  const mouseUp = (outside: boolean) => (selected() ? onPin() : outside && !ref.current?.matches(':hover') && onHover(false));
   const onContext = (e: React.MouseEvent) => {
     const text = selected();
     // The comment's own field keeps the browser's menu (spelling, paste).
@@ -371,11 +370,10 @@ function ScoreCard({ score, points, about, inSlot, onHover, onPin, onClose }: {
       role="dialog"
       // Inside the ring: its clicks would pin and unpin it.
       onClick={(e) => e.stopPropagation()}
-      // Text selected: kept open for the right click; a plain click pins nothing.
-      onMouseUp={() => mouseUp(false)}
+      // Any press in it (a selection begins with one): kept open until ✕, whatever the mouse does next.
+      onMouseDown={onPin}
       onMouseEnter={() => onHover(true)}
-      // A selection dragged past the edge: decided when the button is let go.
-      onMouseLeave={(e) => (e.buttons ? document.addEventListener('mouseup', () => mouseUp(true), { once: true }) : onHover(false))}
+      onMouseLeave={() => onHover(false)}
       onContextMenu={onContext}
     >
       <button className="linklike close" title={tr('Закрыть', 'Close')} onClick={onClose}>✕</button>
