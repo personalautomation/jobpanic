@@ -18,11 +18,11 @@ export function ChatButton({ id, label }: { id: string; label?: string }) {
   );
 }
 
-/** Its message is shown next to it, or by the parent (`onMessage`). */
 /** What the companion's answer `how` says: where Claude was opened. */
 export const openedIn = (how: string) =>
   how === 'desktop' ? tr('Открыто в Claude для Windows', 'Opened in Claude for Windows') : tr('Открыто в Windows Terminal', 'Opened in Windows Terminal');
 
+/** Its message is shown next to it, or by the parent (`onMessage`). */
 export function ContinueButton({ id, onMessage }: { id: string; onMessage?: (msg: string) => void }) {
   const [msg, setOwn] = useState('');
   const setMsg = onMessage ?? setOwn;

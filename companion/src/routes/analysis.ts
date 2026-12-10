@@ -360,10 +360,9 @@ export function analysisRoutes(app: Hono) {
   app.post('/score-feedback/review', jsonOr400(async (c) => {
     const s = await bodyOf<Folders & { items?: unknown[]; target?: ContinueTarget }>(c);
     const sessionsDir = sessionsDirOf(s);
-    const saved = savedSessions(sessionsDir);
     const folderOf = (id: string) => {
       try {
-        return sessionDir(sessionsDir, saved.find((x) => x.clientId === id)?.id ?? id);
+        return sessionDir(sessionsDir, sessionIdOf(sessionsDir, id)!);
       } catch {
         return undefined;
       }
