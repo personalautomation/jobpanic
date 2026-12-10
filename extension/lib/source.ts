@@ -49,11 +49,20 @@ function waitForLoad(tabId: number, timeoutMs: number): Promise<void> {
 async function check(c: Candidate, base: PageCapture, baseTitle: string): Promise<Checked | null> {
   const tab = await browser.tabs.create({ url: c.url, active: false });
   try {
-    await waitForLoad(tab.id!, 20_000);
+    return await checkTab(tab.id!, waitForLoad(tab.id!, 20_000), c, base, baseTitle);
+  } finally {
+    browser.tabs.remove(tab.id!).catch(() => {});
+  }
+}
+
+/** Captures the page a tab shows once `loaded`, and compares it; the tab is left as it is. */
+async function checkTab(tabId: number, loaded: Promise<void>, c: Candidate, base: PageCapture, baseTitle: string): Promise<Checked | null> {
+  try {
+    await loaded;
     await new Promise((r) => setTimeout(r, 2500));
-    const [inj] = await browser.scripting.executeScript({ target: { tabId: tab.id! }, func: capturePage });
+    const [inj] = await browser.scripting.executeScript({ target: { tabId }, func: capturePage });
     const page = inj?.result as PageCapture | undefined;
-    const final = (await browser.tabs.get(tab.id!)).url ?? c.url;
+    const final = (await browser.tabs.get(tabId)).url ?? c.url;
     if (!page?.description) return null;
     return {
       url: c.url,
@@ -64,8 +73,6 @@ async function check(c: Candidate, base: PageCapture, baseTitle: string): Promis
     };
   } catch {
     return null;
-  } finally {
-    browser.tabs.remove(tab.id!).catch(() => {});
   }
 }
 
@@ -230,12 +237,16 @@ export async function openHirifyOriginal(tabId: number, links: string[], id: str
     const timer = setTimeout(() => done(''), 20_000);
     browser.webNavigation.onCommitted.addListener(on);
   });
+  // Waited for from before the move: a fast page may finish before a listener added after it.
+  const loaded = waitForLoad(tabId, 20_000);
   await browser.tabs.update(tabId, { url: links[0] });
   const employer = await text;
   const base = employer ? { ...page, description: employer } : page;
   const sameText = !!employer && employer.trim() === page.description.trim();
-  for (const url of links.slice(0, 3)) {
-    const c = await check({ url, method: 'hirify' }, base, title);
+  for (const [n, url] of links.slice(0, 3).entries()) {
+    // The first link is checked in the tab that shows it, not in a second tab of the same page that comes and goes
+    // (the user's request, 2026-12-10); the others, rare, in a background tab each.
+    const c = n === 0 ? await checkTab(tabId, loaded, { url, method: 'hirify' }, base, title) : await check({ url, method: 'hirify' }, base, title);
     if (!c || !confident(c) || siteOf(c.finalUrl) === siteOf(page.url)) continue;
     const shown = (await browser.tabs.get(tabId).catch(() => null))?.url ?? '';
     if (canonicalUrl(shown) !== canonicalUrl(c.finalUrl)) await browser.tabs.update(tabId, { url: c.finalUrl });

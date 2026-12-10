@@ -78,6 +78,7 @@ it('opens the tab with its panel and its job, then leads it to the page Hirify n
   const opened: any[] = [];
   const moved: string[] = [];
   const panels: number[] = [];
+  const captured: number[] = [];
   vi.stubGlobal('crypto', { randomUUID: () => 'u1' });
   let final = 'https://acme.com/jobs/1';
   const committed = new Set<(d: object) => void>();
@@ -93,7 +94,7 @@ it('opens the tab with its panel and its job, then leads it to the page Hirify n
     webNavigation: { onCommitted: { addListener: (on: (d: object) => void) => committed.add(on), removeListener: (on: (d: object) => void) => committed.delete(on) } },
     windows: { update: async () => {} },
     runtime: { getURL: (p: string) => `ext:${p}` },
-    scripting: { executeScript: async () => [{ result: { description: words('employer'), title: 'PM' } }] },
+    scripting: { executeScript: async ({ target }: { target: { tabId: number } }) => (captured.push(target.tabId), [{ result: { description: words('employer'), title: 'PM' } }]) },
     sidePanel: { setOptions: async () => {}, open: async ({ tabId }: { tabId: number }) => void panels.push(tabId) },
     storage: { session: { get: async (k: string) => ({ [k]: session[k] }), set: async (v: object) => void Object.assign(session, v), remove: async (k: string) => void delete session[k] } },
   });
@@ -112,6 +113,9 @@ it('opens the tab with its panel and its job, then leads it to the page Hirify n
   try {
     expect(await open(words('employer'))).toMatchObject({ status: 'found', method: 'hirify', url: final, similarity: 100 });
     expect(moved[0]).toBe('https://go.example/1');
+    // Checked in the tab that shows it: no second tab of the same page.
+    expect(opened).toHaveLength(1);
+    expect(captured).toEqual([1]);
     expect(session['openedFrom:1']).toMatchObject({ id: 'S1', via: 'hirify.me', url: final });
     // The same title is not enough, and a page of Hirify itself is not the original: open, not linked.
     for (const [text, url] of [[null, final], [words('employer'), 'https://hirify.me/jobs/8-pm']] as const) {
