@@ -43,6 +43,7 @@ function Form({ about, field, label, value, className, hint, children }: Props &
     const text = inside(sel?.anchorNode) && inside(sel?.focusNode) ? sel!.toString().trim() : '';
     if (!text) return;
     e.preventDefault();
+    // The answer and the comment stay: a selection set right does not mean typing them again.
     setQuote(text);
     setSaved('');
   };
@@ -77,6 +78,8 @@ function Form({ about, field, label, value, className, hint, children }: Props &
             onChange={(e) => setComment(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && (e.ctrlKey || e.metaKey) && ready && void save()}
           />
+          {/* Only a failed save sets it while the form is open. */}
+          {saved && <div className="error-text small">{saved}</div>}
           <div className="row end">
             <button onClick={close}>{tr('Отмена', 'Cancel')}</button>
             <button className="primary" disabled={!ready} onClick={() => void save()}>{tr('Сохранить', 'Save')}</button>
