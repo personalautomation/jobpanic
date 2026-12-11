@@ -71,7 +71,8 @@ Fixed groups, the number of items in each is the user's. Each text that the user
 
 ## The first configuration
 The companion, finding no `config\jobpanic.json` (and the root folder there), writes one (`firstConfig`):
-`shared/default-config.ts` (the questions of 2026-12-11, their rules taken word for word from `rules/questions.md` of that
+`shared/default-config.ts` (dated 1970: a browser's copy, newer, wins at the next sync, so a deleted file comes back from
+the browser; a reset is the editor's button, phase 2) (the questions of 2026-12-11, their rules taken word for word from `rules/questions.md` of that
 day) with `rules/profile(.local).md` and `rules/fit(.local).md`. Before the first sync the extension uses the same, built
 in. The prompt built from it is the one of before but the line "The panel shows them as one line, 7." (checked against
 the sessions of that day). `rules/profile.local.md` is no longer read after that: the profile is edited in the
