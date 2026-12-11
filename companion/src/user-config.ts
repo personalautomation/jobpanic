@@ -42,7 +42,7 @@ export function useUserConfig(s?: Folders): UserConfig {
     loaded = { file, mtime };
   } catch (e) {
     try {
-      if ((e as NodeJS.ErrnoException).code === 'ENOENT' && fs.existsSync(path.dirname(path.dirname(file)))) writeUserConfig(config(), s);
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT' && fs.existsSync(path.dirname(path.dirname(file)))) writeUserConfig(firstConfig(), s); // deleted to start again: from the rules, never the copy in memory
       else console.warn(`configuration ${file} not read: ${errorText(e)}`);
     } catch (w) {
       // A request never fails for it: the one in effect stays.

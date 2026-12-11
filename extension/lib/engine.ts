@@ -105,7 +105,7 @@ async function analyze(s: Settings, page: PageCapture, sourceOf?: string): Promi
     ).raw;
     item.durationMs = Date.now() - started;
     item.at = new Date().toISOString();
-    const processed = processRaw(item.raw);
+    const processed = processRaw(item.raw, item.config);
     item.page = { ...page, url: withRole(page.url, processed.result.vacancy) };
     const data = { sessionId: item.clientId, sessionPath: '', model: (item.raw as { model: string }).model, ...processed, report: renderReport(processed) };
     // The answer is shown even when it could not be stored (a full disk).
@@ -363,7 +363,7 @@ function queuedRow(i: Handoff, web?: WebSearch): SessionMeta {
   let done: ReturnType<typeof processRaw> | undefined;
   if (!i.error)
     try {
-      done = processRaw(i.raw);
+      done = processRaw(i.raw, i.config);
     } catch {}
   return {
     id: i.clientId, clientId: i.clientId, queued: true, createdAt: i.at, url: i.page.url,
