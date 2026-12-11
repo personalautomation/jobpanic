@@ -200,7 +200,6 @@ export function configProblems(c: UserConfig): string[] {
   }
   for (const f of c.filters) if (f.warning && !f.warning.rule.trim()) p.push(tr(`У предупреждения фильтра ${name(f)} нет правила.`, `The warning of the filter ${name(f)} has no rule.`));
   if (c.filters.filter((f) => f.notMine).length > 1) p.push(tr('«Совсем не моя» может быть только у одного фильтра.', '“Not mine at all” can be set on one filter only.'));
-  if (!c.templates.length) p.push(tr('Нужен хотя бы один шаблон резюме.', 'At least one resume template is needed.'));
   if (new Set(c.templates.map((t) => t.id)).size !== c.templates.length) p.push(tr('У двух шаблонов один id: исправьте файл и загрузите его снова.', 'Two templates share an id: fix the file and import it again.'));
   c.templates.forEach((t, i) => {
     if (!t.label.trim() || !t.folder.trim()) p.push(tr(`У шаблона ${i + 1} нет названия или папки.`, `Template ${i + 1} has no label or folder.`));

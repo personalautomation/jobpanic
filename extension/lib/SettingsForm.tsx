@@ -8,7 +8,7 @@ import { pushSettings } from './companion.ts';
 import { syncMemory } from './engine-client.ts';
 import { TelegramSettings } from './TelegramSettings.tsx';
 import { BUILT_IN_CONFIG, loadUserConfig, saveUserConfig } from './user-config.ts';
-import { Field, MailEditor, ProfileEditor, ResumesEditor } from './ConfigEditor.tsx';
+import { Field, Flag, MailEditor, ProfileEditor, ResumesEditor } from './ConfigEditor.tsx';
 
 const models = (): [id: string, label: string][] => [
   ['claude-haiku-5-5', `Haiku 5.5 — $0.10 / $0.50 ${tr('за 1M токенов', 'per 1M tokens')}`],
@@ -32,7 +32,7 @@ function ModelSelect({ value, onChange, disabled }: { value: string; onChange: (
 }
 
 const TABS = ['start', 'access', 'profile', 'resumes', 'mail', 'models'] as const;
-export type Tab = (typeof TABS)[number];
+type Tab = (typeof TABS)[number];
 const tabName = (t: Tab): string =>
   ({
     start: tr('Начало', 'Start'),
@@ -46,7 +46,7 @@ const tabName = (t: Tab): string =>
 type Health = { state: 'checking' } | { state: 'ok'; text: string } | { state: 'bad'; text: string };
 
 /** Asks the companion for /health: the state shown on the Start tab and by "Check the companion". */
-async function companionHealth(s: Settings): Promise<Health> {
+async function companionHealth(s: Settings): Promise<Exclude<Health, { state: 'checking' }>> {
   const url = s.companionUrl.replace(/\/$/, '') + '/health';
   try {
     const r = await fetch(url, { signal: AbortSignal.timeout(5000) });
@@ -141,12 +141,12 @@ function ConfigFile({ c, set, setStatus }: { c: UserConfig; set: (c: UserConfig)
  * together. On the options page (`standalone`) the page follows the language picked at once; on the dashboard the
  * language changes when saved (useLang there).
  */
-export function SettingsForm({ standalone = false, first = 'start' }: { standalone?: boolean; first?: Tab }) {
+export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
   const [s, setS] = useState<Settings | null>(null);
   const [c, setC] = useState<UserConfig | null>(null);
-  // The configuration as loaded or last saved: saved again only when edited.
-  const [savedConfig, setSavedConfig] = useState('');
-  const [tab, setTab] = useState<Tab>(first);
+  // The configuration as loaded or last saved: saved again only when edited (a new object: every edit makes one).
+  const [saved, setSaved] = useState<UserConfig | null>(null);
+  const [tab, setTab] = useState<Tab>('start');
   const [status, setStatus] = useState('');
   const [problems, setProblems] = useState<string[]>([]);
   const [health, setHealth] = useState<Health>({ state: 'checking' });
@@ -154,11 +154,11 @@ export function SettingsForm({ standalone = false, first = 'start' }: { standalo
     void Promise.all([loadSettings(), loadUserConfig()]).then(([settings, config]) => {
       setS(settings);
       setC(config);
-      setSavedConfig(JSON.stringify(config));
+      setSaved(config);
       void companionHealth(settings).then(setHealth);
     });
   }, []);
-  if (!s || !c) return null;
+  if (!s || !c || !saved) return null;
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setS({ ...s, [k]: v });
   const setConfig = (next: UserConfig) => (setC(next), setProblems([]));
   if (standalone) {
@@ -167,7 +167,7 @@ export function SettingsForm({ standalone = false, first = 'start' }: { standalo
     document.documentElement.lang = s.uiLanguage;
     document.title = `JobPanic: ${tr('настройки', 'settings')}`;
   }
-  const edited = JSON.stringify(c) !== savedConfig;
+  const edited = c !== saved;
 
   const save = async () => {
     try {
@@ -189,7 +189,7 @@ export function SettingsForm({ standalone = false, first = 'start' }: { standalo
     await saveSettings(s);
     if (edited) {
       await saveUserConfig(c);
-      setSavedConfig(JSON.stringify(c));
+      setSaved(c);
     }
     setStatus(edited ? tr('Сохранено. Вопросы действуют с следующего анализа.', 'Saved. The questions apply from the next analysis.') : tr('Сохранено.', 'Saved.'));
     // The companion keeps the settings for the Hirify queue it prepares ahead, the configuration on the disk; off, it
@@ -282,7 +282,7 @@ export function SettingsForm({ standalone = false, first = 'start' }: { standalo
                 setStatus(tr('Проверяю companion…', 'Checking the companion…'));
                 const h = await companionHealth(s);
                 setHealth(h);
-                setStatus(h.state === 'checking' ? '' : h.text);
+                setStatus(h.text);
               }}
             >
               {tr('Проверить', 'Check')}
@@ -346,10 +346,10 @@ export function SettingsForm({ standalone = false, first = 'start' }: { standalo
         </Field>
       </>
     ),
-    profile: <ProfileEditor c={c} set={setConfig} saved={JSON.parse(savedConfig) as UserConfig} />,
+    profile: <ProfileEditor c={c} set={setConfig} saved={saved} />,
     resumes: (
       <>
-        <ResumesEditor c={c} set={setConfig} saved={JSON.parse(savedConfig) as UserConfig} />
+        <ResumesEditor c={c} set={setConfig} saved={saved} />
         <Field
           label={tr('Раздел Position в резюме: от скольких ключевых слов', 'Position section in the resume: from how many keywords')}
           help={tr('Если ключевых слов из вакансии меньше (или анализ решил, что резюме их и так покрывает), раздел не добавляется, а старый удаляется.', 'With fewer keywords from the vacancy (or when the analysis found the resume already covers them) the section is not added, and an old one is removed.')}
@@ -362,14 +362,12 @@ export function SettingsForm({ standalone = false, first = 'start' }: { standalo
       <>
         <MailEditor c={c} set={setConfig} />
         <h3>{tr('Первоисточник вакансии', 'The original posting')}</h3>
-        <label className="check">
-          <input type="checkbox" checked={s.findSource} onChange={(e) => set('findSource', e.target.checked)} />
+        <Flag checked={s.findSource} onChange={(v) => set('findSource', v)}>
           {tr('Искать первоисточник вакансии (сайт компании или её система подбора)', 'Look for the original posting (the company site or its applicant tracking system)')}
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={s.sourceWebSearch} disabled={!s.findSource} onChange={(e) => set('sourceWebSearch', e.target.checked)} />
+        </Flag>
+        <Flag checked={s.sourceWebSearch} disabled={!s.findSource} onChange={(v) => set('sourceWebSearch', v)}>
           {tr('Если не нашлось быстро, искать в интернете через Claude', 'If not found quickly, search the web with Claude')}
-        </label>
+        </Flag>
         <div className="hint">{tr('Поиск в интернете занимает до минуты и тратит токены (в режиме API ещё и платные поисковые запросы).', 'The web search takes up to a minute and spends tokens (on the API also paid search requests).')}</div>
       </>
     ),

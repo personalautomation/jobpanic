@@ -417,12 +417,11 @@ a.pulse { display: inline-block; border-radius: 4px; padding: 0 3px; }
 .settings label.check input { width: auto; }
 .settings .row.template { flex-wrap: nowrap; gap: 6px; margin: 4px 0; }
 .settings .row.template input { flex: 1; min-width: 0; }
-.settings input.bad { border-color: var(--no); }
 .settings .steps { list-style: none; padding: 0; }
 .settings .steps li { margin: 6px 0; }
 .settings .steps li.good { color: var(--yes); }
 .settings .steps li.bad { color: var(--no); }
-.settings .steps .hint { color: var(--muted); font-size: 13px; }
+.settings .steps .hint { font-size: 13px; }
 .settings button.link { border: none; background: none; color: var(--accent); cursor: pointer; margin-left: 8px; font: inherit; }
 .settings label.button { display: inline-block; margin: 0; font-weight: 400; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; background: var(--card); }
 .settings .save-bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; padding: 8px 0; background: var(--bg); border-top: 1px solid var(--line); }

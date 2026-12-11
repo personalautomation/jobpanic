@@ -4,7 +4,7 @@ import { type ReactNode, useState } from 'react';
 import { type Filter, type Question, type ResumeTemplate, type Text, type UserConfig, freeId, say } from '../../shared/config.ts';
 import { tr } from '../../shared/i18n.ts';
 
-export type SetConfig = (c: UserConfig) => void;
+type SetConfig = (c: UserConfig) => void;
 
 /** A label with a "?" that opens its hint under the field. */
 export function Field({ label, help, children }: { label: ReactNode; help?: ReactNode; children?: ReactNode }) {
@@ -79,9 +79,9 @@ function QuestionFields<Q extends Question>({ q, onChange }: { q: Q; onChange: (
   );
 }
 
-const Flag = ({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: ReactNode }) => (
+export const Flag = ({ checked, onChange, disabled, children }: { checked: boolean; onChange: (v: boolean) => void; disabled?: boolean; children: ReactNode }) => (
   <label className="check">
-    <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+    <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} />
     {children}
   </label>
 );
