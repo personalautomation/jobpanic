@@ -2,7 +2,7 @@
 
 JobPanic was built for one candidate: the questions, their short names, the master resumes PM/Dir, the Gmail label
 «B Work», Lisbon time are in the code. This document is the design that moves them into one configuration per user;
-the work goes in phases (below). Status: **phase 1 built (2026-12-11)**; phases 2–5 to do.
+the work goes in phases (below). Status: **phases 1–4 built (2026-12-11)**; phase 5 postponed.
 
 ## Where it lives (the user's decision, 2026-12-11)
 Edited in the browser (the settings screens and the first-run wizard), stored on disk like everything else:
@@ -101,5 +101,5 @@ configuration.
    sources); `homepage_url` in the manifest and the repository's link on the Start tab; the wiki's source in `docs/wiki/`
    with `docs/quick-start.md`, copied by `.github/workflows/wiki.yml` on a push to main (the wiki's first page is made
    once by hand in GitHub's web UI).
-5. **Companion on Windows** without WSL (paths, PowerShell, start without systemd). macOS and Linux: not supported
+5. **Companion on Windows** (postponed, the user's decision 2026-12-11) without WSL (paths, PowerShell, start without systemd). macOS and Linux: not supported
    (no Word).
