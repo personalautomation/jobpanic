@@ -24,6 +24,8 @@ const readRule = (name: string) => {
 export const firstConfig = (): UserConfig => ({ ...DEFAULT_CONFIG, profile: readRule('profile.md'), fit: readRule('fit.md') });
 
 let loaded: { file: string; mtime: number } | undefined;
+// Until a file is read: what was in effect before (never the built-in one with no profile), also when the file is broken.
+setConfig(firstConfig());
 
 /**
  * Makes the configuration on the disk the one in effect (shared/config.ts config()); writes the first one when there is
@@ -39,8 +41,13 @@ export function useUserConfig(s?: Folders): UserConfig {
     setConfig(read);
     loaded = { file, mtime };
   } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT' && fs.existsSync(path.dirname(path.dirname(file)))) writeUserConfig(firstConfig(), s);
-    else console.warn(`configuration ${file} not read: ${errorText(e)}`);
+    try {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT' && fs.existsSync(path.dirname(path.dirname(file)))) writeUserConfig(config(), s);
+      else console.warn(`configuration ${file} not read: ${errorText(e)}`);
+    } catch (w) {
+      // A request never fails for it: the one in effect stays.
+      console.warn(`configuration ${file} not written: ${errorText(w)}`);
+    }
   }
   return config();
 }

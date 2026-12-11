@@ -192,12 +192,12 @@ When the vacancy is not mine at all (q1 Нет), the red banner «Ваканси
 with q1's justification under it.
 In the copied report the filters (q1-q3, qs) show the justification on Нет, q4-q8 on Да (with quotes).
 q2 "Нет" is orange in the panel (the answer stays strict; the user often applies anyway when the role fits). q3 fails only on
-another required language (desirable is not required); required working Portuguese is the hidden `q3_pt` (`portuguese` in the
-result): an orange «нужен PT» on line 3 and q9 shown, no failed filter.
-qs "the stated pay reaches my minimum" (the minimum is in the profile, `rules/profile.local.md`; yes when a range's top
+another required language (desirable is not required); required working Portuguese is the hidden `q3_pt` (`answers.q3_pt`;
+older sessions `portuguese`): an orange «нужен PT» on line 3 and q9 shown, no failed filter.
+qs "the stated pay reaches my minimum" (the minimum is in the configuration's `profile`; yes when a range's top
 reaches it): shown only when the vacancy states the pay (the hidden `qs_stated`), otherwise no line and it decides nothing;
-"Нет" is orange (as q2), red when the hidden `qs_far` says it is far below (under two thirds; `payFar`), shows q9 and fails no filter.
-q8 "PM or Dir?" answers **PM**/**Dir** (Dir = the PMO template, masterCV\Director; `PMO_LABEL`) and links to the master resume: the click creates
+"Нет" is orange (as q2), red when the hidden `qs_far` says it is far below (under two thirds; `farLowPay`), shows q9 and fails no filter.
+q8 "PM or Dir?" answers **PM**/**Dir** (Dir = the PMO template, masterCV\Director; the configuration's `templates[].label`) and links to the master resume: the click creates
 `<root>\<Company> (<Position>) YYYY-MM-DD HHmm\` with a copy of it, `vacancy.md`, `analysis-session.txt`, and opens it
 in Word (never overwrites). q9 red flags: shown only when a filter failed, working Portuguese is required or the pay is below the minimum. q10 unique fit: shown only
 when the role is mine and the model found something beyond q4-q7. No "Шаблон:" line on top. Text B starts with

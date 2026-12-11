@@ -5,6 +5,7 @@ import { syncUserData } from './user-data.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { type ModelResult, renderReport, resultSchema } from '../../shared/analysis.ts';
 import { keepConfig, loadUserConfig, storedConfig } from './user-config.ts';
+import { config } from '../../shared/config.ts';
 import { boardCandidates } from './boards.ts';
 import { type SentBefore, isNamed, sentTo } from '../../shared/company.ts';
 import { callApi, chatParams, checkRefusal } from '../../shared/api.ts';
@@ -96,7 +97,7 @@ async function analyze(s: Settings, page: PageCapture, sourceOf?: string): Promi
 
   const saved = await store.getRules().catch(() => undefined);
   const rules = isRules(saved) ? saved : BUILT_IN;
-  Object.assign(item, { rules, ...buildPromptFrom(rules, page, item.lang) });
+  Object.assign(item, { rules, config: config(), ...buildPromptFrom(rules, page, item.lang) });
   const started = Date.now();
   try {
     item.raw = (

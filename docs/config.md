@@ -7,9 +7,10 @@ the work goes in phases (below). Status: **phase 1 built (2026-12-11)**; phases 
 ## Where it lives (the user's decision, 2026-12-11)
 Edited in the browser (the settings screens and the first-run wizard), stored on disk like everything else:
 `<root>\config\jobpanic.json` (root = the applications root folder, `Downloads\JobPanic` by default), cached in the
-browser (`storage.local`). Without the companion an edit is kept in the browser and queued in the outbox; the companion
-writes it when it is back (the newer `changedAt` wins, as the marks). The companion reads the file on every request, as
-the rules; the extension gets it with `/rules` on every sync. Export and import of the file on the settings page.
+browser (`storage.local`). Without the companion an edit is kept in the browser (`saveUserConfig`) and sent with the next
+sync; the companion writes it when it is newer (`changedAt`; on a tie the disk's wins). The companion reads the file again
+when it changed, on every request; the extension gets the one in effect with `POST /config` on every sync. A handoff
+carries the configuration its prompt was built from: its answer is read by those questions. Export and import of the file on the settings page.
 
 What stays in `rules/*.md`: how to answer (format of a justification, quotes, the score, red flags and unique fit,
 step A–E): generic, the same for everybody. What leaves `rules/`: everything about this one candidate (profile, what roles
@@ -28,11 +29,11 @@ Fixed groups, the number of items in each is the user's. Each text that the user
   "gmailLabel": "B Work",
   "filters": [
     { "id": "q1", "short": {…}, "question": {…}, "rule": "…", "notMine": true },          // "no" = not mine at all: the red banner
-    { "id": "q2", "short": {…}, "question": {…}, "rule": "…", "fails": true, "colour": "orange",
+    { "id": "q2", "short": {…}, "question": {…}, "rule": "…", "fails": true, "orange": {…},  // its "no" orange, with this tooltip
       "disputes": [{…}, {…}, {…}] },                                                        // the 3 ready answers of a dispute
     { "id": "q3", "short": {…}, "question": {…}, "rule": "…", "fails": true,
       "warning": { "id": "q3_pt", "mark": { "ru": "нужен PT", "en": "PT required" }, "rule": "…" } }, // orange note + red flag, fails nothing
-    { "id": "qs", "kind": "pay", "short": {…}, "question": {…}, "minimum": "50000 EUR a year, gross" } // asks stated/far itself
+    { "id": "qs", "pay": true, "short": {…}, "question": {…}, "rule": "…", "orange": {…} } // asks qs_stated/qs_far itself; the minimum is in the profile
   ],
   "strengths": [
     { "id": "q4", "short": {…}, "question": {…}, "rule": "…", "disputes": […] },
@@ -60,7 +61,7 @@ Fixed groups, the number of items in each is the user's. Each text that the user
   summary clause of the most confident strength that has one (≥ 50%; `summaryClauseWins`: crypto over banking), the
   title suffixes when a strength of `aiTitleSuffixesWhen` says yes.
 - **Templates.** Two (as now): one question, yes = the first. More: the model answers with the template's id (the answer's
-  enum gets the ids). One: not asked. ⇄ in the panel offers the next one.
+  enum gets the ids). One: not asked, its line is there all the same (answered "yes" by the code: its link makes the resume). ⇄ in the panel offers the next one.
 - **The prompt.** `rules/questions.md` is generic, with places `{{filters}}`, `{{strengths}}`, `{{template}}`,
   `{{red_flags}}`, `{{score}}` filled from the configuration (`renderQuestionRules`); the profile and the fit rules go
   into `<candidate_profile>` and `<fit_rules>`. The schema's ids come from it too (`resultSchema`, `modelIds`).

@@ -98,9 +98,12 @@ export const newer = (a: UserConfig, b: UserConfig): UserConfig => (Date.parse(b
 
 export const payIds = (id: string) => ({ stated: `${id}_stated`, far: `${id}_far` });
 
-/** The lines in their order: the number a line shows is its place here (lineNumber). */
+/**
+ * The lines in their order: the number a line shows is its place here (lineNumber). The resume's line is there with one
+ * template too (its link makes the resume), only not asked (modelIds).
+ */
 export function lineIds(c = config()): string[] {
-  return [...c.filters.map((f) => f.id), ...c.strengths.map((s) => s.id), ...(c.templates.length > 1 ? [c.templateQuestion.id] : []), c.redFlags.id, c.uniqueFit.id];
+  return [...c.filters.map((f) => f.id), ...c.strengths.map((s) => s.id), c.templateQuestion.id, c.redFlags.id, c.uniqueFit.id];
 }
 
 /** What the model answers: the lines and the hidden questions. */
@@ -109,7 +112,7 @@ export function modelIds(c = config()): string[] {
   const own = (f: Filter) => [...(f.pay ? [payIds(f.id).stated] : []), f.id, ...(f.warning ? [f.warning.id] : []), ...(f.pay ? [payIds(f.id).far] : [])];
   return [
     ...c.filters.flatMap(own),
-    ...lineIds(c).filter((id) => !c.filters.some((f) => f.id === id)),
+    ...lineIds(c).filter((id) => !c.filters.some((f) => f.id === id) && (id !== c.templateQuestion.id || c.templates.length > 1)),
   ];
 }
 

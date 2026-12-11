@@ -1,4 +1,5 @@
 /** The resume copy in Word: building it (q8), "Принять все правки", the folder in Explorer. */
+import { config } from '../../../shared/config.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Hono } from 'hono';
@@ -14,7 +15,8 @@ import { type Folders, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, t
 export function cvRoutes(app: Hono) {
   app.post('/sessions/:id/cv', jsonOr400(async (c) => {
     const s = await bodyOf<Folders & { template?: CvTemplate }>(c);
-    if (s.template !== undefined && s.template !== 'standard' && s.template !== 'pmo') throw new Error(tr('Неизвестный шаблон резюме.', 'Unknown resume template.'));
+    // A template of the configuration only: its folder is a path in masterCV.
+    if (s.template !== undefined && !config().templates.some((t) => t.id === s.template)) throw new Error(tr('Неизвестный шаблон резюме.', 'Unknown resume template.'));
     const dir = sessionDir(sessionsDirOf(s), c.req.param('id')!);
     const opts = { sessionDir: dir, rootDir: rootDirOf(s), masterCvDir: masterCvDirOf(s), positionMinKeywords: minKeywordsOf(s), template: s.template };
     // In the folder's queue with accept and the closes: two quick clicks must not build one copy twice.

@@ -1,5 +1,6 @@
 // What the extension and the companion exchange about analyses the extension makes by itself.
 import { type ModelResult, type PostProcessed, answersFromList, postProcess } from './analysis.ts';
+import { type UserConfig, config, isConfig } from './config.ts';
 import { readAnswer } from './api.ts';
 import type { Lang } from './i18n.ts';
 import type { Analysed } from './match.ts';
@@ -17,6 +18,8 @@ export interface Handoff {
   system: string;
   user: string;
   rules?: Rules;
+  /** The configuration the prompt was built from: its answer is read by its questions, also when the disk's changed since. */
+  config?: UserConfig;
   model: string;
   effort: string;
   durationMs: number;
@@ -40,8 +43,8 @@ export interface MemoryEntry extends Analysed {
 }
 
 /** The API message into what the panel shows; the same code on both sides. */
-export function processRaw(raw: unknown): PostProcessed {
-  const { result, warnings } = answersFromList(readAnswer<ModelResult>(raw));
+export function processRaw(raw: unknown, c: UserConfig = config()): PostProcessed {
+  const { result, warnings } = answersFromList(readAnswer<ModelResult>(raw), c);
   return postProcess(result, warnings);
 }
 
@@ -51,7 +54,7 @@ export function isHandoff(v: any): v is Handoff {
     typeof v?.clientId === 'string' && /^[\w-]{8,64}$/.test(v.clientId) && typeof v.at === 'string' && !Number.isNaN(Date.parse(v.at)) &&
     typeof v.page?.url === 'string' && typeof v.page.description === 'string' && typeof v.model === 'string' &&
     typeof v.system === 'string' && typeof v.user === 'string' && (v.raw !== undefined || typeof v.error === 'string') &&
-    (v.sourceOf === undefined || typeof v.sourceOf === 'string') &&
+    (v.sourceOf === undefined || typeof v.sourceOf === 'string') && (v.config === undefined || isConfig(v.config)) &&
     (v.rules === undefined || (typeof v.rules === 'object' && Object.entries(v.rules).every(([f, t]) => KNOWN_RULE_FILES.includes(f) && typeof t === 'string')))
   );
 }

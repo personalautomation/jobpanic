@@ -290,13 +290,13 @@ export function analysisRoutes(app: Hono) {
       let error = item.error;
       if (!error)
         try {
-          processed = processRaw(item.raw);
+          processed = processRaw(item.raw, item.config);
         } catch (e) {
           error = messageOf(e);
         }
       const { page, system, user, rules, effort, durationMs, clientId, raw } = item;
       const saved = saveSession({
-        sessionsDir, page, system, user, rules, effort, durationMs, clientId, sourceOf: sessionIdOf(sessionsDir, item.sourceOf), raw, processed, error, provider: 'api',
+        sessionsDir, page, system, user, rules, config: item.config, effort, durationMs, clientId, sourceOf: sessionIdOf(sessionsDir, item.sourceOf), raw, processed, error, provider: 'api',
         model: (raw as { model?: string } | undefined)?.model ?? item.model,
         report: processed && renderReport(processed),
         costUsd: rawCost(raw),

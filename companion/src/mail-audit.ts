@@ -6,7 +6,7 @@ import { type AuditEntry, type AuditLetter, type MailAudit, type MailBrief, HIRI
 import { scanApplications } from './applications.ts';
 import { readAudit } from './audit.ts';
 import { briefly, knownMailbox, readState, unknownLetter, vacancyOf } from './mail-state.ts';
-import { workLabel } from './mail-trash.ts';
+import { DEFAULT_CONFIG } from '../../shared/default-config.ts';
 
 const isTime = (t?: string) => !!t && t !== 'wanted';
 const vacancy = ({ application, company, title }: AuditLetter) => ({ application, company, title });
@@ -26,7 +26,8 @@ export function mailAudit(rootDir: string): MailAudit {
     ...(state.unlinked ?? []).filter((m) => isTime(m.trash) && !done('trash', m.id)).map((m): AuditEntry => ({ at: m.trash!, action: 'trash', ok: true, letter: briefly(m), restored: true, channel: 'gmail' })),
     ...(state.report?.labeledLetters ?? []).filter((m) => !done('label', m.id)).map((m): AuditEntry => {
       const l = letters.find((x) => x.letter.id === m.id);
-      return { at: state.report!.at, action: 'label', label: workLabel(), ok: true, letter: m, ...(l && { vacancy: vacancy(l) }), restored: true, channel: 'gmail' };
+      // The label then put, not the one named now (another name is another label).
+      return { at: state.report!.at, action: 'label', label: state.workLabelName ?? DEFAULT_CONFIG.gmailLabel, ok: true, letter: m, ...(l && { vacancy: vacancy(l) }), restored: true, channel: 'gmail' };
     }),
   ];
   const saved = new Map(letters.map((l) => [l.letter.id, briefly(l.letter)]));

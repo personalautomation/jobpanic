@@ -29,11 +29,16 @@ describe('the first configuration (the questions of 2026-12-11)', () => {
 describe('the master resumes', () => {
   const ans = (answer: string) => ({ answer, confidence: 90, justification: '', quotes: [] });
   const result = (q8?: string) => ({ vacancy: { title: '', company: '', location: '' }, answers: { q1: ans('yes'), ...(q8 && { q8: ans(q8) }) }, keywords: [], looking_for: '' }) as never;
-  it('one: nothing asked, always it', () => {
+  it('one: nothing asked, its line always it', () => {
     setConfig({ ...DEFAULT_CONFIG, templates: [{ id: 'cv', label: 'CV', folder: 'Main' }] });
-    expect(lineIds()).not.toContain('q8');
+    expect(modelIds()).not.toContain('q8');
+    expect(lineIds()).toContain('q8');
     expect(renderQuestionRules(TEMPLATE)).not.toContain('Template:');
     expect(pickTemplate(result())).toBe('cv');
+    const list = modelIds().map((id) => ({ id, answer: 'yes', confidence: 80, justification: 'j', quotes: [] }));
+    const { result: r } = answersFromList({ vacancy: { title: '', company: '', location: '' }, answers: list, keywords: [], looking_for: '' } as never);
+    expect(visibleQuestions(r)).toContain('q8');
+    expect(answerWord('q8', r.answers.q8!)).toBe('CV');
   });
   it('three: answered with the template\'s id', () => {
     setConfig({ ...DEFAULT_CONFIG, templates: [...DEFAULT_CONFIG.templates, { id: 'ba', label: 'BA', folder: 'Analyst' }] });
@@ -62,6 +67,13 @@ describe('another user\'s questions', () => {
     expect(visibleQuestions(result)).toEqual(['f1', 's1', 's2', 's3', 'q8', 'q10']);
     expect(renderQuestionRules(TEMPLATE)).toContain('- s3 rule of s3');
     expect(config().filters).toHaveLength(1);
+  });
+  it('an answer is read by the configuration it was asked with (a handoff), not the one in effect', () => {
+    const list = modelIds().map((id) => ({ id, answer: 'yes', confidence: 80, justification: 'j', quotes: [] }));
+    const raw = { vacancy: { title: '', company: '', location: '' }, answers: list, keywords: [], looking_for: '' } as never;
+    setConfig({ ...DEFAULT_CONFIG, strengths: [...DEFAULT_CONFIG.strengths, { id: 's9', short: { ru: 's', en: 's' }, question: { ru: 's', en: 's' }, rule: 'r' }] });
+    expect(() => answersFromList(raw)).toThrow(/s9/);
+    expect(answersFromList(raw, DEFAULT_CONFIG).result.answers.q4).toBeDefined();
   });
   it('the newer copy wins', () => {
     const later = { ...DEFAULT_CONFIG, changedAt: '2026-12-11T10:00:00Z' };

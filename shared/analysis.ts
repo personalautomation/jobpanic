@@ -271,7 +271,7 @@ export type ModelResult = Omit<AnalysisResult, 'answers'> & { answers: (Answer &
  * A missing question is an error: a guessed answer would decide the filters or the template (q1 "no" =
  * not mine) and be served from cache on every repeat.
  */
-export function answersFromList(m: ModelResult): { result: AnalysisResult; warnings: string[] } {
+export function answersFromList(m: ModelResult, c = config()): { result: AnalysisResult; warnings: string[] } {
   const got: Record<QuestionId, Answer> = {};
   const warnings: string[] = [];
   const placeholder = (x: Answer) => !x.justification.trim() && !x.confidence;
@@ -280,11 +280,13 @@ export function answersFromList(m: ModelResult): { result: AnalysisResult; warni
     else if (got[id]) warnings.push(tr(`Модель ответила на вопрос ${id} дважды, взят первый ответ.`, `The model answered question ${id} twice; the first answer is kept.`));
     else got[id] = a;
   }
-  const optional = optionalIds();
-  const missing = modelIds().filter((id) => !got[id] && !optional.includes(id));
+  const optional = optionalIds(c);
+  const missing = modelIds(c).filter((id) => !got[id] && !optional.includes(id));
   if (missing.length) throw new Error(tr(`Модель не ответила на вопросы: ${missing.join(', ')}. Проанализируйте заново.`, `The model did not answer questions ${missing.join(', ')}. Analyse again.`));
   // A pay's line only when the vacancy states the pay: otherwise it is not shown and decides nothing.
-  for (const f of config().filters.filter((x) => x.pay)) {
+  // One master resume: not asked, its line is always it.
+  if (c.templates.length === 1) got[c.templateQuestion.id] = { answer: 'yes', confidence: 100, justification: '', quotes: [] };
+  for (const f of c.filters.filter((x) => x.pay)) {
     const { stated, far } = payIds(f.id);
     if (got[stated]?.answer !== 'yes') {
       delete got[f.id];
@@ -441,7 +443,8 @@ export function renderReport(p: PostProcessed): string {
 export function renderLine(id: QuestionId, a: Answer, mark?: string): string {
   const word = answerWord(id, a);
   let line = `${lineNumber(id)}. ${question(id)}${word ? ` **${word}**` : ''} — ${clampPct(a.confidence)}%${mark ? ` (${mark})` : ''}`;
-  if (showsJustification(id, a)) line += `: ${justificationText(a, id)}`;
+  const why = showsJustification(id, a) && justificationText(a, id);
+  if (why) line += `: ${why}`;
   return line;
 }
 

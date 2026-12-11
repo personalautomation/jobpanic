@@ -1,4 +1,4 @@
-import { config } from '../../shared/config.ts';
+import { type UserConfig, config } from '../../shared/config.ts';
 import { configFile } from './user-config.ts';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -58,6 +58,8 @@ interface SessionInput {
   at?: Date;
   /** The rules the prompt was built from (with the resumes, resumes.md): written into rules-snapshot over the files on the disk. */
   rules?: Rules;
+  /** The configuration the prompt was built from (a handoff's), else the one in effect: rules-snapshot/config.json. */
+  config?: UserConfig;
   ahead?: boolean;
   prompt?: string;
   commit?: string;
@@ -130,7 +132,7 @@ export function saveSession(i: SessionInput): { id: string; dir: string } {
   for (const f of fs.readdirSync(RULES_DIR)) if (!isLocalRule(f)) fs.copyFileSync(ruleFile(f), path.join(dir, 'rules-snapshot', f));
   for (const [f, text] of Object.entries(i.rules ?? {})) w(path.join('rules-snapshot', f), text);
   // The configuration in effect: the profile, the fit rules and each question's rule are there (docs/config.md).
-  w(path.join('rules-snapshot', 'config.json'), JSON.stringify(config(), null, 2));
+  w(path.join('rules-snapshot', 'config.json'), JSON.stringify(i.config ?? config(), null, 2));
   w('CLAUDE.md', sessionInstructions(dir));
   // Last and at once, see above.
   w('meta.json.tmp', JSON.stringify(meta, null, 2));

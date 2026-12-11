@@ -7,10 +7,11 @@ import { DEFAULT_CONFIG } from '../../shared/default-config.ts';
 
 const m = vi.hoisted(() => ({ root: '' }));
 vi.mock('./saved-settings.ts', () => ({ savedSettings: () => ({ rootDir: m.root }) }));
-const { configFile, offerUserConfig, useUserConfig } = await import('./user-config.ts');
+const { configFile, firstConfig, offerUserConfig, useUserConfig } = await import('./user-config.ts');
 
 beforeEach(() => (m.root = fs.mkdtempSync(path.join(os.tmpdir(), 'jp-config-'))));
-afterEach(() => (fs.rmSync(m.root, { recursive: true, force: true }), setConfig(DEFAULT_CONFIG)));
+// As after a start: the one in effect before (the module sets it when loaded).
+afterEach(() => (fs.rmSync(m.root, { recursive: true, force: true }), setConfig(firstConfig())));
 
 it('the first one is made from the rules in effect: the user\'s profile (.local) and the fit rules', () => {
   const c = useUserConfig();
@@ -39,4 +40,13 @@ it('a root folder that is not there (the Windows disk) is not made: the one in e
   m.root = path.join(m.root, 'missing', 'JobPanic');
   expect(useUserConfig()).toBe(config());
   expect(fs.existsSync(configFile())).toBe(false);
+});
+
+it('a broken file keeps what was in effect before, with the profile; a failed first write fails no request', () => {
+  fs.mkdirSync(path.dirname(configFile()), { recursive: true });
+  fs.writeFileSync(configFile(), '{ "version": 1, }');
+  expect(useUserConfig().profile).not.toBe('');
+  fs.rmSync(path.dirname(configFile()), { recursive: true });
+  fs.writeFileSync(path.dirname(configFile()), 'a file where the folder should be');
+  expect(() => useUserConfig()).not.toThrow();
 });
