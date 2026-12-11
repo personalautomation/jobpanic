@@ -44,7 +44,7 @@ export async function saveUserConfig(c: UserConfig): Promise<void> {
 
 /** The companion's answer to the browser's copy (sent with the sync): the one in effect, the newer of the two. */
 export async function keepConfig(theirs: unknown): Promise<void> {
-  if (!isConfig(theirs) || theirs.changedAt === (await storedConfig())?.changedAt) return; // the same: no write, no event in every page
+  if (!isConfig(theirs) || JSON.stringify(theirs) === JSON.stringify(await storedConfig())) return; // the same: no write, no event in every page (a hand edit may keep its date)
   await browser.storage.local.set({ [KEY]: theirs });
   setConfig(theirs);
 }

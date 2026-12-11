@@ -63,7 +63,7 @@ Fixed groups, the number of items in each is the user's. Each text that the user
 - **Templates.** Two (as now): one question, yes = the first. More: the model answers with the template's id (the answer's
   enum gets the ids). One: not asked, its line is there all the same (answered "yes" by the code: its link makes the resume). ⇄ in the panel offers the next one.
 - **The prompt.** `rules/questions.md` is generic, with places `{{filters}}`, `{{strengths}}`, `{{template}}`,
-  `{{red_flags}}`, `{{score}}` filled from the configuration (`renderQuestionRules`); the profile and the fit rules go
+  `{{red_flags}}`, `{{red_flags_ids}}` (their two ids, "q9 and q10"), `{{score}}` filled from the configuration (`renderQuestionRules`); the profile and the fit rules go
   into `<candidate_profile>` and `<fit_rules>`. The schema's ids come from it too (`resultSchema`, `modelIds`).
 - **Gmail.** The label is `gmailLabel`; the id found is kept with its name (`workLabelName` in the mail state): another
   name, another label. A meeting time without a zone is read in `timezone`.
