@@ -4,7 +4,7 @@ import { type Lang, setLang, tr } from '../../shared/i18n.ts';
 import { type UserConfig, configProblems, isConfig } from '../../shared/config.ts';
 import { HIRIFY_MCP, checkHirify } from './hirify.ts';
 import { type Settings, loadSettings, saveSettings } from './settings.ts';
-import { pushSettings } from './companion.ts';
+import { configFromCompanion, pushSettings } from './companion.ts';
 import { syncMemory } from './engine-client.ts';
 import { TelegramSettings } from './TelegramSettings.tsx';
 import { BUILT_IN_CONFIG, loadUserConfig, saveUserConfig } from './user-config.ts';
@@ -54,7 +54,7 @@ function QuickStart() {
         <li>{tr('Откройте страницу вакансии и нажмите значок JobPanic: справа откроется панель с анализом.', 'Open a vacancy’s page and click the JobPanic icon: the panel on the right shows the analysis.')}</li>
         <li>{tr('Строки — ваши вопросы: красная — фильтр не пройден, оранжевая — можно подаваться. Кольцо у названия — общая оценка.', 'The lines are your questions: red is a failed filter, orange means you may apply anyway. The ring by the title is the overall score.')}</li>
         <li>{tr('Нажмите на строку резюме: companion сделает копию мастер-резюме под вакансию и откроет её в Word с правками.', 'Click the resume’s line: the companion makes a copy of the master resume for the vacancy and opens it in Word with the edits.')}</li>
-        <li>{tr('Отметьте «Отклик отправлен»: вакансия появится на дашборде (☰), письма о ней найдёт проверка почты.', 'Mark “Application sent”: the vacancy appears on the dashboard (☰), and the mail check finds its letters.')}</li>
+        <li>{tr('Отметьте «Отклик отправлен»: вакансия появится на дашборде (значок JobPanic на пустой вкладке), письма о ней найдёт проверка почты.', 'Mark “Application sent”: the vacancy appears on the dashboard (the JobPanic icon on an empty tab), and the mail check finds its letters.')}</li>
         <li>{tr('Не согласны с моделью — выделите текст и нажмите правую кнопку: так копится материал для улучшения правил.', 'Disagree with the model: select the text and right-click; this collects what improves the rules.')}</li>
       </ol>
       <p>
@@ -175,7 +175,11 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
   const [wizard, setWizard] = useState(() => standalone && location.hash === '#wizard');
   const [step, setStep] = useState(0);
   useEffect(() => {
-    void Promise.all([loadSettings(), loadUserConfig()]).then(([settings, config]) => {
+    void (async () => {
+      // The wizard after a reinstall: the configuration on the disk first, or its built-in example would replace it.
+      if (wizard) await loadSettings().then(configFromCompanion).catch(() => undefined);
+      return Promise.all([loadSettings(), loadUserConfig()]);
+    })().then(([settings, config]) => {
       setS(settings);
       setC(config);
       setSaved(config);
@@ -445,7 +449,11 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
       [
         tr('Вопросы к вакансии', 'Questions to a vacancy'),
         <>
-          <p className="hint">{tr('Здесь вопросы автора JobPanic (руководитель проектов в Лиссабоне). Поправьте их под себя или оставьте: каждый вопрос — строка в панели.', 'These are the questions of JobPanic’s author (a project manager in Lisbon). Adapt them to yourself or keep them: each question is a line in the panel.')}</p>
+          <p className="hint">
+            {Date.parse(saved.changedAt) === 0
+              ? tr('Здесь вопросы автора JobPanic (руководитель проектов в Лиссабоне). Поправьте их под себя или оставьте: каждый вопрос — строка в панели.', 'These are the questions of JobPanic’s author (a project manager in Lisbon). Adapt them to yourself or keep them: each question is a line in the panel.')
+              : tr('Ваши вопросы: каждый — строка в панели.', 'Your questions: each is a line in the panel.')}
+          </p>
           <ProfileEditor c={c} set={setConfig} saved={saved} part="questions" />
         </>,
       ],
@@ -471,7 +479,7 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
                 type="button"
                 onClick={async () => {
                   if (!(await save())) return;
-                  history.replaceState(null, '', location.pathname);
+                  if (location.hash === '#wizard') history.replaceState(null, '', location.pathname);
                   setWizard(false);
                 }}
               >

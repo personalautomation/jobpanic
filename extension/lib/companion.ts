@@ -1,3 +1,4 @@
+import { keepConfig } from './user-config.ts';
 import type { SavedTurn } from '../../shared/chat.ts';
 import type { CvTemplate, PostProcessed } from '../../shared/analysis.ts';
 import type { CvDiff, SentBefore } from '../../shared/company.ts';
@@ -356,6 +357,8 @@ export const hirifyArrivals = (s: Settings, days: number) => request<{ at: strin
 /** A vacancy of the queue gone through: its message, with those before it, marked read in the bot's chat. */
 export const markHirifyRead = (s: Settings, messageId: number, title: string) => request<{ read: true }>(s, '/hirify/read', { ...folders(s), messageId, title }, getLang(), TELEGRAM_MS);
 /** The settings, kept by the companion for the work it does by itself (the Hirify queue prepared ahead), the Hirify key too. */
+/** The configuration in effect on the disk, kept in the browser (keepConfig): the companion off, nothing changes. */
+export const configFromCompanion = (s: Settings) => request<unknown>(s, '/config', { settings: folders(s) }, getLang(), 5_000).then(keepConfig);
 export const pushSettings = (s: Settings) => request<{ saved: boolean }>(s, '/settings', { settings: s }, getLang(), 15_000);
 /** The Hirify queue's state kept by the companion: what it prepared (no texts), the items read in the window, the item it shows. */
 export const hirifyPrepared = (s: Settings) =>

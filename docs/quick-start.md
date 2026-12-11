@@ -9,8 +9,8 @@ letters. It is a Chrome extension; a small local program, the companion, adds Wo
 folders. Nothing is collected: your data stays on your computer (see [PRIVACY.md](../PRIVACY.md)).
 
 ### 1. Install
-- **Extension only** (the analysis, the chat, the history): build or download the extension, open `chrome://extensions`,
-  turn on the developer mode, "Load unpacked", pick the extension's folder. You need an Anthropic API key
+- **Extension only** (the analysis, the chat, the history): build it as the [README](../README.md) says (`npm install`,
+  `npm run build:win`), open `chrome://extensions`, turn on the developer mode, "Load unpacked", pick the built folder. You need an Anthropic API key
   ([console.anthropic.com](https://console.anthropic.com)).
 - **With the companion** (resumes in Word, Gmail, Telegram, the Claude subscription instead of a key): today it runs in
   WSL on Windows; see the [README](../README.md) for the steps.
@@ -30,7 +30,8 @@ Everything is kept in `<applications root>\config\jobpanic.json` and in the brow
 1. Open a vacancy's page and click the JobPanic icon: the side panel shows the analysis.
 2. Red line: a filter failed. Orange: strict answer, but you may apply anyway. The ring by the title: the overall score.
 3. Click the resume's line: a copy of the master resume for this vacancy opens in Word with tracked changes.
-4. Mark "Application sent": the vacancy goes to the dashboard (☰), and the mail check finds its letters.
+4. Mark "Application sent": the vacancy goes to the dashboard (the JobPanic icon on an empty tab; ☰ in the panel is the
+   history of analyses), and the mail check finds its letters.
 5. Disagree with the model? Select the text and right-click: the disputes are collected to improve the rules.
 
 ## Русский
@@ -40,8 +41,9 @@ JobPanic сравнивает вакансию с вашим профилем, �
 собирается: данные остаются на вашем компьютере (см. [PRIVACY.md](../PRIVACY.md)).
 
 ### 1. Установка
-- **Только расширение** (анализ, чат, история): соберите или скачайте расширение, откройте `chrome://extensions`, включите
-  режим разработчика, «Загрузить распакованное», выберите папку расширения. Нужен ключ Anthropic API
+- **Только расширение** (анализ, чат, история): соберите его, как сказано в [README](../README.md) (`npm install`,
+  `npm run build:win`), откройте `chrome://extensions`, включите режим разработчика, «Загрузить распакованное», выберите
+  собранную папку. Нужен ключ Anthropic API
   ([console.anthropic.com](https://console.anthropic.com)).
 - **С companion** (резюме в Word, Gmail, Telegram, подписка Claude вместо ключа): пока работает в WSL на Windows; шаги в
   [README](../README.md).
@@ -61,5 +63,6 @@ JobPanic сравнивает вакансию с вашим профилем, �
 1. Откройте страницу вакансии и нажмите значок JobPanic: справа откроется панель с анализом.
 2. Красная строка — фильтр не пройден. Оранжевая — ответ строгий, но подаваться можно. Кольцо у названия — общая оценка.
 3. Нажмите на строку резюме: копия мастер-резюме под вакансию откроется в Word с правками в режиме рецензирования.
-4. Отметьте «Отклик отправлен»: вакансия попадёт на дашборд (☰), проверка почты найдёт письма о ней.
+4. Отметьте «Отклик отправлен»: вакансия попадёт на дашборд (значок JobPanic на пустой вкладке; ☰ в панели — история
+   анализов), проверка почты найдёт письма о ней.
 5. Не согласны с моделью? Выделите текст и нажмите правую кнопку: несогласия копятся для улучшения правил.
