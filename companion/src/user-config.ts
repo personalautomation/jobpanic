@@ -33,13 +33,14 @@ setConfig(firstConfig());
  */
 export function useUserConfig(s?: Folders): UserConfig {
   const file = configFile(s);
+  let mtime: number | undefined;
   try {
-    const mtime = fs.statSync(file).mtimeMs;
+    mtime = fs.statSync(file).mtimeMs;
     if (loaded?.file === file && loaded.mtime === mtime) return config();
+    loaded = { file, mtime }; // a broken one too: read again when it changes, not on every request
     const read: unknown = JSON.parse(fs.readFileSync(file, 'utf8'));
     if (!isConfig(read)) throw new Error('not a configuration');
     setConfig(read);
-    loaded = { file, mtime };
   } catch (e) {
     try {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT' && fs.existsSync(path.dirname(path.dirname(file)))) writeUserConfig(firstConfig(), s); // from the rules, never the copy in memory (another root folder gets no copy of it); the browser's newer copy then wins

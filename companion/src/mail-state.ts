@@ -1,3 +1,4 @@
+import { DEFAULT_CONFIG } from '../../shared/default-config.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { type AuditEntry, type MailBrief, type MailKind, type MailOffer, type MailQuestion, type MailRef, type MailReport, isGmail, offerUrl, inTelegram } from '../../shared/mail.ts';
@@ -123,7 +124,9 @@ export function readState(rootDir: string): State {
     if (isMissing(e)) return { seen: [], questions: [] };
     throw e;
   }
-  return JSON.parse(text); // damaged: an error, never a new start that asks everything again
+  const s: State = JSON.parse(text); // damaged: an error, never a new start that asks everything again
+  s.workLabelName ??= DEFAULT_CONFIG.gmailLabel; // a state of before the configuration: the label then had this name
+  return s;
 }
 
 /** Read and written at once: a question can be answered during a check. */

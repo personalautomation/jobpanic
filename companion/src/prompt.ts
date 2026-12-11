@@ -18,22 +18,22 @@ const leftOut = (t: CvTemplate, e: unknown) => console.warn(`resume ${masterFold
  * the analysis goes on without it.
  */
 async function readResumes(masterCvDir: string): Promise<string> {
-  const files = config().templates.map((x) => x.id).flatMap((t) => {
+  const files = config().templates.flatMap(({ id: t, folder }) => {
     try {
       const file = findMasterCv(masterCvDir, t);
-      return [{ t, file, key: `${file}:${fs.statSync(file).mtimeMs}` }];
+      return [{ t, folder, file, key: `${file}:${fs.statSync(file).mtimeMs}` }];
     } catch (e) {
       // A template not used at all (no folder) says nothing.
-      if (fs.existsSync(path.join(masterCvDir, masterFolder(t)))) leftOut(t, e);
+      if (fs.existsSync(path.join(masterCvDir, folder))) leftOut(t, e);
       return [];
     }
   });
   const key = files.map((f) => f.key).join('|');
   if (resumes?.key !== key) {
     const texts = await Promise.all(
-      files.map(({ t, file }) =>
+      files.map(({ t, folder, file }) =>
         readCvLines(file).then(
-          (lines) => `<resume template="${masterFolder(t)}">\n${lines.map((l) => l.text).join('\n')}\n</resume>`,
+          (lines) => `<resume template="${folder}">\n${lines.map((l) => l.text).join('\n')}\n</resume>`,
           (e) => (leftOut(t, e), ''),
         ),
       ),

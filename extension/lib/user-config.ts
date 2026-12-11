@@ -10,8 +10,9 @@ const KEY = 'userConfig';
 // Until the companion has been reached once: the questions as built in, the profile and the fit rules as they were at the
 // build (rules/X.local.md, the user's own, wins over rules/X.md, the published example).
 const ruleTexts = import.meta.glob<string>('../../rules/*.md', { query: '?raw', import: 'default', eager: true });
-const rule = (f: string) => ruleTexts[`../../rules/${localRuleName(f)}`] ?? ruleTexts[`../../rules/${f}`] ?? '';
-export const BUILT_IN_CONFIG: UserConfig = { ...DEFAULT_CONFIG, profile: rule('profile.md'), fit: rule('fit.md') };
+/** A rule file as built in (the engine's rules too, until the first sync). */
+export const builtInRule = (f: string): string => ruleTexts[`../../rules/${localRuleName(f)}`] ?? ruleTexts[`../../rules/${f}`] ?? '';
+const BUILT_IN_CONFIG: UserConfig = { ...DEFAULT_CONFIG, profile: builtInRule('profile.md'), fit: builtInRule('fit.md') };
 
 /** The browser's copy; none before the first sync. */
 export const storedConfig = async (): Promise<UserConfig | undefined> => {
@@ -43,7 +44,7 @@ export async function saveUserConfig(c: UserConfig): Promise<void> {
 
 /** The companion's answer to the browser's copy (sent with the sync): the one in effect, the newer of the two. */
 export async function keepConfig(theirs: unknown): Promise<void> {
-  if (!isConfig(theirs)) return;
+  if (!isConfig(theirs) || theirs.changedAt === (await storedConfig())?.changedAt) return; // the same: no write, no event in every page
   await browser.storage.local.set({ [KEY]: theirs });
   setConfig(theirs);
 }

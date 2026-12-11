@@ -1,7 +1,7 @@
 import { config } from '../../shared/config.ts';
 import fs from 'node:fs';
 import path from 'node:path';
-import { type AnalysisResult, type Answer, type CvTemplate, cvTemplate, type PostProcessed, answerOf, appTemplate, lineNumber, masterFolder, shortQuestion, templateLabel, templateOfFile } from '../../shared/analysis.ts';
+import { type AnalysisResult, type Answer, type CvTemplate, cvTemplate, type PostProcessed, answerOf, appTemplate, lineNumber, masterFolder, templateLabel, templateOfFile, templateLine, shortLabel } from '../../shared/analysis.ts';
 import { locale, q, tr } from '../../shared/i18n.ts';
 import { ruleFile, toWindowsPath } from './config.ts';
 import { tailorDocx, type TailorResult } from './docx.ts';
@@ -240,7 +240,8 @@ export async function prepareCv(opts: {
   const copied = created ? masterName(opts.masterCvDir, master) : app.masterFile;
   const template = copied ? templateOfFile(copied) : cvTemplate(r);
   // Also for an existing copy: the panel note says again why its titles were left.
-  const titles = titleEditsFor(template, plainTitle(position), suffixesWanted(r));
+  const suffixId = suffixStrength(r);
+  const titles = titleEditsFor(template, plainTitle(position), !!suffixId);
   let result = app;
   if (created) {
     const withPosition = positionWanted(r, opts.positionMinKeywords, template);
@@ -290,7 +291,7 @@ export async function prepareCv(opts: {
       changesReport({
         master, template, position: plainTitle(position), keywords: r.keywords.length,
         min: opts.positionMinKeywords, notNeeded: !withPosition && r.keywords.length >= opts.positionMinKeywords ? r.position_section?.why || '—' : undefined, tailored, lookingFor: r.looking_for, industry: summaryIndustry(r),
-        titlesWhy: titles.why, titlesReason: titles.reason, chosen: template === chosen, suffixLine: `${lineNumber(suffixStrength(r) ?? '') || ''}`,
+        titlesWhy: titles.why, titlesReason: titles.reason, chosen: template === chosen, suffixLine: suffixId ? `${lineNumber(suffixId)}` : '',
       }),
     );
   }
@@ -329,7 +330,7 @@ async function archiveOld(folder: string, copy: string, withVacancy: boolean, se
 export function locateCv(opts: { sessionDir: string; rootDir: string }): { folder: string; file: string } {
   const ref = applicationOf(opts.sessionDir, opts.rootDir);
   const file = ref && ref.app.cvFile && path.join(ref.folder, ref.app.cvFile);
-  if (!ref || !file || !fs.existsSync(file)) throw new Error(tr(`Копия резюме ещё не создана: сначала нажмите на файл в пункте ${lineNumber(config().templateQuestion.id)}.`, `The resume copy is not created yet: click the file in line ${lineNumber(config().templateQuestion.id)} first.`));
+  if (!ref || !file || !fs.existsSync(file)) throw new Error(tr(`Копия резюме ещё не создана: сначала нажмите на файл в пункте ${templateLine()}.`, `The resume copy is not created yet: click the file in line ${templateLine()} first.`));
   return { folder: ref.folder, file };
 }
 
@@ -367,7 +368,6 @@ const INDUSTRY_MIN_CONFIDENCE = 50;
 /** The strengths whose "yes" adds the title suffixes (aiTitleSuffixesWhen), the first that said yes. */
 const suffixStrength = (r: AnalysisResult, rules = cvRules()): string | undefined =>
   (rules?.aiTitleSuffixesWhen ?? []).find((id) => answerOf(r, id)?.answer === 'yes');
-const suffixesWanted = (r: AnalysisResult) => !!suffixStrength(r);
 
 /**
  * The strength for the summary clause: one of those with a clause in rules/cv-tailoring.json (summaryClauses, by the
@@ -529,7 +529,7 @@ export function titleEditsFor(
   };
 }
 
-const industryLabel = (id: string | null): string => (id ? shortQuestion(id).replace(/\?$/, '') : tr('другая', 'other'));
+const industryLabel = (id: string | null): string => (id ? shortLabel(id) : tr('другая', 'other'));
 
 function changesReport(c: {
   master: string;
@@ -554,8 +554,8 @@ function changesReport(c: {
     '',
     `${tr('Создано', 'Created')}: ${new Date().toLocaleString(locale())}`,
     tr(
-      `Мастер-резюме: ${path.basename(c.master)} (шаблон ${templateLabel(c.template)}, ${c.chosen ? 'выбран вручную' : `по ответу в пункте ${lineNumber(config().templateQuestion.id)}`})`,
-      `Master resume: ${path.basename(c.master)} (${templateLabel(c.template)} template, ${c.chosen ? 'chosen by hand' : `from the answer in line ${lineNumber(config().templateQuestion.id)}`})`,
+      `Мастер-резюме: ${path.basename(c.master)} (шаблон ${templateLabel(c.template)}, ${c.chosen ? 'выбран вручную' : `по ответу в пункте ${templateLine()}`})`,
+      `Master resume: ${path.basename(c.master)} (${templateLabel(c.template)} template, ${c.chosen ? 'chosen by hand' : `from the answer in line ${templateLine()}`})`,
     ),
     tr(
       'В Word правки видны как исправления (вкладка «Рецензирование», автор JobPanic): их можно принять или отклонить по одной.',

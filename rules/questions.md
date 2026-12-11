@@ -15,9 +15,9 @@ the main theme of the role:
 Not mine and special fit (always fill both; the panel decides what to show):
 {{red_flags}}
 
-Format of the justification for q9 and q10: 1 to 5 bullet items, one per line, each line starts with
+Format of the justification for {{red_flags_ids}}: 1 to 5 bullet items, one per line, each line starts with
 "- ". Each item is one short point in the output language followed by the exact supporting quote from the vacancy
-in «». For q9 and q10 leave the quotes list empty: the quotes live inside the items.
+in «». For {{red_flags_ids}} leave the quotes list empty: the quotes live inside the items.
 
 Overall score (score: value, points and calculation):
 {{score}}

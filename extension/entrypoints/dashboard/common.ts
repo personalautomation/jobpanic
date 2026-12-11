@@ -1,4 +1,4 @@
-import { shortQuestion } from '../../../shared/analysis.ts';
+import { shortLabel } from '../../../shared/analysis.ts';
 import { locale, tr } from '../../../shared/i18n.ts';
 import { mailKindLabel } from '../../../shared/mail.ts';
 import { isAtsHost } from '../../../shared/urls.ts';
@@ -25,7 +25,7 @@ export const todoText = (t: Todo): { label: string; hint: string } =>
   })[t];
 
 /** A strength's short name, without its question mark. */
-export const focusLabel = (f: Focus): string => shortQuestion(f).replace(/\s*\?$/, '');
+export const focusLabel = (f: Focus): string => shortLabel(f);
 
 export const siteLabel = (site: string): string =>
   !site ? tr('неизвестно', 'unknown')

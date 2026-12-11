@@ -23,7 +23,7 @@ import {
   visibleQuestions,
   warningOf,
 } from '../../../shared/analysis.ts';
-import { config } from '../../../shared/config.ts';
+import { config, notMineId } from '../../../shared/config.ts';
 import { tr } from '../../../shared/i18n.ts';
 import { type AnalyzeResponse, type Application } from '../../lib/companion.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
@@ -124,7 +124,8 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
   const otherTemplate = otherTemplates(appTemplate(app, cvTemplate(r)))[0];
   const cfg = config();
   const templateId = cfg.templateQuestion.id;
-  const notMineId = cfg.filters.find((f) => f.notMine)?.id;
+  const notMine = notMineId(cfg);
+  const notMineAnswer = notMine ? answerOf(r, notMine) : undefined;
   const line = (id: QuestionId) =>
     !shown.has(id) ? null : id === templateId && linked ? (
       <CvLine
@@ -196,7 +197,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
           <summary>
             <span className="q">{tr('Вакансия совсем не моя', 'This job is not mine at all')}</span>
           </summary>
-          {notMineId && answerOf(r, notMineId) && <Disputable field={notMineId} className="sub">{justificationText(answerOf(r, notMineId)!)}</Disputable>}
+          {notMine && notMineAnswer && <Disputable field={notMine} className="sub">{justificationText(notMineAnswer)}</Disputable>}
         </details>
       ) : failed.length && !r.score ? (
         // With a score the ring says it (a red dot): no line of its own.

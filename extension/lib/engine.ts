@@ -4,7 +4,7 @@
 import { syncUserData } from './user-data.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { type ModelResult, renderReport, resultSchema } from '../../shared/analysis.ts';
-import { keepConfig, loadUserConfig, storedConfig } from './user-config.ts';
+import { builtInRule, keepConfig, loadUserConfig, storedConfig } from './user-config.ts';
 import { config } from '../../shared/config.ts';
 import { boardCandidates } from './boards.ts';
 import { type SentBefore, isNamed, sentTo } from '../../shared/company.ts';
@@ -17,7 +17,7 @@ import { rawCost, sumCosts } from '../../shared/price.ts';
 import { type Handoff, type MemoryEntry, processRaw } from '../../shared/handoff.ts';
 import { type Lang, getLang, setLang, tr } from '../../shared/i18n.ts';
 import { type Analysed, matchAnalysed, repeatByOf, repeatOf, tooShort } from '../../shared/match.ts';
-import { RULE_FILES, type Rules, buildPromptFrom, isRules, localRuleName } from '../../shared/prompt.ts';
+import { RULE_FILES, type Rules, buildPromptFrom, isRules } from '../../shared/prompt.ts';
 import { WEB_SCHEMA, WEB_SYSTEM, type WebAnswer, type WebSearch, type WebVacancy, webPrompt, webSearch } from '../../shared/source.ts';
 import { messageOf, withLog } from '../../shared/problems.ts';
 import { canonicalUrl, hostOf, withRole } from '../../shared/urls.ts';
@@ -29,12 +29,8 @@ import { type Settings, loadSettings } from './settings.ts';
 import * as store from './store.ts';
 import { CODE } from './version.ts';
 
-// The rules as they were at the build, used until the companion has been reached once: rules/X.local.md (the user's
-// own, not in git) wins over rules/X.md (the published example).
-const ruleTexts = import.meta.glob<string>('../../rules/*.md', { query: '?raw', import: 'default', eager: true });
-const BUILT_IN = Object.fromEntries(
-  RULE_FILES.map((f) => [f, ruleTexts[`../../rules/${localRuleName(f)}`] ?? ruleTexts[`../../rules/${f}`] ?? '']),
-) as Rules;
+// The rules as they were at the build, used until the companion has been reached once.
+const BUILT_IN = Object.fromEntries(RULE_FILES.map((f) => [f, builtInRule(f)])) as Rules;
 
 /** Null: the companion is not running, or its answer did not come (in time, or whole: logged). Throws when it answers with an error. */
 const companion = <T>(s: Settings, path: string, body?: unknown, lang?: Lang): Promise<T | null> =>

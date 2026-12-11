@@ -2,7 +2,7 @@
 // (a filter failed, a red flag), green what speaks for it (a filter passed, a strength found, why it is mine).
 import type { AnalysisResult, Answer, QuestionId } from '../../shared/analysis.ts';
 import { allAnswers } from '../../shared/analysis.ts';
-import { config, filterOf } from '../../shared/config.ts';
+import { config, filterOf, payIds } from '../../shared/config.ts';
 
 export type Tone = 'good' | 'bad';
 export interface Piece { text: string; tone?: Tone }
@@ -16,7 +16,7 @@ function toneOf(id: QuestionId, a: Answer): Tone | undefined {
   if (id === c.redFlags.id) return 'bad';
   if (filterOf(id)) return a.answer === 'yes' ? 'good' : 'bad';
   if (c.filters.some((f) => f.warning?.id === id)) return a.answer === 'yes' ? 'bad' : undefined;
-  if (id === c.templateQuestion.id || c.filters.some((f) => f.pay && id.startsWith(`${f.id}_`))) return undefined;
+  if (id === c.templateQuestion.id || c.filters.some((f) => f.pay && Object.values(payIds(f.id)).includes(id))) return undefined;
   return a.answer === 'yes' ? 'good' : undefined;
 }
 

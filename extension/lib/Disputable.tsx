@@ -18,7 +18,7 @@ export function Disputable({ field, ...props }: Omit<Props, 'field'> & { field: 
   // q8 (a choice of template) has no ready answers: nothing to dispute.
   if (!about || !feedbackPresets(field).length) return <div className={props.className}>{props.children}</div>;
   // Another analysis in the same place (the Hirify window's next vacancy): a form begun on the last one is gone.
-  return <Form key={about.id} about={about} field={field as FeedbackField} {...props} />;
+  return <Form key={about.id} about={about} field={field} {...props} />;
 }
 
 interface Props {

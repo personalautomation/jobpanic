@@ -1,6 +1,6 @@
 // The analysis's questions, schema, post-processing and report: the same in the companion (Node) and the extension (browser).
 
-import { type Text, config, filterOf, lineIds, modelIds, optionalIds, payIds, questionOf, say } from './config.ts';
+import { type Text, config, filterOf, lineIds, modelIds, notMineId, optionalIds, payIds, questionOf, say } from './config.ts';
 import { q, tr } from './i18n.ts';
 
 /**
@@ -82,46 +82,49 @@ export interface ScorePoint {
   tone: (typeof SCORE_TONES)[number];
 }
 
+// Where an older session kept an answer that now has its own id.
+const LEGACY: Record<QuestionId, (r: AnalysisResult) => Answer | undefined> = {
+  q7_crypto: (r) => r.q7parts?.crypto,
+  q7_banking: (r) => r.q7parts?.banking,
+  q3_pt: (r) => r.portuguese,
+  qs_far: (r) => r.payFar,
+};
+
 /** An answer, also of an older session that kept it elsewhere. */
-export function answerOf(r: AnalysisResult, id: QuestionId): Answer | undefined {
-  const own = r.answers[id];
-  if (own) return own;
-  if (id === 'q7_crypto') return r.q7parts?.crypto;
-  if (id === 'q7_banking') return r.q7parts?.banking;
-  if (id === 'q3_pt') return r.portuguese;
-  if (id === 'qs_far') return r.payFar;
-  return undefined;
-}
+export const answerOf = (r: AnalysisResult, id: QuestionId): Answer | undefined => r.answers[id] ?? LEGACY[id]?.(r);
 
 /** Every answer with its id, those an older session kept elsewhere too (its joined q7 left out). */
 export function allAnswers(r: AnalysisResult): [QuestionId, Answer][] {
-  const legacy: [QuestionId, Answer | undefined][] = [['q7_crypto', r.q7parts?.crypto], ['q7_banking', r.q7parts?.banking], ['q3_pt', r.portuguese], ['qs_far', r.payFar]];
-  return [...Object.entries(r.answers).filter(([id]) => !(id === 'q7' && r.q7parts)), ...legacy.filter((x): x is [QuestionId, Answer] => !!x[1] && !r.answers[x[0]])];
+  const legacy = Object.keys(LEGACY).flatMap((id): [QuestionId, Answer][] => {
+    const a = !r.answers[id] && LEGACY[id]!(r);
+    return a ? [[id, a]] : [];
+  });
+  return [...Object.entries(r.answers).filter(([id]) => !(id === 'q7' && r.q7parts)), ...legacy];
 }
 
 /** The number a line shows, in the panel and the report: its place in the configuration's lines. */
 export const lineNumber = (id: QuestionId): number => lineIds().indexOf(id) + 1;
 
 // The lines of an older configuration, for its sessions and feedback: shown by these names.
-const OLD_QUESTIONS: Record<string, [Text, Text]> = {
-  q7: [{ ru: 'Компания/проект из области крипто/банкинга?', en: 'Is the company/project in crypto/banking?' }, { ru: 'Крипто/банкинг?', en: 'Crypto/banking?' }],
+const OLD_QUESTIONS: Record<string, { question: Text; short: Text }> = {
+  q7: { question: { ru: 'Компания/проект из области крипто/банкинга?', en: 'Is the company/project in crypto/banking?' }, short: { ru: 'Крипто/банкинг?', en: 'Crypto/banking?' } },
 };
-
-export const question = (id: QuestionId): string => {
-  const q = questionOf(id)?.question ?? OLD_QUESTIONS[id]?.[0];
+const wording = (id: QuestionId, key: 'question' | 'short'): string => {
+  const q = (questionOf(id) ?? OLD_QUESTIONS[id])?.[key];
   return q ? say(q) : id;
 };
 
+export const question = (id: QuestionId): string => wording(id, 'question');
 /** One-line labels for the side panel; the full wording is the tooltip and is used in the copied report. */
-export const shortQuestion = (id: QuestionId): string => {
-  const q = questionOf(id)?.short ?? OLD_QUESTIONS[id]?.[1];
-  return q ? say(q) : id;
-};
+export const shortQuestion = (id: QuestionId): string => wording(id, 'short');
+/** The one-line label as a name ("Crypto" of "Crypto?"): the dashboard's focus, the resume's industry. */
+export const shortLabel = (id: QuestionId): string => shortQuestion(id).replace(/\s*\?$/, '');
+/** The number of the resume's line, which messages point at. */
+export const templateLine = (): number => lineNumber(config().templateQuestion.id);
 
 /** The filters, shown as filters (justification on "no", red and green quotes). */
 export const filterIds = (): QuestionId[] => config().filters.map((f) => f.id);
 export const strengthIds = (): QuestionId[] => config().strengths.map((s) => s.id);
-const isFilter = (id: QuestionId) => !!filterOf(id);
 const TEMPLATE_ID = () => config().templateQuestion.id;
 const RED_FLAGS_ID = () => config().redFlags.id;
 const UNIQUE_ID = () => config().uniqueFit.id;
@@ -133,7 +136,7 @@ export const farLowPay = (r: AnalysisResult, id: QuestionId): boolean =>
   !!filterOf(id)?.pay && r.answers[id]?.answer === 'no' && answerOf(r, payIds(id).far)?.answer === 'yes';
 
 /** A filter's warning said yes («нужен PT»): a red flag, not a failed filter. */
-const warned = (r: AnalysisResult): boolean => config().filters.some((f) => f.warning && answerOf(r, f.warning.id)?.answer === 'yes');
+const warned = (r: AnalysisResult): boolean => config().filters.some((f) => !!warningOf(r, f.id));
 /** The answer of the line's warning, when it said yes. */
 export const warningOf = (r: AnalysisResult, id: QuestionId): Answer | undefined => {
   const w = filterOf(id)?.warning;
@@ -148,7 +151,7 @@ export const warningOf = (r: AnalysisResult, id: QuestionId): Answer | undefined
 function showsJustification(id: QuestionId, a: Answer): boolean {
   if (id === RED_FLAGS_ID() || id === UNIQUE_ID()) return true;
   if (id === TEMPLATE_ID()) return a.answer !== 'no';
-  return isFilter(id) ? a.answer === 'no' : a.answer === 'yes';
+  return filterOf(id) ? a.answer === 'no' : a.answer === 'yes';
 }
 
 /** A note after a line's answer, the same in the panel and the copied report: its warning's mark ("нужен PT"). */
@@ -184,7 +187,10 @@ export type Template = string;
 export type CvTemplate = string;
 
 /** The filter whose "no" means the job is not mine at all (q1) said no. */
-export const notMineAtAll = (r: AnalysisResult): boolean => config().filters.some((f) => f.notMine && r.answers[f.id]?.answer === 'no');
+export const notMineAtAll = (r: AnalysisResult): boolean => {
+  const id = notMineId();
+  return !!id && r.answers[id]?.answer === 'no';
+};
 
 export function pickTemplate(r: AnalysisResult): Template {
   if (notMineAtAll(r)) return 'not_mine';
@@ -194,10 +200,8 @@ export function pickTemplate(r: AnalysisResult): Template {
 /** The template an answer to the choice names: with two "yes" = the first; with more, its id. */
 function templateOfAnswer(a: Answer | undefined): CvTemplate {
   const ts = config().templates;
-  if (ts.length === 1 || !a) return ts[0]!.id;
-  if (a.answer === 'yes') return ts[0]!.id;
-  if (a.answer === 'no') return ts[1]!.id;
-  return ts.find((t) => t.id === a.answer)?.id ?? ts[0]!.id;
+  if (a?.answer === 'no' && ts.length > 1) return ts[1]!.id;
+  return ts.find((t) => t.id === a?.answer)?.id ?? ts[0]!.id;
 }
 
 /** The master resume's folder in masterCV of a template (one folder per template: both files may have one name). */

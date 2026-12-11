@@ -106,24 +106,39 @@ export function lineIds(c = config()): string[] {
   return [...c.filters.map((f) => f.id), ...c.strengths.map((s) => s.id), c.templateQuestion.id, c.redFlags.id, c.uniqueFit.id];
 }
 
-/** What the model answers: the lines and the hidden questions. */
-export function modelIds(c = config()): string[] {
-  // As the rules list them (renderQuestionRules): whether the pay is stated before its amount, the rest after the line.
-  const own = (f: Filter) => [...(f.pay ? [payIds(f.id).stated] : []), f.id, ...(f.warning ? [f.warning.id] : []), ...(f.pay ? [payIds(f.id).far] : [])];
+/**
+ * A filter's questions in the order the rules list them: whether the pay is stated before its amount, the line, its
+ * warning, how far below the pay is. All but the line are hidden: they only colour it.
+ */
+export function askedOf(f: Filter): { id: string; rule: string; hidden: boolean }[] {
+  const pay = f.pay ? payIds(f.id) : undefined;
   return [
-    ...c.filters.flatMap(own),
-    ...lineIds(c).filter((id) => !c.filters.some((f) => f.id === id) && (id !== c.templateQuestion.id || c.templates.length > 1)),
+    ...(pay ? [{ id: pay.stated, rule: PAY_STATED, hidden: true }] : []),
+    { id: f.id, rule: f.rule, hidden: false },
+    ...(f.warning ? [{ id: f.warning.id, rule: f.warning.rule, hidden: true }] : []),
+    ...(pay ? [{ id: pay.far, rule: payFar(f.id), hidden: true }] : []),
   ];
 }
 
-/** Asked later than the others: an older raw answer without them is still read. */
+/** What the model answers: the lines and the hidden questions (the resume's line only when there is a choice). */
+export const modelIds = (c = config()): string[] => [
+  ...c.filters.flatMap((f) => askedOf(f).map((q) => q.id)),
+  ...c.strengths.map((s) => s.id),
+  ...(c.templates.length > 1 ? [c.templateQuestion.id] : []),
+  c.redFlags.id,
+  c.uniqueFit.id,
+];
+
+/** Asked later than the others: an older raw answer without them is still read (a pay's line too). */
 export const optionalIds = (c = config()): string[] =>
-  c.filters.flatMap((f) => [...(f.warning ? [f.warning.id] : []), ...(f.pay ? [f.id, payIds(f.id).stated, payIds(f.id).far] : [])]);
+  c.filters.flatMap((f) => askedOf(f).filter((q) => q.hidden || f.pay).map((q) => q.id));
 
 /** The question of an id, of any group. */
 export const questionOf = (id: string, c = config()): Question | undefined =>
   [...c.filters, ...c.strengths, c.templateQuestion, c.redFlags, c.uniqueFit].find((x) => x.id === id);
 export const filterOf = (id: string, c = config()): Filter | undefined => c.filters.find((f) => f.id === id);
+/** The filter whose "no" means the job is not mine at all (q1). */
+export const notMineId = (c = config()): string | undefined => c.filters.find((f) => f.notMine)?.id;
 
 // The pay's hidden questions: the same for everybody.
 const PAY_STATED = `Does the vacancy state the pay as an amount or a range (a salary, a daily or hourly rate)? "Competitive
@@ -143,21 +158,16 @@ function templateSection(c: UserConfig): string {
 
 /**
  * rules/questions.md with the questions of the configuration in its places: {{filters}}, {{strengths}}, {{template}},
- * {{red_flags}}, {{score}}.
+ * {{red_flags}}, {{red_flags_ids}}, {{score}}.
  */
 export function renderQuestionRules(template: string, c = config()): string {
-  // The pay: whether it is stated before the amount, how far below after it.
-  const filters = c.filters.flatMap((f) => {
-    const own = [item(f.id, f.rule)];
-    if (f.warning) own.push(item(f.warning.id, f.warning.rule));
-    if (!f.pay) return own;
-    return [item(payIds(f.id).stated, PAY_STATED), ...own, item(payIds(f.id).far, payFar(f.id))];
-  });
+  const filters = c.filters.flatMap((f) => askedOf(f).map((q) => item(q.id, q.rule)));
   const parts: Record<string, string> = {
     filters: filters.join('\n'),
     strengths: c.strengths.map((s) => item(s.id, s.rule)).join('\n'),
     template: templateSection(c),
     red_flags: [item(c.redFlags.id, c.redFlags.rule), item(c.uniqueFit.id, c.uniqueFit.rule)].join('\n'),
+    red_flags_ids: `${c.redFlags.id} and ${c.uniqueFit.id}`,
     score: c.score.trim(),
   };
   return template.replace(/\{\{(\w+)\}\}/g, (all, k: string) => parts[k] ?? all);
