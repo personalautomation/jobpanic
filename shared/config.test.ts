@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { answerWord, answersFromList, cvTemplate, lineNumber, pickTemplate, resultSchema, templateOfFile, visibleQuestions } from './analysis.ts';
-import { type UserConfig, config, isConfig, lineIds, modelIds, newer, renderQuestionRules, setConfig } from './config.ts';
+import { type UserConfig, config, configProblems, freeId, isConfig, lineIds, modelIds, newer, renderQuestionRules, setConfig } from './config.ts';
 import { DEFAULT_CONFIG } from './default-config.ts';
 
 const TEMPLATE = fs.readFileSync(path.join(import.meta.dirname, '..', 'rules', 'questions.md'), 'utf8');
@@ -80,5 +80,24 @@ describe('another user\'s questions', () => {
     expect(newer(DEFAULT_CONFIG, later)).toBe(later);
     expect(newer(later, DEFAULT_CONFIG)).toBe(later);
     expect(isConfig({ ...DEFAULT_CONFIG, templates: [] })).toBe(false);
+  });
+});
+
+describe('an edited configuration', () => {
+  it('the built-in one has no problems but its empty profile', () => {
+    expect(configProblems({ ...DEFAULT_CONFIG, profile: 'p' })).toEqual([]);
+    expect(configProblems(DEFAULT_CONFIG)).toHaveLength(1);
+  });
+  it('an id twice, a bad id, a filter without a rule, two "not mine" are named', () => {
+    const c = {
+      ...DEFAULT_CONFIG, profile: 'p',
+      strengths: [...DEFAULT_CONFIG.strengths, { ...DEFAULT_CONFIG.strengths[0]!, id: 'q1' }, { ...DEFAULT_CONFIG.strengths[0]!, id: '1x' }],
+      filters: DEFAULT_CONFIG.filters.map((f, i) => (i === 1 ? { ...f, rule: ' ', notMine: true } : f)),
+    };
+    expect(configProblems(c)).toHaveLength(4);
+  });
+  it('a new id is one no question has', () => {
+    expect(freeId(DEFAULT_CONFIG, 's')).toBe('s1');
+    expect(freeId({ ...DEFAULT_CONFIG, strengths: [...DEFAULT_CONFIG.strengths, { ...DEFAULT_CONFIG.strengths[0]!, id: 's1' }] }, 's')).toBe('s2');
   });
 });

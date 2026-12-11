@@ -72,7 +72,7 @@ Fixed groups, the number of items in each is the user's. Each text that the user
 ## The first configuration
 The companion, finding no `config\jobpanic.json` (and the root folder there), writes one (`firstConfig`):
 `shared/default-config.ts` (dated 1970: a browser's copy, newer, wins at the next sync, so a deleted file comes back from
-the browser; a reset is the editor's button, phase 2) (the questions of 2026-12-11, their rules taken word for word from `rules/questions.md` of that
+the browser; a reset is the button on the Start tab) (the questions of 2026-12-11, their rules taken word for word from `rules/questions.md` of that
 day) with `rules/profile(.local).md` and `rules/fit(.local).md`. Before the first sync the extension uses the same, built
 in. The prompt built from it is the one of before but the line "The panel shows them as one line, 7." (checked against
 the sessions of that day). `rules/profile.local.md` is no longer read after that: the profile is edited in the
@@ -80,10 +80,17 @@ configuration.
 
 ## Phases
 1. **The configuration** (done 2026-12-11): the shape, the file and its sync, the prompt built from it, the panel, the
-   report, the resume and the dispute presets read it; the first configuration from today's. No editor yet: the file is
-   edited by hand (set `changedAt` to now), `saveUserConfig` in the extension is there for phase 2.
-2. **Settings screens** with a "?" hint at every field: Start (state of the companion, the key, the resumes, Gmail),
-   Access (provider, keys, Telegram, companion), Profile and filters, Resumes, Mail and applications, Models and folders.
+   report, the resume and the dispute presets read it; the first configuration from today's.
+2. **Settings screens** (done 2026-12-11; lib/SettingsForm.tsx, lib/ConfigEditor.tsx) with a "?" hint at every field:
+   Start (language, what is ready: the key, the companion, the profile, the resumes; the file: export, import, reset to
+   the built-in one), Access (provider, keys, companion, Hirify, Telegram), Profile and filters (profile, fit rules, the
+   filters with their properties, strengths, red flags, unique fit, score), Resumes (templates, the question that picks
+   one, the Position section), Mail and applications (Gmail label, time zone, the original posting search), Models and
+   folders. One "Save" for the settings and the configuration; an edited configuration is checked first
+   (`configProblems`: ids unique and well formed, rules and names filled, one "not mine", templates with a label and a
+   folder) and sent to the companion at once (`saveUserConfig`, then a sync). The ids of saved questions and templates
+   are fixed (older analyses and applications name them); a new question gets a free one (`freeId`: f1…, s1…). A
+   question's `disputes` are kept, not edited.
 3. **First-run wizard** (language → how it runs → key → profile → filters → resumes) and a **quick-start guide**.
 4. **Install options and the wiki**: extension only (API key), companion in WSL; releases built by GitHub Actions
    (extension zip, companion); `homepage_url` in the manifest and a link on the settings page; the wiki in English and

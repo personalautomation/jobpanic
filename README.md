@@ -16,9 +16,9 @@ so that you have the strength left for the applications themselves.
   are asked about the company to find the original posting (this can be turned off). See [PRIVACY.md](PRIVACY.md).
 
 It is a Chrome extension plus a small local companion (Node, in WSL on Windows). It was built for one candidate
-and is published as it is: the questions follow that candidate's search (a PM in Lisbon). To use it for yourself, put
-your profile and your questions in `Downloads\JobPanic\config\jobpanic.json` (made on the first start, see
-[docs/config.md](docs/config.md)) and, if needed, your own copies of the other rules as `rules/*.local.*`
+and is published as it is: the questions follow that candidate's search (a PM in Lisbon). To use it for yourself, write
+your profile, filters, strengths and resume templates on the settings page (tab “Profile and filters”; kept in
+`Downloads\JobPanic\config\jobpanic.json`, see [docs/config.md](docs/config.md)) and, if needed, your own copies of the other rules as `rules/*.local.*`
 (they stay out of git and win over the published ones). The interface speaks Russian and English. MIT License.
 
 Below: the details, in Russian.
@@ -126,10 +126,10 @@ rules/   промпт: профиль, что «моё», правила воп�
 4. Расширение: `cd extension && npm run build:win`, затем в Chrome `chrome://extensions` →
    режим разработчика → «Загрузить распакованное» → `C:\Users\<user>\Downloads\JobPanic\extension`.
 5. Профиль и вопросы: при первом запуске companion создаёт `Downloads\JobPanic\config\jobpanic.json` (профиль из
-   `rules/profile.local.md`, если он есть, иначе пример `rules/profile.md`; вопросы — как у автора). Опишите там себя, свои
-   фильтры, сильные стороны и шаблоны резюме и поставьте в `changedAt` текущее время ([docs/config.md](docs/config.md)). Так же можно
+   `rules/profile.local.md`, если он есть, иначе пример `rules/profile.md`; вопросы — как у автора). Опишите себя, свои
+   фильтры, сильные стороны и шаблоны резюме в настройках (вкладки «Профиль и фильтры», «Резюме»; [docs/config.md](docs/config.md)). Так же можно
    заменить любое правило: `rules/X.local.md` действует вместо `rules/X.md` и в git не попадает. Пересоберите расширение.
-6. Настройки (⚙ в панели): подписка или API-ключ, модель для анализа (по умолчанию Sonnet 5.5) и для поиска в интернете (Haiku 5.5), папки, порог Position, поиск первоисточника.
+6. Настройки (⚙ в панели; вкладки, у каждого поля «?» с подсказкой): подписка или API-ключ, модель для анализа (по умолчанию Sonnet 5.5) и для поиска в интернете (Haiku 5.5), папки, порог Position, поиск первоисточника.
 
 Обновления: после сборки панель показывает «⟳ Обновить». Правки `rules/*.md` и сервера (после
 `systemctl --user restart jobpanic-companion`) пересборки расширения не требуют.

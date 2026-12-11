@@ -27,7 +27,7 @@ not shown to the user. Only about this vacancy: the context gets nothing from ou
 ## Layout
 - `extension/` WXT + React MV3. The side panel is per tab (disabled globally, enabled for the clicked
   tab with `?tabId=`; other tabs show no panel). Click on the icon opens it and captures the page
-  (`lib/extract.ts`), gets the analysis (see "Working without the companion"), renders it. Settings page: `entrypoints/options`; its form (`lib/SettingsForm.tsx`) is also the dashboard's page ⚙ (`#settings`).
+  (`lib/extract.ts`), gets the analysis (see "Working without the companion"), renders it. Settings page: `entrypoints/options`; its form (`lib/SettingsForm.tsx`: tabs, a "?" hint at each field; the configuration's editor in `lib/ConfigEditor.tsx`) is also the dashboard's page ⚙ (`#settings`).
 - `companion/` Node (Hono, run with plain `node`, type stripping) on `127.0.0.1:7878`, systemd user
   service `jobpanic-companion`. Builds the prompt, calls Claude (`claude -p` on the subscription or the
   Anthropic API), saves the session, opens follow-up chats (`src/launch.ts`). `src/server.ts` is the app's setup (middleware,

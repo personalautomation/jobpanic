@@ -12,7 +12,7 @@ const KEY = 'userConfig';
 const ruleTexts = import.meta.glob<string>('../../rules/*.md', { query: '?raw', import: 'default', eager: true });
 /** A rule file as built in (the engine's rules too, until the first sync). */
 export const builtInRule = (f: string): string => ruleTexts[`../../rules/${localRuleName(f)}`] ?? ruleTexts[`../../rules/${f}`] ?? '';
-const BUILT_IN_CONFIG: UserConfig = { ...DEFAULT_CONFIG, profile: builtInRule('profile.md'), fit: builtInRule('fit.md') };
+export const BUILT_IN_CONFIG: UserConfig = { ...DEFAULT_CONFIG, profile: builtInRule('profile.md'), fit: builtInRule('fit.md') };
 
 /** The browser's copy; none before the first sync. */
 export const storedConfig = async (): Promise<UserConfig | undefined> => {
