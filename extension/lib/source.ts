@@ -57,17 +57,18 @@ async function check(c: Candidate, base: PageCapture, baseTitle: string): Promis
 }
 
 /**
- * Captures the page a tab shows once `loaded`, and compares it; the tab is left as it is. `movedOn`: the user's own tab
- * went elsewhere meanwhile, which is not this posting (null then).
+ * Captures the page a tab shows once `loaded`, and compares it; the tab is left as it is. In the user's own tab that may
+ * be a page the user went on to from the employer's (its form to apply): it is still this vacancy's (the user's
+ * decision, 2026-12-11), and linked as any other only when its text matches.
  */
-async function checkTab(tabId: number, loaded: Promise<void>, c: Candidate, base: PageCapture, baseTitle: string, movedOn = () => false): Promise<Checked | null> {
+async function checkTab(tabId: number, loaded: Promise<void>, c: Candidate, base: PageCapture, baseTitle: string): Promise<Checked | null> {
   try {
     await loaded;
     await new Promise((r) => setTimeout(r, 2500));
     const [inj] = await browser.scripting.executeScript({ target: { tabId }, func: capturePage });
     const page = inj?.result as PageCapture | undefined;
     const final = (await browser.tabs.get(tabId)).url ?? c.url;
-    if (!page?.description || movedOn()) return null;
+    if (!page?.description) return null;
     return {
       url: c.url,
       finalUrl: final,
@@ -235,52 +236,38 @@ export const originalJobDone = (key: string) => browser.storage.session.remove(k
 export async function openHirifyOriginal(tabId: number, links: string[], id: string, title: string, page: PageCapture, text: Promise<string | null>): Promise<SourceResult | null> {
   if (!links[0]) return null;
   // Where the first link led (after its redirects), read once when it commits: not later, when the user may have moved on.
-  // After it, a page the tab commits that is not a redirect during a page's load (a click there, an address typed) is the
-  // user moving on. A script's navigation after the load looks the same to Chrome and counts too: the posting is then not
-  // linked, pessimistic, which is left so (isleep — to confirm, 2026-12-11: no signal tells the two apart).
-  let resolveArrived = (_: string) => {};
-  const arrived = new Promise<string>((r) => (resolveArrived = r));
-  let came = false;
-  let movedOn = false;
-  const on = (d: { tabId: number; frameId: number; url: string; transitionQualifiers?: string[] }) => {
-    if (d.tabId !== tabId || d.frameId !== 0 || !isLink(d.url)) return;
-    // Only a redirect during the load: a click of the user that the server redirects carries 'server_redirect' too.
-    if (came) movedOn ||= !d.transitionQualifiers?.includes('client_redirect');
-    else (came = true), resolveArrived(d.url);
-  };
-  const timer = setTimeout(() => resolveArrived(''), 20_000);
-  browser.webNavigation.onCommitted.addListener(on);
-  try {
-    // Waited for from before the move: a fast page may finish before a listener added after it; the waiting page's own
-    // 'complete' does not count.
-    const loaded = waitForLoad(tabId, 20_000, waitingPage());
-    await browser.tabs.update(tabId, { url: links[0] });
-    const employer = await text;
-    const base = employer ? { ...page, description: employer } : page;
-    const sameText = !!employer && employer.trim() === page.description.trim();
-    for (const [n, url] of links.slice(0, 3).entries()) {
-      // The first link is checked in the tab that shows it, not in a second tab of the same page that comes and goes
-      // (the user's request, 2026-12-10); the others, rare, in a background tab each.
-      const c = n === 0 ? await checkTab(tabId, loaded, { url, method: 'hirify' }, base, title, () => movedOn) : await check({ url, method: 'hirify' }, base, title);
-      if (!c || !confident(c) || siteOf(c.finalUrl) === siteOf(page.url)) continue;
-      const shown = (await browser.tabs.get(tabId).catch(() => null))?.url ?? '';
-      if (canonicalUrl(shown) !== canonicalUrl(c.finalUrl)) await browser.tabs.update(tabId, { url: c.finalUrl });
-      await setOpenedFrom(tabId, { id, via: hostOf(page.url), similarity: pct(c.similarity), url: c.finalUrl, at: new Date().toISOString(), sameText, page: page.url });
-      return { status: 'found', method: c.method, url: c.finalUrl, similarity: pct(c.similarity), titleSimilarity: pct(c.titleSimilarity), checkedAt: new Date().toISOString() };
-    }
-    // The texts differ (a recruiter's post, a short page), but Hirify gave this link for this vacancy: the page the tab
-    // shows is still its, and its analysis joins the vacancy as its original, main link and company included (the user's
-    // decisions, 2026-12-04), only when the address names one vacancy: a list of jobs would join other vacancies to it.
-    // Nothing is saved as the search's result. Never a repeat by `sameText`: it is analysed itself. By the address the first
-    // link came to (`arrived`): a link that redirects is known by that one.
-    const shown = await arrived;
-    if (shown && siteOf(shown) !== siteOf(page.url) && namesOneJob(shown))
-      await setOpenedFrom(tabId, { id, via: hostOf(page.url), url: shown, at: new Date().toISOString(), page: page.url, byLink: true });
-    return null;
-  } finally {
-    browser.webNavigation.onCommitted.removeListener(on);
-    clearTimeout(timer);
+  const arrived = new Promise<string>((resolve) => {
+    const done = (url: string) => (browser.webNavigation.onCommitted.removeListener(on), clearTimeout(timer), resolve(url));
+    const on = (d: { tabId: number; frameId: number; url: string }) => d.tabId === tabId && d.frameId === 0 && isLink(d.url) && done(d.url);
+    const timer = setTimeout(() => done(''), 20_000);
+    browser.webNavigation.onCommitted.addListener(on);
+  });
+  // Waited for from before the move: a fast page may finish before a listener added after it; the waiting page's own
+  // 'complete' does not count.
+  const loaded = waitForLoad(tabId, 20_000, waitingPage());
+  await browser.tabs.update(tabId, { url: links[0] });
+  const employer = await text;
+  const base = employer ? { ...page, description: employer } : page;
+  const sameText = !!employer && employer.trim() === page.description.trim();
+  for (const [n, url] of links.slice(0, 3).entries()) {
+    // The first link is checked in the tab that shows it, not in a second tab of the same page that comes and goes
+    // (the user's request, 2026-12-10); the others, rare, in a background tab each.
+    const c = n === 0 ? await checkTab(tabId, loaded, { url, method: 'hirify' }, base, title) : await check({ url, method: 'hirify' }, base, title);
+    if (!c || !confident(c) || siteOf(c.finalUrl) === siteOf(page.url)) continue;
+    const shown = (await browser.tabs.get(tabId).catch(() => null))?.url ?? '';
+    if (canonicalUrl(shown) !== canonicalUrl(c.finalUrl)) await browser.tabs.update(tabId, { url: c.finalUrl });
+    await setOpenedFrom(tabId, { id, via: hostOf(page.url), similarity: pct(c.similarity), url: c.finalUrl, at: new Date().toISOString(), sameText, page: page.url });
+    return { status: 'found', method: c.method, url: c.finalUrl, similarity: pct(c.similarity), titleSimilarity: pct(c.titleSimilarity), checkedAt: new Date().toISOString() };
   }
+  // The texts differ (a recruiter's post, a short page), but Hirify gave this link for this vacancy: the page the tab
+  // shows is still its, and its analysis joins the vacancy as its original, main link and company included (the user's
+  // decisions, 2026-12-04), only when the address names one vacancy: a list of jobs would join other vacancies to it.
+  // Nothing is saved as the search's result. Never a repeat by `sameText`: it is analysed itself. By the address the first
+  // link came to (`arrived`): a link that redirects is known by that one.
+  const shown = await arrived;
+  if (shown && siteOf(shown) !== siteOf(page.url) && namesOneJob(shown))
+    await setOpenedFrom(tabId, { id, via: hostOf(page.url), url: shown, at: new Date().toISOString(), page: page.url, byLink: true });
+  return null;
 }
 
 /**

@@ -81,8 +81,6 @@ it('opens the tab with its panel and its job, then leads it to the page Hirify n
   const captured: number[] = [];
   vi.stubGlobal('crypto', { randomUUID: () => 'u1' });
   let final = 'https://acme.com/jobs/1';
-  // A page the tab commits while the first link is being read: a click of the user, or a redirect.
-  let then: { url: string; transitionQualifiers: string[] } | undefined;
   const committed = new Set<(d: object) => void>();
   // The page the tab is moved to loads a while after the waiting page's own load, which does not count.
   let linkLoaded = false;
@@ -99,7 +97,7 @@ it('opens the tab with its panel and its job, then leads it to the page Hirify n
     webNavigation: { onCommitted: { addListener: (on: (d: object) => void) => committed.add(on), removeListener: (on: (d: object) => void) => committed.delete(on) } },
     windows: { update: async () => {} },
     runtime: { getURL: (p: string) => `ext:${p}` },
-    scripting: { executeScript: async ({ target }: { target: { tabId: number } }) => (captured.push(linkLoaded ? target.tabId : -1), then && committed.forEach((on) => on({ tabId: 1, frameId: 0, ...then })), [{ result: { description: words('employer'), title: 'PM' } }]) },
+    scripting: { executeScript: async ({ target }: { target: { tabId: number } }) => (captured.push(linkLoaded ? target.tabId : -1), [{ result: { description: words('employer'), title: 'PM' } }]) },
     sidePanel: { setOptions: async () => {}, open: async ({ tabId }: { tabId: number }) => void panels.push(tabId) },
     storage: { session: { get: async (k: string) => ({ [k]: session[k] }), set: async (v: object) => void Object.assign(session, v), remove: async (k: string) => void delete session[k] } },
   });
@@ -122,23 +120,6 @@ it('opens the tab with its panel and its job, then leads it to the page Hirify n
     expect(opened).toHaveLength(1);
     expect(captured).toEqual([1]);
     expect(session['openedFrom:1']).toMatchObject({ id: 'S1', via: 'hirify.me', url: final });
-    // Moved on meanwhile by the user: what the tab shows now is not taken for the posting; still known as Hirify's link to
-    // one vacancy, by where the link led (byLink).
-    final = 'https://acme.com/jobs/123456';
-    then = { url: 'https://acme.com/jobs/123456/apply', transitionQualifiers: [] };
-    delete session['openedFrom:1'];
-    expect(await open(words('employer'))).toBeNull();
-    expect(session['openedFrom:1']).toMatchObject({ byLink: true, url: final });
-    // Also when the server redirects that click.
-    then = { ...then, transitionQualifiers: ['server_redirect'] };
-    delete session['openedFrom:1'];
-    expect(await open(words('employer'))).toBeNull();
-    expect(session['openedFrom:1']).toMatchObject({ byLink: true, url: final });
-    // A redirect of the page itself is not the user moving on.
-    then = { ...then, transitionQualifiers: ['client_redirect'] };
-    expect(await open(words('employer'))).toMatchObject({ status: 'found' });
-    then = undefined;
-    final = 'https://acme.com/jobs/1';
     // The same title is not enough, and a page of Hirify itself is not the original: open, not linked.
     for (const [text, url] of [[null, final], [words('employer'), 'https://hirify.me/jobs/8-pm']] as const) {
       final = url;
