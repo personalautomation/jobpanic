@@ -96,8 +96,13 @@ describe('an edited configuration', () => {
     };
     expect(configProblems(c)).toHaveLength(4);
   });
-  it('a new id is one no question has', () => {
-    expect(freeId(DEFAULT_CONFIG, 's')).toBe('s1');
-    expect(freeId({ ...DEFAULT_CONFIG, strengths: [...DEFAULT_CONFIG.strengths, { ...DEFAULT_CONFIG.strengths[0]!, id: 's1' }] }, 's')).toBe('s2');
+  it('a new id is one no question has, nor had (made of the time)', () => {
+    const a = freeId(DEFAULT_CONFIG, 's');
+    expect(a).toMatch(/^s[a-z0-9]+$/);
+    const b = freeId({ ...DEFAULT_CONFIG, strengths: [...DEFAULT_CONFIG.strengths, { ...DEFAULT_CONFIG.strengths[0]!, id: a }] }, 's');
+    expect(b).not.toBe(a);
+  });
+  it('a filter with half a warning is no configuration', () => {
+    expect(isConfig({ ...DEFAULT_CONFIG, filters: [{ ...DEFAULT_CONFIG.filters[0]!, warning: { id: 'x' } }] })).toBe(false);
   });
 });

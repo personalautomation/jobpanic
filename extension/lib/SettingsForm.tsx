@@ -170,6 +170,14 @@ export function SettingsForm({ standalone = false, first = 'start' }: { standalo
   const edited = JSON.stringify(c) !== savedConfig;
 
   const save = async () => {
+    try {
+      await saveAll();
+    } catch (e) {
+      void logProblem('settings not saved', e);
+      setStatus(tr('Не сохранено: ошибка браузера, она записана в журнал проблем.', 'Not saved: a browser error, written to the problem log.'));
+    }
+  };
+  const saveAll = async () => {
     if (edited) {
       const found = configProblems(c);
       if (found.length) {
@@ -338,10 +346,10 @@ export function SettingsForm({ standalone = false, first = 'start' }: { standalo
         </Field>
       </>
     ),
-    profile: <ProfileEditor c={c} set={setConfig} />,
+    profile: <ProfileEditor c={c} set={setConfig} saved={JSON.parse(savedConfig) as UserConfig} />,
     resumes: (
       <>
-        <ResumesEditor c={c} set={setConfig} />
+        <ResumesEditor c={c} set={setConfig} saved={JSON.parse(savedConfig) as UserConfig} />
         <Field
           label={tr('Раздел Position в резюме: от скольких ключевых слов', 'Position section in the resume: from how many keywords')}
           help={tr('Если ключевых слов из вакансии меньше (или анализ решил, что резюме их и так покрывает), раздел не добавляется, а старый удаляется.', 'With fewer keywords from the vacancy (or when the analysis found the resume already covers them) the section is not added, and an old one is removed.')}

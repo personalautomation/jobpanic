@@ -1,7 +1,7 @@
 // The editor of the user's configuration (docs/config.md): the settings' tabs "Profile and filters", "Resumes" and
 // "Mail" show their parts of it. It edits a copy; SettingsForm saves it (saveUserConfig) with the settings.
 import { type ReactNode, useState } from 'react';
-import { type Filter, type Question, type ResumeTemplate, type Text, type UserConfig, ID_PATTERN, freeId } from '../../shared/config.ts';
+import { type Filter, type Question, type ResumeTemplate, type Text, type UserConfig, freeId, say } from '../../shared/config.ts';
 import { tr } from '../../shared/i18n.ts';
 
 export type SetConfig = (c: UserConfig) => void;
@@ -56,21 +56,10 @@ const moved = <T,>(list: T[], from: number, to: number): T[] => {
   return l;
 };
 
-/** The parts every question has: its id (a new one only), name, wording and rule. */
-function QuestionFields<Q extends Question>({ q, onChange, isNew }: { q: Q; onChange: (q: Q) => void; isNew: boolean }) {
+/** The parts every question has: name, wording and rule (the id is made by the code and never changes). */
+function QuestionFields<Q extends Question>({ q, onChange }: { q: Q; onChange: (q: Q) => void }) {
   return (
     <>
-      {isNew && (
-        <Field
-          label={tr('Номер', 'Id')}
-          help={tr(
-            'Под ним ответ хранится в анализах. Латинские буквы, цифры и _. После сохранения не меняется: старые анализы читают ответ по нему.',
-            'The answer is kept under it in the analyses. Latin letters, digits and _. Fixed once saved: older analyses read their answer by it.',
-          )}
-        >
-          <input value={q.id} onChange={(e) => onChange({ ...q, id: e.target.value.trim() })} className={ID_PATTERN.test(q.id) ? '' : 'bad'} />
-        </Field>
-      )}
       <Field label={tr('Короткое название (строка в панели)', 'Short name (the line in the panel)')} help={tr('По-русски и по-английски: показывается на языке интерфейса.', 'In Russian and in English: shown in the interface language.')}>
         <TextPair value={q.short} onChange={(short) => onChange({ ...q, short })} />
       </Field>
@@ -98,7 +87,7 @@ const Flag = ({ checked, onChange, children }: { checked: boolean; onChange: (v:
 );
 
 /** A filter's own properties (docs/config.md "special cases as properties"). */
-function FilterFlags({ f, onChange }: { f: Filter; onChange: (f: Filter) => void }) {
+function FilterFlags({ f, onChange, warning }: { f: Filter; onChange: (f: Filter) => void; warning: () => NonNullable<Filter['warning']> }) {
   const without = <K extends keyof Filter>(k: K): Filter => {
     const { [k]: _, ...rest } = f;
     return rest as Filter;
@@ -116,7 +105,7 @@ function FilterFlags({ f, onChange }: { f: Filter; onChange: (f: Filter) => void
         <Flag checked={!!f.notMine} onChange={(v) => onChange(v ? { ...f, notMine: true } : without('notMine'))}>{tr('совсем не моя', 'not mine at all')}</Flag>
         <Flag checked={!!f.pay} onChange={(v) => onChange(v ? { ...f, pay: true } : without('pay'))}>{tr('это зарплата', 'this is the pay')}</Flag>
         <Flag checked={!!f.orange} onChange={(v) => onChange(v ? { ...f, orange: { ru: '', en: '' } } : without('orange'))}>{tr('оранжевый', 'orange')}</Flag>
-        <Flag checked={!!f.warning} onChange={(v) => onChange(v ? { ...f, warning: { id: `${f.id}_warn`, mark: { ru: '', en: '' }, rule: '' } } : without('warning'))}>
+        <Flag checked={!!f.warning} onChange={(v) => onChange(v ? { ...f, warning: warning() } : without('warning'))}>
           {tr('с предупреждением', 'with a warning')}
         </Flag>
       </div>
@@ -152,17 +141,10 @@ function Card({ title, moves, children }: { title: ReactNode; moves?: ReactNode;
   );
 }
 
-/** Ids saved before this editing: they are fixed (older analyses read their answers by them). */
-function useSavedIds(c: UserConfig) {
-  const [ids] = useState(() => new Set([...c.filters, ...c.strengths].map((q) => q.id)));
-  return ids;
-}
-
 const blank = (id: string): Question => ({ id, short: { ru: '', en: '' }, question: { ru: '', en: '' }, rule: '' });
 
 /** Profile and filters: the profile, the fit rules, the filters, the strengths, the red flags, the unique fit, the score. */
-export function ProfileEditor({ c, set }: { c: UserConfig; set: SetConfig }) {
-  const saved = useSavedIds(c);
+export function ProfileEditor({ c, set, saved }: { c: UserConfig; set: SetConfig; saved: UserConfig }) {
   const list = <K extends 'filters' | 'strengths'>(k: K) => ({
     change: (i: number, q: UserConfig[K][number]) => set({ ...c, [k]: c[k].map((x, j) => (j === i ? q : x)) }),
     move: (from: number, to: number) => set({ ...c, [k]: moved(c[k] as Question[], from, to) }),
@@ -170,7 +152,7 @@ export function ProfileEditor({ c, set }: { c: UserConfig; set: SetConfig }) {
   });
   const filters = list('filters');
   const strengths = list('strengths');
-  const title = (q: Question) => `${q.id} · ${q.short.ru || q.short.en || tr('(без названия)', '(no name)')}`;
+  const title = (q: Question) => say(q.short) || q.short.ru || q.short.en || tr('(без названия)', '(no name)');
   return (
     <>
       <Field
@@ -193,8 +175,13 @@ export function ProfileEditor({ c, set }: { c: UserConfig; set: SetConfig }) {
       <p className="hint">{tr('Вопросы «подходит или нет». Порядок — номера строк в панели и отчёте.', 'The “fits or not” questions. Their order gives the line numbers in the panel and the report.')}</p>
       {c.filters.map((f, i) => (
         <Card key={i} title={title(f)} moves={<Moves i={i} n={c.filters.length} move={filters.move} remove={() => filters.remove(i)} />}>
-          <QuestionFields q={f} isNew={!saved.has(f.id)} onChange={(q) => filters.change(i, q)} />
-          <FilterFlags f={f} onChange={(q) => filters.change(i, q)} />
+          <QuestionFields q={f} onChange={(q) => filters.change(i, q)} />
+          <FilterFlags
+            f={f}
+            onChange={(q) => filters.change(i, q)}
+            // Checked again: the saved one, with its id (older analyses keep its answers under it) and rule.
+            warning={() => saved.filters.find((x) => x.id === f.id)?.warning ?? { id: freeId(c, `${f.id}_w`), mark: { ru: '', en: '' }, rule: '' }}
+          />
         </Card>
       ))}
       <button type="button" onClick={() => set({ ...c, filters: [...c.filters, { ...blank(freeId(c, 'f')), fails: true }] })}>
@@ -205,17 +192,17 @@ export function ProfileEditor({ c, set }: { c: UserConfig; set: SetConfig }) {
       <p className="hint">{tr('Вопросы «чем вакансия мне особенно подходит»: их «да» поднимает оценку и попадает в дашборд.', 'The “what makes it a strong fit” questions: their yes raises the score and shows on the dashboard.')}</p>
       {c.strengths.map((s, i) => (
         <Card key={i} title={title(s)} moves={<Moves i={i} n={c.strengths.length} move={strengths.move} remove={() => strengths.remove(i)} />}>
-          <QuestionFields q={s} isNew={!saved.has(s.id)} onChange={(q) => strengths.change(i, q)} />
+          <QuestionFields q={s} onChange={(q) => strengths.change(i, q)} />
         </Card>
       ))}
       <button type="button" onClick={() => set({ ...c, strengths: [...c.strengths, blank(freeId(c, 's'))] })}>+ {tr('Сильная сторона', 'Strength')}</button>
 
       <h3>{tr('Красные флаги и особое совпадение', 'Red flags and unique fit')}</h3>
       <Card title={title(c.redFlags)}>
-        <QuestionFields q={c.redFlags} isNew={false} onChange={(redFlags) => set({ ...c, redFlags })} />
+        <QuestionFields q={c.redFlags} onChange={(redFlags) => set({ ...c, redFlags })} />
       </Card>
       <Card title={title(c.uniqueFit)}>
-        <QuestionFields q={c.uniqueFit} isNew={false} onChange={(uniqueFit) => set({ ...c, uniqueFit })} />
+        <QuestionFields q={c.uniqueFit} onChange={(uniqueFit) => set({ ...c, uniqueFit })} />
       </Card>
       <Field
         label={tr('Правила общей оценки (по-английски)', 'Rules of the overall score (in English)')}
@@ -228,10 +215,9 @@ export function ProfileEditor({ c, set }: { c: UserConfig; set: SetConfig }) {
 }
 
 /** Resumes: the master templates and the question that picks one. */
-export function ResumesEditor({ c, set }: { c: UserConfig; set: SetConfig }) {
+export function ResumesEditor({ c, set, saved }: { c: UserConfig; set: SetConfig; saved: UserConfig }) {
   const change = (i: number, t: ResumeTemplate) => set({ ...c, templates: c.templates.map((x, j) => (j === i ? t : x)) });
-  // Saved ones keep their id: the applications made from them name it.
-  const [saved] = useState(() => new Set(c.templates.map((t) => t.id)));
+
   return (
     <>
       <p className="hint">
@@ -242,26 +228,27 @@ export function ResumesEditor({ c, set }: { c: UserConfig; set: SetConfig }) {
       </p>
       {c.templates.map((t, i) => (
         <div className="row template" key={i}>
-          <input title={tr('Номер', 'Id')} value={t.id} readOnly={saved.has(t.id) && c.templates.filter((x) => x.id === t.id).length === 1} onChange={(e) => change(i, { ...t, id: e.target.value.trim() })} />
           <input title={tr('Название в панели', 'Label in the panel')} placeholder="PM" value={t.label} onChange={(e) => change(i, { ...t, label: e.target.value })} />
           <input title={tr('Папка в masterCV', 'Folder in masterCV')} placeholder="PM" value={t.folder} onChange={(e) => change(i, { ...t, folder: e.target.value })} />
-          <Moves
-            i={i}
-            n={c.templates.length}
-            move={(from, to) => set({ ...c, templates: moved(c.templates, from, to) })}
-            remove={c.templates.length > 1 ? () => set({ ...c, templates: c.templates.filter((_, j) => j !== i) }) : undefined}
-          />
+          {c.templates.length > 1 && (
+            <button
+              type="button"
+              title={tr('Удалить', 'Remove')}
+              onClick={() => {
+                // Older analyses name a template by its place among two (yes = the first): removing a saved one moves them.
+                if (saved.templates.some((x) => x.id === t.id) && !confirm(tr('Удалить сохранённый шаблон? Старые анализы могут показать другой шаблон резюме.', 'Remove a saved template? Older analyses may show another resume template.'))) return;
+                set({ ...c, templates: c.templates.filter((_, j) => j !== i) });
+              }}
+            >
+              ✕
+            </button>
+          )}
         </div>
       ))}
-      <div className="hint">{tr('Номер · название · папка. Порядок важен: при двух шаблонах «да» на вопрос ниже — первый.', 'Id · label · folder. The order matters: with two templates, yes to the question below is the first.')}</div>
+      <div className="hint">{tr('Название · папка. Порядок не меняется: при двух шаблонах «да» на вопрос ниже — первый, и старые анализы помнят его так.', 'Label · folder. The order does not change: with two templates, yes to the question below is the first, and older analyses remember it so.')}</div>
       <button
         type="button"
-        onClick={() => {
-          const ids = new Set(c.templates.map((t) => t.id));
-          let n = c.templates.length + 1;
-          while (ids.has(`t${n}`)) n++;
-          set({ ...c, templates: [...c.templates, { id: `t${n}`, label: '', folder: '' }] });
-        }}
+        onClick={() => set({ ...c, templates: [...c.templates, { id: freeId(c, 't'), label: '', folder: '' }] })}
       >
         + {tr('Шаблон', 'Template')}
       </button>
@@ -273,7 +260,7 @@ export function ResumesEditor({ c, set }: { c: UserConfig; set: SetConfig }) {
               ? tr('Два шаблона: «да» — первый, «нет» — второй.', 'Two templates: yes is the first, no the second.')
               : tr('Больше двух: модель отвечает номером шаблона.', 'More than two: the model answers with the template’s id.')}
           </p>
-          <QuestionFields q={c.templateQuestion} isNew={false} onChange={(templateQuestion) => set({ ...c, templateQuestion })} />
+          <QuestionFields q={c.templateQuestion} onChange={(templateQuestion) => set({ ...c, templateQuestion })} />
         </>
       ) : (
         <p className="hint">{tr('Один шаблон: модель не спрашивается, строка резюме всегда ведёт к нему.', 'One template: the model is not asked, the resume’s line always leads to it.')}</p>

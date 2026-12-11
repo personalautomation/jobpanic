@@ -80,13 +80,16 @@ export const setConfig = (c: UserConfig): void => {
 const isText = (v: unknown): v is Text => !!v && typeof (v as Text).ru === 'string' && typeof (v as Text).en === 'string';
 const isQuestion = (v: unknown): v is Question =>
   !!v && typeof (v as Question).id === 'string' && isText((v as Question).short) && isText((v as Question).question) && typeof (v as Question).rule === 'string';
+// A filter's own parts the code reads (a file imported by hand may have them half).
+const isFilter = (f: Filter): boolean =>
+  isQuestion(f) && (f.orange === undefined || isText(f.orange)) && (f.warning === undefined || (typeof f.warning.id === 'string' && isText(f.warning.mark) && typeof f.warning.rule === 'string'));
 
 /** Whole enough to build a prompt: anything else never replaces a good copy. */
 export const isConfig = (v: unknown): v is UserConfig => {
   const c = v as UserConfig;
   return (
     !!c && c.version === 1 && typeof c.changedAt === 'string' && typeof c.profile === 'string' && typeof c.fit === 'string' &&
-    Array.isArray(c.filters) && c.filters.every(isQuestion) && Array.isArray(c.strengths) && c.strengths.every(isQuestion) &&
+    Array.isArray(c.filters) && c.filters.every(isFilter) && Array.isArray(c.strengths) && c.strengths.every(isQuestion) &&
     Array.isArray(c.templates) && c.templates.length > 0 && c.templates.every((t) => typeof t?.id === 'string' && typeof t.label === 'string' && typeof t.folder === 'string') &&
     isQuestion(c.templateQuestion) && isQuestion(c.redFlags) && isQuestion(c.uniqueFit) && typeof c.score === 'string' &&
     typeof c.timezone === 'string' && typeof c.gmailLabel === 'string'
@@ -196,7 +199,7 @@ export function configProblems(c: UserConfig): string[] {
     if (!q.short.ru.trim() || !q.short.en.trim() || !q.question.ru.trim() || !q.question.en.trim())
       p.push(tr(`У вопроса ${q.id} не заполнено название или формулировка (нужны обе на двух языках).`, `The question ${q.id} lacks its name or wording (both are needed in both languages).`));
   }
-  for (const f of c.filters) if (f.warning && !f.warning.rule.trim()) p.push(tr(`У предупреждения ${f.warning.id} нет правила.`, `The warning ${f.warning.id} has no rule.`));
+  for (const f of c.filters) if (f.warning && !f.warning.rule?.trim()) p.push(tr(`У предупреждения ${f.warning.id} нет правила.`, `The warning ${f.warning.id} has no rule.`));
   if (c.filters.filter((f) => f.notMine).length > 1) p.push(tr('«Совсем не моя» может быть только у одного фильтра.', '“Not mine at all” can be set on one filter only.'));
   if (!c.templates.length) p.push(tr('Нужен хотя бы один шаблон резюме.', 'At least one resume template is needed.'));
   const tIds = c.templates.map((t) => t.id);
@@ -210,10 +213,14 @@ export function configProblems(c: UserConfig): string[] {
   return p;
 }
 
-/** A free id for a new question: the prefix and the first number no question has. */
+/**
+ * An id for a new question or template: never one a deleted question had, whose answers older analyses still keep (the
+ * time it was made, with the prefix). Not shown: a line shows its number.
+ */
 export function freeId(c: UserConfig, prefix: string): string {
-  const ids = new Set(allIds(c));
-  let n = 1;
-  while (ids.has(`${prefix}${n}`)) n++;
-  return `${prefix}${n}`;
+  const ids = new Set([...allIds(c), ...c.templates.map((t) => t.id)]);
+  const base = `${prefix}${Date.now().toString(36)}`;
+  let id = base;
+  for (let n = 1; ids.has(id); n++) id = `${base}_${n}`;
+  return id;
 }
