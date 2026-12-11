@@ -1,4 +1,5 @@
-import { type QuestionId, question } from './analysis.ts';
+import { question } from './analysis.ts';
+import { type Text, config, questionOf, say } from './config.ts';
 import { tr } from './i18n.ts';
 
 /**
@@ -20,84 +21,46 @@ export interface Feedback {
   value?: number;
   /** The text selected. */
   quote: string;
-  /** One of the part's ready answers (FEEDBACK_PRESETS), in the language it was given in. */
+  /** One of the part's ready answers (feedbackPresets), in the language it was given in. */
   preset?: string;
   comment: string;
   at: string;
 }
 
-/** q8 is a choice of template: nothing to dispute. */
-export type FeedbackField = 'score' | 'looking_for' | Exclude<QuestionId, 'q8'>;
+/** `score`, `looking_for` or a question's id (not the choice of the resume: nothing to dispute). */
+export type FeedbackField = string;
 
 /** The part's name as the user sees it. */
 export const feedbackLabel = (field: FeedbackField): string =>
   field === 'score' ? tr('Скоринг', 'Score') : field === 'looking_for' ? tr('Что они ищут', 'What they look for') : question(field);
 
+/** For a question of the configuration that has none of its own: which way the model is wrong. */
+const GENERIC: Text[] = [
+  { ru: 'Должно быть «Да»: модель недооценила', en: 'It should be “Yes”: the model underrated it' },
+  { ru: 'Должно быть «Нет»: модель переоценила', en: 'It should be “No”: the model overrated it' },
+  { ru: 'Этот признак здесь ничего не решает', en: 'This sign decides nothing here' },
+];
+
 /**
- * Three ready answers for each part, chosen for its question (the user's request, 2026-12-10): mostly which way the
- * model is wrong, so that the review knows where to turn the rule.
+ * Three ready answers for each part, chosen for its question (the user's request, 2026-12-10; a question's own `disputes` in
+ * the configuration): mostly which way the model is wrong, so that the review knows where to turn the rule. None: the part
+ * cannot be disputed.
  */
-export const FEEDBACK_PRESETS: Record<FeedbackField, () => string[]> = {
+export function feedbackPresets(field: FeedbackField): string[] {
   // Which way the rule should move.
-  score: () => [
-    tr('Этот фактор не влияет', 'This factor does not matter'),
-    tr('Влияет в другую сторону', 'It works the other way'),
-    tr('Вес не тот: влияет сильнее или слабее', 'Wrong weight: it matters more or less'),
-  ],
-  q1: () => [
-    tr('Это IT-роль: зря отсеяна', 'It is an IT role: wrongly rejected'),
-    tr('Это не IT-роль: зря пропущена', 'It is not an IT role: wrongly passed'),
-    tr('Этот признак не говорит, IT ли роль', 'This sign says nothing about IT'),
-  ],
-  q2: () => [
-    // The user's own words (2026-12-10).
-    tr('Модель не права: высок риск, что из Лиссабона можно', 'The model is wrong: quite likely it can be done from Lisbon'),
-    tr('Модель не права: из Португалии / Лиссабона нельзя', 'The model is wrong: not possible from Portugal / Lisbon'),
-    tr('Эта фраза о локации ничего не решает', 'This phrase about the location decides nothing'),
-  ],
-  q3: () => [
-    tr('Язык желателен, а не обязателен', 'The language is desirable, not required'),
-    tr('Язык обязателен: модель пропустила', 'The language is required: the model missed it'),
-    tr('Это не о языке работы', 'This is not about the working language'),
-  ],
-  qs: () => [
-    tr('Зарплата прочитана неверно (валюта, период, ставка)', 'The pay is read wrong (currency, period, rate)'),
-    tr('Зарплата не указана: модель её додумала', 'No pay is stated: the model made it up'),
-    tr('Дотягивает до минимума', 'It reaches the minimum'),
-  ],
-  q4: () => [
-    tr('AI не в фокусе: упомянут вскользь', 'AI is not the focus: only mentioned'),
-    tr('AI в фокусе: модель недооценила', 'AI is the focus: the model underrated it'),
-    tr('Этот признак не про AI', 'This sign is not about AI'),
-  ],
-  q5: () => [
-    tr('DWH/BI не в фокусе: упомянуты вскользь', 'DWH/BI is not the focus: only mentioned'),
-    tr('DWH/BI в фокусе: модель недооценила', 'DWH/BI is the focus: the model underrated it'),
-    tr('Этот признак не про DWH/BI', 'This sign is not about DWH/BI'),
-  ],
-  q6: () => [
-    tr('Компания не из фармы/healthcare', 'The company is not in pharma/healthcare'),
-    tr('Компания из фармы/healthcare: модель пропустила', 'The company is in pharma/healthcare: the model missed it'),
-    tr('Этот признак не про отрасль', 'This sign is not about the industry'),
-  ],
-  q7: () => [
-    tr('Компания не из крипто/банкинга', 'The company is not in crypto/banking'),
-    tr('Компания из крипто/банкинга: модель пропустила', 'The company is in crypto/banking: the model missed it'),
-    tr('Этот признак не про отрасль', 'This sign is not about the industry'),
-  ],
-  q9: () => [
-    tr('Это не красный флаг', 'This is no red flag'),
-    tr('Флаг серьёзнее, чем сказано', 'The flag is more serious than said'),
-    tr('Флаг пропущен (в комментарии)', 'A flag is missing (in the comment)'),
-  ],
-  q10: () => [
-    tr('Не уникально: уже есть в сильных сторонах', 'Not unique: already among the strengths'),
-    tr('Это не про меня', 'This is not about me'),
-    tr('Сильнее, чем сказано', 'Stronger than said'),
-  ],
-  looking_for: () => [
-    tr('Взято не из требований (о компании, бонусы, процесс)', 'Not from the requirements (about us, perks, process)'),
-    tr('Упущено главное требование', 'The main requirement is missing'),
-    tr('Не так сформулировано (в комментарии)', 'Worded wrong (in the comment)'),
-  ],
-};
+  if (field === 'score')
+    return [
+      tr('Этот фактор не влияет', 'This factor does not matter'),
+      tr('Влияет в другую сторону', 'It works the other way'),
+      tr('Вес не тот: влияет сильнее или слабее', 'Wrong weight: it matters more or less'),
+    ];
+  if (field === 'looking_for')
+    return [
+      tr('Взято не из требований (о компании, бонусы, процесс)', 'Not from the requirements (about us, perks, process)'),
+      tr('Упущено главное требование', 'The main requirement is missing'),
+      tr('Не так сформулировано (в комментарии)', 'Worded wrong (in the comment)'),
+    ];
+  if (field === config().templateQuestion.id) return [];
+  const q = questionOf(field);
+  return q ? (q.disputes?.length ? q.disputes : GENERIC).map(say) : [];
+}

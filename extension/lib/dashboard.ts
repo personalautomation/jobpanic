@@ -1,6 +1,7 @@
 // Every vacancy with what is known about it, for the dashboard. Made in the browser from its own copies, so it works
 // without the companion.
-import { type AnalysisResult, type QuestionId, type Template, appTemplate, failedFilters } from '../../shared/analysis.ts';
+import { type AnalysisResult, type QuestionId, type Template, answerOf, appTemplate, failedFilters } from '../../shared/analysis.ts';
+import { config } from '../../shared/config.ts';
 import { sameCompany } from '../../shared/company.ts';
 import type { MailKind, MailRef } from '../../shared/mail.ts';
 import { meetingEnd, meetingsOf, nextMeeting, tookPlace } from './meetings.ts';
@@ -39,9 +40,10 @@ export type Todo = 'meeting' | 'reply' | 'draft' | 'mine' | 'quiet' | 'fits';
  * (`turn` in application.json); that holds until a letter or a mark after it.
  */
 export type Turn = 'me' | 'them' | 'both' | 'meeting';
-export type Focus = 'ai' | 'dwh' | 'pharma' | 'finance';
-
-const FOCUS: Record<Focus, QuestionId> = { ai: 'q4', dwh: 'q5', pharma: 'q6', finance: 'q7' };
+/** A strength of the configuration said yes (its id). */
+export type Focus = QuestionId;
+/** The filter whose "no" means not mine at all (q1). */
+const notMineId = () => config().filters.find((f) => f.notMine)?.id ?? '';
 export const DAY = 86_400_000;
 export const QUIET_DAYS = 7;
 
@@ -153,7 +155,7 @@ export interface Source {
  * (q1 no). Another filter failed is no outcome: the user is asked (their report, 2026-12-04).
  */
 export const isDecided = (v: Pick<Vacancy, 'sent' | 'phase' | 'resolution' | 'failed'>): boolean =>
-  v.sent || !!v.resolution || (v.phase === 'unfit' && v.failed.includes('q1'));
+  v.sent || !!v.resolution || (v.phase === 'unfit' && v.failed.includes(notMineId()));
 
 /**
  * Still the user's to decide (the user's decisions, 2026-12-08): neither decided (`isDecided`) nor going on, which always has
@@ -324,7 +326,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     analysed: !!main,
     ...(analyses.length && { analysedAt: analyses.map((x) => x.createdAt).sort()[0] }),
     failed,
-    focus: main ? (Object.keys(FOCUS) as Focus[]).filter((f) => main.result.answers[FOCUS[f]]?.answer === 'yes') : [],
+    focus: main ? config().strengths.map((x) => x.id).filter((id) => answerOf(main.result, id)?.answer === 'yes') : [],
     site: hostOf(main?.url.startsWith('linkedin:') ? 'https://linkedin.com' : (main?.url ?? app?.urls?.[0] ?? '')),
     links: vacancyLinks(app, ...analyses.map((x) => x.url)),
     sameCompany: 0,
@@ -341,7 +343,7 @@ type WorkFields = Pick<Vacancy, 'appliedAt' | 'sent' | 'userOutcome' | 'phase' |
 /** An outcome of the user's that is a decision (an offer is not). */
 const decisionAt = (o: Outcome | undefined) => (o && o.at && o.kind !== 'offer' ? o.at : undefined);
 /** When a vacancy not sent was decided: an outcome of the user's or the model's "not mine at all", whichever came first. */
-const refusedAt = (v: WorkFields) => [decisionAt(v.userOutcome), v.phase === 'unfit' && v.failed.includes('q1') ? v.analysedAt : undefined].filter((x): x is string => !!x).sort()[0];
+const refusedAt = (v: WorkFields) => [decisionAt(v.userOutcome), v.phase === 'unfit' && v.failed.includes(notMineId()) ? v.analysedAt : undefined].filter((x): x is string => !!x).sort()[0];
 
 /**
  * The user's work on each of the last days, the oldest first (the user's decision, 2026-12-08: every decision counts):

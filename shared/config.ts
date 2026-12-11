@@ -1,0 +1,161 @@
+// The user's configuration (docs/config.md): the profile, the questions of the analysis, the master resumes, the Gmail
+// label. Stored by the companion in <root>\config\jobpanic.json, cached in the browser; the code reads the one in effect
+// through config(), set by each side when it loads (companion/src/user-config.ts, extension/lib/user-config.ts).
+import { DEFAULT_CONFIG } from './default-config.ts';
+import { tr } from './i18n.ts';
+
+/** A text the user sees, in both interface languages. */
+export interface Text {
+  ru: string;
+  en: string;
+}
+export const say = (t: Text): string => tr(t.ru, t.en);
+
+/** One question of the analysis. `rule`: how the model answers it (English, read as part of the prompt). */
+export interface Question {
+  id: string;
+  short: Text;
+  question: Text;
+  rule: string;
+  /** Three ready answers of a dispute of its justification (lib/Disputable.tsx); none = the generic ones. */
+  disputes?: Text[];
+}
+
+export interface Filter extends Question {
+  /** Its "no" = the job is not mine at all: the red banner, no resume (q1). */
+  notMine?: boolean;
+  /** Its "no" fails the vacancy. */
+  fails?: boolean;
+  /** Its "no" is orange, not red, with this tooltip: the user may apply anyway (q2, the pay). */
+  orange?: Text;
+  /** A hidden question asked with it: its "yes" puts `mark` on this line, opens the red flags, fails nothing («нужен PT»). */
+  warning?: { id: string; mark: Text; rule: string };
+  /**
+   * The pay against the minimum of the profile: shown only when the vacancy states the pay (the hidden `<id>_stated`);
+   * its "no" is red when far below (`<id>_far`), and opens the red flags.
+   */
+  pay?: boolean;
+}
+
+/** A master resume: its folder in masterCV and the short name shown (PM, Dir). */
+export interface ResumeTemplate {
+  id: string;
+  label: string;
+  folder: string;
+}
+
+export interface UserConfig {
+  version: 1;
+  /** When it was last edited: the newer copy wins between the browser and the disk. */
+  changedAt: string;
+  /** Who the candidate is: the prompt's <candidate_profile>. */
+  profile: string;
+  /** Which roles are "mine": the prompt's <fit_rules>. */
+  fit: string;
+  filters: Filter[];
+  strengths: Question[];
+  /** 1…N; with one the choice is not asked. */
+  templates: ResumeTemplate[];
+  /** Which master resume (id q8): with two templates "yes" = the first. */
+  templateQuestion: Question;
+  /** q9. */
+  redFlags: Question;
+  /** q10. */
+  uniqueFit: Question;
+  /** The rules of the overall score. */
+  score: string;
+  /** IANA time zone of the candidate: a meeting time in a letter that names none. */
+  timezone: string;
+  /** The Gmail label of letters about the job search. */
+  gmailLabel: string;
+}
+
+let current: UserConfig = DEFAULT_CONFIG;
+/** The configuration in effect. */
+export const config = (): UserConfig => current;
+export const setConfig = (c: UserConfig): void => {
+  current = c;
+};
+
+const isText = (v: unknown): v is Text => !!v && typeof (v as Text).ru === 'string' && typeof (v as Text).en === 'string';
+const isQuestion = (v: unknown): v is Question =>
+  !!v && typeof (v as Question).id === 'string' && isText((v as Question).short) && isText((v as Question).question) && typeof (v as Question).rule === 'string';
+
+/** Whole enough to build a prompt: anything else never replaces a good copy. */
+export const isConfig = (v: unknown): v is UserConfig => {
+  const c = v as UserConfig;
+  return (
+    !!c && c.version === 1 && typeof c.changedAt === 'string' && typeof c.profile === 'string' && typeof c.fit === 'string' &&
+    Array.isArray(c.filters) && c.filters.every(isQuestion) && Array.isArray(c.strengths) && c.strengths.every(isQuestion) &&
+    Array.isArray(c.templates) && c.templates.length > 0 && c.templates.every((t) => typeof t?.id === 'string' && typeof t.label === 'string' && typeof t.folder === 'string') &&
+    isQuestion(c.templateQuestion) && isQuestion(c.redFlags) && isQuestion(c.uniqueFit) && typeof c.score === 'string' &&
+    typeof c.timezone === 'string' && typeof c.gmailLabel === 'string'
+  );
+};
+
+/** The newer of two copies (the disk's and the browser's); on a tie the first. */
+export const newer = (a: UserConfig, b: UserConfig): UserConfig => (Date.parse(b.changedAt) > Date.parse(a.changedAt) ? b : a);
+
+export const payIds = (id: string) => ({ stated: `${id}_stated`, far: `${id}_far` });
+
+/** The lines in their order: the number a line shows is its place here (lineNumber). */
+export function lineIds(c = config()): string[] {
+  return [...c.filters.map((f) => f.id), ...c.strengths.map((s) => s.id), ...(c.templates.length > 1 ? [c.templateQuestion.id] : []), c.redFlags.id, c.uniqueFit.id];
+}
+
+/** What the model answers: the lines and the hidden questions. */
+export function modelIds(c = config()): string[] {
+  // As the rules list them (renderQuestionRules): whether the pay is stated before its amount, the rest after the line.
+  const own = (f: Filter) => [...(f.pay ? [payIds(f.id).stated] : []), f.id, ...(f.warning ? [f.warning.id] : []), ...(f.pay ? [payIds(f.id).far] : [])];
+  return [
+    ...c.filters.flatMap(own),
+    ...lineIds(c).filter((id) => !c.filters.some((f) => f.id === id)),
+  ];
+}
+
+/** Asked later than the others: an older raw answer without them is still read. */
+export const optionalIds = (c = config()): string[] =>
+  c.filters.flatMap((f) => [...(f.warning ? [f.warning.id] : []), ...(f.pay ? [f.id, payIds(f.id).stated, payIds(f.id).far] : [])]);
+
+/** The question of an id, of any group. */
+export const questionOf = (id: string, c = config()): Question | undefined =>
+  [...c.filters, ...c.strengths, c.templateQuestion, c.redFlags, c.uniqueFit].find((x) => x.id === id);
+export const filterOf = (id: string, c = config()): Filter | undefined => c.filters.find((f) => f.id === id);
+
+// The pay's hidden questions: the same for everybody.
+const PAY_STATED = `Does the vacancy state the pay as an amount or a range (a salary, a daily or hourly rate)? "Competitive
+  salary", "attractive package" or a bonus alone are no amount: answer no. Quote the amount.`;
+const payFar = (id: string) => `Is the stated pay far below the minimum: the top of the range, converted as in ${id}, under two thirds of the
+  minimum? Not shown, it only colours ${id}. When the pay is not stated or reaches the minimum, the answer is no. Answer it once.`;
+
+const item = (id: string, rule: string) => `- ${id} ${rule.trim()}`;
+
+/** The choice of the master resume: one question for two templates, the template's id for more, none for one. */
+function templateSection(c: UserConfig): string {
+  if (c.templates.length < 2) return '';
+  const q = c.templateQuestion;
+  const rule = c.templates.length === 2 ? q.rule : `${q.rule.trim()}\n  Answer with the id of the template: ${c.templates.map((t) => `${t.id} (${t.label})`).join(', ')}.`;
+  return `Template:\n${item(q.id, rule)}\n`;
+}
+
+/**
+ * rules/questions.md with the questions of the configuration in its places: {{filters}}, {{strengths}}, {{template}},
+ * {{red_flags}}, {{score}}.
+ */
+export function renderQuestionRules(template: string, c = config()): string {
+  // The pay: whether it is stated before the amount, how far below after it.
+  const filters = c.filters.flatMap((f) => {
+    const own = [item(f.id, f.rule)];
+    if (f.warning) own.push(item(f.warning.id, f.warning.rule));
+    if (!f.pay) return own;
+    return [item(payIds(f.id).stated, PAY_STATED), ...own, item(payIds(f.id).far, payFar(f.id))];
+  });
+  const parts: Record<string, string> = {
+    filters: filters.join('\n'),
+    strengths: c.strengths.map((s) => item(s.id, s.rule)).join('\n'),
+    template: templateSection(c),
+    red_flags: [item(c.redFlags.id, c.redFlags.rule), item(c.uniqueFit.id, c.uniqueFit.rule)].join('\n'),
+    score: c.score.trim(),
+  };
+  return template.replace(/\{\{(\w+)\}\}/g, (all, k: string) => parts[k] ?? all);
+}

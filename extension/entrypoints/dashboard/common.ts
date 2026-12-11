@@ -1,3 +1,4 @@
+import { shortQuestion } from '../../../shared/analysis.ts';
 import { locale, tr } from '../../../shared/i18n.ts';
 import { mailKindLabel } from '../../../shared/mail.ts';
 import { isAtsHost } from '../../../shared/urls.ts';
@@ -23,7 +24,8 @@ export const todoText = (t: Todo): { label: string; hint: string } =>
     fits: { label: tr('Подходят, отклика нет', 'Fit, no application'), hint: tr('Прошли все фильтры, но папки отклика нет', 'Passed every filter, but there is no application folder') },
   })[t];
 
-export const focusLabel = (f: Focus): string => ({ ai: 'AI', dwh: 'DWH/BI', pharma: tr('фарма', 'pharma'), finance: tr('крипто/банки', 'crypto/banking') })[f];
+/** A strength's short name, without its question mark. */
+export const focusLabel = (f: Focus): string => shortQuestion(f).replace(/\s*\?$/, '');
 
 export const siteLabel = (site: string): string =>
   !site ? tr('неизвестно', 'unknown')

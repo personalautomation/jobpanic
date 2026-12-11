@@ -22,6 +22,7 @@ import { type ContinueTarget, openClaude } from '../launch.ts';
 import { reviewInstructions, writeReview } from '../feedback.ts';
 import { runLlm } from '../llm.ts';
 import { readRules } from '../prompt.ts';
+import { offerUserConfig, useUserConfig } from '../user-config.ts';
 import { markShown, saveSession, saveTimings, sessionDir, sessionInstructions, shownAt } from '../sessions.ts';
 import { promptPrint } from '../prompt-print.ts';
 import { VERSION } from '../version.ts';
@@ -213,6 +214,15 @@ export function analysisRoutes(app: Hono) {
     if (!settings?.provider) return c.json({ error: tr('Нет настроек (settings.provider).', 'No settings (settings.provider).') }, 400);
     const { body, status } = await analyzeVacancy(page, settings, { force, sourceOf, since });
     return c.json(body, status);
+  });
+
+  /**
+   * The user's configuration (docs/config.md): the browser's copy is kept when it is newer than the disk's; the answer is the
+   * one in effect, for the browser's copy.
+   */
+  app.post('/config', async (c) => {
+    const b = await bodyOf<{ settings?: Folders; config?: unknown }>(c);
+    return c.json(b.config === undefined ? useUserConfig(b.settings) : offerUserConfig(b.config, b.settings));
   });
 
   /** The rules, for the extension's own copy of them; with the folders, the master resumes too. */

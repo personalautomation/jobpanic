@@ -56,12 +56,13 @@ interface State {
   /** Of the last check that did something. */
   report?: MailReport;
   /**
-   * Letters about work to get the label WORK_LABEL in Gmail (tried again by each check); `workLabel` is its id. One by one:
+   * Letters about work to get the label of the configuration (gmailLabel) in Gmail (tried again by each check); `workLabel` is its id, `workLabelName` its name then. One by one:
    * Gmail refuses label_thread for many threads ("The caller does not have permission"), never label_message. A string: the id
    * of a thread from before, which is its first letter's.
    */
   toLabel?: (string | MailBrief)[];
   workLabel?: string;
+  workLabelName?: string;
   /**
    * Hirify's refusals of applications that are no vacancy here (sent on Hirify without an analysis): to the trash in Gmail
    * (the user's decision, 2026-12-03), their texts in <root>/mail/hirify first; tried again by each check.

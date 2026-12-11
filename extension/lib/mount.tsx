@@ -2,6 +2,7 @@ import { type ReactNode, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BuildBadge } from './BuildBadge.tsx';
 import { initLang } from './lang.ts';
+import { loadUserConfig } from './user-config.ts';
 import { watchErrors } from './problems.ts';
 import './style.css';
 
@@ -12,5 +13,6 @@ import './style.css';
 export function mount(page: ReactNode, badge = true): void {
   watchErrors();
   const corner = badge && <div className="corner-badge"><BuildBadge onlyStale /></div>;
-  initLang().then(() => createRoot(document.getElementById('root')!).render(<StrictMode>{page}{corner}</StrictMode>));
+  // The configuration too: the questions' names and order are read while rendering.
+  Promise.all([initLang(), loadUserConfig()]).then(() => createRoot(document.getElementById('root')!).render(<StrictMode>{page}{corner}</StrictMode>));
 }

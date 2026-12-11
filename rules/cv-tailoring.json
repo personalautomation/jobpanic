@@ -1,17 +1,18 @@
 {
   "_comment_retro": "Reviewed against the real applications on 2026-12-08 (107 applications up to that day: which proposed edits the user kept, which titles he changed by hand). Next retrospective about 2027-01-08: look only at applications created from 2026-12-08 on (application.json createdAt), comparing each sent resume with changes.md.",
-  "_comment": "Resume summary clause by industry. The clause goes right after the anchor text (before the sentence's full stop) in the summary of the chosen master resume. The industry comes from questions 6 (pharma), q7_crypto and q7_banking: a clause only when its question is yes with confidence >= 50%, crypto winning over banking; one clause only: between pharma and crypto/banking the more confident answer wins (summaryIndustry in companion/src/cv.ts).",
+  "_comment": "Resume summary clause by industry. Keys: template ids (summaryAnchors) and strength ids of the configuration (summaryClauses; docs/config.md). The clause goes right after the anchor text (before the sentence's full stop) in the summary of the chosen master resume. A clause only when its strength is yes with confidence >= 50%; one clause only: the most confident, on a tie the first here, but summaryClauseWins: a strength's clause wins over those listed whatever their confidence (crypto over banking: its clause names both; summaryIndustry in companion/src/cv.ts).",
   "summaryAnchors": {
     "standard": "in several companies)",
     "pmo": "Data Warehouse"
   },
   "summaryClauses": {
-    "crypto": ", including fintech, crypto and banking",
-    "pharma": ", mostly in regulated areas (banking, pharma)",
-    "banking": ", mostly in regulated areas (fintech, banking)"
+    "q7_crypto": ", including fintech, crypto and banking",
+    "q6": ", mostly in regulated areas (banking, pharma)",
+    "q7_banking": ", mostly in regulated areas (fintech, banking)"
   },
-  "_comment_titles": "When the vacancy is about AI (q4 = yes, line 5), the suffixes are appended to the 1st and 2nd job titles of the Experience section: paragraphs with style positionTitleStyle after the 'Experience' heading. Matched by structure, not by text, so the titles themselves can change. Each suffix is one tracked insertion at the end of the title.",
+  "_comment_titles": "When a strength of aiTitleSuffixesWhen is yes (q4, AI), the suffixes are appended to the 1st and 2nd job titles of the Experience section: paragraphs with style positionTitleStyle after the 'Experience' heading. Matched by structure, not by text, so the titles themselves can change. Each suffix is one tracked insertion at the end of the title.",
   "_comment_format": "Formatting of the appended suffix, on top of the title's own: bold true/false, size in points. Omit a key to keep the title's value.",
+  "summaryClauseWins": { "q7_crypto": ["q7_banking"] },
   "aiTitleSuffixFormat": { "bold": false, "sizePt": 10 },
   "_comment_rename": "renameTitles: for these templates the first N job titles of Experience are renamed to the core of the vacancy's position (coreTitle in companion/src/cv.ts): 'Senior ' + [AI, 1st title only, when an AI word stands before the role word] + [Technical|Tech|IT] + one of Project, Program, Product, Delivery, Release, Account, Integration, Operations + Manager or Lead (Coordinator -> Manager). Qualifiers, levels and everything after a dash, comma, bracket, '&' or the role word are dropped; '/' alternatives: Project and Program split between the 1st and 2nd title, Product goes next to them. No such core = the titles stay as in the master and the panel says so.",
   "_comment_delivery": "deliveryTitle: for these templates the index-th job title (from 1) becomes title when the vacancy's position matches when (a case-insensitive regex).",
@@ -24,6 +25,7 @@
   "renameTitles": { "standard": 2 },
   "positionTitleStyle": "Heading2",
   "experienceHeading": "Experience",
+  "aiTitleSuffixesWhen": ["q4"],
   "aiTitleSuffixes": {
     "standard": [
       ", Owner of SClaude (AI orchestration for AI adoption and AI process transformation)",

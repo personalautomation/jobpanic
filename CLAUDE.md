@@ -32,16 +32,22 @@ not shown to the user. Only about this vacancy: the context gets nothing from ou
   service `jobpanic-companion`. Builds the prompt, calls Claude (`claude -p` on the subscription or the
   Anthropic API), saves the session, opens follow-up chats (`src/launch.ts`). `src/server.ts` is the app's setup (middleware,
   `/health`, `/problems`, start); the routes are in `src/routes/*.ts` by group, their shared helpers in `src/routes/common.ts`.
-- `shared/` what the companion and the extension must do the same way: `analysis.ts` (JSON schema, question wording,
+- `shared/` what the companion and the extension must do the same way: `config.ts` (the user's configuration: profile,
+  questions, master resumes, Gmail label; `default-config.ts` the first one), `analysis.ts` (JSON schema, question wording,
   post-processing, report format), `company.ts` (same company), `prompt.ts`, `api.ts` (the API request and reading its answer; each side sends it with
   its own SDK client), `price.ts`, `match.ts` (repeats), `hirify.ts` (the Hirify queue's state), `handoff.ts`, `source.ts` (web search prompt), `once.ts` (a paid call on its way is joined).
-- `rules/*.md` the prompt. The companion reads them from disk on every request; the extension has its own copy (below).
+- The user's configuration (`docs/config.md`): `<root>\config\jobpanic.json`, edited in the browser, cached there, the newer
+  copy wins (`/config` with each sync). Everything about the one candidate is there: the profile, the fit rules, each
+  question's rule, short name and wording, the master resumes (PM/Dir), the Gmail label, the time zone. The code reads the
+  one in effect with `config()`; the companion writes the first one from what was in effect (`firstConfig`).
+- `rules/*.md` the generic prompt (`questions.md` has the places of the configuration's questions, `{{filters}}`…). The companion reads them from disk on every request; the extension has its own copy (below).
   `rules/X.local.md` (or `.json`) is the user's own copy and wins over `rules/X.md` (`localRuleName` in shared/prompt.ts, used by `ruleFile` in config.ts and the built-in rules in engine.ts):
   the published files are an example (`profile.md` is made up), the `.local` ones stay out of git. Improve the rule in effect: the `.local` one when there is one.
 
 ## Features: each in its own document (read it before changing that part, and keep it in step)
 The details of each part, with the user's decisions, are in `docs/`. Before changing a part, read its document; a change
 that makes it say other than the code does updates it in the same commit, as this file. Reviews read the documents of the parts the change touches.
+- `docs/config.md` — The user's configuration (for other users): its shape, where it lives, the phases (settings screens, wizard, install options, wiki). Code: shared/config.ts, default-config.ts, companion/src/user-config.ts, extension/lib/user-config.ts.
 - `docs/vacancies.md` — Same vacancy, repeats, vacancy folders, the main link, status, History (☰). Code: shared/urls.ts, shared/match.ts, companion/src/applications.ts, main-url.ts, cost.ts, extension History.
 - `docs/hirify.md` — Hirify: the API, the original, the queue window, letters offering a job, applications sent there. Code: extension/lib/hirify*.ts, HirifyOriginal.tsx, original-job.ts, entrypoints/hirify, shared/hirify.ts, companion/src/telegram.ts (queue), hirify-prepare.ts, hirify-vacancy.ts and prompt-print.ts (the queue prepared ahead), saved-settings.ts.
 - `docs/dashboard.md` — Dashboard, the vacancy's page, outcomes, phase and todo, notes, manual applications, deletion, editing by hand. Code: extension/lib/dashboard.ts, decision.ts, stage.ts, outcome.ts, entrypoints/dashboard, entrypoints/vacancy, companion/src/manual.ts, remove.ts, edit.ts, join.ts.
@@ -139,14 +145,14 @@ Only our extension may call the companion: the first `chrome-extension://` origi
 
 ## Session logs (use them to improve the prompts)
 `C:\Users\<user>\Downloads\JobPanic\sessions\<date_time>_<company>_<title>\` (from WSL: `/mnt/c/Users/<user>/Downloads/JobPanic/sessions/`), one folder per analysis: `vacancy.md`, `prompt-system.md`,
-`prompt-user.md`, `page.html` (the page as captured, scripts dropped — look here first when the text came out wrong), `response.json`, `result.json`, `report.md`, `meta.json` (with `effort`; `durationMs` is the model call only; `prompt` its fingerprint, `ahead` made for the Hirify queue), `shown.json` (when one made ahead was shown to the user), `timings.json` (every step of the request in the companion), `rules-snapshot/`,
+`prompt-user.md`, `page.html` (the page as captured, scripts dropped — look here first when the text came out wrong), `response.json`, `result.json`, `report.md`, `meta.json` (with `effort`; `durationMs` is the model call only; `prompt` its fingerprint, `ahead` made for the Hirify queue), `shown.json` (when one made ahead was shown to the user), `timings.json` (every step of the request in the companion), `rules-snapshot/` (with `config.json`, the configuration then),
 `feedback.md` (written during follow-up chats: what was wrong and which rule changed), `CLAUDE.md`
 (instructions for the follow-up chat). Follow-up chats run in Claude for Windows (the `claude://code/new?folder=C:\...` link; it ignores
 `\\wsl.localhost` folders; no `q=` prompt, since a prompt makes Desktop ask "Trust this workspace?" every time:
 the folder's `CLAUDE.md`, rewritten from the template on each click, says what to read first and where earlier chats are;
 opened through PowerShell `Process.Start`, not explorer.exe). Their transcripts: `/mnt/c/Users/<user>/.claude/projects/C--Users-<user>-Downloads-JobPanic-sessions-<folder name with non-alphanumerics as ->/*.jsonl`
 (terminal follow-ups: `~/.claude/projects/-mnt-c-Users-<user>-Downloads-JobPanic-sessions-.../*.jsonl`).
-When improving prompts, read `feedback.md` and `chat.md` (the chat in the browser) files and those transcripts first, change `rules/*.md`,
+When improving prompts, read `feedback.md` and `chat.md` (the chat in the browser) files and those transcripts first, change the configuration (a question's `rule`, `profile`, `fit`, `score`; set its `changedAt` to now) or the generic `rules/*.md`,
 then re-run old vacancies to compare (POST the saved `vacancy.md` content to `/analyze` with
 `"force": true` — without it a repeat vacancy is answered from the earlier session, unchanged).
 
@@ -171,10 +177,12 @@ then re-run old vacancies to compare (POST the saved `vacancy.md` content to `/a
 ## Rules for the report
 Format is fixed by the user: `N. <question> **Да**/**Нет** — NN%: justification`, only the answer bold
 (in English: English wording and **Yes**/**No**). A note goes right after the percent: `— NN% (нужен PT): …` on line 3.
-Ids and numbers: the ids q1-q10 (data, rules, code) are as before; the pay `qs` came later and is line 4, so the number a
-line shows is its place in `QUESTION_IDS` (`lineNumber`): q4 is line 5, q8 line 9, q9 line 10, q10 line 11. Below, qN is an id.
+Ids and numbers: the questions are the configuration's (`docs/config.md`); the user's keep the ids q1-q10 (data, rules, code),
+the pay `qs` came later and is line 4, and crypto and banking are two lines since 2026-12-11 (`q7_crypto`, `q7_banking`;
+an older session's joined q7 is shown as them, `answerOf`), so the number a line shows is its place in `lineIds()`
+(`lineNumber`): q4 is line 5, q7_crypto 8, q7_banking 9, q8 line 10, q9 line 11, q10 line 12. Below, qN is an id.
 The overall score (`score`: value 0-100 and points, each with its tone; the user's decision, 2026-12-08) is collected to train a filter
-that will later hide low scores from the manual review: shown in the panel as a ring beside the vacancy's title (a red dot on it = failed filters, which then have no banner of their own), never in the copied report. Its card (the user's decisions, 2026-12-10) is open for 40 seconds when the analysis is shown, then on hover (it stays a second after the mouse left the ring and the card, to get to it), kept open until ✕ by a click on the ring or a press in it (selecting its text); in the Hirify window it covers the vacancy's top right corner, in the side panel it hangs under the ring: its points, one a line, coloured by their tone for the candidate from a blocker in dark burgundy to a strong plus in green, a line, then `calculation`, how the value was reached step by step. Text selected in it and a right click = the user disagrees with the model; so too in a question's justification (not q8), the q1 banner and "What they look for" (`lib/Disputable.tsx`): a form under it with the part's three ready answers (`FEEDBACK_PRESETS` in shared/feedback.ts, mostly which way the model is wrong) and a comment, kept in the browser for "Разобрать фидбек" on the dashboard (docs/dashboard.md).
+that will later hide low scores from the manual review: shown in the panel as a ring beside the vacancy's title (a red dot on it = failed filters, which then have no banner of their own), never in the copied report. Its card (the user's decisions, 2026-12-10) is open for 40 seconds when the analysis is shown, then on hover (it stays a second after the mouse left the ring and the card, to get to it), kept open until ✕ by a click on the ring or a press in it (selecting its text); in the Hirify window it covers the vacancy's top right corner, in the side panel it hangs under the ring: its points, one a line, coloured by their tone for the candidate from a blocker in dark burgundy to a strong plus in green, a line, then `calculation`, how the value was reached step by step. Text selected in it and a right click = the user disagrees with the model; so too in a question's justification (not q8), the q1 banner and "What they look for" (`lib/Disputable.tsx`): a form under it with the part's three ready answers (`feedbackPresets` in shared/feedback.ts, a question's own `disputes` in the configuration, mostly which way the model is wrong) and a comment, kept in the browser for "Разобрать фидбек" on the dashboard (docs/dashboard.md).
 The model judges it against the master resumes: the companion reads them from masterCV (PM, Director) as `resumes.md` of the
 rules (`readResumes`, read again when a file changes; also sent with `POST /rules`, so the extension has them after a sync), and
 they go first in the system prompt, cached for an hour apart from the rules (`RESUMES_END`, `systemBlocks` in shared/api.ts).

@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { promptPrintOf } from './prompt-print.ts';
 
 const m = vi.hoisted(() => ({
-  items: [] as object[], analyze: vi.fn(), read: vi.fn(), rules: { 'profile.md': 'p1' } as Record<string, string>, root: '',
+  items: [] as object[], analyze: vi.fn(), read: vi.fn(), rules: { 'questions.md': 'p1', 'ats-text.md': 'a' } as Record<string, string>, root: '',
   sessions: [] as { id: string; ahead?: boolean; prompt?: string; url: string }[],
 }));
 vi.mock('./telegram.ts', () => ({ telegramSetUp: () => true, hirifyQueue: async () => ({ items: m.items, unread: 0, skipped: [] }) }));
@@ -23,7 +23,7 @@ const analysed = () => m.analyze.mock.calls.map((c) => (c[0] as { url: string })
 let n = 0;
 beforeEach(() => {
   m.root = fs.mkdtempSync(path.join(os.tmpdir(), 'hirify-prepare-'));
-  m.rules = { 'profile.md': 'p1' };
+  m.rules = { 'questions.md': 'p1', 'ats-text.md': 'a' };
   m.sessions = [];
   // 15 vacancies; 11 and 12 in one message.
   m.items = Array.from({ length: 15 }, (_, k) => item(k < 12 ? k + 1 : k, `${k + 1}-job`));
@@ -72,7 +72,7 @@ it('going on in the window moves the part prepared; decided ones are passed', as
 it('a new prompt: what was made ahead and not decided is analysed again (never as a repeat), what was decided is not', async () => {
   await prepareHirify('1:1-job');
   marks({ outcomes: { [page('1-job')]: { kind: 'notMine', at: 'x' } } });
-  m.rules = { 'profile.md': 'p2' };
+  m.rules = { 'questions.md': 'p2', 'ats-text.md': 'a' };
   await prepareHirify();
   const again = m.analyze.mock.calls.slice(11);
   expect(again.map((c) => (c[0] as { url: string }).url.split('/').pop())).toEqual(['2-job', '3-job', '4-job', '5-job', '6-job', '7-job', '8-job', '9-job', '10-job', '11-job']);
@@ -101,7 +101,7 @@ it('a repeat of an earlier analysis is kept as it is, also after a new prompt', 
   m.analyze.mockResolvedValue({ status: 200, body: { sessionId: 'old', cached: true } });
   m.sessions = [{ id: 'old', url: 'x', prompt: 'other' }];
   await prepareHirify('1:1-job');
-  m.rules = { 'profile.md': 'p2' };
+  m.rules = { 'questions.md': 'p2', 'ats-text.md': 'a' };
   await prepareHirify();
   expect(m.analyze).toHaveBeenCalledTimes(1);
 });

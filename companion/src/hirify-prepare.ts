@@ -14,6 +14,7 @@ import { inLang } from './lang.ts';
 import { tr } from '../../shared/i18n.ts';
 import { mailOffers } from './mail-state.ts';
 import { readRules } from './prompt.ts';
+import { useUserConfig } from './user-config.ts';
 import { promptPrintOf } from './prompt-print.ts';
 import { type SavedSettings, savedSettings } from './saved-settings.ts';
 import { hirifyQueue, telegramSetUp } from './telegram.ts';
@@ -188,6 +189,7 @@ async function run(): Promise<void> {
         const d = readDecisions(rootDir);
         if (d.cursor && !items.some((i) => itemKey(i) === d.cursor)) items = await queueOf(s); // new since it was read
       }
+      useUserConfig(s); // works outside a request
       const prompt = promptPrintOf(await readRules(masterCvDirOf(s)), s.uiLanguage);
       // The analyses made here, by id: their prompt's fingerprint.
       const ahead = new Map(savedSessions(sessionsDirOf(s)).filter((x) => x.ahead).map((x) => [x.id, x.prompt]));

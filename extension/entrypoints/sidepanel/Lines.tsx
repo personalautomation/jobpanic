@@ -15,6 +15,7 @@ import {
   templateLabel,
 } from '../../../shared/analysis.ts';
 import { tr } from '../../../shared/i18n.ts';
+import { config, filterOf, say } from '../../../shared/config.ts';
 import { Disputable } from '../../lib/Disputable.tsx';
 import { type Application } from '../../lib/companion.ts';
 import { fmtDate } from '../../lib/ApplicationInfo.tsx';
@@ -26,12 +27,13 @@ import { loadSettings } from '../../lib/settings.ts';
 import { messageOf } from '../../../shared/problems.ts';
 
 /**
- * The lines whose "no" is orange, with its tooltip (the user's decisions, 2026-12-08): q2, the answer stays strict, but the
- * user often applies anyway when the role fits well (US-only, UK-only, another country's office); qs, the pay below the minimum.
+ * The tooltip of a line whose "no" is orange (a filter's `orange`, the user's decisions, 2026-12-08): q2, the answer stays
+ * strict, but the user often applies anyway when the role fits well (US-only, UK-only, another country's office); qs, the pay
+ * below the minimum.
  */
-const MAYBE: Partial<Record<QuestionId, () => string>> = {
-  q2: () => tr('Локация не подходит по тексту, но, может, стоит подать всё равно', 'The location does not fit by the text, but it may be worth applying anyway'),
-  qs: () => tr('Зарплата ниже минимума, но о деньгах можно договориться', 'The pay is below the minimum, but it may be negotiable'),
+const maybeOf = (id: QuestionId): string | undefined => {
+  const o = filterOf(id)?.orange;
+  return o && say(o);
 };
 
 /**
@@ -51,8 +53,9 @@ export function Line({ id, a, extra, aside, below, far }: {
   const word = answerWord(id, a);
   const pct = clampPct(a.confidence);
   const points = justificationPoints(id, a);
-  const maybe = a.answer === 'no' && !!MAYBE[id] && !far;
-  const cls = id === 'q8' ? 'neutral' : a.answer === 'yes' ? 'yes' : maybe ? 'maybe' : 'no';
+  const maybeText = maybeOf(id);
+  const maybe = a.answer === 'no' && !!maybeText && !far;
+  const cls = id === config().templateQuestion.id ? 'neutral' : a.answer === 'yes' ? 'yes' : maybe ? 'maybe' : 'no';
   return (
     <li value={lineNumber(id)}>
       <details open={opensByDefault(id, a)}>
@@ -63,7 +66,7 @@ export function Line({ id, a, extra, aside, below, far }: {
           </span>
           <span className="a">
             {aside}
-            {word && <b className={cls} title={maybe ? MAYBE[id]!() : far ? tr('Зарплата намного ниже минимума', 'The pay is far below the minimum') : undefined}>{word}</b>} <span className={pct < LOW_CONFIDENCE ? 'lowconf' : 'muted'}>{pct}%</span>
+            {word && <b className={cls} title={maybe ? maybeText : far ? tr('Зарплата намного ниже минимума', 'The pay is far below the minimum') : undefined}>{word}</b>} <span className={pct < LOW_CONFIDENCE ? 'lowconf' : 'muted'}>{pct}%</span>
           </span>
         </summary>
         <Disputable field={id} className="why">
@@ -76,7 +79,7 @@ export function Line({ id, a, extra, aside, below, far }: {
 }
 
 /**
- * Line 9 (q8) with the resume. Its link creates "<Company> (<Position>)", copies and tailors the master resume (tracked changes),
+ * The line of the master resume (q8) with the resume. Its link creates "<Company> (<Position>)", copies and tailors the master resume (tracked changes),
  * opens it in Word for review. Then "accept all" finalizes it: no tracked changes left, tracking off, saved.
  * The small red ⇄ before the answer does the same from the other template (`other`; none once the application is sent).
  */
@@ -139,7 +142,7 @@ export function CvLine({ a, below, sessionId, file, other, onReady, likely }: {
       ⇄{templateLabel(other)}
     </button>
   );
-  return <Line id="q8" a={a} extra={link} aside={switchButton} below={below} />;
+  return <Line id={config().templateQuestion.id} a={a} extra={link} aside={switchButton} below={below} />;
 }
 
 /** Accept All Changes and Stop Tracking + save; green with a check once accepted (readyAt is set only then). */

@@ -4,6 +4,7 @@
  * sessions (`feedback/<date_time>/`), and Claude opens there (openClaude writes its CLAUDE.md) with instructions to
  * correct the rules. Nothing is kept here before that: the browser keeps them.
  */
+import { configFile } from './user-config.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Feedback } from '../../shared/feedback.ts';
@@ -60,9 +61,11 @@ export function reviewInstructions(dir: string): string {
 - В папке каждой сессии: result.json (ответ модели; скоринг в score: value, points, calculation), vacancy.md (текст
   вакансии), prompt-system.md и prompt-user.md (промпт ровно как ушёл модели), rules-snapshot/ (правила на момент анализа),
   feedback.md (прошлые разборы этой сессии, если есть).
-- Действующие правила (их и правим): ${toWindowsPath(RULES_DIR)} (из Ubuntu: ${RULES_DIR}). Если рядом с файлом есть его
-  копия X.local.md (или .json), действует и правится она. Вопросы и скоринг (раздел «Overall score») описаны в
-  questions.md, соответствие роли — в fit.md, профиль кандидата — в profile.md.
+- Действующие правила (их и правим): конфигурация пользователя ${toWindowsPath(configFile())} (из Ubuntu: ${configFile()}):
+  профиль кандидата (profile), соответствие роли (fit), правило каждого вопроса (поле rule у filters, strengths,
+  templateQuestion, redFlags, uniqueFit) и скоринг (score); после правки поставь в ней changedAt на текущее время, иначе браузер
+  перезапишет её своей копией. Общая часть — в ${toWindowsPath(RULES_DIR)} (из Ubuntu: ${RULES_DIR}): questions.md (формат
+  ответов, места вопросов), ats-text.md; если рядом с файлом есть его копия X.local.md (или .json), действует и правится она.
 
 В начале разговора: прочитай feedback.md, затем по каждому несогласию result.json и vacancy.md его сессии (каждый файл
 отдельно инструментом Read; если вывод обрезан, дочитай), затем действующие правила тех полей, о которых они.

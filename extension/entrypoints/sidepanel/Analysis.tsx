@@ -7,18 +7,23 @@ import {
   type QuestionId,
   type Score,
   type ScorePoint,
+  answerOf,
   clampPct,
   cvTemplate,
   farLowPay,
-  FILTERS,
+  filterIds,
   failedFilters,
   failedText,
   justificationText,
+  otherTemplates,
   renderReport,
   appTemplate,
   lineMark,
+  strengthIds,
   visibleQuestions,
+  warningOf,
 } from '../../../shared/analysis.ts';
+import { config } from '../../../shared/config.ts';
 import { tr } from '../../../shared/i18n.ts';
 import { type AnalyzeResponse, type Application } from '../../lib/companion.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
@@ -115,12 +120,16 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
   // The copy may have been made from another template since the answer came.
   const cvFile = app?.cvFile || d.cvFile;
   // The master's folder says the template (masterCV\PM, masterCV\Director); a copy's name only in the old flat layout.
-  const otherTemplate = appTemplate(app, cvTemplate(r)) === 'pmo' ? 'standard' : 'pmo';
+  // Of more than two, ⇄ offers the next one.
+  const otherTemplate = otherTemplates(appTemplate(app, cvTemplate(r)))[0];
+  const cfg = config();
+  const templateId = cfg.templateQuestion.id;
+  const notMineId = cfg.filters.find((f) => f.notMine)?.id;
   const line = (id: QuestionId) =>
-    !shown.has(id) ? null : id === 'q8' && linked ? (
+    !shown.has(id) ? null : id === templateId && linked ? (
       <CvLine
         key={id}
-        a={r.answers.q8}
+        a={answerOf(r, id)!}
         below={actions}
         sessionId={d.sessionId}
         file={cvFile}
@@ -132,9 +141,9 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
       <Line
         key={id}
         id={id}
-        a={r.answers[id]!}
-        far={id === 'qs' && farLowPay(r)}
-        extra={lineMark(r, id) && <b className="maybe" title={justificationText(r.portuguese!)}> · {lineMark(r, id)}</b>}
+        a={answerOf(r, id)!}
+        far={farLowPay(r, id)}
+        extra={lineMark(r, id) && <b className="maybe" title={justificationText(warningOf(r, id)!)}> · {lineMark(r, id)}</b>}
       />
     );
   const group = (title: string, ids: QuestionId[]) =>
@@ -187,7 +196,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
           <summary>
             <span className="q">{tr('Вакансия совсем не моя', 'This job is not mine at all')}</span>
           </summary>
-          <Disputable field="q1" className="sub">{justificationText(r.answers.q1)}</Disputable>
+          {notMineId && answerOf(r, notMineId) && <Disputable field={notMineId} className="sub">{justificationText(answerOf(r, notMineId)!)}</Disputable>}
         </details>
       ) : failed.length && !r.score ? (
         // With a score the ring says it (a red dot): no line of its own.
@@ -215,9 +224,9 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
       </section>
 
       <section>
-        {group(tr('Фильтры', 'Filters'), FILTERS)}
-        {group(tr('Сильные стороны', 'Strengths'), ['q4', 'q5', 'q6', 'q7'])}
-        {group(tr('Итог', 'Summary'), ['q8', 'q9', 'q10'])}
+        {group(tr('Фильтры', 'Filters'), filterIds())}
+        {group(tr('Сильные стороны', 'Strengths'), strengthIds())}
+        {group(tr('Итог', 'Summary'), [templateId, cfg.redFlags.id, cfg.uniqueFit.id])}
       </section>
 
       <section>

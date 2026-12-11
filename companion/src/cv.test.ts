@@ -12,24 +12,30 @@ import { templateOfFile } from '../../shared/analysis.ts';
 vi.mock('./word.ts', () => ({ closeDocument: async () => false }));
 
 const ans = (answer: 'yes' | 'no', confidence: number) => ({ answer, confidence, justification: '', quotes: [] });
+// An older session keeps crypto and banking in q7parts: read as the lines q7_crypto and q7_banking.
 const res = (q6: ReturnType<typeof ans>, crypto: ReturnType<typeof ans>, banking: ReturnType<typeof ans>) =>
   ({ answers: { q6 }, q7parts: { crypto, banking } }) as unknown as AnalysisResult;
 const no = ans('no', 90);
+const clauses = {
+  summaryAnchors: { standard: 'x', pmo: 'y' },
+  summaryClauses: { q7_crypto: 'c', q6: 'p', q7_banking: 'b' },
+  summaryClauseWins: { q7_crypto: ['q7_banking'] },
+};
 
-describe('summaryIndustry (lines 7 and 8: q6, q7; confidence >= 50%)', () => {
-  it('a "yes" from 50% adds the clause of its industry', () => {
-    expect(summaryIndustry(res(no, no, ans('yes', 60)))).toEqual({ industry: 'banking', reason: 'пункт 8, банкинг: Да, 60%' });
-    expect(summaryIndustry(res(no, ans('yes', 50), no)).industry).toBe('crypto');
-    expect(summaryIndustry(res(ans('yes', 55), no, no)).industry).toBe('pharma');
-    expect(summaryIndustry(res(no, no, no)).reason).toBe('пункты 7 и 8 без «Да» с уверенностью от 50%');
+describe('summaryIndustry (lines 7 to 9: q6, q7_crypto, q7_banking; confidence >= 50%)', () => {
+  it('a "yes" from 50% adds the clause of its strength', () => {
+    expect(summaryIndustry(res(no, no, ans('yes', 60)), clauses)).toEqual({ industry: 'q7_banking', reason: 'пункт 9: Да, 60%' });
+    expect(summaryIndustry(res(no, ans('yes', 50), no), clauses).industry).toBe('q7_crypto');
+    expect(summaryIndustry(res(ans('yes', 55), no, no), clauses).industry).toBe('q6');
+    expect(summaryIndustry(res(no, no, no), clauses).reason).toBe('пункты 8, 7, 9 без «Да» с уверенностью от 50%');
   });
   it('below 50% or "no": no clause', () => {
-    expect(summaryIndustry(res(ans('yes', 40), ans('yes', 45), ans('no', 90))).industry).toBe('none');
+    expect(summaryIndustry(res(ans('yes', 40), ans('yes', 45), ans('no', 90)), clauses).industry).toBeNull();
   });
   it('crypto wins over banking; between pharma and crypto/banking the more confident', () => {
-    expect(summaryIndustry(res(no, ans('yes', 60), ans('yes', 95))).industry).toBe('crypto');
-    expect(summaryIndustry(res(ans('yes', 70), no, ans('yes', 80))).industry).toBe('banking');
-    expect(summaryIndustry(res(ans('yes', 90), no, ans('yes', 80))).industry).toBe('pharma');
+    expect(summaryIndustry(res(no, ans('yes', 60), ans('yes', 95)), clauses).industry).toBe('q7_crypto');
+    expect(summaryIndustry(res(ans('yes', 70), no, ans('yes', 80)), clauses).industry).toBe('q7_banking');
+    expect(summaryIndustry(res(ans('yes', 90), no, ans('yes', 80)), clauses).industry).toBe('q6');
   });
 });
 
@@ -300,7 +306,7 @@ describe('switching the resume template', () => {
   it('replaces an accepted copy, kept in old; asked twice, builds once; and back', async () => {
     const dir = save('1');
     const { folder } = await prepare(dir);
-    expect(read(folder, 'changes.md')).toContain('шаблон PM, по ответу в пункте 9');
+    expect(read(folder, 'changes.md')).toContain('шаблон PM, по ответу в пункте 10');
     setReady(folder);
     const { created, app } = await prepare(dir, 'pmo');
     expect([created, app.cvFile, app.masterFile, app.status, app.readyAt]).toEqual([true, 'CV_X.docx', 'Director/CV_X.docx', 'prepared', undefined]);

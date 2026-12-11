@@ -3,7 +3,7 @@ import { systemBlocks } from './api.ts';
 import { isHandoff } from './handoff.ts';
 import { buildPromptFrom, RESUMES_FILE, type Rules } from './prompt.ts';
 
-const rules: Rules = { 'profile.md': 'P', 'fit.md': 'F', 'questions.md': 'Q', 'ats-text.md': 'A' };
+const rules: Rules = { 'questions.md': 'Q', 'ats-text.md': 'A' };
 const page = { url: 'https://x/job', pageTitle: 'T', title: '', company: '', header: '', description: 'D', source: 'page' as const };
 
 describe('the resumes in the prompt', () => {

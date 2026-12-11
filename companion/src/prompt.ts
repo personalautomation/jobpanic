@@ -2,14 +2,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { errorText } from '../../shared/problems.ts';
 import { addressesIn } from '../../shared/mail-address.ts';
-import { MASTER_FOLDERS, type CvTemplate } from '../../shared/analysis.ts';
+import { type CvTemplate, masterFolder } from '../../shared/analysis.ts';
+import { config } from '../../shared/config.ts';
 import { RESUMES_FILE, RULE_FILES, type Rules } from '../../shared/prompt.ts';
 import { ruleFile } from './config.ts';
 import { readCvLines } from './cv-diff.ts';
 import { findMasterCv } from './cv.ts';
 
 let resumes: { key: string; text: string } | undefined;
-const leftOut = (t: CvTemplate, e: unknown) => console.warn(`resume ${MASTER_FOLDERS[t]} left out of the prompt: ${errorText(e)}`);
+const leftOut = (t: CvTemplate, e: unknown) => console.warn(`resume ${masterFolder(t)} left out of the prompt: ${errorText(e)}`);
 
 /**
  * The master resumes' text, one <resume> per template, for the overall score; read from Word again only when a file
@@ -17,13 +18,13 @@ const leftOut = (t: CvTemplate, e: unknown) => console.warn(`resume ${MASTER_FOL
  * the analysis goes on without it.
  */
 async function readResumes(masterCvDir: string): Promise<string> {
-  const files = (Object.keys(MASTER_FOLDERS) as CvTemplate[]).flatMap((t) => {
+  const files = config().templates.map((x) => x.id).flatMap((t) => {
     try {
       const file = findMasterCv(masterCvDir, t);
       return [{ t, file, key: `${file}:${fs.statSync(file).mtimeMs}` }];
     } catch (e) {
       // A template not used at all (no folder) says nothing.
-      if (fs.existsSync(path.join(masterCvDir, MASTER_FOLDERS[t]))) leftOut(t, e);
+      if (fs.existsSync(path.join(masterCvDir, masterFolder(t)))) leftOut(t, e);
       return [];
     }
   });
@@ -32,7 +33,7 @@ async function readResumes(masterCvDir: string): Promise<string> {
     const texts = await Promise.all(
       files.map(({ t, file }) =>
         readCvLines(file).then(
-          (lines) => `<resume template="${MASTER_FOLDERS[t]}">\n${lines.map((l) => l.text).join('\n')}\n</resume>`,
+          (lines) => `<resume template="${masterFolder(t)}">\n${lines.map((l) => l.text).join('\n')}\n</resume>`,
           (e) => (leftOut(t, e), ''),
         ),
       ),

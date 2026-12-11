@@ -1,22 +1,28 @@
 // The phrases of the analysis marked in the vacancy's text (the user's decision, 2026-12-02): red what speaks against it
 // (a filter failed, a red flag), green what speaks for it (a filter passed, a strength found, why it is mine).
 import type { AnalysisResult, Answer, QuestionId } from '../../shared/analysis.ts';
-import { FILTERS, needsPortuguese } from '../../shared/analysis.ts';
+import { allAnswers } from '../../shared/analysis.ts';
+import { config, filterOf } from '../../shared/config.ts';
 
 export type Tone = 'good' | 'bad';
 export interface Piece { text: string; tone?: Tone }
 
-/** good / bad / neither, by question: a "no" of a strength only says it is missing, q8 is a choice. */
+/**
+ * good / bad / neither, by question: a "no" of a strength only says it is missing, the resume's is a choice; a filter's
+ * warning said "yes" is a red flag; the pay's other hidden answers say nothing of their own.
+ */
 function toneOf(id: QuestionId, a: Answer): Tone | undefined {
-  if (id === 'q9') return 'bad';
-  if (FILTERS.includes(id)) return a.answer === 'yes' ? 'good' : 'bad';
-  if (id === 'q8') return undefined;
+  const c = config();
+  if (id === c.redFlags.id) return 'bad';
+  if (filterOf(id)) return a.answer === 'yes' ? 'good' : 'bad';
+  if (c.filters.some((f) => f.warning?.id === id)) return a.answer === 'yes' ? 'bad' : undefined;
+  if (id === c.templateQuestion.id || c.filters.some((f) => f.pay && id.startsWith(`${f.id}_`))) return undefined;
   return a.answer === 'yes' ? 'good' : undefined;
 }
 
 /** Each quote with its tone; one said both ways counts as bad. Cut quotes ("…") are matched part by part. */
 export function quotesOf(r: AnalysisResult): { quote: string; tone: Tone }[] {
-  const answers: [QuestionId, Answer][] = [...(Object.entries(r.answers) as [QuestionId, Answer][]).filter(([id]) => id !== 'q7'), ...(r.q7parts ? ([['q7', r.q7parts.crypto], ['q7', r.q7parts.banking]] as [QuestionId, Answer][]) : []), ...(needsPortuguese(r) ? ([['q9', r.portuguese!]] as [QuestionId, Answer][]) : [])].filter(([, a]) => a);
+  const answers = allAnswers(r);
   const tones = new Map<string, Tone>();
   for (const [id, a] of answers) {
     const tone = toneOf(id, a);

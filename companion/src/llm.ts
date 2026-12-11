@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
-import { type AnalysisResult, type ModelResult, RESULT_JSON_SCHEMA, answersFromList } from '../../shared/analysis.ts';
+import { type AnalysisResult, type ModelResult, answersFromList, resultSchema } from '../../shared/analysis.ts';
 import { callApi } from '../../shared/api.ts';
 import { rawCost } from '../../shared/price.ts';
 import { CLAUDE_BIN } from './config.ts';
@@ -45,7 +45,7 @@ export async function runStructured<T>(
 type LlmOutput = Structured<AnalysisResult> & { warnings: string[] };
 
 export async function runLlm(s: LlmSettings, system: string, user: string): Promise<LlmOutput> {
-  const out = await runStructured<ModelResult>(s, system, user, RESULT_JSON_SCHEMA);
+  const out = await runStructured<ModelResult>(s, system, user, resultSchema());
   try {
     return { ...out, ...answersFromList(out.result) };
   } catch (e) {

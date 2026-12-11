@@ -1,0 +1,90 @@
+# The user's configuration (for other users; the plan of 2026-12-11)
+
+JobPanic was built for one candidate: the questions, their short names, the master resumes PM/Dir, the Gmail label
+«B Work», Lisbon time are in the code. This document is the design that moves them into one configuration per user;
+the work goes in phases (below). Status: **phase 1 built (2026-12-11)**; phases 2–5 to do.
+
+## Where it lives (the user's decision, 2026-12-11)
+Edited in the browser (the settings screens and the first-run wizard), stored on disk like everything else:
+`<root>\config\jobpanic.json` (root = the applications root folder, `Downloads\JobPanic` by default), cached in the
+browser (`storage.local`). Without the companion an edit is kept in the browser and queued in the outbox; the companion
+writes it when it is back (the newer `changedAt` wins, as the marks). The companion reads the file on every request, as
+the rules; the extension gets it with `/rules` on every sync. Export and import of the file on the settings page.
+
+What stays in `rules/*.md`: how to answer (format of a justification, quotes, the score, red flags and unique fit,
+step A–E): generic, the same for everybody. What leaves `rules/`: everything about this one candidate (profile, what roles
+are "mine", the text of each question). `rules/*.local.*` stay for those who edit prompts by hand.
+
+## Shape
+Fixed groups, the number of items in each is the user's. Each text that the user sees is `{ ru, en }`.
+
+```jsonc
+{
+  "version": 1,
+  "changedAt": "2026-12-11T10:00:00Z",
+  "profile": "…",            // was rules/profile.local.md: who I am, city, languages, minimum pay
+  "fit": "…",                // was rules/fit.md: which roles are "mine" (q1)
+  "timezone": "Europe/Lisbon", // a meeting time in a letter that names none (mail-judge.ts)
+  "gmailLabel": "B Work",
+  "filters": [
+    { "id": "q1", "short": {…}, "question": {…}, "rule": "…", "notMine": true },          // "no" = not mine at all: the red banner
+    { "id": "q2", "short": {…}, "question": {…}, "rule": "…", "fails": true, "colour": "orange",
+      "disputes": [{…}, {…}, {…}] },                                                        // the 3 ready answers of a dispute
+    { "id": "q3", "short": {…}, "question": {…}, "rule": "…", "fails": true,
+      "warning": { "id": "q3_pt", "mark": { "ru": "нужен PT", "en": "PT required" }, "rule": "…" } }, // orange note + red flag, fails nothing
+    { "id": "qs", "kind": "pay", "short": {…}, "question": {…}, "minimum": "50000 EUR a year, gross" } // asks stated/far itself
+  ],
+  "strengths": [
+    { "id": "q4", "short": {…}, "question": {…}, "rule": "…", "disputes": […] },
+    { "id": "q5", … }, { "id": "q6", … }, { "id": "q7_crypto", … }, { "id": "q7_banking", … }
+  ],
+  "templates": [                                     // 1…N master resumes; with one the question is not asked
+    { "id": "standard", "label": "PM",  "folder": "PM" },
+    { "id": "pmo",      "label": "Dir", "folder": "Director" }
+  ],
+  "templateQuestion": { "id": "q8", …, "rule": "…" }, // which master resume
+  "redFlags": { "id": "q9", … }, "uniqueFit": { "id": "q10", … },
+  "score": "…"                                       // the rules of the overall score
+}
+```
+
+- **Ids.** The user's present set keeps q1…q10 and its model ids, so old sessions show as before. A new item gets the
+  next free id (`f5`, `s6`…); an id is never reused after a deletion, an old session's answer to an unknown id is shown
+  under its id.
+- **Special cases are properties of an item** (the user's decision, 2026-12-11): `notMine` (q1: the red banner, no
+  resume), `fails`, `orange` (its "no" is orange, with this tooltip: q2, the pay), `warning` («нужен PT»: a hidden question,
+  a mark on the line, the red flags shown), `pay` (the hidden `<id>_stated` and `<id>_far`). Crypto and banking are two
+  plain lines (no more q7 joining two answers); an older session's `q7parts`, `portuguese`, `payFar` are read as
+  q7_crypto, q7_banking, q3_pt, qs_far (`answerOf`).
+- **The resume** stays in `rules/cv-tailoring(.local).json`, keyed by the template's id and the strength's id: the
+  summary clause of the most confident strength that has one (≥ 50%; `summaryClauseWins`: crypto over banking), the
+  title suffixes when a strength of `aiTitleSuffixesWhen` says yes.
+- **Templates.** Two (as now): one question, yes = the first. More: the model answers with the template's id (the answer's
+  enum gets the ids). One: not asked. ⇄ in the panel offers the next one.
+- **The prompt.** `rules/questions.md` is generic, with places `{{filters}}`, `{{strengths}}`, `{{template}}`,
+  `{{red_flags}}`, `{{score}}` filled from the configuration (`renderQuestionRules`); the profile and the fit rules go
+  into `<candidate_profile>` and `<fit_rules>`. The schema's ids come from it too (`resultSchema`, `modelIds`).
+- **Gmail.** The label is `gmailLabel`; the id found is kept with its name (`workLabelName` in the mail state): another
+  name, another label. A meeting time without a zone is read in `timezone`.
+- **Thresholds** stay in the code (70% open, 50% clause, 2/3 far below, 15 keywords): none is personal.
+
+## The first configuration
+The companion, finding no `config\jobpanic.json` (and the root folder there), writes one (`firstConfig`):
+`shared/default-config.ts` (the questions of 2026-12-11, their rules taken word for word from `rules/questions.md` of that
+day) with `rules/profile(.local).md` and `rules/fit(.local).md`. Before the first sync the extension uses the same, built
+in. The prompt built from it is the one of before but the line "The panel shows them as one line, 7." (checked against
+the sessions of that day). `rules/profile.local.md` is no longer read after that: the profile is edited in the
+configuration.
+
+## Phases
+1. **The configuration** (done 2026-12-11): the shape, the file and its sync, the prompt built from it, the panel, the
+   report, the resume and the dispute presets read it; the first configuration from today's. No editor yet: the file is
+   edited by hand (set `changedAt` to now), `saveUserConfig` in the extension is there for phase 2.
+2. **Settings screens** with a "?" hint at every field: Start (state of the companion, the key, the resumes, Gmail),
+   Access (provider, keys, Telegram, companion), Profile and filters, Resumes, Mail and applications, Models and folders.
+3. **First-run wizard** (language → how it runs → key → profile → filters → resumes) and a **quick-start guide**.
+4. **Install options and the wiki**: extension only (API key), companion in WSL; releases built by GitHub Actions
+   (extension zip, companion); `homepage_url` in the manifest and a link on the settings page; the wiki in English and
+   Russian, its source in `docs/wiki/`.
+5. **Companion on Windows** without WSL (paths, PowerShell, start without systemd). macOS and Linux: not supported
+   (no Word).

@@ -1,6 +1,5 @@
 import { createContext, useContext, useRef, useState } from 'react';
-import type { QuestionId } from '../../shared/analysis.ts';
-import { type Feedback, type FeedbackField, FEEDBACK_PRESETS, feedbackLabel } from '../../shared/feedback.ts';
+import { type Feedback, type FeedbackField, feedbackLabel, feedbackPresets } from '../../shared/feedback.ts';
 import { q, tr } from '../../shared/i18n.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { addFeedback } from './feedback.ts';
@@ -14,10 +13,10 @@ export const FeedbackAbout = createContext<Pick<Feedback, 'id' | 'title' | 'comp
  * under it with the part's three ready answers and a comment; saved, it waits in the browser for "Разобрать фидбек" on
  * the dashboard. A selection that runs out of it does not count; the form's own field keeps the browser's menu.
  */
-export function Disputable({ field, ...props }: Omit<Props, 'field'> & { field: FeedbackField | QuestionId }) {
+export function Disputable({ field, ...props }: Omit<Props, 'field'> & { field: FeedbackField }) {
   const about = useContext(FeedbackAbout);
   // q8 (a choice of template) has no ready answers: nothing to dispute.
-  if (!about || !Object.hasOwn(FEEDBACK_PRESETS, field)) return <div className={props.className}>{props.children}</div>;
+  if (!about || !feedbackPresets(field).length) return <div className={props.className}>{props.children}</div>;
   // Another analysis in the same place (the Hirify window's next vacancy): a form begun on the last one is gone.
   return <Form key={about.id} about={about} field={field as FeedbackField} {...props} />;
 }
@@ -67,7 +66,7 @@ function Form({ about, field, value, className, hint, children }: Props & { abou
         <div className="feedback-form">
           <div className="muted small">{tr('Не согласен с', 'I disagree with')}: {q(quote)}</div>
           <div className="presets">
-            {FEEDBACK_PRESETS[field]().map((p) => (
+            {feedbackPresets(field).map((p) => (
               <button key={p} className={`chip ${preset === p ? 'active' : ''}`} aria-pressed={preset === p} onClick={() => setPreset(preset === p ? '' : p)}>{p}</button>
             ))}
           </div>

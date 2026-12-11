@@ -14,6 +14,8 @@ import {
   visibleQuestions,
   justificationPoints,
   opensByDefault,
+  answerOf,
+  lineMark,
 } from './analysis.ts';
 import { setLang } from './i18n.ts';
 
@@ -23,8 +25,7 @@ const no = (j = 'обоснование', quotes: string[] = []): Answer => ({ a
 function sample(over: Partial<AnalysisResult['answers']> = {}): AnalysisResult {
   return {
     vacancy: { title: 'Senior PM', company: 'Acme', location: 'Remote EU' },
-    answers: { q1: yes(), q2: yes(), q3: yes(), q4: yes('про AI', ['GenAI platform']), q5: no(), q6: no(), q7: no(), q8: yes(), q9: no('нет флагов'), q10: no(), ...over },
-    q7parts: { crypto: no(), banking: no() },
+    answers: { q1: yes(), q2: yes(), q3: yes(), q4: yes('про AI', ['GenAI platform']), q5: no(), q6: no(), q7_crypto: no(), q7_banking: no(), q8: yes(), q9: no('нет флагов'), q10: no(), ...over },
     keywords: ['Jira', 'Agile'],
     looking_for: 'The company is looking for a Senior PM with Jira and Agile.',
   };
@@ -81,8 +82,8 @@ describe('missingKeywords', () => {
 
 describe('q8, q9, q10', () => {
   it('q8 shows PM or Dir instead of Да/Нет', () => {
-    expect(renderLine('q8', yes('нет подчинённых PM'))).toBe('9. PM or Dir? **PM** — 90%: нет подчинённых PM');
-    expect(renderLine('q8', no())).toBe('9. PM or Dir? **Dir** — 80%');
+    expect(renderLine('q8', yes('нет подчинённых PM'))).toBe('10. PM or Dir? **PM** — 90%: нет подчинённых PM');
+    expect(renderLine('q8', no())).toBe('10. PM or Dir? **Dir** — 80%');
     expect(renderLine('q3', no('немецкий'), 'нужен PT')).toBe('3. Обходится ли вакансия без обязательных языков, кроме английского, русского и португальского? **Нет** — 80% (нужен PT): немецкий');
   });
   it('q9 shows only when a filter failed, q10 only when special and mine', () => {
@@ -95,7 +96,7 @@ describe('q8, q9, q10', () => {
   it('q9 and q10 are at most 5 bullet points', () => {
     const a = yes('- один «a»\n- два\n• три\n4. четыре\n- пять\n- шесть');
     expect(justificationPoints('q10', a)).toEqual(['один «a»', 'два', 'три', 'четыре', 'пять']);
-    expect(renderLine('q10', yes('- CTMS «CTMS»\n- GxP'))).toBe('11. Уникальное: почему это моё — 90%: CTMS «CTMS»; GxP');
+    expect(renderLine('q10', yes('- CTMS «CTMS»\n- GxP'))).toBe('12. Уникальное: почему это моё — 90%: CTMS «CTMS»; GxP');
     expect(opensByDefault('q10', yes())).toBe(true);
     expect(opensByDefault('q4', yes())).toBe(false);
     expect(opensByDefault('q5', { ...yes(), confidence: 50 })).toBe(false);
@@ -106,7 +107,7 @@ describe('q8, q9, q10', () => {
     expect(opensByDefault('q3', yes())).toBe(false);
   });
   it('q9 and q10 have no answer word and always a justification', () => {
-    expect(renderLine('q9', yes('немецкий обязателен', ['German C1']))).toBe('10. Красные флаги или почему это не моё — 90%: немецкий обязателен; «German C1»');
+    expect(renderLine('q9', yes('немецкий обязателен', ['German C1']))).toBe('11. Красные флаги или почему это не моё — 90%: немецкий обязателен; «German C1»');
   });
 });
 
@@ -151,12 +152,13 @@ describe('answersFromList', () => {
   it('a missing question is an error, not a guessed "no"', () => {
     expect(() => answersFromList({ answers: list('no', 'no').answers.slice(1) } as any)).toThrow(/q1/);
   });
-  it('q3_pt (working Portuguese) is optional, kept apart from the lines, and shows q9 without failing a filter', () => {
+  it('q3_pt (working Portuguese) is optional, hidden among the answers, and shows q9 without failing a filter', () => {
     const old = answersFromList(list('no', 'no')).result;
-    expect(old.portuguese).toBeUndefined();
+    expect(old.answers.q3_pt).toBeUndefined();
     const pt = answersFromList(list('no', 'no', [a('q3_pt', 'yes', 90)])).result;
-    expect(pt.portuguese?.answer).toBe('yes');
-    expect('q3_pt' in pt.answers).toBe(false);
+    expect(pt.answers.q3_pt?.answer).toBe('yes');
+    expect(visibleQuestions(pt)).not.toContain('q3_pt');
+    expect(lineMark(pt, 'q3')).toBe('нужен PT');
     expect(failedFilters(pt)).toEqual([]);
     expect(visibleQuestions(pt)).toContain('q9');
     expect(visibleQuestions(old)).not.toContain('q9');
@@ -171,20 +173,23 @@ describe('answersFromList', () => {
     expect(visibleQuestions(low)).toEqual(expect.arrayContaining(['qs', 'q9']));
     expect(renderLine('qs', low.answers.qs!)).toBe('4. Указанная зарплата не ниже моего минимума? **Нет** — 85%: qs «qs»');
     expect(answersFromList(list('no', 'no')).result.answers.qs).toBeUndefined(); // older answers have neither
-    expect(farLowPay(low)).toBe(false);
-    expect(farLowPay(answersFromList(list('no', 'no', [a('qs_stated', 'yes'), a('qs', 'no', 85), a('qs_far', 'yes')])).result)).toBe(true);
+    expect(farLowPay(low, 'qs')).toBe(false);
+    expect(farLowPay(answersFromList(list('no', 'no', [a('qs_stated', 'yes'), a('qs', 'no', 85), a('qs_far', 'yes')])).result, 'qs')).toBe(true);
+    expect('qs_stated' in low.answers).toBe(false);
+    expect('qs_far' in none.answers).toBe(false);
     // A placeholder first, the real answer after it: the real one is kept.
     const twice = answersFromList(list('no', 'no', [a('qs_stated', 'yes'), a('qs', 'no', 85), { ...a('qs_far', 'no', 0), justification: '' }, a('qs_far', 'yes')]));
-    expect(farLowPay(twice.result)).toBe(true);
+    expect(farLowPay(twice.result, 'qs')).toBe(true);
     expect(twice.warnings).toEqual([]);
   });
-  it('line 8 (q7) combines crypto and banking: yes if either, with the yes answers only', () => {
-    expect(answersFromList(list('yes', 'no')).result.answers.q7).toEqual({ answer: 'yes', confidence: 60, justification: 'Крипто: q7_crypto', quotes: ['q7_crypto'] });
-    expect(answersFromList(list('yes', 'yes')).result.answers.q7.confidence).toBe(90);
-    const both = answersFromList(list('no', 'no')).result;
-    expect(both.answers.q7).toMatchObject({ answer: 'no', confidence: 60, justification: 'Крипто: q7_crypto; Банкинг: q7_banking' });
-    expect(both.q7parts.banking.confidence).toBe(90);
-    const dots = answersFromList({ answers: list('yes', 'yes').answers.map((x: any) => (x.id.startsWith('q7') ? { ...x, justification: 'и т.д.' } : x)) } as any);
-    expect(dots.result.answers.q7.justification).toBe('Крипто: и т.д; Банкинг: и т.д.');
+  it('crypto and banking are two lines (8 and 9); an older session shows its two parts as them', () => {
+    const r = answersFromList(list('yes', 'no')).result;
+    expect(visibleQuestions(r)).toEqual(expect.arrayContaining(['q7_crypto', 'q7_banking']));
+    expect(renderLine('q7_crypto', r.answers.q7_crypto!)).toBe('8. Компания/проект из области крипто? **Да** — 60%: q7_crypto «q7_crypto»');
+    const { q7_crypto: _c, q7_banking: _b, ...before } = sample().answers;
+    const older: AnalysisResult = { ...sample(), answers: { ...before, q7: yes('Крипто: да') }, q7parts: { crypto: yes('крипто'), banking: no('банк') } };
+    expect(visibleQuestions(older)).not.toContain('q7');
+    expect(answerOf(older, 'q7_crypto')?.justification).toBe('крипто');
+    expect(renderReport(postProcess(older))).toContain('9. Компания/проект из области банкинга/финтеха? **Нет** — 80%');
   });
 });

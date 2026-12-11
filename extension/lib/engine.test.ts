@@ -99,7 +99,7 @@ const problems = async () => (await import('./problems.ts')).listProblems();
 describe('without the companion', () => {
   it('analyses with the built-in rules, and finds the repeat by URL and by text', async () => {
     const { data } = await analyze(page('https://a.com/1'));
-    expect(data.result.answers.q7.answer).toBe('yes');
+    expect(data.result.answers.q7_crypto.answer).toBe('yes');
     expect(apiCalls[0].system[0].text).toContain('<question_rules>');
     expect(apiCalls[0].stream).toBe(true);
     expect(await save(data.clientId)).toEqual({ offline: true });
@@ -233,9 +233,12 @@ describe('when the companion is back', () => {
     expect(await recall(page('https://a.com/1'))).toBeNull();
   });
 
-  it('takes the rules and the analyses, drops deleted ones, and ignores broken rules', async () => {
+  it('takes the rules, the configuration and the analyses, drops deleted ones, and ignores broken rules', async () => {
     up = true;
-    const rules = { 'profile.md': 'P2', 'fit.md': 'F2', 'questions.md': 'Q2', 'ats-text.md': 'A2' };
+    const rules = { 'questions.md': 'Q2', 'ats-text.md': 'A2' };
+    const { DEFAULT_CONFIG } = await import('../../shared/default-config.ts');
+    const sent: unknown[] = [];
+    companion['/config'] = (b) => (sent.push(b.config), { ...DEFAULT_CONFIG, fit: 'F2' });
     const data = { sessionId: 'S1', sessionPath: '', model: 'm', result: ANSWER, template: 'standard', warnings: [], report: 'r' };
     const entry = { id: 'S1', url: 'https://old.com/1', createdAt: '2026', description: words('old'), data };
     companion['/history'] = () => ({ rows: [], applications: [] });
@@ -244,12 +247,17 @@ describe('when the companion is back', () => {
     companion['/memory'] = ({ known }) => ({ ids: ['S1'], entries: known.includes('S1') ? [] : [entry], more: false });
     await engine.handle({ op: 'sync' });
     expect((await recall(page('https://old.com/1'))).sessionId).toBe('S1');
-    companion['/rules'] = () => ({ ...rules, 'fit.md': '' });
+    companion['/rules'] = () => ({ ...rules, 'questions.md': '' });
+    companion['/config'] = (b) => (sent.push(b.config), { broken: true });
     companion['/memory'] = () => ({ ids: [], entries: [], more: false });
     await engine.handle({ op: 'sync' });
     expect(await recall(page('https://old.com/1'))).toBeNull();
     await analyze(page('https://new.com/1'));
-    expect(apiCalls[0].system[0].text).toContain('F2');
+    expect(apiCalls[0].system[0].text).toContain('Q2');
+    expect(apiCalls[0].system[0].text).toContain('<fit_rules>\nF2\n');
+    // None before the first sync; then the copy kept, sent back.
+    expect(sent[0]).toBeUndefined();
+    expect((sent[1] as { fit: string }).fit).toBe('F2');
   });
 });
 

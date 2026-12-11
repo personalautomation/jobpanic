@@ -3,7 +3,8 @@
 // model is called directly. The companion gets every analysis afterwards, when it is running.
 import { syncUserData } from './user-data.ts';
 import Anthropic from '@anthropic-ai/sdk';
-import { type ModelResult, RESULT_JSON_SCHEMA, renderReport } from '../../shared/analysis.ts';
+import { type ModelResult, renderReport, resultSchema } from '../../shared/analysis.ts';
+import { keepConfig, loadUserConfig, storedConfig } from './user-config.ts';
 import { boardCandidates } from './boards.ts';
 import { type SentBefore, isNamed, sentTo } from '../../shared/company.ts';
 import { callApi, chatParams, checkRefusal } from '../../shared/api.ts';
@@ -99,7 +100,7 @@ async function analyze(s: Settings, page: PageCapture, sourceOf?: string): Promi
   const started = Date.now();
   try {
     item.raw = (
-      await callApi<ModelResult>(sender(s), { model: s.model, effort: s.effort, system: item.system, user: item.user, schema: RESULT_JSON_SCHEMA })
+      await callApi<ModelResult>(sender(s), { model: s.model, effort: s.effort, system: item.system, user: item.user, schema: resultSchema() })
     ).raw;
     item.durationMs = Date.now() - started;
     item.at = new Date().toISOString();
@@ -324,6 +325,9 @@ async function sync(s: Settings): Promise<boolean> {
     // Kept by the companion for the work it does by itself (the Hirify queue prepared ahead); an older one has no such route.
     void pushSettings(s).catch((e) => logProblem('settings not sent to the companion', e));
     if (isRules(rules)) await store.putRules(rules);
+    // The user's configuration: the browser's copy goes, the newer of the two comes back (an older companion has no such route).
+    const mine = await storedConfig();
+    await keepConfig(await companion<unknown>(s, '/config', { settings: folders(s), ...(mine && { config: mine }) }).catch((e) => void logProblem('configuration not synced', e)));
     for (;;) {
       const known = await store.listVacancyIds();
       const r = await companion<{ ids: string[]; entries: MemoryEntry[]; more: boolean; shown?: Record<string, string> }>(s, '/memory', { settings: folders(s), known });
@@ -638,6 +642,7 @@ export function aboutRequest(m: EngineRequest): { sessionId?: string; site?: str
 
 export async function handle(m: EngineRequest): Promise<unknown> {
   const s = await loadSettings();
+  await loadUserConfig();
   setLang(s.uiLanguage);
   return keepAwake<unknown>(() => {
     switch (m.op) {

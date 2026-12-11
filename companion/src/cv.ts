@@ -1,6 +1,7 @@
+import { config } from '../../shared/config.ts';
 import fs from 'node:fs';
 import path from 'node:path';
-import { type AnalysisResult, type Answer, type CvTemplate, cvTemplate, type Industry, type PostProcessed, appTemplate, lineNumber, MASTER_FOLDERS, templateLabel, templateOfFile } from '../../shared/analysis.ts';
+import { type AnalysisResult, type Answer, type CvTemplate, cvTemplate, type PostProcessed, answerOf, appTemplate, lineNumber, masterFolder, shortQuestion, templateLabel, templateOfFile } from '../../shared/analysis.ts';
 import { locale, q, tr } from '../../shared/i18n.ts';
 import { ruleFile, toWindowsPath } from './config.ts';
 import { tailorDocx, type TailorResult } from './docx.ts';
@@ -28,7 +29,7 @@ import { setMainUrl } from './main-url.ts';
 export function findMasterCv(masterCvDir: string, template: CvTemplate): string {
   if (!fs.existsSync(masterCvDir)) throw new Error(tr(`Нет папки мастер-резюме: ${toWindowsPath(masterCvDir)}`, `No master resume folder: ${toWindowsPath(masterCvDir)}`));
   // One folder per template (masterCV\PM, masterCV\Director): the file name says nothing.
-  const dir = path.join(masterCvDir, MASTER_FOLDERS[template]);
+  const dir = path.join(masterCvDir, masterFolder(template));
   const docs = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.toLowerCase().endsWith('.docx') && !f.startsWith('~$')) : [];
   if (docs.length > 1) throw new Error(tr(`В ${toWindowsPath(dir)} несколько .docx (${docs.join(', ')}): оставьте одно мастер-резюме.`, `${toWindowsPath(dir)} holds several .docx files (${docs.join(', ')}): keep one master resume.`));
   if (!docs.length) throw new Error(tr(`В ${toWindowsPath(dir)} нет резюме для шаблона ${templateLabel(template)}.`, `${toWindowsPath(dir)} has no resume for the ${templateLabel(template)} template.`));
@@ -239,7 +240,7 @@ export async function prepareCv(opts: {
   const copied = created ? masterName(opts.masterCvDir, master) : app.masterFile;
   const template = copied ? templateOfFile(copied) : cvTemplate(r);
   // Also for an existing copy: the panel note says again why its titles were left.
-  const titles = titleEditsFor(template, plainTitle(position), r.answers.q4.answer === 'yes');
+  const titles = titleEditsFor(template, plainTitle(position), suffixesWanted(r));
   let result = app;
   if (created) {
     const withPosition = positionWanted(r, opts.positionMinKeywords, template);
@@ -289,7 +290,7 @@ export async function prepareCv(opts: {
       changesReport({
         master, template, position: plainTitle(position), keywords: r.keywords.length,
         min: opts.positionMinKeywords, notNeeded: !withPosition && r.keywords.length >= opts.positionMinKeywords ? r.position_section?.why || '—' : undefined, tailored, lookingFor: r.looking_for, industry: summaryIndustry(r),
-        titlesWhy: titles.why, titlesReason: titles.reason, chosen: template === chosen,
+        titlesWhy: titles.why, titlesReason: titles.reason, chosen: template === chosen, suffixLine: `${lineNumber(suffixStrength(r) ?? '') || ''}`,
       }),
     );
   }
@@ -328,22 +329,27 @@ async function archiveOld(folder: string, copy: string, withVacancy: boolean, se
 export function locateCv(opts: { sessionDir: string; rootDir: string }): { folder: string; file: string } {
   const ref = applicationOf(opts.sessionDir, opts.rootDir);
   const file = ref && ref.app.cvFile && path.join(ref.folder, ref.app.cvFile);
-  if (!ref || !file || !fs.existsSync(file)) throw new Error(tr(`Копия резюме ещё не создана: сначала нажмите на файл в пункте ${lineNumber('q8')}.`, `The resume copy is not created yet: click the file in line ${lineNumber('q8')} first.`));
+  if (!ref || !file || !fs.existsSync(file)) throw new Error(tr(`Копия резюме ещё не создана: сначала нажмите на файл в пункте ${lineNumber(config().templateQuestion.id)}.`, `The resume copy is not created yet: click the file in line ${lineNumber(config().templateQuestion.id)} first.`));
   return { folder: ref.folder, file };
 }
 
+/** Keyed by a template's id (shared/config.ts templates) or, for the clauses, by a strength's id. */
 interface CvTailoringRules {
-  summaryAnchors: Record<'standard' | 'pmo', string>;
-  summaryClauses: Partial<Record<Industry, string>>;
+  summaryAnchors: Record<CvTemplate, string>;
+  summaryClauses: Record<string, string>;
+  /** A strength whose clause wins over these, whatever their confidence, when both said yes (crypto over banking: its clause names both). */
+  summaryClauseWins?: Record<string, string[]>;
   positionTitleStyle?: string;
   experienceHeading?: string;
-  aiTitleSuffixes?: Partial<Record<'standard' | 'pmo', string[]>>;
+  /** The strengths whose "yes" adds aiTitleSuffixes (q4, AI). */
+  aiTitleSuffixesWhen?: string[];
+  aiTitleSuffixes?: Record<CvTemplate, string[]>;
   aiTitleSuffixFormat?: RunFormat;
-  renameTitles?: Partial<Record<'standard' | 'pmo', number>>;
+  renameTitles?: Record<CvTemplate, number>;
   /** For these templates: the index-th job title (from 1) becomes `title` when the position matches `when` (a regex). */
-  deliveryTitle?: Partial<Record<'standard' | 'pmo', { index: number; title: string; when: string }>>;
+  deliveryTitle?: Record<CvTemplate, { index: number; title: string; when: string }>;
   /** For these templates: the first job titles become `titles` (an empty one stays) when the position matches `when`; when deliveryTitle matches too, its title becomes `delivery`. */
-  technicalTitles?: Partial<Record<'standard' | 'pmo', { titles: string[]; delivery?: string; when: string }>>;
+  technicalTitles?: Record<CvTemplate, { titles: string[]; delivery?: string; when: string }>;
 }
 
 /** rules/cv-tailoring.json, read on every use so edits apply without a restart. */
@@ -355,28 +361,36 @@ function cvRules(): CvTailoringRules | null {
   }
 }
 
-/** Confidence from which a "yes" to q6 (pharma) or q7 (crypto/banking) adds the summary clause. */
+/** Confidence from which a strength's "yes" adds its summary clause. */
 const INDUSTRY_MIN_CONFIDENCE = 50;
+
+/** The strengths whose "yes" adds the title suffixes (aiTitleSuffixesWhen), the first that said yes. */
+const suffixStrength = (r: AnalysisResult, rules = cvRules()): string | undefined =>
+  (rules?.aiTitleSuffixesWhen ?? []).find((id) => answerOf(r, id)?.answer === 'yes');
+const suffixesWanted = (r: AnalysisResult) => !!suffixStrength(r);
+
 /**
- * The industry for the summary clause: a clause only when its question is "yes" with confidence >= 50%
- * (q6 pharma; q7 crypto and banking, asked separately, crypto winning over banking). When pharma and
- * crypto/banking both qualify, the more confident one wins.
+ * The strength for the summary clause: one of those with a clause in rules/cv-tailoring.json (summaryClauses, by the
+ * strength's id), answered "yes" with confidence >= 50%; of several the most confident, on a tie the first in that list,
+ * but one that another of them wins over (summaryClauseWins: crypto over banking, its clause names both) is out.
  */
-export function summaryIndustry(r: AnalysisResult): { industry: Industry; reason: string } {
-  const ok = (a?: Answer) => a?.answer === 'yes' && a.confidence >= INDUSTRY_MIN_CONFIDENCE;
-  const { crypto, banking } = r.q7parts ?? {};
-  const picks: { industry: Industry; a: Answer; reason: string }[] = [];
-  if (ok(crypto)) picks.push({ industry: 'crypto', a: crypto!, reason: tr(`пункт ${lineNumber('q7')}, крипто: Да, ${crypto!.confidence}%`, `line ${lineNumber('q7')}, crypto: Yes, ${crypto!.confidence}%`) });
-  else if (ok(banking)) picks.push({ industry: 'banking', a: banking!, reason: tr(`пункт ${lineNumber('q7')}, банкинг: Да, ${banking!.confidence}%`, `line ${lineNumber('q7')}, banking: Yes, ${banking!.confidence}%`) });
-  if (ok(r.answers.q6)) picks.push({ industry: 'pharma', a: r.answers.q6, reason: tr(`пункт ${lineNumber('q6')}: Да, ${r.answers.q6.confidence}%`, `line ${lineNumber('q6')}: Yes, ${r.answers.q6.confidence}%`) });
-  const [best] = picks.sort((x, y) => y.a.confidence - x.a.confidence);
-  return best ? { industry: best.industry, reason: best.reason } : { industry: 'none', reason: tr(`пункты ${lineNumber('q6')} и ${lineNumber('q7')} без «Да» с уверенностью от ${INDUSTRY_MIN_CONFIDENCE}%`, `lines ${lineNumber('q6')} and ${lineNumber('q7')} have no “Yes” with confidence from ${INDUSTRY_MIN_CONFIDENCE}%`) };
+export function summaryIndustry(r: AnalysisResult, rules = cvRules()): { industry: string | null; reason: string } {
+  const ids = Object.keys(rules?.summaryClauses ?? {});
+  const picks = ids.flatMap((id) => {
+    const a = answerOf(r, id);
+    return a?.answer === 'yes' && a.confidence >= INDUSTRY_MIN_CONFIDENCE ? [{ id, a }] : [];
+  });
+  const beaten = new Set(picks.flatMap((p) => rules?.summaryClauseWins?.[p.id] ?? []));
+  const best = picks.filter((p) => !beaten.has(p.id)).reduce<(typeof picks)[number] | undefined>((b, p) => (!b || p.a.confidence > b.a.confidence ? p : b), undefined);
+  const line = (id: string) => `${lineNumber(id) || id}`;
+  if (best) return { industry: best.id, reason: tr(`пункт ${line(best.id)}: Да, ${best.a.confidence}%`, `line ${line(best.id)}: Yes, ${best.a.confidence}%`) };
+  return { industry: null, reason: tr(`пункты ${ids.map(line).join(', ')} без «Да» с уверенностью от ${INDUSTRY_MIN_CONFIDENCE}%`, `lines ${ids.map(line).join(', ')} have no “Yes” with confidence from ${INDUSTRY_MIN_CONFIDENCE}%`) };
 }
 
-/** Where and what to insert in the summary for this industry; null = leave the summary as it is. */
-function summaryClauseFor(template: 'standard' | 'pmo', industry?: Industry): { anchor: string; clause: string } | null {
+/** Where and what to insert in the summary for this strength; null = leave the summary as it is. */
+function summaryClauseFor(template: CvTemplate, industry: string | null): { anchor: string; clause: string } | null {
   const rules = cvRules();
-  const clause = industry && industry !== 'none' ? rules?.summaryClauses[industry] : undefined;
+  const clause = industry ? rules?.summaryClauses[industry] : undefined;
   const anchor = rules?.summaryAnchors[template];
   return clause && anchor ? { anchor, clause } : null;
 }
@@ -455,7 +469,7 @@ function coreTitle(position: string, i: number, technical = false): string | nul
  * `deliveryTitle` the given title when the position is about delivery. `skipped` says why the titles were not renamed (shown in the panel).
  */
 export function titleEditsFor(
-  template: 'standard' | 'pmo',
+  template: CvTemplate,
   position: string,
   ai: boolean,
   rules = cvRules(),
@@ -470,7 +484,8 @@ export function titleEditsFor(
 } {
   const why: string[] = [];
   const suffixes = ai ? (rules?.aiTitleSuffixes?.[template] ?? []) : [];
-  if (!ai) why.push(tr(`Хвосты не дописаны: вакансия не про AI (пункт ${lineNumber('q4')}).`, `Suffixes not added: the job is not about AI (line ${lineNumber('q4')}).`));
+  const when = (rules?.aiTitleSuffixesWhen ?? []).map((id) => lineNumber(id) || id).join(', ');
+  if (!ai) why.push(tr(`Хвосты не дописаны: вакансия не про AI (пункт ${when}).`, `Suffixes not added: the job is not about AI (line ${when}).`));
   else if (!suffixes.length) why.push(tr('Хвосты не дописаны: в rules/cv-tailoring.json нет aiTitleSuffixes для этого резюме.', 'Suffixes not added: rules/cv-tailoring.json has no aiTitleSuffixes for this resume.'));
   const count = rules?.renameTitles?.[template] ?? 0;
   const delivery = rules?.deliveryTitle?.[template];
@@ -514,12 +529,11 @@ export function titleEditsFor(
   };
 }
 
-const industryLabel = (i: Industry): string =>
-  ({ crypto: tr('крипто', 'crypto'), pharma: tr('фарма', 'pharma'), banking: tr('банкинг/страхование', 'banking/insurance'), none: tr('другая', 'other') })[i];
+const industryLabel = (id: string | null): string => (id ? shortQuestion(id).replace(/\?$/, '') : tr('другая', 'other'));
 
 function changesReport(c: {
   master: string;
-  template: 'standard' | 'pmo';
+  template: CvTemplate;
   position: string;
   keywords: number;
   min: number;
@@ -527,9 +541,11 @@ function changesReport(c: {
   notNeeded?: string;
   tailored: TailorResult;
   lookingFor: string;
-  industry: { industry: Industry; reason: string };
+  industry: { industry: string | null; reason: string };
   titlesWhy: string[];
   titlesReason?: string;
+  /** The line of the strength that asked for the title suffixes. */
+  suffixLine: string;
   /** The template is the user's choice. */
   chosen: boolean;
 }): string {
@@ -538,8 +554,8 @@ function changesReport(c: {
     '',
     `${tr('Создано', 'Created')}: ${new Date().toLocaleString(locale())}`,
     tr(
-      `Мастер-резюме: ${path.basename(c.master)} (шаблон ${templateLabel(c.template)}, ${c.chosen ? 'выбран вручную' : `по ответу в пункте ${lineNumber('q8')}`})`,
-      `Master resume: ${path.basename(c.master)} (${templateLabel(c.template)} template, ${c.chosen ? 'chosen by hand' : `from the answer in line ${lineNumber('q8')}`})`,
+      `Мастер-резюме: ${path.basename(c.master)} (шаблон ${templateLabel(c.template)}, ${c.chosen ? 'выбран вручную' : `по ответу в пункте ${lineNumber(config().templateQuestion.id)}`})`,
+      `Master resume: ${path.basename(c.master)} (${templateLabel(c.template)} template, ${c.chosen ? 'chosen by hand' : `from the answer in line ${lineNumber(config().templateQuestion.id)}`})`,
     ),
     tr(
       'В Word правки видны как исправления (вкладка «Рецензирование», автор JobPanic): их можно принять или отклонить по одной.',
@@ -580,7 +596,7 @@ function changesReport(c: {
   for (const t of c.tailored.titles) {
     const what = [
       t.renamed && `${q(t.title)} → ${q(t.renamed)}${c.titlesReason ? ` (${c.titlesReason})` : ''}`,
-      t.suffix && tr(`дописано «${t.suffix.replace(/^,\s*/, '')}», потому что вакансия про AI (пункт ${lineNumber('q4')})`, `added “${t.suffix.replace(/^,\s*/, '')}” because the job is about AI (line ${lineNumber('q4')})`),
+      t.suffix && tr(`дописано «${t.suffix.replace(/^,\s*/, '')}», потому что вакансия про AI (пункт ${c.suffixLine})`, `added “${t.suffix.replace(/^,\s*/, '')}” because the job is about AI (line ${c.suffixLine})`),
     ].filter(Boolean);
     lines.push(`${tr('Позиция', 'Job')} ${t.index}: ${what.join('; ')}.`);
   }

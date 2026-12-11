@@ -11,10 +11,10 @@ the end) gets text B when step A found >= `positionMinKeywords` (setting, defaul
 that the resume needs none (`position_section`, step E in rules/ats-text.md: the q8 master already has most keywords, or the
 rest are said there in other words or add nothing; the user, 2026-12-09; `positionWanted`, its reason in changes.md; for
 another template chosen by hand only the count decides, and without the q8 template's resume in the prompt the answer is "needed"), otherwise an
-old section is deleted; the summary gets an industry clause (crypto, pharma, banking: only when its question is yes with
-confidence >= 50% — q6 pharma; q7 is asked as two questions, q7_crypto and q7_banking, crypto winning;
-the panel shows them as one line, 8 (q7); `summaryIndustry` in cv.ts) inserted right after an anchor, as one pinpoint insertion — anchors and clauses
-in `rules/cv-tailoring.json`. When q4 (AI, line 5) is yes, `aiTitleSuffixes` are appended to the 1st and 2nd job
+old section is deleted; the summary gets an industry clause (`summaryClauses` by a strength's id: q6 pharma, q7_crypto,
+q7_banking, lines 7 to 9; only when its strength is yes with confidence >= 50%, the most confident, crypto winning over
+banking by `summaryClauseWins`; `summaryIndustry` in cv.ts) inserted right after an anchor, as one pinpoint insertion — anchors and clauses
+in `rules/cv-tailoring.json`, keyed by the template's id (docs/config.md). When a strength of `aiTitleSuffixesWhen` (q4, AI, line 5) is yes, `aiTitleSuffixes` are appended to the 1st and 2nd job
 titles (Heading2 paragraphs after the "Experience" heading — by structure, never by title text),
 formatted by `aiTitleSuffixFormat` (not bold, 10 pt) on top of the title run's own formatting.
 For the templates in `renameTitles` (standard: 2) the same first job titles are renamed to the core of the vacancy's position
@@ -27,7 +27,7 @@ a Tech, Technical or IT Manager without a family word is a Project one ("Payment
 when an AI word (AI, Agentic, GenAI, ML, LLM) stands before the role word; the 2nd (a real past employer) gets the plain core. "/" alternatives
 (`splitAlternatives`): next to Project or Program, Product and any other alternative are dropped, Project and Program split between the 1st
 and 2nd title. No family word right before the role word (AI Engagement Lead, Scrum Master, Head of…, Director…):
-the titles stay as in the master and the panel says so under line 9 (q8) (`titleEditsFor`), unless the role is close to a CTO or an
+the titles stay as in the master and the panel says so under line 10 (q8) (`titleEditsFor`), unless the role is close to a CTO or an
 engineering manager or lead (`technicalTitles.standard`, the same triggers as below: Engineering Manager, Head of Product Engineering, a Tech Lead):
 then both become "Senior Technical Program Manager"; such a role with a core gets Technical in it when it has no Technical, Tech or IT
 ("Engineering Project Manager" -> "Senior Technical Project Manager"; the user, 2026-12-08). For the templates in `technicalTitles` (PMO),
@@ -43,14 +43,14 @@ Tracked changes must stay minimal: only the changed characters/words.
 sent (`cvSessionId` in application.json): a re-analysis rebuilds it on the next q8 click (not the source tab's own analysis, `sourceOf`):
 the old copy, its changes.md and vacancy.md move to `old\`, position and master are decided again from
 the new analysis, vacancy.md is replaced. Rejecting all changes must give back the master exactly.
-The small red "⇄Dir" / "⇄PM" right before the answer in line 9 (q8), always on its line (`template` in `/sessions/:id/cv`; not shown once the application is sent, and refused then)
+The small red "⇄Dir" / "⇄PM" right before the answer in line 10 (q8), always on its line (`template` in `/sessions/:id/cv`; not shown once the application is sent, and refused then)
 does what the q8 link does, from the other template. The choice is `chosenTemplate` in application.json: it wins over q8, also
-of a newer analysis, until switched again; the answer in line 9 (q8) and the report stay the model's. An existing copy, accepted too, moves to `old\` with its
+of a newer analysis, until switched again; the answer in line 10 (q8) and the report stay the model's. An existing copy, accepted too, moves to `old\` with its
 PDF and changes.md; the new one is built from the same analysis (`cvSessionId`), with the same position and vacancy.md, unless the panel's is newer.
 Word is driven via COM from Windows PowerShell (`companion/src/word.ts`, scripts written to
 `%TEMP%\jobpanic`): `open-review.ps1` opens the copy with All Markup, the vertical Revisions pane and
 the Review tab (UI Automation, id `TabReviewWord`; never by keys: Alt+R does nothing with the Russian keyboard) and the English keyboard (both best effort); `accept-all.ps1` = Accept All Changes and Stop Tracking + save + a PDF next to the copy (same name, overwritten on every click, best effort: when it cannot be written (held by a viewer) the accept still succeeds, the panel says «PDF не обновлён» next to the button and the journal has Word's reason; moves to `old\` with the copy)
-(panel button "Принять все правки" under line 9 (q8), next to "📨 Отклик отправлен"; it turns green with ✅ when done; then Explorer opens the folder with the resume selected and its path goes to the clipboard, for the application form). After accepting and saving in Word no "JobPanic" trace is left
+(panel button "Принять все правки" under line 10 (q8), next to "📨 Отклик отправлен"; it turns green with ✅ when done; then Explorer opens the folder with the resume selected and its path goes to the clipboard, for the application form). After accepting and saving in Word no "JobPanic" trace is left
 in the file (verified: no people.xml, core.xml author/lastModifiedBy stay the user's). Never add a
 customUI part to the copy: Word keeps it on save, and it would be a trace.
 

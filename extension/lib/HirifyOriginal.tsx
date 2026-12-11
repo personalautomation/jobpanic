@@ -3,6 +3,7 @@
 // From the Hirify window it is one click too (the user's decision, 2026-12-08): the tab is opened at once (Chrome opens its
 // side panel only right after a click, before the reveal says whether there is a link); when Hirify gives only contacts,
 // the tab closes itself and the window, which reads the saved reveal, shows them, to apply to here.
+import { config } from '../../shared/config.ts';
 import { useEffect, useRef, useState } from 'react';
 import { lineNumber } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
@@ -79,7 +80,7 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
         {telegram.length > 0 && (
           <span className="hirify-found small">
             ✈ {telegram.map((t, n) => <span key={t}>{n > 0 && ', '}<a href={`https://t.me/${t}`} target="_blank" rel="noreferrer">@{t}</a></span>)}:{' '}
-            {tr(`податься здесь: ответ в пункте ${lineNumber('q8')} → «Принять все правки» → «✈ Отправить в Telegram».`, `apply here: the answer in line ${lineNumber('q8')} → “Accept all changes” → “✈ Send in Telegram”.`)}
+            {tr(`податься здесь: ответ в пункте ${lineNumber(config().templateQuestion.id)} → «Принять все правки» → «✈ Отправить в Telegram».`, `apply here: the answer in line ${lineNumber(config().templateQuestion.id)} → “Accept all changes” → “✈ Send in Telegram”.`)}
           </span>
         )}
         {others.length > 0 && <span className="hirify-found small">{others.join(', ')}</span>}
@@ -148,7 +149,7 @@ export function RevealedInfo({ o }: { o: OriginalOutcome }) {
           {r.contacts.some((c) => telegramUsername(c)) && (
             <div>
               <b>{tr('Откликнуться в Telegram:', 'To apply in Telegram:')}</b>{' '}
-              {tr(`в анализе нажмите ответ в пункте ${lineNumber('q8')} (резюме откроется в Word), затем «Принять все правки» и «✈ Отправить в Telegram»: контакт будет предложен там.`, `in the analysis click the answer in line ${lineNumber('q8')} (the resume opens in Word), then “Accept all changes” and “✈ Send in Telegram”: the contact is offered there.`)}
+              {tr(`в анализе нажмите ответ в пункте ${lineNumber(config().templateQuestion.id)} (резюме откроется в Word), затем «Принять все правки» и «✈ Отправить в Telegram»: контакт будет предложен там.`, `in the analysis click the answer in line ${lineNumber(config().templateQuestion.id)} (the resume opens in Word), then “Accept all changes” and “✈ Send in Telegram”: the contact is offered there.`)}
             </div>
           )}
           {!r.links.length && !r.contacts.length && <div>{tr('Hirify не дал ни ссылки, ни контактов.', 'Hirify gave no link and no contacts.')}</div>}

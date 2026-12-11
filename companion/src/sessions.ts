@@ -1,3 +1,5 @@
+import { config } from '../../shared/config.ts';
+import { configFile } from './user-config.ts';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -127,6 +129,8 @@ export function saveSession(i: SessionInput): { id: string; dir: string } {
   // The rules in effect, under their plain names (a .local file in place of the example).
   for (const f of fs.readdirSync(RULES_DIR)) if (!isLocalRule(f)) fs.copyFileSync(ruleFile(f), path.join(dir, 'rules-snapshot', f));
   for (const [f, text] of Object.entries(i.rules ?? {})) w(path.join('rules-snapshot', f), text);
+  // The configuration in effect: the profile, the fit rules and each question's rule are there (docs/config.md).
+  w(path.join('rules-snapshot', 'config.json'), JSON.stringify(config(), null, 2));
   w('CLAUDE.md', sessionInstructions(dir));
   // Last and at once, see above.
   w('meta.json.tmp', JSON.stringify(meta, null, 2));
@@ -172,8 +176,12 @@ export function sessionInstructions(dir: string): string {
 - prompt-system.md, prompt-user.md — промпт ровно в том виде, в каком он ушёл модели.
 - response.json — сырой ответ провайдера; meta.json — провайдер, модель, effort, время ответа модели; timings.json — время этапов (если есть).
 - chat.md — чат пользователя об этом анализе в браузере, если был (модель там правил не меняла, только предлагала правки).
-- rules-snapshot/ — правила на момент анализа. Действующие правила (их и правим): ${toWindowsPath(RULES_DIR)}
+- rules-snapshot/ — правила на момент анализа, с config.json (конфигурация пользователя). Действующие правила (их и правим): ${toWindowsPath(RULES_DIR)}
   (из Ubuntu тот же путь: ${RULES_DIR}). Если рядом с файлом есть его копия X.local.md (или .json), действует и правится она.
+  Профиль кандидата, правила «моё ли» (fit) и правило каждого вопроса (фильтры, сильные стороны, выбор резюме, красные флаги,
+  уникальное, скоринг) — в конфигурации пользователя: ${toWindowsPath(configFile())} (из Ubuntu: ${configFile()}); правим её
+  (поле rule вопроса, profile, fit, score) и меняем в ней changedAt на текущее время, иначе браузер перезапишет её своей копией.
+  В rules/questions.md только общая часть и места вопросов ({{filters}} и т.п.).
 
 Прошлые чаты по этой папке хранятся как *.jsonl:
 - в Claude для Windows: ${toWindowsPath(chatsDir(WIN_HOME, toWindowsPath(dir)))} (из Ubuntu: ${chatsDir(WIN_HOME, toWindowsPath(dir))})

@@ -52,7 +52,7 @@ it('says how far a vacancy is, and what can be done', () => {
   expect(one({ rejectedAt: at(10), interviewAt: at(18) })).toMatchObject({ phase: 'interview', waitingDays: 2 });
   const loose = (answers: object) => vacancies({ applications: [], analyses: [analysis('s1', 'A', {}, answers)], notes: {} }, now)[0]!;
   expect(loose({})).toMatchObject({ phase: 'fits', todo: 'fits' });
-  expect(loose({ q2: no, q4: yes })).toMatchObject({ phase: 'unfit', failed: ['q2'], focus: ['ai'] });
+  expect(loose({ q2: no, q4: yes })).toMatchObject({ phase: 'unfit', failed: ['q2'], focus: ['q4'] });
 });
 
 it('counts an application as sent by its letters, and never asks to mark it', () => {

@@ -1,0 +1,72 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { answerWord, answersFromList, cvTemplate, lineNumber, pickTemplate, resultSchema, templateOfFile, visibleQuestions } from './analysis.ts';
+import { type UserConfig, config, isConfig, lineIds, modelIds, newer, renderQuestionRules, setConfig } from './config.ts';
+import { DEFAULT_CONFIG } from './default-config.ts';
+
+const TEMPLATE = fs.readFileSync(path.join(import.meta.dirname, '..', 'rules', 'questions.md'), 'utf8');
+afterEach(() => setConfig(DEFAULT_CONFIG));
+
+describe('the first configuration (the questions of 2026-12-11)', () => {
+  it('is whole, keeps the ids of old sessions, crypto and banking two lines', () => {
+    expect(isConfig(DEFAULT_CONFIG)).toBe(true);
+    expect(lineIds()).toEqual(['q1', 'q2', 'q3', 'qs', 'q4', 'q5', 'q6', 'q7_crypto', 'q7_banking', 'q8', 'q9', 'q10']);
+    expect(modelIds()).toEqual(['q1', 'q2', 'q3', 'q3_pt', 'qs_stated', 'qs', 'qs_far', 'q4', 'q5', 'q6', 'q7_crypto', 'q7_banking', 'q8', 'q9', 'q10']);
+    expect(lineNumber('q8')).toBe(10);
+  });
+  it('fills every place of rules/questions.md with each question\'s rule, in the order of its ids', () => {
+    const text = renderQuestionRules(TEMPLATE);
+    expect(text).not.toMatch(/\{\{\w+\}\}/);
+    const at = modelIds().map((id) => text.indexOf(`\n- ${id} `));
+    expect(at.every((i) => i > 0)).toBe(true);
+    expect([...at].sort((a, b) => a - b)).toEqual(at);
+    expect(text).toContain(DEFAULT_CONFIG.score.slice(0, 200));
+    expect(text).toContain('- qs_far Is the stated pay far below the minimum: the top of the range, converted as in qs,');
+  });
+});
+
+describe('the master resumes', () => {
+  const ans = (answer: string) => ({ answer, confidence: 90, justification: '', quotes: [] });
+  const result = (q8?: string) => ({ vacancy: { title: '', company: '', location: '' }, answers: { q1: ans('yes'), ...(q8 && { q8: ans(q8) }) }, keywords: [], looking_for: '' }) as never;
+  it('one: nothing asked, always it', () => {
+    setConfig({ ...DEFAULT_CONFIG, templates: [{ id: 'cv', label: 'CV', folder: 'Main' }] });
+    expect(lineIds()).not.toContain('q8');
+    expect(renderQuestionRules(TEMPLATE)).not.toContain('Template:');
+    expect(pickTemplate(result())).toBe('cv');
+  });
+  it('three: answered with the template\'s id', () => {
+    setConfig({ ...DEFAULT_CONFIG, templates: [...DEFAULT_CONFIG.templates, { id: 'ba', label: 'BA', folder: 'Analyst' }] });
+    expect(renderQuestionRules(TEMPLATE)).toContain('Answer with the id of the template: standard (PM), pmo (Dir), ba (BA).');
+    const schema = resultSchema() as { properties: { answers: { items: { properties: { answer: { enum: string[] } } } } } };
+    expect(schema.properties.answers.items.properties.answer.enum).toEqual(['yes', 'no', 'standard', 'pmo', 'ba']);
+    expect(cvTemplate(result('ba'))).toBe('ba');
+    expect(answerWord('q8', ans('ba'))).toBe('BA');
+    expect(templateOfFile('Analyst/CV.docx')).toBe('ba');
+  });
+  it('two, as before: yes the first, no the second; the folder says the template of a file', () => {
+    expect(cvTemplate(result('no'))).toBe('pmo');
+    expect(templateOfFile('Director/CV.docx')).toBe('pmo');
+    expect(templateOfFile('CV_PMO.docx')).toBe('pmo');
+  });
+});
+
+describe('another user\'s questions', () => {
+  it('any number of filters and strengths, with their own ids', () => {
+    const q = (id: string) => ({ id, short: { ru: id, en: id }, question: { ru: id, en: id }, rule: `rule of ${id}` });
+    const mine: UserConfig = { ...DEFAULT_CONFIG, filters: [{ ...q('f1'), notMine: true }], strengths: [q('s1'), q('s2'), q('s3')] };
+    setConfig(mine);
+    expect(modelIds()).toEqual(['f1', 's1', 's2', 's3', 'q8', 'q9', 'q10']);
+    const list = modelIds().map((id) => ({ id, answer: 'yes', confidence: 80, justification: 'j', quotes: [] }));
+    const { result } = answersFromList({ vacancy: { title: '', company: '', location: '' }, answers: list, keywords: [], looking_for: '' } as never);
+    expect(visibleQuestions(result)).toEqual(['f1', 's1', 's2', 's3', 'q8', 'q10']);
+    expect(renderQuestionRules(TEMPLATE)).toContain('- s3 rule of s3');
+    expect(config().filters).toHaveLength(1);
+  });
+  it('the newer copy wins', () => {
+    const later = { ...DEFAULT_CONFIG, changedAt: '2026-12-11T10:00:00Z' };
+    expect(newer(DEFAULT_CONFIG, later)).toBe(later);
+    expect(newer(later, DEFAULT_CONFIG)).toBe(later);
+    expect(isConfig({ ...DEFAULT_CONFIG, templates: [] })).toBe(false);
+  });
+});

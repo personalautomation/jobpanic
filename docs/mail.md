@@ -44,7 +44,7 @@ page it has read, before anything is sent (a tab still loading has its old addre
 6. Only an automatic "received" letter that asks for nothing and is its whole thread (one that asks for a step, a link to click or a questionnaire, has `asks`: it stays, waits for the user, "👉 Ждём меня", a red ❗ wherever letters are listed (the ✉ report, History) and a toggle on the vacancy's page as other letters; the user's decision, 2026-12-08), and a refusal (that letter only; 2026-12-02, also
    those saved before; and Hirify's refusals of applications that are no vacancy here, see docs/hirify.md), go to the trash in Gmail, once the text is in the folder (the user's decisions; `toTrash`). Never a letter of the user;
    no other letter is ever moved. `trash: 'wanted'` is tried again by each check.
-   Every letter about work gets the user's label «B Work» (`labelWork`, before the trash; letter by letter: Gmail refuses `label_thread` for many
+   Every letter about work gets the user's label, `gmailLabel` of the configuration («B Work», docs/config.md) (`labelWork`, before the trash; letter by letter: Gmail refuses `label_thread` for many
    threads, "The caller does not have permission", never `label_message`; made when missing, its id in `workLabel` of state.json;
    its sub-labels are the user's, of former employers): each linked or asked about (`settle`), and one the model calls `work` without an application
    (a recruiter's offer). `toLabel` in state.json is tried again by each check; the letters linked before got it once (`labeledOld`).

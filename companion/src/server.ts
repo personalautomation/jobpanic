@@ -16,6 +16,7 @@ import { refreshMainUrl } from './main-url.ts';
 import { DEFAULT_ROOT_DIR, DEFAULT_SESSIONS_DIR, PORT, toWindowsPath } from './config.ts';
 import { type Folders, rootDirOf, takeForms } from './routes/common.ts';
 import { analysisRoutes } from './routes/analysis.ts';
+import { useUserConfig } from './user-config.ts';
 import { cvRoutes } from './routes/cv.ts';
 import { marksRoutes } from './routes/marks.ts';
 import { mailRoutes } from './routes/mail.ts';
@@ -78,6 +79,11 @@ app.use('*', async (c, next) => {
 app.use('*', async (c, next) => {
   const h = c.req.header(LANG_HEADER);
   await inLang(isLang(h) ? h : 'ru', () => next());
+});
+// The user's configuration (docs/config.md) in effect for every request: read again when its file changed.
+app.use('*', async (c, next) => {
+  useUserConfig();
+  await next();
 });
 
 

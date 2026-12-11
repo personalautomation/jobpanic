@@ -1,3 +1,5 @@
+import { config } from '../../shared/config.ts';
+import { DEFAULT_CONFIG } from '../../shared/default-config.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
@@ -60,14 +62,14 @@ async function moveReceipts(rootDir: string, d: MailDeps): Promise<Trashed> {
   return { changed: [...changed], moved, letters, costUsd, problems: failed ? [`${tr('Письма сохранены, но не все убраны в корзину Gmail', 'The letters are saved, but not all were moved to the trash in Gmail')}: ${failed}`] : [] };
 }
 
-/** The label of the letters about work: the user's own, there before (its sub-labels are theirs: of former employers). */
-export const WORK_LABEL = 'B Work';
+/** The label of the letters about work, of the configuration (gmailLabel); the user's own, maybe there before (its sub-labels are theirs). */
+export const workLabel = () => config().gmailLabel;
 
 export const writerIsMe = (m: MailRef) => writerOf(m) === 'me';
 
 type Labeled = { labeled: MailBrief[]; problems: string[]; costUsd: number | null };
 
-/** Gives the letters about work WORK_LABEL in Gmail (made when there is none), also those that failed before. Never throws. */
+/** Gives the letters about work workLabel() in Gmail (made when there is none), also those that failed before. Never throws. */
 export const labelWork = (rootDir: string, d: MailDeps): Promise<Labeled> =>
   putLabel(rootDir, d).catch((e) => ({ labeled: [], costUsd: null, problems: [`${tr('Ярлык Gmail не поставлен', 'The Gmail label was not set')}: ${messageOf(e)}`] }));
 
@@ -77,24 +79,26 @@ async function putLabel(rootDir: string, d: MailDeps): Promise<Labeled> {
   const wanted = (state.toLabel ?? []).filter((x) => !inTelegram(idOf(x)));
   if (!wanted.length) return { labeled: [], problems: [], costUsd: 0 };
   const costs: (number | null)[] = [];
-  let label = state.workLabel;
+  // The id found is of the name then in effect: another name, another label (an older state names none: the first one's).
+  const name = workLabel();
+  let label = (state.workLabelName ?? DEFAULT_CONFIG.gmailLabel) === name ? state.workLabel : undefined;
   if (!label) {
     const list = await d.gmail('list_labels', [{}]);
     costs.push(list.costUsd);
     const r = list.results[0]!;
     if ('error' in r) throw new Error(r.error);
-    label = (r.data?.labels ?? []).find((l: any) => l?.name === WORK_LABEL)?.labelId;
+    label = (r.data?.labels ?? []).find((l: any) => l?.name === workLabel())?.labelId;
     if (!label) {
-      const made = await d.gmail('create_label', [{ displayName: WORK_LABEL }]);
+      const made = await d.gmail('create_label', [{ displayName: workLabel() }]);
       costs.push(made.costUsd);
       const m = made.results[0]!;
       label = 'data' in m ? (m.data?.labelId ?? m.data?.label?.labelId) : undefined;
       const error = 'error' in m ? m.error : tr('нет id ярлыка', 'no label id');
       const at = d.now().toISOString();
-      audit(rootDir, [{ at, action: 'create-label', label: WORK_LABEL, ok: !!label, ...(!label && { error }) }, ...unaskedLines(made, 'create-label', at)]);
+      audit(rootDir, [{ at, action: 'create-label', label: workLabel(), ok: !!label, ...(!label && { error }) }, ...unaskedLines(made, 'create-label', at)]);
       if (!label) throw new Error(error);
     }
-    changeState(rootDir, (s) => void (s.workLabel = label));
+    changeState(rootDir, (s) => void Object.assign(s, { workLabel: label, workLabelName: name }));
   }
   const run = await d.gmail('label_message', wanted.map((x) => ({ messageId: idOf(x), labelIds: [label!] })));
   costs.push(run.costUsd);
@@ -108,12 +112,12 @@ async function putLabel(rootDir: string, d: MailDeps): Promise<Labeled> {
     const r = run.results[i]!;
     const known = saved.get(idOf(x));
     const letter = typeof x !== 'string' ? x : (known?.brief ?? unknownLetter(x));
-    return { at, action: 'label', label: WORK_LABEL, ok: 'data' in r, ...('error' in r && { error: r.error }), letter, ...(known && { vacancy: vacancyOf(known.ref) }) } as AuditEntry;
-  }).concat(unaskedLines(run, 'label', at, (id) => (id === label ? WORK_LABEL : id))));
+    return { at, action: 'label', label: workLabel(), ok: 'data' in r, ...('error' in r && { error: r.error }), letter, ...(known && { vacancy: vacancyOf(known.ref) }) } as AuditEntry;
+  }).concat(unaskedLines(run, 'label', at, (id) => (id === label ? workLabel() : id))));
   changeState(rootDir, (s) => {
     s.toLabel = (s.toLabel ?? []).filter((x) => !done.some((y) => idOf(y) === idOf(x)));
     if (failed && !done.length) delete s.workLabel; // maybe deleted in Gmail: looked up again next time
   });
   const labeled = done.flatMap((x) => (typeof x !== 'string' ? [x] : saved.has(x) ? [saved.get(x)!.brief] : []));
-  return { labeled, costUsd: sumCosts(costs), problems: failed ? [`${tr('Не на всех письмах о работе ярлык', 'Not all letters about work have the label')} «${WORK_LABEL}»: ${failed.error}`] : [] };
+  return { labeled, costUsd: sumCosts(costs), problems: failed ? [`${tr('Не на всех письмах о работе ярлык', 'Not all letters about work have the label')} «${workLabel()}»: ${failed.error}`] : [] };
 }
