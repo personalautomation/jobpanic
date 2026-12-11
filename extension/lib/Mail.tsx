@@ -1,3 +1,4 @@
+import { config } from '../../shared/config.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
 import { writerOf } from '../../shared/mail-address.ts';
@@ -72,7 +73,7 @@ function progressText({ step, done, total }: MailProgress): string {
     choose: tr('Отбираю письма о работе…', 'Choosing the letters about work…'),
     read: `${tr('Читаю переписки', 'Reading the conversations')}${of}`,
     judge: `${tr('Сопоставляю с вакансиями', 'Matching with the vacancies')}${of}`,
-    trash: tr('Ставлю ярлык «B Work», убираю в корзину автоответы и отказы…', 'Labelling “B Work”, moving receipts and refusals to the trash…'),
+    trash: tr(`Ставлю ярлык «${config().gmailLabel}», убираю в корзину автоответы и отказы…`, `Labelling “${config().gmailLabel}”, moving receipts and refusals to the trash…`),
   }[step];
 }
 
@@ -116,7 +117,7 @@ function Report({ title, r }: { title: string; r: MailReport }) {
     [tr('Новых отметок «🎤 собес»', 'New “🎤 interview” marks'), marked('interview')],
     [tr('Новых отметок «📨 отклик отправлен» по письмам, отказам и собесам', 'New “📨 sent” marks by letters, refusals and interviews'), r.sentMarked?.length ?? 0],
     [tr('Убрано в корзину Gmail 🗑', 'Moved to the trash in Gmail 🗑'), r.trashed],
-    [tr('Ярлык «B Work» поставлен на письма', 'Letters labelled “B Work”'), r.labeled ?? 0],
+    [tr(`Ярлык «${config().gmailLabel}» поставлен на письма`, `Letters labelled “${config().gmailLabel}”`), r.labeled ?? 0],
     [tr('Новых адресов вакансий', 'New addresses of vacancies'), addresses],
     [tr('Писем с предложением работы, в очередь «Разобрать Hirify»', 'Letters offering a job, to the queue "Go through Hirify"'), r.offers?.length ?? 0],
   ];
@@ -180,7 +181,7 @@ function Report({ title, r }: { title: string; r: MailReport }) {
       )}
       {(r.labeledLetters?.length ?? 0) > 0 && (
         <details className="small" open>
-          <summary>{tr('С ярлыком «B Work»', 'Labelled “B Work”')}: {r.labeledLetters!.length}</summary>
+          <summary>{tr(`С ярлыком «${config().gmailLabel}»`, `Labelled “${config().gmailLabel}”`)}: {r.labeledLetters!.length}</summary>
           <Letters mail={r.labeledLetters!} />
         </details>
       )}

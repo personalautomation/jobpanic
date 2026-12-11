@@ -1,4 +1,4 @@
-// The audit page of the dashboard: everything the extension did in Gmail (the trash, the label «B Work»), from
+// The audit page of the dashboard: everything the extension did in Gmail (the trash, the label of the configuration), from
 // the audit journal (audit.ts), and what is linked where (letters, addresses, the user's no's), to check it.
 // What was done before the journal existed is made from what was saved: the trash time of each letter in
 // application.json and in the letters taken away, the labels of the last check's report.

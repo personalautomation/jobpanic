@@ -231,7 +231,6 @@ export function cvTemplate(r: AnalysisResult): CvTemplate {
 }
 
 /** The other templates, for "take another" (⇄). */
-export const otherTemplates = (t: CvTemplate): CvTemplate[] => config().templates.map((x) => x.id).filter((id) => id !== t);
 
 export const templateLabel = (t: Template): string =>
   t === 'not_mine' ? tr('не моя', 'not mine') : (config().templates.find((x) => x.id === t)?.label ?? t);

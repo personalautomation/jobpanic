@@ -159,6 +159,15 @@ function templateSection(c: UserConfig): string {
   return `Template:\n${item(q.id, rule)}\n`;
 }
 
+/** Which <resume> block (by its folder) the answer of the template question picks: rules/ats-text.md {{template_pick}}. */
+export function templatePick(c = config()): string {
+  const [a, b] = c.templates;
+  const id = c.templateQuestion.id;
+  if (!b) return `the master resume (the resume block template="${a!.folder}")`;
+  if (c.templates.length === 2) return `the master resume that ${id} picks: the resume\nblock template="${a!.folder}" when ${id} is yes, template="${b.folder}" when ${id} is no`;
+  return `the master resume that ${id} picks: the resume block of the template it names (${c.templates.map((t) => `${t.id}: template="${t.folder}"`).join(', ')})`;
+}
+
 /**
  * rules/questions.md with the questions of the configuration in its places: {{filters}}, {{strengths}}, {{template}},
  * {{red_flags}}, {{red_flags_ids}}, {{score}}.

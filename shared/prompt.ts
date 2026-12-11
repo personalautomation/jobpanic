@@ -1,5 +1,5 @@
 // The prompt, built the same way by the companion (rules from the disk) and the extension (its copy of them).
-import { type UserConfig, config, renderQuestionRules } from './config.ts';
+import { type UserConfig, config, renderQuestionRules, templatePick } from './config.ts';
 import type { Lang } from './i18n.ts';
 
 /**
@@ -56,7 +56,7 @@ export function buildPromptFrom(rules: Rules, page: PageCapture, lang: Lang, cfg
     `<candidate_profile>\n${cfg.profile}\n</candidate_profile>`,
     `<fit_rules>\n${cfg.fit}\n</fit_rules>`,
     `<question_rules>\n${renderQuestionRules(rules['questions.md'], cfg)}\n</question_rules>`,
-    `<ats_text_rules>\n${rules['ats-text.md']}\n</ats_text_rules>`,
+    `<ats_text_rules>\n${rules['ats-text.md'].replaceAll('{{template_pick}}', templatePick(cfg))}\n</ats_text_rules>`,
   ]
     .filter(Boolean)
     .join('\n');
