@@ -92,7 +92,10 @@ configuration.
    template gets one made of the time (`freeId`), never one a deleted question had (older analyses keep answers under
    it); a warning checked again is the saved one. The templates keep their order (with two, older answers "yes"/"no" name
    them by it); removing a saved one asks. A question's `disputes` are kept, not edited.
-3. **First-run wizard** (language → how it runs → key → profile → filters → resumes) and a **quick-start guide**.
+3. **First-run wizard and quick start** (done 2026-12-11): the wizard is the settings' fields a step at a time
+   (options.html#wizard: language, access, about you, questions, resumes, done with how to use it), opened by the
+   background on the first install and from the Start tab; saved with the same Save. The guide: `docs/quick-start.md`
+   (English and Russian), linked from the Start tab and the wizard's last step.
 4. **Install options and the wiki**: extension only (API key), companion in WSL; releases built by GitHub Actions
    (extension zip, companion); `homepage_url` in the manifest and a link on the settings page; the wiki in English and
    Russian, its source in `docs/wiki/`.

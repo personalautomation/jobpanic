@@ -426,3 +426,6 @@ a.pulse { display: inline-block; border-radius: 4px; padding: 0 3px; }
 .settings label.button { display: inline-block; margin: 0; font-weight: 400; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; background: var(--card); }
 .settings .save-bar { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 16px; padding: 8px 0; background: var(--bg); border-top: 1px solid var(--line); }
 .settings .problems { color: var(--no); }
+.settings .wizard-steps { display: flex; flex-wrap: wrap; gap: 4px 14px; padding-left: 18px; color: var(--muted); }
+.settings .wizard-steps li.active { color: var(--fg); font-weight: 600; }
+.settings .wizard-steps li.done { color: var(--yes); }

@@ -43,6 +43,27 @@ const tabName = (t: Tab): string =>
     models: tr('Модели и папки', 'Models and folders'),
   })[t];
 
+const QUICK_START = 'https://github.com/personalautomation/jobpanic/blob/main/docs/quick-start.md';
+
+/** The last step of the wizard: how to use it, in five lines. */
+function QuickStart() {
+  return (
+    <>
+      <p>{tr('Как пользоваться:', 'How to use it:')}</p>
+      <ol>
+        <li>{tr('Откройте страницу вакансии и нажмите значок JobPanic: справа откроется панель с анализом.', 'Open a vacancy’s page and click the JobPanic icon: the panel on the right shows the analysis.')}</li>
+        <li>{tr('Строки — ваши вопросы: красная — фильтр не пройден, оранжевая — можно подаваться. Кольцо у названия — общая оценка.', 'The lines are your questions: red is a failed filter, orange means you may apply anyway. The ring by the title is the overall score.')}</li>
+        <li>{tr('Нажмите на строку резюме: companion сделает копию мастер-резюме под вакансию и откроет её в Word с правками.', 'Click the resume’s line: the companion makes a copy of the master resume for the vacancy and opens it in Word with the edits.')}</li>
+        <li>{tr('Отметьте «Отклик отправлен»: вакансия появится на дашборде (☰), письма о ней найдёт проверка почты.', 'Mark “Application sent”: the vacancy appears on the dashboard (☰), and the mail check finds its letters.')}</li>
+        <li>{tr('Не согласны с моделью — выделите текст и нажмите правую кнопку: так копится материал для улучшения правил.', 'Disagree with the model: select the text and right-click; this collects what improves the rules.')}</li>
+      </ol>
+      <p>
+        <a href={QUICK_START} target="_blank" rel="noreferrer">{tr('Подробнее: быстрый старт', 'More: the quick start')}</a>
+      </p>
+    </>
+  );
+}
+
 type Health = { state: 'checking' } | { state: 'ok'; text: string } | { state: 'bad'; text: string };
 
 /** Asks the companion for /health: the state shown on the Start tab and by "Check the companion". */
@@ -150,6 +171,9 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
   const [status, setStatus] = useState('');
   const [problems, setProblems] = useState<string[]>([]);
   const [health, setHealth] = useState<Health>({ state: 'checking' });
+  // The first-run wizard: the same fields, a step at a time (options.html#wizard, opened on install).
+  const [wizard, setWizard] = useState(() => standalone && location.hash === '#wizard');
+  const [step, setStep] = useState(0);
   useEffect(() => {
     void Promise.all([loadSettings(), loadUserConfig()]).then(([settings, config]) => {
       setS(settings);
@@ -169,12 +193,14 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
   }
   const edited = c !== saved;
 
-  const save = async () => {
+  /** True when saved. */
+  const save = async (): Promise<boolean> => {
     try {
-      await saveAll();
+      return await saveAll();
     } catch (e) {
       void logProblem('settings not saved', e);
       setStatus(tr('Не сохранено: ошибка браузера, она записана в журнал проблем.', 'Not saved: a browser error, written to the problem log.'));
+      return false;
     }
   };
   const saveAll = async () => {
@@ -183,7 +209,7 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
       if (found.length) {
         setProblems(found);
         setStatus(tr('Не сохранено: исправьте конфигурацию.', 'Not saved: fix the configuration.'));
-        return;
+        return false;
       }
     }
     await saveSettings(s);
@@ -196,21 +222,30 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
     // gets them at the next sync.
     void pushSettings(s).catch((e) => logProblem('settings not sent to the companion', e));
     if (edited) void syncMemory();
+    return true;
   };
 
   const go = (t: Tab) => () => setTab(t);
   const keyOk = s.provider === 'subscription' || !!s.apiKey;
   const companionOk = health.state === 'checking' ? undefined : health.state === 'ok';
 
+  const language = (
+      <Field label={tr('Язык интерфейса', 'Interface language')} help={tr('Панель, настройки, отчёт и обоснования модели в новых анализах. Повторная вакансия показывается из истории на языке того анализа: ↻ Проанализировать заново.', 'The panel, settings, report and the model’s justifications in new analyses. A repeat vacancy is shown from history in that analysis’s language: ↻ Analyse again.')}>
+        <select value={s.uiLanguage} onChange={(e) => set('uiLanguage', e.target.value as Lang)}>
+          <option value="ru">Русский</option>
+          <option value="en">English</option>
+        </select>
+      </Field>
+  );
+
   const pages: Record<Tab, ReactNode> = {
     start: (
       <>
-        <Field label={tr('Язык интерфейса', 'Interface language')} help={tr('Панель, настройки, отчёт и обоснования модели в новых анализах. Повторная вакансия показывается из истории на языке того анализа: ↻ Проанализировать заново.', 'The panel, settings, report and the model’s justifications in new analyses. A repeat vacancy is shown from history in that analysis’s language: ↻ Analyse again.')}>
-          <select value={s.uiLanguage} onChange={(e) => set('uiLanguage', e.target.value as Lang)}>
-            <option value="ru">Русский</option>
-            <option value="en">English</option>
-          </select>
-        </Field>
+        {language}
+        <div className="row" style={{ justifyContent: 'flex-start' }}>
+          <button type="button" onClick={() => (setStep(0), setWizard(true))}>{tr('Мастер настройки', 'Setup wizard')}</button>
+          <a href={QUICK_START} target="_blank" rel="noreferrer">{tr('Быстрый старт', 'Quick start')}</a>
+        </div>
         <h3>{tr('Что готово', 'What is ready')}</h3>
         <ul className="steps">
           <Step ok={keyOk} go={go('access')}>
@@ -401,6 +436,64 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
       </>
     ),
   };
+
+  if (wizard) {
+    const steps: [title: string, body: ReactNode][] = [
+      [tr('Язык', 'Language'), <>{language}<p className="hint">{tr('Мастер проведёт по главному: как вызывать Claude, кто вы, ваши вопросы к вакансии и ваши резюме. Всё можно поменять потом в настройках.', 'The wizard walks through the essentials: how to call Claude, who you are, your questions to a vacancy and your resumes. All of it can be changed later in the settings.')}</p></>],
+      [tabName('access'), pages.access],
+      [tr('О себе', 'About you'), <ProfileEditor c={c} set={setConfig} saved={saved} part="about" />],
+      [
+        tr('Вопросы к вакансии', 'Questions to a vacancy'),
+        <>
+          <p className="hint">{tr('Здесь вопросы автора JobPanic (руководитель проектов в Лиссабоне). Поправьте их под себя или оставьте: каждый вопрос — строка в панели.', 'These are the questions of JobPanic’s author (a project manager in Lisbon). Adapt them to yourself or keep them: each question is a line in the panel.')}</p>
+          <ProfileEditor c={c} set={setConfig} saved={saved} part="questions" />
+        </>,
+      ],
+      [tabName('resumes'), pages.resumes],
+      [tr('Готово', 'Done'), <QuickStart />],
+    ];
+    const last = step === steps.length - 1;
+    return (
+      <div className="settings wizard">
+        <h2>JobPanic: {tr('настройка', 'setup')}</h2>
+        <ol className="wizard-steps">
+          {steps.map(([title], i) => (
+            <li key={title} className={i === step ? 'active' : i < step ? 'done' : ''}>{title}</li>
+          ))}
+        </ol>
+        <form onSubmit={(e) => e.preventDefault()}>
+          {steps[step]![1]}
+          <div className="save-bar">
+            <button type="button" disabled={step === 0} onClick={() => setStep(step - 1)}>← {tr('Назад', 'Back')}</button>
+            {last ? (
+              <button
+                className="primary"
+                type="button"
+                onClick={async () => {
+                  if (!(await save())) return;
+                  history.replaceState(null, '', location.pathname);
+                  setWizard(false);
+                }}
+              >
+                {tr('Сохранить и закончить', 'Save and finish')}
+              </button>
+            ) : (
+              <button className="primary" type="button" onClick={() => setStep(step + 1)}>{tr('Далее', 'Next')} →</button>
+            )}
+            {status && <span className="muted">{status}</span>}
+          </div>
+          {problems.length > 0 && (
+            <ul className="problems">
+              {problems.map((p) => (
+                <li key={p}>{p}</li>
+              ))}
+            </ul>
+          )}
+        </form>
+        {step === 1 && <TelegramSettings />}
+      </div>
+    );
+  }
 
   return (
     <div className="settings">

@@ -144,7 +144,8 @@ function Card({ title, moves, children }: { title: ReactNode; moves?: ReactNode;
 const blank = (id: string): Question => ({ id, short: { ru: '', en: '' }, question: { ru: '', en: '' }, rule: '' });
 
 /** Profile and filters: the profile, the fit rules, the filters, the strengths, the red flags, the unique fit, the score. */
-export function ProfileEditor({ c, set, saved }: { c: UserConfig; set: SetConfig; saved: UserConfig }) {
+/** `part`: the wizard shows "about" (profile, fit) and "questions" (the rest) as two steps. */
+export function ProfileEditor({ c, set, saved, part = 'all' }: { c: UserConfig; set: SetConfig; saved: UserConfig; part?: 'all' | 'about' | 'questions' }) {
   const list = <K extends 'filters' | 'strengths'>(k: K) => ({
     change: (i: number, q: UserConfig[K][number]) => set({ ...c, [k]: c[k].map((x, j) => (j === i ? q : x)) }),
     move: (from: number, to: number) => set({ ...c, [k]: moved(c[k] as Question[], from, to) }),
@@ -155,6 +156,8 @@ export function ProfileEditor({ c, set, saved }: { c: UserConfig; set: SetConfig
   const title = (q: Question) => say(q.short) || q.short.ru || q.short.en || tr('(без названия)', '(no name)');
   return (
     <>
+      {part !== 'questions' && (
+        <>
       <Field
         label={tr('Профиль кандидата', 'The candidate’s profile')}
         help={tr(
@@ -171,6 +174,10 @@ export function ProfileEditor({ c, set, saved }: { c: UserConfig; set: SetConfig
         <Rule rows={8} value={c.fit} onChange={(fit) => set({ ...c, fit })} />
       </Field>
 
+        </>
+      )}
+      {part !== 'about' && (
+        <>
       <h3>{tr('Фильтры', 'Filters')}</h3>
       <p className="hint">{tr('Вопросы «подходит или нет». Порядок — номера строк в панели и отчёте.', 'The “fits or not” questions. Their order gives the line numbers in the panel and the report.')}</p>
       {c.filters.map((f, i) => (
@@ -210,6 +217,8 @@ export function ProfileEditor({ c, set, saved }: { c: UserConfig; set: SetConfig
       >
         <Rule rows={6} value={c.score} onChange={(score) => set({ ...c, score })} />
       </Field>
+        </>
+      )}
     </>
   );
 }

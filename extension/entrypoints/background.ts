@@ -20,6 +20,10 @@ export default defineBackground(() => {
 
   const sync = () => handle({ op: 'sync' }).catch((e) => logProblem('memory not synced', e));
   browser.runtime.onInstalled.addListener(sync);
+  // The first install: the setup wizard (docs/config.md, phase 3).
+  browser.runtime.onInstalled.addListener(({ reason }) => {
+    if (reason === 'install') void browser.tabs.create({ url: browser.runtime.getURL('/options.html#wizard') }).catch((e) => logProblem('setup wizard not opened', e));
+  });
   browser.runtime.onStartup.addListener(sync);
   browser.runtime.onMessage.addListener((m, _sender, reply) => {
     if (m?.type !== 'engine') return;
