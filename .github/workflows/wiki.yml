@@ -1,0 +1,27 @@
+# The wiki's pages are kept in docs/wiki/ (and the quick start in docs/quick-start.md): a push to main that changes them
+# copies them into the repository's wiki. The wiki must exist first: create its first page once in GitHub's web UI.
+name: Wiki
+on:
+  push:
+    branches: [main]
+    paths: ['docs/wiki/**', 'docs/quick-start.md']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  wiki:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Copy the pages into the wiki
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          git clone "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" wiki
+          cp docs/wiki/*.md wiki/
+          cp docs/quick-start.md wiki/Quick-start.md
+          cd wiki
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          git diff --cached --quiet || (git commit -m "Wiki from ${GITHUB_SHA::7}" && git push)

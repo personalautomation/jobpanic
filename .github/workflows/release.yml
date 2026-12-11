@@ -1,0 +1,27 @@
+# A release: push a tag v* (git tag v1.2.0 && git push origin v1.2.0). Builds the extension (a zip to load unpacked) and
+# the companion's sources (a zip of companion/, shared/, rules/), and attaches both to a GitHub release.
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Tests
+        run: npm ci && npm ci --prefix companion && npm ci --prefix extension && npm test
+      - name: The extension
+        working-directory: extension
+        run: npx wxt build && (cd .output/chrome-mv3 && zip -qr "$GITHUB_WORKSPACE/jobpanic-extension-$GITHUB_REF_NAME.zip" .)
+      - name: The companion
+        run: git archive --format=zip --prefix=jobpanic/ -o "jobpanic-companion-$GITHUB_REF_NAME.zip" HEAD companion shared rules package.json package-lock.json LICENSE PRIVACY.md README.md
+      - name: The release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --generate-notes "jobpanic-extension-$GITHUB_REF_NAME.zip" "jobpanic-companion-$GITHUB_REF_NAME.zip"

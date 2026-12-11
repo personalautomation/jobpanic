@@ -43,7 +43,8 @@ const tabName = (t: Tab): string =>
     models: tr('Модели и папки', 'Models and folders'),
   })[t];
 
-const QUICK_START = 'https://github.com/personalautomation/jobpanic/blob/main/docs/quick-start.md';
+const REPO = 'https://github.com/personalautomation/jobpanic';
+const QUICK_START = `${REPO}/blob/main/docs/quick-start.md`;
 
 /** The last step of the wizard: how to use it, in five lines. */
 function QuickStart() {
@@ -249,6 +250,7 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
         <div className="row" style={{ justifyContent: 'flex-start' }}>
           <button type="button" onClick={() => (setStep(0), setWizard(true))}>{tr('Мастер настройки', 'Setup wizard')}</button>
           <a href={QUICK_START} target="_blank" rel="noreferrer">{tr('Быстрый старт', 'Quick start')}</a>
+          <a href={`${REPO}/wiki`} target="_blank" rel="noreferrer">{tr('GitHub: установка, wiki, обновления', 'GitHub: install, wiki, updates')}</a>
         </div>
         <h3>{tr('Что готово', 'What is ready')}</h3>
         <ul className="steps">

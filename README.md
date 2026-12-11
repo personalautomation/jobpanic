@@ -21,6 +21,10 @@ your profile, filters, strengths and resume templates on the settings page (tab 
 `Downloads\JobPanic\config\jobpanic.json`, see [docs/config.md](docs/config.md)) and, if needed, your own copies of the other rules as `rules/*.local.*`
 (they stay out of git and win over the published ones). The interface speaks Russian and English. MIT License.
 
+Install options (extension only with an API key, or with the companion in WSL), the quick start and more:
+[the wiki](https://github.com/personalautomation/jobpanic/wiki) ·
+[quick start](docs/quick-start.md) · [releases](https://github.com/personalautomation/jobpanic/releases).
+
 Below: the details, in Russian.
 
 ---

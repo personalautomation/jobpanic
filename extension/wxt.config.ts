@@ -39,6 +39,8 @@ export default defineConfig({
   },
   manifest: {
     name: 'JobPanic',
+    // The repository: install options, the wiki, the quick start ("Website" in chrome://extensions).
+    homepage_url: 'https://github.com/personalautomation/jobpanic',
     // Chrome allows 132 characters. Not translated (see CLAUDE.md).
     description: 'Less effort, less panic: job fit check, tailored resume, application tracking. No data collected, all stored locally.',
     // webNavigation: a frame of the page was loaded (forms are often in one), see lib/forms.ts.

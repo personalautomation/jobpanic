@@ -96,8 +96,10 @@ configuration.
    (options.html#wizard: language, access, about you, questions, resumes, done with how to use it), opened by the
    background on the first install and from the Start tab; saved with the same Save. The guide: `docs/quick-start.md`
    (English and Russian), linked from the Start tab and the wizard's last step.
-4. **Install options and the wiki**: extension only (API key), companion in WSL; releases built by GitHub Actions
-   (extension zip, companion); `homepage_url` in the manifest and a link on the settings page; the wiki in English and
-   Russian, its source in `docs/wiki/`.
+4. **Install options and the wiki** (done 2026-12-11): extension only (API key), companion in WSL (`docs/wiki/Install.md`,
+   `Установка.md`); releases by `.github/workflows/release.yml` on a tag `v*` (the extension's zip, the companion's
+   sources); `homepage_url` in the manifest and the repository's link on the Start tab; the wiki's source in `docs/wiki/`
+   with `docs/quick-start.md`, copied by `.github/workflows/wiki.yml` on a push to main (the wiki's first page is made
+   once by hand in GitHub's web UI).
 5. **Companion on Windows** without WSL (paths, PowerShell, start without systemd). macOS and Linux: not supported
    (no Word).

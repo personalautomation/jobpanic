@@ -40,6 +40,7 @@ not shown to the user. Only about this vacancy: the context gets nothing from ou
   copy wins (`/config` with each sync). Everything about the one candidate is there: the profile, the fit rules, each
   question's rule, short name and wording, the master resumes (PM/Dir), the Gmail label, the time zone. The code reads the
   one in effect with `config()`; the companion writes the first one from what was in effect (`firstConfig`).
+- `docs/wiki/` the GitHub wiki's pages (Install EN/RU; with `docs/quick-start.md`), copied by `.github/workflows/wiki.yml`; a tag `v*` makes a release (`release.yml`). An install step or a user-visible label that changes updates them.
 - `rules/*.md` the generic prompt (`questions.md` has the places of the configuration's questions, `{{filters}}`…). The companion reads them from disk on every request; the extension has its own copy (below).
   `rules/X.local.md` (or `.json`) is the user's own copy and wins over `rules/X.md` (`localRuleName` in shared/prompt.ts, used by `ruleFile` in config.ts and the built-in rules in engine.ts):
   the published files are an example (`profile.md` is made up), the `.local` ones stay out of git. Improve the rule in effect: the `.local` one when there is one.
