@@ -124,7 +124,7 @@ rules/   промпт: профиль, что «моё», правила воп�
 
 ## Установка
 
-1. Node 22+ и Claude Code в WSL (`claude` залогинен, если используете подписку).
+1. Node 22.18+ и Claude Code в WSL (`claude` залогинен, если используете подписку).
 2. `npm install` в корне, в `companion/` и в `extension/`.
 3. Сервер как служба systemd: `cd companion && npm run service:install` (логи: `npm run service:logs`).
 4. Расширение: `cd extension && npm run build:win`, затем в Chrome `chrome://extensions` →
