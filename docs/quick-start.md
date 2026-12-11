@@ -6,14 +6,16 @@
 
 JobPanic analyses a job vacancy against your profile, picks and tailors your resume, and tracks the application and its
 letters. It is a Chrome extension; a small local program, the companion, adds Word, Gmail, Telegram and the application
-folders. Nothing is collected: your data stays on your computer (see [PRIVACY.md](../PRIVACY.md)).
+folders. Nothing is collected: your data stays on your computer (see [PRIVACY.md](https://github.com/personalautomation/jobpanic/blob/main/PRIVACY.md)).
 
 ### 1. Install
-- **Extension only** (the analysis, the chat, the history): build it as the [README](../README.md) says (`npm install`,
-  `npm run build:win`), open `chrome://extensions`, turn on the developer mode, "Load unpacked", pick the built folder. You need an Anthropic API key
+- **Extension only** (the analysis, the chat, the history): download `jobpanic-extension-<version>.zip` from the
+  [releases](https://github.com/personalautomation/jobpanic/releases) and unzip it (or build it: `cd extension && npm install
+  && npm run build`, the folder is `extension/.output/chrome-mv3`). Open `chrome://extensions`, turn on the developer
+  mode, "Load unpacked", pick that folder. You need an Anthropic API key
   ([console.anthropic.com](https://console.anthropic.com)).
 - **With the companion** (resumes in Word, Gmail, Telegram, the Claude subscription instead of a key): today it runs in
-  WSL on Windows; see the [README](../README.md) for the steps.
+  WSL on Windows; see [Install](https://github.com/personalautomation/jobpanic/wiki/Install) for the steps.
 
 ### 2. The setup wizard
 It opens by itself after the install (later: settings → Start → "Setup wizard"):
@@ -38,15 +40,16 @@ Everything is kept in `<applications root>\config\jobpanic.json` and in the brow
 
 JobPanic сравнивает вакансию с вашим профилем, выбирает и подгоняет резюме и следит за откликом и письмами о нём. Это
 расширение Chrome; небольшая локальная программа, companion, добавляет Word, Gmail, Telegram и папки подач. Ничего не
-собирается: данные остаются на вашем компьютере (см. [PRIVACY.md](../PRIVACY.md)).
+собирается: данные остаются на вашем компьютере (см. [PRIVACY.md](https://github.com/personalautomation/jobpanic/blob/main/PRIVACY.md)).
 
 ### 1. Установка
-- **Только расширение** (анализ, чат, история): соберите его, как сказано в [README](../README.md) (`npm install`,
-  `npm run build:win`), откройте `chrome://extensions`, включите режим разработчика, «Загрузить распакованное», выберите
-  собранную папку. Нужен ключ Anthropic API
+- **Только расширение** (анализ, чат, история): скачайте `jobpanic-extension-<версия>.zip` в
+  [релизах](https://github.com/personalautomation/jobpanic/releases) и распакуйте (или соберите: `cd extension && npm
+  install && npm run build`, папка — `extension/.output/chrome-mv3`). Откройте `chrome://extensions`, включите режим
+  разработчика, «Загрузить распакованное», выберите эту папку. Нужен ключ Anthropic API
   ([console.anthropic.com](https://console.anthropic.com)).
 - **С companion** (резюме в Word, Gmail, Telegram, подписка Claude вместо ключа): пока работает в WSL на Windows; шаги в
-  [README](../README.md).
+  [Установке](https://github.com/personalautomation/jobpanic/wiki/Установка).
 
 ### 2. Мастер настройки
 Открывается сам после установки (потом: настройки → «Начало» → «Мастер настройки»):
