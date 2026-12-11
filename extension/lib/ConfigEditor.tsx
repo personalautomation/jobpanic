@@ -180,7 +180,7 @@ export function ProfileEditor({ c, set, saved }: { c: UserConfig; set: SetConfig
             f={f}
             onChange={(q) => filters.change(i, q)}
             // Checked again: the saved one, with its id (older analyses keep its answers under it) and rule.
-            warning={() => saved.filters.find((x) => x.id === f.id)?.warning ?? { id: freeId(c, `${f.id}_w`), mark: { ru: '', en: '' }, rule: '' }}
+            warning={() => saved.filters.find((x) => x.id === f.id)?.warning ?? { id: freeId(c, 'w'), mark: { ru: '', en: '' }, rule: '' }}
           />
         </Card>
       ))}

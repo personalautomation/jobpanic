@@ -87,8 +87,8 @@ configuration.
    filters with their properties, strengths, red flags, unique fit, score), Resumes (templates, the question that picks
    one, the Position section), Mail and applications (Gmail label, time zone, the original posting search), Models and
    folders. One "Save" for the settings and the configuration; an edited configuration is checked first
-   (`configProblems`: ids unique and well formed, rules and names filled, one "not mine", templates with a label and a
-   folder) and sent to the companion at once (`saveUserConfig`, then a sync). Ids are not edited: a new question, warning or
+   (`configProblems`, naming each question by its short name: ids unique, rules and names filled, one "not mine",
+   templates with a label and a folder) and sent to the companion at once (`saveUserConfig`, then a sync). Ids are not edited: a new question, warning or
    template gets one made of the time (`freeId`), never one a deleted question had (older analyses keep answers under
    it); a warning checked again is the saved one. The templates keep their order (with two, older answers "yes"/"no" name
    them by it); removing a saved one asks. A question's `disputes` are kept, not edited.

@@ -88,13 +88,15 @@ describe('an edited configuration', () => {
     expect(configProblems({ ...DEFAULT_CONFIG, profile: 'p' })).toEqual([]);
     expect(configProblems(DEFAULT_CONFIG)).toHaveLength(1);
   });
-  it('an id twice, a bad id, a filter without a rule, two "not mine" are named', () => {
+  it('an id twice, a filter without a rule, two "not mine" are named, by their names', () => {
     const c = {
       ...DEFAULT_CONFIG, profile: 'p',
-      strengths: [...DEFAULT_CONFIG.strengths, { ...DEFAULT_CONFIG.strengths[0]!, id: 'q1' }, { ...DEFAULT_CONFIG.strengths[0]!, id: '1x' }],
+      strengths: [...DEFAULT_CONFIG.strengths, { ...DEFAULT_CONFIG.strengths[0]!, id: 'q1' }],
       filters: DEFAULT_CONFIG.filters.map((f, i) => (i === 1 ? { ...f, rule: ' ', notMine: true } : f)),
     };
-    expect(configProblems(c)).toHaveLength(4);
+    const found = configProblems(c);
+    expect(found).toHaveLength(3);
+    expect(found[0]).toContain(DEFAULT_CONFIG.filters[0]!.short.ru);
   });
   it('a new id is one no question has, nor had (made of the time)', () => {
     const a = freeId(DEFAULT_CONFIG, 's');

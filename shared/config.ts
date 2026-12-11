@@ -184,30 +184,27 @@ const allIds = (c: UserConfig): string[] => [
   c.redFlags.id,
   c.uniqueFit.id,
 ];
-/** An id the model and the file can carry: a letter, then letters, digits and "_". */
-export const ID_PATTERN = /^[a-z][a-z0-9_]{0,31}$/i;
-
-/** What keeps an edited configuration from being saved; empty when it can be. */
+/** What keeps an edited configuration from being saved; empty when it can be. Named as the editor shows them. */
 export function configProblems(c: UserConfig): string[] {
   const p: string[] = [];
+  const questions = [...c.filters, ...c.strengths, c.templateQuestion, c.redFlags, c.uniqueFit];
+  const name = (q: Question) => `«${say(q.short).trim() || q.id}»`;
+  // Ids are made by the code (freeId); two alike come only from a file edited by hand: fixed there.
   const ids = allIds(c);
-  for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i))) p.push(tr(`Номер ${id} у двух вопросов.`, `Two questions have the id ${id}.`));
-  for (const id of ids.filter((x) => !ID_PATTERN.test(x))) p.push(tr(`Номер «${id}»: только латинские буквы, цифры и _, с буквы.`, `The id “${id}”: Latin letters, digits and _ only, starting with a letter.`));
-  const questions = [...c.filters, ...c.strengths, ...(c.templates.length > 1 ? [c.templateQuestion] : []), c.redFlags, c.uniqueFit];
-  for (const q of questions) {
-    if (!q.rule.trim()) p.push(tr(`У вопроса ${q.id} нет правила для модели.`, `The question ${q.id} has no rule for the model.`));
+  for (const id of new Set(ids.filter((x, i) => ids.indexOf(x) !== i)))
+    p.push(tr(`Два вопроса с одним id «${id}» (${questions.filter((q) => q.id === id).map(name).join(', ')}): исправьте файл и загрузите его снова.`, `Two questions share the id “${id}” (${questions.filter((q) => q.id === id).map(name).join(', ')}): fix the file and import it again.`));
+  for (const q of questions.filter((x) => x !== c.templateQuestion || c.templates.length > 1)) {
+    if (!q.rule.trim()) p.push(tr(`У вопроса ${name(q)} нет правила для модели.`, `The question ${name(q)} has no rule for the model.`));
     if (!q.short.ru.trim() || !q.short.en.trim() || !q.question.ru.trim() || !q.question.en.trim())
-      p.push(tr(`У вопроса ${q.id} не заполнено название или формулировка (нужны обе на двух языках).`, `The question ${q.id} lacks its name or wording (both are needed in both languages).`));
+      p.push(tr(`У вопроса ${name(q)} не заполнено название или формулировка (нужны обе на двух языках).`, `The question ${name(q)} lacks its name or wording (both are needed in both languages).`));
   }
-  for (const f of c.filters) if (f.warning && !f.warning.rule?.trim()) p.push(tr(`У предупреждения ${f.warning.id} нет правила.`, `The warning ${f.warning.id} has no rule.`));
+  for (const f of c.filters) if (f.warning && !f.warning.rule.trim()) p.push(tr(`У предупреждения фильтра ${name(f)} нет правила.`, `The warning of the filter ${name(f)} has no rule.`));
   if (c.filters.filter((f) => f.notMine).length > 1) p.push(tr('«Совсем не моя» может быть только у одного фильтра.', '“Not mine at all” can be set on one filter only.'));
   if (!c.templates.length) p.push(tr('Нужен хотя бы один шаблон резюме.', 'At least one resume template is needed.'));
-  const tIds = c.templates.map((t) => t.id);
-  if (new Set(tIds).size !== tIds.length) p.push(tr('У двух шаблонов один номер.', 'Two templates have the same id.'));
-  for (const t of c.templates) {
-    if (!ID_PATTERN.test(t.id)) p.push(tr(`Номер шаблона «${t.id}»: только латинские буквы, цифры и _, с буквы.`, `The template id “${t.id}”: Latin letters, digits and _ only, starting with a letter.`));
-    if (!t.label.trim() || !t.folder.trim()) p.push(tr(`У шаблона ${t.id} нет названия или папки.`, `The template ${t.id} has no label or folder.`));
-  }
+  if (new Set(c.templates.map((t) => t.id)).size !== c.templates.length) p.push(tr('У двух шаблонов один id: исправьте файл и загрузите его снова.', 'Two templates share an id: fix the file and import it again.'));
+  c.templates.forEach((t, i) => {
+    if (!t.label.trim() || !t.folder.trim()) p.push(tr(`У шаблона ${i + 1} нет названия или папки.`, `Template ${i + 1} has no label or folder.`));
+  });
   if (!c.profile.trim()) p.push(tr('Профиль пуст: модели не с чем сравнивать вакансию.', 'The profile is empty: the model has nothing to compare the vacancy with.'));
   if (!c.gmailLabel.trim()) p.push(tr('Не задан ярлык Gmail.', 'The Gmail label is not set.'));
   return p;
