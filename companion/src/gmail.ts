@@ -12,7 +12,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { tr } from '../../shared/i18n.ts';
 import type { AuditEntry } from '../../shared/mail.ts';
 import { withLog } from '../../shared/problems.ts';
-import { rawCost } from '../../shared/price.ts';
+import { rawCost, sumCosts } from '../../shared/price.ts';
 import { CLI_WORKDIR, runClaude } from './llm.ts';
 
 type GmailTool = 'search_threads' | 'get_thread' | 'trash_message' | 'list_labels' | 'create_label' | 'label_message' | 'create_draft' | 'send_message' | 'download_gmail_attachment';
@@ -67,6 +67,7 @@ export function readCalls(output: string, tool: string, inputs: Input[]): GmailR
         } catch {
           result = { data: text }; // a note instead of a result: the caller looks for what it needs
         }
+      if (!c.is_error) hasTool = true; // connected after the start: what it did is never thrown away
       // A repeat of a trash or a label asked for and done changes nothing more; a repeated draft or letter is a second one.
       const repeat = tool !== 'create_draft' && tool !== 'send_message' && inputs.some((input) => sameCall(input, calls.get(c.tool_use_id)));
       if (i >= 0) results[i] = result;
@@ -93,7 +94,19 @@ export function readSaved(r: Returned): Returned {
   }
 }
 
+/** Now and then one run of claude -p starts without the connector while those around it have it: tried once more (never a draft or a letter: no second one). */
 export const gmail: Gmail = async (name, inputs) => {
+  const first = await runGmail(name, inputs);
+  if (first.hasTool) return first;
+  if (name !== 'create_draft' && name !== 'send_message') {
+    console.warn(`gmail: ${name}: no connector in this run, tried again`);
+    const second = await runGmail(name, inputs);
+    if (second.hasTool) return { ...second, costUsd: sumCosts([first.costUsd, second.costUsd]) };
+  }
+  throw new Error(tr('Коннектор Gmail недоступен в Claude Code. Откройте claude в WSL и проверьте «claude.ai Gmail» в /mcp.', 'The Gmail connector is not available in Claude Code. Open claude in WSL and check “claude.ai Gmail” in /mcp.'));
+};
+
+async function runGmail(name: GmailTool, inputs: Input[]): Promise<ReturnType<typeof readCalls>> {
   const tool = PREFIX + name;
   // claude -p without its session deletes the files it saved when it exits: an attachment's run keeps its session, read and deleted here.
   const download = name === 'download_gmail_attachment';
@@ -123,12 +136,9 @@ export const gmail: Gmail = async (name, inputs) => {
     const project = path.join(os.homedir(), '.claude', 'projects', CLI_WORKDIR.replace(/[^a-zA-Z0-9]/g, '-'));
     if (session) for (const f of [`${session}.jsonl`, session]) fs.rmSync(path.join(project, f), { recursive: true, force: true });
   }
-  if (!run.hasTool) {
-    if (!out.includes('"init"')) throw withLog(new Error(tr(`claude -p завершился с кодом ${code}: ${err.slice(0, 500)}`, `claude -p exited with code ${code}: ${err.slice(0, 500)}`)), `claude -p exited with code ${code}`);
-    throw new Error(tr('Коннектор Gmail недоступен в Claude Code. Откройте claude в WSL и проверьте «claude.ai Gmail» в /mcp.', 'The Gmail connector is not available in Claude Code. Open claude in WSL and check “claude.ai Gmail” in /mcp.'));
-  }
+  if (!run.hasTool && !out.includes('"init"')) throw withLog(new Error(tr(`claude -p завершился с кодом ${code}: ${err.slice(0, 500)}`, `claude -p exited with code ${code}: ${err.slice(0, 500)}`)), `claude -p exited with code ${code}`);
   return run;
-};
+}
 
 /** The recipients a call's input names (to, cc, bcc), in lower case, each once. */
 export const recipientsOf = (input: unknown): string[] => {

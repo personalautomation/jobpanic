@@ -82,6 +82,7 @@ more letters there. Nothing is deleted: its texts go to `<root>\mail\unlinked`, 
 `companion/src/gmail.ts`: `claude -p` makes exactly the calls it is given. Data come only from the tool results in its output, never from
 its words (without the tool it makes up calls and results); a long result is whole only in `tool_use_result`. One tool per run through
 an agent's `tools`: `--tools` does not limit connectors, and their hundreds of tools also cost $0.4 a call. Reading and the trash are
-never in one run. `--setting-sources user` is needed (without it, or with `--strict-mcp-config`, there are no connectors), with the user's hooks off.
+never in one run. `--setting-sources user` is needed (without it, or with `--strict-mcp-config`, there are no connectors), with the user's hooks off. A run that starts
+without the connector (it happens now and then, the runs around it have it) is tried once more, but never a draft or a letter sent.
 Checked 2026-12-01 on a week of the real mailbox: 123 letters, 130 s, $0.05; again: 31 s, $0.01. To try changes, run `checkMail` with a copy of
 the `application.json` files and a `gmail` that refuses `trash_message`. /mail/* errors are not in the journal in words (they can quote letters).
