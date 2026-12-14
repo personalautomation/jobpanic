@@ -131,7 +131,7 @@ function DashboardPage() {
     };
   }, [load]);
 
-  const off = useCompanionBack(data?.link === 'offline', () => void load(true));
+  const off = useCompanionBack(data?.link === 'offline', () => load(true));
 
   const changed = useCallback((apps: Application[]) => {
     apps.forEach(storeApplication);

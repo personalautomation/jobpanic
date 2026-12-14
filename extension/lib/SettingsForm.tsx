@@ -4,7 +4,7 @@ import { type Lang, setLang, tr } from '../../shared/i18n.ts';
 import { type UserConfig, configProblems, isConfig } from '../../shared/config.ts';
 import { HIRIFY_MCP, checkHirify } from './hirify.ts';
 import { type Settings, loadSettings, saveSettings } from './settings.ts';
-import { configFromCompanion, pushSettings } from './companion.ts';
+import { companionUp, configFromCompanion, pushSettings } from './companion.ts';
 import { syncMemory } from './engine-client.ts';
 import { TelegramSettings } from './TelegramSettings.tsx';
 import { BUILT_IN_CONFIG, loadUserConfig, saveUserConfig } from './user-config.ts';
@@ -184,7 +184,7 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
       setS(settings);
       setC(config);
       setSaved(config);
-      void companionHealth(settings).then(setHealth);
+      void companionUp(settings).then(() => companionHealth(settings)).then(setHealth);
     });
   }, []);
   if (!s || !c || !saved) return null;

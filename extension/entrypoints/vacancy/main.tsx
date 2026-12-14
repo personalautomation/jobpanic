@@ -73,7 +73,8 @@ function Vacancy() {
       })
       .catch((e) => (void logProblem('vacancy page', e, { sessionId: ID }), setError(messageOf(e)))), []);
   useEffect(() => void load(), [load]);
-  const off = useCompanionBack(offline, () => void load());
+  // The marks made meanwhile go first (the background sends what waits, then reads the history): the companion's answer has them then.
+  const off = useCompanionBack(offline, () => history(true).catch(() => undefined).then(load));
   // With the companion and a folder: the chats and contacts linked to it, read again when they change.
   const linked = v?.statusAt === undefined ? v?.application?.telegram : undefined;
   const decisionIds = v ? [ID, ...v.analyses.flatMap(analysisIds)].filter(Boolean) : [];

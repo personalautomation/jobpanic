@@ -29,8 +29,8 @@ export function TelegramSettings() {
       setOffline(false);
       setValue('');
     } catch (e) {
-      if (e instanceof CompanionOffline) setOffline(true);
-      else {
+      setOffline(e instanceof CompanionOffline);
+      if (!(e instanceof CompanionOffline)) {
         void logProblem(failed, e);
         setError(messageOf(e));
       }
@@ -38,8 +38,8 @@ export function TelegramSettings() {
       setBusy(false);
     }
   }, []);
-  const read = useCallback(() => void run(async () => telegramStatus(await loadSettings()), 'telegram status not read'), [run]);
-  useEffect(read, [read]);
+  const read = useCallback(() => run(async () => telegramStatus(await loadSettings()), 'telegram status not read'), [run]);
+  useEffect(() => void read(), [read]);
   useCompanionBack(offline, read);
   const login = (l: TelegramLogin) => run(async () => telegramLogin(await loadSettings(), l), 'telegram login failed');
 

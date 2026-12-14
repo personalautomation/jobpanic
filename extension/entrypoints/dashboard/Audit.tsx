@@ -54,13 +54,14 @@ export function Audit() {
       setError('');
       setOffline(false);
     } catch (e) {
-      if (e instanceof CompanionOffline) return setOffline(true);
+      setOffline(e instanceof CompanionOffline);
+      if (e instanceof CompanionOffline) return;
       void logProblem('audit', e);
       setError(messageOf(e));
     }
   }, []);
   useEffect(() => void load(), [load]);
-  useCompanionBack(offline, () => void load());
+  useCompanionBack(offline, load);
 
   if (offline) return <div className="banner warn small">{tr('Журнал аудита хранится у companion, а он недоступен.', 'The audit journal is kept by the companion, which is unavailable.')}</div>;
   if (error) return <ErrorBanner message={error} />;

@@ -366,7 +366,7 @@ export const editVacancy = (s: Settings, id: string, edit: VacancyEdit) => inSes
 /** The latest messages of the vacancy's linked chats and contacts. */
 export const telegramThreads = (s: Settings, id: string) => inSession<{ threads: TelegramThread[] }>(s, id, 'telegram/messages', {}, TELEGRAM_MS);
 /** Hirify's contacts of the analysis: its Telegram ones are linked to the vacancy by themselves. */
-export const saveHirifyContacts = (s: Settings, id: string, revealed: { links: string[]; contacts: string[] }) => inSession<{ saved: boolean }>(s, id, 'hirify', revealed);
+export const saveHirifyContacts = (s: Settings, id: string, revealed: { links: string[]; contacts: string[] }) => inSession<{ saved: boolean }>(s, id, 'hirify', revealed, undefined, false); // at once: its tab may close meanwhile
 /** What the reveal gave for the analysis, as the companion keeps it (null: not revealed, or it did not get it). */
 export const readHirifyReveal = (s: Settings, id: string) => inSession<{ revealed: { links: string[]; contacts: string[] } | null }>(s, id, 'hirify/read', {});
 

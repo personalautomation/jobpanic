@@ -5,10 +5,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { tr } from '../../../shared/i18n.ts';
 import { isGmail } from '../../../shared/mail.ts';
 import { useLang } from '../../lib/lang.ts';
-import { type AnalyzeResponse, type Application, analyze, analysisIds, companionUp, insteadOfBrowser } from '../../lib/companion.ts';
+import { type AnalyzeResponse, type Application, analyze, analysisIds, insteadOfBrowser } from '../../lib/companion.ts';
+import { whenBack } from '../../lib/companion-back.ts';
 import { logProblem, withDetails } from '../../lib/problems.ts';
 import { type PageCapture, capturePage } from '../../lib/extract.ts';
-import { OldBackground, analyzeDirect, checkRepeat, recall, saveDirect, syncMemory } from '../../lib/engine-client.ts';
+import { type Checked, OldBackground, analyzeDirect, checkRepeat, recall, saveDirect, syncMemory } from '../../lib/engine-client.ts';
 import { type OpenedFrom, openedFrom, originalJob } from '../../lib/source.ts';
 import { type OriginalOutcome, doneOriginalJob, runOriginalJob } from '../../lib/original-job.ts';
 import { hirifySlug } from '../../lib/hirify.ts';
@@ -29,6 +30,11 @@ import { TAB_ID, panelTab, waitTabComplete } from './tab.ts';
 import { messageOf } from '../../../shared/problems.ts';
 
 const OFFLINE = { offline: true } as const;
+
+const checked = (page: PageCapture, since?: string): Promise<Checked> => checkRepeat(page, since).catch((e) => (void logProblem('repeat not checked', e), OFFLINE));
+/** The companion's copy of an analysis just made: the answer of its saving (a repeat of itself only when another flush sent it). */
+const savedAnswer = (clientId: string, page: PageCapture, since?: string): Promise<Checked> =>
+  saveDirect(clientId).then((r) => ('sent' in r ? checked(page, since) : r), (e) => (void logProblem('not saved by the companion', e), OFFLINE));
 
 export default function App() {
   // The whole panel re-renders in the new language when it is changed in the settings.
@@ -83,6 +89,14 @@ export default function App() {
       const { company, title } = data.result.vacancy;
       onAnalysis(analyzedUrl.current, { id: data.clientId ?? data.sessionId, company, title });
     };
+    // The companion off: the browser's answer is shown so at once, and the companion asked again when it runs, while this run owns the panel.
+    const whenUp = async <T extends object>(ask: () => Promise<T>, page: PageCapture, local: AnalyzeResponse): Promise<T> => {
+      let r = await ask();
+      if (!('offline' in r)) return r;
+      show(page, local, 'offline');
+      await whenBack(await loadSettings(), () => no === runNo.current, async () => !('offline' in (r = await ask())));
+      return r;
+    };
     try {
       let tab = await panelTab();
       // Another page now: what the reveal gave was for the one before.
@@ -110,7 +124,13 @@ export default function App() {
       if (hirifyPage) {
         analyzedUrl.current = ''; // the tab stays on the waiting page: never "another page" there
         const { data, link } = await analyzePage(hirifyPage, (step) => no === runNo.current && setState({ kind: 'loading', url: hirifyPage.url, step }), force);
-        return show(hirifyPage, data, link);
+        show(hirifyPage, data, link);
+        if (link !== 'offline') return;
+        busy.current = false; // ↻ works meanwhile
+        const made = data.cached ? undefined : data.clientId;
+        const back = await whenUp(() => (made ? savedAnswer(made, hirifyPage) : checked(hirifyPage)), hirifyPage, data);
+        if ('answer' in back && (!made || back.answer.clientId === made)) show(hirifyPage, back.answer, 'ok');
+        return;
       }
       if (!tab?.id || !tab.url?.startsWith('http')) throw withDetails(new Error(tr('Откройте страницу вакансии и нажмите на иконку ещё раз.', 'Open a job page and click the icon again.')), { expected: true });
       analyzedUrl.current = tab.url;
@@ -178,13 +198,6 @@ export default function App() {
         return showMail();
       }
       const settings = await loadSettings();
-      // The companion off: the browser's answer is shown so at once, and the companion asked again when it runs, while this run owns the panel.
-      const whenUp = async <T extends object>(ask: () => Promise<T>, page: PageCapture, local: AnalyzeResponse): Promise<T> => {
-        const r = await ask();
-        if (!('offline' in r)) return r;
-        show(page, local, 'offline');
-        return (await companionUp(settings, Infinity, () => no === runNo.current)) ? ask() : r;
-      };
       from = await openedFrom(tab.id, page.url); // the page that was read
       // Not for ↻: a re-analysis must be able to rebuild the resume made from the aggregator's one (prepareCv).
       const sourceOf = force ? undefined : from?.id;
@@ -201,9 +214,9 @@ export default function App() {
       if (known) {
         show(page, fromLocal(known), 'waiting');
         busy.current = false; // ↻ works while the companion checks
-        const checked = await whenUp(() => checkRepeat(asked, since).catch((e) => (void logProblem('repeat not checked', e), OFFLINE)), page, fromLocal(known));
-        if ('answer' in checked) return show(page, checked.answer, 'ok');
-        if ('offline' in checked) return show(page, fromLocal(known), 'offline');
+        const repeat = await whenUp(() => checked(asked, since), page, fromLocal(known));
+        if ('answer' in repeat) return show(page, repeat.answer, 'ok');
+        if ('offline' in repeat) return show(page, fromLocal(known), 'offline');
         // Deleted from the log meanwhile: analysed again, as before.
         if (no !== runNo.current) return;
         busy.current = true;
@@ -222,8 +235,7 @@ export default function App() {
           show(page, local, 'waiting');
           busy.current = false; // ↻ works while the companion saves
           // 3. Saved in the browser already; the companion saves its copy now or when it is running again.
-          const saved = await whenUp(() => saveDirect(clientId!).catch((e) => (void logProblem('not saved by the companion', e), OFFLINE)), page, local);
-          const found = 'sent' in saved ? await checkRepeat(page, since).catch(() => OFFLINE) : saved;
+          const found = await whenUp(() => savedAnswer(clientId!, page, since), page, local);
           // Never another analysis of this vacancy in place of the one just made.
           if ('answer' in found && found.answer.clientId === clientId) show(page, found.answer, 'ok');
           else show(page, local, 'offline');

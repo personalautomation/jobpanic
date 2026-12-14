@@ -45,7 +45,7 @@ function Chat() {
     load();
   }, [load]);
   const noData = !!state && state.hasKey && !state.ready && !state.error && state.offline;
-  const off = useCompanionBack(noData, () => void load());
+  const off = useCompanionBack(noData, load);
   // Asked from a page that was closed, or from another one: its answer comes into the saved chat.
   useEffect(() => {
     if (!state?.busy || pending) return;

@@ -128,7 +128,7 @@ export function History({ onApplied }: { onApplied: (a: Application) => void }) 
     // The browser's copy at once, the companion's list when it answers.
     load(false).then(() => load(true));
   }, [load]);
-  const off = useCompanionBack(list?.link === 'offline', () => void load(true));
+  const off = useCompanionBack(list?.link === 'offline', () => load(true));
   const change = (s: SessionMeta, to: Partial<SessionMeta>) => {
     setList((h) => h && { ...h, rows: h.rows.map((x) => ((s.application ? x.application === s.application : x.id === s.id) ? { ...x, ...to } : x)) });
     void load(true);
