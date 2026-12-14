@@ -404,6 +404,15 @@ describe('history and marks', () => {
     expect(await titles(first)).toEqual(['Ready']);
   });
 
+  it('gives the saved analysis the application of the mark made while it waited', async () => {
+    const id = (await analyze(page('https://a.com/1'))).data.clientId;
+    await mark(id, 'applied', true);
+    companion['/marks'] = ({ marks }) => ({ settled: marks, applications: [{ ...app, sessionIds: ['S-https://a.com/1'], status: 'applied' }] });
+    await flushed();
+    up = true;
+    expect(await save(id)).toMatchObject({ answer: { cached: false, previous: { application: { status: 'applied', folder: 'C:\\F' } } } });
+  });
+
   it('always shows a sent application of a vacancy analysed again: in the status, or in the list', async () => {
     up = true;
     const first = (await analyze(page('https://a.com/1'))).data.clientId;

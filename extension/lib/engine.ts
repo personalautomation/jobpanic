@@ -265,8 +265,13 @@ const withSource = async (a: AnalyzeResponse): Promise<AnalyzeResponse> => ({ ..
 
 /** The companion's version of an analysis just made here (its session id, folder, status). */
 async function save(clientId: string): Promise<Saved> {
+  // Marked while it waited for the companion: the marks go after it, so its answer does not have them, the browser's copy does.
+  const marked = (await store.listMarks()).some((m) => m.id === clientId);
   const answer = (await flush()).get(clientId);
-  if (answer) return { answer: await withSource(answer) };
+  if (answer) {
+    const application = (marked && (await status(answer.sessionId)).application) || answer.previous.application;
+    return { answer: await withSource({ ...answer, previous: { ...answer.previous, application } }) };
+  }
   // Another flush may have sent it already: then the companion finds it as any other repeat.
   const waiting = (await store.listOutboxIds()).includes(clientId);
   return waiting ? { offline: true } : { sent: true };
