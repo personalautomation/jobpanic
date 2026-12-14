@@ -9,12 +9,12 @@ import { type AnalyzeResponse, type Application, analyze, analysisIds, insteadOf
 import { whenBack } from '../../lib/companion-back.ts';
 import { logProblem, withDetails } from '../../lib/problems.ts';
 import { type PageCapture, capturePage } from '../../lib/extract.ts';
-import { type Checked, OldBackground, analyzeDirect, checkRepeat, recall, saveDirect, syncMemory } from '../../lib/engine-client.ts';
+import { type Checked, OldBackground, analyzeDirect, recall, syncMemory } from '../../lib/engine-client.ts';
 import { type OpenedFrom, openedFrom, originalJob } from '../../lib/source.ts';
 import { type OriginalOutcome, doneOriginalJob, runOriginalJob } from '../../lib/original-job.ts';
 import { hirifySlug } from '../../lib/hirify.ts';
 import { HirifySite, RevealedInfo } from '../../lib/HirifyOriginal.tsx';
-import { analyzePage, fromLocal } from '../../lib/analyze-page.ts';
+import { analyzePage, checked, fromLocal, saved } from '../../lib/analyze-page.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { Mail } from '../../lib/Mail.tsx';
 import { DecisionBar, useHold } from '../../lib/DecisionBar.tsx';
@@ -29,12 +29,9 @@ import { searchedSources, unfinishedSources } from './SourceBar.tsx';
 import { TAB_ID, panelTab, waitTabComplete } from './tab.ts';
 import { messageOf } from '../../../shared/problems.ts';
 
-const OFFLINE = { offline: true } as const;
-
-const checked = (page: PageCapture, since?: string): Promise<Checked> => checkRepeat(page, since).catch((e) => (void logProblem('repeat not checked', e), OFFLINE));
 /** The companion's copy of an analysis just made: the answer of its saving (a repeat of itself only when another flush sent it). */
 const savedAnswer = (clientId: string, page: PageCapture, since?: string): Promise<Checked> =>
-  saveDirect(clientId).then((r) => ('sent' in r ? checked(page, since) : r), (e) => (void logProblem('not saved by the companion', e), OFFLINE));
+  saved(clientId).then((r) => ('sent' in r ? checked(page, since) : r));
 
 export default function App() {
   // The whole panel re-renders in the new language when it is changed in the settings.
@@ -90,7 +87,7 @@ export default function App() {
       onAnalysis(analyzedUrl.current, { id: data.clientId ?? data.sessionId, company, title });
     };
     // The companion off: the browser's answer is shown so at once, and the companion asked again when it runs, while this run owns the panel.
-    const whenUp = async <T extends object>(ask: () => Promise<T>, page: PageCapture, local: AnalyzeResponse): Promise<T> => {
+    const whenUp = async (ask: () => Promise<Checked>, page: PageCapture, local: AnalyzeResponse): Promise<Checked> => {
       let r = await ask();
       if (!('offline' in r)) return r;
       show(page, local, 'offline');
@@ -216,8 +213,7 @@ export default function App() {
         busy.current = false; // ↻ works while the companion checks
         const repeat = await whenUp(() => checked(asked, since), page, fromLocal(known));
         if ('answer' in repeat) return show(page, repeat.answer, 'ok');
-        if ('offline' in repeat) return show(page, fromLocal(known), 'offline');
-        // Deleted from the log meanwhile: analysed again, as before.
+        // Another run owns the panel (the companion still off); else deleted from the log meanwhile: analysed again, as before.
         if (no !== runNo.current) return;
         busy.current = true;
       }
