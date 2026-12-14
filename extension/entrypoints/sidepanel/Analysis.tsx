@@ -25,6 +25,7 @@ import {
 import { config, notMineId } from '../../../shared/config.ts';
 import { tr } from '../../../shared/i18n.ts';
 import { type AnalyzeResponse, type Application } from '../../lib/companion.ts';
+import { useLate } from '../../lib/companion-back.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
 import { Progress } from '../../lib/Progress.tsx';
@@ -87,6 +88,8 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
   /** The browser's rows of the vacancies (useVacancyStates), read once by the page. */
   stateOf: StateOf;
 }) {
+  // Off for a while, not only starting: until then the panel says it is contacting it.
+  const off = useLate(state.kind === 'done' && state.link === 'offline');
   const app = appOf(state, live);
   const setApp = (a: Application | null) => state.kind === 'done' && setLive(state.data.sessionId, a);
   if (state.kind === 'idle') return <p className="muted">{tr('Откройте вакансию и нажмите на иконку.', 'Open a job page and click the icon.')}</p>;
@@ -101,6 +104,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
 
   const d = state.data;
   const linked = state.link === 'ok';
+  const contacting = state.link === 'waiting' || (state.link === 'offline' && !off);
   const v = stateOf(d.sessionId, d.clientId);
   const r = d.result;
   const failed = failedFilters(r);
@@ -165,10 +169,10 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
         <PreviousBanner d={d} app={d.previous?.application ? app : null} v={v} />
       ) : (
         // No status from the browser's memory: it may be old. It and the actions come with the companion.
-        <div className={`banner small ${state.link === 'waiting' ? 'info' : 'warn'}`}>
-          {state.link === 'waiting' && <span className="spinner-inline" />}{' '}
+        <div className={`banner small ${contacting ? 'info' : 'warn'}`}>
+          {contacting && <span className="spinner-inline" />}{' '}
           {tr('Анализ готов.', 'The analysis is ready.')}{' '}
-          {state.link === 'waiting'
+          {contacting
             ? tr('Связываюсь с companion…', 'Contacting the companion…')
             : state.link === 'unsaved'
               ? tr(
@@ -176,8 +180,8 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
                   'The browser could not save it: it is only in this panel and will not reach the companion. Copy the report.',
                 )
               : tr(
-                  'Companion недоступен, резюме пока нет. Анализ и отметки сохранены в браузере; когда companion заработает, нажмите ↻.',
-                  'The companion is unavailable: no resume for now. The analysis and the marks are saved in the browser; when the companion runs again, press ↻.',
+                  'Companion недоступен, резюме пока нет. Анализ и отметки сохранены в браузере; когда companion заработает, панель обновится сама.',
+                  'The companion is unavailable: no resume for now. The analysis and the marks are saved in the browser; when the companion runs again, the panel updates by itself.',
                 )}
           {state.link === 'offline' && <OfflineStatus d={d} />}
           {/* A repeat from another address says so before the companion too: what it repeats and how sure (docs/vacancies.md). */}

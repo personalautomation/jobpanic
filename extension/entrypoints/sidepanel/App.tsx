@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { tr } from '../../../shared/i18n.ts';
 import { isGmail } from '../../../shared/mail.ts';
 import { useLang } from '../../lib/lang.ts';
-import { type AnalyzeResponse, type Application, analyze, analysisIds, insteadOfBrowser } from '../../lib/companion.ts';
+import { type AnalyzeResponse, type Application, analyze, analysisIds, companionUp, insteadOfBrowser } from '../../lib/companion.ts';
 import { logProblem, withDetails } from '../../lib/problems.ts';
 import { type PageCapture, capturePage } from '../../lib/extract.ts';
 import { OldBackground, analyzeDirect, checkRepeat, recall, saveDirect, syncMemory } from '../../lib/engine-client.ts';
@@ -178,6 +178,13 @@ export default function App() {
         return showMail();
       }
       const settings = await loadSettings();
+      // The companion off: the browser's answer is shown so at once, and the companion asked again when it runs, while this run owns the panel.
+      const whenUp = async <T extends object>(ask: () => Promise<T>, page: PageCapture, local: AnalyzeResponse): Promise<T> => {
+        const r = await ask();
+        if (!('offline' in r)) return r;
+        show(page, local, 'offline');
+        return (await companionUp(settings, Infinity, () => no === runNo.current)) ? ask() : r;
+      };
       from = await openedFrom(tab.id, page.url); // the page that was read
       // Not for ↻: a re-analysis must be able to rebuild the resume made from the aggregator's one (prepareCv).
       const sourceOf = force ? undefined : from?.id;
@@ -194,7 +201,7 @@ export default function App() {
       if (known) {
         show(page, fromLocal(known), 'waiting');
         busy.current = false; // ↻ works while the companion checks
-        const checked = await checkRepeat(asked, since).catch((e) => (void logProblem('repeat not checked', e), OFFLINE));
+        const checked = await whenUp(() => checkRepeat(asked, since).catch((e) => (void logProblem('repeat not checked', e), OFFLINE)), page, fromLocal(known));
         if ('answer' in checked) return show(page, checked.answer, 'ok');
         if ('offline' in checked) return show(page, fromLocal(known), 'offline');
         // Deleted from the log meanwhile: analysed again, as before.
@@ -215,7 +222,7 @@ export default function App() {
           show(page, local, 'waiting');
           busy.current = false; // ↻ works while the companion saves
           // 3. Saved in the browser already; the companion saves its copy now or when it is running again.
-          const saved = await saveDirect(clientId!).catch((e) => (void logProblem('not saved by the companion', e), OFFLINE));
+          const saved = await whenUp(() => saveDirect(clientId!).catch((e) => (void logProblem('not saved by the companion', e), OFFLINE)), page, local);
           const found = 'sent' in saved ? await checkRepeat(page, since).catch(() => OFFLINE) : saved;
           // Never another analysis of this vacancy in place of the one just made.
           if ('answer' in found && found.answer.clientId === clientId) show(page, found.answer, 'ok');

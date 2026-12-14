@@ -8,6 +8,7 @@ import type { OpenTarget } from '../../../shared/open.ts';
 import { CopyPath, GmailLink, Letters, ResumeChanges, UNSURE_HINT, fmtDate, statusLabel } from '../../lib/ApplicationInfo.tsx';
 import { type Application, CompanionOffline, analysisIds, type SavedAnalysis, type SavedVacancy, markNow, setLetterFacts, setOutcomeIn, openFolder, openThing, saveNote, savedVacancy } from '../../lib/companion.ts';
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
+import { useCompanionBack } from '../../lib/companion-back.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { history, prepareCv, rememberedVacancy, setMark, storeApplication } from '../../lib/engine-client.ts';
 import type { Turn, Vacancy } from '../../lib/dashboard.ts';
@@ -51,11 +52,14 @@ function Vacancy() {
   }, []);
   const [error, setError] = useState('');
   const [problems, setProblems] = useState<string[]>([]);
+  const [offline, setOffline] = useState(false);
   // Again after a change: what is being typed stays.
   const load = useCallback(() =>
     loadSettings()
       .then((s) => savedVacancy(s, ID))
+      .then((r) => (setOffline(false), r))
       .catch(async (e) => {
+        setOffline(e instanceof CompanionOffline);
         // Without the companion, or when it does not have the analysis yet: what is in the browser's memory.
         const v = await rememberedVacancy(ID).catch(() => null);
         if (!v) throw e;
@@ -69,6 +73,7 @@ function Vacancy() {
       })
       .catch((e) => (void logProblem('vacancy page', e, { sessionId: ID }), setError(messageOf(e)))), []);
   useEffect(() => void load(), [load]);
+  const off = useCompanionBack(offline, () => void load());
   // With the companion and a folder: the chats and contacts linked to it, read again when they change.
   const linked = v?.statusAt === undefined ? v?.application?.telegram : undefined;
   const decisionIds = v ? [ID, ...v.analyses.flatMap(analysisIds)].filter(Boolean) : [];
@@ -79,7 +84,7 @@ function Vacancy() {
   const stateOf = useVacancyStates(v);
   const state = v ? stateOf(...vacancyIds) : undefined;
   const telegram = useTelegramThreads(ID, linked && (linked.chats?.length || linked.contacts?.length) ? JSON.stringify([linked.chats?.map((c) => c.chatId), linked.contacts]) : null);
-  if (error && !v) return <div className="vacancy-page"><ErrorBanner message={error} /></div>;
+  if (error && !v && (!offline || off)) return <div className="vacancy-page"><ErrorBanner message={error} /></div>;
   if (!v) return <div className="vacancy-page muted">{tr('Загружаю…', 'Loading…')}</div>;
   const a = v.application;
   // Searched in the user's mailbox, as the saved letters' links are (of any vacancy): account 0 of the browser may be another one.
@@ -161,7 +166,7 @@ function Vacancy() {
           onJoined={async (application) => (storeApplication(application), await load())}
         />
       )}
-      {error && <ErrorBanner message={error} />}
+      {error && (!offline || off) && <ErrorBanner message={error} />}
       <section className="facts">
         {a ? (
           <div>

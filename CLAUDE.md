@@ -112,6 +112,10 @@ must not lose a paid answer); the panel talks to it through `lib/engine-client.t
    `chat.json` (its cost counts in the history) and `chat.md`. The chat cannot change rules, only propose: read
    `chat.md` with `feedback.md` when improving the prompts. "Continue in Claude" stays for changing files.
 Until the companion has answered (`link` is not `ok`) the panel offers only the chat and, when it is off, the sent mark.
+A companion that is off may be only starting, so a page says so only after 30 s (the user's request, 2026-12-14): `request` in a page first
+asks `/health` each second (`companionUp`) and sends the request itself once; the background, and what has the browser's copy or a queue to
+go on with (marks, the vacancy's page, settings), does not wait (`wait` false). The pages shown from the browser's copy go on asking and
+update by themselves when it answers (`lib/companion-back.ts`; the panel: `whenUp` in App.tsx).
 Resume, Word, Explorer, Gmail, the chat in Claude, the subscription and Workday boards that refuse the browser need the companion.
 When changing the stores in `lib/store.ts`, raise the IndexedDB version and keep the old data (tested).
 

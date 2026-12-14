@@ -165,7 +165,7 @@ export async function setMark(id: string, kind: Mark['kind'], value: boolean, qu
   if (!queued)
     try {
       const s = await loadSettings();
-      const { application } = await markNow(s, id, kind, value);
+      const { application } = await markNow(s, id, kind, value, undefined, false); // off: the mark waits, not the user
       await storeApplication(application); // before it returns: the outcome is read from the browser's copy (lib/decision.ts)
       return application;
     } catch (e) {

@@ -6,6 +6,7 @@ import { usd } from '../../../shared/price.ts';
 import { type Application, type SessionMeta, openFolder } from '../../lib/companion.ts';
 import { prepareCv } from '../../lib/engine-client.ts';
 import { Letters, answerLabel, fmtDate, statusLabel, vacancyPage } from '../../lib/ApplicationInfo.tsx';
+import { useCompanionBack } from '../../lib/companion-back.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
 import { logProblem } from '../../lib/problems.ts';
@@ -127,6 +128,7 @@ export function History({ onApplied }: { onApplied: (a: Application) => void }) 
     // The browser's copy at once, the companion's list when it answers.
     load(false).then(() => load(true));
   }, [load]);
+  const off = useCompanionBack(list?.link === 'offline', () => void load(true));
   const change = (s: SessionMeta, to: Partial<SessionMeta>) => {
     setList((h) => h && { ...h, rows: h.rows.map((x) => ((s.application ? x.application === s.application : x.id === s.id) ? { ...x, ...to } : x)) });
     void load(true);
@@ -143,7 +145,7 @@ export function History({ onApplied }: { onApplied: (a: Application) => void }) 
   const note = (
     <>
       {failed}
-      {(list.link === 'offline' || (list.link === 'ok' && list.waiting > 0)) && (
+      {(off || (list.link === 'ok' && list.waiting > 0)) && (
         <div className="banner warn small">
           {list.link === 'offline'
             ? `${tr('Companion недоступен', 'The companion is unavailable')}${list.at && `, ${tr('данные на', 'data as of')} ${fmtDate(list.at)}`}. `

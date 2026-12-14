@@ -106,3 +106,45 @@ it('never throws, whatever is broken', async () => {
   await logProblem('w', null);
   expect(warn).toHaveBeenCalledTimes(2);
 });
+
+describe('a page waits for a companion that is starting', () => {
+  const settings = { companionUrl: 'http://companion' } as any;
+  beforeEach(() => {
+    vi.stubGlobal('document', {});
+    vi.useFakeTimers();
+    return () => (vi.useRealTimers(), vi.unstubAllGlobals());
+  });
+  /** Answers from `upAt` on; the paths asked besides /health. */
+  const companion = (upAt: number) => {
+    const asked: string[] = [];
+    const start = Date.now();
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (!url.endsWith('/health')) asked.push(url);
+      if (Date.now() - start < upAt) throw new TypeError('Failed to fetch');
+      return Response.json({ ok: true });
+    });
+    return asked;
+  };
+
+  it('sends the request once, when it runs', async () => {
+    const asked = companion(10_000);
+    const answer = continueSession(settings, 'S1');
+    await vi.advanceTimersByTimeAsync(9_000);
+    expect(asked).toEqual([]);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(await answer).toEqual({ ok: true });
+    expect(asked).toHaveLength(1);
+  });
+
+  it('says it is off only after 30 s; at once when asked not to wait', async () => {
+    const asked = companion(Infinity);
+    let error: unknown;
+    void continueSession(settings, 'S1').catch((e) => (error = e));
+    await vi.advanceTimersByTimeAsync(28_000);
+    expect(error).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(error).toBeInstanceOf(CompanionOffline);
+    expect(asked).toEqual([]);
+    await expect(request(settings, '/settings', {}, undefined, undefined, false)).rejects.toBeInstanceOf(CompanionOffline);
+  });
+});

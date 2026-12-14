@@ -2,6 +2,7 @@ import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { locale, tr } from '../../../shared/i18n.ts';
 import { sumCosts, usd } from '../../../shared/price.ts';
 import { type ChatQuestion, type ChatReply, type ChatState, OldBackground, chatState } from '../../lib/engine-client.ts';
+import { useCompanionBack } from '../../lib/companion-back.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { useLang } from '../../lib/lang.ts';
 import { mount } from '../../lib/mount.tsx';
@@ -43,6 +44,8 @@ function Chat() {
   useEffect(() => {
     load();
   }, [load]);
+  const noData = !!state && state.hasKey && !state.ready && !state.error && state.offline;
+  const off = useCompanionBack(noData, () => void load());
   // Asked from a page that was closed, or from another one: its answer comes into the saved chat.
   useEffect(() => {
     if (!state?.busy || pending) return;
@@ -96,7 +99,9 @@ function Chat() {
     ? tr('Для чата в браузере нужен API-ключ: укажите его в настройках (⚙ в панели).', 'The chat in the browser needs an API key: set it in the settings (⚙ in the panel).')
     : !state.ready && !state.error
       ? state.offline
-        ? tr('Данных этого анализа ещё нет в браузере, а companion недоступен. Запустите companion и обновите страницу.', 'The data of this analysis is not in the browser yet, and the companion is unavailable. Start the companion and reload the page.')
+        ? off
+          ? tr('Данных этого анализа ещё нет в браузере, а companion недоступен. Запустите companion: страница обновится сама.', 'The data of this analysis is not in the browser yet, and the companion is unavailable. Start the companion: the page updates by itself.')
+          : tr('Связываюсь с companion…', 'Contacting the companion…')
         : tr('В папке этого анализа нет промпта или ответа модели: чат о нём невозможен.', 'This analysis has no saved prompt or answer: there is nothing to chat about.')
       : '';
   return (

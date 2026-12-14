@@ -6,6 +6,7 @@ import { fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { messageOf } from '../../../shared/problems.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { type Application, hirifyArrivals, hirifyQueue, mailOffers, mailQuestions } from '../../lib/companion.ts';
+import { useCompanionBack } from '../../lib/companion-back.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { hasWords } from '../../../shared/similarity.ts';
 import { type Todo, decidedPages, vacancies } from '../../lib/dashboard.ts';
@@ -130,6 +131,8 @@ function DashboardPage() {
     };
   }, [load]);
 
+  const off = useCompanionBack(data?.link === 'offline', () => void load(true));
+
   const changed = useCallback((apps: Application[]) => {
     apps.forEach(storeApplication);
     void load(true);
@@ -193,7 +196,7 @@ function DashboardPage() {
       {header}
       {pages}
       {failed}
-      {data.link === 'offline' && (
+      {off && (
         <div className="banner warn small">
           {tr('Companion недоступен', 'The companion is unavailable')}{data.at && `, ${tr('данные на', 'data as of')} ${fmtDate(data.at)}`}.{' '}
           {tr('Письма, заметки и ручные отклики можно менять, когда он работает.', 'Letters, notes and manual applications can be changed when it is running.')}

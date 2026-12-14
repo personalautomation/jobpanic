@@ -65,11 +65,11 @@ export async function syncUserData(s: Settings): Promise<boolean> {
   try {
     let mine = await local();
     if (!(await browser.storage.local.get(SYNCED))[SYNCED]) {
-      const { data } = await request<{ data: UserMarks | null }>(s, '/user-marks', { settings: folders(s) });
+      const { data } = await request<{ data: UserMarks | null }>(s, '/user-marks', { settings: folders(s) }, undefined, undefined, false);
       if (data) await write((mine = merge(data, mine)));
       await browser.storage.local.set({ [SYNCED]: true });
     }
-    const { data } = await request<{ data: UserMarks | null }>(s, '/user-marks', { settings: folders(s), data: mine });
+    const { data } = await request<{ data: UserMarks | null }>(s, '/user-marks', { settings: folders(s), data: mine }, undefined, undefined, false);
     if (data && data.changedAt > mine.changedAt) await write(data);
     return true;
   } catch (e) {

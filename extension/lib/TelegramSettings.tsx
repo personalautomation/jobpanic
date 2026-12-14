@@ -4,6 +4,7 @@ import { tr } from '../../shared/i18n.ts';
 import type { TelegramLogin, TelegramStatus } from '../../shared/telegram.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { CompanionOffline, telegramLogin, telegramLogout, telegramStatus } from './companion.ts';
+import { useCompanionBack } from './companion-back.ts';
 import { logProblem } from './problems.ts';
 import { loadSettings } from './settings.ts';
 
@@ -37,7 +38,9 @@ export function TelegramSettings() {
       setBusy(false);
     }
   }, []);
-  useEffect(() => void run(async () => telegramStatus(await loadSettings()), 'telegram status not read'), [run]);
+  const read = useCallback(() => void run(async () => telegramStatus(await loadSettings()), 'telegram status not read'), [run]);
+  useEffect(read, [read]);
+  useCompanionBack(offline, read);
   const login = (l: TelegramLogin) => run(async () => telegramLogin(await loadSettings(), l), 'telegram login failed');
 
   const setup = (

@@ -6,6 +6,7 @@ import { ApplicationLink, GmailLink, fmtDate, statusLabel } from '../../lib/Appl
 import { messageOf } from '../../../shared/problems.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { CompanionOffline, audit } from '../../lib/companion.ts';
+import { useCompanionBack } from '../../lib/companion-back.ts';
 import { hasWords } from '../../../shared/similarity.ts';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
@@ -59,6 +60,7 @@ export function Audit() {
     }
   }, []);
   useEffect(() => void load(), [load]);
+  useCompanionBack(offline, () => void load());
 
   if (offline) return <div className="banner warn small">{tr('Журнал аудита хранится у companion, а он недоступен.', 'The audit journal is kept by the companion, which is unavailable.')}</div>;
   if (error) return <ErrorBanner message={error} />;

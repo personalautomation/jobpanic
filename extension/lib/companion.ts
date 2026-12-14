@@ -142,11 +142,29 @@ async function logNoAnswer(path: string, e: unknown): Promise<void> {
 
 const urlOf = (s: Settings, path: string) => s.companionUrl.replace(/\/$/, '') + path;
 
+/** How long a page waits for a companion that is off before it says so: Ubuntu may be only starting. */
+export const WAIT_MS = 30_000;
+
+/** Asks /health every second until it answers (true: whatever the answer), at most `ms` and while `go` says so. */
+export async function companionUp(s: Settings, ms = WAIT_MS, go = () => true): Promise<boolean> {
+  const until = Date.now() + ms;
+  while (go()) {
+    if (await fetch(urlOf(s, '/health'), { signal: AbortSignal.timeout(5000) }).then(() => true, () => false)) return true;
+    if (Date.now() + 1000 > until) return false;
+    await new Promise((r) => setTimeout(r, 1000));
+  }
+  return false;
+}
+
+/** A page waits for the companion; the background goes on without it. */
+const inPage = () => typeof document !== 'undefined';
+
 /**
  * Throws the companion's error, or CompanionOffline when it is not running or its answer did not come (in time, or
  * whole: logged here). Without a timeout by default: claude -p takes minutes.
+ * `wait`: first until the companion runs (`companionUp`); never by sending the request again, which could do it twice.
  */
-export async function request<T>(s: Settings, path: string, body?: unknown, lang: Lang = getLang(), timeoutMs?: number): Promise<T> {
+export async function request<T>(s: Settings, path: string, body?: unknown, lang: Lang = getLang(), timeoutMs?: number, wait = inPage()): Promise<T> {
   const offline = () =>
     new CompanionOffline(
       tr(
@@ -158,6 +176,7 @@ export async function request<T>(s: Settings, path: string, body?: unknown, lang
     await logNoAnswer(path, e);
     return withDetails(offline(), { logged: true });
   };
+  if (wait && !(await companionUp(s))) throw offline();
   let res: Response;
   try {
     res = await fetch(urlOf(s, path), {
@@ -182,8 +201,8 @@ export const folders = (s: Settings) => ({
   rootDir: s.rootDir, sessionsDir: s.sessionsDir, masterCvDir: s.masterCvDir, positionMinKeywords: s.positionMinKeywords,
 });
 
-const inSession = <T>(s: Settings, id: string, action: string, more: object = {}, timeoutMs?: number) =>
-  request<T>(s, `/sessions/${encodeURIComponent(id)}/${action}`, { ...folders(s), ...more }, getLang(), timeoutMs);
+const inSession = <T>(s: Settings, id: string, action: string, more: object = {}, timeoutMs?: number, wait?: boolean) =>
+  request<T>(s, `/sessions/${encodeURIComponent(id)}/${action}`, { ...folders(s), ...more }, getLang(), timeoutMs, wait);
 
 /** A call the API refused to the browser (`reason`), made by the companion; when it is off, the user sees why it is needed. */
 export const insteadOfBrowser = <T>(reason: string | undefined, call: Promise<T>): Promise<T> =>
@@ -224,9 +243,9 @@ export async function health(s: Settings): Promise<Health | null> {
 export const acceptCv = (s: Settings, id: string) =>
   inSession<{ accepted: number; pdf: boolean; shown: boolean; file: string; application: Application }>(s, id, 'cv/accept');
 
-/** `when`: the date the user gave the event; none = now. */
-export const markNow = (s: Settings, id: string, kind: Mark['kind'], value: boolean, when?: string) =>
-  inSession<{ application: Application }>(s, id, kind, { [kind]: value, ...(when && { when }) });
+/** `when`: the date the user gave the event; none = now. `wait`: as in `request`. */
+export const markNow = (s: Settings, id: string, kind: Mark['kind'], value: boolean, when?: string, wait?: boolean) =>
+  inSession<{ application: Application }>(s, id, kind, { [kind]: value, ...(when && { when }) }, undefined, wait);
 /** Corrects what the model read in these letters of the vacancy: whether they wait for an answer, the interview's time (null: none). */
 export const setLetterFacts = (s: Settings, id: string, letters: string[], change: { asks?: boolean; meeting?: LetterMeeting | null; checked?: true }) =>
   inSession<{ application: Application }>(s, id, 'letters', { letters, ...change });
@@ -314,8 +333,9 @@ export const joinVacancy = (s: Settings, id: string, other: string) =>
 export const addAddress = (s: Settings, id: string, url: string) =>
   inSession<{ application: Application | null }>(s, id, 'address', { url });
 
+/** Not waited for: its page shows the browser's copy meanwhile. */
 export const savedVacancy = (s: Settings, id: string) =>
-  inSession<SavedVacancy>(s, id, 'vacancy');
+  inSession<SavedVacancy>(s, id, 'vacancy', {}, undefined, false);
 
 /**
  * Telegram's login, kept by the companion (never in the browser): its state, one step of it, the end of the session.
@@ -359,10 +379,10 @@ export const markHirifyRead = (s: Settings, messageId: number, title: string) =>
 /** The newer of the disk's configuration and the browser's (as the sync), kept in the browser: the companion off, nothing changes. */
 export const configFromCompanion = async (s: Settings) => {
   const mine = await storedConfig();
-  return keepConfig(await request<unknown>(s, '/config', { settings: folders(s), ...(mine && { config: mine }) }, getLang(), 5_000));
+  return keepConfig(await request<unknown>(s, '/config', { settings: folders(s), ...(mine && { config: mine }) }, getLang(), 5_000, false));
 };
 /** The settings, kept by the companion for the work it does by itself (the Hirify queue prepared ahead), the Hirify key too. */
-export const pushSettings = (s: Settings) => request<{ saved: boolean }>(s, '/settings', { settings: s }, getLang(), 15_000);
+export const pushSettings = (s: Settings) => request<{ saved: boolean }>(s, '/settings', { settings: s }, getLang(), 15_000, false);
 /** The Hirify queue's state kept by the companion: what it prepared (no texts), the items read in the window, the item it shows. */
 export const hirifyPrepared = (s: Settings) =>
   request<HirifyDecisions & { prepared: Record<string, Omit<Prepared, 'read'> & { archived?: boolean; revealed?: boolean }>; ready: boolean }>(s, '/hirify/prepared', folders(s), getLang(), 15_000);
