@@ -1,3 +1,4 @@
+import { config } from '../../shared/config.ts';
 import { DEFAULT_CONFIG } from '../../shared/default-config.ts';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -203,7 +204,8 @@ export const knownMailbox = (state: Pick<State, 'mailbox'>, urls: string[]): str
  */
 export const ownOf = (rootDir: string, urls: string[]): string[] => {
   const { mailbox, addresses = [] } = readState(rootDir);
-  return [...(mailbox ? [addressKey(mailbox)] : []), ...addresses, ...ownAddresses(urls)];
+  const work = config().workAddress?.trim();
+  return [...(mailbox ? [addressKey(mailbox)] : []), ...(work ? [addressKey(work)] : []), ...addresses, ...ownAddresses(urls)];
 };
 
 /** The offers not decided yet, the oldest first. */

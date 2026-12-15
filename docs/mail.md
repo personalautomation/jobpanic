@@ -6,7 +6,9 @@ page it has read, before anything is sent (a tab still loading has its old addre
    before the oldest application; `<root>\mail\state.json` has the date of the last full check (the next one starts a day before
    it), the letters dealt with (nothing is paid for twice) and the questions with their letters. What failed is tried by the next check.
 2. Letters of `DIGESTS` (lists of new jobs) are dropped by code; of the others Haiku sees only the sender and the subject and leaves out what is
-   certainly not about work. Only the rest (and every linked thread) is read. jobs-noreply@linkedin.com is not a digest: it also answers applications.
+   certainly not about work. Only the rest (and every linked thread) is read. A thread with a letter to the configuration's `workAddress`
+   (the address for applications, the user's decision 2026-12-15) skips that: it is read, and labelled as about work even when it is linked to
+   nothing; it decides no vacancy by itself (it is the user's own address, `ownOf`). jobs-noreply@linkedin.com is not a digest: it also answers applications.
 3. Haiku (the provider of the settings, no tools, letters as data) names the application and each letter's kind: received, rejected,
    interview, other. Its choice is weighed by code (`weigh`, all the user's decisions). The company must be named: its whole name, or its first word when
    no vacancy of another company has that word (`ownWords`: "cambium", but not "global" or "siemens"; no list of words to keep), in the letters or

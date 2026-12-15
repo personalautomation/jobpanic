@@ -287,7 +287,7 @@ export function ResumesEditor({ c, set, saved }: { c: UserConfig; set: SetConfig
   );
 }
 
-/** Mail: the Gmail label and the time zone of letters. */
+/** Mail: the Gmail label, the address for applications and the time zone of letters. */
 export function MailEditor({ c, set }: { c: UserConfig; set: SetConfig }) {
   return (
     <>
@@ -299,6 +299,15 @@ export function MailEditor({ c, set }: { c: UserConfig; set: SetConfig }) {
         )}
       >
         <input value={c.gmailLabel} onChange={(e) => set({ ...c, gmailLabel: e.target.value })} />
+      </Field>
+      <Field
+        label={tr('Адрес для откликов', 'Address for applications')}
+        help={tr(
+          'Необязательно. Например, псевдоним Gmail имя+cv@gmail.com: все письма на него считаются письмами о работе — проверка почты читает их, о чём бы они ни были, и ставит ярлык. Укажите его и в «Ответах для форм», чтобы формы заполнялись им.',
+          'Optional. For instance a Gmail alias, name+cv@gmail.com: every letter to it is about work, so the mail check reads it whatever it is about and labels it. Put it into “Answers for application forms” too, for forms to be filled in with it.',
+        )}
+      >
+        <input value={c.workAddress ?? ''} onChange={(e) => set({ ...c, workAddress: e.target.value.trim() || undefined })} />
       </Field>
       <Field
         label={tr('Часовой пояс', 'Time zone')}

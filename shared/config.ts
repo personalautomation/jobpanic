@@ -69,6 +69,11 @@ export interface UserConfig {
   /** The Gmail label of letters about the job search. */
   gmailLabel: string;
   /**
+   * The candidate's address for applications (a Gmail alias, name+cv@…): every letter to it is about work, so the mail
+   * check reads it whatever its sender and subject, and labels it. Not set: none.
+   */
+  workAddress?: string;
+  /**
    * The candidate's own answers to the usual questions of application forms (name, contacts, address, work
    * authorization, pay, notice, demographics): the first source of the forms prepared ahead (shared/form-prep.ts).
    * Older configurations have none.
@@ -98,7 +103,7 @@ export const isConfig = (v: unknown): v is UserConfig => {
     Array.isArray(c.filters) && c.filters.every(isFilter) && Array.isArray(c.strengths) && c.strengths.every(isQuestion) &&
     Array.isArray(c.templates) && c.templates.length > 0 && c.templates.every((t) => typeof t?.id === 'string' && typeof t.label === 'string' && typeof t.folder === 'string') &&
     isQuestion(c.templateQuestion) && isQuestion(c.redFlags) && isQuestion(c.uniqueFit) && typeof c.score === 'string' &&
-    typeof c.timezone === 'string' && typeof c.gmailLabel === 'string' && (c.applicationFacts === undefined || typeof c.applicationFacts === 'string')
+    typeof c.timezone === 'string' && typeof c.gmailLabel === 'string' && (c.workAddress === undefined || typeof c.workAddress === 'string') && (c.applicationFacts === undefined || typeof c.applicationFacts === 'string')
   );
 };
 

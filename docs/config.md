@@ -27,6 +27,7 @@ Fixed groups, the number of items in each is the user's. Each text that the user
   "fit": "…",                // was rules/fit.md: which roles are "mine" (q1)
   "timezone": "Europe/Lisbon", // a meeting time in a letter that names none (mail-judge.ts)
   "gmailLabel": "B Work",
+  "workAddress": "name+cv@gmail.com", // optional: every letter to it is about work (docs/mail.md)
   "filters": [
     { "id": "q1", "short": {…}, "question": {…}, "rule": "…", "notMine": true },          // "no" = not mine at all: the red banner
     { "id": "q2", "short": {…}, "question": {…}, "rule": "…", "fails": true, "orange": {…},  // its "no" orange, with this tooltip
@@ -67,7 +68,7 @@ Fixed groups, the number of items in each is the user's. Each text that the user
   `{{red_flags}}`, `{{red_flags_ids}}` (their two ids, "q9 and q10"), `{{score}}` filled from the configuration (`renderQuestionRules`), and `rules/ats-text.md` has `{{template_pick}}` (which
   `<resume>` block, by its folder, the template question picks: `templatePick`); the profile and the fit rules go
   into `<candidate_profile>` and `<fit_rules>`. The schema's ids come from it too (`resultSchema`, `modelIds`).
-- **Gmail.** The label is `gmailLabel`; the id found is kept with its name (`workLabelName` in the mail state): another
+- **Gmail.** `workAddress` (optional): the address for applications, every letter to it is about work (docs/mail.md). The label is `gmailLabel`; the id found is kept with its name (`workLabelName` in the mail state): another
   name, another label. A meeting time without a zone is read in `timezone`.
 - **Thresholds** stay in the code (70% open, 50% clause, 2/3 far below, 15 keywords): none is personal.
 

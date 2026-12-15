@@ -5,7 +5,9 @@
 // decision), no other letter does. In <root>/mail/state.json: what was seen, and the questions with their letters.
 import { isDeepStrictEqual } from 'node:util';
 import { mentions, sameCompany } from '../../shared/company.ts';
+import { config } from '../../shared/config.ts';
 import { tr } from '../../shared/i18n.ts';
+import { addressesIn } from '../../shared/mail-address.ts';
 import { type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplication, type MailCheck, type MailProgress, type MailQuestions, type MailRef, type MailReport, addLinked, addReported, inTelegram } from '../../shared/mail.ts';
 import { sentByProof } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
@@ -182,7 +184,10 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
 
   // Only the letters that may be about work are read; the others' texts never leave Gmail.
   progress('choose', 0.1);
-  const readAnyway = (id: string) => !!linkedTo(apps, id) || addressed.has(id);
+  // To the candidate's address for applications (the configuration's `workAddress`): about work, read and labelled.
+  const work = config().workAddress?.trim() ? addressesIn(config().workAddress!) : [];
+  const toWork = new Set([...threads].filter(([, t]) => work.length && addressesIn(t.addresses.join(' ')).some((a) => work.includes(a))).map(([id]) => id));
+  const readAnyway = (id: string) => !!linkedTo(apps, id) || addressed.has(id) || toWork.has(id);
   const asked = [...threads].filter(([id, t]) => !DIGESTS.test(t.from) && !readAnyway(id));
   const toRead = [...threads.keys()].filter(readAnyway);
   if (asked.length) {
@@ -206,7 +211,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     read++;
     const decided = decide(letters, judgement, apps, known);
     if (!decided) unlinked.push(briefly({ ...letters.at(-1)!, kind: 'other' }));
-    if (!decided && judgement.work) changeState(rootDir, (s) => void (s.toLabel = toLabel(s, letters.map((l) => briefly({ ...l, kind: 'other' })))));
+    if (!decided && (judgement.work || toWork.has(threadId))) changeState(rootDir, (s) => void (s.toLabel = toLabel(s, letters.map((l) => briefly({ ...l, kind: 'other' })))));
     const offer = !decided && judgement.offer ? offerOf(letters, own, mailbox) : null;
     if (offer && addOffer(rootDir, offer)) offers.push(briefly({ id: offer.messageId, url: offer.url, date: offer.at, from: offer.from, subject: offer.subject, kind: 'other' }));
     linked.push(...settle(rootDir, threadId, letters.length, decided));
