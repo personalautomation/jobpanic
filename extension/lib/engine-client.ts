@@ -94,6 +94,8 @@ export type EngineRequest =
   | { op: 'form'; form: SavedForm }
   /** Prepare the forms of the analyses that want one (the timer, the Hirify window). */
   | { op: 'prepForms' }
+  /** The user is applying to this analysis (id: session id or clientId): its form is prepared whatever its score. */
+  | { op: 'prepFor'; id: string }
   /** The form prepared for the page at `url`, or null. */
   | { op: 'formPrep'; url: string };
 
@@ -132,6 +134,7 @@ export const saveDirect = (clientId: string) => ask<Saved>({ op: 'save', clientI
 export const checkRepeat = (page: PageCapture, since?: string) => ask<Checked>({ op: 'check', page, since });
 export const searchBoards = (company: string, title: string) => ask<Candidate[]>({ op: 'boards', company, title });
 export const searchWebDirect = (id: string, vacancy: WebVacancy) => ask<WebSearch | Refused>({ op: 'web', id, vacancy });
+export const prepareFormFor = (id: string) => ask<void>({ op: 'prepFor', id }).catch((e) => logProblem('form not prepared', e));
 export const prepareFormsNow = () => ask<void>({ op: 'prepForms' }).catch((e) => logProblem('forms not prepared', e));
 export const formPrepFor = (url: string) => ask<PreparedForm | null>({ op: 'formPrep', url });
 export const saveSource = (id: string, result: SourceResult) =>

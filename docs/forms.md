@@ -40,7 +40,9 @@ sponsorship, pay, notice, how heard, demographics: about 15%) and the rest are e
 from the configuration's `applicationFacts` (drafted once from the recorded answers, edited in the settings: "Answers for
 application forms"), the rest are answered by the model from the facts, the profile, the resumes and the vacancy.
 - Which: an analysis scoring more than 50 (`PREP_MIN_SCORE`, the user's "more than half"), made in the last 3 days
-  (`PREP_DAYS`: no paid run over the history), neither sent nor with an outcome, nor "Later", nor left in the Hirify window
+  (`PREP_DAYS`: no paid run over the history), or, whatever its score and age, one the user applies to: «↗ Откликнуться»
+  in the Hirify window or «Принять все правки» (the user's decision, 2026-12-15; `prepFor` → `wantPrep`, `prepWanted` in
+  storage.local, not checked against the Hirify window's `passed`); neither sent nor with an outcome, nor "Later", nor left in the Hirify window
   (`passed` in the companion's Hirify decisions, kept for good, the browser's copy `hirifyPassed`: `passedOver`), not LinkedIn (it fights scraping), not a letter. Each once
   (`preps` in IndexedDB, by the analysis's stable id): ready, contacts, noform, skipped or failed, never tried again by
   itself; one whose answer needs the companion while it is off is not stored, so tried again. `shared/form-prep.ts` (`wantsPrep`), `extension/lib/form-prep.ts` (`prepareForms`).

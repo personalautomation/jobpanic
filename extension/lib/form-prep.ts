@@ -147,18 +147,29 @@ async function passedOver(s: Settings): Promise<(url: string) => boolean> {
   };
 }
 
-/** The analyses to prepare now: recent, above the threshold, not prepared yet, not decided. */
+const WANTED = 'prepWanted';
+
+/** The user is applying to this analysis (any of its ids): its form is prepared whatever its score (shared wantsPrep). */
+export async function wantPrep(id: string): Promise<void> {
+  const all = ((await browser.storage.local.get(WANTED))[WANTED] ?? {}) as Record<string, string>;
+  await browser.storage.local.set({ [WANTED]: { ...all, [id]: new Date().toISOString() } });
+}
+
+/** The analyses to prepare now: wanted by the user, or recent and above the threshold; not prepared yet, not decided. */
 async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntry, 'data'>; data: MemoryEntry['data'] }[]> {
   const done = new Set((await store.listPreps()).map((p) => p.id));
   const rows = (await store.listVacancies()) as Omit<MemoryEntry, 'data'>[];
+  const wantedIds = ((await browser.storage.local.get(WANTED))[WANTED] ?? {}) as Record<string, string>;
   let passed: ((url: string) => boolean) | undefined; // asks the companion: only once one passes the score
   const out = [];
   for (const row of rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
-    if (done.has(store.stableId(row)) || !mayPrep(row)) continue; // the score is in the answer: read only for these
+    const wanted = !!wantedIds[row.id] || (!!row.clientId && !!wantedIds[row.clientId]);
+    if (done.has(store.stableId(row)) || !(wanted || mayPrep(row))) continue; // the score is in the answer: read only for these
     const data = await store.getAnswer(row.id);
-    if (!data?.result || !wantsPrep({ url: row.url, createdAt: row.createdAt, score: data.result.score?.value })) continue;
-    passed ??= await passedOver(s);
-    if (passed(row.url) || (await deps.decided(row.id))) continue;
+    if (!data?.result || !wantsPrep({ url: row.url, createdAt: row.createdAt, score: data.result.score?.value, wanted })) continue;
+    // The user's own "Apply" is no passing over.
+    if (!wanted && (passed ??= await passedOver(s))(row.url)) continue;
+    if (await deps.decided(row.id)) continue;
     out.push({ row, data });
   }
   return out;

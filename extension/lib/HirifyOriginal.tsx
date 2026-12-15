@@ -16,6 +16,7 @@ import { type OriginalOutcome, type SavedReveal, onReveal, savedReveal } from '.
 import { useAction } from './action.ts';
 import { loadSettings } from './settings.ts';
 import { logProblem } from './problems.ts';
+import { prepareFormFor } from './engine-client.ts';
 import { openOriginalTab } from './source.ts';
 
 /**
@@ -61,6 +62,8 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
     const v = d.result.vacancy;
     await openOriginalTab({ slug, id, title: v.position || v.title, page, ...(inPlace && here && { back: here.windowId, backTab: here.id }) });
     setOpened(true);
+    // "Apply" = the user applies: the form is prepared whatever the score (docs/forms.md).
+    if (inPlace || inRow) void prepareFormFor(id);
     // Revealed before: decided on the click, since the same reveal saved again fires no onReveal (and it was revealed).
     if (!inPlace || known) onRevealed?.();
   });

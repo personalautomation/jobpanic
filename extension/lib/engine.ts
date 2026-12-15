@@ -8,7 +8,7 @@ import { builtInRule, keepConfig, loadUserConfig, storedConfig } from './user-co
 import { config } from '../../shared/config.ts';
 import { boardCandidates } from './boards.ts';
 import { type ModelFormAnswer, type PreparedForm, formSchema, prepForUrl } from '../../shared/form-prep.ts';
-import { type PrepDeps, prepareForms, sendPreps } from './form-prep.ts';
+import { type PrepDeps, prepareForms, sendPreps, wantPrep } from './form-prep.ts';
 import { type SentBefore, isNamed, sentTo } from '../../shared/company.ts';
 import { callApi, chatParams, checkRefusal } from '../../shared/api.ts';
 import { type Block, type Chat, type ChatContext, type ChatTurn, chatIntro, chatMessages, hasThinking, savedTurn } from '../../shared/chat.ts';
@@ -719,6 +719,7 @@ export async function handle(m: EngineRequest): Promise<unknown> {
       case 'web': return searchWebOnce(s, m.id, m.vacancy);
       case 'form': return store.putForm(m.form).then(flushForms);
       case 'prepForms': return prepNow(s);
+      case 'prepFor': return wantPrep(m.id).then(() => prepNow(s));
       case 'formPrep': return store.listPreps().then((all) => prepForUrl(all, m.url) ?? null);
       // Stored, then sent in the background: the panel need not wait for the whole queue.
       case 'source': return store.addSearch(m.id, { source: m.result }).then(flushLater);

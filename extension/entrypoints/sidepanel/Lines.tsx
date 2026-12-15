@@ -20,7 +20,7 @@ import { Disputable } from '../../lib/Disputable.tsx';
 import { type Application } from '../../lib/companion.ts';
 import { fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { logProblem } from '../../lib/problems.ts';
-import { acceptCv, prepareCv, setMark } from '../../lib/engine-client.ts';
+import { acceptCv, prepareCv, prepareFormFor, setMark } from '../../lib/engine-client.ts';
 import { MarkButton } from '../../lib/MarkButton.tsx';
 import { backAfterSent } from '../../lib/hirify-back.ts';
 import { loadSettings } from '../../lib/settings.ts';
@@ -162,6 +162,8 @@ export function AcceptButton({ sessionId, app, onChange }: { sessionId: string; 
           try {
             const r = await acceptCv(await loadSettings(), sessionId);
             onChange(r.application);
+            // Accepted = the user applies: the form is prepared whatever the score (docs/forms.md).
+            void prepareFormFor(sessionId);
             const errs: string[] = [];
             if (!r.pdf) {
               void logProblem('pdf not saved', new Error("see the companion's journal"), { sessionId });

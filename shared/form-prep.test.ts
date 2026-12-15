@@ -16,6 +16,10 @@ describe('wantsPrep', () => {
     expect(wantsPrep({ url: 'linkedin:123', createdAt: day(1), score: 90 }, NOW)).toBe(false);
     expect(wantsPrep({ url: 'https://www.linkedin.com/jobs/view/123', createdAt: day(1), score: 90 }, NOW)).toBe(false);
     expect(wantsPrep({ url: 'gmail:abc', createdAt: day(1), score: 90 }, NOW)).toBe(false);
+    // Wanted by the user ("↗ Apply", "Accept all changes"): whatever the score and the age, but still not LinkedIn.
+    expect(wantsPrep({ url: 'https://a.com/1', createdAt: day(10), score: 20, wanted: true }, NOW)).toBe(true);
+    expect(wantsPrep({ url: 'https://a.com/1', createdAt: day(1), wanted: true }, NOW)).toBe(true);
+    expect(wantsPrep({ url: 'https://www.linkedin.com/jobs/view/123', createdAt: day(1), wanted: true }, NOW)).toBe(false);
   });
 });
 

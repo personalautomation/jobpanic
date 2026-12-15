@@ -54,17 +54,27 @@ interface PrepCandidate {
   url: string;
   createdAt: string;
   score?: number;
+  /**
+   * The user is applying: pressed "↗ Apply" in the Hirify window or "Accept all changes" (the user's decision,
+   * 2026-12-15): prepared whatever the score and the age.
+   */
+  wanted?: boolean;
 }
 
-/** Whether an analysis gets a form prepared: a score above the threshold, recent, and a page that may lead to a form. */
+/**
+ * Whether an analysis gets a form prepared: a page that may lead to a form, and either wanted by the user or with a
+ * score above the threshold and recent.
+ */
 export function wantsPrep(a: PrepCandidate, now = Date.now()): boolean {
+  if (a.wanted) return formPage(a.url);
   return typeof a.score === 'number' && a.score > PREP_MIN_SCORE && mayPrep(a, now);
 }
 /** The part of `wantsPrep` known without the analysis's answer: recent, and a page that may lead to a form. */
 export function mayPrep(a: Pick<PrepCandidate, 'url' | 'createdAt'>, now = Date.now()): boolean {
-  if (now - Date.parse(a.createdAt) > PREP_DAYS * 86_400_000) return false;
-  return !!a.url && !a.url.startsWith('gmail:') && !a.url.startsWith('linkedin:') && !isLinkedIn(a.url);
+  return now - Date.parse(a.createdAt) <= PREP_DAYS * 86_400_000 && formPage(a.url);
 }
+/** Not a letter, not LinkedIn (it fights scraping). */
+const formPage = (url: string) => !!url && !url.startsWith('gmail:') && !url.startsWith('linkedin:') && !isLinkedIn(url);
 
 /** One key for a job's page and its form's ("…/123" and "…/123/apply", "…/application"). */
 export function postingKey(url: string): string {
