@@ -314,7 +314,7 @@ export async function openedFrom(tabId: number | undefined, url: string): Promis
   const key = openedKey(tabId);
   const from = (await browser.storage.session.get(key))[key] as OpenedFrom | undefined;
   // Its form to apply ("…/apply") is the same posting: the user often goes on to it before the panel analyses.
-  return from && (canonicalUrl(from.url) === canonicalUrl(url) || (namesOneJob(from.url) && postingKey(from.url) === postingKey(url))) ? from : undefined;
+  return from && (canonicalUrl(from.url) === canonicalUrl(url) || (namesOneJob(postingKey(from.url)) && postingKey(from.url) === postingKey(url))) ? from : undefined;
 }
 
 const setOpenedFrom = (tabId: number, from: OpenedFrom) => browser.storage.session.set({ [openedKey(tabId)]: from });

@@ -123,7 +123,7 @@ const ATS_HOSTS = [
 
 /**
  * The address names one vacancy, not a list of them: a LinkedIn job or post; a parameter that names the job; a last path
- * part with its id (5+ digits or a UUID at its start, or at its end 6+ digits or a requisition id like R1234, JR1234, REQ1234: fewer digits alone may be a year or a postal code; a 6-digit one, rare here, passes); on an ATS, the part after its
+ * part with its id (5+ digits or a UUID at its start, or at its end 6+ digits, 5 after a title of two words or more, or a requisition id like R1234, JR1234, REQ1234: fewer digits alone may be a year or a postal code; a 6-digit one, rare here, passes; a page's extension .aspx, .html, .php left out); on an ATS, the part after its
  * job prefix (Workable /j/, Recruitee /o/, Breezy /p/). Pessimistic: a list linked as a vacancy would join other ones to it.
  */
 export function namesOneJob(url: string): boolean {
@@ -136,9 +136,17 @@ export function namesOneJob(url: string): boolean {
   // The parameters the key kept: a click id (gclid, fbclid) ends in "id" too, but is dropped from it.
   if ([...new URLSearchParams(key.split('?')[1] ?? '').keys()].some((k) => JOB_PARAM.test(k))) return true;
   const parts = u.pathname.split('/').filter(Boolean);
-  const last = parts.at(-1) ?? '';
+  // A page's extension says nothing: "pm-25557.aspx" is "pm-25557".
+  const last = (parts.at(-1) ?? '').replace(/\.(?:aspx?|html?|php)$/i, '');
   const before = parts.at(-2) ?? '';
-  return ID_PART.test(last) || /[-_](?:(?:j?r|req)\d{4,}|\d{6,})$/i.test(last) || (isAtsHost(url) && /^[jop]$/i.test(before) && !!last);
+  return (
+    ID_PART.test(last) ||
+    /[-_](?:(?:j?r|req)\d{4,}|\d{6,})$/i.test(last) ||
+    // 5 digits after a title of two words or more (the user's decision, 2026-12-15: "senior-project-manager-25557"); after one word
+    // they may be a postal code ("berlin-10115").
+    /^[a-z]+(?:[-_][a-z]+)+[-_]\d{5}$/i.test(last) ||
+    (isAtsHost(url) && /^[jop]$/i.test(before) && !!last)
+  );
 }
 
 export function hostOf(url: string): string {

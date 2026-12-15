@@ -80,7 +80,8 @@ describe('canonicalUrl: parameters', () => {
   });
   it('tells an address of one vacancy from a list (a Hirify link is linked only then)', () => {
     for (const u of ['https://www.linkedin.com/jobs/view/4123456789', 'https://www.linkedin.com/posts/sarah-king_ai-share-7532087381005365250-R_-R/#role=project-manager',
-      'https://jobs.lever.co/acme/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d', 'https://boards.greenhouse.io/acme/jobs/5457681008', 'https://acme.com/careers/pm-123456', 'https://acme.com/job?jobId=7', 'https://acme.com/jobs/pm-R1234', 'https://acme.com/jobs/pm_REQ12345'])
+      'https://jobs.lever.co/acme/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d', 'https://boards.greenhouse.io/acme/jobs/5457681008', 'https://acme.com/careers/pm-123456', 'https://acme.com/job?jobId=7', 'https://acme.com/jobs/pm-R1234', 'https://acme.com/jobs/pm_REQ12345',
+      'https://jobs.intapeople.com/job/senior-project-manager-25557.aspx', 'https://acme.com/jobs/project-manager-25557'])
       expect(namesOneJob(u)).toBe(true);
     for (const u of ['https://acme.wd3.myworkdayjobs.com/en-US/careers/job/Lisbon/Project-Manager_JR12345', 'https://apply.workable.com/acme/j/AB12CD34EF/', 'https://acme.recruitee.com/o/project-manager'])
       expect(namesOneJob(u)).toBe(true);

@@ -165,6 +165,8 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
   const preps = await store.listPreps();
   const done = new Set(preps.map((p) => p.id));
   const ready = new Set(preps.filter((p) => p.status === 'ready').map((p) => p.id));
+  // Skipped looked at no page (no Hirify key, LinkedIn): it holds no other analysis back.
+  const skipped = new Set(preps.filter((p) => p.status === 'skipped').map((p) => p.id));
   const rows = (await store.listVacancies()) as Omit<MemoryEntry, 'data'>[];
   const wantedIds = ((await browser.storage.local.get(WANTED))[WANTED] ?? {}) as Record<string, string>;
   // "Accept all changes" pressed before the click was remembered, or elsewhere (Word, the dashboard): the same.
@@ -188,7 +190,7 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
     if (keys.some((k) => taken.has(k))) continue;
     // Tried already and no form found: the older analyses of the vacancy are not tried one by one after it.
     if (done.has(store.stableId(row))) {
-      keys.forEach((k) => taken.add(k));
+      if (!skipped.has(store.stableId(row))) keys.forEach((k) => taken.add(k));
       continue;
     }
     const wanted = idsOf(row).some((id) => groupOf.has(id) || id in wantedIds);
