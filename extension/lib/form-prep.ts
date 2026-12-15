@@ -174,17 +174,23 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
   // One form a vacancy: its analyses are one by its application's group or its page (postingKey), and only the newest
   // one that can be prepared is (rows go newest first); none once one of them has its form (status ready).
   const keysOf = (row: Omit<MemoryEntry, 'data'>) => [
-    // A list's address is no one job's (namesOneJob): two vacancies analysed there stay two.
-    ...(namesOneJob(row.url) ? [postingKey(row.url) || row.url] : []),
+    // A list's address is no one job's (namesOneJob, of the posting: its form's "…/apply" names none): two vacancies analysed there stay two.
+    ...(namesOneJob(postingKey(row.url)) ? [postingKey(row.url)] : []),
     ...idsOf(row).flatMap((id) => (groupOf.has(id) ? [`group:${groupOf.get(id)}`] : [])),
   ];
-  // Only a form found counts: a failed or formless try leaves a newer analysis of the vacancy free to try again.
+  // A form found holds every analysis of the vacancy back; a failed or formless try only the older ones (below), so a
+  // newer analysis may try again.
   const taken = new Set(rows.filter((r) => ready.has(store.stableId(r))).flatMap(keysOf));
   let passed: ((url: string) => boolean) | undefined; // asks the companion: only once one passes the score
   const out = [];
   for (const row of rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
     const keys = keysOf(row);
-    if (done.has(store.stableId(row)) || keys.some((k) => taken.has(k))) continue;
+    if (keys.some((k) => taken.has(k))) continue;
+    // Tried already and no form found: the older analyses of the vacancy are not tried one by one after it.
+    if (done.has(store.stableId(row))) {
+      keys.forEach((k) => taken.add(k));
+      continue;
+    }
     const wanted = idsOf(row).some((id) => groupOf.has(id) || id in wantedIds);
     if (!(wanted || mayPrep(row))) continue; // the score is in the answer: read only for these
     const data = await store.getAnswer(row.id);
