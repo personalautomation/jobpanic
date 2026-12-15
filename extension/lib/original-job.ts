@@ -69,7 +69,7 @@ export async function savedReveal(slug: string, id?: string): Promise<SavedRevea
   // that "✈ Send in Telegram" offers them and they are linked (`hirify.json`).
   const auto_ = got[auto] as SavedReveal | undefined;
   if (auto_) {
-    if (id && auto_.contacts.length) void loadSettings().then((s) => saveHirifyContacts(s, id, auto_)).catch((e) => logProblem('Hirify contacts not saved', e, { sessionId: id }));
+    if (id && auto_.contacts.length) void loadSettings().then((s) => saveHirifyContacts(s, id, { ...auto_, auto: true })).catch((e) => logProblem('Hirify contacts not saved', e, { sessionId: id }));
     return auto_;
   }
   if (!id) return undefined;

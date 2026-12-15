@@ -19,7 +19,7 @@ export const PASSED_KEY = 'hirifyPassed';
 export async function keepPassed(slugs: string[]): Promise<string[]> {
   const was = ((await browser.storage.local.get(PASSED_KEY))[PASSED_KEY] as string[] | undefined) ?? [];
   const all = [...new Set([...was, ...slugs])].slice(-2000);
-  if (all.length !== was.length) await browser.storage.local.set({ [PASSED_KEY]: all });
+  if (slugs.some((x) => !was.includes(x))) await browser.storage.local.set({ [PASSED_KEY]: all });
   return all;
 }
 

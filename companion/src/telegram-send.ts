@@ -33,10 +33,18 @@ export function readHirifyFile(dir: string): { links: string[]; contacts: string
 }
 /** Revealed ones, known: hirify.json is written, never taken away (files on /mnt/c are slow to look for). */
 const revealedIds = new Set<string>();
-/** Whether the analysis `id` (its folder's name) was revealed. */
+/** Whether hirify.json in `dir` is the background's reveal (`auto`), which decides nothing in the queue. */
+export function isAutoReveal(dir: string): boolean {
+  try {
+    return (JSON.parse(fs.readFileSync(path.join(dir, HIRIFY_FILE), 'utf8')) as { auto?: unknown }).auto === true;
+  } catch {
+    return false;
+  }
+}
+/** Whether the analysis `id` (its folder's name) was revealed by the user (the background's reveal does not count). */
 export function isRevealed(sessionsDir: string, id: string): boolean {
   if (revealedIds.has(id)) return true;
-  const yes = fs.existsSync(path.join(sessionsDir, id, HIRIFY_FILE));
+  const yes = fs.existsSync(path.join(sessionsDir, id, HIRIFY_FILE)) && !isAutoReveal(path.join(sessionsDir, id));
   if (yes) revealedIds.add(id);
   return yes;
 }

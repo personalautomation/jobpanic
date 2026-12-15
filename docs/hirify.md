@@ -14,7 +14,8 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
 - A vacancy scoring above 50 is revealed by the background, for its form prepared ahead (docs/forms.md): a reveal of
   its own (`hirifyAutoRevealed:<slug>`, `autoRevealedKey`), which decides nothing in the queue (no `hirify.json`, no
   `onReveal`); `savedReveal` gives it when there is no reveal of the user's, so the window shows the contacts and
-  "Apply" at once (the user's decision, 2026-12-15), and saves its contacts as the analysis's `hirify.json` then, so that
+  "Apply" at once (the user's decision, 2026-12-15), and saves its contacts as the analysis's `hirify.json` then (with
+  `auto`: not "revealed" for the queue, `isAutoReveal`; never over the user's, which replaces it), so that
   "✈ Send in Telegram" offers them; the click on "Apply" decides it as before (the reveal again is free), a sending or
   "read" as any.
 - MCP is for Claude only (OAuth, no key): the options page just shows its address. A webhook needs a public address, which the companion does not have.

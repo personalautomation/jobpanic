@@ -7,7 +7,7 @@ import { findSession } from '../vacancy-match.ts';
 import { audit } from '../audit.ts';
 import type { AuditEntry } from '../../../shared/mail.ts';
 import { HIRIFY_BOT, hirifyArrivals, hirifyQueue, markHirifyRead } from '../telegram.ts';
-import { HIRIFY_FILE, isRevealed, readHirifyFile } from '../telegram-send.ts';
+import { HIRIFY_FILE, isAutoReveal, isRevealed, readHirifyFile } from '../telegram-send.ts';
 import { type Folders, type Settings, rootDirOf, sessionsDirOf, jsonOr400, fromTelegram, bodyOf } from './common.ts';
 import { type Prepared, messageOfKey } from '../../../shared/hirify.ts';
 import { canonicalUrl } from '../../../shared/urls.ts';
@@ -43,20 +43,22 @@ export function hirifyRoutes(app: Hono) {
    * themselves (autoTelegram). An analysis the companion does not have yet is skipped: the same reveal again is free.
    */
   app.post('/sessions/:id/hirify', jsonOr400(async (c) => {
-    const b = await bodyOf<Folders & { contacts?: unknown; links?: unknown }>(c);
+    const b = await bodyOf<Folders & { contacts?: unknown; links?: unknown; auto?: unknown }>(c);
+    const auto = b.auto === true; // the background's reveal (docs/hirify.md): never over the user's
     const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string' && !!x.trim()) : []);
     const contacts = strings(b.contacts);
     const links = strings(b.links);
     const dir = findSession(sessionsDirOf(b), c.req.param('id')!);
     if (!dir || !(contacts.length || links.length)) return { saved: false };
-    fs.writeFileSync(path.join(dir, HIRIFY_FILE), JSON.stringify({ at: new Date().toISOString(), links, contacts }, null, 2));
+    if (auto && fs.existsSync(path.join(dir, HIRIFY_FILE)) && !isAutoReveal(dir)) return { saved: false };
+    fs.writeFileSync(path.join(dir, HIRIFY_FILE), JSON.stringify({ at: new Date().toISOString(), links, contacts, ...(auto && { auto }) }, null, 2));
     return { saved: true };
   }));
 
   /** What the reveal gave for the analysis, kept here; null when it was not revealed (or the companion did not get it). */
   app.post('/sessions/:id/hirify/read', jsonOr400(async (c) => {
     const dir = findSession(sessionsDirOf(await bodyOf<Folders>(c)), c.req.param('id')!);
-    return { revealed: dir ? readHirifyFile(dir) : null };
+    return { revealed: dir && !isAutoReveal(dir) ? readHirifyFile(dir) : null }; // the background's is the browser's to show
   }));
 
   /** The queue's state: what is prepared (without the texts), the decisions not yet marked read, the item the window shows. */
