@@ -47,8 +47,8 @@ application forms"), the rest are answered by the model from the facts, the prof
 - When: after an analysis made in the browser, after each sync, when the Hirify window moves to a vacancy (the analyses the
   companion made ahead are taken in first: `/memory`), and every 10 minutes (`alarms`). One at a time, in the background.
 - Where: a Hirify vacancy is revealed by the background (its own reveal, `hirifyAutoRevealed:<slug>` in storage.local,
-  never `hirify.json`: the user's reveal decides the vacancy in the queue, this one does not; the window shows it as
-  revealed all the same: contacts at once, "Apply" one click), and its first link not on LinkedIn is the page; only
+  its `hirify.json` only with `auto` once the window shows it: the user's reveal decides the vacancy in the queue, this
+  one does not; the window shows it as revealed all the same: contacts at once, "Apply" one click; docs/hirify.md), and its first link not on LinkedIn is the page; only
   contacts = `contacts`. Otherwise the original posting found, else the analysis's own page. It is opened in a minimized
   window of its own (`openHidden`; a tab in the back when Chrome refuses), its frames read with `form-scan.ts`
   (`entrypoints/form-prep.ts`, `lib/form-apply.ts`): 3 or more fields are a form; otherwise its "Apply" button is
