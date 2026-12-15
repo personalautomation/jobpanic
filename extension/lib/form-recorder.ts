@@ -6,7 +6,7 @@ import { GMAIL } from '../../shared/mail.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { DIALOG, type Found, type Picked, closest, isInside, pageMarkup, scan, squeeze } from './form-scan.ts';
 import { type Confidence, type PreparedField, type ResumeFile, preparedFor } from '../../shared/form-prep.ts';
-import { attachFile, fillField, hasAnswer, markField, onUserChange, sleep, unmarkAll } from './form-fill.ts';
+import { attachFile, fillField, hasAnswer, markField, onUserChange, sleep, unmark, unmarkAll } from './form-fill.ts';
 
 export const FORMS_PORT = 'forms';
 /**
@@ -74,6 +74,8 @@ export function recordForms(): void {
   /** The resume the user approved, for its prepared field; the file fields marked red before it came, to try again. */
   let resume: ResumeFile | undefined;
   const redFiles = new Map<string, string>();
+  /** The inputs the resume was put into: emptied when the tab leaves the vacancy. */
+  const attached: Found[] = [];
   let filling = false;
   let fillAgain = false;
   let loaded: Promise<unknown> | undefined;
@@ -167,6 +169,7 @@ export function recordForms(): void {
           // By its own key only: a question alone ("Attach") may be the letter's field too.
           if (f.field.type === 'file' && resume?.key === p.key && f.field.key === p.key) {
             attachFile(f, resume, picked);
+            attached.push(f);
             filled.set(f.field.key, [resume.name]);
             markField(f, 'sure', tr('резюме, правки в котором вы приняли', 'the resume whose changes you accepted'));
             counts.sure++;
@@ -373,7 +376,21 @@ export function recordForms(): void {
       else if ('attach' in m) {
         // null: the tab left the vacancy (a one-page board shows another one here): no resume for what comes next.
         resume = m.attach ?? undefined;
-        if (!resume) return;
+        if (!resume) {
+          // A one-page board keeps the input for the next vacancy: what was put in goes too.
+          for (const { els, box, field } of attached.splice(0)) {
+            const el = els[0] as HTMLInputElement;
+            el.value = '';
+            picked.delete(el);
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+            unmark((box instanceof HTMLElement ? box : el) as HTMLElement);
+            filled.delete(field.key);
+            tried.delete(field.key);
+            counts.sure--;
+            post({ filled: { ...counts } });
+          }
+          return;
+        }
         // Its field was marked red before the resume came: tried again.
         for (const [key, prepared] of redFiles)
           if (prepared === resume.key) {

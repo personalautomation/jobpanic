@@ -81,8 +81,9 @@ application forms"), the rest are answered by the model from the facts, the prof
   folder) and the recorder puts it into the resume's file field (`resumeFieldOf`, by its own key only: a question such
   as "Attach" may be the letter's too; `attachFile`: a DataTransfer and the change event, as a file dropped; the
   record has its name as the field's answer), marked green; a field with a file already is left. Only while the tab is on that vacancy's page or
-  form (`prepForUrl`): when it leaves, the pages are told to drop it (a one-page board shows the next vacancy in the
-  same page), and it is sent again when the tab comes back; a form at an address not tied to the vacancy gets none
+  form (`prepForUrl`): when it leaves, the pages drop it and take the file they put in out of its field (a one-page
+  board shows the next vacancy in the same page), and it is sent again when the tab comes back (fetched only on such a
+  change, not on each change of the form); a form at an address not tied to the vacancy gets none
   (red, the path to copy). Before the accept, the field stays red with the
   copy of the path.
 

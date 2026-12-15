@@ -25,6 +25,7 @@ export function useForms() {
   const asked = useRef(new Set<string>());
   const tabRaw = useRef('');
   const prepNow = useRef<PreparedForm | undefined>(undefined);
+  const onVacancy = useRef(false);
   // Read by the recorder's messages, never shown.
   const now = useRef<{ tabUrl: string; analysed: string; owner?: FormOwner; forms: typeof forms }>({ tabUrl: '', analysed: '', forms: [] });
 
@@ -55,8 +56,9 @@ export function useForms() {
     const p = prepNow.current;
     const key = p && resumeFieldOf(p);
     if (!p || !key || !here(p)) return;
-    loadSettings()
-      .then((s) => resumePdf(s, p.sessionId ?? p.id))
+    // Asked again: a prep read before the companion had its analysis gets the session id now.
+    Promise.all([loadSettings(), formPrepFor(tabRaw.current)])
+      .then(([s, now]) => resumePdf(s, (now?.id === p.id && now.sessionId) || p.sessionId || p.id))
       .then(
         (r) => r.file && here(p) && watch.current?.attach({ key, ...r.file }),
         (e) => void (!(e instanceof CompanionOffline) && logProblem('resume not attached to the form', e, { site: prepSite(p) })),
@@ -68,10 +70,13 @@ export function useForms() {
     now.current.tabUrl = canonicalUrl(url);
     tabRaw.current = url;
     // Another vacancy's page in this tab: its forms lose this one's resume (the page's too); back on it, sent again.
-    if (prepNow.current) {
-      if (here(prepNow.current)) attachResume();
+    // Only when that changes: a record of the form calls this on every change.
+    const on = here(prepNow.current);
+    if (prepNow.current && on !== onVacancy.current) {
+      if (on) attachResume();
       else watch.current?.attach(undefined);
     }
+    onVacancy.current = on;
     if (!/^https?:/.test(url) || asked.current.has(url) || watch.current === undefined) return;
     asked.current.add(url);
     const since = Date.now();
@@ -89,6 +94,7 @@ export function useForms() {
           if (!watch.current || tabRaw.current !== url) return void asked.current.delete(url);
           setPrep((was) => was ?? p);
           prepNow.current ??= p;
+          onVacancy.current = here(prepNow.current);
           watch.current.fill(p.fields);
           attachResume();
         },

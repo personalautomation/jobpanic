@@ -128,7 +128,7 @@ export function markField({ box, els }: Found, confidence: Confidence, why: stri
   if (why && before.get(el)!.title === null) el.setAttribute('title', `JobPanic: ${why}`);
 }
 
-function unmark(el: HTMLElement) {
+export function unmark(el: HTMLElement) {
   const was = before.get(el);
   if (!was) return;
   el.style.outline = was.outline;
