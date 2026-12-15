@@ -14,6 +14,14 @@ export const revealedKey = (slug: string) => `hirifyRevealed:${slug}`;
  * decides the vacancy in the queue and this one does not (the user did nothing yet). The window shows it all the same.
  */
 export const autoRevealedKey = (slug: string) => `hirifyAutoRevealed:${slug}`;
+/** The browser's copy of the vacancies left in the window (`passed` of the companion's decisions, the master copy). */
+export const PASSED_KEY = 'hirifyPassed';
+export async function keepPassed(slugs: string[]): Promise<string[]> {
+  const was = ((await browser.storage.local.get(PASSED_KEY))[PASSED_KEY] as string[] | undefined) ?? [];
+  const all = [...new Set([...was, ...slugs])].slice(-2000);
+  if (all.length !== was.length) await browser.storage.local.set({ [PASSED_KEY]: all });
+  return all;
+}
 
 /**
  * The decisions of the queue's items, read from where each is kept (`decisionsOf`): the window's "read" and the companion's

@@ -10,9 +10,9 @@ import { messageOf } from '../../shared/problems.ts';
 import { RESUMES_FILE } from '../../shared/prompt.ts';
 import { hostOf, isLinkedIn } from '../../shared/urls.ts';
 import { isForm, type PrepScan } from './form-apply.ts';
-import { autoRevealedKey, revealedKey } from './hirify-queue.ts';
+import { autoRevealedKey, keepPassed, revealedKey } from './hirify-queue.ts';
 import { hirifySlug, revealHirify } from './hirify.ts';
-import { CompanionOffline, hirifyPrepared } from './companion.ts';
+import { CompanionOffline, companionUp, hirifyPrepared } from './companion.ts';
 import { duplicateKey, laterMarks, outcomeOf, userMarks } from './duplicates.ts';
 import { logProblem } from './problems.ts';
 import type { Settings } from './settings.ts';
@@ -137,14 +137,15 @@ async function prepare(s: Settings, row: Omit<MemoryEntry, 'data'>, data: Memory
 }
 
 /**
- * Decided by the user without an application: an outcome or "Later" on the vacancy, or left in the Hirify window (read;
- * the companion keeps it: off, not known here).
+ * Decided by the user without an application: an outcome or "Later" on the vacancy, or left in the Hirify window (the
+ * companion's `passed`, with the browser's copy: the companion off, the copy alone).
  */
 async function passedOver(s: Settings): Promise<(url: string) => boolean> {
-  const [marks, later, seen] = await Promise.all([userMarks(), laterMarks(), hirifyPrepared(s).then((r) => r.seen, () => [] as string[])]);
+  const [marks, later, disk] = await Promise.all([userMarks(), laterMarks(), hirifyPrepared(s).then((r) => r.passed ?? [], () => [] as string[])]);
+  const passed = new Set(await keepPassed(disk));
   return (url) => {
     const slug = hirifySlug(url);
-    return !!outcomeOf(marks, [url]) || !!later[duplicateKey(url)] || (!!slug && seen.some((k) => k.endsWith(`:${slug}`)));
+    return !!outcomeOf(marks, [url]) || !!later[duplicateKey(url)] || (!!slug && passed.has(slug));
   };
 }
 
@@ -186,6 +187,8 @@ export function prepareForms(s: Settings, deps: PrepDeps): Promise<void> {
     return running;
   }
   running = (async () => {
+    // The answers need the companion (the subscription, or no key) and it is off: nothing is opened, all wait for it.
+    if (!(s.provider === 'api' && s.apiKey) && !(await companionUp(s, 0))) return;
     do {
       again = false;
       for (const { row, data } of await todo(s, deps)) {

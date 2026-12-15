@@ -41,7 +41,7 @@ from the configuration's `applicationFacts` (drafted once from the recorded answ
 application forms"), the rest are answered by the model from the facts, the profile, the resumes and the vacancy.
 - Which: an analysis scoring more than 50 (`PREP_MIN_SCORE`, the user's "more than half"), made in the last 3 days
   (`PREP_DAYS`: no paid run over the history), neither sent nor with an outcome, nor "Later", nor left in the Hirify window
-  (read; known when the companion is on: `passedOver`), not LinkedIn (it fights scraping), not a letter. Each once
+  (`passed` in the companion's Hirify decisions, kept for good, the browser's copy `hirifyPassed`: `passedOver`), not LinkedIn (it fights scraping), not a letter. Each once
   (`preps` in IndexedDB, by the analysis's stable id): ready, contacts, noform, skipped or failed, never tried again by
   itself; one whose answer needs the companion while it is off is not stored, so tried again. `shared/form-prep.ts` (`wantsPrep`), `extension/lib/form-prep.ts` (`prepareForms`).
 - When: after an analysis made in the browser, after each sync, when the Hirify window moves to a vacancy (the analyses the

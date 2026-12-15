@@ -13,9 +13,10 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   contacts are also saved as `hirify.json` in the analysis (`/sessions/:id/hirify`; skipped when the companion is off or lacks it) and linked by themselves (docs/telegram.md).
 - A vacancy scoring above 50 is revealed by the background, for its form prepared ahead (docs/forms.md): a reveal of
   its own (`hirifyAutoRevealed:<slug>`, `autoRevealedKey`), which decides nothing in the queue (no `hirify.json`, no
-  `onReveal`); `savedReveal` gives it when there is no reveal of the user's and it has a link, so the window shows the
-  contacts and "Apply" at once; the click on "Apply" decides it as before (the reveal again is free). Contacts alone are
-  not shown from it: the user's own reveal decides the vacancy and saves them as `hirify.json`.
+  `onReveal`); `savedReveal` gives it when there is no reveal of the user's, so the window shows the contacts and
+  "Apply" at once (the user's decision, 2026-12-15), and saves its contacts as the analysis's `hirify.json` then, so that
+  "✈ Send in Telegram" offers them; the click on "Apply" decides it as before (the reveal again is free), a sending or
+  "read" as any.
 - MCP is for Claude only (OAuth, no key): the options page just shows its address. A webhook needs a public address, which the companion does not have.
 - The queue (the user's decisions, 2026-12-02): new vacancies are the messages of Hirify's bot (@hirifyme_bot, alerts of the saved
   searches) not read yet in Telegram, the oldest first (`hirifyQueue` in telegram.ts, `/hirify/queue`; never by Hirify's ids or the feed:

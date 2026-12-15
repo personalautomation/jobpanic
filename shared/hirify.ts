@@ -63,6 +63,11 @@ export const letterPage = (o: MailOffer): PageCapture => ({ url: o.url, pageTitl
 export interface HirifyDecisions {
   /** The items read in the window ("read" is no attribute of the vacancy), by `itemKey`, until their message is marked read. */
   seen: string[];
+  /**
+   * The vacancies left in the window, by slug, kept for good (`seen` goes once its message is read): no form is prepared
+   * for them (extension/lib/form-prep.ts). The browser keeps a copy (`hirifyPassed`).
+   */
+  passed?: string[];
   /** The item the window shows (by `itemKey`): the companion prepares it and the next ones (`AHEAD`). */
   cursor?: string;
 }

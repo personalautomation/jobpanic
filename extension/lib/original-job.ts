@@ -63,11 +63,16 @@ export async function savedReveal(slug: string, id?: string): Promise<SavedRevea
   const k = revealedKey(slug);
   const auto = autoRevealedKey(slug);
   const got = await browser.storage.local.get([k, auto]);
-  // The background's reveal for the form prepared ahead: shown only with a link, since it decides nothing and saves no
-  // contacts: the click on "Apply" does. Contacts alone wait for the user's own reveal (a repeat one is free).
-  const mine = got[auto] as SavedReveal | undefined;
-  const kept = (got[k] ?? (mine?.links.length ? mine : undefined)) as SavedReveal | undefined;
-  if (kept || !id) return kept;
+  if (got[k]) return got[k] as SavedReveal;
+  // The background's reveal for the form prepared ahead (the user's decision, 2026-12-15: shown): it decides nothing (the
+  // click on "Apply", a sending or "read" does), but its contacts go with the analysis as the user's reveal's would, so
+  // that "✈ Send in Telegram" offers them and they are linked (`hirify.json`).
+  const auto_ = got[auto] as SavedReveal | undefined;
+  if (auto_) {
+    if (id && auto_.contacts.length) void loadSettings().then((s) => saveHirifyContacts(s, id, auto_)).catch((e) => logProblem('Hirify contacts not saved', e, { sessionId: id }));
+    return auto_;
+  }
+  if (!id) return undefined;
   const { revealed } = await readHirifyReveal(await loadSettings(), id).catch((e) => (void logProblem('Hirify reveal not read from the companion', e, { sessionId: id }), { revealed: null })); // off: not known here
   if (revealed) await browser.storage.local.set({ [k]: revealed });
   return revealed ?? undefined;

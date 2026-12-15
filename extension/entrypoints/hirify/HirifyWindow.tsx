@@ -19,7 +19,7 @@ import { type Application, decideMailOffer, addHirifySeen, analysisIds, hirifyIt
 import type { MailOffer } from '../../../shared/mail.ts';
 import type { PageCapture } from '../../lib/extract.ts';
 import type { HirifyVacancy, Prepared } from '../../../shared/hirify.ts';
-import { type Decision, type Decisions, type QueueItem, elsewhere, hirifyPage, itemKey, mailItem, messageOfKey, pageOf, queueDecisions, readUpTo, undecided } from '../../lib/hirify-queue.ts';
+import { type Decision, type Decisions, type QueueItem, elsewhere, hirifyPage, itemKey, keepPassed, mailItem, messageOfKey, pageOf, queueDecisions, readUpTo, undecided } from '../../lib/hirify-queue.ts';
 import type { Later } from '../../../shared/marks.ts';
 import { canonicalUrl } from '../../../shared/urls.ts';
 import { decidedPages, vacancies } from '../../lib/dashboard.ts';
@@ -257,7 +257,10 @@ export function HirifyWindow() {
     now.current = { ...now.current, decided: next };
     setDecided(next);
     // "Read" is the only decision of the window's own (the others are the vacancy's attributes, set by `decide`).
-    if (kind === 'seen') void loadSettings().then((s) => addHirifySeen(s, fresh.map(itemKey))).catch((e) => logProblem('Hirify queue: read not kept', e));
+    if (kind === 'seen') {
+      void loadSettings().then((s) => addHirifySeen(s, fresh.map(itemKey))).catch((e) => logProblem('Hirify queue: read not kept', e));
+      void keepPassed(fresh.map((i) => i.slug)).catch((e) => logProblem('Hirify queue: passed not kept', e));
+    }
     void markDecided();
     return next;
   };

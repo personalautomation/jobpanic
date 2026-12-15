@@ -105,7 +105,8 @@ export function hirifyRoutes(app: Hono) {
     const keys = Array.isArray(b.keys) ? b.keys.filter((k): k is string => typeof k === 'string') : [];
     const rootDir = rootDirOf(b);
     const now = readDecisions(rootDir);
-    writeDecisions(rootDir, { ...now, seen: [...new Set([...now.seen, ...keys])] });
+    const passed = [...new Set([...(now.passed ?? []), ...keys.map((k) => k.slice(k.indexOf(':') + 1))])].slice(-2000);
+    writeDecisions(rootDir, { ...now, seen: [...new Set([...now.seen, ...keys])], passed });
     return {};
   }));
 

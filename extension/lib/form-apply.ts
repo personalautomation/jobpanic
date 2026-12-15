@@ -19,10 +19,12 @@ const SEARCH = /^(?:search|поиск|pesquisar|buscar)\b/i;
 /** Fields that make a form: three or more that are not a site search. */
 export const isForm = (fields: Found['field'][]) => fields.filter((f) => !SEARCH.test(f.question)).length >= 3;
 
+const labelOf = (el: HTMLElement) => squeeze(el.innerText || (el as HTMLInputElement).value || el.getAttribute('aria-label') || '', 60);
+
 function applyButton(): HTMLElement | undefined {
   const all = [...document.querySelectorAll<HTMLElement>('a, button, [role="button"], input[type="submit"], input[type="button"]')].filter((el) => {
     if (!el.getClientRects().length || closest(el, '[id*="cookie" i], [class*="cookie" i], nav, footer')) return false;
-    const text = squeeze(el.innerText || (el as HTMLInputElement).value || el.getAttribute('aria-label') || '', 60);
+    const text = labelOf(el);
     return text.length <= 40 && APPLY.test(text) && !NOT_APPLY.test(`${text} ${(el as HTMLAnchorElement).href ?? ''}`);
   });
   // A link opens in this tab (one that opens another tab is followed here too); a button is clicked.
@@ -35,12 +37,12 @@ export function scanForPrep(click = false): PrepScan {
   if (isForm(fields)) return { fields };
   const button = applyButton();
   if (!button) return { fields };
-  const text = squeeze(button.innerText || (button as HTMLInputElement).value || '', 60);
+  const text = labelOf(button);
   if (button instanceof HTMLAnchorElement && /^https?:/.test(button.href) && button.href.split('#')[0] !== location.href.split('#')[0]) return { fields, apply: { href: button.href, text } };
   // Pressed only when it can only open the form: never in a form, never what may send (one-click applications), never a
   // link to another scheme (mailto:, tel:: a mail client on the desktop).
   const href = button.getAttribute('href');
-  const safe = !closest(button, 'form') && !ONE_CLICK.test(text) && (!(button instanceof HTMLAnchorElement) || !href || /^(#|javascript:|https?:)/i.test(href));
+  const safe = !closest(button, 'form') && !(button as HTMLButtonElement).form && !ONE_CLICK.test(text) && (!(button instanceof HTMLAnchorElement) || !href || /^(#|javascript:|https?:)/i.test(href));
   if (!safe) return { fields };
   if (click) button.click();
   return { fields, apply: { clicked: click, text } };
