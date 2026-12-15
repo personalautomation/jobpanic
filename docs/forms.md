@@ -60,7 +60,7 @@ application forms"), the rest are answered by the model from the facts, the prof
   session as `form-prep.json` (`/sessions/:id/form-prep`, once the analysis has its session).
 - Filling: when the panel is open on a page whose address is the job's or its form's (`prepForUrl`, `postingKey`: `/apply`,
   `/application` cut off), the first prepared form found is given to every frame's recorder (`watchForms(...).fill`),
-  which fills the fields that are empty (not before the page's `load`: Contact Form 7 on a cached page resets its form then), each once, also those that appear later (a step, a dialog), matched by key or
+  which fills the fields that are empty (not before the page's `load`, at most 5 s: Contact Form 7 on a cached page resets its form then), each once, also those that appear later (a step, a dialog), matched by key or
   by question and type (`preparedFor`), with `lib/form-fill.ts` (the native setter and the events React listens to; a
   list is typed into and its matching option picked; a select, radios, boxes, buttons by their options). Each is marked
   with an outline: green sure, yellow unsure, red not known (only required ones and files) or not taken by the page; a

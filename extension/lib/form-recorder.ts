@@ -47,6 +47,8 @@ const HASH_BYTES = 30 * 1024 * 1024;
 
 /** After the page's `load`: what its scripts do then (a form reset, a widget drawn) is done first. */
 const LOADED_MS = 500;
+/** The longest wait for `load`: a stuck widget or ad holds it back. */
+const LOAD_WAIT_MS = 5000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const here = () => canonicalUrl(location.href) || location.href;
 
@@ -144,8 +146,8 @@ export function recordForms(): void {
 
     try {
       // Not before the page has loaded: Contact Form 7 on a cached page resets its form on `load` (plexusrs.com,
-      // 2026-12-15), which empties what was put in without an event.
-      if (document.readyState !== 'complete') await new Promise((r) => addEventListener('load', r, { once: true }));
+      // 2026-12-15), which empties what was put in without an event. A page whose `load` is held back is filled after LOAD_WAIT_MS.
+      if (document.readyState !== 'complete') await Promise.race([new Promise((r) => addEventListener('load', r, { once: true })), sleep(LOAD_WAIT_MS)]);
       await sleep(LOADED_MS);
       focused = document.activeElement; // a list is typed into: the user's own place is given back
 

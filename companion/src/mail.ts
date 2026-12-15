@@ -184,9 +184,9 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
 
   // Only the letters that may be about work are read; the others' texts never leave Gmail.
   progress('choose', 0.1);
-  // To the candidate's address for applications (the configuration's `workAddress`): about work, read and labelled.
+  // To the candidate's address for applications (the configuration's `workAddress`): about work, read and labelled; lists of new jobs still dropped.
   const work = config().workAddress?.trim() ? addressesIn(config().workAddress!) : [];
-  const toWork = new Set([...threads].filter(([, t]) => work.length && addressesIn(t.addresses.join(' ')).some((a) => work.includes(a))).map(([id]) => id));
+  const toWork = new Set([...threads].filter(([, t]) => work.length && !DIGESTS.test(t.from) && addressesIn(t.addresses.join(' ')).some((a) => work.includes(a))).map(([id]) => id));
   const readAnyway = (id: string) => !!linkedTo(apps, id) || addressed.has(id) || toWork.has(id);
   const asked = [...threads].filter(([id, t]) => !DIGESTS.test(t.from) && !readAnyway(id));
   const toRead = [...threads.keys()].filter(readAnyway);
