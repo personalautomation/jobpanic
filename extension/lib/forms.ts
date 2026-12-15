@@ -25,7 +25,7 @@ export type OnAfter = (recordId: string, after: FormAfter, network: FormRequest[
 export type OnFilled = (counts: Record<Confidence, number>) => void;
 
 /** Stops the recorders; `fill` gives every frame (and every one that comes later) the answers prepared for the form. */
-export type FormsWatch = (() => void) & { fill: (fields: PreparedField[]) => void; attach: (file: ResumeFile) => void };
+export type FormsWatch = (() => void) & { fill: (fields: PreparedField[]) => void; attach: (file: ResumeFile | undefined) => void };
 
 type Port = ReturnType<typeof browser.tabs.connect>;
 
@@ -166,10 +166,10 @@ export function watchForms(
       plan = fields;
       ports.forEach(give);
     },
-    /** The approved resume, after the plan (each frame attaches it once). */
-    attach: (file: ResumeFile) => {
+    /** The approved resume, after the plan (each frame attaches it once); undefined: the tab left its vacancy's form. */
+    attach: (file: ResumeFile | undefined) => {
       resume = file;
-      ports.forEach((port) => {
+      if (file) ports.forEach((port) => {
         try {
           port.postMessage({ attach: file } satisfies PanelMessage);
         } catch {} // the page was left just now

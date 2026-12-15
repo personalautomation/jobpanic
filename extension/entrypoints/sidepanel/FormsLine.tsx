@@ -6,7 +6,7 @@ import { formPrepFor, saveForm } from '../../lib/engine-client.ts';
 import { CompanionOffline, resumePdf } from '../../lib/companion.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { type FormsWatch, watchForms } from '../../lib/forms.ts';
-import { type Confidence, type PreparedForm, prepCounts, prepSite, resumeFieldOf } from '../../../shared/form-prep.ts';
+import { type Confidence, type PreparedForm, prepCounts, prepForUrl, prepSite, resumeFieldOf } from '../../../shared/form-prep.ts';
 import { canonicalUrl, hostOf } from '../../../shared/urls.ts';
 import { TAB_ID } from './tab.ts';
 import { messageOf } from '../../../shared/problems.ts';
@@ -24,6 +24,7 @@ export function useForms() {
   const watch = useRef<FormsWatch | undefined>(undefined);
   const asked = useRef(new Set<string>());
   const tabRaw = useRef('');
+  const prepNow = useRef<PreparedForm | undefined>(undefined);
   // Read by the recorder's messages, never shown.
   const now = useRef<{ tabUrl: string; analysed: string; owner?: FormOwner; forms: typeof forms }>({ tabUrl: '', analysed: '', forms: [] });
 
@@ -43,19 +44,20 @@ export function useForms() {
     );
   }, []);
 
-  const shown = useRef<PreparedForm | undefined>(undefined);
+  /** The prepared form, while the tab is on its vacancy's page or form (`prepForUrl`). */
+  const here = (p?: PreparedForm) => !!p && !!prepForUrl([p], tabRaw.current);
   /**
    * The resume into its field, once the user has accepted its changes (the user's decision, 2026-12-15: approved, so
-   * attached); called again after «Принять все правки» in the panel.
+   * attached): App calls it with the analysis shown (its session id) when the form is found and when the accept comes.
    */
-  const attachResume = useCallback(() => {
-    const p = shown.current;
+  const attachResume = useCallback((sessionId: string) => {
+    const p = prepNow.current;
     const key = p && resumeFieldOf(p);
-    if (!p || !key) return;
+    if (!p || !key || !here(p)) return;
     loadSettings()
-      .then((s) => resumePdf(s, p.sessionId ?? p.id))
+      .then((s) => resumePdf(s, sessionId))
       .then(
-        (r) => r.file && watch.current?.attach({ key, ...r.file }),
+        (r) => r.file && here(p) && watch.current?.attach({ key, ...r.file }),
         (e) => void (!(e instanceof CompanionOffline) && logProblem('resume not attached to the form', e, { site: prepSite(p) })),
       );
   }, []);
@@ -64,6 +66,8 @@ export function useForms() {
   const onTabUrl = useCallback((url: string) => {
     now.current.tabUrl = canonicalUrl(url);
     tabRaw.current = url;
+    // Another vacancy's page in this tab: its forms do not get this one's resume.
+    if (prepNow.current && !here(prepNow.current)) watch.current?.attach(undefined);
     if (!/^https?:/.test(url) || asked.current.has(url) || watch.current === undefined) return;
     asked.current.add(url);
     const since = Date.now();
@@ -80,9 +84,8 @@ export function useForms() {
           // The tab has moved on meanwhile: this form is not its page's.
           if (!watch.current || tabRaw.current !== url) return void asked.current.delete(url);
           setPrep((was) => was ?? p);
-          shown.current ??= p;
+          prepNow.current ??= p;
           watch.current.fill(p.fields);
-          attachResume();
         },
         (e) => logProblem('prepared form not read', e, { site: hostOf(url) }),
       );

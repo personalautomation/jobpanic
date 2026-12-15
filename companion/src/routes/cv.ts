@@ -5,9 +5,9 @@ import path from 'node:path';
 import type { Hono } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
 import type { CvTemplate } from '../../../shared/analysis.ts';
-import { listApplications, listing, readApplication, setReady } from '../applications.ts';
+import { listApplications, readApplication, setReady } from '../applications.ts';
 import { toWindowsPath } from '../config.ts';
-import { ensureApplication, locateCv, prepareCv } from '../cv.ts';
+import { applicationOf, ensureApplication, locateCv, prepareCv } from '../cv.ts';
 import { acceptAll, openForReview, openInExplorer, showInFolder } from '../word.ts';
 import { sessionDir } from '../sessions.ts';
 import { type Folders, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, takeForms, inFolderOrder, folderOfSession, jsonOr400, withWindowsFolder, bodyOf } from './common.ts';
@@ -53,9 +53,12 @@ export function cvRoutes(app: Hono) {
    */
   app.post('/sessions/:id/cv/pdf', jsonOr400(async (c) => {
     const s = await bodyOf<Folders>(c);
-    const ref = listing(listApplications(rootDirOf(s)), c.req.param('id')!);
-    const file = ref?.app.readyAt && ref.app.cvFile ? path.join(ref.folder, ref.app.cvFile.replace(/\.docx$/i, '.pdf')) : '';
-    if (!file || !fs.existsSync(file)) return { ok: true, file: null };
+    // Found as the accept finds it: by the vacancy's other analyses too.
+    const ref = applicationOf(sessionDir(sessionsDirOf(s), c.req.param('id')!), rootDirOf(s));
+    const docx = ref?.app.readyAt && ref.app.cvFile ? path.join(ref.folder, ref.app.cvFile) : '';
+    const file = docx.replace(/\.docx$/i, '.pdf');
+    // Only a PDF made after the copy's last change: a failed export leaves an older one under the name.
+    if (!docx || !fs.existsSync(file) || (fs.existsSync(docx) && fs.statSync(file).mtimeMs < fs.statSync(docx).mtimeMs)) return { ok: true, file: null };
     return { ok: true, file: { name: path.basename(file), data: fs.readFileSync(file).toString('base64') } };
   }));
 

@@ -105,15 +105,17 @@ export async function fillField({ field, els }: Found, answer: FormAnswer, picke
 }
 
 /** The resume into a file field, as if dropped by the user (a site may read and clear it at once: no check after). */
-export function attachFile({ els }: Found, file: { name: string; data: string }, picked: Picked): void {
+export function attachFile({ els }: Found, file: { name: string; data: string }, picked: Picked): File {
   const el = els[0] as HTMLInputElement;
   const bytes = Uint8Array.from(atob(file.data), (ch) => ch.charCodeAt(0));
   const dt = new DataTransfer();
-  dt.items.add(new File([bytes], file.name, { type: 'application/pdf' }));
+  const put = new File([bytes], file.name, { type: 'application/pdf' });
+  dt.items.add(put);
   el.files = dt.files;
   picked.set(el, [file.name]);
   el.dispatchEvent(new Event('input', { bubbles: true }));
   el.dispatchEvent(new Event('change', { bubbles: true }));
+  return put;
 }
 
 /** What a mark replaced, to put back when the panel closes. */

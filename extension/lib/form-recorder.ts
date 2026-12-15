@@ -164,8 +164,10 @@ export function recordForms(): void {
           tried.add(f.field.key);
           did = true;
           if (hasAnswer(f.field.answer)) continue; // the site's own, a parsed resume, or the user's
-          if (f.field.type === 'file' && resume?.key === p.key) {
-            attachFile(f, resume, picked);
+          // By its own key only: a question alone ("Attach") may be the letter's field too.
+          if (f.field.type === 'file' && resume?.key === p.key && f.field.key === p.key) {
+            // The events are not trusted, so the recorder's own listener skips them: the file is recorded here.
+            void addFiles([attachFile(f, resume, picked)]).catch(failed);
             filled.set(f.field.key, [resume.name]);
             markField(f, 'sure', tr('резюме, правки в котором вы приняли', 'the resume whose changes you accepted'));
             counts.sure++;

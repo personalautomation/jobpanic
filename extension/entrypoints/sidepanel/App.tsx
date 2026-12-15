@@ -64,9 +64,10 @@ export default function App() {
   const { forms, error: formsError, onTabUrl, onAnalysis, prep, filled, attachResume } = useForms();
   // «Принять все правки», wherever pressed: the resume is approved, so it goes into the form shown (docs/forms.md).
   const ready = shownApp?.readyAt;
+  const shownSession = state.kind === 'done' ? state.data.sessionId : undefined;
   useEffect(() => {
-    if (ready) attachResume();
-  }, [ready, attachResume]);
+    if (ready && prep && shownSession) attachResume(shownSession);
+  }, [ready, prep, shownSession, attachResume]);
 
   const showMail = useCallback(() => {
     setMailCheck((n) => n + 1);

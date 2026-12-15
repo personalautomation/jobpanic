@@ -76,7 +76,11 @@ application forms"), the rest are answered by the model from the facts, the prof
   ever pressed. The panel shows "✍" with the counts and every prepared answer with its why.
   The resume (the user's decision, 2026-12-15: approved by the user, so attached): once its changes are accepted
   (`readyAt`, «Принять все правки» wherever pressed; also while the form is open), the panel gets its PDF from the
-  companion (`/sessions/:id/cv/pdf`: only that PDF, none before or without a folder) and the recorder puts it into the
-  resume's file field (`resumeFieldOf`; `attachFile`: a DataTransfer and the change event, as a file dropped), marked
-  green; a field with a file already is left. Before the accept, the field stays red with the copy of the path.
+  companion (`/sessions/:id/cv/pdf`, by the analysis shown, its folder found as the accept finds it: only that PDF and
+  only when it is newer than the .docx copy, since a failed export leaves an older one; none before or without a
+  folder) and the recorder puts it into the resume's file field (`resumeFieldOf`, by its own key only: a question such
+  as "Attach" may be the letter's too; `attachFile`: a DataTransfer and the change event, as a file dropped; recorded in
+  the form's files), marked green; a field with a file already is left. Only while the tab is on that vacancy's page or
+  form (`prepForUrl`): another vacancy's form in the tab never gets it. Before the accept, the field stays red with the
+  copy of the path.
 
