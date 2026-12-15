@@ -47,16 +47,22 @@ export function useForms() {
     tabRaw.current = url;
     if (!/^https?:/.test(url) || asked.current.has(url) || watch.current === undefined) return;
     asked.current.add(url);
-    formPrepFor(url).then(
+    const since = Date.now();
+    const ask = () => formPrepFor(url).then(
       (p) => {
-        // Not prepared yet (the analysis was just made): asked again with the next change of a form here.
-        if (!p?.fields) return void asked.current.delete(url);
+        // Not prepared yet (the analysis was just made, or "Apply" was just pressed: docs/forms.md): asked again every
+        // 10 s for 5 minutes while the tab stays here, then with the next change of a form here.
+        if (!p?.fields) {
+          if (Date.now() - since < 5 * 60_000 && tabRaw.current === url) return void setTimeout(() => (watch.current ? void ask() : asked.current.delete(url)), 10_000);
+          return void asked.current.delete(url);
+        }
         if (!watch.current) return;
         setPrep((was) => was ?? p);
         watch.current.fill(p.fields);
       },
       (e) => logProblem('prepared form not read', e, { site: hostOf(url) }),
     );
+    void ask();
   }, []);
   /** The analysis of this page is shown (`owner`), or begins. */
   const onAnalysis = useCallback((url: string, owner?: FormOwner) => {
