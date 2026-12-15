@@ -326,7 +326,7 @@ export default function App() {
           {state.kind === 'done' && TAB_ID && <PanelHold tabId={TAB_ID} state={state} app={shownApp} setLive={setLive} stateOf={stateOf} />}
           {/* Without a link there is no page to analyse: "open a job page" would only confuse. Hirify gave no link here
               (noOriginal): "Open the original" would only reveal the same again. */}
-          {!(revealed && state.kind === 'idle') && <Analysis state={state} onForce={() => run(true)} live={live} setLive={setLive} stateOf={stateOf} noOriginal={!!revealed && !revealed.revealed?.links.length} />}
+          {!(revealed && state.kind === 'idle') && <Analysis state={state} onForce={() => run(true)} live={live} setLive={setLive} stateOf={stateOf} noOriginal={!!revealed && !revealed.revealed?.links.length} decided={!!revealed} />}
         </>
       )}
     </div>

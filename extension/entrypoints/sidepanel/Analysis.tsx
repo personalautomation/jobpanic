@@ -73,9 +73,14 @@ export const appOf = (state: State, live: Record<string, Application | null>): A
 export type StateOf = ReturnType<typeof useVacancyStates>;
 
 /** The analysis as the panel shows it; also in the Hirify queue's window. */
-export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, archived, scoreSlot }: {
+export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, archived, scoreSlot, decided }: {
   state: State;
   onForce: () => void;
+  /**
+   * The tab was opened by "↗ Откликнуться" (a Hirify original's tab): the user has decided, so the score's card is not
+   * opened by itself, only on hover or a click (the user's decision, 2026-12-15).
+   */
+  decided?: boolean;
   /** In Hirify's archive (the Hirify window): "Снята" is the likely step, not applying (lib/likely.ts). */
   archived?: boolean;
   /** "Open the original" is shown elsewhere (the Hirify queue's row of actions). */
@@ -224,6 +229,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
               score={r.score}
               failed={d.template === 'not_mine' ? [] : failed}
               slot={scoreSlot}
+              closed={decided}
             />
           )}
         </div>
@@ -280,16 +286,16 @@ const LEAVE_MS = 1_000;
 type ShownPoint = Pick<ScorePoint, 'text'> & Partial<ScorePoint>;
 /**
  * The overall score as a ring beside the title; a red dot on it: the filters that failed (their banner is gone). Its card
- * is open for SCORE_OPEN_MS when the analysis is shown, then on hover; it closes LEAVE_MS after the mouse left both the ring
+ * is open for SCORE_OPEN_MS when the analysis is shown (unless `closed`: the user has already decided), then on hover; it closes LEAVE_MS after the mouse left both the ring
  * and the card (the mouse needs that to get to the card, far from the ring in the Hirify window). A click on the ring, or
  * a press in the card (selecting its text too), keeps it open until ✕.
  */
-function ScoreRing({ score, failed, slot }: { score: Score; failed: QuestionId[]; slot?: HTMLElement | null }) {
+function ScoreRing({ score, failed, slot, closed }: { score: Score; failed: QuestionId[]; slot?: HTMLElement | null; closed?: boolean }) {
   const value = clampPct(score.value);
   const r = 18;
   const length = 2 * Math.PI * r;
   const tone = value >= 60 ? 'yes' : value >= 40 ? 'maybe' : 'no';
-  const [shown, setShown] = useState(true);
+  const [shown, setShown] = useState(!closed);
   const [hover, setHover] = useState(false);
   const [pinned, setPinned] = useState(false);
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
