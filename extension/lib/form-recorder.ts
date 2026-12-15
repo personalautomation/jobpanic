@@ -5,8 +5,8 @@ import { type FormField, type FormFile, type FormPages, type FormPress, type For
 import { GMAIL } from '../../shared/mail.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { DIALOG, type Found, type Picked, closest, isInside, pageMarkup, scan, squeeze } from './form-scan.ts';
-import { type Confidence, type PreparedField, preparedFor } from '../../shared/form-prep.ts';
-import { fillField, hasAnswer, markField, onUserChange, sleep, unmarkAll } from './form-fill.ts';
+import { type Confidence, type PreparedField, type ResumeFile, preparedFor } from '../../shared/form-prep.ts';
+import { attachFile, fillField, hasAnswer, markField, onUserChange, sleep, unmarkAll } from './form-fill.ts';
 
 export const FORMS_PORT = 'forms';
 /**
@@ -20,7 +20,7 @@ export type RecorderMessage =
   /** What this frame filled in from the prepared form so far, by how sure each answer is. */
   | { filled: Record<Confidence, number> };
 /** The panel asks for the page as it is now, or gives the answers prepared for the form (shared/form-prep.ts). */
-export type PanelMessage = { snapshot: string } | { fill: PreparedField[]; lang: Lang };
+export type PanelMessage = { snapshot: string } | { fill: PreparedField[]; lang: Lang } | { attach: ResumeFile };
 
 /** Kept in the page: the panel can be closed and opened again over a form half filled in. */
 interface Recording {
@@ -71,6 +71,9 @@ export function recordForms(): void {
   const tried = new Set<string>();
   const filled = new Map<string, SeenField['answer']>();
   const counts: Record<Confidence, number> = { sure: 0, unsure: 0, unknown: 0 };
+  /** The resume the user approved, for its prepared field; the file fields marked red before it came, to try again. */
+  let resume: ResumeFile | undefined;
+  const redFiles = new Map<string, string>();
   let filling = false;
   let fillAgain = false;
   let loaded: Promise<unknown> | undefined;
@@ -161,10 +164,18 @@ export function recordForms(): void {
           tried.add(f.field.key);
           did = true;
           if (hasAnswer(f.field.answer)) continue; // the site's own, a parsed resume, or the user's
+          if (f.field.type === 'file' && resume?.key === p.key) {
+            attachFile(f, resume, picked);
+            filled.set(f.field.key, [resume.name]);
+            markField(f, 'sure', tr('резюме, правки в котором вы приняли', 'the resume whose changes you accepted'));
+            counts.sure++;
+            continue;
+          }
           if (p.answer === null) {
             if (f.field.required || f.field.type === 'file') {
               markField(f, 'unknown', p.why);
               counts.unknown++;
+              if (f.field.type === 'file') redFiles.set(f.field.key, p.key);
             }
             continue;
           }
@@ -358,7 +369,17 @@ export function recordForms(): void {
     p.onDisconnect.addListener(() => port === p && stop());
     p.onMessage.addListener(guard((m: PanelMessage) => {
       if ('snapshot' in m) post({ snapshot: m.snapshot, html: pageMarkup() });
-      else if (!plan) {
+      else if ('attach' in m) {
+        resume = m.attach;
+        // Its field was marked red before the resume came: tried again.
+        for (const [key, prepared] of redFiles)
+          if (prepared === resume.key) {
+            redFiles.delete(key);
+            tried.delete(key);
+            counts.unknown--;
+          }
+        if (plan) void fill().catch(failed);
+      } else if (!plan) {
         setLang(m.lang);
         plan = m.fill;
         void fill().catch(failed);

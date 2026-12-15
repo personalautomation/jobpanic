@@ -81,8 +81,8 @@ describe('preparedFor', () => {
 describe('the resume field', () => {
   it('shows the model the file fields and asks which takes the resume', () => {
     const fields = [
-      { key: 'name', question: 'Name', type: 'text' as const, required: true },
-      { key: 'cv', question: 'Upload', type: 'file' as const, required: true },
+      { key: 'name', section: '', question: 'Name', type: 'text' as const, required: true },
+      { key: 'cv', section: '', question: 'Upload', type: 'file' as const, required: true },
     ];
     const { user } = formPrompt({ facts: '', profile: 'p', vacancy: { company: 'A', title: 'B', text: '', url: 'https://a.com' }, fields, lang: 'en' });
     expect(user).toContain('"key": "cv"');

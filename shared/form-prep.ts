@@ -270,6 +270,25 @@ export function readFormAnswers(fields: Omit<PreparedField, 'answer' | 'confiden
   });
 }
 
+/**
+ * The file field the resume goes to: the one the model named; in a form prepared before it did, the one named so, else
+ * the first that is not a letter's (cover, motivation).
+ */
+export function resumeFieldOf(prep: PreparedForm): string | undefined {
+  if (prep.resumeKey !== undefined) return prep.resumeKey || undefined;
+  const files = (prep.fields ?? []).filter((f) => f.type === 'file');
+  const named = files.find((f) => /(?<!\p{L})(?:cv|resumes?|résumé|curriculum|currículo|резюме)(?!\p{L})/iu.test(f.question));
+  return (named ?? files.find((f) => !/letter|carta|письмо/i.test(f.question)))?.key;
+}
+
+/** The resume's PDF for the form, as the companion gives it (base64): only once its changes were accepted. */
+export interface ResumeFile {
+  /** The prepared field's key. */
+  key: string;
+  name: string;
+  data: string;
+}
+
 /** For the panel: how many of each confidence. */
 export function prepCounts(fields: PreparedField[]): Record<Confidence, number> {
   const n = { sure: 0, unsure: 0, unknown: 0 };

@@ -229,6 +229,9 @@ export const answerFormThere = (s: Settings, system: string, user: string) =>
 export const continueSession = (s: Settings, id: string) =>
   inSession<{ how: string; sessionPath: string }>(s, id, 'continue', { target: s.continueTarget });
 
+/** The approved resume's PDF for a form (base64), null before "Accept all changes" or without a folder. */
+export const resumePdf = (s: Settings, id: string) => inSession<{ file: { name: string; data: string } | null }>(s, id, 'cv/pdf', {}, 30_000, false);
+
 /** `template`: the user's choice instead of the answer to question 8. */
 export const prepareCv = (s: Settings, id: string, template?: CvTemplate) =>
   inSession<{ created: boolean; file: string; note?: string; application: Application }>(s, id, 'cv', { template });

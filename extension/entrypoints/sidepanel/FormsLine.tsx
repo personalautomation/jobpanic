@@ -3,8 +3,10 @@ import { type FormField, type FormOwner, type SavedForm, answerText, isEmpty } f
 import { tr } from '../../../shared/i18n.ts';
 import { logProblem } from '../../lib/problems.ts';
 import { formPrepFor, saveForm } from '../../lib/engine-client.ts';
+import { CompanionOffline, resumePdf } from '../../lib/companion.ts';
+import { loadSettings } from '../../lib/settings.ts';
 import { type FormsWatch, watchForms } from '../../lib/forms.ts';
-import { type Confidence, type PreparedForm, prepCounts, prepSite } from '../../../shared/form-prep.ts';
+import { type Confidence, type PreparedForm, prepCounts, prepSite, resumeFieldOf } from '../../../shared/form-prep.ts';
 import { canonicalUrl, hostOf } from '../../../shared/urls.ts';
 import { TAB_ID } from './tab.ts';
 import { messageOf } from '../../../shared/problems.ts';
@@ -41,6 +43,23 @@ export function useForms() {
     );
   }, []);
 
+  const shown = useRef<PreparedForm | undefined>(undefined);
+  /**
+   * The resume into its field, once the user has accepted its changes (the user's decision, 2026-12-15: approved, so
+   * attached); called again after «Принять все правки» in the panel.
+   */
+  const attachResume = useCallback(() => {
+    const p = shown.current;
+    const key = p && resumeFieldOf(p);
+    if (!p || !key) return;
+    loadSettings()
+      .then((s) => resumePdf(s, p.sessionId ?? p.id))
+      .then(
+        (r) => r.file && watch.current?.attach({ key, ...r.file }),
+        (e) => void (!(e instanceof CompanionOffline) && logProblem('resume not attached to the form', e, { site: prepSite(p) })),
+      );
+  }, []);
+
   /** The tab is at this address: its form, when one was prepared for it (once a panel). */
   const onTabUrl = useCallback((url: string) => {
     now.current.tabUrl = canonicalUrl(url);
@@ -61,7 +80,9 @@ export function useForms() {
           // The tab has moved on meanwhile: this form is not its page's.
           if (!watch.current || tabRaw.current !== url) return void asked.current.delete(url);
           setPrep((was) => was ?? p);
+          shown.current ??= p;
           watch.current.fill(p.fields);
+          attachResume();
         },
         (e) => logProblem('prepared form not read', e, { site: hostOf(url) }),
       );
@@ -107,7 +128,7 @@ export function useForms() {
     };
   }, [save, onTabUrl]);
 
-  return { forms, error, onTabUrl, onAnalysis, prep, filled };
+  return { forms, error, onTabUrl, onAnalysis, prep, filled, attachResume };
 }
 
 const MARKS: Record<Confidence, string> = { sure: '✓', unsure: '?', unknown: '✗' };
@@ -119,11 +140,7 @@ const MARKS: Record<Confidence, string> = { sure: '✓', unsure: '?', unknown: '
 export function PreparedLine({ prep, filled, attach }: { prep?: PreparedForm; filled?: Record<Confidence, number>; attach?: (why: string) => ReactNode }) {
   if (!prep?.fields) return null;
   const all = prepCounts(prep.fields);
-  // The resume goes to the file field the model named; a form prepared before it did: the one named so, else the first
-  // that is not a letter's (cover, motivation).
-  const files = prep.fields.filter((f) => f.type === 'file');
-  const named = (re: RegExp) => files.find((f) => re.test(f.question));
-  const resumeField = prep.resumeKey ?? (named(/(?<!\p{L})(?:cv|resumes?|résumé|curriculum|currículo|резюме)(?!\p{L})/iu) ?? files.find((f) => !/letter|carta|письмо/i.test(f.question)))?.key;
+  const resumeField = resumeFieldOf(prep);
   return (
     <details className="banner small forms info">
       <summary title={tr('Ответы подготовлены заранее, по вашим «Ответам для форм», профилю и резюме. Зелёные поля — уверен, жёлтые — проверьте, красные — не знаю. Форма не отправляется сама.', 'The answers were prepared ahead from your “Answers for application forms”, the profile and the resumes. Green fields: sure; yellow: check them; red: not known. The form is never sent by itself.')}>

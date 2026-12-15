@@ -59,8 +59,8 @@ application forms"), the rest are answered by the model from the facts, the prof
   (`entrypoints/form-prep.ts`, `lib/form-apply.ts`): 3 or more fields are a form; otherwise its "Apply" button is
   followed (a link opened, a button pressed, but never one in a form, one that may send by itself — "Submit", "Откликнуться" — or a mailto:/tel: link), at most twice. No form = `noform` (a login, Workday's account).
 - The answers: one call (the analysis's model, effort low; from the browser with an API key, else the companion's
-  `/forms/answer`), the rules generic in `FORM_SYSTEM`, at most 80 fields, files never answered (the resume is the user's to
-  attach; the model names the file field that takes it, `resume_field` → `resumeKey`, the user's decision, 2026-12-15; in the panel's list that field's «приложите файл сами» (`AttachCv`, with the companion; a form prepared before, or by an older companion, without `resumeKey`: the field named resume or CV, else the first file field that is not a letter's) copies the path of
+  `/forms/answer`), the rules generic in `FORM_SYSTEM`, at most 80 fields, files never answered by the model (the resume is attached
+  by the panel once approved, below; the model names the file field that takes it, `resume_field` → `resumeKey`, the user's decision, 2026-12-15; in the panel's list that field's «приложите файл сами» (`AttachCv`, with the companion; a form prepared before, or by an older companion, without `resumeKey`: the field named resume or CV, else the first file field that is not a letter's) copies the path of
   the vacancy folder's resume on a click, its PDF once the changes are accepted, else the .docx copy, with «Принять все
   правки» and «Отклик отправлен» under it in one row; without a copy the click makes it as the template line's link does (the folder, Word), the user's
   decision, 2026-12-15). Each answer has `confidence`: sure, unsure or unknown, and `why` in the interface language; a choice must be
@@ -74,4 +74,9 @@ application forms"), the rest are answered by the model from the facts, the prof
   with an outline: green sure, yellow unsure, red not known (only required ones and files) or not taken by the page; a
   title says why. A field the user changes loses its mark; the marks go when the panel closes. No button of the form is
   ever pressed. The panel shows "✍" with the counts and every prepared answer with its why.
+  The resume (the user's decision, 2026-12-15: approved by the user, so attached): once its changes are accepted
+  (`readyAt`, «Принять все правки» wherever pressed; also while the form is open), the panel gets its PDF from the
+  companion (`/sessions/:id/cv/pdf`: only that PDF, none before or without a folder) and the recorder puts it into the
+  resume's file field (`resumeFieldOf`; `attachFile`: a DataTransfer and the change event, as a file dropped), marked
+  green; a field with a file already is left. Before the accept, the field stays red with the copy of the path.
 

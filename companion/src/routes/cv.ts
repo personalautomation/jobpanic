@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { Hono } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
 import type { CvTemplate } from '../../../shared/analysis.ts';
-import { listApplications, readApplication, setReady } from '../applications.ts';
+import { listApplications, listing, readApplication, setReady } from '../applications.ts';
 import { toWindowsPath } from '../config.ts';
 import { ensureApplication, locateCv, prepareCv } from '../cv.ts';
 import { acceptAll, openForReview, openInExplorer, showInFolder } from '../word.ts';
@@ -45,6 +45,18 @@ export function cvRoutes(app: Hono) {
       return { accepted, pdf, app, shown: await showInFolder(file), file };
     });
     return { ok: true, accepted, pdf, shown, file: toWindowsPath(file), application: withWindowsFolder(folder, app) };
+  }));
+
+  /**
+   * The resume's PDF for the application form (attached by the panel, docs/forms.md): only the one the user approved, made
+   * by "Accept all changes" (`readyAt`); none without a folder or before.
+   */
+  app.post('/sessions/:id/cv/pdf', jsonOr400(async (c) => {
+    const s = await bodyOf<Folders>(c);
+    const ref = listing(listApplications(rootDirOf(s)), c.req.param('id')!);
+    const file = ref?.app.readyAt && ref.app.cvFile ? path.join(ref.folder, ref.app.cvFile.replace(/\.docx$/i, '.pdf')) : '';
+    if (!file || !fs.existsSync(file)) return { ok: true, file: null };
+    return { ok: true, file: { name: path.basename(file), data: fs.readFileSync(file).toString('base64') } };
   }));
 
   /** Opens the vacancy folder in Explorer, with the resume selected when it is there. */

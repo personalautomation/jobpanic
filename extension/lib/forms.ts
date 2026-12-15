@@ -3,7 +3,7 @@
 import { messageOf, withLog } from '../../shared/problems.ts';
 import { OldBackground } from './engine-client.ts';
 import type { FormAfter, FormRequest } from '../../shared/forms.ts';
-import type { Confidence, PreparedField } from '../../shared/form-prep.ts';
+import type { Confidence, PreparedField, ResumeFile } from '../../shared/form-prep.ts';
 import { getLang } from '../../shared/i18n.ts';
 import { FORMS_PORT, type PanelMessage, type RecorderMessage } from './form-recorder.ts';
 import { watchTraffic } from './form-traffic.ts';
@@ -25,7 +25,7 @@ export type OnAfter = (recordId: string, after: FormAfter, network: FormRequest[
 export type OnFilled = (counts: Record<Confidence, number>) => void;
 
 /** Stops the recorders; `fill` gives every frame (and every one that comes later) the answers prepared for the form. */
-export type FormsWatch = (() => void) & { fill: (fields: PreparedField[]) => void };
+export type FormsWatch = (() => void) & { fill: (fields: PreparedField[]) => void; attach: (file: ResumeFile) => void };
 
 type Port = ReturnType<typeof browser.tabs.connect>;
 
@@ -40,14 +40,16 @@ export function watchForms(
   // An error thrown here would take the whole panel away, with its "Update" button.
   if (!browser.webNavigation) {
     onError(new OldBackground());
-    return Object.assign(() => {}, { fill: () => {} });
+    return Object.assign(() => {}, { fill: () => {}, attach: () => {} });
   }
   let plan: PreparedField[] | undefined;
+  let resume: ResumeFile | undefined;
   /** Of each document, what it filled in. */
   const filled = new Map<string, Record<Confidence, number>>();
   const give = (port: Port) => {
     try {
       if (plan) port.postMessage({ fill: plan, lang: getLang() } satisfies PanelMessage);
+      if (resume) port.postMessage({ attach: resume } satisfies PanelMessage);
     } catch {} // the page was left just now
   };
 
@@ -163,6 +165,15 @@ export function watchForms(
       if (plan) return; // one form a panel: the first one found for this tab
       plan = fields;
       ports.forEach(give);
+    },
+    /** The approved resume, after the plan (each frame attaches it once). */
+    attach: (file: ResumeFile) => {
+      resume = file;
+      ports.forEach((port) => {
+        try {
+          port.postMessage({ attach: file } satisfies PanelMessage);
+        } catch {} // the page was left just now
+      });
     },
   });
 }
