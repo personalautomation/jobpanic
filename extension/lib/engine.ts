@@ -724,7 +724,7 @@ export async function handle(m: EngineRequest): Promise<unknown> {
       case 'web': return searchWebOnce(s, m.id, m.vacancy);
       case 'form': return store.putForm(m.form).then(flushForms);
       case 'prepForms': return prepNow(s);
-      case 'prepFor': return wantPrep(m.id).then(() => prepNow(s));
+      case 'prepFor': return wantPrep(m.id).then(() => prepLater(s));
       case 'formPrep': return store.listPreps().then((all) => prepForUrl(all, m.url) ?? null);
       // Stored, then sent in the background: the panel need not wait for the whole queue.
       case 'source': return store.addSearch(m.id, { source: m.result }).then(flushLater);

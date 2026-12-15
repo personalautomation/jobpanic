@@ -20,7 +20,7 @@ import { Disputable } from '../../lib/Disputable.tsx';
 import { type Application } from '../../lib/companion.ts';
 import { fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { logProblem } from '../../lib/problems.ts';
-import { acceptCv, prepareCv, prepareFormFor, setMark } from '../../lib/engine-client.ts';
+import { acceptCv, prepareCv, prepareFormsNow, setMark } from '../../lib/engine-client.ts';
 import { MarkButton } from '../../lib/MarkButton.tsx';
 import { backAfterSent } from '../../lib/hirify-back.ts';
 import { loadSettings } from '../../lib/settings.ts';
@@ -162,8 +162,8 @@ export function AcceptButton({ sessionId, app, onChange }: { sessionId: string; 
           try {
             const r = await acceptCv(await loadSettings(), sessionId);
             onChange(r.application);
-            // Accepted = the user applies: the form is prepared whatever the score (docs/forms.md).
-            void prepareFormFor(sessionId);
+            // Accepted = the user applies: the form is prepared whatever the score (`accepted` in PrepDeps, docs/forms.md).
+            void prepareFormsNow();
             const errs: string[] = [];
             if (!r.pdf) {
               void logProblem('pdf not saved', new Error("see the companion's journal"), { sessionId });
@@ -228,16 +228,16 @@ export function AttachCv({ text, sessionId, app, onChange }: { text: string; ses
       // Word may have taken the focus while the copy was made: the next click copies.
       () => setMsg(''),
     );
-  const has = !!app?.cvFile;
+  const path = app?.cvFile ? cvPath(app) : '';
   return (
     <>
       <a
         href="#"
-        title={has ? `${tr('Скопировать путь к резюме', 'Copy the resume’s path')}: ${cvPath(app!)}` : tr('Создать папку вакансии, скопировать туда мастер-резюме и открыть в Word', 'Create the vacancy folder, copy the master resume there and open it in Word')}
+        title={path ? `${tr('Скопировать путь к резюме', 'Copy the resume’s path')}: ${path}` : tr('Создать папку вакансии, скопировать туда мастер-резюме и открыть в Word', 'Create the vacancy folder, copy the master resume there and open it in Word')}
         onClick={async (e) => {
           e.preventDefault();
           if (busy) return;
-          if (has) return void copy(cvPath(app!));
+          if (path) return void copy(path);
           setBusy(true);
           setMsg('…');
           try {
@@ -253,12 +253,12 @@ export function AttachCv({ text, sessionId, app, onChange }: { text: string; ses
           }
         }}
       >
-        {text} {has ? '📋' : '✎'}
+        {text} {path ? '📋' : '✎'}
       </a>
       {msg && <span className="muted small"> {msg}</span>}
-      {has && (
+      {app && path && (
         <div className="accept-row">
-          <AcceptButton sessionId={sessionId} app={app!} onChange={onChange} />
+          <AcceptButton sessionId={sessionId} app={app} onChange={onChange} />
           <AppliedButton sessionId={sessionId} app={app} onChange={onChange} />
         </div>
       )}

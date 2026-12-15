@@ -2,13 +2,13 @@
 // score above the threshold, not sent and without an outcome, it finds the employer's form, reads its fields in a
 // minimized window of its own, and has the model answer them. One at a time; each analysis once (a failure is kept, not
 // tried again by itself). Nothing is typed into the page here, and nothing is ever sent to the employer.
-import { type ModelFormAnswer, type PreparedForm, formPrompt, mayPrep, postingKey, readFormAnswers, wantsPrep } from '../../shared/form-prep.ts';
+import { type ModelFormAnswer, type PreparedForm, formPrompt, jobKey, mayPrep, readFormAnswers, wantsPrep } from '../../shared/form-prep.ts';
 import { config } from '../../shared/config.ts';
 import { getLang } from '../../shared/i18n.ts';
 import type { MemoryEntry } from '../../shared/handoff.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { RESUMES_FILE } from '../../shared/prompt.ts';
-import { hostOf, isLinkedIn, namesOneJob } from '../../shared/urls.ts';
+import { hostOf, isLinkedIn } from '../../shared/urls.ts';
 import { isForm, type PrepScan } from './form-apply.ts';
 import { autoRevealedKey, keepPassed, keptReveals } from './hirify-queue.ts';
 import { hirifySlug, revealHirify } from './hirify.ts';
@@ -155,20 +155,16 @@ async function passedOver(s: Settings): Promise<(url: string) => boolean> {
 const WANTED = 'prepWanted';
 
 /** The user is applying to this analysis (any of its ids): its form is prepared whatever its score (shared wantsPrep). */
+const wantedIds = async () => ((await browser.storage.local.get(WANTED))[WANTED] ?? {}) as Record<string, string>;
 export async function wantPrep(id: string): Promise<void> {
-  const all = ((await browser.storage.local.get(WANTED))[WANTED] ?? {}) as Record<string, string>;
-  await browser.storage.local.set({ [WANTED]: { ...all, [id]: new Date().toISOString() } });
+  await browser.storage.local.set({ [WANTED]: { ...(await wantedIds()), [id]: new Date().toISOString() } });
 }
 
 /** The analyses to prepare now: wanted by the user, or recent and above the threshold; not prepared yet, not decided. */
 async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntry, 'data'>; data: MemoryEntry['data'] }[]> {
-  const preps = await store.listPreps();
-  const done = new Set(preps.map((p) => p.id));
-  const ready = new Set(preps.filter((p) => p.status === 'ready').map((p) => p.id));
-  // Skipped looked at no page (no Hirify key, LinkedIn): it holds no other analysis back.
-  const skipped = new Set(preps.filter((p) => p.status === 'skipped').map((p) => p.id));
+  const statusOf = new Map((await store.listPreps()).map((p) => [p.id, p.status]));
   const rows = (await store.listVacancies()) as Omit<MemoryEntry, 'data'>[];
-  const wantedIds = ((await browser.storage.local.get(WANTED))[WANTED] ?? {}) as Record<string, string>;
+  const wanted = await wantedIds();
   // "Accept all changes" pressed before the click was remembered, or elsewhere (Word, the dashboard): the same.
   const groupOf = new Map<string, number>();
   (await deps.accepted()).forEach((ids, n) => ids.forEach((id) => groupOf.set(id, n)));
@@ -176,29 +172,31 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
   // One form a vacancy: its analyses are one by its application's group or its page (postingKey), and only the newest
   // one that can be prepared is (rows go newest first); none once one of them has its form (status ready).
   const keysOf = (row: Omit<MemoryEntry, 'data'>) => [
-    // A list's address is no one job's (namesOneJob, of the posting: its form's "…/apply" names none): two vacancies analysed there stay two.
-    ...(namesOneJob(postingKey(row.url)) ? [postingKey(row.url)] : []),
+    // A list's address is no one job's (jobKey ''): two vacancies analysed there stay two.
+    ...(jobKey(row.url) ? [jobKey(row.url)] : []),
     ...idsOf(row).flatMap((id) => (groupOf.has(id) ? [`group:${groupOf.get(id)}`] : [])),
   ];
   // A form found holds every analysis of the vacancy back; a failed or formless try only the older ones (below), so a
   // newer analysis may try again.
-  const taken = new Set(rows.filter((r) => ready.has(store.stableId(r))).flatMap(keysOf));
+  const taken = new Set(rows.filter((r) => statusOf.get(store.stableId(r)) === 'ready').flatMap(keysOf));
   let passed: ((url: string) => boolean) | undefined; // asks the companion: only once one passes the score
   const out = [];
   for (const row of rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
     const keys = keysOf(row);
     if (keys.some((k) => taken.has(k))) continue;
     // Tried already and no form found: the older analyses of the vacancy are not tried one by one after it.
-    if (done.has(store.stableId(row))) {
-      if (!skipped.has(store.stableId(row))) keys.forEach((k) => taken.add(k));
+    // Skipped looked at no page (no Hirify key, LinkedIn): it holds no other analysis back.
+    const status = statusOf.get(store.stableId(row));
+    if (status) {
+      if (status !== 'skipped') keys.forEach((k) => taken.add(k));
       continue;
     }
-    const wanted = idsOf(row).some((id) => groupOf.has(id) || id in wantedIds);
-    if (!(wanted || mayPrep(row))) continue; // the score is in the answer: read only for these
+    const byUser = idsOf(row).some((id) => groupOf.has(id) || id in wanted);
+    if (!(byUser || mayPrep(row))) continue; // the score is in the answer: read only for these
     const data = await store.getAnswer(row.id);
-    if (!data?.result || !wantsPrep({ url: row.url, createdAt: row.createdAt, score: data.result.score?.value, wanted })) continue;
+    if (!data?.result || !wantsPrep({ url: row.url, createdAt: row.createdAt, score: data.result.score?.value, wanted: byUser })) continue;
     // The user's own "Apply" is no passing over.
-    if (!wanted && (passed ??= await passedOver(s))(row.url)) continue;
+    if (!byUser && (passed ??= await passedOver(s))(row.url)) continue;
     if (await deps.decided(row.id)) continue;
     keys.forEach((k) => taken.add(k));
     out.push({ row, data });

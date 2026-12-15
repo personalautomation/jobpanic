@@ -94,7 +94,7 @@ export type EngineRequest =
   | { op: 'form'; form: SavedForm }
   /** Prepare the forms of the analyses that want one (the timer, the Hirify window). */
   | { op: 'prepForms' }
-  /** The user is applying to this analysis (id: session id or clientId): its form is prepared whatever its score. */
+  /** "↗ Apply" in the Hirify window (id: session id or clientId): its form is prepared whatever its score. */
   | { op: 'prepFor'; id: string }
   /** The form prepared for the page at `url`, or null. */
   | { op: 'formPrep'; url: string };

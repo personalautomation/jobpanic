@@ -15,6 +15,8 @@ const JOB_SITE_VALUE = /^(?:www\.)?(?:linkedin|indeed|glassdoor|wellfound|welcom
 /** A path part that says the id after it is a job's: jobs, job-ads, job_posts, JobDetail, externaljobs, vacancies. */
 const JOB_PART = /^(?:(?:external|internal)?jobs?(?:[_-]?(?:ads?|posts?|postings?|details?|offers?|openings?))?|vacanc(?:y|ies)|positions?|openings?|postings?|requisitions?)$/i;
 /** A path part that starts with a number of 5 digits or more, or with a UUID: 1484063, 1484063-project-manager. */
+/** A page's extension, which says nothing of the job: "pm-25557.aspx" is "pm-25557". */
+export const PAGE_EXT = /\.(?:aspx?|html?|php)$/i;
 const ID_PART = /^(?:\d{5,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-|$)/i;
 
 /**
@@ -137,7 +139,7 @@ export function namesOneJob(url: string): boolean {
   if ([...new URLSearchParams(key.split('?')[1] ?? '').keys()].some((k) => JOB_PARAM.test(k))) return true;
   const parts = u.pathname.split('/').filter(Boolean);
   // A page's extension says nothing: "pm-25557.aspx" is "pm-25557".
-  const last = (parts.at(-1) ?? '').replace(/\.(?:aspx?|html?|php)$/i, '');
+  const last = (parts.at(-1) ?? '').replace(PAGE_EXT, '');
   const before = parts.at(-2) ?? '';
   return (
     ID_PART.test(last) ||

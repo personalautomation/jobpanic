@@ -5,7 +5,7 @@
 // green sure, yellow unsure, red not known. Nothing is ever sent by the extension.
 import type { FormAnswer, FormField } from './forms.ts';
 import { tr } from './i18n.ts';
-import { canonicalUrl, hostOf, isLinkedIn } from './urls.ts';
+import { PAGE_EXT, canonicalUrl, hostOf, isLinkedIn, namesOneJob } from './urls.ts';
 
 /** Prepared only above it (the user's decision, 2026-12-15: "more than half"). */
 export const PREP_MIN_SCORE = 50;
@@ -81,11 +81,17 @@ export function postingKey(url: string): string {
   try {
     const u = new URL(url);
     // ".../job-25557.aspx" and its form ".../job-25557/apply.aspx" too.
-    u.pathname = u.pathname.replace(/\/(?:apply|application|applications\/new)(?:\.\w+)?\/?$/i, '').replace(/\.(?:aspx?|html?|php)$/i, '') || '/';
+    u.pathname = u.pathname.replace(/\/(?:apply|application|applications\/new)(?:\.\w+)?\/?$/i, '').replace(PAGE_EXT, '') || '/';
     return canonicalUrl(u.href);
   } catch {
     return '';
   }
+}
+
+/** The posting's key when its address names one job (`namesOneJob`: a list's names none), else ''. */
+export function jobKey(url: string): string {
+  const key = postingKey(url);
+  return namesOneJob(key) ? key : '';
 }
 
 /** The prepared form for the page a tab shows: by the job's or the form's address. */
