@@ -8,6 +8,7 @@ import { type Confidence, type PreparedForm, prepCounts, prepSite } from '../../
 import { canonicalUrl, hostOf } from '../../../shared/urls.ts';
 import { TAB_ID } from './tab.ts';
 import { messageOf } from '../../../shared/problems.ts';
+import type { Application } from '../../lib/companion.ts';
 
 /**
  * Records the forms filled in on this panel's tab, and saves each under the analysis shown when it was begun. Without
@@ -106,7 +107,7 @@ const MARKS: Record<Confidence, string> = { sure: '✓', unsure: '?', unknown: '
  * The form prepared ahead for this vacancy (shared/form-prep.ts): filled in on the page, each field marked by how sure
  * the answer is; the list of the answers, with why, to check them.
  */
-export function PreparedLine({ prep, filled }: { prep?: PreparedForm; filled?: Record<Confidence, number> }) {
+export function PreparedLine({ prep, filled, cv }: { prep?: PreparedForm; filled?: Record<Confidence, number>; cv?: string }) {
   if (!prep?.fields) return null;
   const all = prepCounts(prep.fields);
   return (
@@ -121,13 +122,44 @@ export function PreparedLine({ prep, filled }: { prep?: PreparedForm; filled?: R
       <div className="sub">
         {prep.fields.map((f) => (
           <div key={f.key} title={f.why}>
-            {MARKS[f.confidence]} {f.question || '?'}: <b>{f.answer === null ? '—' : answerText(f.answer)}</b> <span className="muted">{f.why}</span>
+            {MARKS[f.confidence]} {f.question || '?'}: <b>{f.answer === null ? '—' : answerText(f.answer)}</b>{' '}
+            {f.type === 'file' && cv ? <CopyCv path={cv} text={f.why} /> : <span className="muted">{f.why}</span>}
           </div>
         ))}
       </div>
     </details>
   );
 }
+
+/**
+ * The resume to attach (`cvPath`), for a file field: a click on the hint copies its path, to paste into the page's
+ * file dialog.
+ */
+function CopyCv({ path, text }: { path: string; text: string }) {
+  const [done, setDone] = useState(false);
+  return (
+    <a
+      href="#"
+      title={`${tr('Скопировать путь к резюме', 'Copy the resume’s path')}: ${path}`}
+      onClick={(e) => {
+        e.preventDefault();
+        navigator.clipboard.writeText(path).then(
+          () => {
+            setDone(true);
+            setTimeout(() => setDone(false), 1500);
+          },
+          (err) => logProblem('resume path not copied', err),
+        );
+      }}
+    >
+      {text} {done ? <span className="yes">✓ {tr('Скопировано', 'Copied')}</span> : '📋'}
+    </a>
+  );
+}
+
+/** The resume of the vacancy's folder to attach: its PDF once the changes are accepted (made then), else the copy. */
+export const cvPath = (app: Pick<Application, 'folder' | 'cvFile' | 'status'> | null | undefined): string | undefined =>
+  app?.folder && app.cvFile ? `${app.folder}\\${app.status === 'prepared' ? app.cvFile : app.cvFile.replace(/\.docx$/i, '.pdf')}` : undefined;
 
 /** What was recorded, to check it: the questions with their answers; the user's own are marked. */
 export function FormsLine({ forms, error }: { forms: SavedForm[]; error: string }) {
