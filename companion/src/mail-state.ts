@@ -204,9 +204,11 @@ export const knownMailbox = (state: Pick<State, 'mailbox'>, urls: string[]): str
  */
 export const ownOf = (rootDir: string, urls: string[]): string[] => {
   const { mailbox, addresses = [] } = readState(rootDir);
-  const work = config().workAddress?.trim();
-  return [...(mailbox ? [addressKey(mailbox)] : []), ...(work ? [addressKey(work)] : []), ...addresses, ...ownAddresses(urls)];
+  return [...(mailbox ? [addressKey(mailbox)] : []), ...workAddresses(), ...addresses, ...ownAddresses(urls)];
 };
+
+/** The candidate's address for applications (the configuration's `workAddress`): every letter to it is about work. */
+export const workAddresses = (): string[] => addressesIn(config().workAddress ?? '');
 
 /** The offers not decided yet, the oldest first. */
 export const mailOffers = (rootDir: string): MailOffer[] =>

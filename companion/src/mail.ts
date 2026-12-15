@@ -5,7 +5,6 @@
 // decision), no other letter does. In <root>/mail/state.json: what was seen, and the questions with their letters.
 import { isDeepStrictEqual } from 'node:util';
 import { mentions, sameCompany } from '../../shared/company.ts';
-import { config } from '../../shared/config.ts';
 import { tr } from '../../shared/i18n.ts';
 import { addressesIn } from '../../shared/mail-address.ts';
 import { type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplication, type MailCheck, type MailProgress, type MailQuestions, type MailRef, type MailReport, addLinked, addReported, inTelegram } from '../../shared/mail.ts';
@@ -18,7 +17,7 @@ import { GMAIL_MODEL, gmail } from './gmail.ts';
 import { type LlmSettings, runStructured } from './llm.ts';
 import { contactsIn, ownWords, readTexts, saveEmails, withAddress } from './mail-contacts.ts';
 import { mustBeComplete } from './vacancy-match.ts';
-import { type Judgement, type Letter, type MailDeps, addOffer, briefly, changeState, knownMailbox, offerOf, ownOf, pair, readState, shown, toLabel } from './mail-state.ts';
+import { type Judgement, type Letter, type MailDeps, addOffer, briefly, changeState, knownMailbox, offerOf, ownOf, pair, readState, shown, toLabel, workAddresses } from './mail-state.ts';
 import { addInvites, byHirifyMail, chunks, daySearches, readThread, telegramLetter } from './mail-read.ts';
 import { type Known, TRIAGE_SCHEMA, TRIAGE_SYSTEM, choose, decide, hirifyOf, judge, linkedTo, readOldFacts } from './mail-judge.ts';
 import { refreshed, saveLetters, savedText, settle } from './mail-save.ts';
@@ -185,8 +184,8 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   // Only the letters that may be about work are read; the others' texts never leave Gmail.
   progress('choose', 0.1);
   // To the candidate's address for applications (the configuration's `workAddress`): about work, read and labelled; lists of new jobs still dropped.
-  const work = config().workAddress?.trim() ? addressesIn(config().workAddress!) : [];
-  const toWork = new Set([...threads].filter(([, t]) => work.length && !DIGESTS.test(t.from) && addressesIn(t.addresses.join(' ')).some((a) => work.includes(a))).map(([id]) => id));
+  const work = workAddresses();
+  const toWork = new Set([...threads].filter(([, t]) => !DIGESTS.test(t.from) && t.addresses.flatMap(addressesIn).some((a) => work.includes(a))).map(([id]) => id));
   const readAnyway = (id: string) => !!linkedTo(apps, id) || addressed.has(id) || toWork.has(id);
   const asked = [...threads].filter(([id, t]) => !DIGESTS.test(t.from) && !readAnyway(id));
   const toRead = [...threads.keys()].filter(readAnyway);

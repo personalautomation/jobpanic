@@ -7,7 +7,7 @@ import { type Found, type Picked, squeeze } from './form-scan.ts';
 
 const COLORS: Record<Confidence, string> = { sure: '#2e9e44', unsure: '#e69500', unknown: '#d33' };
 const MARK = 'data-jobpanic-fill';
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const visible = (el: Element) => el.getClientRects().length > 0;
 
 /** As a person types it: the native setter (React keeps its own copy of the value), then the events a page listens to. */

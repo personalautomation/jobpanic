@@ -6,7 +6,7 @@ import { GMAIL } from '../../shared/mail.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { DIALOG, type Found, type Picked, closest, isInside, pageMarkup, scan, squeeze } from './form-scan.ts';
 import { type Confidence, type PreparedField, preparedFor } from '../../shared/form-prep.ts';
-import { fillField, hasAnswer, markField, onUserChange, unmarkAll } from './form-fill.ts';
+import { fillField, hasAnswer, markField, onUserChange, sleep, unmarkAll } from './form-fill.ts';
 
 export const FORMS_PORT = 'forms';
 /**
@@ -45,11 +45,10 @@ const SAME_PRESS_MS = 1500;
 /** A bigger file is not read for its hash. */
 const HASH_BYTES = 30 * 1024 * 1024;
 
-/** After the page's `load`: what its scripts do then (a form reset, a widget drawn) is done first. */
+/** After the page's `load`: what its scripts do then (a form reset, a widget drawn) is done first. Waited for once. */
 const LOADED_MS = 500;
 /** The longest wait for `load`: a stuck widget or ad holds it back. */
 const LOAD_WAIT_MS = 5000;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const here = () => canonicalUrl(location.href) || location.href;
 
 export function recordForms(): void {
@@ -74,6 +73,7 @@ export function recordForms(): void {
   const counts: Record<Confidence, number> = { sure: 0, unsure: 0, unknown: 0 };
   let filling = false;
   let fillAgain = false;
+  let loaded: Promise<unknown> | undefined;
 
   const post = (m: RecorderMessage) => {
     try {
@@ -143,12 +143,14 @@ export function recordForms(): void {
     filling = true;
     let did = false;
     let focused: Element | null = null;
+    // Contact Form 7 on a cached page resets its form on `load` (plexusrs.com, 2026-12-15), which empties what was put
+    // in without an event: filled only after it, or after LOAD_WAIT_MS when a stuck widget holds it back.
+    loaded ??= document.readyState === 'complete'
+      ? Promise.resolve()
+      : Promise.race([new Promise((r) => addEventListener('load', r, { once: true })), sleep(LOAD_WAIT_MS)]).then(() => sleep(LOADED_MS));
 
     try {
-      // Not before the page has loaded: Contact Form 7 on a cached page resets its form on `load` (plexusrs.com,
-      // 2026-12-15), which empties what was put in without an event. A page whose `load` is held back is filled after LOAD_WAIT_MS.
-      if (document.readyState !== 'complete') await Promise.race([new Promise((r) => addEventListener('load', r, { once: true })), sleep(LOAD_WAIT_MS)]);
-      await sleep(LOADED_MS);
+      await loaded;
       focused = document.activeElement; // a list is typed into: the user's own place is given back
 
       do {

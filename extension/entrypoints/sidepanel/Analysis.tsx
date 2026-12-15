@@ -229,7 +229,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
               score={r.score}
               failed={d.template === 'not_mine' ? [] : failed}
               slot={scoreSlot}
-              closed={decided}
+              decided={decided}
             />
           )}
         </div>
@@ -286,16 +286,16 @@ const LEAVE_MS = 1_000;
 type ShownPoint = Pick<ScorePoint, 'text'> & Partial<ScorePoint>;
 /**
  * The overall score as a ring beside the title; a red dot on it: the filters that failed (their banner is gone). Its card
- * is open for SCORE_OPEN_MS when the analysis is shown (unless `closed`: the user has already decided), then on hover; it closes LEAVE_MS after the mouse left both the ring
+ * is open for SCORE_OPEN_MS when the analysis is shown (unless `decided`), then on hover; it closes LEAVE_MS after the mouse left both the ring
  * and the card (the mouse needs that to get to the card, far from the ring in the Hirify window). A click on the ring, or
  * a press in the card (selecting its text too), keeps it open until ✕.
  */
-function ScoreRing({ score, failed, slot, closed }: { score: Score; failed: QuestionId[]; slot?: HTMLElement | null; closed?: boolean }) {
+function ScoreRing({ score, failed, slot, decided }: { score: Score; failed: QuestionId[]; slot?: HTMLElement | null; decided?: boolean }) {
   const value = clampPct(score.value);
   const r = 18;
   const length = 2 * Math.PI * r;
   const tone = value >= 60 ? 'yes' : value >= 40 ? 'maybe' : 'no';
-  const [shown, setShown] = useState(!closed);
+  const [shown, setShown] = useState(!decided);
   const [hover, setHover] = useState(false);
   const [pinned, setPinned] = useState(false);
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
