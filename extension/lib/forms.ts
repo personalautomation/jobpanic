@@ -169,9 +169,9 @@ export function watchForms(
     /** The approved resume, after the plan (each frame attaches it once); undefined: the tab left its vacancy's form. */
     attach: (file: ResumeFile | undefined) => {
       resume = file;
-      if (file) ports.forEach((port) => {
+      ports.forEach((port) => {
         try {
-          port.postMessage({ attach: file } satisfies PanelMessage);
+          port.postMessage({ attach: file ?? null } satisfies PanelMessage);
         } catch {} // the page was left just now
       });
     },

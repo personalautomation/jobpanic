@@ -726,7 +726,12 @@ export async function handle(m: EngineRequest): Promise<unknown> {
       case 'prepForms': return prepNow(s);
       // The analysis may have come from the companion just now (made ahead): memory first, as the timer does.
       case 'prepFor': return wantPrep(m.id).then(() => prepNow(s));
-      case 'formPrep': return store.listPreps().then((all) => prepForUrl(all, m.url) ?? null);
+      // With its analysis's session id: a prep made before the companion had it keeps only the clientId.
+      case 'formPrep': return store.listPreps().then(async (all) => {
+        const p = prepForUrl(all, m.url);
+        const row = p && !p.sessionId ? (await store.listVacancies()).find((r) => r.clientId === p.id && r.id !== r.clientId) : undefined;
+        return p ? { ...p, ...(row && { sessionId: row.id }) } : null;
+      });
       // Stored, then sent in the background: the panel need not wait for the whole queue.
       case 'source': return store.addSearch(m.id, { source: m.result }).then(flushLater);
     }

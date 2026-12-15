@@ -20,7 +20,7 @@ export type RecorderMessage =
   /** What this frame filled in from the prepared form so far, by how sure each answer is. */
   | { filled: Record<Confidence, number> };
 /** The panel asks for the page as it is now, or gives the answers prepared for the form (shared/form-prep.ts). */
-export type PanelMessage = { snapshot: string } | { fill: PreparedField[]; lang: Lang } | { attach: ResumeFile };
+export type PanelMessage = { snapshot: string } | { fill: PreparedField[]; lang: Lang } | { attach: ResumeFile | null };
 
 /** Kept in the page: the panel can be closed and opened again over a form half filled in. */
 interface Recording {
@@ -166,8 +166,7 @@ export function recordForms(): void {
           if (hasAnswer(f.field.answer)) continue; // the site's own, a parsed resume, or the user's
           // By its own key only: a question alone ("Attach") may be the letter's field too.
           if (f.field.type === 'file' && resume?.key === p.key && f.field.key === p.key) {
-            // The events are not trusted, so the recorder's own listener skips them: the file is recorded here.
-            void addFiles([attachFile(f, resume, picked)]).catch(failed);
+            attachFile(f, resume, picked);
             filled.set(f.field.key, [resume.name]);
             markField(f, 'sure', tr('резюме, правки в котором вы приняли', 'the resume whose changes you accepted'));
             counts.sure++;
@@ -372,7 +371,9 @@ export function recordForms(): void {
     p.onMessage.addListener(guard((m: PanelMessage) => {
       if ('snapshot' in m) post({ snapshot: m.snapshot, html: pageMarkup() });
       else if ('attach' in m) {
-        resume = m.attach;
+        // null: the tab left the vacancy (a one-page board shows another one here): no resume for what comes next.
+        resume = m.attach ?? undefined;
+        if (!resume) return;
         // Its field was marked red before the resume came: tried again.
         for (const [key, prepared] of redFiles)
           if (prepared === resume.key) {

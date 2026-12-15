@@ -48,14 +48,15 @@ export function useForms() {
   const here = (p?: PreparedForm) => !!p && !!prepForUrl([p], tabRaw.current);
   /**
    * The resume into its field, once the user has accepted its changes (the user's decision, 2026-12-15: approved, so
-   * attached): App calls it with the analysis shown (its session id) when the form is found and when the accept comes.
+   * attached): the PDF of the prepared form's own analysis (never the panel's other vacancy), sent when the tab comes
+   * to that vacancy's page and when App sees an accept.
    */
-  const attachResume = useCallback((sessionId: string) => {
+  const attachResume = useCallback(() => {
     const p = prepNow.current;
     const key = p && resumeFieldOf(p);
     if (!p || !key || !here(p)) return;
     loadSettings()
-      .then((s) => resumePdf(s, sessionId))
+      .then((s) => resumePdf(s, p.sessionId ?? p.id))
       .then(
         (r) => r.file && here(p) && watch.current?.attach({ key, ...r.file }),
         (e) => void (!(e instanceof CompanionOffline) && logProblem('resume not attached to the form', e, { site: prepSite(p) })),
@@ -66,8 +67,11 @@ export function useForms() {
   const onTabUrl = useCallback((url: string) => {
     now.current.tabUrl = canonicalUrl(url);
     tabRaw.current = url;
-    // Another vacancy's page in this tab: its forms do not get this one's resume.
-    if (prepNow.current && !here(prepNow.current)) watch.current?.attach(undefined);
+    // Another vacancy's page in this tab: its forms lose this one's resume (the page's too); back on it, sent again.
+    if (prepNow.current) {
+      if (here(prepNow.current)) attachResume();
+      else watch.current?.attach(undefined);
+    }
     if (!/^https?:/.test(url) || asked.current.has(url) || watch.current === undefined) return;
     asked.current.add(url);
     const since = Date.now();
@@ -86,12 +90,13 @@ export function useForms() {
           setPrep((was) => was ?? p);
           prepNow.current ??= p;
           watch.current.fill(p.fields);
+          attachResume();
         },
         (e) => logProblem('prepared form not read', e, { site: hostOf(url) }),
       );
     };
     void ask();
-  }, []);
+  }, [attachResume]);
   /** The analysis of this page is shown (`owner`), or begins. */
   const onAnalysis = useCallback((url: string, owner?: FormOwner) => {
     const analysed = canonicalUrl(url);
