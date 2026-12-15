@@ -45,6 +45,8 @@ export interface PreparedForm {
   /** Hirify's reveal made for it: kept apart from the user's own, so the Hirify queue still counts it not decided. */
   reveal?: { links: string[]; contacts: string[] };
   fields?: PreparedField[];
+  /** The file field the resume goes to, named by the model ('' none); absent in one prepared before 2026-12-15's change. */
+  resumeKey?: string;
   error?: string;
   costUsd?: number | null;
 }
@@ -159,13 +161,16 @@ Rules:
   person, no greetings, no dashes; unsure.
 - "How did you hear about us": the facts' answer for it, unsure.
 - A field that is not a question for the candidate (a search box, a captcha, "add another") is unknown with why "not
-  a question".`;
+  a question".
+- A file field (type file) is the candidate's to attach: answer empty, unknown. In resume_field give the key of the one
+  file field that takes the resume or CV (not a cover letter, a portfolio or another document); empty when none does.`;
 
 const FORM_SCHEMA = {
   type: 'object',
   additionalProperties: false,
-  required: ['answers'],
+  required: ['answers', 'resume_field'],
   properties: {
+    resume_field: { type: 'string' },
     answers: {
       type: 'array',
       items: {
@@ -185,6 +190,18 @@ const FORM_SCHEMA = {
 } as const;
 export const formSchema = () => FORM_SCHEMA;
 
+/** The model's reply as the schema has it. */
+export interface ModelFormReply {
+  answers: ModelFormAnswer[];
+  resume_field: string;
+}
+/** The reply passed on: `resumeField` undefined from a companion older than it. */
+export interface FormReply {
+  answers: ModelFormAnswer[];
+  resumeField?: string;
+  costUsd: number | null;
+}
+
 export interface ModelFormAnswer {
   key: string;
   answer: string;
@@ -193,8 +210,8 @@ export interface ModelFormAnswer {
   why: string;
 }
 
-/** The fields the model answers: not files (the resume is the user's to attach), at most PREP_MAX_FIELDS. */
-const askedFields = (fields: Omit<PreparedField, 'answer' | 'confidence' | 'why'>[]) => fields.filter((f) => f.type !== 'file').slice(0, PREP_MAX_FIELDS);
+/** The fields the model sees, at most PREP_MAX_FIELDS: files too, to name the resume's (their answers are not taken). */
+const askedFields = (fields: Omit<PreparedField, 'answer' | 'confidence' | 'why'>[]) => fields.slice(0, PREP_MAX_FIELDS);
 
 const LANG_NAME = { ru: 'Russian', en: 'English' } as const;
 

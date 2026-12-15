@@ -2,7 +2,7 @@
 // score above the threshold, not sent and without an outcome, it finds the employer's form, reads its fields in a
 // minimized window of its own, and has the model answer them. One at a time; each analysis once (a failure is kept, not
 // tried again by itself). Nothing is typed into the page here, and nothing is ever sent to the employer.
-import { type ModelFormAnswer, type PreparedForm, formPrompt, jobKey, mayPrep, readFormAnswers, wantsPrep } from '../../shared/form-prep.ts';
+import { type FormReply, type PreparedForm, formPrompt, jobKey, mayPrep, readFormAnswers, wantsPrep } from '../../shared/form-prep.ts';
 import { config } from '../../shared/config.ts';
 import { getLang } from '../../shared/i18n.ts';
 import type { MemoryEntry } from '../../shared/handoff.ts';
@@ -23,12 +23,12 @@ export interface PrepDeps {
   /** The vacancy was sent or given an outcome: nothing to prepare. */
   decided: (id: string) => Promise<boolean>;
   /**
-   * The vacancies whose resume's changes were accepted lately (the user applies), not sent yet: each by the ids of all
-   * its analyses.
+   * Every application by the ids of all its analyses (one vacancy); `accepted`: its resume's changes were accepted lately
+   * and it is not sent yet (the user applies).
    */
-  accepted: () => Promise<string[][]>;
+  applications: () => Promise<{ ids: string[]; accepted: boolean }[]>;
   /** The model's answers (from the browser with an API key, else by the companion). */
-  answer: (system: string, user: string) => Promise<{ answers: ModelFormAnswer[]; costUsd: number | null }>;
+  answer: (system: string, user: string) => Promise<FormReply>;
   /** To the companion, into the analysis's session (form-prep.json); false when it is off (sent later). */
   save: (p: PreparedForm) => Promise<boolean>;
 }
@@ -135,8 +135,10 @@ async function prepare(s: Settings, row: Omit<MemoryEntry, 'data'>, data: Memory
     facts: c.applicationFacts ?? '', profile: c.profile, resumes: rules?.[RESUMES_FILE],
     vacancy: { company: v.company, title: v.position || v.title, text: row.description, url: where.formUrl }, fields, lang: getLang(),
   });
-  const { answers, costUsd } = await deps.answer(system, user);
-  return { ...base, ...where, status: 'ready', fields: readFormAnswers(fields, answers), costUsd };
+  const { answers, resumeField, costUsd } = await deps.answer(system, user);
+  // The model names the resume's file field ("" none); an older companion does not: the panel guesses it then.
+  const resumeKey = resumeField === undefined ? undefined : fields.some((f) => f.type === 'file' && f.key === resumeField) ? resumeField : '';
+  return { ...base, ...where, status: 'ready', fields: readFormAnswers(fields, answers), ...(resumeKey !== undefined && { resumeKey }), costUsd };
 }
 
 /**
@@ -165,9 +167,11 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
   const statusOf = new Map((await store.listPreps()).map((p) => [p.id, p.status]));
   const rows = (await store.listVacancies()) as Omit<MemoryEntry, 'data'>[];
   const wanted = await wantedIds();
-  // "Accept all changes" pressed before the click was remembered, or elsewhere (Word, the dashboard): the same.
+  // The analyses of one application are one vacancy. "Accept all changes" (wherever pressed: Word, the dashboard) is
+  // the user applying, as "Apply" is.
   const groupOf = new Map<string, number>();
-  (await deps.accepted()).forEach((ids, n) => ids.forEach((id) => groupOf.set(id, n)));
+  const accepted = new Set<string>();
+  (await deps.applications()).forEach((a, n) => a.ids.forEach((id) => (groupOf.set(id, n), a.accepted && accepted.add(id))));
   const idsOf = (row: Omit<MemoryEntry, 'data'>) => [row.id, ...(row.clientId ? [row.clientId] : [])];
   // One form a vacancy: its analyses are one by its application's group or its page (postingKey), and only the newest
   // one that can be prepared is (rows go newest first); none once one of them has its form (status ready).
@@ -191,7 +195,7 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
       if (status !== 'skipped') keys.forEach((k) => taken.add(k));
       continue;
     }
-    const byUser = idsOf(row).some((id) => groupOf.has(id) || id in wanted);
+    const byUser = idsOf(row).some((id) => accepted.has(id) || id in wanted);
     if (!(byUser || mayPrep(row))) continue; // the score is in the answer: read only for these
     const data = await store.getAnswer(row.id);
     if (!data?.result || !wantsPrep({ url: row.url, createdAt: row.createdAt, score: data.result.score?.value, wanted: byUser })) continue;

@@ -1,4 +1,4 @@
-import type { ModelFormAnswer, PreparedForm } from '../../shared/form-prep.ts';
+import type { FormReply, PreparedForm } from '../../shared/form-prep.ts';
 import { keepConfig, storedConfig } from './user-config.ts';
 import type { SavedTurn } from '../../shared/chat.ts';
 import type { CvTemplate, PostProcessed } from '../../shared/analysis.ts';
@@ -224,7 +224,7 @@ export const searchWebThere = (s: Settings, sessionId: string, vacancy: WebVacan
 export const saveFormPrep = (s: Settings, id: string, prep: PreparedForm) => inSession<{ saved: boolean }>(s, id, 'form-prep', { prep }, 15_000, false);
 /** The model's answers of a form prepared ahead, when the browser cannot ask it (claude -p, or the API refused the browser). */
 export const answerFormThere = (s: Settings, system: string, user: string) =>
-  request<{ answers: ModelFormAnswer[]; costUsd: number | null }>(s, '/forms/answer', { settings: s, system, user }, getLang(), 180_000, false);
+  request<FormReply>(s, '/forms/answer', { settings: s, system, user }, getLang(), 180_000, false);
 
 export const continueSession = (s: Settings, id: string) =>
   inSession<{ how: string; sessionPath: string }>(s, id, 'continue', { target: s.continueTarget });

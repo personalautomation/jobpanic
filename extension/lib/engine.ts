@@ -7,7 +7,7 @@ import { type ModelResult, renderReport, resultSchema } from '../../shared/analy
 import { builtInRule, keepConfig, loadUserConfig, storedConfig } from './user-config.ts';
 import { config } from '../../shared/config.ts';
 import { boardCandidates } from './boards.ts';
-import { type ModelFormAnswer, PREP_DAYS, type PreparedForm, formSchema, prepForUrl } from '../../shared/form-prep.ts';
+import { type ModelFormReply, PREP_DAYS, type PreparedForm, formSchema, prepForUrl } from '../../shared/form-prep.ts';
 import { type PrepDeps, prepareForms, sendPreps, wantPrep } from './form-prep.ts';
 import { type SentBefore, isNamed, sentTo } from '../../shared/company.ts';
 import { callApi, chatParams, checkRefusal } from '../../shared/api.ts';
@@ -368,17 +368,17 @@ function prepDeps(s: Settings): PrepDeps {
       const a = (await status(id)).application;
       return !!a && (!!a.appliedAt || !!a.outcome);
     },
-    accepted: async () => {
+    applications: async () => {
       const since = Date.now() - PREP_DAYS * 86_400_000;
       const apps = (await store.getHistory())?.applications ?? [];
-      return apps.filter((a) => a.readyAt && Date.parse(a.readyAt) > since && !a.appliedAt && !a.outcome).map((a) => a.sessionIds);
+      return apps.map((a) => ({ ids: a.sessionIds, accepted: !!a.readyAt && Date.parse(a.readyAt) > since && !a.appliedAt && !a.outcome }));
     },
     answer: async (system, user) => {
       // As with the analysis: what the API refuses to the browser is left to the companion.
       if (s.provider === 'api' && s.apiKey)
         try {
-          const r = await callApi<{ answers: ModelFormAnswer[] }>(sender(s), { model: s.model, effort: 'low', system, user, schema: formSchema() });
-          return { answers: r.result.answers, costUsd: r.costUsd };
+          const r = await callApi<ModelFormReply>(sender(s), { model: s.model, effort: 'low', system, user, schema: formSchema() });
+          return { answers: r.result.answers, resumeField: r.result.resume_field, costUsd: r.costUsd };
         } catch (e) {
           if (!refusal(e)) throw e;
           void logProblem('the API refused the browser: form answers', e);

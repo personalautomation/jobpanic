@@ -43,8 +43,8 @@ application forms"), the rest are answered by the model from the facts, the prof
   (`PREP_DAYS`: no paid run over the history), or, whatever its score and age, one the user applies to (the user's decision,
   2026-12-15; not checked against the Hirify window's `passed`): «↗ Откликнуться» in the Hirify window (`prepFor` →
   `wantPrep`, `prepWanted` in storage.local) or «Принять все правки», wherever pressed, in the last 3 days (`readyAt` in the
-  browser's copy of the applications, `accepted` in PrepDeps); one form a vacancy: its analyses
-  are one by the application's analyses or by their page (`jobKey`: `postingKey` when the posting's address names one job, `namesOneJob`), and only the newest that can be prepared is, none once
+  browser's copy of the applications, `accepted` of `applications` in PrepDeps); one form a vacancy: its analyses
+  are one by their application, any application, accepted or not (its `sessionIds`; the user's decision, 2026-12-15), or by their page (`jobKey`: `postingKey` when the posting's address names one job, `namesOneJob`), and only the newest that can be prepared is, none once
   one of them has its form (ready: a failed or formless try lets a newer analysis try again, never an older one; a skipped one holds none back); neither sent nor with an outcome, nor "Later", nor left in the Hirify window
   (`passed` in the companion's Hirify decisions, kept for good, the browser's copy `hirifyPassed`: `passedOver`), not LinkedIn (it fights scraping), not a letter. Each once
   (`preps` in IndexedDB, by the analysis's stable id): ready, contacts, noform, skipped or failed, never tried again by
@@ -59,8 +59,8 @@ application forms"), the rest are answered by the model from the facts, the prof
   (`entrypoints/form-prep.ts`, `lib/form-apply.ts`): 3 or more fields are a form; otherwise its "Apply" button is
   followed (a link opened, a button pressed, but never one in a form, one that may send by itself — "Submit", "Откликнуться" — or a mailto:/tel: link), at most twice. No form = `noform` (a login, Workday's account).
 - The answers: one call (the analysis's model, effort low; from the browser with an API key, else the companion's
-  `/forms/answer`), the rules generic in `FORM_SYSTEM`, at most 80 fields, files never (the resume is the user's to
-  attach; in the panel's list a file field's «приложите файл сами» (`AttachCv`, with the companion; only on the field named resume or CV, else the first file field that is not a letter's) copies the path of
+  `/forms/answer`), the rules generic in `FORM_SYSTEM`, at most 80 fields, files never answered (the resume is the user's to
+  attach; the model names the file field that takes it, `resume_field` → `resumeKey`, the user's decision, 2026-12-15; in the panel's list that field's «приложите файл сами» (`AttachCv`, with the companion; a form prepared before, or by an older companion, without `resumeKey`: the field named resume or CV, else the first file field that is not a letter's) copies the path of
   the vacancy folder's resume on a click, its PDF once the changes are accepted, else the .docx copy, with «Принять все
   правки» and «Отклик отправлен» under it in one row; without a copy the click makes it as the template line's link does (the folder, Word), the user's
   decision, 2026-12-15). Each answer has `confidence`: sure, unsure or unknown, and `why` in the interface language; a choice must be

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type PreparedForm, pickOption, postingKey, prepForUrl, preparedFor, readFormAnswers, wantsPrep } from './form-prep.ts';
+import { type PreparedForm, formPrompt, formSchema, pickOption, postingKey, prepForUrl, preparedFor, readFormAnswers, wantsPrep } from './form-prep.ts';
 
 const NOW = Date.parse('2026-12-15T12:00:00Z');
 const day = (n: number) => new Date(NOW - n * 86_400_000).toISOString();
@@ -75,5 +75,17 @@ describe('preparedFor', () => {
     expect(preparedFor(prepared, { key: 'Apply | Email | email', question: 'Email', type: 'email' })?.answer).toBe('a@b.c');
     expect(preparedFor(prepared, { key: 'Personal | Email | email', question: 'E-mail', type: 'email' })).toBeUndefined();
     expect(preparedFor(prepared, { key: 'Personal | Email | email', question: 'email', type: 'email' })?.answer).toBe('a@b.c');
+  });
+});
+
+describe('the resume field', () => {
+  it('shows the model the file fields and asks which takes the resume', () => {
+    const fields = [
+      { key: 'name', question: 'Name', type: 'text' as const, required: true },
+      { key: 'cv', question: 'Upload', type: 'file' as const, required: true },
+    ];
+    const { user } = formPrompt({ facts: '', profile: 'p', vacancy: { company: 'A', title: 'B', text: '', url: 'https://a.com' }, fields, lang: 'en' });
+    expect(user).toContain('"key": "cv"');
+    expect(formSchema().required).toContain('resume_field');
   });
 });

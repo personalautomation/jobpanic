@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Hono } from 'hono';
-import { type ModelFormAnswer, formSchema } from '../../../shared/form-prep.ts';
+import { type ModelFormReply, formSchema } from '../../../shared/form-prep.ts';
 import { type LlmSettings, runStructured } from '../llm.ts';
 import { findSession } from '../vacancy-match.ts';
 import { messageOf } from '../../../shared/problems.ts';
@@ -51,8 +51,8 @@ export function formsRoutes(app: Hono) {
   app.post('/forms/answer', async (c) => {
     const b = await c.req.json<{ settings: LlmSettings; system: string; user: string }>();
     try {
-      const r = await runStructured<{ answers: ModelFormAnswer[] }>(b.settings, b.system, b.user, formSchema(), { effort: 'low' });
-      return c.json({ answers: r.result.answers, costUsd: r.costUsd });
+      const r = await runStructured<ModelFormReply>(b.settings, b.system, b.user, formSchema(), { effort: 'low' });
+      return c.json({ answers: r.result.answers, resumeField: r.result.resume_field, costUsd: r.costUsd });
     } catch (e) {
       return c.json({ error: messageOf(e) }, 500);
     }
