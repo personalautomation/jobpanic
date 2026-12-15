@@ -2,6 +2,7 @@
 // background tab, compare its text with the current vacancy, decide. The texts decide, not the model.
 import { similarity, titleSimilarity } from '../../shared/similarity.ts';
 import { canonicalUrl, hostOf, isAtsHost, isCompanySite, isLink, namesOneJob, siteOf } from '../../shared/urls.ts';
+import { postingKey } from '../../shared/form-prep.ts';
 import { tr } from '../../shared/i18n.ts';
 import type { SourceResult } from '../../shared/source.ts';
 import { CompanionOffline, insteadOfBrowser, searchWebThere } from './companion.ts';
@@ -305,14 +306,15 @@ const openedKey = (tabId: number) => `openedFrom:${tabId}`;
 
 /**
  * What this page was opened from; undefined for another page the tab has moved to: that is another vacancy. Only the
- * exact posting, at the user's decision: when the site changes its address later (or the clocks differ, see `since`),
+ * exact posting or its form to apply (`postingKey`), at the user's decision: when the site changes its address later (or the clocks differ, see `since`),
  * the link may be lost and the analysis or the search repeated, but different vacancies are never joined.
  */
 export async function openedFrom(tabId: number | undefined, url: string): Promise<OpenedFrom | undefined> {
   if (!tabId) return undefined;
   const key = openedKey(tabId);
   const from = (await browser.storage.session.get(key))[key] as OpenedFrom | undefined;
-  return from && canonicalUrl(from.url) === canonicalUrl(url) ? from : undefined;
+  // Its form to apply ("…/apply") is the same posting: the user often goes on to it before the panel analyses.
+  return from && (canonicalUrl(from.url) === canonicalUrl(url) || (namesOneJob(url) && postingKey(from.url) === postingKey(url))) ? from : undefined;
 }
 
 const setOpenedFrom = (tabId: number, from: OpenedFrom) => browser.storage.session.set({ [openedKey(tabId)]: from });

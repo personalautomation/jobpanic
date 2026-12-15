@@ -76,11 +76,12 @@ export function mayPrep(a: Pick<PrepCandidate, 'url' | 'createdAt'>, now = Date.
 /** Not a letter, not LinkedIn (it fights scraping). */
 const formPage = (url: string) => !!url && !url.startsWith('gmail:') && !url.startsWith('linkedin:') && !isLinkedIn(url);
 
-/** One key for a job's page and its form's ("…/123" and "…/123/apply", "…/application"). */
+/** One key for a job's page and its form's ("…/123" and "…/123/apply", "…/application", "…/123.aspx" and "…/123/apply.aspx"). */
 export function postingKey(url: string): string {
   try {
     const u = new URL(url);
-    u.pathname = u.pathname.replace(/\/(?:apply|application|applications\/new)\/?$/i, '') || '/';
+    // ".../job-25557.aspx" and its form ".../job-25557/apply.aspx" too.
+    u.pathname = u.pathname.replace(/\/(?:apply|application|applications\/new)(?:\.\w+)?\/?$/i, '').replace(/\.(?:aspx?|html?|php)$/i, '') || '/';
     return canonicalUrl(u.href);
   } catch {
     return '';
