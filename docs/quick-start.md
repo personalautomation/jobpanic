@@ -21,7 +21,8 @@ folders. Nothing is collected: your data stays on your computer (see [PRIVACY.md
 It opens by itself after the install (later: settings → Start → "Setup wizard"):
 1. **Language** of the interface and of the model's justifications.
 2. **Access**: the API key or the subscription; the companion's address and its check.
-3. **About you**: your profile (experience, strengths, city, languages, the minimum pay) and which roles are yours.
+3. **About you**: your profile (experience, strengths, city, languages, the minimum pay), which roles are yours, and
+   your answers for application forms (name, contacts, the right to work, pay, notice…: forms of vacancies scoring above 50 are prepared and filled in from them).
 4. **Questions to a vacancy**: filters ("fits or not") and strengths ("what makes it a strong fit"). The built-in ones are
    the author's: adapt them, add yours, remove the rest. Each question is a line in the panel.
 5. **Resumes**: one template per master resume (a folder with one `.docx` in the master resume folder).
@@ -55,7 +56,8 @@ JobPanic сравнивает вакансию с вашим профилем, �
 Открывается сам после установки (потом: настройки → «Начало» → «Мастер настройки»):
 1. **Язык** интерфейса и обоснований модели.
 2. **Доступ**: ключ API или подписка; адрес companion и его проверка.
-3. **О себе**: профиль (опыт, сильные стороны, город, языки, минимальная зарплата) и какие роли ваши.
+3. **О себе**: профиль (опыт, сильные стороны, город, языки, минимальная зарплата), какие роли ваши, и
+   ответы для форм заявок (имя, контакты, право на работу, зарплата, срок выхода…: по ним заранее готовятся и заполняются формы вакансий с баллом выше 50).
 4. **Вопросы к вакансии**: фильтры («подходит или нет») и сильные стороны («чем особенно подходит»). Встроенные — вопросы
    автора: поправьте под себя, добавьте свои, лишние удалите. Каждый вопрос — строка в панели.
 5. **Резюме**: шаблон на каждое мастер-резюме (папка с одним `.docx` в папке мастер-резюме).

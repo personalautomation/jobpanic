@@ -2,8 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { type FormField, type FormOwner, type SavedForm, answerText, isEmpty } from '../../../shared/forms.ts';
 import { tr } from '../../../shared/i18n.ts';
 import { logProblem } from '../../lib/problems.ts';
-import { saveForm } from '../../lib/engine-client.ts';
-import { watchForms } from '../../lib/forms.ts';
+import { formPrepFor, saveForm } from '../../lib/engine-client.ts';
+import { type FormsWatch, watchForms } from '../../lib/forms.ts';
+import { type Confidence, type PreparedForm, prepCounts, prepSite } from '../../../shared/form-prep.ts';
 import { canonicalUrl, hostOf } from '../../../shared/urls.ts';
 import { TAB_ID } from './tab.ts';
 import { messageOf } from '../../../shared/problems.ts';
@@ -15,6 +16,11 @@ import { messageOf } from '../../../shared/problems.ts';
 export function useForms() {
   const [forms, setForms] = useState<(SavedForm & { tabUrl: string })[]>([]);
   const [error, setError] = useState('');
+  // The form prepared ahead for this tab's vacancy (the first one found), and what the page took of it.
+  const [prep, setPrep] = useState<PreparedForm>();
+  const [filled, setFilled] = useState<Record<Confidence, number>>();
+  const watch = useRef<FormsWatch | undefined>(undefined);
+  const asked = useRef(new Set<string>());
   // Read by the recorder's messages, never shown.
   const now = useRef<{ tabUrl: string; analysed: string; owner?: FormOwner; forms: typeof forms }>({ tabUrl: '', analysed: '', forms: [] });
 
@@ -34,8 +40,20 @@ export function useForms() {
     );
   }, []);
 
-  /** The tab is at this address. */
-  const onTabUrl = useCallback((url: string) => void (now.current.tabUrl = canonicalUrl(url)), []);
+  /** The tab is at this address: its form, when one was prepared for it (once a panel). */
+  const onTabUrl = useCallback((url: string) => {
+    now.current.tabUrl = canonicalUrl(url);
+    if (!/^https?:/.test(url) || asked.current.has(url) || watch.current === undefined) return;
+    asked.current.add(url);
+    formPrepFor(url).then(
+      (p) => {
+        if (!p?.fields || !watch.current) return;
+        setPrep((was) => was ?? p);
+        watch.current.fill(p.fields);
+      },
+      (e) => logProblem('prepared form not read', e, { site: hostOf(url) }),
+    );
+  }, []);
   /** The analysis of this page is shown (`owner`), or begins. */
   const onAnalysis = useCallback((url: string, owner?: FormOwner) => {
     const analysed = canonicalUrl(url);
@@ -47,7 +65,7 @@ export function useForms() {
 
   useEffect(() => {
     if (!TAB_ID) return;
-    return watchForms(
+    const w = (watch.current = watchForms(
       TAB_ID,
       ({ record, pages }) => {
         const { tabUrl, analysed, owner, forms } = now.current;
@@ -64,10 +82,46 @@ export function useForms() {
         const known = now.current.forms.find((f) => f.record.id === id);
         if (known && (Object.keys(after).length || network.length)) save({ ...known, after, network });
       },
-    );
-  }, [save]);
+      setFilled,
+    ));
+    // The tab's address may have come before the recorders.
+    if (TAB_ID) void browser.tabs.get(TAB_ID).then((t) => t.url && onTabUrl(t.url)).catch(() => {});
+    return () => {
+      w();
+      watch.current = undefined;
+    };
+  }, [save, onTabUrl]);
 
-  return { forms, error, onTabUrl, onAnalysis };
+  return { forms, error, onTabUrl, onAnalysis, prep, filled };
+}
+
+const MARKS: Record<Confidence, string> = { sure: '✓', unsure: '?', unknown: '✗' };
+
+/**
+ * The form prepared ahead for this vacancy (shared/form-prep.ts): filled in on the page, each field marked by how sure
+ * the answer is; the list of the answers, with why, to check them.
+ */
+export function PreparedLine({ prep, filled }: { prep?: PreparedForm; filled?: Record<Confidence, number> }) {
+  if (!prep?.fields) return null;
+  const all = prepCounts(prep.fields);
+  return (
+    <details className="banner small forms info">
+      <summary title={tr('Ответы подготовлены заранее, по вашим «Ответам для форм», профилю и резюме. Зелёные поля — уверен, жёлтые — проверьте, красные — не знаю. Форма не отправляется сама.', 'The answers were prepared ahead from your “Answers for application forms”, the profile and the resumes. Green fields: sure; yellow: check them; red: not known. The form is never sent by itself.')}>
+        <span className="q">
+          ✍ {filled
+            ? tr(`Форма заполнена: ✓ ${filled.sure} уверен, ? ${filled.unsure} проверьте, ✗ ${filled.unknown} не знаю`, `Form filled in: ✓ ${filled.sure} sure, ? ${filled.unsure} to check, ✗ ${filled.unknown} not known`)
+            : tr(`Ответы на форму готовы (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Откройте форму — заполню.`, `The form’s answers are ready (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Open the form and I fill it in.`)}
+        </span>
+      </summary>
+      <div className="sub">
+        {prep.fields.map((f) => (
+          <div key={f.key} title={f.why}>
+            {MARKS[f.confidence]} {f.question || '?'}: <b>{f.answer === null ? '—' : answerText(f.answer)}</b> <span className="muted">{f.why}</span>
+          </div>
+        ))}
+      </div>
+    </details>
+  );
 }
 
 /** What was recorded, to check it: the questions with their answers; the user's own are marked. */

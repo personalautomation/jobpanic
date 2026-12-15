@@ -793,7 +793,7 @@ it('takes only the analysis and the site of a request for the log', () => {
   expect(engine.aboutRequest({ op: 'sync' })).toEqual({});
 });
 
-it.each([1, 2, 3])('keeps what version %i of the memory had', async (version) => {
+it.each([1, 2, 3, 4])('keeps what version %i of the memory had', async (version) => {
   const entry = { id: 'S1', url: 'https://old.com/1', createdAt: '2026', description: words('old') };
   const web = { candidates: [], companyWebsite: '', costUsd: 1, raw: {} };
   await new Promise<void>((resolve) => {
@@ -808,6 +808,7 @@ it.each([1, 2, 3])('keeps what version %i of the memory had', async (version) =>
       if (version < 2) return;
       outbox.put({ clientId: 'client-2', at: '2026', error: 'x', model: 'm', page: page('https://a.com/2'), ...(version === 2 && { web }) });
       if (version > 2) make('searches', 'id').put({ id: 'client-2', rev: 'r', parts: { web } });
+      if (version > 3) make('forms', 'id');
       make('contexts').put({ system: 'SYS', report: 'r' }, 'S1');
       make('chats', 'id').put({ id: 'S1', turns: [{ question: 'Why?' }], saved: 1 });
       make('marks', ['id', 'kind']).put({ id: 'S1', kind: 'applied', value: true, at: '2026-01-01T00:00:00.000Z' });
@@ -824,4 +825,48 @@ it.each([1, 2, 3])('keeps what version %i of the memory had', async (version) =>
   // Version 2 had the search in the queued analysis.
   expect(searches).toEqual(version > 1 ? [{ id: 'client-2', source: undefined, web }] : []);
   if (version > 1) expect(await engine.handle({ op: 'chat', id: 'S1' })).toMatchObject({ ready: true, turns: [{ question: 'Why?' }] });
+});
+
+describe('forms prepared ahead', () => {
+  const FIELDS = [
+    { key: 'Apply | Email | email', section: 'Apply', question: 'Email', type: 'email', required: true, answer: '', attrs: {} },
+    { key: 'Apply | Do you need sponsorship? | radio', section: 'Apply', question: 'Do you need sponsorship?', type: 'radio', required: true, options: ['Yes', 'No'], answer: '', attrs: {} },
+    { key: 'Apply | Resume | file', section: 'Apply', question: 'Resume', type: 'file', required: true, answer: [], attrs: {} },
+  ];
+  const FORM = {
+    answers: [
+      { key: 'Apply | Email | email', answer: 'me@example.com', choices: [], confidence: 'sure', why: 'facts' },
+      { key: 'Apply | Do you need sponsorship? | radio', answer: 'no', choices: [], confidence: 'sure', why: 'facts' },
+    ],
+  };
+
+  it('opens the vacancy of a high score in a window of its own, answers its form, and gives it to the companion', async () => {
+    const opened: string[] = [];
+    Object.assign((globalThis as any).browser, {
+      windows: { create: async ({ url }: { url: string }) => (opened.push(url), { id: 1, tabs: [{ id: 7 }] }), remove: async () => {} },
+      tabs: {
+        get: async () => ({ id: 7, url: 'https://jobs.acme.com/1' }),
+        update: async () => ({}),
+        onUpdated: { addListener: (l: any) => l(7, { status: 'complete' }, { url: 'https://jobs.acme.com/1' }), removeListener: () => {} },
+      },
+      scripting: { executeScript: async () => [{ frameId: 0, documentId: 'd', result: { fields: FIELDS } }] },
+    });
+    apiReply = () => sse(JSON.stringify(apiCalls.length > 1 ? FORM : { ...ANSWER, score: { value: 80, points: [], calculation: [] } }));
+    const { data } = await analyze(page('https://jobs.acme.com/1'));
+    let prep: any = null;
+    for (let i = 0; i < 100 && !prep; i++) {
+      await new Promise((r) => setTimeout(r, 100));
+      prep = await engine.handle({ op: 'formPrep', url: 'https://jobs.acme.com/1/apply' });
+    }
+    expect(opened).toEqual(['https://jobs.acme.com/1']);
+    expect(apiCalls[1].messages[0].content).toContain('Do you need sponsorship?');
+    expect(prep).toMatchObject({ id: data.clientId, status: 'ready' });
+    expect(prep.fields.map((f: any) => [f.answer, f.confidence])).toEqual([['me@example.com', 'sure'], ['No', 'sure'], [null, 'unknown']]);
+    // Given to the companion once the analysis has its session.
+    const saved: any[] = [];
+    companion[`/sessions/${encodeURIComponent('S-https://jobs.acme.com/1')}/form-prep`] = (b: any) => (saved.push(b.prep), { saved: true });
+    up = true;
+    await flushed();
+    expect(saved).toMatchObject([{ id: data.clientId, sessionId: 'S-https://jobs.acme.com/1', status: 'ready' }]);
+  }, 20_000);
 });

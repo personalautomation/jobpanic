@@ -25,6 +25,14 @@ export default defineBackground(() => {
     if (reason === 'install') void browser.tabs.create({ url: browser.runtime.getURL('/options.html#wizard') }).catch((e) => logProblem('setup wizard not opened', e));
   });
   browser.runtime.onStartup.addListener(sync);
+  // The forms prepared ahead (lib/form-prep.ts): the analyses the companion made ahead come in by themselves. An old
+  // manifest (a build copied over a running extension) has no such permission: its API is undefined.
+  if (browser.alarms) {
+    void browser.alarms.create('form-prep', { periodInMinutes: 10, delayInMinutes: 1 });
+    browser.alarms.onAlarm.addListener((a) => {
+      if (a.name === 'form-prep') void handle({ op: 'prepForms' }).catch((e) => logProblem('forms not prepared', e));
+    });
+  }
   browser.runtime.onMessage.addListener((m, _sender, reply) => {
     if (m?.type !== 'engine') return;
     if (m.build !== CODE) return reply({ old: true, build: CODE });

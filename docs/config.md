@@ -45,7 +45,8 @@ Fixed groups, the number of items in each is the user's. Each text that the user
   ],
   "templateQuestion": { "id": "q8", …, "rule": "…" }, // which master resume
   "redFlags": { "id": "q9", … }, "uniqueFit": { "id": "q10", … },
-  "score": "…"                                       // the rules of the overall score
+  "score": "…",                                      // the rules of the overall score
+  "applicationFacts": "…"                            // the usual answers of application forms (docs/forms.md); older ones have none
 }
 ```
 

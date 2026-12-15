@@ -1,0 +1,142 @@
+// Fills a form in with the answers prepared ahead (shared/form-prep.ts), in the page, while the panel is open: only
+// fields that are empty, each once, and marks each one: green sure, yellow unsure, red not known (the user's decision,
+// 2026-12-15). Never presses a button of the form: sending is the user's. Runs inside the recorder (form-recorder.ts).
+import type { FormAnswer } from '../../shared/forms.ts';
+import { type Confidence, type PreparedField, pickOption } from '../../shared/form-prep.ts';
+import { type Found, type Picked, squeeze } from './form-scan.ts';
+
+const COLORS: Record<Confidence, string> = { sure: '#2e9e44', unsure: '#e69500', unknown: '#d33' };
+const MARK = 'data-jobpanic-fill';
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const visible = (el: Element) => el.getClientRects().length > 0;
+
+/** As a person types it: the native setter (React keeps its own copy of the value), then the events a page listens to. */
+function setValue(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string) {
+  const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(el, value);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+  el.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+function press(el: Element) {
+  for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, composed: true }));
+  (el as HTMLElement).click();
+}
+
+const optionText = (o: Element) => squeeze((o as HTMLElement).innerText || o.textContent || '', 300);
+
+/** A list that opens: typed into (or opened), then the option that matches is picked. */
+async function pickFromList(el: HTMLElement, text: string, picked: Picked): Promise<boolean> {
+  if (el instanceof HTMLInputElement) {
+    el.focus();
+    setValue(el, text);
+  } else press(el);
+  for (let i = 0; i < 12; i++) {
+    await sleep(250);
+    const options = [...document.querySelectorAll('[role="option"]')].filter(visible);
+    const hit = pickOption(options.map(optionText), text);
+    const option = hit !== undefined ? options.find((o) => optionText(o) === hit) : undefined;
+    if (option) {
+      press(option);
+      picked.set(el, hit!);
+      return true;
+    }
+  }
+  // Nothing to pick: what was typed must not stay as if it were an answer.
+  if (el instanceof HTMLInputElement) setValue(el, '');
+  el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  return false;
+}
+
+/** Puts the answer into the field; false when the page did not take it. */
+export async function fillField({ field, els }: Found, answer: FormAnswer, picked: Picked): Promise<boolean> {
+  const el = els[0]!;
+  const text = Array.isArray(answer) ? answer.join(', ') : String(answer);
+  const options = field.options ?? [];
+  const choose = (list: HTMLElement[], wanted: string[]) => {
+    let all = true;
+    for (const w of wanted) {
+      const i = options.indexOf(w);
+      const target = list[i];
+      if (!target) all = false;
+      else if (!(target instanceof HTMLInputElement ? target.checked : target.getAttribute('aria-checked') === 'true')) press(target);
+    }
+    return all;
+  };
+  switch (field.type) {
+    case 'file':
+      return false;
+    case 'checkbox': {
+      const on = el instanceof HTMLInputElement ? el.checked : el.getAttribute('aria-checked') === 'true';
+      if (on !== (answer === true)) press(el);
+      return true;
+    }
+    case 'radio':
+      return choose(els, [text]);
+    case 'checkboxes':
+      return choose(els, Array.isArray(answer) ? answer : [text]);
+    case 'buttons': {
+      const i = options.indexOf(text);
+      const button = els[i + 1];
+      if (i < 0 || !button) return false;
+      press(button);
+      picked.set(el, text);
+      return true;
+    }
+    case 'select': {
+      const s = el as HTMLSelectElement;
+      const o = [...s.options].find((x) => squeeze(x.text) === text);
+      if (!o) return false;
+      setValue(s, o.value);
+      return true;
+    }
+    case 'combobox':
+      return pickFromList(el, text, picked);
+    case 'editor':
+      el.focus();
+      el.innerText = text;
+      el.dispatchEvent(new InputEvent('input', { bubbles: true }));
+      return true;
+    default:
+      if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return false;
+      setValue(el, text);
+      return el.value.trim() !== ''; // a site may format it ("+351 931 …")
+  }
+}
+
+/** What a mark replaced, to put back when the panel closes. */
+const before = new Map<HTMLElement, { outline: string; offset: string; title: string | null }>();
+
+export function markField({ box, els }: Found, confidence: Confidence, why: string): void {
+  const el = (box instanceof HTMLElement ? box : els[0]!) as HTMLElement;
+  if (!before.has(el)) before.set(el, { outline: el.style.outline, offset: el.style.outlineOffset, title: el.getAttribute('title') });
+  el.style.outline = `3px solid ${COLORS[confidence]}`;
+  el.style.outlineOffset = '2px';
+  el.setAttribute(MARK, confidence);
+  if (why && before.get(el)!.title === null) el.setAttribute('title', `JobPanic: ${why}`);
+}
+
+function unmark(el: HTMLElement) {
+  const was = before.get(el);
+  if (!was) return;
+  el.style.outline = was.outline;
+  el.style.outlineOffset = was.offset;
+  el.removeAttribute(MARK);
+  if (was.title === null) el.removeAttribute('title');
+  else el.setAttribute('title', was.title);
+  before.delete(el);
+}
+
+/** The user changed a marked field: it is theirs now, the mark goes. */
+export function onUserChange(path: EventTarget[]): void {
+  const marked = path.find((n): n is HTMLElement => n instanceof HTMLElement && before.has(n));
+  if (marked) unmark(marked);
+}
+
+/** The panel closed: every mark goes. */
+export const unmarkAll = () => [...before.keys()].forEach(unmark);
+
+/** Already answered on the page (by the site, a parsed resume, or the user): left as it is. */
+export const hasAnswer = (a: FormAnswer) => (Array.isArray(a) ? a.length > 0 : typeof a === 'boolean' ? a : a.trim() !== '');
+
+export type { PreparedField };

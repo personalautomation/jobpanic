@@ -8,6 +8,7 @@ import type { Analysed } from '../../shared/match.ts';
 import type { Application, HistoryData } from './companion.ts';
 import type { Rules } from '../../shared/prompt.ts';
 import type { SourceResult, WebSearch } from '../../shared/source.ts';
+import type { PreparedForm } from '../../shared/form-prep.ts';
 
 /** What the search for the original posting found, waiting for the companion. */
 export interface Search {
@@ -28,7 +29,7 @@ let opened: Promise<IDBDatabase> | undefined;
 
 function open(): Promise<IDBDatabase> {
   opened ??= new Promise<IDBDatabase>((resolve, reject) => {
-    const r = indexedDB.open('jobpanic', 4);
+    const r = indexedDB.open('jobpanic', 5);
     r.onupgradeneeded = (e) => {
       if (e.oldVersion < 1) {
         r.result.createObjectStore('vacancies', { keyPath: 'id' });
@@ -52,6 +53,8 @@ function open(): Promise<IDBDatabase> {
         };
       }
       if (e.oldVersion < 4) r.result.createObjectStore('forms', { keyPath: 'id' });
+      // The forms prepared ahead (lib/form-prep.ts), by the analysis's stable id.
+      if (e.oldVersion < 5) r.result.createObjectStore('preps', { keyPath: 'id' });
     };
     r.onsuccess = () => {
       // Never hold up a newer version's upgrade.
@@ -69,7 +72,7 @@ function open(): Promise<IDBDatabase> {
   return opened;
 }
 
-const NAMES = ['vacancies', 'answers', 'outbox', 'kv', 'contexts', 'chats', 'marks', 'searches', 'forms'] as const;
+const NAMES = ['vacancies', 'answers', 'outbox', 'kv', 'contexts', 'chats', 'marks', 'searches', 'forms', 'preps'] as const;
 type Stores = Record<(typeof NAMES)[number], IDBObjectStore>;
 
 /** One transaction over every store: all of `work`'s writes happen, or none. Resolves with its request's result. */
@@ -221,3 +224,10 @@ export const putApplications = (changed: Application[], settled: Mark[] = []) =>
 
 export const getHistory = () => tx<(HistoryData & { at: string }) | undefined>('readonly', (s) => s.kv.get('history'));
 export const putHistory = (h: HistoryData) => tx('readwrite', (s) => void s.kv.put({ ...h, at: new Date().toISOString() }, 'history'));
+
+/** A form prepared ahead; `sent` once the companion has saved it in its session. */
+export type StoredPrep = PreparedForm & { sent?: boolean };
+export const listPreps = () => tx<StoredPrep[]>('readonly', (s) => s.preps.getAll());
+export const putPrep = (p: StoredPrep) => tx('readwrite', (s) => void s.preps.put(p));
+/** Saved by the companion: only as it was sent (one prepared again meanwhile stays to send). */
+export const prepSent = (p: StoredPrep) => tx('readwrite', (s) => then(s.preps.get(p.id), (now?: StoredPrep) => now?.at === p.at && s.preps.put({ ...now, sent: true })));

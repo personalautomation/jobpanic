@@ -1,4 +1,4 @@
-# Recorded application forms (to learn to fill them in; filling is not built yet)
+# Recorded application forms, and forms prepared ahead and filled in
 Only while the panel is open (the user's decision) it records the forms in its tab: the questions, options and answers.
 They belong to the vacancy (the user's decision): `<vacancy folder>\forms\<date_time>_<site>_<id>\`, one folder per form, where
 `applicationOf` says. A form never makes a vacancy folder: until there is one (and without an analysis) it waits in
@@ -31,3 +31,38 @@ first when a question came out wrong). Read all of them (`<root>\*\forms\*`, `<r
   documents, XHR/fetch, pings; without images, styles, scripts): method, address (the path and the query's keys as they are, of its values
   only an operation's name: `op`, `operation`, `operationName`, any case), status, content types, of the body its size, form field names, file names and GraphQL operations,
   never a value. Closing the panel before 30 s loses the rest.
+- A field JobPanic filled in (below) has `filled` in form.json: the answer it put in; an answer not equal to it was corrected by the user.
+
+## Forms prepared ahead and filled in (the user's decisions, 2026-12-15)
+Why: the user should not wait while the form is thought over, nor spend a click on Hirify's contacts. Data enough? The
+recorded forms (77, 531 answers then) showed the usual questions repeat (name, contacts, address, the right to work,
+sponsorship, pay, notice, how heard, demographics: about 15%) and the rest are each asked once; so the usual ones come
+from the configuration's `applicationFacts` (drafted once from the recorded answers, edited in the settings: "Answers for
+application forms"), the rest are answered by the model from the facts, the profile, the resumes and the vacancy.
+- Which: an analysis scoring more than 50 (`PREP_MIN_SCORE`, the user's "more than half"), made in the last 3 days
+  (`PREP_DAYS`: no paid run over the history), neither sent nor with an outcome, not LinkedIn (it fights scraping), not a
+  letter. Each once (`preps` in IndexedDB, by the analysis's stable id): ready, contacts, noform, skipped or failed, never
+  tried again by itself. `shared/form-prep.ts` (`wantsPrep`), `extension/lib/form-prep.ts` (`prepareForms`).
+- When: after an analysis made in the browser, after each sync, when the Hirify window moves to a vacancy (the analyses the
+  companion made ahead are taken in first: `/memory`), and every 10 minutes (`alarms`). One at a time, in the background.
+- Where: a Hirify vacancy is revealed by the background (its own reveal, `hirifyAutoRevealed:<slug>` in storage.local,
+  never `hirify.json`: the user's reveal decides the vacancy in the queue, this one does not; the window shows it as
+  revealed all the same: contacts at once, "Apply" one click), and its first link not on LinkedIn is the page; only
+  contacts = `contacts`. Otherwise the original posting found, else the analysis's own page. It is opened in a minimized
+  window of its own (`openHidden`; a tab in the back when Chrome refuses), its frames read with `form-scan.ts`
+  (`entrypoints/form-prep.ts`, `lib/form-apply.ts`): 3 or more fields are a form; otherwise its "Apply" button is
+  followed (a link opened, a button pressed), at most twice. No form = `noform` (a login, Workday's account).
+- The answers: one call (the analysis's model, effort low; from the browser with an API key, else the companion's
+  `/forms/answer`), the rules generic in `FORM_SYSTEM`, at most 80 fields, files never (the resume is the user's to
+  attach). Each answer has `confidence`: sure, unsure or unknown, and `why` in the interface language; a choice must be
+  one of the field's options (`pickOption`), or it is unknown. Kept in the browser and sent to the companion into the
+  session as `form-prep.json` (`/sessions/:id/form-prep`, once the analysis has its session).
+- Filling: when the panel is open on a page whose address is the job's or its form's (`prepForUrl`, `postingKey`: `/apply`,
+  `/application` cut off), the first prepared form found is given to every frame's recorder (`watchForms(...).fill`),
+  which fills the fields that are empty, each once, also those that appear later (a step, a dialog), matched by key or
+  by question and type (`preparedFor`), with `lib/form-fill.ts` (the native setter and the events React listens to; a
+  list is typed into and its matching option picked; a select, radios, boxes, buttons by their options). Each is marked
+  with an outline: green sure, yellow unsure, red not known (only required ones and files) or not taken by the page; a
+  title says why. A field the user changes loses its mark; the marks go when the panel closes. No button of the form is
+  ever pressed. The panel shows "✍" with the counts and every prepared answer with its why.
+

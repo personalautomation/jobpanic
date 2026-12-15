@@ -21,6 +21,8 @@ export interface FormField {
   byUser: boolean;
   /** How to find the field again: name, id, autocomplete, placeholder, data-automation-id, ... */
   attrs: Record<string, string>;
+  /** What JobPanic put in from the prepared form (shared/form-prep.ts): an answer not equal to it was corrected by the user. */
+  filled?: FormAnswer;
 }
 
 /** One form on one address, from the first answer on. A reload or another address begins a new one. */

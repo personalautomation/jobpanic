@@ -1,9 +1,12 @@
 // Records the form the user fills in, in one frame of the page, while the panel holds its port (lib/forms.ts).
 // Nothing is sent before the user changes a field, or presses a button of a form the site has filled in for them.
-import { type FormField, type FormFile, type FormPages, type FormPress, type FormRecord, type SeenField, isEmpty, mergeFields, sameAnswer } from '../../shared/forms.ts';
+import { type Lang, setLang, tr } from '../../shared/i18n.ts';
+import { type FormField, type FormFile, type FormPages, type FormPress, type FormRecord, type SeenField, answerText, isEmpty, mergeFields, sameAnswer } from '../../shared/forms.ts';
 import { GMAIL } from '../../shared/mail.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { DIALOG, type Found, type Picked, closest, isInside, pageMarkup, scan, squeeze } from './form-scan.ts';
+import { type Confidence, type PreparedField, preparedFor } from '../../shared/form-prep.ts';
+import { fillField, hasAnswer, markField, onUserChange, unmarkAll } from './form-fill.ts';
 
 export const FORMS_PORT = 'forms';
 /**
@@ -13,9 +16,11 @@ export const FORMS_PORT = 'forms';
 export type RecorderMessage =
   | { record: FormRecord; pages: FormPages; pressed?: number }
   | { snapshot: string; html: string }
-  | { failed: string; stack?: string };
-/** The panel asks for the page as it is now. */
-export type PanelMessage = { snapshot: string };
+  | { failed: string; stack?: string }
+  /** What this frame filled in from the prepared form so far, by how sure each answer is. */
+  | { filled: Record<Confidence, number> };
+/** The panel asks for the page as it is now, or gives the answers prepared for the form (shared/form-prep.ts). */
+export type PanelMessage = { snapshot: string } | { fill: PreparedField[]; lang: Lang };
 
 /** Kept in the page: the panel can be closed and opened again over a form half filled in. */
 interface Recording {
@@ -57,6 +62,13 @@ export function recordForms(): void {
   let found: Found[] = [];
   let lastKey = '';
   let timers: ReturnType<typeof setTimeout>[] = [];
+  /** The answers prepared for the form; each field of the page is tried once (`tried`), what was put in is `filled`. */
+  let plan: PreparedField[] | undefined;
+  const tried = new Set<string>();
+  const filled = new Map<string, SeenField['answer']>();
+  const counts: Record<Confidence, number> = { sure: 0, unsure: 0, unknown: 0 };
+  let filling = false;
+  let fillAgain = false;
 
   const post = (m: RecorderMessage) => {
     try {
@@ -102,6 +114,7 @@ export function recordForms(): void {
       changed: !sameAnswer(r.onPage.get(field.key), field.answer),
       now: now - (recent.get(field.key) ?? 0) < RECENT_MS,
       last: field.key === lastKey,
+      ...(filled.has(field.key) && { filled: filled.get(field.key) }),
     }));
     seen.forEach((f) => r.onPage.set(f.key, f.answer));
     // Before the first answer the page is only looked at: what is gone was not a step.
@@ -112,6 +125,51 @@ export function recordForms(): void {
     const starts = !r.startedAt && (start || fields.some((f) => f.byUser));
     if (starts) r.startedAt = new Date().toISOString();
     if (r.startedAt && (changed || starts)) send(r);
+    if (plan) void fill().catch(failed);
+  }
+
+  /**
+   * The prepared answers into the fields on the page now that have none: each field once (one the user cleared stays
+   * empty), one at a time (a list must close before the next opens). A field it does not know is marked red only when
+   * the form requires it, or it is a file (the resume is the user's to attach).
+   */
+  async function fill() {
+    if (filling) return void (fillAgain = true);
+    filling = true;
+    let did = false;
+    const focused = document.activeElement; // a list is typed into: the user's own place is given back
+
+    try {
+      do {
+        fillAgain = false;
+        for (const f of scan(picked)) {
+          const p = plan && !tried.has(f.field.key) ? preparedFor(plan, f.field) : undefined;
+          if (!p) continue;
+          tried.add(f.field.key);
+          did = true;
+          if (hasAnswer(f.field.answer)) continue; // the site's own, a parsed resume, or the user's
+          if (p.answer === null) {
+            if (f.field.required || f.field.type === 'file') {
+              markField(f, 'unknown', p.why);
+              counts.unknown++;
+            }
+            continue;
+          }
+          const ok = await fillField(f, p.answer, picked);
+          if (ok) filled.set(f.field.key, p.answer);
+          // Known but not taken by the page (some lists open only for a real key or click, a file): yellow, with the answer to choose.
+          const c = ok ? p.confidence : 'unsure';
+          markField(f, c, ok ? p.why : `${tr('выберите сами', 'choose it yourself')}: ${answerText(p.answer)}. ${p.why}`);
+          counts[c]++;
+        }
+      } while (fillAgain);
+    } finally {
+      filling = false;
+    }
+    if (!did) return; // nothing new: no reading again (it would call this again)
+    if (document.activeElement !== focused) (document.activeElement as HTMLElement | null)?.blur?.();
+    post({ filled: { ...counts } });
+    read(); // what was put in, with `filled`
   }
 
   /** A press in a form begun: the panel reads the page after it, with the tab's requests. */
@@ -226,6 +284,7 @@ export function recordForms(): void {
         break;
       }
       case 'change': { // now: sites clear a file field as soon as they have read it
+        onUserChange(path);
         touch(path, false);
         read();
         const input = path[0];
@@ -240,6 +299,7 @@ export function recordForms(): void {
         read();
         return;
       default:
+        if (ev.type === 'input') onUserChange(path);
         touch(path, false);
     }
     readLater();
@@ -267,6 +327,7 @@ export function recordForms(): void {
   const events = ['focusin', 'pointerdown', 'click', 'keydown', 'input', 'change', 'drop', 'submit', 'pagehide'];
 
   function stop() {
+    unmarkAll();
     events.forEach((e) => removeEventListener(e, listener, true));
     timers.forEach(clearTimeout);
     state.active = false;
@@ -283,7 +344,12 @@ export function recordForms(): void {
     // The panel was closed.
     p.onDisconnect.addListener(() => port === p && stop());
     p.onMessage.addListener(guard((m: PanelMessage) => {
-      if (m.snapshot) post({ snapshot: m.snapshot, html: pageMarkup() });
+      if ('snapshot' in m) post({ snapshot: m.snapshot, html: pageMarkup() });
+      else if (!plan) {
+        setLang(m.lang);
+        plan = m.fill;
+        void fill().catch(failed);
+      }
     }));
     guard(() => read())();
   }

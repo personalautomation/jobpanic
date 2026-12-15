@@ -9,6 +9,11 @@ export { type Decision, type Decisions, type QueueItem, hirifyPage, itemKey, mai
 
 /** The browser's copy of what Hirify's reveal gave for the vacancy (lib/original-job.ts keeps it). */
 export const revealedKey = (slug: string) => `hirifyRevealed:${slug}`;
+/**
+ * A reveal made by the background for the form prepared ahead (lib/form-prep.ts): kept apart, since the user's own reveal
+ * decides the vacancy in the queue and this one does not (the user did nothing yet). The window shows it all the same.
+ */
+export const autoRevealedKey = (slug: string) => `hirifyAutoRevealed:${slug}`;
 
 /**
  * The decisions of the queue's items, read from where each is kept (`decisionsOf`): the window's "read" and the companion's

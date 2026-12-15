@@ -99,6 +99,19 @@ const labelText = (el: Element) => squeeze([...((el as HTMLInputElement).labels 
 /** The control's own name; of one choice in a group, what it stands for. */
 const ownName = (el: Element) => labelText(el) || refText(el, 'aria-labelledby') || squeeze(el.getAttribute('aria-label') ?? '');
 
+/**
+ * A choice's own label by aria-labelledby: without the ids its group is named by (Workable names each choice "question,
+ * choice"), and with what is inside the choice itself (there it is its label, not a value).
+ */
+function ownChoiceLabel(el: HTMLElement): string {
+  const group = closest(el, 'fieldset, [role="radiogroup"], [role="group"]');
+  const groupIds = new Set((group?.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean));
+  const ids = (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter((id) => id && !groupIds.has(id));
+  if (!ids.length || ids.length === (el.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean).length) return '';
+  const root = el.getRootNode() as Document | ShadowRoot;
+  return squeeze(ids.map((id) => root.getElementById?.(id)).flatMap((r) => (r ? textOf(r, true) : [])).join(' '));
+}
+
 function choiceName(el: HTMLElement): string {
   const next = () => {
     for (let n = el.nextSibling; n; n = n.nextSibling) {
@@ -107,7 +120,7 @@ function choiceName(el: HTMLElement): string {
     }
     return '';
   };
-  return ownName(el) || textOf(el) || next() || (el as HTMLInputElement).value || '';
+  return ownChoiceLabel(el) || ownName(el) || textOf(el) || next() || (el as HTMLInputElement).value || '';
 }
 
 function groupName(el: Element): string {

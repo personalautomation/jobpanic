@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { type PreparedForm, pickOption, postingKey, prepForUrl, preparedFor, readFormAnswers, wantsPrep } from './form-prep.ts';
+
+const NOW = Date.parse('2026-12-15T12:00:00Z');
+const day = (n: number) => new Date(NOW - n * 86_400_000).toISOString();
+
+describe('wantsPrep', () => {
+  it('takes a recent analysis scoring above half, on a page that may lead to a form', () => {
+    expect(wantsPrep({ url: 'https://jobs.ashbyhq.com/acme/1', createdAt: day(1), score: 51 }, NOW)).toBe(true);
+    expect(wantsPrep({ url: 'https://hirify.me/jobs/1-pm', createdAt: day(1), score: 80 }, NOW)).toBe(true);
+  });
+  it('leaves out half and below, old ones, LinkedIn and letters', () => {
+    expect(wantsPrep({ url: 'https://a.com/1', createdAt: day(1), score: 50 }, NOW)).toBe(false);
+    expect(wantsPrep({ url: 'https://a.com/1', createdAt: day(1) }, NOW)).toBe(false);
+    expect(wantsPrep({ url: 'https://a.com/1', createdAt: day(4), score: 90 }, NOW)).toBe(false);
+    expect(wantsPrep({ url: 'linkedin:123', createdAt: day(1), score: 90 }, NOW)).toBe(false);
+    expect(wantsPrep({ url: 'https://www.linkedin.com/jobs/view/123', createdAt: day(1), score: 90 }, NOW)).toBe(false);
+    expect(wantsPrep({ url: 'gmail:abc', createdAt: day(1), score: 90 }, NOW)).toBe(false);
+  });
+});
+
+describe('the page of a prepared form', () => {
+  it('is the job page or its form page', () => {
+    expect(postingKey('https://jobs.lever.co/acme/abc/apply')).toBe(postingKey('https://jobs.lever.co/acme/abc'));
+    expect(postingKey('https://jobs.ashbyhq.com/acme/abc/application')).toBe(postingKey('https://jobs.ashbyhq.com/acme/abc'));
+    expect(postingKey('https://jobs.ashbyhq.com/acme/abc')).not.toBe(postingKey('https://jobs.ashbyhq.com/acme/xyz'));
+  });
+  it('finds the newest ready one by either address', () => {
+    const p = (at: string, status: PreparedForm['status'], formUrl: string): PreparedForm => ({ id: at, at, status, startUrl: 'https://acme.com/jobs/1', formUrl, fields: [] });
+    const all = [p('2026-12-01', 'ready', 'https://boards.greenhouse.io/acme/jobs/9'), p('2026-12-02', 'ready', 'https://boards.greenhouse.io/acme/jobs/9'), p('2026-12-03', 'noform', 'https://acme.com/jobs/1')];
+    expect(prepForUrl(all, 'https://boards.greenhouse.io/acme/jobs/9')?.at).toBe('2026-12-02');
+    expect(prepForUrl(all, 'https://acme.com/jobs/1/apply')?.at).toBe('2026-12-02');
+    expect(prepForUrl(all, 'https://acme.com/jobs/2')).toBeUndefined();
+  });
+});
+
+describe('pickOption', () => {
+  const options = ['Yes', 'No', 'Prefer not to say'];
+  it('takes the same text, else the only one that holds it', () => {
+    expect(pickOption(options, 'yes')).toBe('Yes');
+    expect(pickOption(options, 'Prefer not')).toBe('Prefer not to say');
+    expect(pickOption(['Portugal', 'Puerto Rico'], 'portugal')).toBe('Portugal');
+    expect(pickOption(['Lisboa - Portugal', 'Porto - Portugal'], 'Portugal')).toBeUndefined();
+    expect(pickOption(options, '')).toBeUndefined();
+  });
+});
+
+describe('readFormAnswers', () => {
+  const f = (key: string, type: string, options?: string[]) => ({ key, section: '', question: key, type, required: true, ...(options && { options }) });
+  const a = (key: string, answer: string, confidence: 'sure' | 'unsure' | 'unknown' = 'sure', choices: string[] = []) => ({ key, answer, choices, confidence, why: 'w' });
+  it('keeps a choice only when it is one of the options', () => {
+    const [ok, bad] = readFormAnswers([f('Sponsorship', 'radio', ['Yes', 'No']), f('Country', 'select', ['Portugal'])], [a('Sponsorship', 'no'), a('Country', 'Spain')]);
+    expect(ok).toMatchObject({ answer: 'No', confidence: 'sure' });
+    expect(bad).toMatchObject({ answer: null, confidence: 'unknown' });
+  });
+  it('reads checkboxes, a single box, text; a file and a missing answer are not known', () => {
+    const out = readFormAnswers(
+      [f('Tools', 'checkboxes', ['Jira', 'Asana', 'Trello']), f('Privacy', 'checkbox'), f('Name', 'text'), f('CV', 'file'), f('Why', 'textarea'), f('Notice', 'text')],
+      [a('Tools', '', 'unsure', ['jira', 'Trello']), a('Privacy', 'yes'), a('Name', 'Ilia'), a('CV', 'x'), a('Notice', '', 'unknown')],
+    );
+    expect(out.map((x) => [x.answer, x.confidence])).toEqual([
+      [['Jira', 'Trello'], 'unsure'], [true, 'sure'], ['Ilia', 'sure'], [null, 'unknown'], [null, 'unknown'], [null, 'unknown'],
+    ]);
+  });
+});
+
+describe('preparedFor', () => {
+  it('finds a field by its key, else by its question and type', () => {
+    const prepared = readFormAnswers([{ key: 'Apply | Email | email', section: 'Apply', question: 'Email', type: 'email', required: true }], [{ key: 'Apply | Email | email', answer: 'a@b.c', choices: [], confidence: 'sure', why: '' }]);
+    expect(preparedFor(prepared, { key: 'Apply | Email | email', question: 'Email', type: 'email' })?.answer).toBe('a@b.c');
+    expect(preparedFor(prepared, { key: 'Personal | Email | email', question: 'E-mail', type: 'email' })).toBeUndefined();
+    expect(preparedFor(prepared, { key: 'Personal | Email | email', question: 'email', type: 'email' })?.answer).toBe('a@b.c');
+  });
+});

@@ -53,6 +53,16 @@ On by default, to find a vacancy's original posting (the setting "Look for the o
 - **Candidate pages** (the vacancy's "apply" link, pages from those job lists or from Claude's web search) are opened in
   background tabs and their text is read to compare it with the vacancy, as if you had opened them.
 
+For a vacancy whose analysis scores above 50 (not on LinkedIn), its application form is prepared ahead:
+
+- **Hirify**, with its key: the vacancy is revealed (one of the day's reveals) to know where to apply; the reveal is
+  kept on your computer.
+- **The employer's page** is opened in a minimized window of its own, as if you had opened it; its form's questions are
+  read (its "Apply" button may be pressed to get to the form). Nothing is typed into it and nothing is sent there.
+- **Claude** gets the form's questions with your "Answers for application forms", your profile and resumes and the
+  vacancy, and answers them. The answers are kept with the analysis on your computer, and put into the form only when
+  you open it with the panel; the form is never sent by JobPanic.
+
 ## Permissions
 
 - *Read pages* (`<all_urls>`, `activeTab`, `scripting`, `tabs`, `webNavigation`): the vacancy is read from the tab where
@@ -64,6 +74,7 @@ On by default, to find a vacancy's original posting (the setting "Look for the o
   a press of a form's button are saved with the form, on your computer (address without query values but an operation's name, method, status, size,
   names of form fields and files; never values or answers), to learn later how each site sends an application. Nothing is changed or blocked.
 - *Side panel, storage, unlimited storage*: to show the analysis and keep its copy in your browser.
+- *Alarms*: every 10 minutes the background looks for new analyses whose form is to be prepared (above).
 
 ## Contact
 

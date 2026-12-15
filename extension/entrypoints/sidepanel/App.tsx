@@ -23,7 +23,7 @@ import { canonicalUrl, hostOf, isLinkedIn, postJobLink, sameLink } from '../../.
 import { tooShort } from '../../../shared/match.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { Analysis, type LoadingStep, type Link, type State, type StateOf, appOf } from './Analysis.tsx';
-import { FormsLine, useForms } from './FormsLine.tsx';
+import { FormsLine, PreparedLine, useForms } from './FormsLine.tsx';
 import { History } from './History.tsx';
 import { searchedSources, unfinishedSources } from './SourceBar.tsx';
 import { TAB_ID, panelTab, waitTabComplete } from './tab.ts';
@@ -60,7 +60,7 @@ export default function App() {
   // A later run owns the panel: what an earlier one still waits for from the companion must not replace it.
   const runNo = useRef(0);
   const analyzedUrl = useRef('');
-  const { forms, error: formsError, onTabUrl, onAnalysis } = useForms();
+  const { forms, error: formsError, onTabUrl, onAnalysis, prep, filled } = useForms();
 
   const showMail = useCallback(() => {
     setMailCheck((n) => n + 1);
@@ -316,6 +316,7 @@ export default function App() {
           </button>
         </div>
       )}
+      <PreparedLine prep={prep} filled={filled} />
       <FormsLine forms={forms} error={formsError} />
       {view === 'history' ? <History onApplied={onApplication} /> : view === 'mail' ? <Mail key={mailCheck} onChanged={onApplication} /> : (
         <>

@@ -6,7 +6,7 @@ will build the tailored resume and track applications. The plan with all decisio
 
 ## Privacy (published: PRIVACY.md, README, the options page, the manifest's description)
 JobPanic collects nothing and has no servers: data stays on the user's computer, and leaves it only for services the user set up
-(Claude, public ATS job lists, Hirify, Gmail through Claude, Telegram through our own bridge). Whoever adds a new outside service or permission updates PRIVACY.md.
+(Claude, public ATS job lists, Hirify, the employers' pages, Gmail through Claude, Telegram through our own bridge). Whoever adds a new outside service or permission updates PRIVACY.md.
 
 ## What matters, and what does not (the user's rule, 2026-12-02; for writing and for reviews)
 A helper for one person, not a product: keep it simple, do not cover every corner case, least of all layered ones
@@ -33,7 +33,7 @@ not shown to the user. Only about this vacancy: the context gets nothing from ou
   Anthropic API), saves the session, opens follow-up chats (`src/launch.ts`). `src/server.ts` is the app's setup (middleware,
   `/health`, `/problems`, start); the routes are in `src/routes/*.ts` by group, their shared helpers in `src/routes/common.ts`.
 - `shared/` what the companion and the extension must do the same way: `config.ts` (the user's configuration: profile,
-  questions, master resumes, Gmail label; `default-config.ts` the first one), `analysis.ts` (JSON schema, question wording,
+  questions, master resumes, Gmail label, answers for forms; `default-config.ts` the first one), `analysis.ts` (JSON schema, question wording,
   post-processing, report format), `company.ts` (same company), `prompt.ts`, `api.ts` (the API request and reading its answer; each side sends it with
   its own SDK client), `price.ts`, `match.ts` (repeats), `hirify.ts` (the Hirify queue's state), `handoff.ts`, `source.ts` (web search prompt), `once.ts` (a paid call on its way is joined).
 - The user's configuration (`docs/config.md`): `<root>\config\jobpanic.json`, edited in the browser, cached there, the newer
@@ -54,7 +54,7 @@ that makes it say other than the code does updates it in the same commit, as thi
 - `docs/dashboard.md` — Dashboard, the vacancy's page, outcomes, phase and todo, notes, manual applications, deletion, editing by hand. Code: extension/lib/dashboard.ts, decision.ts, stage.ts, outcome.ts, entrypoints/dashboard, entrypoints/vacancy, companion/src/manual.ts, remove.ts, edit.ts, join.ts.
 - `docs/earlier-applications.md` — Earlier applications to the same company, resume differences. Code: companion/src/cv-diff.ts, shared/company.ts.
 - `docs/original-posting.md` — Search for the original posting (ATS, boards, web search). Code: extension/lib/source.ts, boards.ts, original-job.ts.
-- `docs/forms.md` — Recorded application forms. Code: extension/lib/forms.ts, form-recorder.ts, form-scan.ts, shared/forms.ts.
+- `docs/forms.md` — Recorded application forms; forms prepared ahead (score > 50) and filled in. Code: extension/lib/forms.ts, form-recorder.ts, form-scan.ts, form-prep.ts, form-apply.ts, form-fill.ts, entrypoints/form-prep.ts, shared/forms.ts, shared/form-prep.ts.
 - `docs/mail.md` — Letters in Gmail: the check, matching letters to vacancies, marks, trash and labels, the audit, linking by hand. Code: companion/src/mail*.ts, gmail.ts, audit.ts, shared/mail*.ts, entrypoints/dashboard/Audit.tsx.
 - `docs/resume.md` — Resume tailoring in Word (tracked changes, templates, accept all). Code: companion/src/cv.ts, docx-xml.ts, word.ts, rules/cv-tailoring.json.
 - `docs/telegram.md` — Telegram: the bridge, login, sending the resume, the e-mail draft and sending. Code: companion/tg-bridge, companion/src/telegram*.ts, mail-draft.ts, extension/lib/TelegramSend.tsx.

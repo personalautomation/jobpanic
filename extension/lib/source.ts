@@ -31,7 +31,7 @@ const confident = (c: Checked) => c.similarity >= 0.8 || (c.similarity >= 0.5 &&
 const plausible = (c: Checked) => c.similarity >= 0.3 || c.titleSimilarity >= 0.8;
 
 /** `from`: a page the tab is leaving, whose own 'complete' does not count. */
-function waitForLoad(tabId: number, timeoutMs: number, from?: string): Promise<void> {
+export function waitForLoad(tabId: number, timeoutMs: number, from?: string): Promise<void> {
   return new Promise((resolve) => {
     const done = () => {
       clearTimeout(timer);

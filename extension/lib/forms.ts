@@ -3,6 +3,8 @@
 import { messageOf, withLog } from '../../shared/problems.ts';
 import { OldBackground } from './engine-client.ts';
 import type { FormAfter, FormRequest } from '../../shared/forms.ts';
+import type { Confidence, PreparedField } from '../../shared/form-prep.ts';
+import { getLang } from '../../shared/i18n.ts';
 import { FORMS_PORT, type PanelMessage, type RecorderMessage } from './form-recorder.ts';
 import { watchTraffic } from './form-traffic.ts';
 import { logProblem } from './problems.ts';
@@ -19,20 +21,36 @@ const SNAPSHOT_WAIT_MS = 3000;
 /** What followed a press in a form: the page, when it changed, and the tab's requests so far. */
 export type OnAfter = (recordId: string, after: FormAfter, network: FormRequest[]) => void;
 
+/** What the frames filled in from the prepared form, all of them together. */
+export type OnFilled = (counts: Record<Confidence, number>) => void;
+
+/** Stops the recorders; `fill` gives every frame (and every one that comes later) the answers prepared for the form. */
+export type FormsWatch = (() => void) & { fill: (fields: PreparedField[]) => void };
+
+type Port = ReturnType<typeof browser.tabs.connect>;
+
 export function watchForms(
   tabId: number,
   onForm: (m: Extract<RecorderMessage, { record: unknown }>) => void,
   onError: (e: unknown) => void,
   onAfter: OnAfter = () => {},
-): () => void {
+  onFilled: OnFilled = () => {},
+): FormsWatch {
   // A new build's panel before the extension is reloaded: Chrome still has the old manifest, without this permission.
   // An error thrown here would take the whole panel away, with its "Update" button.
   if (!browser.webNavigation) {
     onError(new OldBackground());
-    return () => {};
+    return Object.assign(() => {}, { fill: () => {} });
   }
+  let plan: PreparedField[] | undefined;
+  /** Of each document, what it filled in. */
+  const filled = new Map<string, Record<Confidence, number>>();
+  const give = (port: Port) => {
+    try {
+      if (plan) port.postMessage({ fill: plan, lang: getLang() } satisfies PanelMessage);
+    } catch {} // the page was left just now
+  };
 
-  type Port = ReturnType<typeof browser.tabs.connect>;
   const ports = new Map<string, Port>();
   /** The document in each frame now: after a press the page is often another one. */
   const frames = new Map<number, Port>();
@@ -95,12 +113,18 @@ export function watchForms(
       if (ports.get(documentId) === port) ports.delete(documentId);
       if (frames.get(frameId) === port) frames.delete(frameId);
     });
+    give(port);
     port.onMessage.addListener((m: RecorderMessage) => {
       if ('record' in m) {
         onForm(m);
         if (m.pressed) afterPress(m.record.id, m.pressed, frameId);
       } else if ('snapshot' in m) snapshots.get(m.snapshot)?.(m.html);
-      else void logProblem('form recorder', Object.assign(withLog(new Error(), m.failed), { stack: m.stack }));
+      else if ('filled' in m) {
+        filled.set(documentId, m.filled);
+        const all = { sure: 0, unsure: 0, unknown: 0 };
+        for (const c of filled.values()) for (const k of Object.keys(all) as Confidence[]) all[k] += c[k];
+        onFilled(all);
+      } else void logProblem('form recorder', Object.assign(withLog(new Error(), m.failed), { stack: m.stack }));
     });
   }
 
@@ -124,7 +148,7 @@ export function watchForms(
   browser.tabs.onUpdated.addListener(onUpdated);
   void start({ allFrames: true });
 
-  return () => {
+  const stop = () => {
     closed = true;
     browser.webNavigation.onDOMContentLoaded.removeListener(onFrame);
     browser.tabs.onUpdated.removeListener(onUpdated);
@@ -134,4 +158,11 @@ export function watchForms(
     timers.forEach(clearTimeout);
     traffic.stop();
   };
+  return Object.assign(stop, {
+    fill: (fields: PreparedField[]) => {
+      if (plan) return; // one form a panel: the first one found for this tab
+      plan = fields;
+      ports.forEach(give);
+    },
+  });
 }

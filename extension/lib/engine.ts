@@ -7,6 +7,8 @@ import { type ModelResult, renderReport, resultSchema } from '../../shared/analy
 import { builtInRule, keepConfig, loadUserConfig, storedConfig } from './user-config.ts';
 import { config } from '../../shared/config.ts';
 import { boardCandidates } from './boards.ts';
+import { type ModelFormAnswer, type PreparedForm, formSchema, prepForUrl } from '../../shared/form-prep.ts';
+import { type PrepDeps, prepareForms, sendPreps } from './form-prep.ts';
 import { type SentBefore, isNamed, sentTo } from '../../shared/company.ts';
 import { callApi, chatParams, checkRefusal } from '../../shared/api.ts';
 import { type Block, type Chat, type ChatContext, type ChatTurn, chatIntro, chatMessages, hasThinking, savedTurn } from '../../shared/chat.ts';
@@ -21,7 +23,7 @@ import { RULE_FILES, type Rules, buildPromptFrom, isRules } from '../../shared/p
 import { WEB_SCHEMA, WEB_SYSTEM, type WebAnswer, type WebSearch, type WebVacancy, webPrompt, webSearch } from '../../shared/source.ts';
 import { messageOf, withLog } from '../../shared/problems.ts';
 import { canonicalUrl, hostOf, withRole } from '../../shared/urls.ts';
-import { type AnalyzeResponse, type Application, CompanionOffline, type HistoryData, type SavedVacancy, type SessionMeta, folders, pushSettings, request } from './companion.ts';
+import { type AnalyzeResponse, type Application, CompanionOffline, type HistoryData, type SavedVacancy, type SessionMeta, answerFormThere, folders, pushSettings, request, saveFormPrep } from './companion.ts';
 import type { Analyzed, ChatQuestion, ChatReply, ChatState, Dashboard, Checked, EngineRequest, History, KnownStatus, LocalAnswer, Refused, Saved } from './engine-client.ts';
 import type { PageCapture } from './extract.ts';
 import { logProblem, sendProblems, withDetails } from './problems.ts';
@@ -110,6 +112,7 @@ async function analyze(s: Settings, page: PageCapture, sourceOf?: string): Promi
       answer: (item.raw as { content: Block[] }).content,
     };
     const unsaved = await store.addAnalysis(item, entryOf(item, data), context).then(() => undefined, (e) => (void logProblem('analysis not stored', e, { sessionId: item.clientId }), true));
+    if (!unsaved) prepLater(s); // its form, when its score is high enough
     return { data: { ...data, clientId: item.clientId, cached: false }, unsaved };
   } catch (e) {
     item.durationMs = Date.now() - started;
@@ -172,6 +175,7 @@ async function sendMarks(s: Settings, which: (m: Mark) => boolean = () => true):
 async function flushRest(s: Settings): Promise<void> {
   await sendMarks(s);
   await sendForms(s);
+  await sendPreps(prepDeps(s)).catch((e) => logProblem('prepared forms not sent', e));
   for (const chat of (await notQueued(store.listChats())).filter((c) => c.turns.length > c.saved))
     try {
       const turns = chat.turns.map(savedTurn);
@@ -330,17 +334,7 @@ async function sync(s: Settings): Promise<boolean> {
     // The user's configuration: the browser's copy goes, the newer of the two comes back (an older companion has no such route).
     const mine = await storedConfig();
     await keepConfig(await companion<unknown>(s, '/config', { settings: folders(s), ...(mine && { config: mine }) }).catch((e) => void logProblem('configuration not synced', e)));
-    for (;;) {
-      const known = await store.listVacancyIds();
-      const r = await companion<{ ids: string[]; entries: MemoryEntry[]; more: boolean; shown?: Record<string, string> }>(s, '/memory', { settings: folders(s), known });
-      if (!r) return false;
-      await store.remember(r.entries);
-      if (r.shown) await store.putShown(r.shown);
-      // Deleted from the log. Read after the answer, so that analyses made meanwhile (queued) are kept.
-      const keep = new Set([...r.ids, ...(await store.listOutboxIds())]);
-      await store.forget(known.filter((id) => !keep.has(id)));
-      if (!r.more) break;
-    }
+    if (!(await pullMemory(s))) return false;
     if (!(await fetchHistory(s))) return false;
     if (!(await syncUserData(s))) return false;
     // For chats without the companion: the prompt and Claude's answer of every saved analysis.
@@ -348,7 +342,65 @@ async function sync(s: Settings): Promise<boolean> {
     const missing = (await store.listVacancies()).filter((v) => v.id !== v.clientId && !have.has(store.stableId(v)));
     for (let i = 0; i < missing.length; i += 25) if (!(await fetchContexts(s, missing.slice(i, i + 25)))) return false;
     return true;
-  });
+  }).finally(() => prepLater(s));
+}
+
+/** The analyses made elsewhere (the Hirify queue prepared ahead, another browser), and those deleted from the log. */
+async function pullMemory(s: Settings): Promise<boolean> {
+  for (;;) {
+    const known = await store.listVacancyIds();
+    const r = await companion<{ ids: string[]; entries: MemoryEntry[]; more: boolean; shown?: Record<string, string> }>(s, '/memory', { settings: folders(s), known });
+    if (!r) return false;
+    await store.remember(r.entries);
+    if (r.shown) await store.putShown(r.shown);
+    // Deleted from the log. Read after the answer, so that analyses made meanwhile (queued) are kept.
+    const keep = new Set([...r.ids, ...(await store.listOutboxIds())]);
+    await store.forget(known.filter((id) => !keep.has(id)));
+    if (!r.more) return true;
+  }
+}
+
+// ---- Forms prepared ahead (lib/form-prep.ts)
+
+function prepDeps(s: Settings): PrepDeps {
+  return {
+    decided: async (id) => {
+      const a = (await status(id)).application;
+      return !!a && (!!a.appliedAt || !!a.outcome);
+    },
+    answer: async (system, user) => {
+      // As with the analysis: what the API refuses to the browser is left to the companion.
+      if (s.provider === 'api' && s.apiKey)
+        try {
+          const r = await callApi<{ answers: ModelFormAnswer[] }>(sender(s), { model: s.model, effort: 'low', system, user, schema: formSchema() });
+          return { answers: r.result.answers, costUsd: r.costUsd };
+        } catch (e) {
+          if (!refusal(e)) throw e;
+          void logProblem('the API refused the browser: form answers', e);
+        }
+      return answerFormThere(s, system, user);
+    },
+    save: async (p: PreparedForm) => {
+      try {
+        await saveFormPrep(s, p.sessionId!, p);
+        return true;
+      } catch (e) {
+        if (!(e instanceof CompanionOffline)) void logProblem('prepared form not saved by the companion', e, { sessionId: p.sessionId });
+        return false;
+      }
+    },
+  };
+}
+
+/** In the background, Chrome kept awake meanwhile. */
+function prepLater(s: Settings): void {
+  void keepAwake(() => prepareForms(s, prepDeps(s))).catch((e) => logProblem('forms not prepared', e));
+}
+
+/** The timer and the Hirify window: the analyses made ahead by the companion first, then their forms. */
+async function prepNow(s: Settings): Promise<void> {
+  await oneAtATime(() => pullMemory(s)).catch((e) => logProblem('memory not synced', e));
+  prepLater(s);
 }
 
 async function fetchContexts(s: Settings, rows: Analysed[]): Promise<boolean> {
@@ -666,6 +718,8 @@ export async function handle(m: EngineRequest): Promise<unknown> {
       case 'boards': return searchBoards(s, m.company, m.title);
       case 'web': return searchWebOnce(s, m.id, m.vacancy);
       case 'form': return store.putForm(m.form).then(flushForms);
+      case 'prepForms': return prepNow(s);
+      case 'formPrep': return store.listPreps().then((all) => prepForUrl(all, m.url) ?? null);
       // Stored, then sent in the background: the panel need not wait for the whole queue.
       case 'source': return store.addSearch(m.id, { source: m.result }).then(flushLater);
     }

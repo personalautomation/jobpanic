@@ -1,0 +1,244 @@
+// The application form prepared ahead (the user's decisions, 2026-12-15): after the analysis of a vacancy with a score
+// above PREP_MIN_SCORE, the background finds the employer's form (Hirify's reveal, or the analysis's own page; never
+// LinkedIn), reads its fields, and the model answers them from the configuration's facts, the profile, the resumes and
+// the vacancy, each answer with how sure it is. When the user opens the form with the panel, it is filled in and marked:
+// green sure, yellow unsure, red not known. Nothing is ever sent by the extension.
+import type { FormAnswer, FormField } from './forms.ts';
+import { tr } from './i18n.ts';
+import { canonicalUrl, hostOf, isLinkedIn } from './urls.ts';
+
+/** Prepared only above it (the user's decision, 2026-12-15: "more than half"). */
+export const PREP_MIN_SCORE = 50;
+/** Only analyses this recent: no paid run over the whole history when the feature starts. */
+export const PREP_DAYS = 3;
+/** Fields of one form sent to the model at most (a Workday form can have 140, most of them its history). */
+export const PREP_MAX_FIELDS = 80;
+
+export type Confidence = 'sure' | 'unsure' | 'unknown';
+
+/** A field of the form with the answer prepared for it; null: not known (a file, or the model did not know). */
+export interface PreparedField extends Pick<FormField, 'key' | 'section' | 'question' | 'type' | 'required' | 'options' | 'hint'> {
+  answer: FormAnswer | null;
+  confidence: Confidence;
+  /** Why, in the interface language: what the user reads when he checks it. */
+  why: string;
+}
+
+/**
+ * ready: the form found and answered; contacts: Hirify gave no page, only contacts (the reveal is kept); noform: no form
+ * was found on the page (a login, a site that shows it only after a click we did not find); skipped: nothing to open
+ * (LinkedIn, a letter); failed: an error (not tried again by itself).
+ */
+export type PrepStatus = 'ready' | 'contacts' | 'noform' | 'skipped' | 'failed';
+
+export interface PreparedForm {
+  /** The analysis's stable id (clientId, else its session id). */
+  id: string;
+  /** Its session id, once the companion has it. */
+  sessionId?: string;
+  at: string;
+  status: PrepStatus;
+  /** Where it began: the page Hirify gave, or the analysis's own. */
+  startUrl?: string;
+  /** The page the form was on (after the "Apply" button, when there was one). */
+  formUrl?: string;
+  /** Hirify's reveal made for it: kept apart from the user's own, so the Hirify queue still counts it not decided. */
+  reveal?: { links: string[]; contacts: string[] };
+  fields?: PreparedField[];
+  error?: string;
+  costUsd?: number | null;
+}
+
+/** The analysis as the background has it: enough to choose and to answer. */
+export interface PrepCandidate {
+  url: string;
+  createdAt: string;
+  score?: number;
+}
+
+/** Whether an analysis gets a form prepared: a score above the threshold, recent, and a page that may lead to a form. */
+export function wantsPrep(a: PrepCandidate, now = Date.now()): boolean {
+  if (typeof a.score !== 'number' || a.score <= PREP_MIN_SCORE) return false;
+  if (now - Date.parse(a.createdAt) > PREP_DAYS * 86_400_000) return false;
+  return !!a.url && !a.url.startsWith('gmail:') && !a.url.startsWith('linkedin:') && !isLinkedIn(a.url);
+}
+
+/** One key for a job's page and its form's ("…/123" and "…/123/apply", "…/application"). */
+export function postingKey(url: string): string {
+  try {
+    const u = new URL(url);
+    u.pathname = u.pathname.replace(/\/(?:apply|application|applications\/new)\/?$/i, '') || '/';
+    return canonicalUrl(u.href);
+  } catch {
+    return '';
+  }
+}
+
+/** The prepared form for the page a tab shows: by the job's or the form's address. */
+export function prepForUrl(preps: PreparedForm[], url: string): PreparedForm | undefined {
+  const key = postingKey(url);
+  if (!key) return undefined;
+  return preps
+    .filter((p) => p.status === 'ready' && [p.startUrl, p.formUrl].some((u) => u && postingKey(u) === key))
+    .sort((a, b) => b.at.localeCompare(a.at))[0];
+}
+
+const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** The option an answer names: the same text, else the only one that starts with it or holds it. */
+export function pickOption(options: string[], answer: string): string | undefined {
+  const a = norm(answer);
+  if (!a) return undefined;
+  const exact = options.find((o) => norm(o) === a);
+  if (exact) return exact;
+  for (const test of [(o: string) => o.startsWith(a) || a.startsWith(o), (o: string) => o.includes(a) || a.includes(o)]) {
+    const hits = options.filter((o) => norm(o) && test(norm(o)));
+    if (hits.length === 1) return hits[0];
+  }
+  return undefined;
+}
+
+/** The prepared field for one on the page now: by its key, else by its question and type (the headings may differ). */
+export function preparedFor(prepared: PreparedField[], live: Pick<FormField, 'key' | 'question' | 'type'>): PreparedField | undefined {
+  return (
+    prepared.find((p) => p.key === live.key) ??
+    prepared.find((p) => norm(p.question) === norm(live.question) && p.type === live.type && !!norm(live.question))
+  );
+}
+
+// ---- The model
+
+/** How to answer: generic; what is about the candidate is in the configuration (`applicationFacts`, `profile`). */
+export const FORM_SYSTEM = `You fill in a job application form for the candidate, ahead of time. The candidate checks every answer before sending.
+
+Inputs: <application_facts> (the candidate's own answers to the usual questions: name, contacts, address, work
+authorization, pay, notice, demographics; the first source for any such question), <candidate_profile>,
+<candidate_resumes> (when given), <vacancy> (the job the form is for) and <form_fields> (each field: key, type,
+question, section, hint, required, options).
+
+For every field give:
+- answer: the value to put in, as the field takes it. A choice field (select, radio, combobox with options, buttons):
+  exactly one of its options, copied as it is written. checkbox: "yes" or "no". checkboxes: leave answer empty and
+  list the chosen options in choices, copied as written. Text: in the language of the question, short and plain, as a
+  person types into a form (a number alone where a number is asked: no currency signs unless the question shows them).
+  A date in the format the field shows (its hint or placeholder), else YYYY-MM-DD.
+- confidence: sure (the facts or the resumes say it, or it follows without doubt: the name, the e-mail, a consent
+  needed to apply, "have you worked here before" for a company the resumes do not name), unsure (inferred: a
+  judgement about the candidate's experience, a number converted to another currency or period, a choice between
+  close options, a free-text answer written from the resumes) or unknown (nothing in the inputs says it: leave answer
+  empty). Never invent facts: a year, a number, a name, a link or an experience that the inputs do not give is unknown.
+- why: in the output language, a few words: where the answer comes from or why it is not known.
+
+Rules:
+- Pay: convert the facts' expectation to the currency and period asked (yearly, monthly, daily, hourly; gross unless
+  said); the answer is unsure when converted.
+- Optional marketing consents (newsletters, SMS, "follow us", "create an account", "save my details") are "no", sure.
+  A consent required to apply (privacy notice, processing of the data for this application) is "yes", sure.
+- Demographic and equal-opportunity questions: the facts' answer; without one, the option that declines to answer.
+- A free-text motivation or experience question: two to four sentences from the resumes and the vacancy, in the first
+  person, no greetings, no dashes; unsure.
+- "How did you hear about us": the facts' answer for it, unsure.
+- A field that is not a question for the candidate (a search box, a captcha, "add another") is unknown with why "not
+  a question".`;
+
+const FORM_SCHEMA = {
+  type: 'object',
+  additionalProperties: false,
+  required: ['answers'],
+  properties: {
+    answers: {
+      type: 'array',
+      items: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['key', 'answer', 'choices', 'confidence', 'why'],
+        properties: {
+          key: { type: 'string' },
+          answer: { type: 'string' },
+          choices: { type: 'array', items: { type: 'string' } },
+          confidence: { type: 'string', enum: ['sure', 'unsure', 'unknown'] },
+          why: { type: 'string' },
+        },
+      },
+    },
+  },
+} as const;
+export const formSchema = () => FORM_SCHEMA;
+
+export interface ModelFormAnswer {
+  key: string;
+  answer: string;
+  choices: string[];
+  confidence: Confidence;
+  why: string;
+}
+
+/** The fields the model answers: not files (the resume is the user's to attach), at most PREP_MAX_FIELDS. */
+export const askedFields = (fields: Omit<PreparedField, 'answer' | 'confidence' | 'why'>[]) => fields.filter((f) => f.type !== 'file').slice(0, PREP_MAX_FIELDS);
+
+const LANG_NAME = { ru: 'Russian', en: 'English' } as const;
+
+export function formPrompt(c: {
+  facts: string;
+  profile: string;
+  resumes?: string;
+  vacancy: { company: string; title: string; text: string; url: string };
+  fields: Omit<PreparedField, 'answer' | 'confidence' | 'why'>[];
+  lang: 'ru' | 'en';
+}): { system: string; user: string } {
+  const fields = askedFields(c.fields).map(({ key, type, question, section, hint, required, options }) => ({
+    key, type, question, ...(section && { section }), ...(hint && { hint }), required, ...(options?.length && { options: options.slice(0, 120) }),
+  }));
+  const system = `${FORM_SYSTEM}\n\nThe output language (for why): ${LANG_NAME[c.lang]}.`;
+  const user = [
+    `<application_facts>\n${c.facts.trim() || '(none given)'}\n</application_facts>`,
+    `<candidate_profile>\n${c.profile.trim()}\n</candidate_profile>`,
+    ...(c.resumes?.trim() ? [`<candidate_resumes>\n${c.resumes.trim()}\n</candidate_resumes>`] : []),
+    `<vacancy>\nCompany: ${c.vacancy.company}\nTitle: ${c.vacancy.title}\nAddress: ${c.vacancy.url}\n\n${c.vacancy.text.slice(0, 20_000)}\n</vacancy>`,
+    `<form_fields>\n${JSON.stringify(fields, null, 1)}\n</form_fields>`,
+  ].join('\n\n');
+  return { system, user };
+}
+
+/**
+ * The model's answers on the fields: a choice must be one of the options (else not known), a checkbox yes or no; a
+ * file and every field it did not answer are not known.
+ */
+export function readFormAnswers(fields: Omit<PreparedField, 'answer' | 'confidence' | 'why'>[], answers: ModelFormAnswer[]): PreparedField[] {
+  const byKey = new Map(answers.map((a) => [a.key, a]));
+  return fields.map((f): PreparedField => {
+    const unknown = (why: string): PreparedField => ({ ...f, answer: null, confidence: 'unknown', why });
+    if (f.type === 'file') return unknown(tr('приложите файл сами', 'attach the file yourself'));
+    const a = byKey.get(f.key);
+    if (!a) return unknown(tr('модель не ответила', 'the model did not answer'));
+    if (a.confidence === 'unknown') return unknown(a.why);
+    const confidence = a.confidence === 'sure' ? 'sure' : 'unsure';
+    const options = f.options ?? [];
+    if (f.type === 'checkbox') {
+      const yes = /^(?:yes|true|да|sim|sí|si|oui|ja|tak)$/i.test(a.answer.trim());
+      const no = /^(?:no|false|нет|não|nao|non|nein|nie)$/i.test(a.answer.trim());
+      return yes || no ? { ...f, answer: yes, confidence, why: a.why } : unknown(a.why);
+    }
+    if (f.type === 'checkboxes') {
+      const picked = (a.choices.length ? a.choices : a.answer ? [a.answer] : []).map((x) => pickOption(options, x));
+      return picked.length && picked.every(Boolean) ? { ...f, answer: [...new Set(picked as string[])], confidence, why: a.why } : unknown(a.why);
+    }
+    if (!a.answer.trim()) return unknown(a.why);
+    // A combobox that loads its options while one types has none here: its text is typed and the list's match picked then.
+    if (options.length) {
+      const o = pickOption(options, a.answer);
+      return o ? { ...f, answer: o, confidence, why: a.why } : unknown(`${a.why} (${tr('нет такого варианта', 'no such option')}: ${a.answer})`);
+    }
+    return { ...f, answer: a.answer.trim(), confidence, why: a.why };
+  });
+}
+
+/** For the panel: how many of each confidence. */
+export function prepCounts(fields: PreparedField[]): Record<Confidence, number> {
+  const n = { sure: 0, unsure: 0, unknown: 0 };
+  for (const f of fields) n[f.confidence]++;
+  return n;
+}
+
+/** Where the form was, for the panel and the log. */
+export const prepSite = (p: PreparedForm) => hostOf(p.formUrl ?? p.startUrl ?? '');

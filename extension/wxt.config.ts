@@ -46,7 +46,8 @@ export default defineConfig({
     // webNavigation: a frame of the page was loaded (forms are often in one), see lib/forms.ts.
     // webRequest: the requests of the panel's tab around a press in a form, only observed (lib/form-traffic.ts).
     // unlimitedStorage: the copy of the analyses (IndexedDB) is never evicted; shows no warning.
-    permissions: ['sidePanel', 'storage', 'unlimitedStorage', 'scripting', 'activeTab', 'tabs', 'webNavigation', 'webRequest'],
+    // alarms: the forms prepared ahead are looked for every 10 minutes (lib/form-prep.ts); shows no warning.
+    permissions: ['sidePanel', 'storage', 'unlimitedStorage', 'scripting', 'activeTab', 'tabs', 'webNavigation', 'webRequest', 'alarms'],
     host_permissions: ['<all_urls>'],
     action: { default_title: 'JobPanic: less effort, less panic' },
   },

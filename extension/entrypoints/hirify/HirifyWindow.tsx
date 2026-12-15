@@ -23,7 +23,7 @@ import { type Decision, type Decisions, type QueueItem, elsewhere, hirifyPage, i
 import type { Later } from '../../../shared/marks.ts';
 import { canonicalUrl } from '../../../shared/urls.ts';
 import { decidedPages, vacancies } from '../../lib/dashboard.ts';
-import { dashboard, syncMemory } from '../../lib/engine-client.ts';
+import { dashboard, prepareFormsNow, syncMemory } from '../../lib/engine-client.ts';
 import { likelyAction, linkedByDuplicate } from '../../lib/likely.ts';
 import { useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { laterMarks, setLater as setLaterMark, setOutcome, userMarks } from '../../lib/duplicates.ts';
@@ -203,6 +203,8 @@ export function HirifyWindow() {
   // The companion prepares the vacancy shown and the next ones: going on here moves that part of the queue.
   useEffect(() => {
     if (item) void loadSettings().then((s) => hirifyPrepare(s, itemKey(item))).catch((e) => logProblem('Hirify queue: position not sent', e));
+    // The forms of the vacancies analysed ahead (lib/form-prep.ts): the background takes them in and prepares them.
+    if (item) void prepareFormsNow();
   }, [item && itemKey(item)]);
   current.current = item ? itemKey(item) : '';
   useEffect(() => {

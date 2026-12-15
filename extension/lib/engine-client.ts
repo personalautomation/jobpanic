@@ -1,3 +1,4 @@
+import type { PreparedForm } from '../../shared/form-prep.ts';
 // The panel's side of the engine (lib/engine.ts runs in the background).
 import { tr } from '../../shared/i18n.ts';
 import type { ChatTurn } from '../../shared/chat.ts';
@@ -90,7 +91,11 @@ export type EngineRequest =
   /** id: the analysis it is for (session id or clientId), here and in 'source'. */
   | { op: 'web'; id: string; vacancy: WebVacancy }
   | { op: 'source'; id: string; result: SourceResult }
-  | { op: 'form'; form: SavedForm };
+  | { op: 'form'; form: SavedForm }
+  /** Prepare the forms of the analyses that want one (the timer, the Hirify window). */
+  | { op: 'prepForms' }
+  /** The form prepared for the page at `url`, or null. */
+  | { op: 'formPrep'; url: string };
 
 /**
  * A new build was copied over the files of the running extension: a page opened after that is new, but the
@@ -127,6 +132,8 @@ export const saveDirect = (clientId: string) => ask<Saved>({ op: 'save', clientI
 export const checkRepeat = (page: PageCapture, since?: string) => ask<Checked>({ op: 'check', page, since });
 export const searchBoards = (company: string, title: string) => ask<Candidate[]>({ op: 'boards', company, title });
 export const searchWebDirect = (id: string, vacancy: WebVacancy) => ask<WebSearch | Refused>({ op: 'web', id, vacancy });
+export const prepareFormsNow = () => ask<void>({ op: 'prepForms' }).catch((e) => logProblem('forms not prepared', e));
+export const formPrepFor = (url: string) => ask<PreparedForm | null>({ op: 'formPrep', url });
 export const saveSource = (id: string, result: SourceResult) =>
   ask<void>({ op: 'source', id, result }).catch((e) => logProblem('source not saved', e));
 export const saveForm = (form: SavedForm) => ask<void>({ op: 'form', form });

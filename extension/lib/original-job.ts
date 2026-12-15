@@ -2,7 +2,7 @@
 // that panel, so it is not lost when the panel that was clicked goes away (the user's decision, 2026-12-03).
 import { readHirifyReveal, saveHirifyContacts } from './companion.ts';
 import { keepBack } from './hirify-back.ts';
-import { revealedKey } from './hirify-queue.ts';
+import { autoRevealedKey, revealedKey } from './hirify-queue.ts';
 import { saveSource } from './engine-client.ts';
 import { type Revealed, hirifyOriginalText, revealHirify } from './hirify.ts';
 import { messageOf } from '../../shared/problems.ts';
@@ -61,7 +61,10 @@ async function revealAndSave(s: Settings, slug: string, id: string | undefined):
 export type SavedReveal = Pick<Revealed, 'links' | 'contacts'>;
 export async function savedReveal(slug: string, id?: string): Promise<SavedReveal | undefined> {
   const k = revealedKey(slug);
-  const kept = (await browser.storage.local.get(k))[k] as SavedReveal | undefined;
+  const auto = autoRevealedKey(slug);
+  const got = await browser.storage.local.get([k, auto]);
+  // The background's reveal for the form prepared ahead: shown, it decides nothing (the click on "Apply" does).
+  const kept = (got[k] ?? got[auto]) as SavedReveal | undefined;
   if (kept || !id) return kept;
   const { revealed } = await readHirifyReveal(await loadSettings(), id).catch((e) => (void logProblem('Hirify reveal not read from the companion', e, { sessionId: id }), { revealed: null })); // off: not known here
   if (revealed) await browser.storage.local.set({ [k]: revealed });

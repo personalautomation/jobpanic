@@ -173,6 +173,15 @@ export function ProfileEditor({ c, set, saved, part = 'all' }: { c: UserConfig; 
       >
         <Rule rows={8} value={c.fit} onChange={(fit) => set({ ...c, fit })} />
       </Field>
+      <Field
+        label={tr('Ответы для форм заявок', 'Answers for application forms')}
+        help={tr(
+          'Ваши ответы на обычные вопросы форм: имя, телефон, адрес, право на работу, нужна ли виза, ожидания по зарплате (в какой валюте и за какой период), когда можете выйти, откуда узнали, анкеты о поле и т. п. Для вакансий с баллом выше 50 форма готовится заранее: по этим ответам, профилю и резюме, и заполняется, когда вы открываете её с панелью. Пишите по строке на факт.',
+          'Your answers to the usual questions of forms: name, phone, address, the right to work, whether you need a visa, the pay you expect (currency and period), when you can start, how you heard of the job, demographics and the like. For vacancies scoring above 50 the form is prepared ahead from these answers, the profile and the resumes, and filled in when you open it with the panel. One fact a line.',
+        )}
+      >
+        <Rule rows={10} value={c.applicationFacts ?? ''} onChange={(applicationFacts) => set({ ...c, applicationFacts })} />
+      </Field>
 
         </>
       )}

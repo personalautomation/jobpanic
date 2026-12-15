@@ -1,0 +1,40 @@
+// Runs in a page the background opened to prepare its form (lib/form-prep.ts): reads the fields as the recorder does
+// (form-scan.ts), and when there is no form yet, finds the button that leads to it ("Apply"). Nothing is typed here.
+import { type Found, closest, scan, squeeze } from './form-scan.ts';
+
+export interface PrepScan {
+  fields: Found['field'][];
+  /** The page's button to the form, when this frame has no form: a link to open, or one that was clicked. */
+  apply?: { href?: string; clicked?: boolean; text: string };
+}
+
+const APPLY =
+  /^(?:apply|apply now|apply here|apply online|start (?:your )?application|submit (?:your )?(?:application|cv|resume)|i'?m interested|candidat(?:ar|e)(?:-me|-se)?|candidatura(?: espontânea)?|aplicar(?: ahora| agora| ya)?|postuler|bewerben|jetzt bewerben|откликнуться|подать (?:заявку|отклик)|aplikuj)(?:\s+(?:to|for|on|a|à|ao|para|à|esta|este|this|the|our|cette|job|position|role|vacancy|opening|vaga|oferta|offer|now|here|online|já|agora|ahora))*[\s!.→›»>]*$/i;
+/** Another way in than the employer's form. */
+const NOT_APPLY = /linkedin|indeed|google|xing|seek|glassdoor|hirify|later|save|share|similar|alert|referr?al|friend/i;
+const SEARCH = /^(?:search|поиск|pesquisar|buscar)\b/i;
+
+/** Fields that make a form: three or more that are not a site search. */
+export const isForm = (fields: Found['field'][]) => fields.filter((f) => !SEARCH.test(f.question)).length >= 3;
+
+function applyButton(): HTMLElement | undefined {
+  const all = [...document.querySelectorAll<HTMLElement>('a, button, [role="button"], input[type="submit"], input[type="button"]')].filter((el) => {
+    if (!el.getClientRects().length || closest(el, '[id*="cookie" i], [class*="cookie" i], nav, footer')) return false;
+    const text = squeeze(el.innerText || (el as HTMLInputElement).value || el.getAttribute('aria-label') || '', 60);
+    return text.length <= 40 && APPLY.test(text) && !NOT_APPLY.test(`${text} ${(el as HTMLAnchorElement).href ?? ''}`);
+  });
+  // A link opens in this tab (one that opens another tab is followed here too); a button is clicked.
+  return all.find((el) => el instanceof HTMLAnchorElement && /^https?:/.test(el.href)) ?? all[0];
+}
+
+/** `click`: press the button to the form when there is no form here (a second call, after the first found none). */
+export function scanForPrep(click = false): PrepScan {
+  const fields = scan(new WeakMap()).map((f) => f.field);
+  if (isForm(fields)) return { fields };
+  const button = applyButton();
+  if (!button) return { fields };
+  const text = squeeze(button.innerText || (button as HTMLInputElement).value || '', 60);
+  if (button instanceof HTMLAnchorElement && /^https?:/.test(button.href) && button.href.split('#')[0] !== location.href.split('#')[0]) return { fields, apply: { href: button.href, text } };
+  if (click) button.click();
+  return { fields, apply: { clicked: click, text } };
+}

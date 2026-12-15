@@ -1,0 +1,192 @@
+// The background's side of the forms prepared ahead (shared/form-prep.ts, docs/forms.md): for each recent analysis with a
+// score above the threshold, not sent and without an outcome, it finds the employer's form, reads its fields in a
+// minimized window of its own, and has the model answer them. One at a time; each analysis once (a failure is kept, not
+// tried again by itself). Nothing is typed into the page here, and nothing is ever sent to the employer.
+import { type ModelFormAnswer, type PreparedForm, formPrompt, readFormAnswers, wantsPrep } from '../../shared/form-prep.ts';
+import { config } from '../../shared/config.ts';
+import { getLang } from '../../shared/i18n.ts';
+import type { MemoryEntry } from '../../shared/handoff.ts';
+import { messageOf } from '../../shared/problems.ts';
+import { RESUMES_FILE } from '../../shared/prompt.ts';
+import { hostOf, isLinkedIn } from '../../shared/urls.ts';
+import { isForm, type PrepScan } from './form-apply.ts';
+import { autoRevealedKey, revealedKey } from './hirify-queue.ts';
+import { hirifySlug, revealHirify } from './hirify.ts';
+import { logProblem } from './problems.ts';
+import type { Settings } from './settings.ts';
+import { waitForLoad } from './source.ts';
+import * as store from './store.ts';
+
+export interface PrepDeps {
+  /** The vacancy was sent or given an outcome: nothing to prepare. */
+  decided: (id: string) => Promise<boolean>;
+  /** The model's answers (from the browser with an API key, else by the companion). */
+  answer: (system: string, user: string) => Promise<{ answers: ModelFormAnswer[]; costUsd: number | null }>;
+  /** To the companion, into the analysis's session (form-prep.json); false when it is off (sent later). */
+  save: (p: PreparedForm) => Promise<boolean>;
+}
+
+const LOAD_MS = 25_000;
+/** After the page says it is loaded: its script draws the form. */
+const SETTLE_MS = 3000;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** A window of its own, minimized: no tab appears in the user's window. A tab in the back when Chrome refuses it. */
+async function openHidden(url: string): Promise<{ tabId: number; close: () => Promise<void> }> {
+  try {
+    const w = await browser.windows.create({ url, focused: false, state: 'minimized' });
+    const tabId = w?.tabs?.[0]?.id;
+    const windowId = w?.id;
+    if (windowId === undefined || tabId === undefined) throw new Error('no tab in the window');
+    return { tabId, close: () => browser.windows.remove(windowId).catch(() => {}) };
+  } catch {
+    const t = await browser.tabs.create({ url, active: false });
+    return { tabId: t.id!, close: () => browser.tabs.remove(t.id!).catch(() => {}) };
+  }
+}
+
+interface FrameScan extends PrepScan {
+  frameId: number;
+}
+
+/** Every frame's fields (a form is often in one); `click`: press the button to the form in that frame. */
+async function scanTab(tabId: number, click?: number): Promise<FrameScan[]> {
+  const found =
+    click === undefined
+      ? await browser.scripting.executeScript({ target: { tabId, allFrames: true }, files: ['/form-prep.js'] })
+      : await browser.scripting.executeScript({ target: { tabId, frameIds: [click] }, func: () => (globalThis as { jobpanicPrep?: (c: boolean) => unknown }).jobpanicPrep?.(true) });
+  return found.flatMap((f) => (f.result ? [{ ...(f.result as PrepScan), frameId: f.frameId }] : []));
+}
+
+/** The form's fields on the page, following its "Apply" button up to twice; empty when there is none. */
+async function findForm(tabId: number): Promise<{ fields: PrepScan['fields']; url: string }> {
+  for (let hop = 0; ; hop++) {
+    await sleep(SETTLE_MS);
+    const frames = await scanTab(tabId);
+    const forms = frames.filter((f) => isForm(f.fields));
+    const url = (await browser.tabs.get(tabId)).url ?? '';
+    if (forms.length) return { fields: forms.flatMap((f) => f.fields), url };
+    const way = frames.find((f) => f.frameId === 0 && f.apply) ?? frames.find((f) => f.apply);
+    if (!way?.apply || hop >= 2) return { fields: [], url };
+    if (way.apply.href) {
+      await browser.tabs.update(tabId, { url: way.apply.href });
+      await waitForLoad(tabId, LOAD_MS, url);
+    } else {
+      await scanTab(tabId, way.frameId);
+      await waitForLoad(tabId, 8000, url); // a click may load another page, or only open the form here
+    }
+  }
+}
+
+/** Hirify's reveal for the form: the user's own when there is one, else the background's (one of the day's allowance). */
+async function revealFor(s: Settings, slug: string): Promise<{ links: string[]; contacts: string[] }> {
+  const keys = [revealedKey(slug), autoRevealedKey(slug)];
+  const got = await browser.storage.local.get(keys);
+  const known = (got[keys[0]!] ?? got[keys[1]!]) as { links: string[]; contacts: string[] } | undefined;
+  if (known) return known;
+  const r = await revealHirify(s.hirifyKey, slug);
+  const kept = { links: r.links, contacts: r.contacts };
+  await browser.storage.local.set({ [autoRevealedKey(slug)]: kept });
+  return kept;
+}
+
+/** The page to look for the form on: Hirify's link, the original found, or the analysis's own. */
+function pageOf(row: { url: string }, data: MemoryEntry['data']): string {
+  const src = data.source;
+  return src?.url && (src.status === 'found' || src.status === 'already_source') ? src.url : row.url;
+}
+
+async function prepare(s: Settings, row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'], deps: PrepDeps): Promise<PreparedForm> {
+  const id = store.stableId(row);
+  const base = { id, ...(row.id !== row.clientId && { sessionId: row.id }), at: new Date().toISOString() };
+  const slug = hirifySlug(row.url);
+  let reveal: PreparedForm['reveal'];
+  let start: string;
+  if (slug) {
+    if (!s.hirifyKey) return { ...base, status: 'skipped' };
+    reveal = await revealFor(s, slug);
+    const link = reveal.links.find((l) => !isLinkedIn(l));
+    if (!link) return { ...base, status: reveal.links.length ? 'skipped' : 'contacts', reveal };
+    start = link;
+  } else start = pageOf(row, data);
+  if (!/^https?:/.test(start) || isLinkedIn(start)) return { ...base, status: 'skipped', reveal };
+
+  const tab = await openHidden(start);
+  let form: Awaited<ReturnType<typeof findForm>>;
+  try {
+    await waitForLoad(tab.tabId, LOAD_MS);
+    form = await findForm(tab.tabId);
+  } finally {
+    await tab.close();
+  }
+  const where = { startUrl: start, formUrl: form.url || start, ...(reveal && { reveal }) };
+  if (!form.fields.length) return { ...base, ...where, status: 'noform' };
+
+  const c = config();
+  const rules = await store.getRules().catch(() => undefined);
+  const v = data.result.vacancy;
+  const fields = form.fields.map(({ key, section, question, type, required, options, hint }) => ({ key, section, question, type, required, ...(options && { options }), ...(hint && { hint }) }));
+  const { system, user } = formPrompt({
+    facts: c.applicationFacts ?? '', profile: c.profile, resumes: rules?.[RESUMES_FILE],
+    vacancy: { company: v.company, title: v.position || v.title, text: row.description, url: where.formUrl }, fields, lang: getLang(),
+  });
+  const { answers, costUsd } = await deps.answer(system, user);
+  return { ...base, ...where, status: 'ready', fields: readFormAnswers(fields, answers), costUsd };
+}
+
+/** The analyses to prepare now: recent, above the threshold, not prepared yet, not decided. */
+async function todo(deps: PrepDeps): Promise<{ row: Omit<MemoryEntry, 'data'>; data: MemoryEntry['data'] }[]> {
+  const done = new Set((await store.listPreps()).map((p) => p.id));
+  const rows = (await store.listVacancies()) as Omit<MemoryEntry, 'data'>[];
+  const out = [];
+  for (const row of rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
+    if (done.has(store.stableId(row)) || !wantsPrep({ url: row.url, createdAt: row.createdAt, score: 100 })) continue; // the score is in the answer: read only for these
+    const data = await store.getAnswer(row.id);
+    if (!data?.result || !wantsPrep({ url: row.url, createdAt: row.createdAt, score: data.result.score?.value })) continue;
+    if (await deps.decided(row.id)) continue;
+    out.push({ row, data });
+  }
+  return out;
+}
+
+/** The prepared forms the companion has not saved yet. */
+export async function sendPreps(deps: Pick<PrepDeps, 'save'>): Promise<void> {
+  for (const p of (await store.listPreps()).filter((x) => !x.sent)) {
+    const row = await store.findRow(p.id);
+    // Not saved yet as a session (it waits in the queue): sent once it is.
+    if (!row || row.id === row.clientId) continue;
+    const { sent, ...prep } = p;
+    if (!(await deps.save({ ...prep, sessionId: row.id }))) return;
+    await store.prepSent(p);
+  }
+}
+
+let running: Promise<void> | undefined;
+let again = false;
+
+/** Prepares what there is to prepare, one at a time; called again while it works, it looks once more at the end. */
+export function prepareForms(s: Settings, deps: PrepDeps): Promise<void> {
+  if (running) {
+    again = true;
+    return running;
+  }
+  running = (async () => {
+    do {
+      again = false;
+      for (const { row, data } of await todo(deps)) {
+        let p: PreparedForm;
+        try {
+          p = await prepare(s, row, data, deps);
+        } catch (e) {
+          void logProblem('form not prepared', e, { sessionId: store.stableId(row), site: hostOf(row.url) });
+          p = { id: store.stableId(row), at: new Date().toISOString(), status: 'failed', error: messageOf(e) };
+        }
+        await store.putPrep(p);
+      }
+      await sendPreps(deps).catch((e) => logProblem('prepared forms not sent', e));
+    } while (again);
+  })().finally(() => {
+    running = undefined;
+  });
+  return running;
+}
