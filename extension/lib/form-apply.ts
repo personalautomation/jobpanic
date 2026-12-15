@@ -12,6 +12,8 @@ const APPLY =
   /^(?:apply|apply now|apply here|apply online|start (?:your )?application|submit (?:your )?(?:application|cv|resume)|i'?m interested|candidat(?:ar|e)(?:-me|-se)?|candidatura(?: espontânea)?|aplicar(?: ahora| agora| ya)?|postuler|bewerben|jetzt bewerben|откликнуться|подать (?:заявку|отклик)|aplikuj)(?:\s+(?:to|for|on|a|à|ao|para|à|esta|este|this|the|our|cette|job|position|role|vacancy|opening|vaga|oferta|offer|now|here|online|já|agora|ahora))*[\s!.→›»>]*$/i;
 /** Another way in than the employer's form. */
 const NOT_APPLY = /linkedin|indeed|google|xing|seek|glassdoor|hirify|later|save|share|similar|alert|referr?al|friend/i;
+/** What may send the application by itself: followed when a link, never pressed. */
+const ONE_CLICK = /submit|send|enviar|envoyer|senden|откликнуться|подать|отправить/i;
 const SEARCH = /^(?:search|поиск|pesquisar|buscar)\b/i;
 
 /** Fields that make a form: three or more that are not a site search. */
@@ -35,6 +37,11 @@ export function scanForPrep(click = false): PrepScan {
   if (!button) return { fields };
   const text = squeeze(button.innerText || (button as HTMLInputElement).value || '', 60);
   if (button instanceof HTMLAnchorElement && /^https?:/.test(button.href) && button.href.split('#')[0] !== location.href.split('#')[0]) return { fields, apply: { href: button.href, text } };
+  // Pressed only when it can only open the form: never in a form, never what may send (one-click applications), never a
+  // link to another scheme (mailto:, tel:: a mail client on the desktop).
+  const href = button.getAttribute('href');
+  const safe = !closest(button, 'form') && !ONE_CLICK.test(text) && (!(button instanceof HTMLAnchorElement) || !href || /^(#|javascript:|https?:)/i.test(href));
+  if (!safe) return { fields };
   if (click) button.click();
   return { fields, apply: { clicked: click, text } };
 }

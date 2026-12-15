@@ -21,6 +21,7 @@ export function useForms() {
   const [filled, setFilled] = useState<Record<Confidence, number>>();
   const watch = useRef<FormsWatch | undefined>(undefined);
   const asked = useRef(new Set<string>());
+  const tabRaw = useRef('');
   // Read by the recorder's messages, never shown.
   const now = useRef<{ tabUrl: string; analysed: string; owner?: FormOwner; forms: typeof forms }>({ tabUrl: '', analysed: '', forms: [] });
 
@@ -43,11 +44,14 @@ export function useForms() {
   /** The tab is at this address: its form, when one was prepared for it (once a panel). */
   const onTabUrl = useCallback((url: string) => {
     now.current.tabUrl = canonicalUrl(url);
+    tabRaw.current = url;
     if (!/^https?:/.test(url) || asked.current.has(url) || watch.current === undefined) return;
     asked.current.add(url);
     formPrepFor(url).then(
       (p) => {
-        if (!p?.fields || !watch.current) return;
+        // Not prepared yet (the analysis was just made): asked again when a form shows here.
+        if (!p?.fields) return void asked.current.delete(url);
+        if (!watch.current) return;
         setPrep((was) => was ?? p);
         watch.current.fill(p.fields);
       },
@@ -68,6 +72,7 @@ export function useForms() {
     const w = (watch.current = watchForms(
       TAB_ID,
       ({ record, pages }) => {
+        onTabUrl(tabRaw.current);
         const { tabUrl, analysed, owner, forms } = now.current;
         const known = forms.find((f) => f.record.id === record.id);
         // The application is often on another page than the job; but this is another job for certain.

@@ -63,8 +63,10 @@ export async function savedReveal(slug: string, id?: string): Promise<SavedRevea
   const k = revealedKey(slug);
   const auto = autoRevealedKey(slug);
   const got = await browser.storage.local.get([k, auto]);
-  // The background's reveal for the form prepared ahead: shown, it decides nothing (the click on "Apply" does).
-  const kept = (got[k] ?? got[auto]) as SavedReveal | undefined;
+  // The background's reveal for the form prepared ahead: shown only with a link, since it decides nothing and saves no
+  // contacts: the click on "Apply" does. Contacts alone wait for the user's own reveal (a repeat one is free).
+  const mine = got[auto] as SavedReveal | undefined;
+  const kept = (got[k] ?? (mine?.links.length ? mine : undefined)) as SavedReveal | undefined;
   if (kept || !id) return kept;
   const { revealed } = await readHirifyReveal(await loadSettings(), id).catch((e) => (void logProblem('Hirify reveal not read from the companion', e, { sessionId: id }), { revealed: null })); // off: not known here
   if (revealed) await browser.storage.local.set({ [k]: revealed });

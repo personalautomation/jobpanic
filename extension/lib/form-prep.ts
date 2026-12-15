@@ -12,6 +12,8 @@ import { hostOf, isLinkedIn } from '../../shared/urls.ts';
 import { isForm, type PrepScan } from './form-apply.ts';
 import { autoRevealedKey, revealedKey } from './hirify-queue.ts';
 import { hirifySlug, revealHirify } from './hirify.ts';
+import { CompanionOffline, hirifyPrepared } from './companion.ts';
+import { duplicateKey, laterMarks, outcomeOf, userMarks } from './duplicates.ts';
 import { logProblem } from './problems.ts';
 import type { Settings } from './settings.ts';
 import { waitForLoad } from './source.ts';
@@ -134,16 +136,29 @@ async function prepare(s: Settings, row: Omit<MemoryEntry, 'data'>, data: Memory
   return { ...base, ...where, status: 'ready', fields: readFormAnswers(fields, answers), costUsd };
 }
 
+/**
+ * Decided by the user without an application: an outcome or "Later" on the vacancy, or left in the Hirify window (read;
+ * the companion keeps it: off, not known here).
+ */
+async function passedOver(s: Settings): Promise<(url: string) => boolean> {
+  const [marks, later, seen] = await Promise.all([userMarks(), laterMarks(), hirifyPrepared(s).then((r) => r.seen, () => [] as string[])]);
+  return (url) => {
+    const slug = hirifySlug(url);
+    return !!outcomeOf(marks, [url]) || !!later[duplicateKey(url)] || (!!slug && seen.some((k) => k.endsWith(`:${slug}`)));
+  };
+}
+
 /** The analyses to prepare now: recent, above the threshold, not prepared yet, not decided. */
-async function todo(deps: PrepDeps): Promise<{ row: Omit<MemoryEntry, 'data'>; data: MemoryEntry['data'] }[]> {
+async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntry, 'data'>; data: MemoryEntry['data'] }[]> {
   const done = new Set((await store.listPreps()).map((p) => p.id));
+  const passed = await passedOver(s);
   const rows = (await store.listVacancies()) as Omit<MemoryEntry, 'data'>[];
   const out = [];
   for (const row of rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
     if (done.has(store.stableId(row)) || !wantsPrep({ url: row.url, createdAt: row.createdAt, score: 100 })) continue; // the score is in the answer: read only for these
     const data = await store.getAnswer(row.id);
     if (!data?.result || !wantsPrep({ url: row.url, createdAt: row.createdAt, score: data.result.score?.value })) continue;
-    if (await deps.decided(row.id)) continue;
+    if (passed(row.url) || (await deps.decided(row.id))) continue;
     out.push({ row, data });
   }
   return out;
@@ -173,11 +188,12 @@ export function prepareForms(s: Settings, deps: PrepDeps): Promise<void> {
   running = (async () => {
     do {
       again = false;
-      for (const { row, data } of await todo(deps)) {
+      for (const { row, data } of await todo(s, deps)) {
         let p: PreparedForm;
         try {
           p = await prepare(s, row, data, deps);
         } catch (e) {
+          if (e instanceof CompanionOffline) continue; // the answer needs the companion: tried again when it is on
           void logProblem('form not prepared', e, { sessionId: store.stableId(row), site: hostOf(row.url) });
           p = { id: store.stableId(row), at: new Date().toISOString(), status: 'failed', error: messageOf(e) };
         }
