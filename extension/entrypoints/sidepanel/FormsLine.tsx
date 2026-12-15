@@ -48,20 +48,24 @@ export function useForms() {
     if (!/^https?:/.test(url) || asked.current.has(url) || watch.current === undefined) return;
     asked.current.add(url);
     const since = Date.now();
-    const ask = () => formPrepFor(url).then(
-      (p) => {
-        // Not prepared yet (the analysis was just made, or "Apply" was just pressed: docs/forms.md): asked again every
-        // 10 s for 5 minutes while the tab stays here, then with the next change of a form here.
-        if (!p?.fields) {
-          if (Date.now() - since < 5 * 60_000 && tabRaw.current === url) return void setTimeout(() => (watch.current ? void ask() : asked.current.delete(url)), 10_000);
-          return void asked.current.delete(url);
-        }
-        if (!watch.current) return;
-        setPrep((was) => was ?? p);
-        watch.current.fill(p.fields);
-      },
-      (e) => logProblem('prepared form not read', e, { site: hostOf(url) }),
-    );
+    const ask = (): Promise<void> | void => {
+      if (!watch.current || tabRaw.current !== url) return void asked.current.delete(url);
+      return formPrepFor(url).then(
+        (p) => {
+          // Not prepared yet (the analysis was just made, or "Apply" was just pressed: docs/forms.md): asked again every
+          // 10 s for 5 minutes while the tab stays here, then with the next change of a form here.
+          if (!p?.fields) {
+            if (Date.now() - since < 5 * 60_000) return void setTimeout(ask, 10_000);
+            return void asked.current.delete(url);
+          }
+          // The tab has moved on meanwhile: this form is not its page's.
+          if (!watch.current || tabRaw.current !== url) return void asked.current.delete(url);
+          setPrep((was) => was ?? p);
+          watch.current.fill(p.fields);
+        },
+        (e) => logProblem('prepared form not read', e, { site: hostOf(url) }),
+      );
+    };
     void ask();
   }, []);
   /** The analysis of this page is shown (`owner`), or begins. */
@@ -115,6 +119,9 @@ const MARKS: Record<Confidence, string> = { sure: '✓', unsure: '?', unknown: '
 export function PreparedLine({ prep, filled, attach }: { prep?: PreparedForm; filled?: Record<Confidence, number>; attach?: (why: string) => ReactNode }) {
   if (!prep?.fields) return null;
   const all = prepCounts(prep.fields);
+  // The resume goes to one file field: the one named so, else the first (a cover letter's is not it).
+  const files = prep.fields.filter((f) => f.type === 'file');
+  const resumeField = (files.find((f) => /\b(?:cv|resumes?|résumé|curriculum)\b|резюме/i.test(f.question)) ?? files[0])?.key;
   return (
     <details className="banner small forms info">
       <summary title={tr('Ответы подготовлены заранее, по вашим «Ответам для форм», профилю и резюме. Зелёные поля — уверен, жёлтые — проверьте, красные — не знаю. Форма не отправляется сама.', 'The answers were prepared ahead from your “Answers for application forms”, the profile and the resumes. Green fields: sure; yellow: check them; red: not known. The form is never sent by itself.')}>
@@ -128,7 +135,7 @@ export function PreparedLine({ prep, filled, attach }: { prep?: PreparedForm; fi
         {prep.fields.map((f) => (
           <div key={f.key} title={f.why}>
             {MARKS[f.confidence]} {f.question || '?'}: <b>{f.answer === null ? '—' : answerText(f.answer)}</b>{' '}
-            {f.type === 'file' && attach ? attach(f.why) : <span className="muted">{f.why}</span>}
+            {f.key === resumeField && attach ? attach(f.why) : <span className="muted">{f.why}</span>}
           </div>
         ))}
       </div>

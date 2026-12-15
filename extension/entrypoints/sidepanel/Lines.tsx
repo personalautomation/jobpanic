@@ -212,7 +212,7 @@ export const CopyCvPathButton = ({ app }: { app: Application }) => (
 );
 
 /** The resume to attach: its PDF once the changes are accepted (made then), else the copy in Word. */
-const cvPath = (app: Application) => `${app.folder}\\${app.status === 'prepared' ? app.cvFile : app.cvFile.replace(/\.docx$/i, '.pdf')}`;
+const cvPath = (app: Application) => `${app.folder}\\${app.readyAt ? app.cvFile.replace(/\.docx$/i, '.pdf') : app.cvFile}`;
 
 /**
  * A file field of the prepared form (FormsLine.tsx): without a copy of the resume a click makes it as the link of the

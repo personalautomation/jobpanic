@@ -43,8 +43,9 @@ application forms"), the rest are answered by the model from the facts, the prof
   (`PREP_DAYS`: no paid run over the history), or, whatever its score and age, one the user applies to: «↗ Откликнуться»
   in the Hirify window or «Принять все правки» (the user's decision, 2026-12-15; `prepFor` → `wantPrep`, `prepWanted` in
   storage.local, not checked against the Hirify window's `passed`; also any whose resume's changes were accepted in the
-  last 3 days, by the browser's copy of the applications: `readyAt`, `accepted` in PrepDeps; of such a vacancy only its
-  newest analysis, and none once one of them has its form); neither sent nor with an outcome, nor "Later", nor left in the Hirify window
+  last 3 days, by the browser's copy of the applications: `readyAt`, `accepted` in PrepDeps; ); one form a vacancy: its analyses
+  are one by the application's analyses or by their page (`postingKey`), and only the newest that can be prepared is, none once
+  one of them has its form; neither sent nor with an outcome, nor "Later", nor left in the Hirify window
   (`passed` in the companion's Hirify decisions, kept for good, the browser's copy `hirifyPassed`: `passedOver`), not LinkedIn (it fights scraping), not a letter. Each once
   (`preps` in IndexedDB, by the analysis's stable id): ready, contacts, noform, skipped or failed, never tried again by
   itself; one whose answer needs the companion while it is off is not stored, so tried again. `shared/form-prep.ts` (`wantsPrep`), `extension/lib/form-prep.ts` (`prepareForms`).
@@ -59,7 +60,7 @@ application forms"), the rest are answered by the model from the facts, the prof
   followed (a link opened, a button pressed, but never one in a form, one that may send by itself — "Submit", "Откликнуться" — or a mailto:/tel: link), at most twice. No form = `noform` (a login, Workday's account).
 - The answers: one call (the analysis's model, effort low; from the browser with an API key, else the companion's
   `/forms/answer`), the rules generic in `FORM_SYSTEM`, at most 80 fields, files never (the resume is the user's to
-  attach; in the panel's list a file field's «приложите файл сами» (`AttachCv`, with the companion) copies the path of
+  attach; in the panel's list a file field's «приложите файл сами» (`AttachCv`, with the companion; only on the field named resume or CV, else the first file field) copies the path of
   the vacancy folder's resume on a click, its PDF once the changes are accepted, else the .docx copy, with «Принять все
   правки» and «Отклик отправлен» under it in one row; without a copy the click makes it as the template line's link does (the folder, Word), the user's
   decision, 2026-12-15). Each answer has `confidence`: sure, unsure or unknown, and `why` in the interface language; a choice must be

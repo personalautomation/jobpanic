@@ -2,7 +2,7 @@
 // score above the threshold, not sent and without an outcome, it finds the employer's form, reads its fields in a
 // minimized window of its own, and has the model answer them. One at a time; each analysis once (a failure is kept, not
 // tried again by itself). Nothing is typed into the page here, and nothing is ever sent to the employer.
-import { type ModelFormAnswer, type PreparedForm, formPrompt, mayPrep, readFormAnswers, wantsPrep } from '../../shared/form-prep.ts';
+import { type ModelFormAnswer, type PreparedForm, formPrompt, mayPrep, postingKey, readFormAnswers, wantsPrep } from '../../shared/form-prep.ts';
 import { config } from '../../shared/config.ts';
 import { getLang } from '../../shared/i18n.ts';
 import type { MemoryEntry } from '../../shared/handoff.ts';
@@ -165,28 +165,30 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
   const done = new Set((await store.listPreps()).map((p) => p.id));
   const rows = (await store.listVacancies()) as Omit<MemoryEntry, 'data'>[];
   const wantedIds = ((await browser.storage.local.get(WANTED))[WANTED] ?? {}) as Record<string, string>;
-  // "Accept all changes" pressed before the click was remembered, or elsewhere (Word, the dashboard): the same. A
-  // vacancy has several analyses: only its newest one (rows go newest first), and none once one of them has its form.
+  // "Accept all changes" pressed before the click was remembered, or elsewhere (Word, the dashboard): the same.
   const groupOf = new Map<string, number>();
   (await deps.accepted()).forEach((ids, n) => ids.forEach((id) => groupOf.set(id, n)));
-  const groupDone = new Set<number>();
-  for (const row of rows) {
-    const g = groupOf.get(row.id) ?? (row.clientId ? groupOf.get(row.clientId) : undefined);
-    if (g !== undefined && done.has(store.stableId(row))) groupDone.add(g);
-  }
+  const idsOf = (row: Omit<MemoryEntry, 'data'>) => [row.id, ...(row.clientId ? [row.clientId] : [])];
+  // One form a vacancy: its analyses are one by its application's group or its page (postingKey), and only the newest
+  // one that can be prepared is (rows go newest first); none once one of them has its form.
+  const keysOf = (row: Omit<MemoryEntry, 'data'>) => [
+    postingKey(row.url) || row.url,
+    ...idsOf(row).flatMap((id) => (groupOf.has(id) ? [`group:${groupOf.get(id)}`] : [])),
+  ];
+  const taken = new Set(rows.filter((r) => done.has(store.stableId(r))).flatMap(keysOf));
   let passed: ((url: string) => boolean) | undefined; // asks the companion: only once one passes the score
   const out = [];
   for (const row of rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
-    const g = groupOf.get(row.id) ?? (row.clientId ? groupOf.get(row.clientId) : undefined);
-    const byAccept = g !== undefined && !groupDone.has(g);
-    if (g !== undefined) groupDone.add(g);
-    const wanted = byAccept || row.id in wantedIds || (!!row.clientId && row.clientId in wantedIds);
-    if (done.has(store.stableId(row)) || !(wanted || mayPrep(row))) continue; // the score is in the answer: read only for these
+    const keys = keysOf(row);
+    if (done.has(store.stableId(row)) || keys.some((k) => taken.has(k))) continue;
+    const wanted = idsOf(row).some((id) => groupOf.has(id) || id in wantedIds);
+    if (!(wanted || mayPrep(row))) continue; // the score is in the answer: read only for these
     const data = await store.getAnswer(row.id);
     if (!data?.result || !wantsPrep({ url: row.url, createdAt: row.createdAt, score: data.result.score?.value, wanted })) continue;
     // The user's own "Apply" is no passing over.
     if (!wanted && (passed ??= await passedOver(s))(row.url)) continue;
     if (await deps.decided(row.id)) continue;
+    keys.forEach((k) => taken.add(k));
     out.push({ row, data });
   }
   return out;
