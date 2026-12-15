@@ -22,6 +22,8 @@ import * as store from './store.ts';
 export interface PrepDeps {
   /** The vacancy was sent or given an outcome: nothing to prepare. */
   decided: (id: string) => Promise<boolean>;
+  /** The ids of the analyses whose resume's changes were accepted lately (the user applies), not sent yet. */
+  accepted: () => Promise<Set<string>>;
   /** The model's answers (from the browser with an API key, else by the companion). */
   answer: (system: string, user: string) => Promise<{ answers: ModelFormAnswer[]; costUsd: number | null }>;
   /** To the companion, into the analysis's session (form-prep.json); false when it is off (sent later). */
@@ -160,10 +162,12 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
   const done = new Set((await store.listPreps()).map((p) => p.id));
   const rows = (await store.listVacancies()) as Omit<MemoryEntry, 'data'>[];
   const wantedIds = ((await browser.storage.local.get(WANTED))[WANTED] ?? {}) as Record<string, string>;
+  // "Accept all changes" pressed before the click was remembered, or elsewhere (Word, the dashboard): the same.
+  for (const id of await deps.accepted()) wantedIds[id] ??= '';
   let passed: ((url: string) => boolean) | undefined; // asks the companion: only once one passes the score
   const out = [];
   for (const row of rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
-    const wanted = !!wantedIds[row.id] || (!!row.clientId && !!wantedIds[row.clientId]);
+    const wanted = row.id in wantedIds || (!!row.clientId && row.clientId in wantedIds);
     if (done.has(store.stableId(row)) || !(wanted || mayPrep(row))) continue; // the score is in the answer: read only for these
     const data = await store.getAnswer(row.id);
     if (!data?.result || !wantsPrep({ url: row.url, createdAt: row.createdAt, score: data.result.score?.value, wanted })) continue;

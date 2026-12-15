@@ -7,7 +7,7 @@ import { type ModelResult, renderReport, resultSchema } from '../../shared/analy
 import { builtInRule, keepConfig, loadUserConfig, storedConfig } from './user-config.ts';
 import { config } from '../../shared/config.ts';
 import { boardCandidates } from './boards.ts';
-import { type ModelFormAnswer, type PreparedForm, formSchema, prepForUrl } from '../../shared/form-prep.ts';
+import { type ModelFormAnswer, PREP_DAYS, type PreparedForm, formSchema, prepForUrl } from '../../shared/form-prep.ts';
 import { type PrepDeps, prepareForms, sendPreps, wantPrep } from './form-prep.ts';
 import { type SentBefore, isNamed, sentTo } from '../../shared/company.ts';
 import { callApi, chatParams, checkRefusal } from '../../shared/api.ts';
@@ -367,6 +367,11 @@ function prepDeps(s: Settings): PrepDeps {
     decided: async (id) => {
       const a = (await status(id)).application;
       return !!a && (!!a.appliedAt || !!a.outcome);
+    },
+    accepted: async () => {
+      const since = Date.now() - PREP_DAYS * 86_400_000;
+      const apps = (await store.getHistory())?.applications ?? [];
+      return new Set(apps.filter((a) => a.readyAt && Date.parse(a.readyAt) > since && !a.appliedAt && !a.outcome).flatMap((a) => a.sessionIds));
     },
     answer: async (system, user) => {
       // As with the analysis: what the API refuses to the browser is left to the companion.
