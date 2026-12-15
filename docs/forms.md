@@ -55,8 +55,10 @@ application forms"), the rest are answered by the model from the facts, the prof
   followed (a link opened, a button pressed, but never one in a form, one that may send by itself — "Submit", "Откликнуться" — or a mailto:/tel: link), at most twice. No form = `noform` (a login, Workday's account).
 - The answers: one call (the analysis's model, effort low; from the browser with an API key, else the companion's
   `/forms/answer`), the rules generic in `FORM_SYSTEM`, at most 80 fields, files never (the resume is the user's to
-  attach; in the panel's list a file field's «приложите файл сами» copies the path of the vacancy folder's resume on a click
-  (`cvPath`: its PDF once the changes are accepted, else the .docx copy), when the vacancy has a folder). Each answer has `confidence`: sure, unsure or unknown, and `why` in the interface language; a choice must be
+  attach; in the panel's list a file field's «приложите файл сами» (`AttachCv`, with the companion) copies the path of
+  the vacancy folder's resume on a click, its PDF once the changes are accepted, else the .docx copy, with «Принять все
+  правки» beside it; without a copy the click makes it as the template line's link does (the folder, Word), the user's
+  decision, 2026-12-15). Each answer has `confidence`: sure, unsure or unknown, and `why` in the interface language; a choice must be
   one of the field's options (`pickOption`), or it is unknown. Kept in the browser and sent to the companion into the
   session as `form-prep.json` (`/sessions/:id/form-prep`, once the analysis has its session).
 - Filling: when the panel is open on a page whose address is the job's or its form's (`prepForUrl`, `postingKey`: `/apply`,

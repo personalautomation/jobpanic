@@ -23,7 +23,8 @@ import { canonicalUrl, hostOf, isLinkedIn, postJobLink, sameLink } from '../../.
 import { tooShort } from '../../../shared/match.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { Analysis, type LoadingStep, type Link, type State, type StateOf, appOf } from './Analysis.tsx';
-import { FormsLine, PreparedLine, cvPath, useForms } from './FormsLine.tsx';
+import { FormsLine, PreparedLine, useForms } from './FormsLine.tsx';
+import { AttachCv } from './Lines.tsx';
 import { History } from './History.tsx';
 import { searchedSources, unfinishedSources } from './SourceBar.tsx';
 import { TAB_ID, panelTab, waitTabComplete } from './tab.ts';
@@ -316,7 +317,11 @@ export default function App() {
           </button>
         </div>
       )}
-      <PreparedLine prep={prep} filled={filled} cv={cvPath(shownApp)} />
+      <PreparedLine
+        prep={prep}
+        filled={filled}
+        attach={state.kind === 'done' && state.link === 'ok' ? (why) => <AttachCv text={why} sessionId={state.data.sessionId} app={shownApp} onChange={(a) => setLive(state.data.sessionId, a)} /> : undefined}
+      />
       <FormsLine forms={forms} error={formsError} />
       {view === 'history' ? <History onApplied={onApplication} /> : view === 'mail' ? <Mail key={mailCheck} onChanged={onApplication} /> : (
         <>

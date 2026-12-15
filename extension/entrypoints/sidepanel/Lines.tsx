@@ -209,6 +209,56 @@ export const CopyCvPathButton = ({ app }: { app: Application }) => (
   <CopyButton className="narrow" text={`${app.folder}\\${app.cvFile}`} label="📋" doneLabel="✓" title={tr('Скопировать путь к итоговому резюме', 'Copy the path to the final resume')} />
 );
 
+/** The resume to attach: its PDF once the changes are accepted (made then), else the copy in Word. */
+const cvPath = (app: Application) => `${app.folder}\\${app.status === 'prepared' ? app.cvFile : app.cvFile.replace(/\.docx$/i, '.pdf')}`;
+
+/**
+ * A file field of the prepared form (FormsLine.tsx): without a copy of the resume a click makes it as the link of the
+ * template line does (the folder, the copy open in Word); with one it copies its path, to paste into the page's file
+ * dialog, and "Accept all changes" is beside it.
+ */
+export function AttachCv({ text, sessionId, app, onChange }: { text: string; sessionId: string; app: Application | null; onChange: (a: Application) => void }) {
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const copy = (path: string) =>
+    navigator.clipboard.writeText(path).then(
+      () => setMsg(`✓ ${tr('Скопировано', 'Copied')}`),
+      // Word may have taken the focus while the copy was made: the next click copies.
+      () => setMsg(''),
+    );
+  const has = !!app?.cvFile;
+  return (
+    <>
+      <a
+        href="#"
+        title={has ? `${tr('Скопировать путь к резюме', 'Copy the resume’s path')}: ${cvPath(app!)}` : tr('Создать папку вакансии, скопировать туда мастер-резюме и открыть в Word', 'Create the vacancy folder, copy the master resume there and open it in Word')}
+        onClick={async (e) => {
+          e.preventDefault();
+          if (busy) return;
+          if (has) return void copy(cvPath(app!));
+          setBusy(true);
+          setMsg('…');
+          try {
+            const r = await prepareCv(await loadSettings(), sessionId);
+            onChange(r.application);
+            setMsg(r.note ?? '');
+            await copy(cvPath(r.application));
+          } catch (err) {
+            void logProblem('resume not prepared', err, { sessionId });
+            setMsg(messageOf(err));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {text} {has ? '📋' : '✎'}
+      </a>
+      {msg && <span className="muted small"> {msg}</span>}
+      {has && <div><AcceptButton sessionId={sessionId} app={app!} onChange={onChange} /></div>}
+    </>
+  );
+}
+
 /** "Sent" mark: the user confirms the application went out (letters may have set it before: shared/marks.ts sentByProof). */
 export function AppliedButton({ sessionId, app, queued, stay, onChange }: {
   sessionId: string;
