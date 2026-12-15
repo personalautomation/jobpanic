@@ -45,6 +45,9 @@ const SAME_PRESS_MS = 1500;
 /** A bigger file is not read for its hash. */
 const HASH_BYTES = 30 * 1024 * 1024;
 
+/** After the page's `load`: what its scripts do then (a form reset, a widget drawn) is done first. */
+const LOADED_MS = 500;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const here = () => canonicalUrl(location.href) || location.href;
 
 export function recordForms(): void {
@@ -137,9 +140,15 @@ export function recordForms(): void {
     if (filling) return void (fillAgain = true);
     filling = true;
     let did = false;
-    const focused = document.activeElement; // a list is typed into: the user's own place is given back
+    let focused: Element | null = null;
 
     try {
+      // Not before the page has loaded: Contact Form 7 on a cached page resets its form on `load` (plexusrs.com,
+      // 2026-12-15), which empties what was put in without an event.
+      if (document.readyState !== 'complete') await new Promise((r) => addEventListener('load', r, { once: true }));
+      await sleep(LOADED_MS);
+      focused = document.activeElement; // a list is typed into: the user's own place is given back
+
       do {
         fillAgain = false;
         for (const f of scan(picked)) {
