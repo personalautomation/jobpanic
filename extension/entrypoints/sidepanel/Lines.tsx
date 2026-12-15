@@ -215,9 +215,9 @@ const cvPath = (app: Application) => `${app.folder}\\${app.status === 'prepared'
 /**
  * A file field of the prepared form (FormsLine.tsx): without a copy of the resume a click makes it as the link of the
  * template line does (the folder, the copy open in Word); with one it copies its path, to paste into the page's file
- * dialog, and "Accept all changes" is beside it.
+ * dialog, and "Accept all changes" and "Application sent" are under it, in one row.
  */
-export function AttachCv({ text, sessionId, app, onChange }: { text: string; sessionId: string; app: Application | null; onChange: (a: Application) => void }) {
+export function AttachCv({ text, sessionId, app, onChange }: { text: string; sessionId: string; app: Application | null; onChange: (a: Application | null) => void }) {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const copy = (path: string) =>
@@ -254,7 +254,12 @@ export function AttachCv({ text, sessionId, app, onChange }: { text: string; ses
         {text} {has ? '📋' : '✎'}
       </a>
       {msg && <span className="muted small"> {msg}</span>}
-      {has && <div><AcceptButton sessionId={sessionId} app={app!} onChange={onChange} /></div>}
+      {has && (
+        <div className="accept-row">
+          <AcceptButton sessionId={sessionId} app={app!} onChange={onChange} />
+          <AppliedButton sessionId={sessionId} app={app} onChange={onChange} />
+        </div>
+      )}
     </>
   );
 }
