@@ -22,6 +22,7 @@ export function useForms() {
   const watch = useRef<FormsWatch | undefined>(undefined);
   const asked = useRef(new Set<string>());
   const tabRaw = useRef('');
+  const lastRecord = useRef('');
   // Read by the recorder's messages, never shown.
   const now = useRef<{ tabUrl: string; analysed: string; owner?: FormOwner; forms: typeof forms }>({ tabUrl: '', analysed: '', forms: [] });
 
@@ -49,7 +50,7 @@ export function useForms() {
     asked.current.add(url);
     formPrepFor(url).then(
       (p) => {
-        // Not prepared yet (the analysis was just made): asked again when a form shows here.
+        // Not prepared yet (the analysis was just made): asked again when another form is recorded here.
         if (!p?.fields) return void asked.current.delete(url);
         if (!watch.current) return;
         setPrep((was) => was ?? p);
@@ -72,7 +73,8 @@ export function useForms() {
     const w = (watch.current = watchForms(
       TAB_ID,
       ({ record, pages }) => {
-        onTabUrl(tabRaw.current);
+        if (record.id !== lastRecord.current) onTabUrl(tabRaw.current);
+        lastRecord.current = record.id;
         const { tabUrl, analysed, owner, forms } = now.current;
         const known = forms.find((f) => f.record.id === record.id);
         // The application is often on another page than the job; but this is another job for certain.
@@ -90,7 +92,7 @@ export function useForms() {
       setFilled,
     ));
     // The tab's address may have come before the recorders.
-    if (TAB_ID) void browser.tabs.get(TAB_ID).then((t) => t.url && onTabUrl(t.url)).catch(() => {});
+    void browser.tabs.get(TAB_ID).then((t) => t.url && onTabUrl(t.url)).catch(() => {});
     return () => {
       w();
       watch.current = undefined;

@@ -12,7 +12,7 @@ export const PREP_MIN_SCORE = 50;
 /** Only analyses this recent: no paid run over the whole history when the feature starts. */
 export const PREP_DAYS = 3;
 /** Fields of one form sent to the model at most (a Workday form can have 140, most of them its history). */
-export const PREP_MAX_FIELDS = 80;
+const PREP_MAX_FIELDS = 80;
 
 export type Confidence = 'sure' | 'unsure' | 'unknown';
 
@@ -50,7 +50,7 @@ export interface PreparedForm {
 }
 
 /** The analysis as the background has it: enough to choose and to answer. */
-export interface PrepCandidate {
+interface PrepCandidate {
   url: string;
   createdAt: string;
   score?: number;
@@ -58,7 +58,10 @@ export interface PrepCandidate {
 
 /** Whether an analysis gets a form prepared: a score above the threshold, recent, and a page that may lead to a form. */
 export function wantsPrep(a: PrepCandidate, now = Date.now()): boolean {
-  if (typeof a.score !== 'number' || a.score <= PREP_MIN_SCORE) return false;
+  return typeof a.score === 'number' && a.score > PREP_MIN_SCORE && mayPrep(a, now);
+}
+/** The part of `wantsPrep` known without the analysis's answer: recent, and a page that may lead to a form. */
+export function mayPrep(a: Pick<PrepCandidate, 'url' | 'createdAt'>, now = Date.now()): boolean {
   if (now - Date.parse(a.createdAt) > PREP_DAYS * 86_400_000) return false;
   return !!a.url && !a.url.startsWith('gmail:') && !a.url.startsWith('linkedin:') && !isLinkedIn(a.url);
 }
@@ -174,7 +177,7 @@ export interface ModelFormAnswer {
 }
 
 /** The fields the model answers: not files (the resume is the user's to attach), at most PREP_MAX_FIELDS. */
-export const askedFields = (fields: Omit<PreparedField, 'answer' | 'confidence' | 'why'>[]) => fields.filter((f) => f.type !== 'file').slice(0, PREP_MAX_FIELDS);
+const askedFields = (fields: Omit<PreparedField, 'answer' | 'confidence' | 'why'>[]) => fields.filter((f) => f.type !== 'file').slice(0, PREP_MAX_FIELDS);
 
 const LANG_NAME = { ru: 'Russian', en: 'English' } as const;
 

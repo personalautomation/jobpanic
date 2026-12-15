@@ -139,4 +139,3 @@ export const unmarkAll = () => [...before.keys()].forEach(unmark);
 /** Already answered on the page (by the site, a parsed resume, or the user): left as it is. */
 export const hasAnswer = (a: FormAnswer) => (Array.isArray(a) ? a.length > 0 : typeof a === 'boolean' ? a : a.trim() !== '');
 
-export type { PreparedField };

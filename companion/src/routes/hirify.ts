@@ -7,9 +7,9 @@ import { findSession } from '../vacancy-match.ts';
 import { audit } from '../audit.ts';
 import type { AuditEntry } from '../../../shared/mail.ts';
 import { HIRIFY_BOT, hirifyArrivals, hirifyQueue, markHirifyRead } from '../telegram.ts';
-import { HIRIFY_FILE, isAutoReveal, isRevealed, readHirifyFile } from '../telegram-send.ts';
+import { HIRIFY_FILE, isRevealed, readHirifyFile } from '../telegram-send.ts';
 import { type Folders, type Settings, rootDirOf, sessionsDirOf, jsonOr400, fromTelegram, bodyOf } from './common.ts';
-import { type Prepared, messageOfKey } from '../../../shared/hirify.ts';
+import { PASSED_MAX, type Prepared, messageOfKey, slugOfKey } from '../../../shared/hirify.ts';
 import { canonicalUrl } from '../../../shared/urls.ts';
 import { prepareHirify, readDecisions, readPrepared, writeDecisions } from '../hirify-prepare.ts';
 import { saveSettings, savedSettings } from '../saved-settings.ts';
@@ -50,7 +50,7 @@ export function hirifyRoutes(app: Hono) {
     const links = strings(b.links);
     const dir = findSession(sessionsDirOf(b), c.req.param('id')!);
     if (!dir || !(contacts.length || links.length)) return { saved: false };
-    if (auto && fs.existsSync(path.join(dir, HIRIFY_FILE)) && !isAutoReveal(dir)) return { saved: false };
+    if (auto && readHirifyFile(dir)?.auto === false) return { saved: false };
     fs.writeFileSync(path.join(dir, HIRIFY_FILE), JSON.stringify({ at: new Date().toISOString(), links, contacts, ...(auto && { auto }) }, null, 2));
     return { saved: true };
   }));
@@ -58,7 +58,8 @@ export function hirifyRoutes(app: Hono) {
   /** What the reveal gave for the analysis, kept here; null when it was not revealed (or the companion did not get it). */
   app.post('/sessions/:id/hirify/read', jsonOr400(async (c) => {
     const dir = findSession(sessionsDirOf(await bodyOf<Folders>(c)), c.req.param('id')!);
-    return { revealed: dir && !isAutoReveal(dir) ? readHirifyFile(dir) : null }; // the background's is the browser's to show
+    const f = dir ? readHirifyFile(dir) : null;
+    return { revealed: f && !f.auto ? { links: f.links, contacts: f.contacts } : null }; // the background's is the browser's to show
   }));
 
   /** The queue's state: what is prepared (without the texts), the decisions not yet marked read, the item the window shows. */
@@ -107,7 +108,7 @@ export function hirifyRoutes(app: Hono) {
     const keys = Array.isArray(b.keys) ? b.keys.filter((k): k is string => typeof k === 'string') : [];
     const rootDir = rootDirOf(b);
     const now = readDecisions(rootDir);
-    const passed = [...new Set([...(now.passed ?? []), ...keys.map((k) => k.slice(k.indexOf(':') + 1))])].slice(-2000);
+    const passed = [...new Set([...(now.passed ?? []), ...keys.map(slugOfKey)])].slice(-PASSED_MAX);
     writeDecisions(rootDir, { ...now, seen: [...new Set([...now.seen, ...keys])], passed });
     return {};
   }));

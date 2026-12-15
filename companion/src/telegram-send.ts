@@ -21,30 +21,23 @@ const inText = (text: string, username: string) => new RegExp(`(?<![A-Za-z0-9_])
 
 /** What Hirify gave for an analysis (`<session>/hirify.json`): the Telegram usernames among its contacts. */
 export const HIRIFY_FILE = 'hirify.json';
-/** What the reveal gave for the analysis in `dir` (one saved before 2026-12-09 has only its Telegram contacts); null when not revealed. */
-export function readHirifyFile(dir: string): { links: string[]; contacts: string[] } | null {
+/** What the reveal gave for the analysis in `dir` (one saved before 2026-12-09 has only its Telegram contacts); null when not revealed. `auto`: the background's (docs/hirify.md), which decides nothing in the queue. */
+export function readHirifyFile(dir: string): { links: string[]; contacts: string[]; auto: boolean } | null {
   try {
-    const { links, contacts } = JSON.parse(fs.readFileSync(path.join(dir, HIRIFY_FILE), 'utf8')) as { links?: unknown; contacts?: unknown };
+    const { links, contacts, auto } = JSON.parse(fs.readFileSync(path.join(dir, HIRIFY_FILE), 'utf8')) as { links?: unknown; contacts?: unknown; auto?: unknown };
     const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
-    return { links: strings(links), contacts: strings(contacts) };
+    return { links: strings(links), contacts: strings(contacts), auto: auto === true };
   } catch {
     return null;
   }
 }
 /** Revealed ones, known: hirify.json is written, never taken away (files on /mnt/c are slow to look for). */
 const revealedIds = new Set<string>();
-/** Whether hirify.json in `dir` is the background's reveal (`auto`), which decides nothing in the queue. */
-export function isAutoReveal(dir: string): boolean {
-  try {
-    return (JSON.parse(fs.readFileSync(path.join(dir, HIRIFY_FILE), 'utf8')) as { auto?: unknown }).auto === true;
-  } catch {
-    return false;
-  }
-}
 /** Whether the analysis `id` (its folder's name) was revealed by the user (the background's reveal does not count). */
 export function isRevealed(sessionsDir: string, id: string): boolean {
   if (revealedIds.has(id)) return true;
-  const yes = fs.existsSync(path.join(sessionsDir, id, HIRIFY_FILE)) && !isAutoReveal(path.join(sessionsDir, id));
+  const f = fs.existsSync(path.join(sessionsDir, id, HIRIFY_FILE)) ? readHirifyFile(path.join(sessionsDir, id)) : null;
+  const yes = !!f && !f.auto;
   if (yes) revealedIds.add(id);
   return yes;
 }

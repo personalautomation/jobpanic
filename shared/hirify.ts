@@ -54,6 +54,9 @@ export type QueueItem = HirifyQueueItem & { mail?: MailOffer };
 /** A vacancy of the queue: its message in Telegram and its slug (a letter: 0 and its thread). */
 export const itemKey = (i: Pick<HirifyQueueItem, 'messageId' | 'slug'>) => `${i.messageId}:${i.slug}`;
 export const messageOfKey = (key: string) => Number(key.split(':')[0]);
+export const slugOfKey = (key: string) => key.slice(key.indexOf(':') + 1);
+/** How many vacancies left in the window are kept (`passed`). */
+export const PASSED_MAX = 2000;
 /** `messageId` 0: no message in Telegram. */
 export const mailItem = (o: MailOffer): QueueItem => ({ messageId: 0, at: o.at, slug: `mail-${o.threadId}`, title: `${o.subject} · ${o.from}`, mail: o });
 /** The letter as the analysis reads it: its thread, with the senders (the address to answer is one of them). */

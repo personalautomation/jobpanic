@@ -2,7 +2,7 @@
 // that panel, so it is not lost when the panel that was clicked goes away (the user's decision, 2026-12-03).
 import { readHirifyReveal, saveHirifyContacts } from './companion.ts';
 import { keepBack } from './hirify-back.ts';
-import { autoRevealedKey, revealedKey } from './hirify-queue.ts';
+import { keptReveals, revealedKey } from './hirify-queue.ts';
 import { saveSource } from './engine-client.ts';
 import { type Revealed, hirifyOriginalText, revealHirify } from './hirify.ts';
 import { messageOf } from '../../shared/problems.ts';
@@ -60,21 +60,18 @@ async function revealAndSave(s: Settings, slug: string, id: string | undefined):
 /** What an earlier reveal of the vacancy gave: the browser's copy, else the companion's of its analysis `id` (then copied here). */
 export type SavedReveal = Pick<Revealed, 'links' | 'contacts'>;
 export async function savedReveal(slug: string, id?: string): Promise<SavedReveal | undefined> {
-  const k = revealedKey(slug);
-  const auto = autoRevealedKey(slug);
-  const got = await browser.storage.local.get([k, auto]);
-  if (got[k]) return got[k] as SavedReveal;
+  const { mine, auto: auto_ } = await keptReveals(slug);
+  if (mine) return mine;
   // The background's reveal for the form prepared ahead (the user's decision, 2026-12-15: shown): it decides nothing (the
   // click on "Apply", a sending or "read" does), but its contacts go with the analysis as the user's reveal's would, so
   // that "✈ Send in Telegram" offers them and they are linked (`hirify.json`).
-  const auto_ = got[auto] as SavedReveal | undefined;
   if (auto_) {
     if (id && auto_.contacts.length) void loadSettings().then((s) => saveHirifyContacts(s, id, { ...auto_, auto: true })).catch((e) => logProblem('Hirify contacts not saved', e, { sessionId: id }));
     return auto_;
   }
   if (!id) return undefined;
   const { revealed } = await readHirifyReveal(await loadSettings(), id).catch((e) => (void logProblem('Hirify reveal not read from the companion', e, { sessionId: id }), { revealed: null })); // off: not known here
-  if (revealed) await browser.storage.local.set({ [k]: revealed });
+  if (revealed) await browser.storage.local.set({ [revealedKey(slug)]: revealed });
   return revealed ?? undefined;
 }
 

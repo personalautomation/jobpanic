@@ -2,7 +2,7 @@
 // score above the threshold, not sent and without an outcome, it finds the employer's form, reads its fields in a
 // minimized window of its own, and has the model answer them. One at a time; each analysis once (a failure is kept, not
 // tried again by itself). Nothing is typed into the page here, and nothing is ever sent to the employer.
-import { type ModelFormAnswer, type PreparedForm, formPrompt, readFormAnswers, wantsPrep } from '../../shared/form-prep.ts';
+import { type ModelFormAnswer, type PreparedForm, formPrompt, mayPrep, readFormAnswers, wantsPrep } from '../../shared/form-prep.ts';
 import { config } from '../../shared/config.ts';
 import { getLang } from '../../shared/i18n.ts';
 import type { MemoryEntry } from '../../shared/handoff.ts';
@@ -10,7 +10,7 @@ import { messageOf } from '../../shared/problems.ts';
 import { RESUMES_FILE } from '../../shared/prompt.ts';
 import { hostOf, isLinkedIn } from '../../shared/urls.ts';
 import { isForm, type PrepScan } from './form-apply.ts';
-import { autoRevealedKey, keepPassed, revealedKey } from './hirify-queue.ts';
+import { autoRevealedKey, keepPassed, keptReveals } from './hirify-queue.ts';
 import { hirifySlug, revealHirify } from './hirify.ts';
 import { CompanionOffline, companionUp, hirifyPrepared } from './companion.ts';
 import { duplicateKey, laterMarks, outcomeOf, userMarks } from './duplicates.ts';
@@ -82,10 +82,8 @@ async function findForm(tabId: number): Promise<{ fields: PrepScan['fields']; ur
 
 /** Hirify's reveal for the form: the user's own when there is one, else the background's (one of the day's allowance). */
 async function revealFor(s: Settings, slug: string): Promise<{ links: string[]; contacts: string[] }> {
-  const keys = [revealedKey(slug), autoRevealedKey(slug)];
-  const got = await browser.storage.local.get(keys);
-  const known = (got[keys[0]!] ?? got[keys[1]!]) as { links: string[]; contacts: string[] } | undefined;
-  if (known) return known;
+  const { mine, auto } = await keptReveals(slug);
+  if (mine ?? auto) return (mine ?? auto)!;
   const r = await revealHirify(s.hirifyKey, slug);
   const kept = { links: r.links, contacts: r.contacts };
   await browser.storage.local.set({ [autoRevealedKey(slug)]: kept });
@@ -152,13 +150,14 @@ async function passedOver(s: Settings): Promise<(url: string) => boolean> {
 /** The analyses to prepare now: recent, above the threshold, not prepared yet, not decided. */
 async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntry, 'data'>; data: MemoryEntry['data'] }[]> {
   const done = new Set((await store.listPreps()).map((p) => p.id));
-  const passed = await passedOver(s);
   const rows = (await store.listVacancies()) as Omit<MemoryEntry, 'data'>[];
+  let passed: ((url: string) => boolean) | undefined; // asks the companion: only once one passes the score
   const out = [];
   for (const row of rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
-    if (done.has(store.stableId(row)) || !wantsPrep({ url: row.url, createdAt: row.createdAt, score: 100 })) continue; // the score is in the answer: read only for these
+    if (done.has(store.stableId(row)) || !mayPrep(row)) continue; // the score is in the answer: read only for these
     const data = await store.getAnswer(row.id);
     if (!data?.result || !wantsPrep({ url: row.url, createdAt: row.createdAt, score: data.result.score?.value })) continue;
+    passed ??= await passedOver(s);
     if (passed(row.url) || (await deps.decided(row.id))) continue;
     out.push({ row, data });
   }
@@ -167,8 +166,11 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
 
 /** The prepared forms the companion has not saved yet. */
 export async function sendPreps(deps: Pick<PrepDeps, 'save'>): Promise<void> {
-  for (const p of (await store.listPreps()).filter((x) => !x.sent)) {
-    const row = await store.findRow(p.id);
+  const unsent = (await store.listPreps()).filter((x) => !x.sent);
+  if (!unsent.length) return;
+  const rows = await store.listVacancies();
+  for (const p of unsent) {
+    const row = rows.find((r) => r.id === p.id || r.clientId === p.id);
     // Not saved yet as a session (it waits in the queue): sent once it is.
     if (!row || row.id === row.clientId) continue;
     const { sent, ...prep } = p;

@@ -13,7 +13,7 @@ import { saveForm } from '../forms.ts';
 import { type Folders, rootDirOf, sessionsDirOf, noSessions, sessionIdOf, folderOfForms, formPlaced, bodyOf } from './common.ts';
 
 /** The form prepared ahead for an analysis (shared/form-prep.ts): in its session. */
-export const FORM_PREP_FILE = 'form-prep.json';
+const FORM_PREP_FILE = 'form-prep.json';
 
 export function formsRoutes(app: Hono) {
   /** A form the user is filling in: sent again with every change, the whole record each time (of its markup only what is new). */

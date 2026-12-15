@@ -1,6 +1,6 @@
 // The Hirify queue in the browser: what to decide and what may be marked read in Telegram. A decision is the vacancy's
 // attribute (shared/hirify.ts decisionsOf); only "read in the window" is kept by the companion.
-import { type Decisions, type QueueItem, decisionsOf, itemKey, pageOf } from '../../shared/hirify.ts';
+import { type Decisions, PASSED_MAX, type QueueItem, decisionsOf, itemKey, pageOf } from '../../shared/hirify.ts';
 import type { Outcome } from '../../shared/marks.ts';
 import type { HirifyQueueItem } from '../../shared/telegram.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
@@ -14,11 +14,17 @@ export const revealedKey = (slug: string) => `hirifyRevealed:${slug}`;
  * decides the vacancy in the queue and this one does not (the user did nothing yet). The window shows it all the same.
  */
 export const autoRevealedKey = (slug: string) => `hirifyAutoRevealed:${slug}`;
+/** The reveals kept in the browser for the vacancy: the user's and the background's. */
+export async function keptReveals(slug: string): Promise<{ mine?: KeptReveal; auto?: KeptReveal }> {
+  const got = await browser.storage.local.get([revealedKey(slug), autoRevealedKey(slug)]);
+  return { mine: got[revealedKey(slug)] as KeptReveal | undefined, auto: got[autoRevealedKey(slug)] as KeptReveal | undefined };
+}
+export type KeptReveal = { links: string[]; contacts: string[] };
 /** The browser's copy of the vacancies left in the window (`passed` of the companion's decisions, the master copy). */
-export const PASSED_KEY = 'hirifyPassed';
+const PASSED_KEY = 'hirifyPassed';
 export async function keepPassed(slugs: string[]): Promise<string[]> {
   const was = ((await browser.storage.local.get(PASSED_KEY))[PASSED_KEY] as string[] | undefined) ?? [];
-  const all = [...new Set([...was, ...slugs])].slice(-2000);
+  const all = [...new Set([...was, ...slugs])].slice(-PASSED_MAX);
   if (slugs.some((x) => !was.includes(x))) await browser.storage.local.set({ [PASSED_KEY]: all });
   return all;
 }

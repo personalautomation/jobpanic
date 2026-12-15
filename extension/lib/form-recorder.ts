@@ -125,7 +125,7 @@ export function recordForms(): void {
     const starts = !r.startedAt && (start || fields.some((f) => f.byUser));
     if (starts) r.startedAt = new Date().toISOString();
     if (r.startedAt && (changed || starts)) send(r);
-    if (plan) void fill().catch(failed);
+    if (plan && found.some((f) => !tried.has(f.field.key))) void fill().catch(failed);
   }
 
   /**

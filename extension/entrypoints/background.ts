@@ -28,7 +28,8 @@ export default defineBackground(() => {
   // The forms prepared ahead (lib/form-prep.ts): the analyses the companion made ahead come in by themselves. An old
   // manifest (a build copied over a running extension) has no such permission: its API is undefined.
   if (browser.alarms) {
-    void browser.alarms.create('form-prep', { periodInMinutes: 10, delayInMinutes: 1 });
+    // Once: created again by each start of the worker, it would fire a minute after every one.
+    void browser.alarms.get('form-prep').then((a) => { if (!a) return browser.alarms.create('form-prep', { periodInMinutes: 10, delayInMinutes: 1 }); });
     browser.alarms.onAlarm.addListener((a) => {
       if (a.name === 'form-prep') void handle({ op: 'prepForms' }).catch((e) => logProblem('forms not prepared', e));
     });

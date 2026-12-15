@@ -226,7 +226,7 @@ export const getHistory = () => tx<(HistoryData & { at: string }) | undefined>('
 export const putHistory = (h: HistoryData) => tx('readwrite', (s) => void s.kv.put({ ...h, at: new Date().toISOString() }, 'history'));
 
 /** A form prepared ahead; `sent` once the companion has saved it in its session. */
-export type StoredPrep = PreparedForm & { sent?: boolean };
+type StoredPrep = PreparedForm & { sent?: boolean };
 export const listPreps = () => tx<StoredPrep[]>('readonly', (s) => s.preps.getAll());
 export const putPrep = (p: StoredPrep) => tx('readwrite', (s) => void s.preps.put(p));
 /** Saved by the companion: only as it was sent (one prepared again meanwhile stays to send). */
