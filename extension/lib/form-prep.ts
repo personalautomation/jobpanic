@@ -8,7 +8,7 @@ import { getLang } from '../../shared/i18n.ts';
 import type { MemoryEntry } from '../../shared/handoff.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { RESUMES_FILE } from '../../shared/prompt.ts';
-import { hostOf, isLinkedIn } from '../../shared/urls.ts';
+import { hostOf, isLinkedIn, namesOneJob } from '../../shared/urls.ts';
 import { isForm, type PrepScan } from './form-apply.ts';
 import { autoRevealedKey, keepPassed, keptReveals } from './hirify-queue.ts';
 import { hirifySlug, revealHirify } from './hirify.ts';
@@ -162,7 +162,9 @@ export async function wantPrep(id: string): Promise<void> {
 
 /** The analyses to prepare now: wanted by the user, or recent and above the threshold; not prepared yet, not decided. */
 async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntry, 'data'>; data: MemoryEntry['data'] }[]> {
-  const done = new Set((await store.listPreps()).map((p) => p.id));
+  const preps = await store.listPreps();
+  const done = new Set(preps.map((p) => p.id));
+  const ready = new Set(preps.filter((p) => p.status === 'ready').map((p) => p.id));
   const rows = (await store.listVacancies()) as Omit<MemoryEntry, 'data'>[];
   const wantedIds = ((await browser.storage.local.get(WANTED))[WANTED] ?? {}) as Record<string, string>;
   // "Accept all changes" pressed before the click was remembered, or elsewhere (Word, the dashboard): the same.
@@ -170,12 +172,14 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
   (await deps.accepted()).forEach((ids, n) => ids.forEach((id) => groupOf.set(id, n)));
   const idsOf = (row: Omit<MemoryEntry, 'data'>) => [row.id, ...(row.clientId ? [row.clientId] : [])];
   // One form a vacancy: its analyses are one by its application's group or its page (postingKey), and only the newest
-  // one that can be prepared is (rows go newest first); none once one of them has its form.
+  // one that can be prepared is (rows go newest first); none once one of them has its form (status ready).
   const keysOf = (row: Omit<MemoryEntry, 'data'>) => [
-    postingKey(row.url) || row.url,
+    // A list's address is no one job's (namesOneJob): two vacancies analysed there stay two.
+    ...(namesOneJob(row.url) ? [postingKey(row.url) || row.url] : []),
     ...idsOf(row).flatMap((id) => (groupOf.has(id) ? [`group:${groupOf.get(id)}`] : [])),
   ];
-  const taken = new Set(rows.filter((r) => done.has(store.stableId(r))).flatMap(keysOf));
+  // Only a form found counts: a failed or formless try leaves a newer analysis of the vacancy free to try again.
+  const taken = new Set(rows.filter((r) => ready.has(store.stableId(r))).flatMap(keysOf));
   let passed: ((url: string) => boolean) | undefined; // asks the companion: only once one passes the score
   const out = [];
   for (const row of rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {

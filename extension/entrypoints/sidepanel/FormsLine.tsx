@@ -119,9 +119,10 @@ const MARKS: Record<Confidence, string> = { sure: '✓', unsure: '?', unknown: '
 export function PreparedLine({ prep, filled, attach }: { prep?: PreparedForm; filled?: Record<Confidence, number>; attach?: (why: string) => ReactNode }) {
   if (!prep?.fields) return null;
   const all = prepCounts(prep.fields);
-  // The resume goes to one file field: the one named so, else the first (a cover letter's is not it).
+  // The resume goes to one file field: the one named so, else the first that is not a letter's (cover, motivation).
   const files = prep.fields.filter((f) => f.type === 'file');
-  const resumeField = (files.find((f) => /\b(?:cv|resumes?|résumé|curriculum)\b|резюме/i.test(f.question)) ?? files[0])?.key;
+  const named = (re: RegExp) => files.find((f) => re.test(f.question));
+  const resumeField = (named(/(?<!\p{L})(?:cv|resumes?|résumé|curriculum|currículo|резюме)(?!\p{L})/iu) ?? files.find((f) => !/letter|carta|письмо/i.test(f.question)))?.key;
   return (
     <details className="banner small forms info">
       <summary title={tr('Ответы подготовлены заранее, по вашим «Ответам для форм», профилю и резюме. Зелёные поля — уверен, жёлтые — проверьте, красные — не знаю. Форма не отправляется сама.', 'The answers were prepared ahead from your “Answers for application forms”, the profile and the resumes. Green fields: sure; yellow: check them; red: not known. The form is never sent by itself.')}>
