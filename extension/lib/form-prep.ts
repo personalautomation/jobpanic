@@ -22,8 +22,11 @@ import * as store from './store.ts';
 export interface PrepDeps {
   /** The vacancy was sent or given an outcome: nothing to prepare. */
   decided: (id: string) => Promise<boolean>;
-  /** The ids of the analyses whose resume's changes were accepted lately (the user applies), not sent yet. */
-  accepted: () => Promise<Set<string>>;
+  /**
+   * The vacancies whose resume's changes were accepted lately (the user applies), not sent yet: each by the ids of all
+   * its analyses.
+   */
+  accepted: () => Promise<string[][]>;
   /** The model's answers (from the browser with an API key, else by the companion). */
   answer: (system: string, user: string) => Promise<{ answers: ModelFormAnswer[]; costUsd: number | null }>;
   /** To the companion, into the analysis's session (form-prep.json); false when it is off (sent later). */
@@ -162,12 +165,22 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
   const done = new Set((await store.listPreps()).map((p) => p.id));
   const rows = (await store.listVacancies()) as Omit<MemoryEntry, 'data'>[];
   const wantedIds = ((await browser.storage.local.get(WANTED))[WANTED] ?? {}) as Record<string, string>;
-  // "Accept all changes" pressed before the click was remembered, or elsewhere (Word, the dashboard): the same.
-  for (const id of await deps.accepted()) wantedIds[id] ??= '';
+  // "Accept all changes" pressed before the click was remembered, or elsewhere (Word, the dashboard): the same. A
+  // vacancy has several analyses: only its newest one (rows go newest first), and none once one of them has its form.
+  const groupOf = new Map<string, number>();
+  (await deps.accepted()).forEach((ids, n) => ids.forEach((id) => groupOf.set(id, n)));
+  const groupDone = new Set<number>();
+  for (const row of rows) {
+    const g = groupOf.get(row.id) ?? (row.clientId ? groupOf.get(row.clientId) : undefined);
+    if (g !== undefined && done.has(store.stableId(row))) groupDone.add(g);
+  }
   let passed: ((url: string) => boolean) | undefined; // asks the companion: only once one passes the score
   const out = [];
   for (const row of rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
-    const wanted = row.id in wantedIds || (!!row.clientId && row.clientId in wantedIds);
+    const g = groupOf.get(row.id) ?? (row.clientId ? groupOf.get(row.clientId) : undefined);
+    const byAccept = g !== undefined && !groupDone.has(g);
+    if (g !== undefined) groupDone.add(g);
+    const wanted = byAccept || row.id in wantedIds || (!!row.clientId && row.clientId in wantedIds);
     if (done.has(store.stableId(row)) || !(wanted || mayPrep(row))) continue; // the score is in the answer: read only for these
     const data = await store.getAnswer(row.id);
     if (!data?.result || !wantsPrep({ url: row.url, createdAt: row.createdAt, score: data.result.score?.value, wanted })) continue;

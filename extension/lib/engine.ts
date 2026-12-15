@@ -371,7 +371,7 @@ function prepDeps(s: Settings): PrepDeps {
     accepted: async () => {
       const since = Date.now() - PREP_DAYS * 86_400_000;
       const apps = (await store.getHistory())?.applications ?? [];
-      return new Set(apps.filter((a) => a.readyAt && Date.parse(a.readyAt) > since && !a.appliedAt && !a.outcome).flatMap((a) => a.sessionIds));
+      return apps.filter((a) => a.readyAt && Date.parse(a.readyAt) > since && !a.appliedAt && !a.outcome).map((a) => a.sessionIds);
     },
     answer: async (system, user) => {
       // As with the analysis: what the API refuses to the browser is left to the companion.
