@@ -110,7 +110,7 @@ export function hirifyRoutes(app: Hono) {
     const sessionsDir = sessionsDirOf(b);
     const r = await savedResponse(sessionsDir, p.sessionId, b, p.read.page, findMatches(sessionsDir, p.read.page));
     const own = savedSessions(sessionsDir).find((x) => x.id === p.sessionId);
-    const ahead = !!own?.ahead && own.url === canonicalUrl(p.read.page.url);
+    const ahead = !!own?.ahead && !!own.url && canonicalUrl(own.url) === canonicalUrl(p.read.page.url);
     return { prepared: p, ahead, result: ahead ? { ...r, cached: false, cachedAt: undefined, cachedBy: undefined } : r };
   }));
 

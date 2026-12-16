@@ -13,8 +13,8 @@ const JOB_PARAM = /id$|^(?:jk|token)$|(?:job|vacancy|posting|opening|req|requisi
 const TRACKING_NAME = /(?<!re)source|track(?:er|ing)/;
 /** The same by the whole value: LinkedIn, www.linkedin.com, LinkedIn Job Board (but not "LinkedIn Ads Specialist"). */
 const JOB_SITE_VALUE = /^(?:www\.)?(?:linkedin|indeed|glassdoor|wellfound|welcometothejungle)(?:\.[a-z]{2,3}){0,2}(?:[\s_-]*(?:jobs?|boards?|postings?))*$/i;
-/** A path part that says the id after it is a job's: jobs, job-ads, job_posts, JobDetail, externaljobs, vacancies. */
-const JOB_PART = /^(?:(?:external|internal)?jobs?(?:[_-]?(?:ads?|posts?|postings?|details?|offers?|openings?))?|vacanc(?:y|ies)|positions?|openings?|postings?|requisitions?)$/i;
+/** A path part that says the id after it is a job's: jobs, job-ads, job_posts, JobDetail, externaljobs, vacancies, careers. */
+const JOB_PART = /^(?:(?:external|internal)?jobs?(?:[_-]?(?:ads?|posts?|postings?|details?|offers?|openings?))?|vacanc(?:y|ies)|(?:open[_-]?)?positions?|openings?|postings?|requisitions?|careers?|opportunit(?:y|ies))$/i;
 /** A page's extension, which says nothing of the job: "pm-25557.aspx" is "pm-25557". */
 export const PAGE_EXT = /\.(?:aspx?|html?|php)$/i;
 /** A path part that starts with a number of 5 digits or more, or with a UUID: 1484063, 1484063-project-manager. */
@@ -96,14 +96,14 @@ export function canonicalUrl(url: string): string {
       const role = u.hash.match(/^#role=(.+)/)?.[1];
       return `${u.origin.toLowerCase()}${u.pathname.replace(/\/+$/, '').toLowerCase()}${role ? `#role=${role}` : ''}`;
     }
-    // The form's tab of an Ashby or Lever job is the same job: the original is found as the job, sent from the form.
-    const host = u.hostname.toLowerCase();
-    if (host === 'jobs.ashbyhq.com' || host === 'jobs.lever.co') u.pathname = u.pathname.replace(/^(\/[^/]+\/[0-9a-f-]{36})\/(?:application|apply)\/*$/i, '$1');
+    // The form's page of a job (…/123/apply, …/application) is the same job: the original is found as the job, sent from the form.
+    u.pathname = u.pathname.replace(FORM_SUFFIX, '') || '/';
     // A rule of the user's for the site (learned with «Неверно»): where its id is.
-    const own = ruleOf(config().urlRules ?? [], u);
+    const own = ruleFor(config().urlRules ?? [], u);
     const base = `${u.origin.toLowerCase()}${pathOf(u).toLowerCase()}`;
-    if (own?.kind === 'idParam' && own.param && u.searchParams.has(own.param))
-      return `${base}?${encodeURIComponent(own.param)}=${encodeURIComponent(u.searchParams.get(own.param)!)}`;
+    const id = own?.kind === 'idParam' ? paramOf(u, own.param) : undefined;
+    if (id !== undefined) return `${base}?${encodeURIComponent(own!.param!.toLowerCase())}=${encodeURIComponent(id)}`;
+    if (own?.kind === 'job') return base;
     if (own?.kind === 'idPath' && own.part) return `${u.origin.toLowerCase()}/${pathOf(u).split('/').filter(Boolean).slice(0, own.part).join('/').toLowerCase()}`;
     // Hash routes of single-page career sites (#/job/123, #!/jobs/9) identify the job too.
     let route = '';
@@ -136,7 +136,12 @@ const ATS_HOSTS = [
 /** The form's page after a job's address (…/123/apply, …/application, …/applications/new, …/apply.aspx): the job's. */
 export const FORM_SUFFIX = /\/(?:apply|application|applications\/new)(?:\.\w+)?\/*$/i;
 /** The path a rule is matched on: without the form's suffix and the trailing slash ('' for the root). */
-const pathOf = (u: URL) => u.pathname.replace(FORM_SUFFIX, '').replace(/\/+$/, '');
+export const pathOf = (u: URL) => u.pathname.replace(FORM_SUFFIX, '').replace(/\/+$/, '');
+/** A parameter's value by its name, case ignored (a saved key has it lowercased: jobParams), else undefined. */
+export const paramOf = (u: URL, name?: string): string | undefined => {
+  const n = name?.trim().toLowerCase();
+  return n ? [...u.searchParams].find(([k]) => k.toLowerCase() === n)?.[1] : undefined;
+};
 
 /**
  * A rule for one site's addresses: the built-in ones (URL_RULES) and the user's (the configuration's `urlRules`, proposed by
@@ -147,8 +152,9 @@ export interface UrlRule {
   host: string;
   /** A regular expression (case ignored) the path must match, without the form's suffix and the trailing slash; none: every path. */
   path?: string;
-  /** list: no vacancy. idParam: the vacancy is the parameter `param` (the key keeps the path and it alone). idPath: the path up to its part `part` (from 1). */
-  kind: 'list' | 'idParam' | 'idPath';
+  /** list: no vacancy. job: one vacancy, its whole path (a page the built-in rules take for a list). idParam: the vacancy is
+   * the parameter `param` (the key keeps the path and it alone). idPath: the path up to its part `part` (from 1). */
+  kind: 'list' | 'job' | 'idParam' | 'idPath';
   param?: string;
   part?: number;
   /** Why, in a few words. */
@@ -165,8 +171,9 @@ const LIST = '(?:careers?|jobs?|vacanc(?:y|ies)|vagas|carreiras?|karriere|join-u
 export const URL_RULES: UrlRule[] = [
   { host: '*', path: `^${LOCALE}${INDEX}$`, kind: 'list', note: "the site's root" },
   { host: '*', path: `/${LIST}${PAGE}${INDEX}$`, kind: 'list', note: 'a list of jobs' },
-  // A company's board on an ATS, where a closed job's link leads: the company alone, or with a list word.
-  ...ATS_HOSTS.map((host): UrlRule => ({ host, path: `^${LOCALE}/[^/]+(?:/${LIST})?$`, kind: 'list', note: "the company's board" })),
+  // A company's board on an ATS, where a closed job's link leads: the company alone, or with a list word. A locale before it
+  // only on Workday's (/en-US/External): elsewhere a short company name (jobs.lever.co/hp) would pass for one.
+  ...ATS_HOSTS.map((host): UrlRule => ({ host, path: `^${/workday/.test(host) ? LOCALE : ''}/[^/]+(?:/${LIST})?$`, kind: 'list', note: "the company's board" })),
   { host: 'join.com', path: '^/companies/[^/]+$', kind: 'list', note: "the company's board" },
   { host: 'comeet.com', path: '^/jobs/[^/]+$', kind: 'list', note: "the company's board" },
   { host: 'dover.com', path: '^/jobs/[^/]+$', kind: 'list', note: "the company's board" },
@@ -174,7 +181,7 @@ export const URL_RULES: UrlRule[] = [
 ];
 
 /** The first rule for this address (a broken pattern never matches). */
-function ruleOf(rules: UrlRule[], u: URL): UrlRule | undefined {
+export function ruleFor(rules: UrlRule[], u: URL): UrlRule | undefined {
   const h = u.hostname.toLowerCase().replace(/^www\./, '');
   const path = pathOf(u);
   return rules.find((r) => {
@@ -201,11 +208,11 @@ export function namesOneJob(url: string): boolean {
   // A post is one vacancy only with its role: it may offer several.
   if (/linkedin\.com\/(?:posts|feed\/update)\//.test(key)) return key.includes('#role=');
   const u = new URL(url);
-  const own = ruleOf(config().urlRules ?? [], u);
-  if (own) return own.kind === 'idParam' ? !!own.param && u.searchParams.has(own.param) : own.kind === 'idPath' ? pathOf(u).split('/').filter(Boolean).length >= (own.part ?? 1) : false;
+  const own = ruleFor(config().urlRules ?? [], u);
+  if (own) return own.kind === 'job' || (own.kind === 'idParam' ? paramOf(u, own.param) !== undefined : own.kind === 'idPath' && pathOf(u).split('/').filter(Boolean).length >= (own.part ?? 1));
   // The parameters the key kept that name the job: a click id (gclid) ends in "id" too, but is dropped from it.
   if ([...new URLSearchParams(key.split('?')[1] ?? '').keys()].some((k) => JOB_PARAM.test(k))) return true;
-  return !ruleOf(URL_RULES, u);
+  return !ruleFor(URL_RULES, u);
 }
 
 export function hostOf(url: string): string {

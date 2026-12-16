@@ -120,6 +120,7 @@ describe('canonicalUrl: parameters', () => {
       { host: 'param.com', path: '^/vacancy$', kind: 'idParam', param: 'vid' },
       { host: 'path.com', path: '^/jobs/\\d+', kind: 'idPath', part: 2 },
       { host: 'broken.com', path: '(', kind: 'list' },
+      { host: 'one.com', path: '^/careers$', kind: 'job' },
     ] });
     try {
       expect(namesOneJob('https://lists.com/team/project-manager')).toBe(false);
@@ -131,6 +132,8 @@ describe('canonicalUrl: parameters', () => {
       expect(canonicalUrl('https://jobs.path.com/jobs/123/pm')).not.toBe(canonicalUrl('https://jobs.path.com/jobs/124/pm'));
       expect(namesOneJob('https://jobs.path.com/jobs/123/pm')).toBe(true);
       expect(namesOneJob('https://broken.com/jobs/project-manager')).toBe(true);
+      expect(namesOneJob('https://one.com/careers')).toBe(true); // a page the built-in rules take for a list
+      expect(canonicalUrl('https://param.com/vacancy?VID=7')).toBe(canonicalUrl('https://param.com/vacancy?vid=7')); // a saved key's name is lowercased
     } finally {
       setConfig(DEFAULT_CONFIG);
     }
@@ -179,13 +182,26 @@ describe('canonicalUrl: parameters', () => {
   });
 });
 
-describe('canonicalUrl: the form of an Ashby or Lever job', () => {
-  it('is the job itself', () => {
+describe("canonicalUrl: a job's form", () => {
+  it('is the job itself, on every site', () => {
     const ashby = 'https://jobs.ashbyhq.com/lilt-corporate/6b604904-a44a-4ff1-8670-212cac109f65';
     expect(canonicalUrl(`${ashby}/application`)).toBe(canonicalUrl(ashby));
     const lever = 'https://jobs.lever.co/acme/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d';
     expect(canonicalUrl(`${lever}/apply/`)).toBe(canonicalUrl(lever));
-    expect(canonicalUrl('https://acme.com/jobs/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d/apply')).not.toBe(canonicalUrl('https://acme.com/jobs/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d'));
+    expect(canonicalUrl('https://acme.com/jobs/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d/apply')).toBe(canonicalUrl('https://acme.com/jobs/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d'));
+    expect(canonicalUrl('https://apply.workable.com/acme/j/AB12CD34EF/apply/')).toBe('https://apply.workable.com/acme/j/ab12cd34ef');
+  });
+});
+
+describe('the review of 2026-12-16, iteration 5', () => {
+  it('drops other parameters after a number under /careers', () => {
+    expect(canonicalUrl('https://acme.com/careers/1234567?department=eng')).toBe('https://acme.com/careers/1234567');
+  });
+  it('takes no short company name on Lever for a locale', () => {
+    expect(namesOneJob('https://jobs.lever.co/hp/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d')).toBe(true);
+    expect(namesOneJob('https://jobs.lever.co/go-jek/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d')).toBe(true);
+    expect(namesOneJob('https://jobs.lever.co/hp')).toBe(false);
+    expect(namesOneJob('https://acme.wd3.myworkdayjobs.com/en-US/External')).toBe(false);
   });
 });
 

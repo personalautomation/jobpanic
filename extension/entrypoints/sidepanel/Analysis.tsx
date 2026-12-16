@@ -262,7 +262,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
           </div>
         )}
         <Tools d={d} linked={linked} />
-        <VacancyId url={state.page.url} text={state.page.description} />
+        <VacancyId key={state.page.url} url={state.page.url} text={state.page.description} />
         <p className="muted small">
           {/* Analysed again (after a rule changed, or a repeat that is not this vacancy): the only place, the banner of a repeat is gone.
               Before the companion has answered only a repeat (the browser can analyse it again itself; CLAUDE.md). */}

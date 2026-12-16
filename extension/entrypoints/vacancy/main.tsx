@@ -190,7 +190,7 @@ function Vacancy() {
           </div>
         )}
         <Links links={vacancyLinks(a, v.url)} why={a?.mainUrl?.why} />
-        {vacancyLinks(a, v.url)[0] && <VacancyId url={vacancyLinks(a, v.url)[0]!} text={[v.header, v.description].filter(Boolean).join('\n\n')} />}
+        {vacancyLinks(a, v.url)[0] && <VacancyId key={vacancyLinks(a, v.url)[0]} url={vacancyLinks(a, v.url)[0]!} text={[v.header, v.description].filter(Boolean).join('\n\n')} />}
         {a?.folder && <div>{tr('Папка', 'Folder')}: <CopyPath path={a.folder} /></div>}
         {!!a?.emails?.length && (
           <div>

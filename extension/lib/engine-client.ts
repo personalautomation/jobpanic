@@ -1,6 +1,6 @@
 import type { PreparedForm } from '../../shared/form-prep.ts';
-import type { UrlIdReply } from '../../shared/url-id.ts';
 // The panel's side of the engine (lib/engine.ts runs in the background).
+import type { UrlIdReply } from '../../shared/url-id.ts';
 import { tr } from '../../shared/i18n.ts';
 import type { ChatTurn } from '../../shared/chat.ts';
 import type { SentBefore } from '../../shared/company.ts';

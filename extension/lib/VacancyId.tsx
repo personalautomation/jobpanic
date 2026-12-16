@@ -5,24 +5,38 @@ import { config } from '../../shared/config.ts';
 import { tr } from '../../shared/i18n.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { usd } from '../../shared/price.ts';
-import { type UrlIdReply, ruleOf, ruleText, vacancyIdOf } from '../../shared/url-id.ts';
-import { hostOf, isLink } from '../../shared/urls.ts';
+import { type UrlIdReply, ruleOf, ruleProblem, ruleText, vacancyIdOf } from '../../shared/url-id.ts';
+import { type UrlRule, hostOf, isLink, ruleFor } from '../../shared/urls.ts';
 import { askUrlId } from './engine-client.ts';
 import { logProblem } from './problems.ts';
-import { saveUserConfig } from './user-config.ts';
+import { saveUserConfig, storedConfig } from './user-config.ts';
 
-/** `text`: the page's text as captured (or the vacancy's saved text): all the model gets besides the address. */
+const sameRule = (a: UrlRule, b: UrlRule) => a.host === b.host && (a.path ?? '') === (b.path ?? '');
+
+/** The user's rules changed: only on the browser's own copy (before the first sync the one in effect is the built-in
+ * configuration, which would replace the user's on the disk). */
+async function editRules(edit: (rules: UrlRule[]) => UrlRule[]): Promise<void> {
+  const c = await storedConfig();
+  if (!c) throw new Error(tr('Настройки ещё не получены от companion: правило можно добавить после первой связи с ним.', 'The settings have not come from the companion yet: a rule can be added once it has answered.'));
+  await saveUserConfig({ ...c, urlRules: edit(c.urlRules ?? []) });
+}
+
+/** `text`: the page's text as captured (or the vacancy's saved text): all the model gets besides the address. Rendered with
+ * key={url}: another page starts with no answer. */
 export function VacancyId({ url, text }: { url: string; text: string }) {
   const [reply, setReply] = useState<UrlIdReply | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [added, setAdded] = useState(false);
+  const [, setEdits] = useState(0); // the id is read again after a rule is added or removed
   if (!isLink(url)) return null;
   const id = vacancyIdOf(url);
+  const own = ruleFor(config().urlRules ?? [], new URL(url));
   const ask = async () => {
     setBusy(true);
     setError('');
     setReply(null);
+    setAdded(false);
     try {
       setReply(await askUrlId(url, text));
     } catch (e) {
@@ -33,11 +47,17 @@ export function VacancyId({ url, text }: { url: string; text: string }) {
     }
   };
   const rule = reply && ruleOf(reply, url);
+  const problem = rule ? ruleProblem(rule, reply, url) : '';
+  const failed = (e: unknown) => (void logProblem('url rule not saved', e), setError(messageOf(e)));
+  // The first rule that matches wins: the new one goes first, in place of one for the same site and paths.
   const add = async () => {
     if (!rule) return;
-    const c = config();
-    await saveUserConfig({ ...c, urlRules: [...(c.urlRules ?? []), { ...rule, changedAt: new Date().toISOString() }] });
-    setAdded(true); // the id above is read again with the rule
+    await editRules((rules) => [{ ...rule, changedAt: new Date().toISOString() }, ...rules.filter((r) => !sameRule(r, rule))]);
+    setAdded(true);
+  };
+  const remove = async (r: UrlRule) => {
+    await editRules((rules) => rules.filter((x) => !sameRule(x, r)));
+    setEdits((n) => n + 1);
   };
   return (
     <div className="small">
@@ -46,6 +66,14 @@ export function VacancyId({ url, text }: { url: string; text: string }) {
       <button className="linklike" disabled={busy} onClick={() => void ask()} title={tr('Модель прочтёт адрес и текст этой страницы и скажет, где ID вакансии; платный вызов', 'The model reads the address and the text of this page and says where the vacancy id is; a paid call')}>
         {busy ? tr('Спрашиваю модель…', 'Asking the model…') : tr('Неверно', 'Wrong')}
       </button>
+      {own && (
+        <div className="muted">
+          {tr('По вашему правилу', 'By your rule')}: {ruleText(own)}{' '}
+          <button className="linklike" onClick={() => void remove(own).catch(failed)}>
+            {tr('✕ убрать', '✕ remove')}
+          </button>
+        </div>
+      )}
       {error && <span className="error-text"> {error}</span>}
       {reply && (
         <div>
@@ -59,8 +87,10 @@ export function VacancyId({ url, text }: { url: string; text: string }) {
               {tr('Правило для сайта', 'A rule for the site')}: {ruleText(rule)}{' '}
               {added ? (
                 <span className="muted">{tr('добавлено в настройки', 'added to the settings')}</span>
+              ) : problem ? (
+                <span className="muted">({tr('не добавить', 'cannot be added')}: {problem})</span>
               ) : (
-                <button className="linklike" onClick={() => void add().catch((e) => (void logProblem('url rule not saved', e), setError(messageOf(e))))}>
+                <button className="linklike" onClick={() => void add().catch(failed)}>
                   {tr('Добавить правило', 'Add the rule')}
                 </button>
               )}
