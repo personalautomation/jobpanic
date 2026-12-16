@@ -21,6 +21,7 @@ import { type Judgement, type Letter, type MailDeps, addOffer, briefly, changeSt
 import { addInvites, byHirifyMail, chunks, daySearches, readThread, telegramLetter } from './mail-read.ts';
 import { type Known, TRIAGE_SCHEMA, TRIAGE_SYSTEM, choose, decide, hirifyOf, judge, linkedTo, readOldFacts } from './mail-judge.ts';
 import { refreshed, saveLetters, savedText, settle } from './mail-save.ts';
+import { chatLetters, vacancyChats } from './mail-telegram.ts';
 import { type Trashed, labelWork, trashLoose, trashReceipts, writerIsMe } from './mail-trash.ts';
 
 /** Every letter from them is an advertisement of other jobs. Never a sender that also writes about applications (jobs-noreply@linkedin.com). */
@@ -204,11 +205,12 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   let read = 0;
   let passed = 0;
   /** What one thread's judgement does: linked, asked about, or left; then it is dealt with. */
-  const take = (letters: Letter[], judgement: Judgement | undefined) => {
+  /** `given`: the only vacancy of a Telegram chat. */
+  const take = (letters: Letter[], judgement: Judgement | undefined, given?: ApplicationRef) => {
     const threadId = letters[0]!.threadId;
     if (!judgement) return void problems.push(`${tr('Письмо не разобрано', 'A letter was not understood')}: ${letters[0]!.subject}`);
     read++;
-    const decided = decide(letters, judgement, apps, known);
+    const decided = decide(letters, judgement, apps, known, given);
     if (!decided) unlinked.push(briefly({ ...letters.at(-1)!, kind: 'other' }));
     if (!decided && (judgement.work || toWork.has(threadId))) changeState(rootDir, (s) => void (s.toLabel = toLabel(s, letters.map((l) => briefly({ ...l, kind: 'other' })))));
     const offer = !decided && judgement.offer ? offerOf(letters, own, mailbox) : null;
@@ -281,6 +283,42 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   } catch (e) {
     console.warn(`mail: Hirify's messages in Telegram not read: ${errorText(e)}`);
     problems.push(`${tr('Сообщения Hirify в Telegram не разобраны', "Hirify's messages in Telegram were not read")}: ${messageOf(e)}`);
+  }
+  // The vacancies' chats in Telegram (mail-telegram.ts): a chat of one vacancy is about it; of several, each message is asked about.
+  try {
+    const targets = vacancyChats(apps, d.sessionsDir);
+    const chats = targets.chats.length || targets.usernames.length ? await d.chats?.(targets.chats, targets.usernames) : null;
+    for (const t of chats ?? []) {
+      if (t.error) {
+        problems.push(`${tr('Чат Telegram не прочитан', 'A Telegram chat was not read')}: ${t.title}: ${t.error}`);
+        continue;
+      }
+      const owners = targets.owners(t);
+      const letters = owners.length ? chatLetters(t, owners, (id) => seen.has(id)) : [];
+      if (!letters.length) continue;
+      if (owners.length === 1) {
+        const { result, costUsd } = await judge(d, [letters], apps, known, owners[0]);
+        costs.push(costUsd);
+        for (const ref of apps) ref.app = readApplication(ref.folder) ?? ref.app;
+        take(letters, result.threads.find((j) => j.thread === 1), owners[0]);
+        continue;
+      }
+      // Never linked by itself: the model's choice among the chat's vacancies is a question (refused once, never asked again).
+      const { result, costUsd } = await judge(d, letters.map((l) => [l]), owners, known);
+      costs.push(costUsd);
+      letters.forEach((l, n) => {
+        const j = result.threads.find((x) => x.thread === n + 1);
+        if (!j) return void problems.push(`${tr('Письмо не разобрано', 'A letter was not understood')}: ${l.subject}`);
+        read++;
+        const chosen = owners[j.application - 1];
+        const decided = chosen && decide([l], j, owners, known, chosen);
+        if (decided) settle(rootDir, l.threadId, 1, { ...decided, certain: false });
+        done([l.id]);
+      });
+    }
+  } catch (e) {
+    console.warn(`mail: the vacancies' chats in Telegram not read: ${errorText(e)}`);
+    problems.push(`${tr('Чаты вакансий в Telegram не разобраны', "The vacancies' chats in Telegram were not read")}: ${messageOf(e)}`);
   }
   progress('trash', 0.9, passed, toRead.length);
   const old = await readOldFacts(apps, d);

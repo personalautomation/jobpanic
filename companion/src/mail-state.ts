@@ -7,7 +7,7 @@ import { NOBODY, addressKey, addressesIn, mailboxOf, ownAddresses } from '../../
 import { audit as auditJournal } from './audit.ts';
 import { type ApplicationRef, reportedOf, shownSession } from './applications.ts';
 import type { Gmail } from './gmail.ts';
-import type { HirifyApplication, HirifySkipped } from '../../shared/telegram.ts';
+import type { HirifyApplication, HirifySkipped, TelegramChatLink, TelegramThread } from '../../shared/telegram.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { isMissing } from './vacancy-match.ts';
 
@@ -111,6 +111,8 @@ export interface MailDeps {
   addresses?: string[];
   /** The messages of Hirify's bot in Telegram that name no vacancy, since a time; null: Telegram is not set up. */
   telegram?: (since: Date) => Promise<HirifySkipped[] | null>;
+  /** The latest messages of these chats and contacts' private chats (`telegramThreads`); null: Telegram is not set up. */
+  chats?: (chats: TelegramChatLink[], usernames: string[]) => Promise<TelegramThread[] | null>;
 }
 
 // ---- State

@@ -30,4 +30,4 @@ every `create_draft` call of the run is it (the user's decision: the model retyp
 recipients it really used (to, cc, bcc), any other as unasked. Listed as `emailDrafts` in application.json
 (a letter sent with `sent: true`); audited (channel gmail, action draft or send, done or failed or refused). A draft marks nothing: the
 letter the user sends from it is found by the mail check.
-Chats are linked by hand and their latest messages shown on the vacancy's page (docs/dashboard.md). Next (the plan): saving them to the folder.
+Chats are linked by hand and their latest messages shown on the vacancy's page (docs/dashboard.md); the mail check reads the vacancies' chats for refusals and interviews (docs/mail.md). Next (the plan): saving them to the folder.

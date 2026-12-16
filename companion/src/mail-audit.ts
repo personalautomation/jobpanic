@@ -2,7 +2,7 @@
 // the audit journal (audit.ts), and what is linked where (letters, addresses, the user's no's), to check it.
 // What was done before the journal existed is made from what was saved: the trash time of each letter in
 // application.json and in the letters taken away, the labels of the last check's report.
-import { type AuditEntry, type AuditLetter, type MailAudit, type MailBrief, HIRIFY_BOT_URL, gmailUrl, inTelegram, trashWanted } from '../../shared/mail.ts';
+import { type AuditEntry, type AuditLetter, type MailAudit, type MailBrief, gmailUrl, inTelegram, telegramThreadUrl, trashWanted } from '../../shared/mail.ts';
 import { scanApplications } from './applications.ts';
 import { readAudit } from './audit.ts';
 import { briefly, knownMailbox, readState, unknownLetter, vacancyOf } from './mail-state.ts';
@@ -36,7 +36,7 @@ export function mailAudit(rootDir: string): MailAudit {
   const refused = (state.refused ?? []).flatMap((p) => {
     const [threadId = '', id = ''] = p.split(' ');
     const ref = apps.find((a) => a.app.sessionIds.includes(id));
-    return ref ? [{ ...vacancyOf(ref), threadId, url: inTelegram(threadId) ? HIRIFY_BOT_URL : gmailUrl(own, `all/${threadId}`) }] : [];
+    return ref ? [{ ...vacancyOf(ref), threadId, url: inTelegram(threadId) ? telegramThreadUrl(threadId) : gmailUrl(own, `all/${threadId}`) }] : [];
   });
   return {
     since: journal[0]?.at,

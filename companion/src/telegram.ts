@@ -333,7 +333,12 @@ export async function telegramThreads(chats: TelegramChatLink[], usernames: stri
       threads.push({ chatId: 0, title: `@${username}`, chat: 'private', username, messages: [], error: messageOf(e) });
     }
   for (const t of targets) {
-    if (seen.has(t.chatId)) continue;
+    if (seen.has(t.chatId)) {
+      // A contact's private chat linked by hand too: its @name is kept (the mail check finds its vacancies by it).
+      const thread = threads.find((x) => x.chatId === t.chatId);
+      if (thread && t.username) thread.username ??= t.username;
+      continue;
+    }
     seen.add(t.chatId);
     try {
       threads.push({ ...t, messages: await history(t.chatId) });
@@ -342,6 +347,13 @@ export async function telegramThreads(chats: TelegramChatLink[], usernames: stri
     }
   }
   return threads;
+}
+
+/** The vacancies' chats for the mail check (`telegramThreads`); null when Telegram is not set up here or signed out. */
+export async function vacancyChats(chats: TelegramChatLink[], usernames: string[]): Promise<TelegramThread[] | null> {
+  if (!built() || !readConfig()) return null;
+  if ((await (await open()).settled())['@type'] !== 'authorizationStateReady') return null;
+  return telegramThreads(chats, usernames);
 }
 
 /** Telegram is set up here (the bridge built, signed in once): the queue can be read. */

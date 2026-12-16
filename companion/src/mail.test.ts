@@ -1120,6 +1120,56 @@ it("keeps Telegram's own date: a broken Telegram does not hold Gmail's days back
   expect(since[0]!.toISOString()).toBe('2026-11-30T10:00:00.000Z');
 });
 
+// The vacancies' chats in Telegram (the user's decision, 2026-12-16): a recruiter wrote there that the vacancy was closed.
+describe("the vacancies' chats in Telegram", () => {
+  const closed = { id: 7, at: '2026-12-01T09:00:00.000Z', out: false, from: 'Ксения', text: 'Здравствуйте! К сожалению, вакансия уже закрыта(' };
+  const thread = (chatId: number, username: string, messages: object[]) => ({ chatId, title: 'Ксения', chat: 'private' as const, username, messages }) as any;
+  const judgeChat = (application: number) => async (system: string, user: string) => {
+    if (!user.includes('(Telegram)')) return deps.ask(system, user, {});
+    prompts.push(user);
+    const n = user.split('=== THREAD ').length - 1;
+    return { costUsd: 0.01, result: { threads: Array.from({ length: n }, (_, i) => ({ thread: i + 1, application, sure: false, work: true, offer: false, letters: [{ letter: 1, kind: 'rejected', sure: true, quote: 'вакансия уже закрыта', asks: false, meeting: '', deadline: false, held: false, cancelled: false }] })) } as any };
+  };
+
+  it('a chat of one vacancy: its message is linked without a question, marks the refusal, never goes to Gmail; dealt with once', async () => {
+    const folder = application('Не указана', 'Руководитель AI-хаба');
+    updateApplication(folder, (a) => void (a.telegram = { sent: [{ to: '@KseniyaRio19', chatId: 515, messageId: 1, at: '2026-11-30T11:00:00.000Z' }] }));
+    const asked: { chats: object[]; usernames: string[] }[] = [];
+    const mine = { id: 6, at: '2026-11-30T11:00:00.000Z', out: true, from: '', text: '📎 CV.pdf' };
+    const d: MailDeps = { ...deps, chats: async (chats, usernames) => (asked.push({ chats, usernames }), [thread(515, 'KseniyaRio19', [mine, closed])]), ask: judgeChat(0) };
+    const r = await checkMail(root, d);
+    expect(asked).toEqual([{ chats: [{ chatId: 515, title: '@KseniyaRio19', chat: 'private' }], usernames: ['KseniyaRio19'] }]);
+    expect(prompts.join('\n')).not.toContain('CV.pdf'); // only the other side's messages
+    expect(r.questions).toEqual([]);
+    expect(r.report).toMatchObject({ problems: [], linked: [{ marked: true, letter: { id: 'tg-c515-7', kind: 'rejected', url: 'https://t.me/KseniyaRio19' } }] });
+    const app = readApplication(folder)!;
+    expect(app.rejectedAt).toBe('2026-12-01T09:00:00.000Z');
+    expect(readLetter(folder, app.mail![0]!)!.text).toContain('вакансия уже закрыта');
+    expect(calls.filter((c) => c.tool !== 'search_threads')).toEqual([]);
+    prompts = [];
+    await checkMail(root, d);
+    expect(prompts).toEqual([]);
+  });
+
+  it('a recruiter of several vacancies: never linked by itself, the model\'s choice is asked about', async () => {
+    const a = application('Acme', 'Project Manager');
+    const b = application('Beta', 'Program Manager');
+    for (const f of [a, b]) updateApplication(f, (x) => void (x.telegram = { contacts: ['KseniyaRio19'] }));
+    const d: MailDeps = { ...deps, chats: async () => [thread(515, 'KseniyaRio19', [closed])], ask: judgeChat(2) };
+    const r = await checkMail(root, d);
+    expect(r.questions).toMatchObject([{ id: 'tg-c515-7', linked: false, company: 'Beta' }]);
+    expect(readApplication(b)!.rejectedAt).toBeUndefined();
+    expect(readApplication(b)!.mail).toBeUndefined();
+  });
+
+  it('Telegram not set up: nothing read, no problem', async () => {
+    const folder = application('Acme', 'Project Manager');
+    updateApplication(folder, (x) => void (x.telegram = { contacts: ['KseniyaRio19'] }));
+    const r = await checkMail(root, { ...deps, chats: async () => null });
+    expect(r.report.problems).toEqual([]);
+  });
+});
+
 describe('offerOf: a letter offering a job, for the queue', () => {
   const l = (id: string, from: string, sent = false) => ({ id, threadId: 't1', url: '', date: '2026-12-07T14:57:44Z', from, to: [], subject: 'PM – Remote', text: `text ${id}`, attachments: [], sent });
   it('answers the newest letter of a person, never the user nor a no-reply address', () => {

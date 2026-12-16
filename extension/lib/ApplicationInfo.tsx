@@ -53,7 +53,7 @@ export const answerLabel = (a: Partial<Pick<Markable, 'interviewAt' | 'rejectedA
 export function GmailLink({ m, children }: { m: Pick<MailRef, 'url'> & Pick<Partial<MailRef>, 'trash'>; children: ReactNode }) {
   return (
     <>
-      {/^https:\/\/mail\.google\.com\//.test(m.url) ? <a href={m.url} target="_blank" rel="noreferrer">{children}</a> : children}
+      {/^https:\/\/(?:mail\.google\.com|t\.me|web\.telegram\.org)\//.test(m.url) ? <a href={m.url} target="_blank" rel="noreferrer">{children}</a> : children}
       {m.trash && m.trash !== 'wanted' && <span title={tr('Сохранено в папке вакансии, в Gmail убрано в корзину', 'Saved in the vacancy folder, moved to the trash in Gmail')}> 🗑</span>}
     </>
   );

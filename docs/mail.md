@@ -41,6 +41,14 @@ page it has read, before anything is sent (a tab still loading has its old addre
 4. Certain: the whole thread is saved to `<vacancy folder>\mail\*.md` and listed in `mail` of application.json (`MailRef`: thread, Gmail
    link, date, kind). Not certain: a question (yes / no) in the ✉ view, kept until it is answered or the rules decide it; nothing is written before the answer.
    An uncertain kind of a linked letter is `other` until then. A letter never makes a folder; "sent" it sets only as docs/dashboard.md says.
+   The vacancies' chats in Telegram (`companion/src/mail-telegram.ts`, the user's decision 2026-12-16: a recruiter wrote there that the
+   vacancy was closed) are read by each check too, when Telegram is set up and signed in (`vacancyChats` in telegram.ts, reading only, no
+   "read" marks): every chat linked to a vacancy (the contacts the resume went to, `telegram.sent`; those linked by hand or by themselves,
+   `autoTelegram`; the chats linked by hand), its latest 40 messages, only the other side's, since its first vacancy was analysed. Each
+   message is a letter (`tg-c<chat id>-<message id>`, its link the chat). A chat of one vacancy is its thread (`tg-c<chat id>`): its
+   letters are that vacancy's without a question, the model gives their kind. A chat of several vacancies is never linked by itself (the
+   user's decision): each message is its own thread, and the model's choice among them is a question (none when it chose none). Never
+   trashed or labelled: Gmail does not have them.
 5. Marks: `rejected` (`rejectedAt`, `rejectedChangedAt`) and `interview`, by the letter's date, so the user's later click wins; a yes always
    applies; the first date stays. History shows the letters and takes a mark back ("✓ Отказ" only then).
 6. Only an automatic "received" letter that asks for nothing and is its whole thread (one that asks for a step, a link to click or a questionnaire, has `asks`: it stays, waits for the user, "👉 Ждём меня", a red ❗ wherever letters are listed (the ✉ report, History) and a toggle on the vacancy's page as other letters; the user's decision, 2026-12-08), and a refusal (that letter only; 2026-12-02, also
