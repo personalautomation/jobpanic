@@ -156,7 +156,7 @@ Only our extension may call the companion: the first `chrome-extension://` origi
 companion's database (`session_text`: `cd companion && npm run export -- text <session id>`); no `vacancy.md` since 2026-12-16.
 The analysis's state is in the database too (`session_doc`, `npm run export`'s `sessions`): its meta (with `effort`; `durationMs` is the model call only;
 `prompt` its fingerprint, `ahead` made for the Hirify queue), `shown.json` (when one made ahead was shown to the user), the original posting found
-(`source.json`, `source-web.json`), Hirify's reveal (`hirify.json`), the form prepared ahead (`form-prep.json`). Follow-up chats run in Claude for Windows (the `claude://code/new?folder=C:\...` link; it ignores
+(`source.json`, `source-web.json`), Hirify's reveal (`hirify.json`). Follow-up chats run in Claude for Windows (the `claude://code/new?folder=C:\...` link; it ignores
 `\\wsl.localhost` folders; no `q=` prompt, since a prompt makes Desktop ask "Trust this workspace?" every time:
 the folder's `CLAUDE.md`, rewritten from the template on each click, says what to read first and where earlier chats are;
 opened through PowerShell `Process.Start`, not explorer.exe). Their transcripts: `/mnt/c/Users/<user>/.claude/projects/C--Users-<user>-Downloads-JobPanic-sessions-<folder name with non-alphanumerics as ->/*.jsonl`

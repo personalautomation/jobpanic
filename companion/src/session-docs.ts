@@ -1,14 +1,13 @@
 // An analysis's state in the database (the user's decision, 2026-12-16), each under the name its file had in the session's
 // folder: meta.json (its row marks a saved session, written last), source.json and source-web.json (the original posting
-// found), shown.json (when one made ahead was shown), hirify.json (what Hirify's reveal gave), form-prep.json (the form
-// prepared ahead). What the model got and gave stays in the folder as files, for a chat in Claude (docs/storage.md).
+// found), shown.json (when one made ahead was shown), hirify.json (what Hirify's reveal gave). What the model got and gave stays in the folder as files, for a chat in Claude (docs/storage.md).
 import fs from 'node:fs';
 import path from 'node:path';
 import { readInAll, store, write } from './store.ts';
 import type { SessionMeta } from './sessions.ts';
 import { setSessionText } from './vacancy-match.ts';
 
-export const SESSION_DOCS = ['meta.json', 'source.json', 'source-web.json', 'shown.json', 'hirify.json', 'form-prep.json'] as const;
+export const SESSION_DOCS = ['meta.json', 'source.json', 'source-web.json', 'shown.json', 'hirify.json'] as const;
 export type SessionDoc = (typeof SESSION_DOCS)[number];
 
 /** Of the analysis in `dir` (its id is the folder's name); undefined when it has none. */

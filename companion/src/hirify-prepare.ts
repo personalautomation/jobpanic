@@ -7,7 +7,6 @@
 // stays unread in Telegram and in the queue, and its analysis is no repeat of itself and stays off the dashboard until
 // the window has shown it (shown.json). The master copy is the database (store.ts: an item a row, the window's decisions a
 // document; <root>\hirify\*.json before it, read in at the start) and the sessions.
-import fs from 'node:fs';
 import path from 'node:path';
 import { AHEAD, type Decisions, type HirifyDecisions, type Prepared, type QueueItem, decisionsOf, itemKey, letterPage, mailItem } from '../../shared/hirify.ts';
 import { HirifyGone, readHirifyVacancy } from './hirify-vacancy.ts';

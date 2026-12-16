@@ -7,7 +7,7 @@ from WSL (reading the ~200 vacancy folders' `application.json` took a second a r
 - **In the database:** the vacancies' applications (docs/vacancies.md); the mail check's state (the letters seen a row each,
   the rest one document) and the audit journal of every change in Gmail, Telegram and Hirify (docs/mail.md); the user's marks of
   vacancies without a folder (`user-marks.ts`, docs/dashboard.md); the Hirify queue prepared ahead, an item a row, and the window's
-  decisions (docs/hirify.md); the letters' texts (`letter_text`, below) and the recorded forms (`form`, `form_page`, docs/forms.md);
+  decisions (docs/hirify.md); the letters' texts (`letter_text`, below) and the recorded forms (`form`, docs/forms.md; their pages are files, `<root>\forms\<id>\`);
   the vacancies' texts and the analyses' (`vacancy_text`, `session_text`, below); each analysis's state (`session_doc`, below)
   and the template a vacancy's resume copy was made from (`vacancy_master`).
 - **Files:** only what Word, a form or a chat in Claude opens, and records that never change: an analysis's folder under
@@ -37,8 +37,7 @@ How it works:
     file it was (`session-docs.ts`, by the analysis's id and the file's name, its JSON as it was): `meta.json` (provider,
     model, cost, `clientId`, `ahead`, `prompt`…; written last, with its text, in one transaction: **its row is what makes a
     saved analysis**, a folder without one is an analysis cut off, written over by the next of its name), `shown.json`,
-    `source.json` and `source-web.json` (docs/original-posting.md), `hirify.json` (docs/hirify.md), `form-prep.json`
-    (docs/forms.md). The rule: what is read back to decide goes here; an immutable record of what the model got and gave
+    `source.json` and `source-web.json` (docs/original-posting.md), `hirify.json` (docs/hirify.md). The rule: what is read back to decide goes here; an immutable record of what the model got and gave
     stays a file. Of those files some are read back too, never changed: `result.json` (the resume, Telegram, the e-mail
     draft, the Hirify apply, `/repeat`), `response.json` (the cost of an older analysis, the chat's context), `report.md`
     (`/repeat`), `chat.json` (the chat's cost and turns). A removal (docs/dashboard.md) forgets the rows of the analyses
@@ -50,8 +49,9 @@ How it works:
     letter not linked (`unlinked` in the mail state) or Hirify's (`trashLoose`) has one too, and moving or unlinking a thread
     never touches it. Nothing queries it (the matching goes by the vacancies' `emails` and the letters' fields); `readLetter` parses it.
     The vacancy's page shows it; it is never a file.
-  - `form` (the record, form.json then; the requests around the presses; its vacancy, none while it waits) and `form_page`
-    (each step's markup and what followed a press, gzipped).
+  - `form` (the record, form.json then; the requests around the presses; its vacancy, none while it waits). Its pages (each
+    step's markup, what followed a press) are files by its id, `<root>\forms\<id>\` (the user's decision, 2026-12-16): only
+    looked at, large and growing, and the database is copied to Documents after each change; linking moves no file.
   - The code sees one `Application` as before: `writeApplication` lays it out over the tables in one transaction, `readApplication`
     and `listApplications` put it together. A write that would give an analysis or a letter to a second vacancy is refused with
     an error, nothing changed: what moves one (a conversation linked elsewhere, two folders joined) takes it out first, in the same transaction.
@@ -65,11 +65,11 @@ How it works:
   `<root>\hirify\prepared.json` and `decisions.json` (`importState`, `importAudit`, `importUserMarks`, `importHirify`),
   `application.json` of every folder of the root (`importApplications`), then once (`filesImported`) a vacancy folder's
   `vacancy.md` and `master.json` (`analysis-session.txt`, a list of its analyses, removed: `importVacancyTexts`) and an
-  analysis's `vacancy.md`, `meta.json` (last), `source.json`, `source-web.json`, `shown.json`, `hirify.json`,
-  `form-prep.json` (`importSessionDocs`), in one transaction each (`readInAll`: 720 synthetic analyses took 0.6 s on the
+  analysis's `vacancy.md`, `meta.json` (last), `source.json`, `source-web.json`, `shown.json`, `hirify.json`
+  (`importSessionDocs`; an old `form-prep.json` is left: nothing reads it), in one transaction each (`readInAll`: 720 synthetic analyses took 0.6 s on the
   Linux disk; on `/mnt/c` the reading, ~3,000 files, takes some seconds), then the letters' texts (`<folder>\mail\*.md`, `<root>\mail\unlinked\`,
   `<root>\mail\hirify\`: `importLetters`, by the id each name ends with) and the forms (`<folder>\forms\*\`, `<root>\forms\*\`:
-  `importForms`; a form's folder that cannot be removed is renamed `*.imported`). A removal writes nothing into `deleted\`: the row
+  `importForms`: the record into the database, the pages to `<root>\forms\<id>\`; a form's old folder that cannot be removed is renamed `*.imported`). A removal writes nothing into `deleted\`: the row
   keeps all (there is no undo). One that cannot be read, or would give an analysis or a letter to a
   second vacancy, is left and said in the service's journal.
 - **It belongs to one root** (the user's decision, 2026-12-16, a simple check): written by the first request or start that

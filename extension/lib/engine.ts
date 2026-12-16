@@ -7,8 +7,8 @@ import { type ModelResult, renderReport, resultSchema } from '../../shared/analy
 import { builtInRule, keepConfig, loadUserConfig, storedConfig } from './user-config.ts';
 import { config } from '../../shared/config.ts';
 import { boardCandidates } from './boards.ts';
-import { type ModelFormReply, PREP_DAYS, type PreparedForm, formSchema, prepForUrl } from '../../shared/form-prep.ts';
-import { type PrepDeps, prepareForms, sendPreps, wantPrep } from './form-prep.ts';
+import { type ModelFormReply, PREP_DAYS, formSchema, prepForUrl } from '../../shared/form-prep.ts';
+import { type PrepDeps, prepareForms, wantPrep } from './form-prep.ts';
 import { type SentBefore, isNamed, sentTo } from '../../shared/company.ts';
 import { callApi, chatParams, checkRefusal } from '../../shared/api.ts';
 import { type Block, type Chat, type ChatContext, type ChatTurn, chatIntro, chatMessages, hasThinking, savedTurn } from '../../shared/chat.ts';
@@ -23,7 +23,7 @@ import { RULE_FILES, type Rules, buildPromptFrom, isRules } from '../../shared/p
 import { WEB_SCHEMA, WEB_SYSTEM, type WebAnswer, type WebSearch, type WebVacancy, webPrompt, webSearch } from '../../shared/source.ts';
 import { messageOf, withLog } from '../../shared/problems.ts';
 import { canonicalUrl, hostOf, withRole } from '../../shared/urls.ts';
-import { type AnalyzeResponse, type Application, CompanionOffline, type HistoryData, type SavedVacancy, type SessionMeta, answerFormThere, folders, pushSettings, request, saveFormPrep } from './companion.ts';
+import { type AnalyzeResponse, type Application, CompanionOffline, type HistoryData, type SavedVacancy, type SessionMeta, answerFormThere, folders, pushSettings, request } from './companion.ts';
 import type { Analyzed, ChatQuestion, ChatReply, ChatState, Dashboard, Checked, EngineRequest, History, KnownStatus, LocalAnswer, Refused, Saved } from './engine-client.ts';
 import type { PageCapture } from './extract.ts';
 import { logProblem, sendProblems, withDetails } from './problems.ts';
@@ -175,7 +175,6 @@ async function sendMarks(s: Settings, which: (m: Mark) => boolean = () => true):
 async function flushRest(s: Settings): Promise<void> {
   await sendMarks(s);
   await sendForms(s);
-  await sendPreps(prepDeps(s)).catch((e) => logProblem('prepared forms not sent', e));
   for (const chat of (await notQueued(store.listChats())).filter((c) => c.turns.length > c.saved))
     try {
       const turns = chat.turns.map(savedTurn);
@@ -384,15 +383,6 @@ function prepDeps(s: Settings): PrepDeps {
           void logProblem('the API refused the browser: form answers', e);
         }
       return answerFormThere(s, system, user);
-    },
-    save: async (p: PreparedForm) => {
-      try {
-        await saveFormPrep(s, p.sessionId!, p);
-        return true;
-      } catch (e) {
-        if (!(e instanceof CompanionOffline)) void logProblem('prepared form not saved by the companion', e, { sessionId: p.sessionId });
-        return false;
-      }
     },
   };
 }

@@ -225,9 +225,7 @@ export const putApplications = (changed: Application[], settled: Mark[] = []) =>
 export const getHistory = () => tx<(HistoryData & { at: string }) | undefined>('readonly', (s) => s.kv.get('history'));
 export const putHistory = (h: HistoryData) => tx('readwrite', (s) => void s.kv.put({ ...h, at: new Date().toISOString() }, 'history'));
 
-/** A form prepared ahead; `sent` once the companion has saved it in its session. */
-type StoredPrep = PreparedForm & { sent?: boolean };
-export const listPreps = () => tx<StoredPrep[]>('readonly', (s) => s.preps.getAll());
-export const putPrep = (p: StoredPrep) => tx('readwrite', (s) => void s.preps.put(p));
+/** A form prepared ahead (kept in the browser only). */
+export const listPreps = () => tx<PreparedForm[]>('readonly', (s) => s.preps.getAll());
+export const putPrep = (p: PreparedForm) => tx('readwrite', (s) => void s.preps.put(p));
 /** Saved by the companion: only as it was sent (one prepared again meanwhile stays to send). */
-export const prepSent = (p: StoredPrep) => tx('readwrite', (s) => then(s.preps.get(p.id), (now?: StoredPrep) => now?.at === p.at && s.preps.put({ ...now, sent: true })));

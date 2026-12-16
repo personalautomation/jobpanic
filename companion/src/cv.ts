@@ -1,7 +1,6 @@
-import { config } from '../../shared/config.ts';
 import fs from 'node:fs';
 import path from 'node:path';
-import { type AnalysisResult, type Answer, type CvTemplate, cvTemplate, type PostProcessed, answerOf, appTemplate, lineNumber, masterFolder, templateLabel, templateOfFile, templateLine, shortLabel } from '../../shared/analysis.ts';
+import { type AnalysisResult, type CvTemplate, cvTemplate, type PostProcessed, answerOf, appTemplate, lineNumber, masterFolder, templateLabel, templateOfFile, templateLine, shortLabel } from '../../shared/analysis.ts';
 import { locale, q, tr } from '../../shared/i18n.ts';
 import { ruleFile, toWindowsPath } from './config.ts';
 import { tailorDocx, type TailorResult } from './docx.ts';

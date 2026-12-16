@@ -10,7 +10,6 @@ import { type ApplicationRef, reportedOf, shownSession } from './applications.ts
 import type { Gmail } from './gmail.ts';
 import type { HirifyApplication, HirifySkipped, TelegramChatLink, TelegramThread } from '../../shared/telegram.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
-import { isMissing } from './vacancy-match.ts';
 import { readDoc, readIn, store, write, writeDoc } from './store.ts';
 
 export interface Letter {

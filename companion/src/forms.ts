@@ -1,7 +1,8 @@
 // The application forms the user filled in while the panel was open, to learn to fill them in later: in the database
-// (store.ts: `form`, its pages in `form_page`), each of its vacancy. A form whose vacancy has no folder yet waits with
-// none (it never makes one: an application given up would look like a prepared one), as does one filled in without an
-// analysis. `npm run export` prints them.
+// (store.ts: `form`), each of its vacancy. A form whose vacancy has no folder yet waits with none (it never makes one: an
+// application given up would look like a prepared one), as does one filled in without an analysis. `npm run export`
+// prints them. Their pages, kept only to look at, are files by the form's id (`<root>\forms\<id>\`, the user's decision,
+// 2026-12-16: large, decided by nobody, and the database is copied after each change): linking a form moves no file.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -43,7 +44,7 @@ export function moveForms(folderOf: FolderOf, placed?: Placed): void {
  * (`page-N`), after a press the page then (`after-<press>-<seconds>s`, when it changed), and the tab's requests around
  * the presses, merged. Once in a vacancy it stays there.
  */
-export function saveForm({ record, pages, after, network, owner }: SavedForm, sessionId: string | undefined, folderOf: FolderOf, placed?: Placed): void {
+export function saveForm(rootDir: string, { record, pages, after, network, owner }: SavedForm, sessionId: string | undefined, folderOf: FolderOf, placed?: Placed): void {
   write(() => {
     const d = store();
     const old = d.prepare('SELECT vacancy_id, body, network FROM form WHERE id = ?').get(record.id) as { vacancy_id: number | null; body: string; network: string | null } | undefined;
@@ -52,12 +53,16 @@ export function saveForm({ record, pages, after, network, owner }: SavedForm, se
     const net = network?.length ? JSON.stringify(mergeRequests(old?.network ? (JSON.parse(old.network) as FormRequest[]) : [], network)) : (old?.network ?? null);
     d.prepare('INSERT INTO form (id, vacancy_id, body, network) VALUES (?, NULL, ?, ?) ON CONFLICT (id) DO UPDATE SET body = excluded.body, network = excluded.network')
       .run(record.id, JSON.stringify({ ...about, ...record }), net);
-    const page = d.prepare('INSERT OR REPLACE INTO form_page (form_id, name, html) VALUES (?, ?, ?)');
-    for (const [n, html] of Object.entries(pages)) page.run(record.id, `page-${n}`, zlib.gzipSync(html));
-    for (const [n, html] of Object.entries(after ?? {})) page.run(record.id, `after-${n}s`, zlib.gzipSync(html));
     if (!old?.vacancy_id) place(record.id, about.sessionId, folderOf, placed);
   });
+  const dir = pagesDir(rootDir, record.id);
+  fs.mkdirSync(dir, { recursive: true });
+  for (const [n, html] of Object.entries(pages)) fs.writeFileSync(path.join(dir, `page-${n}.html`), html);
+  for (const [n, html] of Object.entries(after ?? {})) fs.writeFileSync(path.join(dir, `after-${n}s.html.gz`), zlib.gzipSync(html));
 }
+
+/** Where a form's pages are: `page-N.html`, and `after-<press>-<seconds>s.html.gz` gzipped, as before the database. */
+export const pagesDir = (rootDir: string, id: string) => path.join(rootDir, 'forms', id.replace(/[^\w.-]/g, '_'));
 
 /** The forms of a vacancy: where each was filled in and when (its main link may be one). */
 export const formsOf = (folder: string): { url: string; startedAt: string }[] =>
@@ -66,14 +71,15 @@ export const formsOf = (folder: string): { url: string; startedAt: string }[] =>
     .map(({ url, startedAt }) => ({ url, startedAt: startedAt ?? '' }));
 
 /**
- * The forms kept as files before the database (`<root>\forms\*` waiting, `<vacancy folder>\forms\*`), read in and removed; one that cannot be read stays (said in the journal). A folder that
- * cannot be removed is renamed `….imported`, so it is not read in again.
+ * The forms kept as files before the database (`<root>\forms\*` waiting, `<vacancy folder>\forms\*`, each with its
+ * form.json): the record read in, the pages moved to `pagesDir`, the old folder removed; one that cannot be read stays
+ * (said in the journal). A folder that cannot be removed is renamed `….imported`, so it is not read in again.
  */
 export function importForms(rootDir: string, folders: string[]): void {
   for (const [dir, folder] of [[path.join(rootDir, 'forms'), null] as const, ...folders.map((f) => [path.join(f, 'forms'), f] as const)]) {
     let names: string[];
     try {
-      names = fs.readdirSync(dir).filter((n) => !n.endsWith('.imported'));
+      names = fs.readdirSync(dir).filter((n) => !n.endsWith('.imported') && fs.existsSync(path.join(dir, n, 'form.json'))); // not the pages kept by id
     } catch {
       continue; // none
     }
@@ -83,16 +89,12 @@ export function importForms(rootDir: string, folders: string[]): void {
         const files = fs.readdirSync(form);
         const body = JSON.parse(fs.readFileSync(path.join(form, 'form.json'), 'utf8')) as Body;
         const network = files.includes('network.json') ? fs.readFileSync(path.join(form, 'network.json'), 'utf8') : null;
-        write(() => {
-          const d = store();
-          d.prepare('INSERT OR REPLACE INTO form (id, vacancy_id, body, network) VALUES (?, ?, ?, ?)').run(body.id, (folder && vacancyOf(folder)) ?? null, JSON.stringify(body), network);
-          for (const f of files) {
-            const [, page] = f.match(/^(page-\d+)\.html$/) ?? [];
-            const [, later] = f.match(/^(after-.+)\.html\.gz$/) ?? [];
-            const html = page || later ? fs.readFileSync(path.join(form, f)) : null;
-            if (html) d.prepare('INSERT OR REPLACE INTO form_page (form_id, name, html) VALUES (?, ?, ?)').run(body.id, (page ?? later)!, page ? zlib.gzipSync(html) : html);
-          }
-        });
+        const pages = pagesDir(rootDir, body.id);
+        fs.mkdirSync(pages, { recursive: true });
+        for (const f of files.filter((f) => /^(?:page-\d+\.html|after-.+\.html\.gz)$/.test(f))) fs.copyFileSync(path.join(form, f), path.join(pages, f));
+        write(() =>
+          store().prepare('INSERT OR REPLACE INTO form (id, vacancy_id, body, network) VALUES (?, ?, ?, ?)').run(body.id, (folder && vacancyOf(folder)) ?? null, JSON.stringify(body), network),
+        );
       } catch (e) {
         console.warn(`form ${name} not read in: ${errorText(e)}`);
         continue;

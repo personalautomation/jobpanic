@@ -5,7 +5,7 @@ import zlib from 'node:zlib';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { SavedForm } from '../../shared/forms.ts';
 import { type Application, writeApplication } from './applications.ts';
-import { formsOf, importForms, moveForms, saveForm } from './forms.ts';
+import { formsOf, importForms, moveForms, pagesDir, saveForm } from './forms.ts';
 import { store } from './store.ts';
 
 let root: string;
@@ -27,9 +27,11 @@ let folders: Record<string, string>;
 beforeEach(() => (folders = {}));
 const newFolder = (session: string, name = 'Acme (PM) 2026') => writeApplication((folders[session] = path.join(root, name)), { createdAt: 'c', company: 'Acme', title: 'PM', urls: [], sessionIds: [session], cvFile: '' } as unknown as Application);
 const folderOf = (id: string) => folders[id] ?? null;
-const save = (f: SavedForm, session?: string, placed?: (x: string) => void) => saveForm(f, session, folderOf, placed);
+const save = (f: SavedForm, session?: string, placed?: (x: string) => void) => saveForm(root, f, session, folderOf, placed);
 const row = () => store().prepare('SELECT v.folder, f.body, f.network FROM form f LEFT JOIN vacancy v ON v.id = f.vacancy_id').get() as { folder: string | null; body: string; network: string | null };
-const pages = () => (store().prepare('SELECT name, html FROM form_page ORDER BY name').all() as { name: string; html: Uint8Array }[]).map((p) => [p.name, zlib.gunzipSync(p.html).toString()]);
+/** The pages of the form, files by its id: [name, markup]. */
+const pages = (id = '12345678-aaaa') =>
+  fs.readdirSync(pagesDir(root, id)).sort().map((f) => [f.replace(/\.html(?:\.gz)?$/, ''), f.endsWith('.gz') ? zlib.gunzipSync(fs.readFileSync(path.join(pagesDir(root, id), f))).toString() : fs.readFileSync(path.join(pagesDir(root, id), f), 'utf8')]);
 
 it('keeps a form with its vacancy: the last answers and every page, its first analysis', () => {
   newFolder('S1');
@@ -48,7 +50,7 @@ it('waits for the vacancy folder, never makes one, and goes on in it; says so on
   save(form('1', { 1: '<one>' }, owner), 'S1', (x) => placed.push(x));
   moveForms(folderOf);
   expect(row().folder).toBeNull();
-  expect(fs.readdirSync(root)).toEqual([]);
+  expect(fs.readdirSync(root)).toEqual(['forms']); // its pages, by its id: no vacancy folder
   newFolder('S1');
   moveForms(folderOf, (x) => placed.push(x));
   expect(row().folder).toBe('Acme (PM) 2026');
@@ -76,7 +78,7 @@ it('keeps what followed a press: the page then, the requests merged by id', () =
   expect(JSON.parse(row().network!).map((r: { id: string; status?: number }) => [r.id, r.status])).toEqual([['1', undefined], ['2', 200], ['3', undefined]]);
 });
 
-it('reads in the forms kept as files before, and writes them out so again (a folder moved to deleted\\)', () => {
+it('reads in the forms kept as files before: the record into the database, the pages to the files by id', () => {
   newFolder('S1');
   const old = path.join(folders.S1!, 'forms', '2026-12-01_100000_jobs.lever.co_12345678');
   fs.mkdirSync(old, { recursive: true });
@@ -89,7 +91,7 @@ it('reads in the forms kept as files before, and writes them out so again (a fol
   fs.writeFileSync(path.join(waiting, 'form.json'), JSON.stringify({ ...form('1').record, id: '87654321-bbbb' }));
   importForms(root, [folders.S1!]);
   expect(fs.existsSync(path.join(folders.S1!, 'forms'))).toBe(false);
-  expect(fs.existsSync(path.join(root, 'forms'))).toBe(false);
+  expect(fs.readdirSync(path.join(root, 'forms')).sort()).toEqual(['12345678-aaaa', '87654321-bbbb']); // the old folders gone
   expect((store().prepare('SELECT id, vacancy_id IS NULL AS waits FROM form ORDER BY id').all() as { id: string; waits: number }[]).map((r) => [r.id, r.waits])).toEqual([['12345678-aaaa', 0], ['87654321-bbbb', 1]]);
   expect(pages()).toEqual([['after-1-2s', '<thanks>'], ['page-1', '<one>']]);
 });

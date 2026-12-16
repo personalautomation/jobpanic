@@ -59,6 +59,10 @@ export const MIGRATIONS = [
   `CREATE TABLE session_doc (session_id TEXT NOT NULL, name TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (session_id, name));
    DROP TABLE session_cache;
    CREATE TABLE vacancy_master (vacancy_id INTEGER PRIMARY KEY REFERENCES vacancy(id) ON DELETE CASCADE, lines TEXT NOT NULL);`,
+  // The forms' pages are files again, by the form's id (forms.ts, the user's decision, 2026-12-16: only to look at, large,
+  // and the database is copied after each change). No database held any yet (this branch never ran on real data): dropped.
+  `DROP TABLE form_page;
+   DELETE FROM session_doc WHERE name = 'form-prep.json';`,
 ];
 
 let db: DatabaseSync | undefined;

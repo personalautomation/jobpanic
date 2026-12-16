@@ -220,8 +220,6 @@ export const analyze = (s: Settings, page: PageCapture, force = false, sourceOf?
 export const searchWebThere = (s: Settings, sessionId: string, vacancy: WebVacancy) =>
   request<Pick<WebSearch, 'candidates' | 'companyWebsite'>>(s, '/source/candidates', { settings: s, sessionId, vacancy });
 
-/** The form prepared ahead, into the analysis's session (form-prep.json). */
-export const saveFormPrep = (s: Settings, id: string, prep: PreparedForm) => inSession<{ saved: boolean }>(s, id, 'form-prep', { prep }, 15_000, false);
 /** The model's answers of a form prepared ahead, when the browser cannot ask it (claude -p, or the API refused the browser). */
 export const answerFormThere = (s: Settings, system: string, user: string) =>
   request<FormReply>(s, '/forms/answer', { settings: s, system, user }, getLang(), 180_000, false);

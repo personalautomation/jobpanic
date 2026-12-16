@@ -26,6 +26,6 @@ console.log(JSON.stringify({
   // Each analysis's state (meta.json, source.json… then), by its id; its text with `text <id>`.
   sessions: all<{ session_id: string; name: string; body: string }>('SELECT session_id, name, body FROM session_doc ORDER BY session_id, name')
     .reduce<Record<string, Record<string, unknown>>>((o, r) => (((o[r.session_id] ??= {})[r.name] = JSON.parse(r.body)), o), {}),
-  // Without their pages (`form_page`, the markup gzipped) and the letters' texts (`letter_text`): read them in the database.
+  // Their pages are files (`<root>\forms\<id>\`); the letters' texts (`letter_text`) are read in the database.
   forms: all<{ folder: string | null; body: string }>('SELECT v.folder, f.body FROM form f LEFT JOIN vacancy v ON v.id = f.vacancy_id ORDER BY f.id').map((r) => ({ folder: r.folder, ...JSON.parse(r.body) })),
 }, null, 2));
