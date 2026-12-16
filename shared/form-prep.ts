@@ -5,7 +5,7 @@
 // green sure, yellow unsure, red not known. Nothing is ever sent by the extension.
 import type { FormAnswer, FormField } from './forms.ts';
 import { tr } from './i18n.ts';
-import { PAGE_EXT, canonicalUrl, hostOf, isLinkedIn, namesOneJob } from './urls.ts';
+import { FORM_SUFFIX, PAGE_EXT, canonicalUrl, hostOf, isLinkedIn, namesOneJob } from './urls.ts';
 
 /** Prepared only above it (the user's decision, 2026-12-15: "more than half"). */
 export const PREP_MIN_SCORE = 50;
@@ -83,7 +83,7 @@ export function postingKey(url: string): string {
   try {
     const u = new URL(url);
     // ".../job-25557.aspx" and its form ".../job-25557/apply.aspx" too.
-    u.pathname = u.pathname.replace(/\/(?:apply|application|applications\/new)(?:\.\w+)?\/?$/i, '').replace(PAGE_EXT, '') || '/';
+    u.pathname = u.pathname.replace(FORM_SUFFIX, '').replace(PAGE_EXT, '') || '/';
     return canonicalUrl(u.href);
   } catch {
     return '';

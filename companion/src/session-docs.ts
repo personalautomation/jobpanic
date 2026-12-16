@@ -16,8 +16,11 @@ export function sessionDoc<T>(dir: string, name: SessionDoc): T | undefined {
   return row ? (JSON.parse(row.body) as T) : undefined;
 }
 
-export const setSessionDoc = (dir: string, name: SessionDoc, value: unknown) =>
+export function setSessionDoc(dir: string, name: SessionDoc, value: unknown): void {
+  // The first analysis saved names the database's sessions folder (a root chosen in the wizard after the first start).
+  if (name === 'meta.json' && !store().prepare("SELECT 1 FROM session_doc WHERE name = 'meta.json' LIMIT 1").get()) setSessionsDir(path.dirname(dir));
   put('session_doc', { session_id: path.basename(dir), name, body: JSON.stringify(value) }, 2);
+}
 
 /** The text of the analysis in `dir` (its vacancy as captured: «## Описание» is what the readers split on), null when it has none. */
 export const sessionTextOf = (dir: string) =>
@@ -53,7 +56,8 @@ export const forgetSession = (dir: string) =>
 const saved = () => new Set((store().prepare("SELECT session_id FROM session_doc WHERE name = 'meta.json'").all() as { session_id: string }[]).map((r) => r.session_id));
 
 // The sessions folder the database belongs to (the user's decision, 2026-12-16), as its root: it follows the settings while
-// no analysis is saved, then moves only with `npm run root` (scripts/root.ts) when the folders were moved.
+// no analysis is saved, is the folder of the first one saved, then moves only with `npm run root` (scripts/root.ts) when the
+// folders were moved.
 const SESSIONS = 'sessions';
 export const setSessionsDir = (dir: string) => writeDoc(SESSIONS, path.resolve(dir));
 

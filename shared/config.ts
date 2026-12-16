@@ -3,6 +3,7 @@
 // through config(), set by each side when it loads (companion/src/user-config.ts, extension/lib/user-config.ts).
 import { DEFAULT_CONFIG } from './default-config.ts';
 import { tr } from './i18n.ts';
+import type { UrlRule } from './urls.ts';
 
 /** A text the user sees, in both interface languages. */
 export interface Text {
@@ -79,6 +80,12 @@ export interface UserConfig {
    * Older configurations have none.
    */
   applicationFacts?: string;
+  /**
+   * The sites whose addresses the default rule reads wrong (a list, or the vacancy's id in a parameter or a path part): proposed
+   * by the model after «Неверно» beside the vacancy's id and added by the user (shared/urls.ts, docs/vacancies.md). Older
+   * configurations have none.
+   */
+  urlRules?: UrlRule[];
 }
 
 let current: UserConfig = DEFAULT_CONFIG;
@@ -95,6 +102,10 @@ const isQuestion = (v: unknown): v is Question =>
 const isFilter = (f: Filter): boolean =>
   isQuestion(f) && (f.orange === undefined || isText(f.orange)) && (f.warning === undefined || (typeof f.warning.id === 'string' && isText(f.warning.mark) && typeof f.warning.rule === 'string'));
 
+const isUrlRule = (r: UrlRule): boolean =>
+  !!r && typeof r.host === 'string' && ['list', 'idParam', 'idPath'].includes(r.kind) && (r.path === undefined || typeof r.path === 'string') &&
+  (r.kind !== 'idParam' || typeof r.param === 'string') && (r.kind !== 'idPath' || (Number.isInteger(r.part) && r.part! > 0));
+
 /** Whole enough to build a prompt: anything else never replaces a good copy. */
 export const isConfig = (v: unknown): v is UserConfig => {
   const c = v as UserConfig;
@@ -103,7 +114,8 @@ export const isConfig = (v: unknown): v is UserConfig => {
     Array.isArray(c.filters) && c.filters.every(isFilter) && Array.isArray(c.strengths) && c.strengths.every(isQuestion) &&
     Array.isArray(c.templates) && c.templates.length > 0 && c.templates.every((t) => typeof t?.id === 'string' && typeof t.label === 'string' && typeof t.folder === 'string') &&
     isQuestion(c.templateQuestion) && isQuestion(c.redFlags) && isQuestion(c.uniqueFit) && typeof c.score === 'string' &&
-    typeof c.timezone === 'string' && typeof c.gmailLabel === 'string' && (c.workAddress === undefined || typeof c.workAddress === 'string') && (c.applicationFacts === undefined || typeof c.applicationFacts === 'string')
+    typeof c.timezone === 'string' && typeof c.gmailLabel === 'string' && (c.workAddress === undefined || typeof c.workAddress === 'string') && (c.applicationFacts === undefined || typeof c.applicationFacts === 'string') &&
+    (c.urlRules === undefined || (Array.isArray(c.urlRules) && c.urlRules.every(isUrlRule)))
   );
 };
 

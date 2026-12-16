@@ -67,7 +67,7 @@ it('syncs the analyses at each start: a folder deleted by hand is forgotten, a l
   const sessions = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sync-')), 'sessions');
   // No analysis saved yet: the database's folder follows the settings (a root chosen after the first start).
   expect(syncSessions(path.join(path.dirname(sessions), 'first'))).toEqual({ other: false });
-  expect(syncSessions(sessions)).toEqual({ other: false }); // no folder (the disk not ready): nothing happens
+  // The first analysis saved names it, whatever the start saw (the wizard's root, chosen after it).
   for (const id of ['a', 'b']) {
     fs.mkdirSync(path.join(sessions, id), { recursive: true });
     setSessionText(path.join(sessions, id), id);

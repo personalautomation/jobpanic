@@ -68,11 +68,11 @@ How it works:
 - **At each start** `syncSessions` makes one listing of the sessions folder: an analysis whose folder was deleted by hand
   is forgotten (analysed again, as CLAUDE.md says). A listing that fails or is empty forgets nothing; nor does a sessions
   folder other than the database's (the user's decision, 2026-12-16: it remembers it as its root: it follows the settings while
-  no analysis is saved, then moves only by `npm run root -- "<folder>" ["<sessions folder>"]`), said in the journal and the problem log. A removal writes nothing into `deleted\`: the row keeps all (there is no undo).
+  no analysis is saved, is the folder of the first one saved, then moves only by `npm run root -- "<folder>" ["<sessions folder>"]`), said in the journal and the problem log. A removal writes nothing into `deleted\`: the row keeps all (there is no undo).
 - **It belongs to one root** (the user's decision, 2026-12-16, a simple check): written by the first request or start that
   names one, followed while the database holds no vacancy (a new install, before the wizard's root); then a request naming
   another root is refused (`ownRoot` in `rootDirOf`), not the start, the settings or the problem log. A moved root is set
-  with `npm run root -- "<folder>"` (`scripts/root.ts`; the sessions folder with it: the one named, else one the settings keep apart from the root, else `<folder>\sessions`), then a restart. Settled by
+  with `npm run root -- "<folder>"` (`scripts/root.ts`; the sessions folder with it: the one named, else the settings' own, `JOBPANIC_SESSIONS_DIR`, else `<folder>\sessions`), then a restart. Settled by
   the first request that names a root: the problems sync and the configuration go by the settings' root, unchecked.
 - To read it: `cd companion && npm run export` (JSON), or `sqlite3` on the file. A change goes through the extension.
 - `JOBPANIC_DB` points a second companion (tests against a separate one) to a database of its own, without the copy in

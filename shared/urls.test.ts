@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { matchAnalysed } from './match.ts';
 import { canonicalUrl, isCompanySite, namesOneJob, postJobLink, withRole, withoutRole } from './urls.ts';
+import { setConfig } from './config.ts';
+import { DEFAULT_CONFIG } from './default-config.ts';
 
 describe('isCompanySite', () => {
   it('matches the company name across subdomains and country domains', () => {
@@ -105,6 +107,33 @@ describe('canonicalUrl: parameters', () => {
     for (const u of ['https://acme.wd3.myworkdayjobs.com/en-US/External/job/Lisbon/Project-Manager_R0012345', 'https://boards.greenhouse.io/acme/jobs/4567890',
       'https://acme.com/careers/project-manager', 'https://acme.com/en/careers/research-project-manager'])
       expect(namesOneJob(u)).toBe(true);
+    // Whole list words only; the form's address is the job's; an ATS job needs no number.
+    for (const u of ['https://jobs.lever.co/acme/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d/apply', 'https://acme.bamboohr.com/careers/57', 'https://acme.teamtailor.com/jobs/4567-project-manager',
+      'https://acme.com/careers/paid-search-manager', 'https://acme.wd3.myworkdayjobs.com/en-US/External/job/Lisbon/Search-Engineer_R0012345', 'https://apply.workable.com/acme/j/AB12CD34EF/apply'])
+      expect(namesOneJob(u)).toBe(true);
+    for (const u of ['https://acme.com/vagas', 'https://acme.com/pt/carreiras', 'https://acme.com/de/karriere', 'https://acme.com/join-us', 'https://acme.com/careers/index.html'])
+      expect(namesOneJob(u)).toBe(false);
+  });
+  it("follows the user's rules for a site: a list, the id in a parameter, the id in a path part", () => {
+    setConfig({ ...DEFAULT_CONFIG, urlRules: [
+      { host: 'lists.com', path: '^/team/', kind: 'list' },
+      { host: 'param.com', path: '^/vacancy$', kind: 'idParam', param: 'vid' },
+      { host: 'path.com', path: '^/jobs/\\d+', kind: 'idPath', part: 2 },
+      { host: 'broken.com', path: '(', kind: 'list' },
+    ] });
+    try {
+      expect(namesOneJob('https://lists.com/team/project-manager')).toBe(false);
+      expect(namesOneJob('https://lists.com/other/project-manager')).toBe(true);
+      expect(namesOneJob('https://www.param.com/vacancy?vid=7&city=lisbon')).toBe(true);
+      expect(namesOneJob('https://param.com/vacancy?city=lisbon')).toBe(false);
+      expect(canonicalUrl('https://param.com/vacancy?vid=7&city=lisbon&utm_source=x')).toBe('https://param.com/vacancy?vid=7');
+      expect(canonicalUrl('https://jobs.path.com/jobs/123/project-manager')).toBe(canonicalUrl('https://jobs.path.com/jobs/123/pm-lisbon'));
+      expect(canonicalUrl('https://jobs.path.com/jobs/123/pm')).not.toBe(canonicalUrl('https://jobs.path.com/jobs/124/pm'));
+      expect(namesOneJob('https://jobs.path.com/jobs/123/pm')).toBe(true);
+      expect(namesOneJob('https://broken.com/jobs/project-manager')).toBe(true);
+    } finally {
+      setConfig(DEFAULT_CONFIG);
+    }
   });
   it('names the role of a LinkedIn post: two roles of one post are two vacancies, one role is one', () => {
     const post = 'https://www.linkedin.com/feed/update/urn:li:activity:7534542812185358336/';

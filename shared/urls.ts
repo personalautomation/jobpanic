@@ -1,4 +1,5 @@
 // URL helpers shared by the companion and the extension.
+import { config } from './config.ts';
 
 const TRACKING = new Set([
   'ref', 'refid', 'referrer', 'src', 'trk', 'trkinfo', 'from', 'tk', 'gh_src', 'fbclid', 'gclid', 'msclkid', 'mc_cid',
@@ -12,11 +13,8 @@ const JOB_PARAM = /id$|^(?:jk|token)$|(?:job|vacancy|posting|opening|req|requisi
 const TRACKING_NAME = /(?<!re)source|track(?:er|ing)/;
 /** The same by the whole value: LinkedIn, www.linkedin.com, LinkedIn Job Board (but not "LinkedIn Ads Specialist"). */
 const JOB_SITE_VALUE = /^(?:www\.)?(?:linkedin|indeed|glassdoor|wellfound|welcometothejungle)(?:\.[a-z]{2,3}){0,2}(?:[\s_-]*(?:jobs?|boards?|postings?))*$/i;
-/**
- * A path part that lists jobs: jobs, job-ads, job_posts, JobDetail, externaljobs, vacancies, careers, open-positions. An id
- * after it is a job's (jobParams); an address ending in it is a list (namesOneJob).
- */
-const JOB_PART = /^(?:(?:external|internal)?jobs?(?:[_-]?(?:ads?|posts?|postings?|details?|offers?|openings?))?|vacanc(?:y|ies)|(?:open[_-]?)?positions?|openings?|postings?|requisitions?|careers?|opportunit(?:y|ies))$/i;
+/** A path part that says the id after it is a job's: jobs, job-ads, job_posts, JobDetail, externaljobs, vacancies. */
+const JOB_PART = /^(?:(?:external|internal)?jobs?(?:[_-]?(?:ads?|posts?|postings?|details?|offers?|openings?))?|vacanc(?:y|ies)|positions?|openings?|postings?|requisitions?)$/i;
 /** A page's extension, which says nothing of the job: "pm-25557.aspx" is "pm-25557". */
 export const PAGE_EXT = /\.(?:aspx?|html?|php)$/i;
 /** A path part that starts with a number of 5 digits or more, or with a UUID: 1484063, 1484063-project-manager. */
@@ -101,6 +99,12 @@ export function canonicalUrl(url: string): string {
     // The form's tab of an Ashby or Lever job is the same job: the original is found as the job, sent from the form.
     const host = u.hostname.toLowerCase();
     if (host === 'jobs.ashbyhq.com' || host === 'jobs.lever.co') u.pathname = u.pathname.replace(/^(\/[^/]+\/[0-9a-f-]{36})\/(?:application|apply)\/*$/i, '$1');
+    // A rule of the user's for the site (learned with «Неверно»): where its id is.
+    const own = ruleOf(config().urlRules ?? [], u);
+    const base = `${u.origin.toLowerCase()}${pathOf(u).toLowerCase()}`;
+    if (own?.kind === 'idParam' && own.param && u.searchParams.has(own.param))
+      return `${base}?${encodeURIComponent(own.param)}=${encodeURIComponent(u.searchParams.get(own.param)!)}`;
+    if (own?.kind === 'idPath' && own.part) return `${u.origin.toLowerCase()}/${pathOf(u).split('/').filter(Boolean).slice(0, own.part).join('/').toLowerCase()}`;
     // Hash routes of single-page career sites (#/job/123, #!/jobs/9) identify the job too.
     let route = '';
     if (/^#!?\//.test(u.hash)) {
@@ -129,15 +133,66 @@ const ATS_HOSTS = [
   'oraclecloud.com', 'avature.net', 'phenompeople.com',
 ];
 
+/** The form's page after a job's address (…/123/apply, …/application, …/applications/new, …/apply.aspx): the job's. */
+export const FORM_SUFFIX = /\/(?:apply|application|applications\/new)(?:\.\w+)?\/*$/i;
+/** The path a rule is matched on: without the form's suffix and the trailing slash ('' for the root). */
+const pathOf = (u: URL) => u.pathname.replace(FORM_SUFFIX, '').replace(/\/+$/, '');
+
 /**
- * The address names one vacancy, not a list of them: the whole address without its parameters is the vacancy's id (the
- * user's decision, 2026-12-16: "project-manager is an id"). Not: a site's root (a locale or an index page alone: /en/,
- * /index.html), a last part that lists jobs (JOB_PART: /careers, /job-openings, /vacancies.html) without a parameter naming
- * the job, a search (/search, /jobsearch, /search-results), what has no key (LinkedIn's feed and searches) and a LinkedIn
- * post without its role. On an ATS, where a closed job's link leads to the company's board (/en-US/External,
- * /companies/acme), only an address with the job's id: a part of 5+ digits or a UUID, a requisition id or a number at the
- * end of the last part (Project-Manager_JR12345), the ATS's job prefix (Workable /j/, Recruitee /o/, Breezy /p/) or a part
- * /job/ before it (Workday, Personio).
+ * A rule for one site's addresses: the built-in ones (URL_RULES) and the user's (the configuration's `urlRules`, proposed by
+ * the model after «Неверно» and added by the user: docs/vacancies.md).
+ */
+export interface UrlRule {
+  /** The site: its host, or a domain it ends with (acme.com is jobs.acme.com too); '*' every site. */
+  host: string;
+  /** A regular expression (case ignored) the path must match, without the form's suffix and the trailing slash; none: every path. */
+  path?: string;
+  /** list: no vacancy. idParam: the vacancy is the parameter `param` (the key keeps the path and it alone). idPath: the path up to its part `part` (from 1). */
+  kind: 'list' | 'idParam' | 'idPath';
+  param?: string;
+  part?: number;
+  /** Why, in a few words. */
+  note?: string;
+  changedAt?: string;
+}
+
+const LOCALE = '(?:/[a-z]{2}(?:[-_][a-z]{2,4})?)?';
+const PAGE = '(?:\\.(?:aspx?|html?|php))?';
+const INDEX = `(?:/(?:index|default|home)${PAGE})?`;
+/** Whole path parts only: "paid-search-manager" is a job. */
+const LIST = '(?:careers?|jobs?|vacanc(?:y|ies)|vagas|carreiras?|karriere|join-us|(?:open[_-]?)?positions|job[_-]?openings|openings|opportunit(?:y|ies)|job[_-]?boards?|(?:job)?search(?:[_-]?results?)?)';
+/** The exceptions built in: any other address names one vacancy (the user's decision, 2026-12-16). */
+export const URL_RULES: UrlRule[] = [
+  { host: '*', path: `^${LOCALE}${INDEX}$`, kind: 'list', note: "the site's root" },
+  { host: '*', path: `/${LIST}${PAGE}${INDEX}$`, kind: 'list', note: 'a list of jobs' },
+  // A company's board on an ATS, where a closed job's link leads: the company alone, or with a list word.
+  ...ATS_HOSTS.map((host): UrlRule => ({ host, path: `^${LOCALE}/[^/]+(?:/${LIST})?$`, kind: 'list', note: "the company's board" })),
+  { host: 'join.com', path: '^/companies/[^/]+$', kind: 'list', note: "the company's board" },
+  { host: 'comeet.com', path: '^/jobs/[^/]+$', kind: 'list', note: "the company's board" },
+  { host: 'dover.com', path: '^/jobs/[^/]+$', kind: 'list', note: "the company's board" },
+  { host: 'myworkdaysite.com', path: `^${LOCALE}/recruiting/[^/]+/[^/]+$`, kind: 'list', note: "the company's board" },
+];
+
+/** The first rule for this address (a broken pattern never matches). */
+function ruleOf(rules: UrlRule[], u: URL): UrlRule | undefined {
+  const h = u.hostname.toLowerCase().replace(/^www\./, '');
+  const path = pathOf(u);
+  return rules.find((r) => {
+    if (r.host !== '*' && h !== r.host && !h.endsWith('.' + r.host)) return false;
+    try {
+      return !r.path || new RegExp(r.path, 'i').test(path);
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
+ * The address names one vacancy, not a list of them: the whole address without its parameters (and its form's suffix) is the
+ * vacancy's id (the user's decision, 2026-12-16: "project-manager is an id"), except where a rule says otherwise: the user's
+ * (`urlRules` of the configuration: a list, or the id in a parameter or a path part) first, then a parameter naming the job
+ * (/job?jobId=7), then the built-in exceptions (URL_RULES: a site's root, a last part that is a list word, an ATS company's
+ * board). What has no key (LinkedIn's feed and searches) names none, nor does a LinkedIn post without its role.
  */
 export function namesOneJob(url: string): boolean {
   const key = canonicalUrl(url);
@@ -145,14 +200,12 @@ export function namesOneJob(url: string): boolean {
   if (key.startsWith('linkedin:') || key.startsWith('gmail:')) return true;
   // A post is one vacancy only with its role: it may offer several.
   if (/linkedin\.com\/(?:posts|feed\/update)\//.test(key)) return key.includes('#role=');
-  // The parameters the key kept that name the job (/job?jobId=7): a click id (gclid) ends in "id" too, but is dropped from it.
+  const u = new URL(url);
+  const own = ruleOf(config().urlRules ?? [], u);
+  if (own) return own.kind === 'idParam' ? !!own.param && u.searchParams.has(own.param) : own.kind === 'idPath' ? pathOf(u).split('/').filter(Boolean).length >= (own.part ?? 1) : false;
+  // The parameters the key kept that name the job: a click id (gclid) ends in "id" too, but is dropped from it.
   if ([...new URLSearchParams(key.split('?')[1] ?? '').keys()].some((k) => JOB_PARAM.test(k))) return true;
-  const parts = new URL(url).pathname.split('/').filter(Boolean);
-  const rest = parts.slice(/^[a-z]{2}(?:[-_][a-z]{2,4})?$/i.test(parts[0] ?? '') ? 1 : 0); // a locale first: /en/, /en-us/
-  const last = rest.at(-1)?.replace(PAGE_EXT, '');
-  if (!last || (rest.length === 1 && /^(?:index|default|home)$/i.test(last)) || JOB_PART.test(last) || /(?<!re)search/i.test(last)) return false;
-  return !isAtsHost(url) || ID_PART.test(last) || /[-_](?:(?:j?r|req)[-_]?\d{4,}|\d{5,})$/i.test(last)
-    || /^[jop]$/i.test(parts.at(-2) ?? '') || parts.slice(0, -1).some((p) => /^job$/i.test(p));
+  return !ruleOf(URL_RULES, u);
 }
 
 export function hostOf(url: string): string {
