@@ -9,10 +9,10 @@ import { LANG_HEADER, isLang } from '../../shared/i18n.ts';
 import { inLang } from './lang.ts';
 import { VERSION } from './version.ts';
 import { startPreparing } from './hirify-prepare.ts';
-import { findApplication, listApplications } from './applications.ts';
+import { findApplication, listApplications, writeApplication } from './applications.ts';
 import { findMatches } from './vacancy-match.ts';
 import { type Problem, errorStack, errorText, isProblem, mergeProblems } from '../../shared/problems.ts';
-import { originalListed, refreshMainUrl } from './main-url.ts';
+import { listOriginal, refreshMainUrl } from './main-url.ts';
 import { DEFAULT_ROOT_DIR, DEFAULT_SESSIONS_DIR, PORT, toWindowsPath } from './config.ts';
 import { type Folders, rootDirOf, takeForms } from './routes/common.ts';
 import { analysisRoutes } from './routes/analysis.ts';
@@ -129,9 +129,12 @@ serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, (i) => {
   }
   takeForms({}); // never throws; those that could not be moved before (the default folders; others on their next click)
   try {
-    // Folders made before the main link was kept, or whose link is unknown (no address at all), or whose original is
-    // not among their addresses (before 2026-12-16): the default root only.
-    for (const { folder, app } of listApplications(DEFAULT_ROOT_DIR)) if (!app.mainUrl || !originalListed(app)) refreshMainUrl(folder, DEFAULT_SESSIONS_DIR);
+    // Folders made before the main link was kept, or whose link is unknown (no address at all), and those whose
+    // original was not listed among their addresses (before 2026-12-16): the default root only.
+    const apps = listApplications(DEFAULT_ROOT_DIR);
+    for (const { folder, app } of apps)
+      if (!app.mainUrl) refreshMainUrl(folder, DEFAULT_SESSIONS_DIR);
+      else if (listOriginal(folder, app, apps)) writeApplication(folder, app);
   } catch (e) {
     console.warn('main links not chosen at start:', e);
   }

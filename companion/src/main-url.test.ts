@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { Application } from './applications.ts';
-import { chooseMainUrl, setMainUrl } from './main-url.ts';
+import { chooseMainUrl, listOriginal, setMainUrl } from './main-url.ts';
 
 const LI = 'https://www.linkedin.com/jobs/view/111';
 const HIRIFY = 'https://hirify.me/jobs/pm-acme';
@@ -58,5 +58,18 @@ it('reads the analyses, their searches and the forms of the folder', () => {
   expect(a.mainUrl).toEqual({ url: OWN, why: 'original' });
   // A confirmed original is one of the folder's addresses: opened in any way, its page finds this folder.
   expect(a.urls).toEqual([LI, HIRIFY, OWN]);
+  // Taken out by hand: it stays out while the main link is the same.
+  a.urls.pop();
   expect(setMainUrl(folder, a, sessions)).toBe(false);
+  expect(a.urls).toEqual([LI, HIRIFY]);
+});
+
+it('lists the original only when no other folder has it', () => {
+  const folder = path.join(root, 'Acme (PM)');
+  const of = (url: string) => ({ urls: [LI], sessionIds: [], mainUrl: { url, why: 'original' } }) as unknown as Application;
+  const other = { folder: path.join(root, 'Acme (PM) 2'), app: { urls: [OWN] } as Application };
+  const a = of(OWN);
+  expect(listOriginal(folder, a, [other])).toBe(false);
+  expect(listOriginal(folder, a, [])).toBe(true);
+  expect(a.urls).toEqual([LI, OWN]);
 });

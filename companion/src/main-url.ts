@@ -3,9 +3,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import type { SourceResult } from '../../shared/source.ts';
-import { type MainUrl, isAtsHost, isLink, sameLink } from '../../shared/urls.ts';
+import { type MainUrl, canonicalUrl, isAtsHost, isLink, sameLink } from '../../shared/urls.ts';
 import { errorText } from '../../shared/problems.ts';
-import { type Application, readApplication, writeApplication } from './applications.ts';
+import { type Application, hasAddress, listApplications, readApplication, writeApplication } from './applications.ts';
 import { readSource } from './source.ts';
 import { savedSessions } from './vacancy-match.ts';
 
@@ -50,24 +50,34 @@ function formsOf(folder: string): { url: string; startedAt: string }[] {
   });
 }
 
-/** Whether the original is one of the folder's addresses, as a folder is found by them (applicationOf). */
-export const originalListed = (app: Pick<Application, 'urls' | 'mainUrl'>) =>
-  app.mainUrl?.why !== 'original' || app.urls.some((u) => sameLink(u, app.mainUrl!.url));
+/**
+ * Lists the folder's original among its addresses, as a folder is found by them (applicationOf): that page, opened in
+ * any way and analysed again, then joins this folder. A confirmed original's text was this vacancy's, so its address
+ * is this one vacancy's (as a `sameText` repeat; `namesOneJob` guards only a link whose text differs). Not one another
+ * folder has (two folders of one vacancy: the user joins them); whether it was added.
+ */
+export function listOriginal(folder: string, app: Application, apps = listApplications(path.dirname(folder))): boolean {
+  const url = app.mainUrl?.why === 'original' ? app.mainUrl.url : '';
+  const key = canonicalUrl(url);
+  if (!key || app.urls.some((u) => canonicalUrl(u) === key)) return false;
+  if (apps.some((a) => a.folder !== folder && hasAddress(a, key))) return false;
+  app.urls.push(url);
+  return true;
+}
 
 /**
- * Sets `mainUrl` from the folder's analyses and forms, and lists a confirmed original among its addresses: that page,
- * opened in any way and analysed again, then joins this folder; whether it changed. Reads a file per analysis and per form.
+ * Sets `mainUrl` from the folder's analyses and forms; whether it changed. A new original is listed (listOriginal) only
+ * when it becomes the main link: one the user took out of the addresses stays out. Reads a file per analysis and per form.
  */
 export function setMainUrl(folder: string, app: Application, sessionsDir: string): boolean {
   const pages = savedSessions(sessionsDir)
     .filter((s) => app.sessionIds.includes(s.id))
     .map((s) => ({ id: s.id, url: s.address, sourceOf: s.sourceOf, source: readSource(path.join(sessionsDir, s.id)) }));
   const main = chooseMainUrl(app, pages, formsOf(folder));
-  const listed = !main || originalListed({ urls: app.urls, mainUrl: main });
-  if (!listed) app.urls.push(main.url);
-  if (listed && JSON.stringify(main) === JSON.stringify(app.mainUrl)) return false;
+  if (JSON.stringify(main) === JSON.stringify(app.mainUrl)) return false;
   if (main) app.mainUrl = main;
   else delete app.mainUrl;
+  if (main?.why === 'original') listOriginal(folder, app);
   return true;
 }
 
