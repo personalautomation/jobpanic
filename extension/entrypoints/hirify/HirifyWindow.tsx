@@ -79,6 +79,8 @@ export function HirifyWindow() {
   const [live, setLiveMap] = useState<Record<string, Application | null>>({});
   const [markError, setMarkError] = useState('');
   const started = useRef(new Set<string>());
+  /** The next items' state, asked while the one shown is read (`/hirify/item` reads the sessions: seconds): only finished ones are kept. */
+  const ahead = useRef(new Map<string, ItemAnswer>());
 
   useEffect(() => {
     void (async () => {
@@ -139,7 +141,9 @@ export function HirifyWindow() {
     try {
       const s = await loadSettings();
       const finished = (p: Prepared | null | undefined) => p?.status === 'done' || p?.status === 'failed' || p?.status === 'gone';
-      let r = force ? undefined : await hirifyItem(s, key);
+      const early = ahead.current.get(key);
+      ahead.current.delete(key);
+      let r = force ? undefined : early ?? await hirifyItem(s, key);
       // Failed before: on the screen it is tried again (the companion does so for the item shown).
       if (!finished(r?.prepared) || r?.prepared?.status === 'failed') {
         await hirifyPrepare(s, key, force);
@@ -210,6 +214,20 @@ export function HirifyWindow() {
   useEffect(() => {
     if (item) markShown(itemKey(item));
   }, [item && itemKey(item)]);
+  // Once this one is shown, the next ones prepared by the companion are asked for, so going on shows them at once.
+  const shownDone = item && entries[itemKey(item)]?.state.kind === 'done';
+  const nextKeys = shown.slice(at + 1, at + 1 + PRELOAD).map(itemKey);
+  useEffect(() => {
+    if (!shownDone) return;
+    void loadSettings().then(async (s) => {
+      for (const k of nextKeys.filter((k) => !started.current.has(k) && !ahead.current.has(k))) {
+        const r = await hirifyItem(s, k);
+        if (r.prepared?.status === 'done' && r.result) ahead.current.set(k, r);
+      }
+    }).catch(() => {}); // not logged: the item is asked for again when it is shown
+  }, [shownDone, nextKeys.join()]);
+  // Anything marked or decided here may change what the next ones say (an earlier application, a duplicate): asked again.
+  useEffect(() => ahead.current.clear(), [decided, live]);
   useEffect(() => {
     if (!item || started.current.has(itemKey(item))) return;
     started.current.add(itemKey(item));
@@ -531,6 +549,9 @@ async function sentOf(ids: string[]): Promise<{ sent: boolean; app?: Application
 
 /** `gone`: taken down from Hirify, not shown. */
 type Read = QueueItem & { gone?: boolean };
+type ItemAnswer = Awaited<ReturnType<typeof hirifyItem>>;
+/** How many of the next items the window asks for while one is read. */
+const PRELOAD = 2;
 
 /** A letter decided: out of the companion's list (a failure only means it is offered again next time). */
 const forgetOffer = async (o: MailOffer) =>
