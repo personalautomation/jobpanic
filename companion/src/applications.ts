@@ -93,6 +93,11 @@ export const readApplication = (folder: string): Application | null => load('v.f
 export const listApplications = (rootDir: string): ApplicationRef[] =>
   load('v.duplicate_of IS NULL').map(({ name, app }) => ({ folder: path.join(rootDir, name), app }));
 
+/** Refuses a folder renamed or deleted by hand (the user's decision, 2026-12-16): what is put there would be nowhere. */
+export function onDisk(folder: string): void {
+  if (!fs.existsSync(folder)) throw new Error(tr(`Папки ${path.basename(folder)} нет на диске: её переименовали или удалили.`, `The folder ${path.basename(folder)} is not on the disk: it was renamed or deleted.`));
+}
+
 /** The names of every vacancy's folder, duplicates too. */
 export const allFolders = (): string[] => (store().prepare('SELECT folder FROM vacancy').all() as { folder: string }[]).map((r) => r.folder);
 

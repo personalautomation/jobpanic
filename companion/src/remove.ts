@@ -27,23 +27,25 @@ export function removeVacancy(rootDir: string, sessionsDir: string, ids: string[
   fs.mkdirSync(to, { recursive: true });
   // Its duplicates (join.ts) along, first: the same vacancy. When one cannot move, nothing does.
   const folders = ref ? [...duplicatesOf(ref.folder), ref.folder] : [];
-  const moved: { f: string; made: boolean }[] = [];
+  const moved: string[] = [];
   try {
     for (const f of folders) {
-      const made = !fs.existsSync(f); // its row is there, its folder may not be (deleted by hand): an empty one goes along
-      fs.mkdirSync(f, { recursive: true });
-      fs.renameSync(f, path.join(to, path.basename(f)));
-      moved.push({ f, made });
+      // Its row is there, its folder may not be (deleted by hand): an empty one is made in deleted\, never under its old name.
+      if (!fs.existsSync(f)) fs.mkdirSync(path.join(to, path.basename(f)));
+      else (fs.renameSync(f, path.join(to, path.basename(f))), moved.push(f));
     }
   } catch (e) {
-    // Back as they were: one made only to be moved is not made again under its old name.
-    for (const { f, made } of moved)
+    // Back as they were; one that cannot come back stays in deleted\ (said), never removed with it.
+    const stuck = moved.filter((f) => {
       try {
-        if (!made) fs.renameSync(path.join(to, path.basename(f)), f);
-      } catch (back) {
-        console.warn(`${path.basename(f)} not moved back from ${to}: ${(back as Error).message}`);
+        fs.renameSync(path.join(to, path.basename(f)), f);
+        return false;
+      } catch {
+        return true;
       }
-    fs.rmSync(to, { recursive: true, force: true });
+    });
+    if (stuck.length) throw new Error(tr(`Вакансия не удалена, и папки ${stuck.map((f) => path.basename(f)).join(', ')} не удалось вернуть: они в ${to}. Перенесите их обратно вручную.`, `The vacancy was not removed, and the folders ${stuck.map((f) => path.basename(f)).join(', ')} could not be moved back: they are in ${to}. Move them back by hand.`));
+    fs.rmSync(to, { recursive: true, force: true }); // only what was made in it
     const busy = ['EBUSY', 'EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '');
     throw new Error(busy ? tr('Папка вакансии занята: закройте её резюме в Word и окно Проводника и попробуйте ещё раз.', 'The vacancy folder is in use: close its resume in Word and its Explorer window, and try again.') : (e as Error).message);
   }

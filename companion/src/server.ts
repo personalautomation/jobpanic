@@ -126,17 +126,20 @@ hirifyRoutes(app);
 // The files kept before the database (store.ts), and those moved back from deleted\: read in before anything looks for them.
 const settings = savedSettings() ?? {};
 const rootDir = rootPathOf(settings);
-let mine = false;
-try {
-  ownRoot(rootDir);
-  mine = true;
+const mine = (() => {
+  try {
+    return !!ownRoot(rootDir);
+  } catch (e) {
+    console.warn(`files not read in: ${errorText(e)}`); // a root the database does not belong to: the requests say so
+    return false;
+  }
+})();
+if (mine) {
   importApplications(rootDir);
   importState(rootDir);
   importAudit(rootDir);
   importUserMarks(rootDir);
   importHirify(rootDir);
-} catch (e) {
-  console.warn(`files not read in: ${errorText(e)}`); // a root the database does not belong to: the requests say so
 }
 backupOnExit();
 startPreparing(); // the Hirify queue prepared ahead

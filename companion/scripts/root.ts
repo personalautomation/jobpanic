@@ -1,6 +1,6 @@
 // The root the database belongs to, set by hand when the folder was moved (docs/storage.md): npm run root -- "<folder>".
 import { toLinuxPath } from '../src/config.ts';
-import { setRoot } from '../src/store.ts';
+import { backup, setRoot } from '../src/store.ts';
 
 const folder = process.argv[2]?.trim();
 if (!folder) {
@@ -8,4 +8,5 @@ if (!folder) {
   process.exit(1);
 }
 setRoot(toLinuxPath(folder));
-console.log(`root: ${toLinuxPath(folder)}`);
+backup(); // the copy in Documents too: the timer of a write does not outlive this script
+console.log(`root: ${toLinuxPath(folder)}. Restart the companion: systemctl --user restart jobpanic-companion`);

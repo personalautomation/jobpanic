@@ -124,6 +124,14 @@ export interface MailDeps {
 const DOC = 'mail-state';
 const stateFile = (rootDir: string) => path.join(rootDir, 'mail', 'state.json');
 
+/**
+ * An old state.json not read in: nothing is written over it (what reads only goes on with the stored state). Called also
+ * first by what changes letters before the state (linking by hand, answers), so that it changes nothing.
+ */
+export function stateWritable(): void {
+  if (unread) throw new Error(tr(`Состояние проверки почты не прочитано (${unread}): см. журнал companion.`, `The mail check's state was not read in (${unread}): see the companion's journal.`));
+}
+
 export function readState(_rootDir?: string): State {
   const rest = readDoc<Omit<State, 'seen'>>(DOC);
   if (!rest) return { seen: [], questions: [] };
@@ -143,8 +151,7 @@ const save = (state: State) =>
 
 /** Read and written at once, in one transaction: a question can be answered during a check. The letters seen only grow. */
 export function changeState(rootDir: string, change: (s: State) => void): State {
-  // An old state.json not read in: nothing is written over it (what reads only goes on with the stored state).
-  if (unread) throw new Error(tr(`Состояние проверки почты не прочитано (${unread}): см. журнал companion.`, `The mail check's state was not read in (${unread}): see the companion's journal.`));
+  stateWritable();
   return write(() => {
     const state = readState(rootDir);
     change(state);

@@ -102,7 +102,8 @@ export function saveForm(
   if (!dir || (isWaiting(rootDir, dir) && (!known || about.sessionId !== old.sessionId))) {
     const folder = about.sessionId ? folderOf(about.sessionId) : null;
     if (dir) dir = folder ? moveTo(folder, dir) : dir;
-    else dir = path.join(formsIn(folder ?? rootDir), `${stamp(new Date(record.startedAt))}_${hostOf(record.url).replace(/[^\w.-]/g, '')}${end}`);
+    // A folder renamed or deleted by hand is not made again: the form waits in the root's.
+    else dir = path.join(formsIn(folder && fs.existsSync(folder) ? folder : rootDir), `${stamp(new Date(record.startedAt))}_${hostOf(record.url).replace(/[^\w.-]/g, '')}${end}`);
     if (folder && !isWaiting(rootDir, dir)) into = folder;
   }
   fs.mkdirSync(dir, { recursive: true });

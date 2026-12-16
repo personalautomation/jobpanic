@@ -41,7 +41,8 @@ How it works:
 - **It belongs to one root** (the user's decision, 2026-12-16, a simple check): written by the first request or start that
   names one, followed while the database holds no vacancy (a new install, before the wizard's root); then a request naming
   another root is refused (`ownRoot` in `rootDirOf`), not the start, the settings or the problem log. A moved root is set
-  with `npm run root -- "<folder>"` (`scripts/root.ts`).
+  with `npm run root -- "<folder>"` (`scripts/root.ts`), then a restart (the start reads in what waits there). Settled by
+  the first request that names a root: the problems sync and the configuration go by the settings' root, unchecked.
 - A file of before is renamed `*.importing` while it is read in (`readIn`): one that cannot be removed afterwards is renamed
   `*.imported`, so nothing is read in twice (the journal refuses a deletion); one that cannot be read is left as it was and said.
   A mail state that cannot be read in stops the mail check (an error) rather than start it from nothing.

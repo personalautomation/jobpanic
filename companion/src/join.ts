@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
 import { canonicalUrl, sameLink } from '../../shared/urls.ts';
-import { type Application, type ApplicationRef, hasAddress, listing, updateApplication, writeApplication } from './applications.ts';
+import { type Application, type ApplicationRef, hasAddress, listing, onDisk, updateApplication, writeApplication } from './applications.ts';
 import { store, write } from './store.ts';
 import { setMainUrl } from './main-url.ts';
 import { savedSessions, vacancyGroup } from './vacancy-match.ts';
@@ -27,6 +27,7 @@ export function joinVacancy(ref: ApplicationRef, loose: string, sessionsDir: str
   const elsewhere = (id: string, url: string) => apps.some((a) => a.folder !== ref.folder && (a.app.sessionIds.includes(id) || hasAddress(a, canonicalUrl(url))));
   const sessions = vacancyGroup(sessionsDir, [loose]).sessions.filter((s) => !elsewhere(s.id, s.url));
   if (!sessions.length) throw new Error(tr('Анализы этой вакансии не найдены или уже в другой папке.', 'The analyses of this vacancy were not found, or are in another folder already.'));
+  onDisk(ref.folder);
   return updateApplication(ref.folder, (app) => {
     for (const s of sessions) {
       if (!app.sessionIds.includes(s.id)) app.sessionIds.push(s.id);
@@ -57,8 +58,7 @@ const joined = <T,>(a: T[] | undefined, b: T[] | undefined, key: (x: T) => strin
 
 /** `dup`'s folder becomes a duplicate of `main`'s: what is tracked goes there (see the top). */
 export function joinFolders(main: ApplicationRef, dup: ApplicationRef, sessionsDir: string): Application {
-  // Renamed or deleted by hand: what is tracked would name files that are nowhere.
-  if (!fs.existsSync(main.folder)) throw new Error(tr(`Папки ${path.basename(main.folder)} нет на диске: её переименовали или удалили.`, `The folder ${path.basename(main.folder)} is not on the disk: it was renamed or deleted.`));
+  onDisk(main.folder); // what is tracked would name files that are nowhere
   // The letters' texts first: a copy, so the duplicate stays whole.
   const mail = path.join(dup.folder, 'mail');
   if (dup.app.mail?.length && fs.existsSync(mail)) fs.cpSync(mail, path.join(main.folder, 'mail'), { recursive: true, force: false });

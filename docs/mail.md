@@ -91,7 +91,7 @@ threads, about 7 s, $0.001; the list has no dates: they come from the thread's i
 in the trash). `/mail/link` reads the thread and judges only the kinds, then goes on as a check (`settle`: questions, marks, receipts to the trash); when it cannot be
 read or judged, nothing is saved. A thread of another vacancy is moved without Gmail. `/mail/unlink` takes the whole thread away and is a no for that
 vacancy: with the mark it set (not one clicked since; another letter that says the same sets it again) and the addresses only it had, or they would link
-more letters there. Nothing is deleted: its texts go to `<root>\mail\unlinked`, its entries to `unlinked` in the mail state, and linking it again brings them back, also without Gmail.
+more letters there. Nothing is deleted: its texts go to `<root>\mail\unlinked`, its entries to `unlinked` in the mail state, and linking it again brings them back, also without Gmail. Linking to a vacancy whose folder was renamed or deleted by hand is refused (unlinking from it is not); so is any of them while an old `state.json` could not be read in (docs/storage.md).
 `companion/src/gmail.ts`: `claude -p` makes exactly the calls it is given. Data come only from the tool results in its output, never from
 its words (without the tool it makes up calls and results); a long result is whole only in `tool_use_result`. One tool per run through
 an agent's `tools`: `--tools` does not limit connectors, and their hundreds of tools also cost $0.4 a call. Reading and the trash are

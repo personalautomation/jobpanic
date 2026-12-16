@@ -41,7 +41,7 @@ export const rootDirOf = (s?: Folders) => ownRoot(rootPathOf(s));
 /** The root the settings name, whatever the database's. */
 export const rootPathOf = (s?: Folders) => (s?.rootDir?.trim() ? toLinuxPath(s.rootDir) : DEFAULT_ROOT_DIR);
 export const masterCvDirOf = (s?: Folders) =>
-  s?.masterCvDir?.trim() ? toLinuxPath(s.masterCvDir) : path.join(rootDirOf(s), 'masterCV');
+  s?.masterCvDir?.trim() ? toLinuxPath(s.masterCvDir) : path.join(rootPathOf(s), 'masterCV');
 
 /** Session logs: explicit setting, else <root folder>/sessions, else the default under Downloads\\JobPanic. */
 export const sessionsDirOf = (s?: Folders) => {

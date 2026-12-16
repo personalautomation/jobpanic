@@ -7,9 +7,9 @@ import { type FoundThread, gmailUrl, type LinkedLetter, type MailAnswer, type Ma
 import { applyMark } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
 import { errorText, messageOf } from '../../shared/problems.ts';
-import { type Application, type ApplicationRef, listApplications, shownSession, updateApplication } from './applications.ts';
+import { type Application, type ApplicationRef, listApplications, onDisk, shownSession, updateApplication } from './applications.ts';
 import { write } from './store.ts';
-import { type Letter, type MailDeps, changeState, pair, readState, shown, knownMailbox, ownOf } from './mail-state.ts';
+import { type Letter, type MailDeps, changeState, pair, readState, shown, knownMailbox, ownOf, stateWritable } from './mail-state.ts';
 import { addInvites, readThread } from './mail-read.ts';
 import { decide, judge, linkedTo } from './mail-judge.ts';
 import { addLetterEmails, addUnlinked, isStatus, linkedLetters, refreshed, savedText, settle, unlinkedDir } from './mail-save.ts';
@@ -73,15 +73,13 @@ function read(rootDir: string, folder: string): { apps: ApplicationRef[]; ref: A
   const apps = listApplications(rootDir);
   const ref = apps.find((a) => a.folder === folder);
   if (!ref) throw new Error(tr('Папка этой вакансии не найдена.', 'The folder of this vacancy was not found.'));
-  // Renamed or deleted by hand: the letters' texts would have nowhere to go (and are removed where they were).
-  if (!fs.existsSync(ref.folder)) throw new Error(tr(`Папки ${path.basename(ref.folder)} нет на диске: её переименовали или удалили.`, `The folder ${path.basename(ref.folder)} is not on the disk: it was renamed or deleted.`));
   return { apps, ref };
 }
 
 /** Puts letters saved before (their texts are in `from`) into the vacancy folder, with their marks. The texts are copied first. */
 function putIn(ref: ApplicationRef, letters: MailRef[], from: string): LinkedLetter[] {
   const dir = path.join(ref.folder, 'mail');
-  fs.mkdirSync(dir, { recursive: true }); // the folder is there (`read`)
+  fs.mkdirSync(dir, { recursive: true }); // the folder is there (`onDisk` in `link`)
   for (const { file } of letters)
     try {
       fs.copyFileSync(path.join(from, path.basename(file)), path.join(dir, path.basename(file)));
@@ -127,7 +125,9 @@ export const linkThread = (rootDir: string, folder: string, threadId: string, d:
   once(['link', rootDir, folder, threadId], () => link(rootDir, folder, threadId, d));
 
 async function link(rootDir: string, folder: string, threadId: string, d: MailDeps): Promise<MailAnswer<ApplicationRef>> {
+  stateWritable();
   let { apps, ref } = read(rootDir, folder);
+  onDisk(ref.folder); // the letters' texts would have nowhere to go (and are removed where they were); unlinking needs no folder
   const stored = () => lettersOf(readState(rootDir).unlinked ?? [], threadId);
   let letters: Letter[] = [];
   let judgement;
@@ -197,6 +197,7 @@ async function answer(rootDir: string, d: MailDeps, changed: Set<ApplicationRef>
  * deleted: the texts move to <root>/mail/unlinked (a receipt may be in the trash in Gmail already).
  */
 export function unlinkThread(rootDir: string, folder: string, threadId: string, d: MailDeps): Promise<MailAnswer<ApplicationRef>> {
+  stateWritable();
   const { ref } = read(rootDir, folder);
   const letters = lettersOf(ref.app.mail ?? [], threadId);
   if (letters.length) {
