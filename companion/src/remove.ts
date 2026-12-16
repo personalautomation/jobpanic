@@ -27,16 +27,23 @@ export function removeVacancy(rootDir: string, sessionsDir: string, ids: string[
   fs.mkdirSync(to, { recursive: true });
   // Its duplicates (join.ts) along, first: the same vacancy. When one cannot move, nothing does.
   const folders = ref ? [...duplicatesOf(ref.folder), ref.folder] : [];
-  const moved: string[] = [];
+  const moved: { f: string; made: boolean }[] = [];
   try {
     for (const f of folders) {
-      fs.mkdirSync(f, { recursive: true }); // its row is there, its folder may not be (deleted by hand)
+      const made = !fs.existsSync(f); // its row is there, its folder may not be (deleted by hand): an empty one goes along
+      fs.mkdirSync(f, { recursive: true });
       fs.renameSync(f, path.join(to, path.basename(f)));
-      moved.push(f);
+      moved.push({ f, made });
     }
   } catch (e) {
-    for (const f of moved) fs.renameSync(path.join(to, path.basename(f)), f);
-    fs.rmSync(to, { recursive: true, force: true }); // empty again
+    // Back as they were: one made only to be moved is not made again under its old name.
+    for (const { f, made } of moved)
+      try {
+        if (!made) fs.renameSync(path.join(to, path.basename(f)), f);
+      } catch (back) {
+        console.warn(`${path.basename(f)} not moved back from ${to}: ${(back as Error).message}`);
+      }
+    fs.rmSync(to, { recursive: true, force: true });
     const busy = ['EBUSY', 'EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '');
     throw new Error(busy ? tr('Папка вакансии занята: закройте её резюме в Word и окно Проводника и попробуйте ещё раз.', 'The vacancy folder is in use: close its resume in Word and its Explorer window, and try again.') : (e as Error).message);
   }

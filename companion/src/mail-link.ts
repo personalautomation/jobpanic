@@ -73,15 +73,16 @@ function read(rootDir: string, folder: string): { apps: ApplicationRef[]; ref: A
   const apps = listApplications(rootDir);
   const ref = apps.find((a) => a.folder === folder);
   if (!ref) throw new Error(tr('Папка этой вакансии не найдена.', 'The folder of this vacancy was not found.'));
+  // Renamed or deleted by hand: the letters' texts would have nowhere to go (and are removed where they were).
+  if (!fs.existsSync(ref.folder)) throw new Error(tr(`Папки ${path.basename(ref.folder)} нет на диске: её переименовали или удалили.`, `The folder ${path.basename(ref.folder)} is not on the disk: it was renamed or deleted.`));
   return { apps, ref };
 }
 
 /** Puts letters saved before (their texts are in `from`) into the vacancy folder, with their marks. The texts are copied first. */
 function putIn(ref: ApplicationRef, letters: MailRef[], from: string): LinkedLetter[] {
   const dir = path.join(ref.folder, 'mail');
-  const there = fs.existsSync(ref.folder); // not made again under its old name (mail-save.ts, writeLetter)
-  if (there) fs.mkdirSync(dir, { recursive: true });
-  for (const { file } of there ? letters : [])
+  fs.mkdirSync(dir, { recursive: true }); // the folder is there (`read`)
+  for (const { file } of letters)
     try {
       fs.copyFileSync(path.join(from, path.basename(file)), path.join(dir, path.basename(file)));
     } catch (e) {

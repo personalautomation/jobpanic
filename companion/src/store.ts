@@ -195,17 +195,20 @@ export function readIn(file: string, use: (text: string) => void): boolean {
   return true;
 }
 
-// The root the database belongs to (the user's decision, 2026-12-16): its rows name folders under it. Taken from the
-// settings at each start (`claimRoot`), so a root moved in the settings is followed after a restart; a request naming
-// another root is refused (`ownRoot`): a second companion (tests) needs a database of its own, JOBPANIC_DB.
+// The root the database belongs to (the user's decision, 2026-12-16: a simple check): its rows name folders under it.
+// Written by the first request (or start) that names one, and followed while the database holds no vacancy (a new
+// install, before the wizard's root); then a request naming another root is refused, nothing else is: a second companion
+// (tests) needs a database of its own, JOBPANIC_DB. A moved root is set with `npm run root -- <folder>` (scripts/root.ts).
 const ROOT = 'root';
-export const claimRoot = (rootDir: string) => writeDoc(ROOT, rootDir);
+export const setRoot = (rootDir: string) => writeDoc(ROOT, rootDir);
 export function ownRoot(rootDir: string): string {
   const mine = readDoc<string>(ROOT);
-  if (mine && mine !== rootDir)
+  if (mine === rootDir) return rootDir;
+  if (mine && store().prepare('SELECT 1 FROM vacancy LIMIT 1').get())
     throw new Error(tr(
-      `База companion относится к папке ${mine}, а запрос — к ${rootDir}. Если вы перенесли папку, перезапустите companion; второму companion нужна своя база (JOBPANIC_DB).`,
-      `The companion's database belongs to the folder ${mine}, the request to ${rootDir}. If you moved the folder, restart the companion; a second companion needs a database of its own (JOBPANIC_DB).`,
+      `База companion относится к папке ${mine}, а запрос — к ${rootDir}. Если вы перенесли папку: cd ~/jobpanic/companion && npm run root -- "${rootDir}"; второму companion нужна своя база (JOBPANIC_DB).`,
+      `The companion's database belongs to the folder ${mine}, the request to ${rootDir}. If you moved the folder: cd ~/jobpanic/companion && npm run root -- "${rootDir}"; a second companion needs a database of its own (JOBPANIC_DB).`,
     ));
+  setRoot(rootDir);
   return rootDir;
 }

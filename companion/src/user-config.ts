@@ -7,10 +7,10 @@ import { type UserConfig, config, isConfig, newer, setConfig } from '../../share
 import { DEFAULT_CONFIG } from '../../shared/default-config.ts';
 import { errorText } from '../../shared/problems.ts';
 import { ruleFile } from './config.ts';
-import { type Folders, rootDirOf } from './routes/common.ts';
+import { type Folders, rootPathOf } from './routes/common.ts';
 import { savedSettings } from './saved-settings.ts';
 
-export const configFile = (s?: Folders) => path.join(rootDirOf(s ?? savedSettings() ?? undefined), 'config', 'jobpanic.json');
+export const configFile = (s?: Folders) => path.join(rootPathOf(s ?? savedSettings() ?? undefined), 'config', 'jobpanic.json');
 
 const readRule = (name: string) => {
   try {

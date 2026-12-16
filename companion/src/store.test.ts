@@ -56,9 +56,11 @@ it('reads a file of before in once, leaves one it cannot read, and takes back on
 });
 
 it('belongs to one root: a request naming another is refused', async () => {
-  const { claimRoot, ownRoot } = await import('./store.ts');
-  expect(ownRoot('/any')).toBe('/any'); // none yet (tests)
-  claimRoot('/real');
-  expect(ownRoot('/real')).toBe('/real');
+  const { ownRoot, setRoot } = await import('./store.ts');
+  expect(ownRoot('/any')).toBe('/any');
+  expect(ownRoot('/real')).toBe('/real'); // no vacancy yet: followed
+  writeApplication('/real/A', app({}));
   expect(() => ownRoot('/test')).toThrow(/JOBPANIC_DB/);
+  setRoot('/moved'); // npm run root
+  expect(ownRoot('/moved')).toBe('/moved');
 });

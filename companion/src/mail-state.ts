@@ -125,7 +125,6 @@ const DOC = 'mail-state';
 const stateFile = (rootDir: string) => path.join(rootDir, 'mail', 'state.json');
 
 export function readState(_rootDir?: string): State {
-  if (unread) throw new Error(tr(`Состояние проверки почты не прочитано (${unread}): см. журнал companion.`, `The mail check's state was not read in (${unread}): see the companion's journal.`));
   const rest = readDoc<Omit<State, 'seen'>>(DOC);
   if (!rest) return { seen: [], questions: [] };
   const seen = (store().prepare('SELECT message_id FROM mail_seen ORDER BY rowid').all() as { message_id: string }[]).map((r) => r.message_id);
@@ -144,6 +143,8 @@ const save = (state: State) =>
 
 /** Read and written at once, in one transaction: a question can be answered during a check. The letters seen only grow. */
 export function changeState(rootDir: string, change: (s: State) => void): State {
+  // An old state.json not read in: nothing is written over it (what reads only goes on with the stored state).
+  if (unread) throw new Error(tr(`Состояние проверки почты не прочитано (${unread}): см. журнал companion.`, `The mail check's state was not read in (${unread}): see the companion's journal.`));
   return write(() => {
     const state = readState(rootDir);
     change(state);

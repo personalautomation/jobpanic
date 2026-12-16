@@ -93,6 +93,9 @@ export const readApplication = (folder: string): Application | null => load('v.f
 export const listApplications = (rootDir: string): ApplicationRef[] =>
   load('v.duplicate_of IS NULL').map(({ name, app }) => ({ folder: path.join(rootDir, name), app }));
 
+/** The names of every vacancy's folder, duplicates too. */
+export const allFolders = (): string[] => (store().prepare('SELECT folder FROM vacancy').all() as { folder: string }[]).map((r) => r.folder);
+
 /** The folders joined to this one as its duplicates. */
 export const duplicatesOf = (folder: string): string[] =>
   load('v.duplicate_of = (SELECT id FROM vacancy WHERE folder = ?)', nameOf(folder)).map((r) => path.join(path.dirname(folder), r.name));

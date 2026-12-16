@@ -151,16 +151,17 @@ export function hirifyRoutes(app: Hono) {
     const messageId = Number(b.messageId);
     if (!Number.isSafeInteger(messageId) || messageId <= 0) throw new Error(tr('Нет сообщения.', 'No message.'));
     const line = (error?: string): AuditEntry => ({ at: new Date().toISOString(), action: 'read', ok: !error, to: `@${HIRIFY_BOT}`, messageId, ...(typeof b.title === 'string' && { chat: b.title.slice(0, 200) }), ...(error && { error }) });
+    const rootDir = rootDirOf(b); // before Telegram: a refused root changes nothing there, unaudited
     try {
       await fromTelegram(markHirifyRead(messageId));
     } catch (e) {
-      audit(rootDirOf(b), 'telegram', [line(messageOf(e))]);
+      audit(rootDir, 'telegram', [line(messageOf(e))]);
       throw e;
     }
-    audit(rootDirOf(b), 'telegram', [line()]);
+    audit(rootDir, 'telegram', [line()]);
     // Read in Telegram now: "read in the window" is done with for those messages (a letter has none: kept).
-    const now = readDecisions(rootDirOf(b));
-    writeDecisions(rootDirOf(b), { ...now, seen: now.seen.filter((k) => !messageOfKey(k) || messageOfKey(k) > messageId) });
+    const now = readDecisions(rootDir);
+    writeDecisions(rootDir, { ...now, seen: now.seen.filter((k) => !messageOfKey(k) || messageOfKey(k) > messageId) });
     return { read: true };
   }));
 }

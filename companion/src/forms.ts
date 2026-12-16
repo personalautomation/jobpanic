@@ -38,6 +38,7 @@ function readAbout(dir: string): About {
 /** Into the vacancy folder. When it cannot be moved now (Windows keeps open files), it waits for the next time. */
 function moveTo(folder: string, dir: string): string {
   const target = path.join(formsIn(folder), path.basename(dir));
+  if (!fs.existsSync(folder)) return dir; // renamed or deleted by hand: not made again, the form waits where it is
   try {
     fs.mkdirSync(formsIn(folder), { recursive: true });
     fs.renameSync(dir, target);

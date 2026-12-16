@@ -57,12 +57,16 @@ const joined = <T,>(a: T[] | undefined, b: T[] | undefined, key: (x: T) => strin
 
 /** `dup`'s folder becomes a duplicate of `main`'s: what is tracked goes there (see the top). */
 export function joinFolders(main: ApplicationRef, dup: ApplicationRef, sessionsDir: string): Application {
+  // Renamed or deleted by hand: what is tracked would name files that are nowhere.
+  if (!fs.existsSync(main.folder)) throw new Error(tr(`Папки ${path.basename(main.folder)} нет на диске: её переименовали или удалили.`, `The folder ${path.basename(main.folder)} is not on the disk: it was renamed or deleted.`));
   // The letters' texts first: a copy, so the duplicate stays whole.
   const mail = path.join(dup.folder, 'mail');
-  if (dup.app.mail?.length && fs.existsSync(mail) && fs.existsSync(main.folder)) fs.cpSync(mail, path.join(main.folder, 'mail'), { recursive: true, force: false });
-  // Its resume, when the other has none (a folder made by a "sent" mark): sending it needs one.
-  const resume = !main.app.cvFile && dup.app.cvFile && path.join(dup.folder, dup.app.cvFile);
-  if (resume && fs.existsSync(resume) && fs.existsSync(main.folder)) fs.copyFileSync(resume, path.join(main.folder, dup.app.cvFile), fs.constants.COPYFILE_EXCL);
+  if (dup.app.mail?.length && fs.existsSync(mail)) fs.cpSync(mail, path.join(main.folder, 'mail'), { recursive: true, force: false });
+  // Its resume, when the other has none (a folder made by a "sent" mark): sending it needs one. Only when it is there
+  // (one copied by an earlier try that failed later is kept).
+  const resume = !main.app.cvFile && dup.app.cvFile ? path.join(dup.folder, dup.app.cvFile) : '';
+  const copied = !!resume && fs.existsSync(resume);
+  if (copied && !fs.existsSync(path.join(main.folder, dup.app.cvFile!))) fs.copyFileSync(resume, path.join(main.folder, dup.app.cvFile!));
   return write(() => {
     // Its analyses, addresses and letters leave it first: an analysis and a letter belong to one vacancy (store.ts).
     const d = dup.app;
@@ -72,7 +76,7 @@ export function joinFolders(main: ApplicationRef, dup: ApplicationRef, sessionsD
       .prepare('UPDATE vacancy SET duplicate_of = (SELECT id FROM vacancy WHERE folder = ?) WHERE duplicate_of = (SELECT id FROM vacancy WHERE folder = ?)')
       .run(path.basename(main.folder), path.basename(dup.folder));
     return updateApplication(main.folder, (a) => {
-      if (resume) Object.assign(a, { cvFile: d.cvFile, cvSessionId: d.cvSessionId, masterFile: d.masterFile, chosenTemplate: d.chosenTemplate });
+      if (copied) Object.assign(a, { cvFile: d.cvFile, cvSessionId: d.cvSessionId, masterFile: d.masterFile, chosenTemplate: d.chosenTemplate });
       for (const k of ['cvSessionId', 'masterFile', 'chosenTemplate'] as const) if (a[k] === undefined) delete a[k];
       a.manual ??= d.manual;
       if (a.manual === undefined) delete a.manual;
