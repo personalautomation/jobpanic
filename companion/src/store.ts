@@ -12,6 +12,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { toLinuxPath, WIN_HOME } from './config.ts';
+import { tr } from '../../shared/i18n.ts';
 
 const FILE = process.env.JOBPANIC_DB ?? (process.env.VITEST ? ':memory:' : path.join(os.homedir(), '.local', 'state', 'jobpanic', 'jobpanic.db'));
 
@@ -46,7 +47,13 @@ export function store(): DatabaseSync {
     const d = new DatabaseSync(FILE);
     d.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;');
     const { user_version: at } = d.prepare('PRAGMA user_version').get() as { user_version: number };
-    for (let v = at; v < MIGRATIONS.length; v++) d.exec(`BEGIN; ${MIGRATIONS[v]} PRAGMA user_version = ${v + 1}; COMMIT;`);
+    try {
+      for (let v = at; v < MIGRATIONS.length; v++) d.exec(`BEGIN; ${MIGRATIONS[v]} PRAGMA user_version = ${v + 1}; COMMIT;`);
+    } catch (e) {
+      if (d.isTransaction) d.exec('ROLLBACK');
+      d.close();
+      throw e;
+    }
     db = d; // only once it can be used: a failure is tried again on the next call
   }
   return db;
@@ -91,7 +98,9 @@ function backupFile(): string {
   if (!documents)
     try {
       const ps = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
-      const out = execFileSync(ps, ['-NoProfile', '-Command', "[Environment]::GetFolderPath('MyDocuments')"], { encoding: 'utf8', timeout: 20_000 }).trim();
+      // UTF-8, not the console's code page: a Cyrillic user name or «Документы».
+      const command = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; [Environment]::GetFolderPath('MyDocuments')";
+      const out = execFileSync(ps, ['-NoProfile', '-Command', command], { encoding: 'utf8', timeout: 20_000 }).trim();
       documents = out ? toLinuxPath(out) : path.join(WIN_HOME, 'Documents');
     } catch {
       documents = path.join(WIN_HOME, 'Documents');
@@ -122,13 +131,16 @@ export function backup(): void {
 }
 
 let timer: NodeJS.Timeout | undefined;
+/** Changed since the last copy that worked. */
+let dirty = false;
 function backupSoon(): void {
   if (!backups) return;
+  dirty = true;
   clearTimeout(timer);
   timer = setTimeout(() => {
-    timer = undefined;
     try {
       backup();
+      dirty = false;
     } catch (e) {
       console.warn(`database not copied to Documents: ${(e as Error)?.message}`); // tried again with the next change
     }
@@ -140,10 +152,60 @@ export function backupOnExit(): void {
   for (const signal of ['SIGTERM', 'SIGINT'] as const)
     process.once(signal, () => {
       try {
-        if (timer) backup();
+        if (dirty) backup();
       } catch (e) {
         console.warn(`database not copied to Documents: ${(e as Error)?.message}`);
       }
       process.exit(0);
     });
+}
+
+/**
+ * A file of before the database read in (`use` stores it) and removed, once: it is renamed out of the way first, so a
+ * file that cannot be removed (OneDrive, an editor) is not read in again at the next start. One that cannot be taken or
+ * read is left where it was and said in the journal; returns whether it was read in.
+ */
+export function readIn(file: string, use: (text: string) => void): boolean {
+  const taken = `${file}.importing`;
+  const missing = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '');
+  try {
+    if (!fs.existsSync(file) && fs.existsSync(taken)) fs.renameSync(taken, file); // cut off before it was read in
+    fs.renameSync(file, taken);
+  } catch (e) {
+    if (!missing(e)) console.warn(`${file} not read in: ${(e as Error)?.message}`);
+    return false;
+  }
+  try {
+    use(fs.readFileSync(taken, 'utf8'));
+  } catch (e) {
+    console.warn(`${file} not read in: ${(e as Error)?.message}`);
+    try {
+      fs.renameSync(taken, file);
+    } catch {}
+    return false;
+  }
+  try {
+    fs.rmSync(taken);
+  } catch (e) {
+    console.warn(`${taken} not removed: ${(e as Error)?.message}`);
+    try {
+      fs.renameSync(taken, `${file}.imported`); // read in: never again
+    } catch {}
+  }
+  return true;
+}
+
+// The root the database belongs to (the user's decision, 2026-12-16): its rows name folders under it. Taken from the
+// settings at each start (`claimRoot`), so a root moved in the settings is followed after a restart; a request naming
+// another root is refused (`ownRoot`): a second companion (tests) needs a database of its own, JOBPANIC_DB.
+const ROOT = 'root';
+export const claimRoot = (rootDir: string) => writeDoc(ROOT, rootDir);
+export function ownRoot(rootDir: string): string {
+  const mine = readDoc<string>(ROOT);
+  if (mine && mine !== rootDir)
+    throw new Error(tr(
+      `База companion относится к папке ${mine}, а запрос — к ${rootDir}. Если вы перенесли папку, перезапустите companion; второму companion нужна своя база (JOBPANIC_DB).`,
+      `The companion's database belongs to the folder ${mine}, the request to ${rootDir}. If you moved the folder, restart the companion; a second companion needs a database of its own (JOBPANIC_DB).`,
+    ));
+  return rootDir;
 }

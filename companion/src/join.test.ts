@@ -39,3 +39,21 @@ it('of two folders of one vacancy, the page\'s becomes a duplicate: what is trac
   expect(readApplication(dup)!.duplicateOf).toBe(path.basename(main));
   expect(listApplications(root).map((a) => a.folder)).toEqual([main]);
 });
+
+it('a chain of duplicates points at the last one, and removing it moves them all', async () => {
+  const { removeVacancy } = await import('./remove.ts');
+  const [a, b, c] = ['A (PM) 2026-12-01 1000', 'B (PM) 2026-12-02 1000', 'C (PM) 2026-12-03 1000'].map((n) => path.join(root, n));
+  ['sa', 'sb', 'sc'].forEach((id, i) => {
+    fs.mkdirSync([a, b, c][i]!);
+    writeApplication([a, b, c][i]!, { company: 'Acme', title: 'PM', status: 'prepared', urls: [], sessionIds: [id] } as unknown as Application);
+  });
+  const ref = (f: string) => ({ folder: f, app: readApplication(f)! });
+  joinFolders(ref(b), ref(a), path.join(root, 'sessions'));
+  joinFolders(ref(c), ref(b), path.join(root, 'sessions'));
+  expect(readApplication(a)!.duplicateOf).toBe(path.basename(c));
+  expect(readApplication(c)!.sessionIds).toEqual(['sc', 'sb', 'sa']);
+  const r = removeVacancy(root, path.join(root, 'sessions'), ['sc']);
+  expect(fs.readdirSync(r.to).sort()).toEqual([a, b, c].map((f) => path.basename(f)));
+  expect(listApplications(root)).toEqual([]);
+  expect(readApplication(a)).toBeNull();
+});

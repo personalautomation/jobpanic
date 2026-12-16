@@ -161,7 +161,7 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
     opts.apps?.push(ref); // before the writing: one half written must not get a second folder
     writeApplication(folder, app);
   } else {
-    // From the file, not the index (app-index.ts): a change made by hand meanwhile (two folders joined) is kept.
+    // As it is now, not as the list was read: a change made meanwhile (two folders joined) is kept.
     const app = (ref.app = readApplication(ref.folder) ?? ref.app);
     let dirty = addUrls(app.urls);
     for (const id of ids) if (!app.sessionIds.includes(id)) (app.sessionIds.push(id), (dirty = true));

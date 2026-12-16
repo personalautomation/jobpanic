@@ -11,6 +11,7 @@ import { errorText, messageOf } from '../../../shared/problems.ts';
 import { moveForms } from '../forms.ts';
 import { refreshMainUrl } from '../main-url.ts';
 import { readSource } from '../source.ts';
+import { ownRoot } from '../store.ts';
 import { DEFAULT_ROOT_DIR, DEFAULT_SESSIONS_DIR, toLinuxPath, toWindowsPath } from '../config.ts';
 import { applicationOf, ensureApplication } from '../cv.ts';
 import { closeDocument, closeFolderWindows } from '../word.ts';
@@ -35,7 +36,10 @@ export const minKeywordsOf = (s?: Folders) => {
   return s?.positionMinKeywords != null && Number.isFinite(n) ? n : 15;
 };
 
-export const rootDirOf = (s?: Folders) => (s?.rootDir?.trim() ? toLinuxPath(s.rootDir) : DEFAULT_ROOT_DIR);
+/** The root of the request, which must be the database's (store.ts, `ownRoot`). */
+export const rootDirOf = (s?: Folders) => ownRoot(rootPathOf(s));
+/** The root the settings name, whatever the database's. */
+export const rootPathOf = (s?: Folders) => (s?.rootDir?.trim() ? toLinuxPath(s.rootDir) : DEFAULT_ROOT_DIR);
 export const masterCvDirOf = (s?: Folders) =>
   s?.masterCvDir?.trim() ? toLinuxPath(s.masterCvDir) : path.join(rootDirOf(s), 'masterCV');
 

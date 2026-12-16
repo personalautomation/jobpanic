@@ -3,13 +3,13 @@
 // their addresses go into that application, so every page of it finds that folder and its status. Of two folders (the
 // user's decision, 2026-12-16) the one of the page joined becomes a duplicate of the other (`duplicateOf`, in no list):
 // what is tracked goes to the other (analyses, addresses and letters move, their texts copied; notes, Telegram, marks the
-// other has not); its resume and forms stay where they are. Removing the vacancy moves its duplicates' folders along (remove.ts).
+// other has not; its resume copied when the other has none); its files stay in it. Removing the vacancy moves its duplicates' folders along (remove.ts).
 import fs from 'node:fs';
 import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
 import { canonicalUrl, sameLink } from '../../shared/urls.ts';
 import { type Application, type ApplicationRef, hasAddress, listing, updateApplication, writeApplication } from './applications.ts';
-import { write } from './store.ts';
+import { store, write } from './store.ts';
 import { setMainUrl } from './main-url.ts';
 import { savedSessions, vacancyGroup } from './vacancy-match.ts';
 
@@ -59,14 +59,25 @@ const joined = <T,>(a: T[] | undefined, b: T[] | undefined, key: (x: T) => strin
 export function joinFolders(main: ApplicationRef, dup: ApplicationRef, sessionsDir: string): Application {
   // The letters' texts first: a copy, so the duplicate stays whole.
   const mail = path.join(dup.folder, 'mail');
-  if (dup.app.mail?.length && fs.existsSync(mail)) fs.cpSync(mail, path.join(main.folder, 'mail'), { recursive: true, force: false });
+  if (dup.app.mail?.length && fs.existsSync(mail) && fs.existsSync(main.folder)) fs.cpSync(mail, path.join(main.folder, 'mail'), { recursive: true, force: false });
+  // Its resume, when the other has none (a folder made by a "sent" mark): sending it needs one.
+  const resume = !main.app.cvFile && dup.app.cvFile && path.join(dup.folder, dup.app.cvFile);
+  if (resume && fs.existsSync(resume) && fs.existsSync(main.folder)) fs.copyFileSync(resume, path.join(main.folder, dup.app.cvFile), fs.constants.COPYFILE_EXCL);
   return write(() => {
     // Its analyses, addresses and letters leave it first: an analysis and a letter belong to one vacancy (store.ts).
     const d = dup.app;
     writeApplication(dup.folder, { ...d, sessionIds: [], urls: [], ...(d.mail && { mail: [] }), ...(d.emails && { emails: [] }), duplicateOf: path.basename(main.folder) });
+    // Those joined to it before are the other's duplicates now.
+    store()
+      .prepare('UPDATE vacancy SET duplicate_of = (SELECT id FROM vacancy WHERE folder = ?) WHERE duplicate_of = (SELECT id FROM vacancy WHERE folder = ?)')
+      .run(path.basename(main.folder), path.basename(dup.folder));
     return updateApplication(main.folder, (a) => {
+      if (resume) Object.assign(a, { cvFile: d.cvFile, cvSessionId: d.cvSessionId, masterFile: d.masterFile, chosenTemplate: d.chosenTemplate });
+      for (const k of ['cvSessionId', 'masterFile', 'chosenTemplate'] as const) if (a[k] === undefined) delete a[k];
+      a.manual ??= d.manual;
+      if (a.manual === undefined) delete a.manual;
       a.sessionIds = joined(a.sessionIds, d.sessionIds)!;
-      a.urls = joined(a.urls, d.urls, canonicalUrl)!;
+      a.urls = joined(a.urls, d.urls, (u) => canonicalUrl(u) || u)!;
       a.mail = joined(a.mail, d.mail, (m) => m.id)?.sort((x, y) => x.date.localeCompare(y.date));
       a.emails = joined(a.emails, d.emails, (e) => e.address.toLowerCase());
       a.emailsRemoved = joined(a.emailsRemoved, d.emailsRemoved);

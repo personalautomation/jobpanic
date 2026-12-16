@@ -33,3 +33,32 @@ it('keeps the audit journal only added to', () => {
   expect(() => d.exec('DELETE FROM audit')).toThrow(/only added to/);
   expect(() => d.exec("UPDATE audit SET body = 'x'")).toThrow(/only added to/);
 });
+
+it('reads a file of before in once, leaves one it cannot read, and takes back one cut off before it was read in', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const { readIn } = await import('./store.ts');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aa-readin-'));
+  const file = path.join(dir, 'x.json');
+  const got: string[] = [];
+  fs.writeFileSync(file, '{"a":1}');
+  expect(readIn(file, (t) => got.push(JSON.parse(t).a))).toBe(true);
+  expect(readIn(file, (t) => got.push(t))).toBe(false);
+  expect(got).toEqual([1]);
+  expect(fs.readdirSync(dir)).toEqual([]);
+  fs.writeFileSync(file, '{"a":');
+  expect(readIn(file, (t) => JSON.parse(t))).toBe(false);
+  expect(fs.readdirSync(dir)).toEqual(['x.json']);
+  fs.renameSync(file, `${file}.importing`);
+  fs.writeFileSync(`${file}.importing`, '{"a":2}');
+  expect(readIn(file, (t) => got.push(JSON.parse(t).a))).toBe(true);
+  expect(got).toEqual([1, 2]);
+});
+
+it('belongs to one root: a request naming another is refused', async () => {
+  const { claimRoot, ownRoot } = await import('./store.ts');
+  expect(ownRoot('/any')).toBe('/any'); // none yet (tests)
+  claimRoot('/real');
+  expect(ownRoot('/real')).toBe('/real');
+  expect(() => ownRoot('/test')).toThrow(/JOBPANIC_DB/);
+});

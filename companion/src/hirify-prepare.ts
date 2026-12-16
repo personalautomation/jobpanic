@@ -21,13 +21,13 @@ import { type SavedSettings, savedSettings } from './saved-settings.ts';
 import { hirifyQueue, telegramSetUp } from './telegram.ts';
 import { masterCvDirOf, rootDirOf, sessionsDirOf } from './routes/common.ts';
 import { analyzeVacancy } from './routes/analysis.ts';
-import { isMissing, savedSessions } from './vacancy-match.ts';
+import { savedSessions } from './vacancy-match.ts';
 import { listApplications } from './applications.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { isRevealed } from './telegram-send.ts';
 import { syncUserMarks } from './user-marks.ts';
 import { messageOf } from '../../shared/problems.ts';
-import { readDoc, store, write, writeDoc } from './store.ts';
+import { readDoc, readIn, store, write, writeDoc } from './store.ts';
 
 // `rootDir`: the root they belong to (its <root>\hirify\ of before the database).
 const DECISIONS = 'hirify-decisions';
@@ -46,22 +46,8 @@ function update(_rootDir: string, key: string, p: Partial<Prepared> & Pick<Prepa
 
 /** At the start: <root>\hirify\prepared.json and decisions.json of before the database read in and removed. */
 export function importHirify(rootDir: string): void {
-  const read = (name: string) => {
-    try {
-      return JSON.parse(fs.readFileSync(path.join(rootDir, 'hirify', name), 'utf8'));
-    } catch (e) {
-      if (!isMissing(e)) console.warn(`hirify/${name} not read in: ${(e as Error)?.name ?? 'error'}`);
-      return undefined;
-    }
-  };
-  const prepared = read('prepared.json') as Record<string, Prepared> | undefined;
-  const decisions = read('decisions.json') as HirifyDecisions | undefined;
-  write(() => {
-    for (const [key, p] of Object.entries(prepared ?? {})) putPrepared(key, p);
-    if (decisions) writeDecisions(rootDir, decisions);
-  });
-  if (prepared) fs.rmSync(path.join(rootDir, 'hirify', 'prepared.json'));
-  if (decisions) fs.rmSync(path.join(rootDir, 'hirify', 'decisions.json'));
+  readIn(path.join(rootDir, 'hirify', 'prepared.json'), (text) => write(() => Object.entries(JSON.parse(text) as Record<string, Prepared>).forEach(([k, p]) => putPrepared(k, p))));
+  readIn(path.join(rootDir, 'hirify', 'decisions.json'), (text) => writeDecisions(rootDir, JSON.parse(text)));
 }
 
 /** The queue as the window has it: Hirify's vacancies and the letters, by date. */
@@ -183,7 +169,7 @@ async function run(): Promise<void> {
     const rootDir = rootDirOf(s);
     // Cut off with the process before (one at a time here): to do again.
     const before = readPrepared(rootDir);
-    for (const p of Object.values(before)) if (p.status === 'reading' || p.status === 'analysing') p.status = 'waiting';
+    for (const [k, p] of Object.entries(before)) if (p.status === 'reading' || p.status === 'analysing') putPrepared(k, { ...p, status: 'waiting' });
     let items = await queueOf(s);
     const keys = new Set(items.map(itemKey));
     // Out of the queue: forgotten (its analysis stays a session: shown or not, it is the vacancy's).

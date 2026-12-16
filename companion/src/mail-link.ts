@@ -79,8 +79,9 @@ function read(rootDir: string, folder: string): { apps: ApplicationRef[]; ref: A
 /** Puts letters saved before (their texts are in `from`) into the vacancy folder, with their marks. The texts are copied first. */
 function putIn(ref: ApplicationRef, letters: MailRef[], from: string): LinkedLetter[] {
   const dir = path.join(ref.folder, 'mail');
-  fs.mkdirSync(dir, { recursive: true });
-  for (const { file } of letters)
+  const there = fs.existsSync(ref.folder); // not made again under its old name (mail-save.ts, writeLetter)
+  if (there) fs.mkdirSync(dir, { recursive: true });
+  for (const { file } of there ? letters : [])
     try {
       fs.copyFileSync(path.join(from, path.basename(file)), path.join(dir, path.basename(file)));
     } catch (e) {

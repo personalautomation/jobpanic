@@ -1,6 +1,7 @@
 import { config } from '../../shared/config.ts';
 import { DEFAULT_CONFIG } from '../../shared/default-config.ts';
 import fs from 'node:fs';
+import { tr } from '../../shared/i18n.ts';
 import path from 'node:path';
 import { type AuditEntry, type MailBrief, type MailKind, type MailOffer, type MailQuestion, type MailRef, type MailReport, isGmail, offerUrl, inTelegram } from '../../shared/mail.ts';
 import { NOBODY, addressKey, addressesIn, mailboxOf, ownAddresses } from '../../shared/mail-address.ts';
@@ -10,7 +11,7 @@ import type { Gmail } from './gmail.ts';
 import type { HirifyApplication, HirifySkipped, TelegramChatLink, TelegramThread } from '../../shared/telegram.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { isMissing } from './vacancy-match.ts';
-import { readDoc, store, write, writeDoc } from './store.ts';
+import { readDoc, readIn, store, write, writeDoc } from './store.ts';
 
 export interface Letter {
   id: string;
@@ -124,6 +125,7 @@ const DOC = 'mail-state';
 const stateFile = (rootDir: string) => path.join(rootDir, 'mail', 'state.json');
 
 export function readState(_rootDir?: string): State {
+  if (unread) throw new Error(tr(`Состояние проверки почты не прочитано (${unread}): см. журнал companion.`, `The mail check's state was not read in (${unread}): see the companion's journal.`));
   const rest = readDoc<Omit<State, 'seen'>>(DOC);
   if (!rest) return { seen: [], questions: [] };
   const seen = (store().prepare('SELECT message_id FROM mail_seen ORDER BY rowid').all() as { message_id: string }[]).map((r) => r.message_id);
@@ -150,19 +152,12 @@ export function changeState(rootDir: string, change: (s: State) => void): State 
   });
 }
 
-/** At the start: <root>\mail\state.json of before the database read in and removed (a damaged one is left, said). */
+/** At the start: <root>\mail\state.json of before the database read in and removed. */
 export function importState(rootDir: string): void {
-  const file = stateFile(rootDir);
-  let state: State;
-  try {
-    state = JSON.parse(fs.readFileSync(file, 'utf8'));
-  } catch (e) {
-    if (!isMissing(e)) console.warn(`mail/state.json not read in: ${(e as Error)?.name ?? 'error'}`);
-    return;
-  }
-  save(state);
-  fs.rmSync(file);
+  if (!readIn(stateFile(rootDir), (text) => save(JSON.parse(text))) && fs.existsSync(stateFile(rootDir))) unread = stateFile(rootDir);
 }
+/** A state of before that could not be read in: no check starts from nothing meanwhile (it would ask and label everything again). */
+let unread: string | undefined;
 
 export const pair = (threadId: string, application: string) => `${threadId} ${application}`;
 

@@ -29,6 +29,9 @@ function setMark(a: Application, { kind, date: at }: JudgedLetter, confirmed: bo
 export function saveLetters(ref: ApplicationRef, letters: JudgedLetter[], thread: number, confirmed = false): LinkedLetter[] {
   const marked = new Set<string>();
   const changed = new Set<string>();
+  // A folder renamed or deleted by hand is not made again under its old name (the user's decision, 2026-12-16; said at
+  // the start, server.ts): its letters are listed without their texts.
+  const there = fs.existsSync(ref.folder);
   ref.app = updateApplication(ref.folder, (a) => {
     const mail = [...(a.mail ?? [])];
     for (const l of [...letters].sort((x, y) => x.date.localeCompare(y.date))) {
@@ -38,7 +41,7 @@ export function saveLetters(ref: ApplicationRef, letters: JudgedLetter[], thread
         saved.kind = l.kind;
         if (l.asks !== undefined) Object.assign(saved, { asks: l.asks, meeting: l.meeting });
         if (toTrash(l, thread) && !saved.trash) saved.trash = 'wanted';
-      } else mail.push(writeLetter(ref.folder, l, toTrash(l, thread)));
+      } else mail.push(writeLetter(ref.folder, l, toTrash(l, thread), 'mail', there));
       changed.add(l.id);
       if (setMark(a, l, confirmed)) marked.add(l.id);
     }
@@ -57,15 +60,18 @@ export function addLetterEmails(a: Application, texts: string[], own: string[]):
 export const linkedLetters = ({ app }: ApplicationRef, ids: Set<string>, marked: Set<string>): LinkedLetter[] =>
   (app.mail ?? []).filter((m) => ids.has(m.id)).map((letter) => ({ application: shownSession(app), company: app.company, title: app.title, letter, marked: marked.has(letter.id) }));
 
-export function writeLetter(folder: string, l: JudgedLetter, toTrash: boolean, dir = 'mail'): MailRef {
+/** `text`: false for a vacancy folder renamed or deleted by hand (its row is still there): the letter is listed without its text. */
+export function writeLetter(folder: string, l: JudgedLetter, toTrash: boolean, dir = 'mail', text = true): MailRef {
   const site = l.from.replace(/^.*@/, '').replace(/[^\w.-]/g, '');
   const file = `${dir}/${stamp(new Date(l.date))}_${site}_${l.id}.md`;
-  fs.mkdirSync(path.join(folder, dir), { recursive: true });
   const head = [
     `# ${l.subject}`, '', `From: ${l.from}`, `To: ${l.to.join(', ')}`, `Date: ${l.date}`, `Gmail: ${l.url}`,
     ...(l.attachments.length ? [`Attachments: ${l.attachments.join(', ')}`] : []),
   ];
-  fs.writeFileSync(path.join(folder, file), `${head.join('\n')}\n\n${l.text}\n`);
+  if (text) {
+    fs.mkdirSync(path.join(folder, dir), { recursive: true });
+    fs.writeFileSync(path.join(folder, file), `${head.join('\n')}\n\n${l.text}\n`);
+  }
   return { ...briefly(l), threadId: l.threadId, file, ...(toTrash && { trash: 'wanted' }), ...(l.asks !== undefined && { asks: l.asks }), ...(l.meeting && { meeting: l.meeting }) };
 }
 

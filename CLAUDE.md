@@ -141,7 +141,7 @@ is one line with the route, the status and the cause, except for those two and t
 (`QUOTING_ROUTES` in server.ts: `/history`, `/hirify/item`, `/sessions/:id/vacancy`, `/sessions/:id/notes`, `/sessions/:id/edit`, `/sessions/:id/telegram/messages`, `/audit`, `/mail/*`): of them only its kind (`Error EACCES`). "🐞 Скопировать для
 Claude" next to an error (every error banner is `ErrorBanner` of lib/CopyForClaude.tsx; a short error text beside a button has none, the user's decision, 2026-12-09) copies the versions, the settings without the key and the latest entries. The build is not
 minified, so stacks have function names. In tests against a separate companion set `rootDir` in the extension's
-settings too: its default is the user's real folder.
+settings too: its default is the user's real folder; and `JOBPANIC_DB` (its own database: docs/storage.md).
 
 ## Companion access
 Only our extension may call the companion: the first `chrome-extension://` origin is pinned in

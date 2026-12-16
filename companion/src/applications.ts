@@ -9,7 +9,7 @@ import { shingleSimilarity, shingles } from '../../shared/similarity.ts';
 import type { EmailDraft, TelegramChatLink, TelegramSent } from '../../shared/telegram.ts';
 import { type MainUrl, canonicalUrl } from '../../shared/urls.ts';
 import { isMissing, savedDescription } from './vacancy-match.ts';
-import { store, write } from './store.ts';
+import { readIn, store, write } from './store.ts';
 import { tr } from '../../shared/i18n.ts';
 
 /** A vacancy folder's application: a row of the database (store.ts), application.json until 2026-12-16. */
@@ -67,8 +67,9 @@ export const reportedOf = (app: Application): ReportedApplication => ({ applicat
 
 // Kept in the database (store.ts, docs/storage.md), by the folder's name: the folder is under the root, which may be moved.
 // What links it is in tables of their own: its analyses and letters (each of one vacancy only: a second one is refused),
-// its addresses and e-mail addresses (looked up by); the rest of it is its `body`. A folder renamed by hand loses its row (its
-// page then says the folder is not there); one moved to deleted\ takes its row along as application.json, and one moved back
+// its addresses and e-mail addresses (looked up by); the rest of it is its `body`. A folder renamed or deleted by hand
+// keeps its row under the old name: said at the start (server.ts), never made again (mail-save.ts). One moved to deleted\
+// takes its row along as application.json, and one moved back
 // is read in at the next start (`importApplications`).
 const nameOf = (folder: string) => path.basename(folder);
 
@@ -111,7 +112,8 @@ export function writeApplication(folder: string, app: Application): void {
   try {
     write(() => {
       const d = store();
-      const main = duplicateOf ? ((d.prepare('SELECT id FROM vacancy WHERE folder = ?').get(duplicateOf) as { id: number } | undefined)?.id ?? null) : null;
+      const main = duplicateOf ? (d.prepare('SELECT id FROM vacancy WHERE folder = ?').get(duplicateOf) as { id: number } | undefined)?.id : null;
+      if (main === undefined) throw new Error(`${duplicateOf}: ${tr('папка, дублем которой это помечено, не найдена', 'the folder this is marked a duplicate of was not found')}`);
       const { id } = d
         .prepare('INSERT INTO vacancy (folder, duplicate_of, body) VALUES (?, ?, ?) ON CONFLICT(folder) DO UPDATE SET duplicate_of = excluded.duplicate_of, body = excluded.body RETURNING id')
         .get(nameOf(folder), main, body) as { id: number };
@@ -148,21 +150,17 @@ export function importApplications(rootDir: string): void {
   } catch {
     return; // no root (yet)
   }
-  const found: { name: string; app: Application }[] = [];
-  for (const name of names)
-    try {
-      found.push({ name, app: JSON.parse(fs.readFileSync(path.join(rootDir, name, FILE), 'utf8')) });
-    } catch (e) {
-      if (!isMissing(e)) console.warn(`${name}/${FILE} not read in: ${(e as Error)?.name ?? 'error'}`);
-    }
+  const files = names.map((name) => ({ name, file: path.join(rootDir, name, FILE) })).filter(({ file }) => fs.existsSync(file) || fs.existsSync(`${file}.importing`));
   // A duplicate after the folder it names.
-  for (const { name, app } of found.sort((a, b) => Number(!!a.app.duplicateOf) - Number(!!b.app.duplicateOf)))
+  const isDup = (f: { file: string }) => {
     try {
-      writeApplication(path.join(rootDir, name), app);
-      fs.rmSync(path.join(rootDir, name, FILE));
-    } catch (e) {
-      console.warn(`${name}/${FILE} not read in: ${(e as Error)?.message}`); // its analysis or letter is another's: left as it is
+      return !!JSON.parse(fs.readFileSync(fs.existsSync(f.file) ? f.file : `${f.file}.importing`, 'utf8')).duplicateOf;
+    } catch {
+      return false;
     }
+  };
+  for (const { name, file } of files.sort((a, b) => Number(isDup(a)) - Number(isDup(b))))
+    readIn(file, (text) => writeApplication(path.join(rootDir, name), JSON.parse(text)));
 }
 
 // The folder's vacancy.md is kept in memory, as the shingles

@@ -38,6 +38,11 @@ How it works:
   `application.json` of every folder of the root (`importApplications`; also a folder moved back from `deleted\`, which a removal
   writes there, its duplicates' folders moved along). One that cannot be read, or would give an analysis or a letter to a
   second vacancy, is left and said in the service's journal.
+- **It belongs to one root** (the user's decision, 2026-12-16): the one of the settings, taken at each start (`claimRoot`), so a root
+  moved in the settings is followed after a restart; a request naming another root is refused (`ownRoot` in `rootDirOf`).
+- A file of before is renamed `*.importing` while it is read in (`readIn`): one that cannot be removed afterwards is renamed
+  `*.imported`, so nothing is read in twice (the journal refuses a deletion); one that cannot be read is left as it was and said.
+  A mail state that cannot be read in stops the mail check (an error) rather than start it from nothing.
 - To read it: `cd companion && npm run export` (JSON), or `sqlite3` on the file. A change goes through the extension.
 - `JOBPANIC_DB` points a second companion (tests against a separate one) to a database of its own, without the copy in
   Documents. Tests use a new one in memory for each (`vitest.setup.ts`).

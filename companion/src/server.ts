@@ -14,12 +14,12 @@ import { importAudit } from './audit.ts';
 import { importUserMarks } from './user-marks.ts';
 import { savedSettings } from './saved-settings.ts';
 import { findApplication, importApplications, listApplications } from './applications.ts';
-import { backupOnExit } from './store.ts';
+import { backupOnExit, claimRoot } from './store.ts';
 import { findMatches } from './vacancy-match.ts';
 import { type Problem, errorStack, errorText, isProblem, mergeProblems } from '../../shared/problems.ts';
 import { refreshMainUrl } from './main-url.ts';
 import { DEFAULT_ROOT_DIR, DEFAULT_SESSIONS_DIR, PORT, toWindowsPath } from './config.ts';
-import { type Folders, rootDirOf, takeForms } from './routes/common.ts';
+import { type Folders, rootDirOf, rootPathOf, takeForms } from './routes/common.ts';
 import { analysisRoutes } from './routes/analysis.ts';
 import { useUserConfig } from './user-config.ts';
 import { cvRoutes } from './routes/cv.ts';
@@ -96,17 +96,21 @@ app.get('/health', (c) =>
   c.json({ ok: true, version: VERSION, sessionsDir: toWindowsPath(DEFAULT_SESSIONS_DIR) }),
 );
 
-/** The extension's log of problems, into <root>/logs/problems.json for Claude to read. */
-app.post('/problems', async (c) => {
-  const { problems, settings } = await c.req.json<{ problems: unknown[]; settings: Folders }>();
-  if (!Array.isArray(problems) || !problems.every(isProblem)) return c.json({ error: 'bad problems' }, 400);
-  const file = path.join(rootDirOf(settings), 'logs', 'problems.json');
+/** Into <root>/logs/problems.json for Claude to read: the extension's, and the companion's own at the start. */
+function saveProblems(rootDir: string, problems: Problem[]): void {
+  const file = path.join(rootDir, 'logs', 'problems.json');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   let saved: Problem[] = [];
   try {
     saved = JSON.parse(fs.readFileSync(file, 'utf8')).problems.filter(isProblem);
   } catch {} // the first one, or a broken file (also JSON of another shape): a log is not worth an error
   fs.writeFileSync(file, JSON.stringify({ companion: VERSION, problems: mergeProblems(saved, problems) }, null, 2));
+}
+
+app.post('/problems', async (c) => {
+  const { problems, settings } = await c.req.json<{ problems: unknown[]; settings: Folders }>();
+  if (!Array.isArray(problems) || !problems.every(isProblem)) return c.json({ error: 'bad problems' }, 400);
+  saveProblems(rootDirOf(settings), problems);
   return c.json({ ok: true });
 });
 
@@ -120,7 +124,8 @@ sourceRoutes(app);
 vacancyRoutes(app);
 hirifyRoutes(app);
 // The files kept before the database (store.ts), and those moved back from deleted\: read in before anything looks for them.
-const rootDir = rootDirOf(savedSettings() ?? undefined);
+const rootDir = rootPathOf(savedSettings() ?? undefined);
+claimRoot(rootDir);
 importApplications(rootDir);
 importState(rootDir);
 importAudit(rootDir);
@@ -128,6 +133,20 @@ importUserMarks(rootDir);
 importHirify(rootDir);
 backupOnExit();
 startPreparing(); // the Hirify queue prepared ahead
+// Folders renamed or deleted by hand (the user's decision, 2026-12-16): said, never made again. Their names (a vacancy's)
+// only in the service's journal, not in the problem log.
+try {
+  const here = new Set(fs.readdirSync(rootDir));
+  const gone = listApplications(rootDir).filter((a) => !here.has(path.basename(a.folder)));
+  if (gone.length) {
+    console.warn(`vacancy folders not found in ${rootDir}: ${gone.map((a) => path.basename(a.folder)).join('; ')}`);
+    const now = new Date().toISOString();
+    const day = `${now.slice(0, 10)}T00:00:00.000Z`; // one entry a day, not one a restart
+    saveProblems(rootDir, [{ at: day, lastAt: now, count: 1, expected: false, where: 'companion', build: VERSION.commit, what: 'vacancy folders not found at the start', error: `${gone.length} folder(s) renamed or deleted by hand: their names are in the companion's journal` }]);
+  }
+} catch (e) {
+  console.warn(`vacancy folders not checked: ${errorText(e)}`);
+}
 formsRoutes(app);
 
 serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, (i) => {
