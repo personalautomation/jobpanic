@@ -72,7 +72,7 @@ How it works:
 - **It belongs to one root** (the user's decision, 2026-12-16, a simple check): written by the first request or start that
   names one, followed while the database holds no vacancy (a new install, before the wizard's root); then a request naming
   another root is refused (`ownRoot` in `rootDirOf`), not the start, the settings or the problem log. A moved root is set
-  with `npm run root -- "<folder>"` (`scripts/root.ts`; the sessions folder with it: the one named, else the settings' own, `JOBPANIC_SESSIONS_DIR`, else `<folder>\sessions`), then a restart. Settled by
+  with `npm run root -- "<folder>"` (`scripts/root.ts`; the sessions folder with it: the one named, else the one the companion will use with this root, `sessionsDirOf`: the settings' own sessions folder when they name one, else `<folder>\sessions`), then a restart. Settled by
   the first request that names a root: the problems sync and the configuration go by the settings' root, unchecked.
 - To read it: `cd companion && npm run export` (JSON), or `sqlite3` on the file. A change goes through the extension.
 - `JOBPANIC_DB` points a second companion (tests against a separate one) to a database of its own, without the copy in

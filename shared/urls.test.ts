@@ -146,12 +146,29 @@ describe('canonicalUrl: parameters', () => {
       setConfig(DEFAULT_CONFIG);
     }
   });
-  it('takes a parameter left after a list path for the job, Telegram feeds for lists', () => {
-    for (const u of ['https://acme.com/careers?position=pm', 'https://acme.com/jobs?title=x', 'https://acme.pt/vagas?vaga=gestor-de-projeto', 'https://t.me/pmjobs/1234'])
+  it('keeps a list path with a parameter a list unless the parameter names the job; Telegram feeds are lists', () => {
+    for (const u of ['https://acme.com/job?jobId=7', 'https://t.me/pmjobs/1234', 'https://careers-hovione.icims.com/jobs/12377/project-manager/job',
+      'https://acme.com/careers#/job/123', 'https://acme.com/#/job/123'])
       expect(namesOneJob(u)).toBe(true);
-    for (const u of ['https://acme.com/jobs?page=2', 'https://acme.com/careers?location=lisbon&department=it', 'https://web.telegram.org/k/#@pmjobs',
-      'https://web.telegram.org/a/#-1001234567890', 'https://t.me/s/pmjobs', 'https://t.me/pmjobs'])
+    for (const u of ['https://acme.com/careers?hsLang=en', 'https://acme.com/jobs?workplace=remote', 'https://acme.pt/vagas?area=ti', 'https://acme.com/jobs?sortBy=date',
+      'https://acme.com/careers?position=pm', 'https://acme.com/jobs?page=2', 'https://web.telegram.org/k/#@pmjobs', 'https://web.telegram.org/a/#-1001234567890',
+      'https://t.me/s/pmjobs', 'https://t.me/pmjobs', 'https://acme.com/careers#/'])
       expect(namesOneJob(u)).toBe(false);
+  });
+  it("prefers the user's rule for the very path to one for the first part; host case and www. ignored", () => {
+    setConfig({ ...DEFAULT_CONFIG, urlRules: [
+      { host: 'one.com', first: 'careers', kind: 'idParam', param: 'vid' },
+      { host: 'WWW.One.com', pathIs: '/careers', kind: 'job' },
+      { host: 'one.com', pathIs: '/team', kind: 'idParam', param: 'y' }, // of another shape: never read
+    ] });
+    try {
+      expect(namesOneJob('https://one.com/careers')).toBe(true);
+      expect(namesOneJob('https://one.com/careers/x?vid=7')).toBe(true);
+      expect(namesOneJob('https://one.com/careers/x')).toBe(false);
+      expect(namesOneJob('https://one.com/team?x=1')).toBe(true); // the default: the whole address
+    } finally {
+      setConfig(DEFAULT_CONFIG);
+    }
   });
   it('finds nothing by a list\'s address (vacancyKey)', () => {
     expect(vacancyKey('https://acme.com/careers')).toBe('');

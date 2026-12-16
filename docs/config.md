@@ -76,7 +76,9 @@ Fixed groups, the number of items in each is the user's. Each text that the user
   its whole path (`job`), the vacancy's id in a parameter (`idParam`, `param`) or in the path up to a part (`idPath`, `part`),
   for the addresses of exactly `host`: a list or one vacancy for the very path `pathIs` ('' the root), the id under the
   path's first part `first`. The scope is the code's, from the page («Неверно» beside the vacancy's id, docs/vacancies.md):
-  the model says only the kind; one rule a scope, the newest first, in place of the old; none on a site of many companies.
+  the model says only the kind; one rule a scope, the newest first, in place of the old; a rule for the very path wins over one
+  for the first part; the host is compared without case and `www.`; a rule of another shape (a `path` pattern, or a kind
+  without its scope) is never read; none on a site of many companies.
   Added by the user, never by itself; they go before the built-in exceptions. A rule that decides a page is named beside its
   id with «✕ убрать», which removes it. Saving the settings page keeps the rules added in the panel meanwhile.
 - **Thresholds** stay in the code (70% open, 50% clause, 2/3 far below, 15 keywords): none is personal.

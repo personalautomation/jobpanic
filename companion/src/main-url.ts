@@ -2,7 +2,7 @@
 // source.json, the forms) are too many to read for every list. Made again for one folder where they change.
 import path from 'node:path';
 import type { SourceResult } from '../../shared/source.ts';
-import { type MainUrl, canonicalUrl, isAtsHost, isLink, sameLink } from '../../shared/urls.ts';
+import { type MainUrl, canonicalUrl, isAtsHost, isLink, namesOneJob, sameLink } from '../../shared/urls.ts';
 import { errorText } from '../../shared/problems.ts';
 import { type Application, type ApplicationRef, hasAddress, listApplications, readApplication, writeApplication } from './applications.ts';
 import { formsOf } from './forms.ts';
@@ -21,14 +21,16 @@ export interface Page {
  * The confirmed original posting: the page of an analysis opened from an aggregator's (only once the texts matched; not
  * one another original was found from), the original a search confirmed, or a page on an ATS. Else the newest form's page
  * (the application was sent from it), only when it is one of the vacancy's pages (a form's frame or step address is not),
- * else the first page.
+ * else the first page. The original names the job (namesOneJob): never a list's address.
  * Never an unconfirmed candidate.
  */
 export function chooseMainUrl(app: Pick<Application, 'urls'>, pages: Page[], forms: { url: string; startedAt: string }[]): MainUrl | undefined {
+  // Only an address that names the job: an ATS company's board, where a closed job's link leads, is a list.
+  const job = (u: string | undefined): u is string => isLink(u) && namesOneJob(u);
   const original =
-    pages.find((p) => p.sourceOf && isLink(p.url) && !pages.some((q) => q.sourceOf === p.id))?.url ??
-    pages.map((p) => (p.source?.status === 'found' ? p.source.url : p.source?.status === 'already_source' ? p.url : '')).find(isLink) ??
-    app.urls.find((u) => isLink(u) && isAtsHost(u));
+    pages.find((p) => p.sourceOf && job(p.url) && !pages.some((q) => q.sourceOf === p.id))?.url ??
+    pages.map((p) => (p.source?.status === 'found' ? p.source.url : p.source?.status === 'already_source' ? p.url : '')).find(job) ??
+    app.urls.find((u) => job(u) && isAtsHost(u));
   if (original) return { url: original, why: 'original' };
   const own = (url: string) => app.urls.find((u) => isLink(u) && sameLink(u, url));
   const applied = [...forms].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).map((f) => own(f.url)).find(isLink);

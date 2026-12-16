@@ -108,17 +108,24 @@ export function canonicalUrl(url: string): string {
     }
     // A rule of the user's for the site (learned with «Неверно»): where its id is.
     const own = ownRule(u);
-    const base = `${u.origin.toLowerCase()}${pathOf(u).toLowerCase()}`;
-    const id = own?.kind === 'idParam' ? paramOf(u, own.param) : undefined;
-    if (id !== undefined) return `${base}?${encodeURIComponent(own!.param!.toLowerCase())}=${encodeURIComponent(id)}`;
+    const byRule = own && ruleKey(own, u);
+    if (byRule) return byRule;
     // Only stops the page being read as a list: the parameters and the hash route that tell its jobs apart stay.
-    if (own?.kind === 'job') return base + jobParams(pathOf(u), u.search) + route;
-    if (own?.kind === 'idPath' && own.part) return `${u.origin.toLowerCase()}/${pathOf(u).split('/').filter(Boolean).slice(0, own.part).join('/').toLowerCase()}`;
+    if (own?.kind === 'job') return `${u.origin.toLowerCase()}${pathOf(u).toLowerCase()}${jobParams(pathOf(u), u.search)}${route}`;
     return `${u.origin.toLowerCase()}${u.pathname.replace(/\/+$/, '').toLowerCase()}${jobParams(u.pathname, u.search)}${route}`;
   } catch {
     // No usable URL: never equal to anything, so two URL-less vacancies are not "the same".
     return '';
   }
+}
+
+/** The key a rule of the id's place gives (idParam: the path and that parameter; idPath: the path up to that part), else ''. */
+export function ruleKey(r: UrlRule, u: URL): string {
+  const origin = u.origin.toLowerCase();
+  const id = r.kind === 'idParam' ? paramOf(u, r.param) : undefined;
+  if (id !== undefined) return `${origin}${pathOf(u).toLowerCase()}?${encodeURIComponent(r.param!.toLowerCase())}=${encodeURIComponent(id)}`;
+  if (r.kind === 'idPath' && r.part) return `${origin}/${pathOf(u).split('/').filter(Boolean).slice(0, r.part).join('/').toLowerCase()}`;
+  return '';
 }
 
 /**
@@ -182,7 +189,8 @@ const LIST = '(?:careers?|jobs?|vacanc(?:y|ies)|vagas|carreiras?|karriere|join-u
 /** The exceptions built in: any other address names one vacancy (the user's decision, 2026-12-16). */
 export const URL_RULES: UrlRule[] = [
   { host: '*', path: `^${LOCALE}${INDEX}$`, kind: 'list', note: "the site's root" },
-  { host: '*', path: `/${LIST}${PAGE}${INDEX}$`, kind: 'list', note: 'a list of jobs' },
+  // Not after a list word and an id (iCIMS: /jobs/12377/<title>/job).
+  { host: '*', path: `^(?!.*/${LIST}/\\d{5,}/).*/${LIST}${PAGE}${INDEX}$`, kind: 'list', note: 'a list of jobs' },
   // A company's board on an ATS, where a closed job's link leads: the company alone, or with a list word, after a locale with
   // its region (ats.rippling.com/en-GB/acme); a bare one (/en) only on Workday's: elsewhere a short company name
   // (jobs.lever.co/hp) would pass for one.
@@ -196,10 +204,6 @@ export const URL_RULES: UrlRule[] = [
   { host: 'web.telegram.org', kind: 'list', note: 'a feed' },
   { host: 't.me', path: '^/(?:s/.*|[^/]+)$', kind: 'list', note: 'a feed' },
 ];
-/** The rule of a last part that is a list word: with a parameter left in the key (/careers?position=pm) it is one job, unless
- * the parameter only pages, searches or filters the list (LIST_PARAM). */
-const LIST_RULE = URL_RULES[1]!;
-const LIST_PARAM = /^(?:page|p|q|query|keywords?|search|term|location|city|country|region|department|dept|team|category|categories|filter|type|offset|limit|remote)$/;
 
 /** The path's first part, lowercased ('' for the root): a user's rule's scope on its site. */
 export const firstPart = (u: URL) => (pathOf(u).split('/').find(Boolean) ?? '').toLowerCase();
@@ -211,12 +215,15 @@ function builtInRule(u: URL): UrlRule | undefined {
   return URL_RULES.find((r) => (r.host === '*' || h === r.host || h.endsWith('.' + r.host)) && (!r.path || new RegExp(r.path, 'i').test(path)));
 }
 
-/** The user's rule for this address: the first of its exact host and scope (the newest is first: docs/config.md). A rule of
- * another shape is never read. */
+const bareHost = (h: string) => h.toLowerCase().replace(/^www\./, '');
+/** The user's rule for this address (docs/config.md): of its host (case and www. ignored), a 'list' or 'job' rule for this very
+ * path first, else an 'idParam' or 'idPath' rule for its first part; the newest first within each. A rule of another shape
+ * is never read. */
 export function ownRule(u: URL): UrlRule | undefined {
-  const h = u.hostname.toLowerCase().replace(/^www\./, '');
+  const rules = (config().urlRules ?? []).filter((r) => bareHost(r.host) === bareHost(u.hostname));
   const path = pathOf(u).toLowerCase();
-  return (config().urlRules ?? []).find((r) => r.host === h && (r.pathIs !== undefined ? r.pathIs === path : r.first !== undefined && r.first === firstPart(u)));
+  return rules.find((r) => (r.kind === 'list' || r.kind === 'job') && r.pathIs?.toLowerCase() === path)
+    ?? rules.find((r) => (r.kind === 'idParam' || r.kind === 'idPath') && r.first?.toLowerCase() === firstPart(u));
 }
 
 /**
@@ -224,8 +231,8 @@ export function ownRule(u: URL): UrlRule | undefined {
  * vacancy's id (the user's decision, 2026-12-16: "project-manager is an id"), except where a rule says otherwise: the user's
  * (`urlRules` of the configuration: a list, one vacancy, or the id in a parameter or a path part) first, then a parameter
  * naming the job (/job?jobId=7), then the built-in exceptions (URL_RULES: a site's root, a last part that is a list word
- * unless a parameter is left in the key, an ATS company's board, Telegram's feeds). What has no key (LinkedIn's feed and
- * searches) names none, nor does a LinkedIn post without its role.
+ * whatever other parameters it has, an ATS company's board, Telegram's feeds). A hash route (#/job/123) is read as the path's
+ * continuation. What has no key (LinkedIn's feed and searches) names none, nor does a LinkedIn post without its role.
  */
 export function namesOneJob(url: string): boolean {
   const key = canonicalUrl(url);
@@ -240,10 +247,11 @@ export function namesOneJob(url: string): boolean {
   // The parameters the key kept that name the job: a click id (gclid) ends in "id" too, but is dropped from it.
   const kept = [...new URLSearchParams(key.split('?')[1] ?? '').keys()];
   if (kept.some((k) => JOB_PARAM.test(k))) return true;
-  const rule = builtInRule(u);
-  // A list's page with a parameter left that is not tracking (/careers?position=pm, /vagas?vaga=…): the user's "the id may
-  // be in a parameter".
-  return !rule || (rule === LIST_RULE && !isAtsHost(url) && kept.some((k) => !LIST_PARAM.test(k))); // an ATS's board takes ?for=<company>
+  // A list's page with another parameter (/careers?location=pt) stays a list: a site whose id is in its own parameter gets an
+  // idParam rule through «Неверно» (a wrong join is worse than a missed repeat).
+  const route = /^#!?(\/[^?]*)/.exec(u.hash)?.[1];
+  if (route) u.pathname = u.pathname.replace(FORM_SUFFIX, '').replace(/\/+$/, '') + route;
+  return !builtInRule(u);
 }
 
 /** The key that finds a vacancy: the address's canonical key when it names one vacancy, else '' (a list's address is kept in
@@ -264,7 +272,7 @@ export function isAtsHost(url: string): boolean {
 }
 
 /** The labels a site of many companies puts before an ATS's domain (jobs.eu.lever.co, ats.rippling.com, wd3.myworkdaysite.com). */
-const SHARED_LABEL = /^(?:www|jobs?|boards?|job-boards|apply|app|ats|careers?|hire|recruiting|api|eu|us|uk|wd\d+)$/;
+const SHARED_LABEL = /^(?:www|jobs?|boards?|job-boards|apply|app|ats|careers?\d*|performancemanager\d*|hire|recruiting|api|eu|us|uk|wd\d+)$/;
 /** An ATS's site of many companies, the company not in the host's name (jobs.lever.co/<company>, not acme.bamboohr.com). */
 export function sharedAtsHost(url: string): boolean {
   const h = hostOf(url);
