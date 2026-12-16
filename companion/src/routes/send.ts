@@ -9,7 +9,7 @@ import { offerAt } from '../mail-state.ts';
 import type { MailOffer } from '../../../shared/mail.ts';
 import type { TelegramLogin } from '../../../shared/telegram.ts';
 import { TelegramError, telegramChats, telegramLogin, telegramThreads, telegramLogout, telegramSender, telegramStatus } from '../telegram.ts';
-import { autoTelegram, caption, sendApplication, telegramContacts, vacancyFileText, vacancyLink } from '../telegram-send.ts';
+import { autoTelegram, caption, linkedUsernames, sendApplication, telegramContacts, vacancyFileText, vacancyLink } from '../telegram-send.ts';
 import { draftLetter, makeDraft, replyLetter, vacancyEmails } from '../mail-draft.ts';
 import { gmail } from '../gmail.ts';
 import { applicationOf } from '../cv.ts';
@@ -111,8 +111,7 @@ export function sendRoutes(app: Hono) {
     const s = await bodyOf<Folders>(c);
     const { app: a, folder } = pageFolder(s, c.req.param('id')!);
     const chats = a.telegram?.chats ?? [];
-    // Linked by hand, and those linked by themselves (autoTelegram).
-    const usernames = [...new Map([...(a.telegram?.contacts ?? []), ...autoTelegram(a, folder, sessionsDirOf(s)).map((x) => x.username)].map((u) => [u.toLowerCase(), u])).values()];
+    const usernames = linkedUsernames(a, folder, sessionsDirOf(s));
     if (!chats.length && !usernames.length) return { threads: [] };
     return { threads: await fromTelegram(telegramThreads(chats, usernames)) };
   }));

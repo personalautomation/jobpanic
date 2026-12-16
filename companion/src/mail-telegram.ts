@@ -4,10 +4,10 @@
 // reading only (no "read" marks). A chat of one vacancy is its thread; one of several vacancies is never linked by itself:
 // each message is asked about (the user's decision).
 import { type TelegramChatLink, type TelegramThread, telegramUsername } from '../../shared/telegram.ts';
-import { chatLetterId, telegramChatUrl, TELEGRAM_CHAT } from '../../shared/mail.ts';
+import { chatLetterId, chatThreadId, telegramChatUrl } from '../../shared/mail.ts';
 import type { ApplicationRef } from './applications.ts';
 import type { Letter } from './mail-state.ts';
-import { autoTelegram } from './telegram-send.ts';
+import { linkedUsernames } from './telegram-send.ts';
 
 const key = (username: string) => username.toLowerCase();
 
@@ -18,8 +18,8 @@ function chatsOf({ app, folder }: ApplicationRef, sessionsDir: string): { ids: T
     const username = telegramUsername(s.to);
     return username && !removed.includes(key(username)) ? [{ username, chatId: s.chatId }] : [];
   });
-  const usernames = [...sent.map((s) => s.username), ...(app.telegram?.contacts ?? []), ...autoTelegram(app, folder, sessionsDir).map((x) => x.username)];
-  return { ids: [...(app.telegram?.chats ?? []), ...sent.map((s) => ({ chatId: s.chatId, title: `@${s.username}`, chat: 'private' as const }))], usernames: [...new Map(usernames.map((u) => [key(u), u])).values()] };
+  const ids = [...(app.telegram?.chats ?? []), ...sent.map((s) => ({ chatId: s.chatId, title: `@${s.username}`, chat: 'private' as const }))];
+  return { ids, usernames: linkedUsernames(app, folder, sessionsDir, sent.map((s) => s.username)) };
 }
 
 /** What to read: every vacancy's chats, and which vacancies a chat read is of. */
@@ -48,6 +48,6 @@ export function chatLetters(t: TelegramThread, owners: ApplicationRef[], seen: (
     const id = chatLetterId(t.chatId, m.id);
     if (m.out || m.at < since || seen(id) || owners.some((o) => o.app.mail?.some((x) => x.id === id))) return [];
     const text = m.text.trim();
-    return [{ id, threadId: sole ? `${TELEGRAM_CHAT}${t.chatId}` : id, url, date: m.at, from: `${m.from || t.title}${t.username ? ` @${t.username}` : ''} (${where})`, to: [], subject: text.split('\n')[0]!.slice(0, 100), text, attachments: [], sent: false }];
+    return [{ id, threadId: sole ? chatThreadId(t.chatId) : id, url, date: m.at, from: `${m.from || t.title}${t.username ? ` @${t.username}` : ''} (${where})`, to: [], subject: text.split('\n')[0]!.slice(0, 100), text, attachments: [], sent: false }];
   });
 }

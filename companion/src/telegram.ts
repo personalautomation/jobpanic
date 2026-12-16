@@ -349,12 +349,16 @@ export async function telegramThreads(chats: TelegramChatLink[], usernames: stri
   return threads;
 }
 
-/** The vacancies' chats for the mail check (`telegramThreads`); null when Telegram is not set up here or signed out. */
-export async function vacancyChats(chats: TelegramChatLink[], usernames: string[]): Promise<TelegramThread[] | null> {
-  if (!built() || !readConfig()) return null;
-  if ((await (await open()).settled())['@type'] !== 'authorizationStateReady') return null;
-  return telegramThreads(chats, usernames);
+/** The bridge when Telegram is set up here and signed in, else null (nothing to read). */
+async function signedIn(): Promise<Bridge | null> {
+  if (!telegramSetUp()) return null;
+  const b = await open();
+  return (await b.settled())['@type'] === 'authorizationStateReady' ? b : null;
 }
+
+/** The vacancies' chats for the mail check (`telegramThreads`); null when Telegram is not set up here or signed out. */
+export const readVacancyChats = async (chats: TelegramChatLink[], usernames: string[]): Promise<TelegramThread[] | null> =>
+  (await signedIn()) ? telegramThreads(chats, usernames) : null;
 
 /** Telegram is set up here (the bridge built, signed in once): the queue can be read. */
 export const telegramSetUp = () => built() && !!readConfig();
@@ -460,9 +464,8 @@ export async function hirifyQueue(limit = 500): Promise<HirifyQueue> {
 }
 /** The bot's messages to the user since `since`, read or not (reading only: no "read" mark); null when Telegram is not set up here. */
 async function botSince(since: Date): Promise<Td[] | null> {
-  if (!built() || !readConfig()) return null;
-  const b = await open();
-  if ((await b.settled())['@type'] !== 'authorizationStateReady') return null;
+  const b = await signedIn();
+  if (!b) return null;
   const chat = await botChat(b);
   const after = (m: Td) => Number(m.date) * 1000 >= since.getTime();
   const { messages } = await chatHistory(b, Number(chat.id), (all) => !after(all.at(-1)!));

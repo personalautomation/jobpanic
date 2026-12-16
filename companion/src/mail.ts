@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { mentions, sameCompany } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
 import { addressesIn } from '../../shared/mail-address.ts';
-import { type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplication, type MailCheck, type MailProgress, type MailQuestions, type MailRef, type MailReport, addLinked, addReported, inTelegram, TELEGRAM_CHAT } from '../../shared/mail.ts';
+import { type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplication, type MailCheck, type MailProgress, type MailQuestions, type MailRef, type MailReport, addLinked, addReported, chatThreadId, inTelegram, TELEGRAM_CHAT } from '../../shared/mail.ts';
 import { sentByProof } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
 import { sumCosts } from '../../shared/price.ts';
@@ -126,8 +126,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     if (q.id.startsWith(TELEGRAM_CHAT)) {
       if (asked) continue;
       settle(rootDir, q.id, q.letters.length, null);
-      keepUnlinked(rootDir, q.letters);
-      unlinked.push(briefly({ ...q.letters.at(-1)!, kind: 'other' }));
+      unlinked.push(...keepUnlinked(rootDir, q.letters));
       continue;
     }
     const vacancy = choose(q.letters, asked, false, apps, known);
@@ -238,13 +237,13 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     if (pairs.length) changeState(rootDir, (s) => void (s.revisited = [...new Set([...(s.revisited ?? []), ...pairs])]));
     done([...(threads.get(threadId)?.ids ?? []), ...letters.map((l) => l.id)]);
   };
-  const judgeAndTake = async (got: Letter[][]) => {
-    const { result, costUsd } = await judge(d, got, apps, known);
+  const judgeAndTake = async (got: Letter[][], given?: ApplicationRef) => {
+    const { result, costUsd } = await judge(d, got, apps, known, given);
     costs.push(costUsd);
     // A question may have been answered, or a mark clicked, since they were read; from here nothing waits.
     for (const ref of apps) ref.app = readApplication(ref.folder) ?? ref.app;
     refused = refusedPairs();
-    got.forEach((letters, t) => take(letters, result.threads.find((j) => j.thread === t + 1)));
+    got.forEach((letters, t) => take(letters, result.threads.find((j) => j.thread === t + 1), given));
   };
   // Reading a part takes about a half of its time, judging it the other.
   const reached = (step: 'read' | 'judge', done: number) => progress(step, 0.2 + (0.7 * done) / toRead.length, passed, toRead.length);
@@ -303,16 +302,13 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
       }
       const owners = targets.owners(t);
       // Its one vacancy, unless the user took the chat away from it, or it is linked to another one (then each message is asked about).
-      const chat = `${TELEGRAM_CHAT}${t.chatId}`;
+      const chat = chatThreadId(t.chatId);
       const holder = linkedTo(apps, chat);
       const sole = owners.length === 1 && !known.refused(chat, owners[0]!) && (!holder || holder === owners[0]);
       const letters = owners.length ? chatLetters(t, owners, (id) => seen.has(id), sole) : [];
       if (!letters.length) continue;
       if (sole) {
-        const { result, costUsd } = await judge(d, [letters], apps, known, owners[0]);
-        costs.push(costUsd);
-        for (const ref of apps) ref.app = readApplication(ref.folder) ?? ref.app;
-        take(letters, result.threads.find((j) => j.thread === 1), owners[0]);
+        await judgeAndTake([letters], owners[0]);
         continue;
       }
       // Never linked by itself: the model's choice among the chat's vacancies is a question (refused once, never asked again).
@@ -325,11 +321,8 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
         const chosen = owners[j.application - 1];
         const decided = chosen && decide([l], j, owners, known, chosen);
         if (decided) settle(rootDir, l.threadId, 1, { ...decided, certain: false });
-        else if (j.work) {
-          // About work, to be linked by hand (Gmail's search does not find it); chatter is left.
-          keepUnlinked(rootDir, [{ ...l, kind: 'other', sure: true }]);
-          unlinked.push(briefly({ ...l, kind: 'other' }));
-        }
+        // About work, to be linked by hand (Gmail's search does not find it); chatter is left.
+        else if (j.work) unlinked.push(...keepUnlinked(rootDir, [{ ...l, kind: 'other', sure: true }]));
         done([l.id]);
       });
     }

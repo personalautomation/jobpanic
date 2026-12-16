@@ -11,7 +11,7 @@ import { answerMail, checkMail, mailDeps, mailProgress, mailQuestions } from '..
 import { decideOffer, mailOffers } from '../mail-state.ts';
 import { mailAudit } from '../mail-audit.ts';
 import { type HirifyApplication, isHirifyApplication } from '../../../shared/telegram.ts';
-import { hirifyNotices, vacancyChats } from '../telegram.ts';
+import { hirifyNotices, readVacancyChats } from '../telegram.ts';
 import { linkThread, searchMail, unlinkThread } from '../mail-link.ts';
 import { type Folders, type Settings, masterCvDirOf, rootDirOf, sessionsDirOf, applyMarks, jsonOr400, withWindowsFolders, pageFolder } from './common.ts';
 import { messageOf } from '../../../shared/problems.ts';
@@ -52,7 +52,7 @@ export function mailRoutes(app: Hono) {
     try {
       // Hirify's marks first: then its letters find the folders they make.
       const marked = hirify.length ? applyMarks(hirifyMarks(hirify, settings), settings).applications : [];
-      const r = await checkMail(rootDirOf(settings), { ...mailDeps(settings, sessionsDirOf(settings)), hirify, telegram: hirifyNotices, chats: vacancyChats, addresses: await resumeAddresses(masterCvDirOf(settings)) });
+      const r = await checkMail(rootDirOf(settings), { ...mailDeps(settings, sessionsDirOf(settings)), hirify, telegram: hirifyNotices, chats: readVacancyChats, addresses: await resumeAddresses(masterCvDirOf(settings)) });
       const applications = withWindowsFolders(r.applications);
       return c.json({ ...r, applications: [...marked.filter((m) => !applications.some((a) => a.folder === m.folder)), ...applications] });
     } catch (e) {

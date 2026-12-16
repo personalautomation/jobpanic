@@ -71,6 +71,10 @@ export function autoTelegram(app: Application, folder: string, sessionsDir: stri
   return [...found.values()];
 }
 
+/** The vacancy's contacts whose chats are read: linked by hand and by themselves (`autoTelegram`), each @name once. */
+export const linkedUsernames = (app: Application, folder: string, sessionsDir: string, more: string[] = []): string[] =>
+  [...new Map([...more, ...(app.telegram?.contacts ?? []), ...autoTelegram(app, folder, sessionsDir).map((x) => x.username)].map((u) => [u.toLowerCase(), u])).values()];
+
 /** The Telegram contacts of the analysis that are in the vacancy's text: only those may be written to. Kind of chat unknown here. */
 export function telegramContacts(processed: PostProcessed, vacancyText: string, app?: Application, auto: { username: string; why: 'vacancy' | 'hirify' }[] = []): TelegramContact[] {
   // Unlinked by hand on the vacancy's page: not offered.

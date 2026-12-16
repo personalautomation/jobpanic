@@ -41,7 +41,7 @@ export interface Question {
   letters: JudgedLetter[];
 }
 
-interface State {
+export interface State {
   /** The day of the last check in which everything worked. */
   until?: string;
   /** Letters already dealt with. */

@@ -18,13 +18,14 @@ export const HIRIFY_BOT_URL = 'https://t.me/hirifyme_bot';
  * `tg-c<chat id>`, when the chat is of one vacancy only, else the message itself.
  */
 export const TELEGRAM_CHAT = `${TELEGRAM_LETTER}c`;
-export const chatLetterId = (chatId: number, messageId: number) => `${TELEGRAM_CHAT}${chatId}-${messageId}`;
+export const chatThreadId = (chatId: number) => `${TELEGRAM_CHAT}${chatId}`;
+export const chatLetterId = (chatId: number, messageId: number) => `${chatThreadId(chatId)}-${messageId}`;
 /** Hirify's bot, not a recruiter's chat. */
 export const fromHirifyBot = (id: string) => inTelegram(id) && !id.startsWith(TELEGRAM_CHAT);
 /** Where the chat opens: its @name, else Telegram Web by its id. */
 export const telegramChatUrl = (chatId: number, username?: string) => (username ? `https://t.me/${username}` : `https://web.telegram.org/a/#${chatId}`);
 /** Where a Telegram letter's thread opens, from its id alone: its chat, or Hirify's bot. */
-export const telegramThreadUrl = (threadId: string) => (fromHirifyBot(threadId) ? HIRIFY_BOT_URL : telegramChatUrl(Number(threadId.match(/^tg-c(-?\d+)/)?.[1])));
+export const telegramThreadUrl = (threadId: string) => (fromHirifyBot(threadId) ? HIRIFY_BOT_URL : telegramChatUrl(Number(threadId.slice(TELEGRAM_CHAT.length).match(/^-?\d+/)?.[0])));
 
 /**
  * A letter offering the user one job, written to them (a recruiter's), linked to no application: found by the mail check,

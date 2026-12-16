@@ -11,7 +11,7 @@ import { type Application, type ApplicationRef, scanApplications, shownSession, 
 import { type Letter, type MailDeps, changeState, pair, readState, shown, knownMailbox, ownOf } from './mail-state.ts';
 import { addInvites, readThread } from './mail-read.ts';
 import { decide, judge, linkedTo } from './mail-judge.ts';
-import { addLetterEmails, isStatus, linkedLetters, refreshed, savedText, settle } from './mail-save.ts';
+import { addLetterEmails, addUnlinked, isStatus, linkedLetters, refreshed, savedText, settle, unlinkedDir } from './mail-save.ts';
 import { trashReceipts } from './mail-trash.ts';
 import { contactsIn, keepEmails } from './mail-contacts.ts';
 import { isMissing, mustBeComplete } from './vacancy-match.ts';
@@ -19,7 +19,6 @@ import { isMissing, mustBeComplete } from './vacancy-match.ts';
 const PAGE = 25;
 const MAX_QUERY = 200;
 
-const unlinkedDir = (rootDir: string) => path.join(rootDir, 'mail', 'unlinked');
 
 /** Gmail's ids begin with the time in milliseconds (its list has no dates). Not documented: only to show. */
 function dateOf(threadId: string): string {
@@ -205,7 +204,7 @@ export function unlinkThread(rootDir: string, folder: string, threadId: string, 
       }
     const ids = new Set(letters.map((l) => l.id));
     changeState(rootDir, (s) => {
-      s.unlinked = [...(s.unlinked ?? []).filter((m) => !ids.has(m.id)), ...letters];
+      addUnlinked(s, letters);
       s.refused = [...new Set([...(s.refused ?? []), pair(threadId, ref.app.sessionIds[0]!)])];
       s.questions = s.questions.filter((q) => q.id !== threadId && !ids.has(q.id));
     });

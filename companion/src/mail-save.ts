@@ -1,13 +1,13 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { type LinkedLetter, type MailKind, type MailRef, type SavedLetter, trashable } from '../../shared/mail.ts';
+import { type LinkedLetter, type MailBrief, type MailKind, type MailRef, type SavedLetter, trashable } from '../../shared/mail.ts';
 import { addressesIn } from '../../shared/mail-address.ts';
 import { applyClick, applyMark } from '../../shared/marks.ts';
 import { type Application, type ApplicationRef, shownSession, updateApplication } from './applications.ts';
 import { addEmails } from './mail-contacts.ts';
 import { stamp } from './sessions.ts';
 import { isMissing } from './vacancy-match.ts';
-import { type JudgedLetter, type Question, briefly, changeState, ownOf, pair, toLabel } from './mail-state.ts';
+import { type JudgedLetter, type Question, type State, briefly, changeState, ownOf, pair, toLabel } from './mail-state.ts';
 
 // ---- Saving
 
@@ -69,11 +69,19 @@ export function writeLetter(folder: string, l: JudgedLetter, toTrash: boolean, d
   return { ...briefly(l), threadId: l.threadId, file, ...(toTrash && { trash: 'wanted' }), ...(l.asks !== undefined && { asks: l.asks }), ...(l.meeting && { meeting: l.meeting }) };
 }
 
-/** Kept to be linked by hand (<root>/mail/unlinked, `unlinked` in state.json, as a thread taken away): an unsure kind is 'other'. */
-export function keepUnlinked(rootDir: string, letters: JudgedLetter[]): void {
-  const kept = letters.map((l) => writeLetter(path.join(rootDir, 'mail'), l.sure ? l : { ...l, kind: 'other' }, false, 'unlinked'));
-  const ids = new Set(kept.map((m) => m.id));
-  changeState(rootDir, (s) => void (s.unlinked = [...(s.unlinked ?? []).filter((m) => !ids.has(m.id)), ...kept]));
+/** Letters taken away from their vacancies, or never linked, to be linked by hand: their texts are here. */
+export const unlinkedDir = (rootDir: string) => path.join(rootDir, 'mail', 'unlinked');
+/** Adds them to `unlinked` of state.json, in place of the same letters. */
+export const addUnlinked = (s: State, letters: MailRef[]) => {
+  const ids = new Set(letters.map((m) => m.id));
+  s.unlinked = [...(s.unlinked ?? []).filter((m) => !ids.has(m.id)), ...letters];
+};
+
+/** Kept to be linked by hand (as a thread taken away): an unsure kind is 'other'. Returns them for the report. */
+export function keepUnlinked(rootDir: string, letters: JudgedLetter[]): MailBrief[] {
+  const kept = letters.map((l) => writeLetter(path.join(rootDir, 'mail'), l.sure ? l : { ...l, kind: 'other' }, false, 'unlinked')); // in unlinkedDir
+  changeState(rootDir, (s) => addUnlinked(s, kept));
+  return letters.map((l) => briefly({ ...l, kind: 'other' }));
 }
 
 /** A letter as writeLetter saved it; null when its file was deleted. */
