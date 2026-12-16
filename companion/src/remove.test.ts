@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { beforeEach, expect, it } from 'vitest';
-import { type Application, listApplications, writeApplication } from './applications.ts';
+import { type Application, importApplications, listApplications, writeApplication } from './applications.ts';
 import { removeVacancy } from './remove.ts';
 import { scanSessions } from './vacancy-match.ts';
 
@@ -33,6 +33,10 @@ it('moves the folder and every analysis of the vacancy to deleted, and nothing e
   expect(fs.readdirSync(path.join(r.to, 'sessions')).sort()).toEqual(['s1', 's2', 's3']);
   expect(listApplications(root)).toEqual([]);
   expect(scanSessions(sessions).saved.map((s) => s.id)).toEqual(['other']);
+  // Its row went along as a file: moved back, it is read in at the next start.
+  fs.renameSync(path.join(r.to, 'Acme (PM) 2026-12-02 1000'), path.join(root, 'Acme (PM) 2026-12-02 1000'));
+  importApplications(root);
+  expect(listApplications(root).map((a) => a.app.sessionIds)).toEqual([['s1', 's2']]);
 });
 
 it('removes an analysis without a folder, and refuses what is not there', () => {

@@ -1,11 +1,13 @@
 // A vacancy removed from the dashboard (the user's decision): its folder and every analysis of it leave the lists. Nothing
 // is erased: they move to `<root>\deleted\<date time> <name>\` (the folder as it was, the analyses under `sessions\`), so a
 // wrong click can be undone by moving them back; the user empties that folder when they like. Gmail and Telegram are not
-// touched: the letters stay where they are.
+// touched: the letters stay where they are. The folder's row of the database goes with it as application.json, read in
+// again when the folder is moved back (applications.ts, `importApplications`).
 import fs from 'node:fs';
 import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
-import { type ApplicationRef, folderStamp, listApplications } from './applications.ts';
+import { type ApplicationRef, duplicatesOf, folderStamp, forgetApplication, listApplications, readApplication } from './applications.ts';
+import { write } from './store.ts';
 import { findSession } from './vacancy-match.ts';
 
 const DELETED = 'deleted';
@@ -24,11 +26,27 @@ export function removeVacancy(rootDir: string, sessionsDir: string, ids: string[
   const to = path.join(rootDir, DELETED, `${folderStamp(now)} ${name}`);
   fs.mkdirSync(to, { recursive: true });
   try {
-    if (ref) fs.renameSync(ref.folder, path.join(to, name));
+    if (ref) {
+      fs.mkdirSync(ref.folder, { recursive: true }); // its row is there, its folder may not be (deleted by hand)
+      fs.renameSync(ref.folder, path.join(to, name));
+    }
   } catch (e) {
     fs.rmSync(to, { recursive: true, force: true }); // empty: nothing was moved
     const busy = ['EBUSY', 'EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '');
     throw new Error(busy ? tr('Папка вакансии занята: закройте её резюме в Word и окно Проводника и попробуйте ещё раз.', 'The vacancy folder is in use: close its resume in Word and its Explorer window, and try again.') : (e as Error).message);
+  }
+  if (ref) {
+    fs.writeFileSync(path.join(to, name, 'application.json'), JSON.stringify(ref.app, null, 2));
+    // Its duplicates (join.ts) along: the same vacancy. One held open stays, without its row (written into it).
+    const dups = duplicatesOf(ref.folder);
+    for (const dup of dups) {
+      fs.mkdirSync(dup, { recursive: true });
+      fs.writeFileSync(path.join(dup, 'application.json'), JSON.stringify(readApplication(dup), null, 2));
+      try {
+        fs.renameSync(dup, path.join(to, path.basename(dup)));
+      } catch {}
+    }
+    write(() => [...dups, ref.folder].forEach(forgetApplication));
   }
   if (dirs.length) fs.mkdirSync(path.join(to, 'sessions'), { recursive: true });
   // The rest is moved also when one is held open (a follow-up chat in Claude): it stays as an analysis without a folder.

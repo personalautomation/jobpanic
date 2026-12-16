@@ -10,7 +10,8 @@ import { inLang } from './lang.ts';
 import { VERSION } from './version.ts';
 import { startPreparing } from './hirify-prepare.ts';
 import { savedSettings } from './saved-settings.ts';
-import { findApplication, listApplications, resyncApplications } from './applications.ts';
+import { findApplication, importApplications, listApplications } from './applications.ts';
+import { backupOnExit } from './store.ts';
 import { findMatches } from './vacancy-match.ts';
 import { type Problem, errorStack, errorText, isProblem, mergeProblems } from '../../shared/problems.ts';
 import { refreshMainUrl } from './main-url.ts';
@@ -115,9 +116,11 @@ sendRoutes(app);
 sourceRoutes(app);
 vacancyRoutes(app);
 hirifyRoutes(app);
+// The files kept before the database (store.ts), and those moved back from deleted\: read in before anything looks for them.
+const rootDir = rootDirOf(savedSettings() ?? undefined);
+importApplications(rootDir);
+backupOnExit();
 startPreparing(); // the Hirify queue prepared ahead
-// The index of the applications (app-index.ts): what was changed by hand while the companion was off.
-void resyncApplications(rootDirOf(savedSettings() ?? undefined)).catch((e) => console.warn(`applications' index not read again: ${(e as Error)?.name ?? 'error'}`));
 formsRoutes(app);
 
 serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, (i) => {

@@ -5,7 +5,7 @@ import { tr } from '../../shared/i18n.ts';
 import { type AuditEntry, type MailBrief, type MailRef, inTelegram, trashWanted } from '../../shared/mail.ts';
 import { writerOf } from '../../shared/mail-address.ts';
 import { sumCosts } from '../../shared/price.ts';
-import { type ApplicationRef, scanApplications, updateApplication } from './applications.ts';
+import { type ApplicationRef, listApplications, updateApplication } from './applications.ts';
 import { unaskedLines } from './gmail.ts';
 import { type Letter, type MailDeps, audit, briefly, changeState, idOf, readState, unknownLetter, vacancyOf } from './mail-state.ts';
 import { writeLetter } from './mail-save.ts';
@@ -35,7 +35,7 @@ export const trashReceipts = (rootDir: string, d: MailDeps): Promise<Trashed> =>
   moveReceipts(rootDir, d).catch((e) => ({ changed: [], moved: 0, letters: [], costUsd: null, problems: [messageOf(e)] }));
 
 async function moveReceipts(rootDir: string, d: MailDeps): Promise<Trashed> {
-  const { apps } = scanApplications(rootDir);
+  const apps = listApplications(rootDir);
   // Never one whose text is not here.
   const wanted: { ref?: ApplicationRef; id: string; brief: MailBrief }[] = apps.flatMap((ref) => (ref.app.mail ?? []).filter((m) => trashWanted(m) && fs.existsSync(path.join(ref.folder, m.file))).map((m) => ({ ref, id: m.id, brief: briefly(m) })));
   // Of no vacancy: Hirify's refusals (trashLoose), their texts in <root>/mail.
@@ -103,7 +103,7 @@ async function putLabel(rootDir: string, d: MailDeps): Promise<Labeled> {
   const done = wanted.filter((_, i) => 'data' in run.results[i]!);
   const failed = run.results.find((r): r is { error: string } => 'error' in r);
   // An id from before is shown as the saved letter.
-  const apps = scanApplications(rootDir).apps;
+  const apps = listApplications(rootDir);
   const saved = new Map(apps.flatMap((a) => (a.app.mail ?? []).map((m) => [m.id, { brief: briefly(m), ref: a }] as const)));
   const at = d.now().toISOString();
   audit(rootDir, wanted.map((x, i) => {

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type Application, findApplication, resyncApplications, scanApplications, writeApplication } from './applications.ts';
+import { type Application, findApplication, importApplications, listApplications, writeApplication } from './applications.ts';
 import { findMatches, findSession, scanSessions } from './vacancy-match.ts';
 
 const words = (p: string) => Array.from({ length: 80 }, (_, i) => `${p}${i}`).join(' ');
@@ -72,18 +72,17 @@ describe('an id that is not found', () => {
     expect(findSession(root, '..')).toBeNull();
   });
 
-  it('may be in a broken application.json, or in a missing root; one written by hand is seen once read again (the start)', async () => {
+  it('reads in application.json found at the start (made before the database, a folder moved back), leaves a broken one', () => {
     save('sessions');
     fs.writeFileSync(path.join(root, 'desktop.ini'), '');
     for (const name of ['Acme (PM)', 'Beta (PM)']) fs.mkdirSync(path.join(root, name));
-    expect(scanApplications(root)).toEqual({ apps: [], unreadable: [] });
     fs.writeFileSync(path.join(root, 'Acme (PM)', 'application.json'), '{"sessionIds": [');
     fs.writeFileSync(path.join(root, 'Beta (PM)', 'application.json'), '{"sessionIds": ["S1"]}');
-    expect(scanApplications(root).apps).toEqual([]); // the index: no file there when last read
-    await resyncApplications(root);
-    expect(scanApplications(root)).toEqual({ apps: [{ folder: path.join(root, 'Beta (PM)'), app: { sessionIds: ['S1'] } }], unreadable: ['Acme (PM)'] });
-    const gone = path.join(root, 'gone');
-    expect(scanApplications(gone)).toEqual({ apps: [], unreadable: [gone] });
+    importApplications(root);
+    expect(listApplications(root)).toEqual([{ folder: path.join(root, 'Beta (PM)'), app: { sessionIds: ['S1'], urls: [] } }]);
+    expect(fs.existsSync(path.join(root, 'Beta (PM)', 'application.json'))).toBe(false);
+    expect(fs.existsSync(path.join(root, 'Acme (PM)', 'application.json'))).toBe(true);
+    importApplications(path.join(root, 'gone')); // no root: nothing
   });
 });
 

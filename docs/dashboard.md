@@ -27,7 +27,9 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
 - An outcome for every vacancy analysed (the user's decisions, 2026-12-04; `lib/decision.ts`, `lib/DecisionBar.tsx`): sent, "Не моё",
   "Дубль", "Снята" (the outcome `gone`; set after the sending it holds), "🔗 Дубликат: та же вакансия, что…"
   (`lib/JoinVacancy.tsx`, `/sessions/:id/join`, `companion/src/join.ts`: the one without a folder joins the other's folder, its
-  analyses and addresses, the folder found as the dashboard groups (`listingFolder`); two folders are not merged, nor two without one;
+  analyses and addresses, the folder found as the dashboard groups (`listingFolder`); of two folders (the user's decision, 2026-12-16) this
+  page's becomes a duplicate of the other's (`duplicateOf`, `joinFolders`: in no list from then on): what is tracked goes to the other
+  (analyses, addresses, letters with their texts copied, notes, Telegram, drafts, a mark only it has), its resume and forms stay in it; two without a folder are not joined;
   it lets the tab go as "Позже" does), or "Позже" (only this time: the next analysis asks again).
   `isDecided` (dashboard.ts): sent, any outcome (resolution), the model's "not mine at all" (q1 no: needs no answer; another failed filter does, the user's report 2026-12-04); an analysis
   the browser has no row of yet, by the marks on its keys, and in the panel a sent application it shows. Until then
@@ -82,7 +84,8 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
 - Adding notes, letters and manual applications needs the companion. The page of a vacancy has "❌ Отказ" on top and the other marks in its timeline ("＋ Добавить событие", ✎, ✕).
 - 🗑 in a row (the user's decision, 2026-12-02; `companion/src/remove.ts`, `/vacancy/delete`): the vacancy's folder and every analysis of it
   (the application's `sessionIds` and the row's `ids`) leave the lists, moved, never erased, to `<root>\deleted\<date time> <name>\` (the
-  folder first: when Word holds it, nothing moves); the browser forgets them by the next sync. Gmail and Telegram are not touched.
+  folder first: when Word holds it, nothing moves; its application goes along as `application.json` and is read in again when the folder is
+  moved back, at the companion's next start); the browser forgets them by the next sync. Gmail and Telegram are not touched.
   ✎ next to the position (rows with a folder): the application's `title` by hand (`/sessions/:id/title`); the folder's name stays.
 - The vacancy's page edits it by hand (the user's decision, 2026-12-02; `companion/src/edit.ts`, `/sessions/:id/edit`, `EditVacancy.tsx`), only
   with a folder: company, title, position, `urls` (the main link is made again) and the description in vacancy.md (the head kept,

@@ -7,10 +7,10 @@ import { sameCompany } from '../../shared/company.ts';
 import { emailsIn } from '../../shared/mail-address.ts';
 import type { ManualAdded, ManualApplication, ManualChoice } from '../../shared/manual.ts';
 import { applyClick } from '../../shared/marks.ts';
-import { type Application, type ApplicationRef, applicationFolderName, findApplication, makeFolder, scanApplications, updateApplication, writeApplication } from './applications.ts';
+import { type Application, type ApplicationRef, applicationFolderName, findApplication, makeFolder, listApplications, updateApplication, writeApplication } from './applications.ts';
 import { applicationOf, ensureApplication } from './cv.ts';
 import { addEmails } from './mail-contacts.ts';
-import { findMatches, mustBeComplete, vacancyMd } from './vacancy-match.ts';
+import { findMatches, vacancyMd } from './vacancy-match.ts';
 
 const line = (s: string) => s.replace(/\s+/g, ' ').trim();
 
@@ -29,10 +29,9 @@ function newFolder(rootDir: string, company: string, title: string, m: ManualApp
  * user has not said what to do (`choice`).
  */
 export function addManual(o: { rootDir: string; sessionsDir: string; masterCvDir: string }, m: ManualApplication, choice?: ManualChoice): ManualAdded<ApplicationRef> {
-  const { apps, unreadable } = scanApplications(o.rootDir);
+  const apps = listApplications(o.rootDir);
   const added = apps.find((a) => a.app.manual === m.id);
   if (added) return { application: added };
-  mustBeComplete(unreadable); // it may be one of those
   const company = line(m.company);
   const title = line(m.title);
   const page = { url: m.url, description: m.text };

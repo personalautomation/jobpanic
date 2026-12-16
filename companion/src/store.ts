@@ -1,0 +1,149 @@
+// The companion's data (the user's decision, 2026-12-16): SQLite on the Linux disk, ~/.local/state/jobpanic/jobpanic.db,
+// the master copy of what changes: the vacancies' applications, the mail check's state and the audit journal, the user's
+// marks without a folder, the Hirify queue, and a cache of the saved analyses. What is written once and then only read
+// stays in files on the Windows disk (resumes, letters' texts, the analyses' folders), as do the configuration and the
+// problem log (made to be read and edited). /mnt/c costs 3-4 ms a file from WSL; this is local.
+// Only the companion writes it, one process, with the synchronous node:sqlite: a read-change-write is never split.
+// A copy goes to the Windows Documents folder (OneDrive backs it up; Downloads is not), a minute after the last change and
+// when the companion stops; a missing database is taken from it at the start.
+import { execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { toLinuxPath, WIN_HOME } from './config.ts';
+
+const FILE = process.env.JOBPANIC_DB ?? (process.env.VITEST ? ':memory:' : path.join(os.homedir(), '.local', 'state', 'jobpanic', 'jobpanic.db'));
+
+// The schema's versions, in order (PRAGMA user_version counts those applied): a change is a new one, never an edit.
+// What links things is in columns, so the database keeps it right: an analysis and a letter belong to one vacancy each
+// (their keys), the audit journal is only added to (triggers). What belongs to one row and links nothing stays JSON (`body`).
+const MIGRATIONS = [
+  `CREATE TABLE vacancy (id INTEGER PRIMARY KEY, folder TEXT NOT NULL UNIQUE, duplicate_of INTEGER REFERENCES vacancy(id), body TEXT NOT NULL);
+   CREATE TABLE vacancy_session (session_id TEXT PRIMARY KEY, vacancy_id INTEGER NOT NULL REFERENCES vacancy(id) ON DELETE CASCADE, n INTEGER NOT NULL);
+   CREATE TABLE vacancy_url (vacancy_id INTEGER NOT NULL REFERENCES vacancy(id) ON DELETE CASCADE, n INTEGER NOT NULL, url TEXT NOT NULL, canonical TEXT NOT NULL, PRIMARY KEY (vacancy_id, n));
+   CREATE INDEX vacancy_url_canonical ON vacancy_url (canonical);
+   CREATE TABLE vacancy_email (vacancy_id INTEGER NOT NULL REFERENCES vacancy(id) ON DELETE CASCADE, n INTEGER NOT NULL, address TEXT NOT NULL, source TEXT NOT NULL, PRIMARY KEY (vacancy_id, n));
+   CREATE INDEX vacancy_email_address ON vacancy_email (address);
+   CREATE TABLE letter (message_id TEXT PRIMARY KEY, vacancy_id INTEGER NOT NULL REFERENCES vacancy(id) ON DELETE CASCADE, n INTEGER NOT NULL, thread_id TEXT NOT NULL, date TEXT NOT NULL, body TEXT NOT NULL);
+   CREATE INDEX letter_thread ON letter (thread_id);
+   CREATE TABLE audit (n INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT, channel TEXT NOT NULL, body TEXT NOT NULL);
+   CREATE TRIGGER audit_not_changed BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT, 'the audit journal is only added to'); END;
+   CREATE TRIGGER audit_not_deleted BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT, 'the audit journal is only added to'); END;
+   CREATE TABLE mail_seen (message_id TEXT PRIMARY KEY);
+   CREATE TABLE hirify_item (slug TEXT PRIMARY KEY, body TEXT NOT NULL);
+   CREATE TABLE doc (key TEXT PRIMARY KEY, body TEXT NOT NULL);
+   CREATE TABLE session_cache (dir TEXT PRIMARY KEY, body TEXT NOT NULL);`,
+];
+
+let db: DatabaseSync | undefined;
+export function store(): DatabaseSync {
+  if (!db) {
+    if (FILE !== ':memory:') {
+      fs.mkdirSync(path.dirname(FILE), { recursive: true });
+      if (!fs.existsSync(FILE)) restore();
+    }
+    const d = new DatabaseSync(FILE);
+    d.exec('PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000; PRAGMA foreign_keys = ON;');
+    const { user_version: at } = d.prepare('PRAGMA user_version').get() as { user_version: number };
+    for (let v = at; v < MIGRATIONS.length; v++) d.exec(`BEGIN; ${MIGRATIONS[v]} PRAGMA user_version = ${v + 1}; COMMIT;`);
+    db = d; // only once it can be used: a failure is tried again on the next call
+  }
+  return db;
+}
+
+/** Tests: every one starts with a new, empty database in memory (vitest.setup.ts). */
+export function resetStore(): void {
+  db?.close();
+  db = undefined;
+}
+
+/** In one transaction (or in the one already open); a change is copied to Documents later. */
+export function write<T>(change: () => T): T {
+  const d = store();
+  if (d.isTransaction) return change();
+  d.exec('BEGIN IMMEDIATE');
+  try {
+    const out = change();
+    d.exec('COMMIT');
+    backupSoon();
+    return out;
+  } catch (e) {
+    d.exec('ROLLBACK');
+    throw e;
+  }
+}
+
+/** A document kept whole (the mail check's state, the user's marks, the Hirify queue): undefined when there is none. */
+export function readDoc<T>(key: string): T | undefined {
+  const row = store().prepare('SELECT body FROM doc WHERE key = ?').get(key) as { body: string } | undefined;
+  return row && (JSON.parse(row.body) as T);
+}
+
+export const writeDoc = (key: string, value: unknown) =>
+  write(() => store().prepare('INSERT INTO doc (key, body) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET body = excluded.body').run(key, JSON.stringify(value)));
+
+// The copy in Documents. Not in tests, nor in a companion with a database of its own (JOBPANIC_DB).
+const backups = FILE !== ':memory:' && !process.env.JOBPANIC_DB;
+let documents: string | undefined;
+/** <Documents>\JobPanic\jobpanic.db: the folder as Windows names it (OneDrive moves it), else the usual one. */
+function backupFile(): string {
+  if (!documents)
+    try {
+      const ps = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
+      const out = execFileSync(ps, ['-NoProfile', '-Command', "[Environment]::GetFolderPath('MyDocuments')"], { encoding: 'utf8', timeout: 20_000 }).trim();
+      documents = out ? toLinuxPath(out) : path.join(WIN_HOME, 'Documents');
+    } catch {
+      documents = path.join(WIN_HOME, 'Documents');
+    }
+  return path.join(documents, 'JobPanic', 'jobpanic.db');
+}
+
+function restore(): void {
+  if (!backups) return;
+  const copy = backupFile();
+  if (fs.existsSync(copy)) {
+    fs.copyFileSync(copy, FILE);
+    console.log(`database restored from ${copy}`);
+  }
+}
+
+/** Whole or not at all: made here, then copied beside the old copy and renamed over it (OneDrive never sees half of it). */
+export function backup(): void {
+  if (!backups || !db) return;
+  const local = `${FILE}.backup`;
+  fs.rmSync(local, { force: true });
+  db.prepare('VACUUM INTO ?').run(local);
+  const copy = backupFile();
+  fs.mkdirSync(path.dirname(copy), { recursive: true });
+  fs.copyFileSync(local, `${copy}.tmp`);
+  fs.renameSync(`${copy}.tmp`, copy);
+  fs.rmSync(local, { force: true });
+}
+
+let timer: NodeJS.Timeout | undefined;
+function backupSoon(): void {
+  if (!backups) return;
+  clearTimeout(timer);
+  timer = setTimeout(() => {
+    timer = undefined;
+    try {
+      backup();
+    } catch (e) {
+      console.warn(`database not copied to Documents: ${(e as Error)?.message}`); // tried again with the next change
+    }
+  }, 60_000).unref();
+}
+
+/** systemd stops the companion with SIGTERM: the last changes are copied first. */
+export function backupOnExit(): void {
+  for (const signal of ['SIGTERM', 'SIGINT'] as const)
+    process.once(signal, () => {
+      try {
+        if (timer) backup();
+      } catch (e) {
+        console.warn(`database not copied to Documents: ${(e as Error)?.message}`);
+      }
+      process.exit(0);
+    });
+}

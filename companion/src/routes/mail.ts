@@ -2,7 +2,7 @@
 import { resumeAddresses } from '../prompt.ts';
 import type { Hono } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
-import { scanApplications } from '../applications.ts';
+import { listApplications } from '../applications.ts';
 import { savedSessions } from '../vacancy-match.ts';
 import { canonicalUrl } from '../../../shared/urls.ts';
 import { sameCompany } from '../../../shared/company.ts';
@@ -22,7 +22,7 @@ import { messageOf } from '../../../shared/problems.ts';
  * or older than the mark's last change (a click, a letter, an earlier one of Hirify), is not sent (nothing to change).
  */
 function hirifyMarks(list: HirifyApplication[], settings: Folders): Mark[] {
-  const { apps } = scanApplications(rootDirOf(settings));
+  const apps = listApplications(rootDirOf(settings));
   return list.flatMap((h) => {
     const ids = h.sessionIds ?? [];
     const id = ids.at(-1);

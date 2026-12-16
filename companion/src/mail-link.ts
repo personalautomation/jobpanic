@@ -7,14 +7,15 @@ import { type FoundThread, gmailUrl, type LinkedLetter, type MailAnswer, type Ma
 import { applyMark } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
 import { errorText, messageOf } from '../../shared/problems.ts';
-import { type Application, type ApplicationRef, scanApplications, shownSession, updateApplication } from './applications.ts';
+import { type Application, type ApplicationRef, listApplications, shownSession, updateApplication } from './applications.ts';
+import { write } from './store.ts';
 import { type Letter, type MailDeps, changeState, pair, readState, shown, knownMailbox, ownOf } from './mail-state.ts';
 import { addInvites, readThread } from './mail-read.ts';
 import { decide, judge, linkedTo } from './mail-judge.ts';
 import { addLetterEmails, addUnlinked, isStatus, linkedLetters, refreshed, savedText, settle, unlinkedDir } from './mail-save.ts';
 import { trashReceipts } from './mail-trash.ts';
 import { contactsIn, keepEmails } from './mail-contacts.ts';
-import { isMissing, mustBeComplete } from './vacancy-match.ts';
+import { isMissing } from './vacancy-match.ts';
 
 const PAGE = 25;
 const MAX_QUERY = 200;
@@ -44,7 +45,7 @@ export async function searchMail(rootDir: string, given: string, d: Pick<MailDep
     console.warn(`mail: not searched: ${errorText(e)}`);
     problem = messageOf(e);
   }
-  const { apps } = scanApplications(rootDir);
+  const apps = listApplications(rootDir);
   const linkOf = (threadId: string) => {
     const app = linkedTo(apps, threadId)?.app;
     return app && { application: shownSession(app), company: app.company, title: app.title };
@@ -69,8 +70,7 @@ export async function searchMail(rootDir: string, given: string, d: Pick<MailDep
 
 /** All of them and one of them, as they are now. */
 function read(rootDir: string, folder: string): { apps: ApplicationRef[]; ref: ApplicationRef } {
-  const { apps, unreadable } = scanApplications(rootDir);
-  mustBeComplete(unreadable); // the conversation may be linked to one of those
+  const apps = listApplications(rootDir);
   const ref = apps.find((a) => a.folder === folder);
   if (!ref) throw new Error(tr('Папка этой вакансии не найдена.', 'The folder of this vacancy was not found.'));
   return { apps, ref };
@@ -156,8 +156,13 @@ async function link(rootDir: string, folder: string, threadId: string, d: MailDe
   let linked: LinkedLetter[] = [];
   const from = linkedTo(apps, threadId);
   if (from && from !== ref) {
-    linked = putIn(ref, lettersOf(from.app.mail ?? [], threadId), path.join(from.folder, 'mail'));
-    removeFiles(path.join(from.folder, 'mail'), takeOut(from, threadId));
+    // Taken out first: a letter belongs to one vacancy (store.ts); in one transaction. Its texts are copied before they go.
+    const moved = write(() => {
+      const out = takeOut(from, threadId);
+      linked = putIn(ref, out, path.join(from.folder, 'mail'));
+      return out;
+    });
+    removeFiles(path.join(from.folder, 'mail'), moved);
     changed.add(from);
   } else if (!from) {
     const back = stored();
@@ -180,7 +185,7 @@ async function link(rootDir: string, folder: string, threadId: string, d: MailDe
 
 async function answer(rootDir: string, d: MailDeps, changed: Set<ApplicationRef>, linked: LinkedLetter[], problems: string[]): Promise<MailAnswer<ApplicationRef>> {
   const trashed = linked.some((l) => trashWanted(l.letter)) ? await trashReceipts(rootDir, d) : null;
-  const { apps } = scanApplications(rootDir);
+  const apps = listApplications(rootDir);
   const applications = apps.filter((a) => [...changed].some((c) => c.folder === a.folder));
   return { questions: shown(readState(rootDir).questions, apps), linked: refreshed(linked, applications), trashed: trashed?.moved ?? 0, trashedLetters: trashed?.letters ?? [], problems: [...problems, ...(trashed?.problems ?? [])], applications };
 }

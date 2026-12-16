@@ -17,17 +17,18 @@
 - Speed: `/mnt/c` is slow from WSL (3-4 ms per file, a stat costs as much as a read). Saved sessions' `meta.json`
   and `vacancy.md` are kept in memory (never edit them in place, or restart the companion), as is each vacancy
   folder's `vacancy.md` (the key has `cvSessionId`: whoever replaces the file must change it right after);
-  `application.json` comes from an SQLite index on the Linux disk (`companion/src/app-index.ts`, `~/.local/state/jobpanic/index.db`,
-  the user's decision 2026-12-16: reading the ~200 files took a second a request), the files staying the master copy: every write goes
-  through it (`writeApplication`), and at the companion's start every folder is read again in the background (a change by hand). The memory is filled when the service starts. Before the model
+  the applications are in the database on the Linux disk (below). The memory is filled when the service starts. Before the model
   call only the sessions are searched; the vacancy folder is looked up for a repeat or after the answer.
 - The panel reads the page every half second until its text has not grown for a second and holds 200 characters,
   up to 15 s: a page may draw its vacancy after loading (Oracle HCM). Not on LinkedIn or Gmail, not for a selection.
 - A captured text under 200 characters (not a selection; any selection is the description) is refused
   before the model call and saved as an error session; its page.html shows what the page held.
-- One folder per vacancy in the root: `<Company> (<Position>) YYYY-MM-DD HHmm`, self-describing
-  `application.json` (urls, sessionIds, notes, cvFile, status prepared -> ready -> applied, dates), the master copy:
-  `companion/src/applications.ts` lists the folders, their application.json from the index (above). Found as `applicationOf` says (below).
+- One folder per vacancy in the root: `<Company> (<Position>) YYYY-MM-DD HHmm`, with its resume, `vacancy.md`, letters and
+  forms. Its application (urls, sessionIds, notes, cvFile, status prepared -> ready -> applied, dates; `Application` in
+  `companion/src/applications.ts`) is a row of the companion's database by the folder's name, not a file (the user's decision,
+  2026-12-16: reading the ~200 `application.json` on /mnt/c took a second a request; `companion/src/store.ts`, `~/.local/state/jobpanic/jobpanic.db`,
+  docs/storage.md). An `application.json` found in a folder at the companion's start (made before; a folder moved back from `deleted\`)
+  is read into its row and removed; a folder renamed by hand loses its row. `npm run export` (companion) prints them all to read. Found as `applicationOf` says (below).
 - One link of the vacancy is the main one, shown everywhere its link is (the user's decision, 2026-12-02): `mainUrl` in application.json
   (`companion/src/main-url.ts`, `{ url, why }`): the confirmed original posting (`original`: the page of an analysis with `sourceOf`, not one another
   original was found from; a session's `source.json` found / already_source; a page on an ATS), else the page of the newest recorded form

@@ -9,10 +9,10 @@ import { shingleSimilarity, shingles } from '../../shared/similarity.ts';
 import type { EmailDraft, TelegramChatLink, TelegramSent } from '../../shared/telegram.ts';
 import { type MainUrl, canonicalUrl } from '../../shared/urls.ts';
 import { isMissing, savedDescription } from './vacancy-match.ts';
-import { indexed, remember, resyncIndex } from './app-index.ts';
+import { store, write } from './store.ts';
 import { tr } from '../../shared/i18n.ts';
 
-/** application.json in each vacancy folder: the folder describes itself; app-index.ts keeps a copy to scan quickly. */
+/** A vacancy folder's application: a row of the database (store.ts), application.json until 2026-12-16. */
 export interface Application extends Markable {
   createdAt: string;
   company: string;
@@ -46,6 +46,8 @@ export interface Application extends Markable {
   telegram?: { sent?: TelegramSent[]; contacts?: string[]; removed?: string[]; chats?: TelegramChatLink[] };
   /** Gmail drafts of the application (mail-draft.ts); the user sends them. */
   emailDrafts?: EmailDraft[];
+  /** The folder (its name) of the same vacancy this one was joined to (join.ts): then this one is in no list. */
+  duplicateOf?: string;
 }
 
 export interface ApplicationRef {
@@ -63,64 +65,107 @@ export const shownSession = (app: Application) => app.cvSessionId ?? app.session
 /** The vacancy as reports and the audit journal name it. */
 export const reportedOf = (app: Application): ReportedApplication => ({ application: shownSession(app), company: app.company, title: app.title });
 
-const FILE = 'application.json';
+// Kept in the database (store.ts, docs/storage.md), by the folder's name: the folder is under the root, which may be moved.
+// What links it is in tables of their own: its analyses and letters (each of one vacancy only: a second one is refused),
+// its addresses and e-mail addresses (looked up by); the rest of it is its `body`. A folder renamed by hand loses its row (its
+// page then says the folder is not there); one moved to deleted\ takes its row along as application.json, and one moved back
+// is read in at the next start (`importApplications`).
+const nameOf = (folder: string) => path.basename(folder);
 
-/** From the file, which the index then takes (a change made by hand). */
-export function readApplication(folder: string): Application | null {
-  try {
-    const body = fs.readFileSync(path.join(folder, FILE), 'utf8');
-    const app = JSON.parse(body) as Application | null;
-    remember(folder, body);
-    return app;
-  } catch {
-    return null;
-  }
+/** The applications of the vacancies `where` picks (`v` is the vacancy), with what links them, by folder name. */
+function load(where: string, ...args: string[]): { name: string; app: Application }[] {
+  const d = store();
+  const rows = d.prepare(`SELECT v.id, v.folder, m.folder AS main, v.body FROM vacancy v LEFT JOIN vacancy m ON m.id = v.duplicate_of WHERE ${where} ORDER BY v.folder`).all(...args) as { id: number; folder: string; main: string | null; body: string }[];
+  const byId = new Map(rows.map((r) => [r.id, { name: r.folder, app: { ...JSON.parse(r.body), sessionIds: [], urls: [], ...(r.main && { duplicateOf: r.main }) } as Application }]));
+  const children = (table: string, cols: string) =>
+    d.prepare(`SELECT vacancy_id AS id, ${cols} FROM ${table} WHERE vacancy_id IN (SELECT id FROM vacancy v WHERE ${where}) ORDER BY vacancy_id, n`).all(...args) as { id: number; [k: string]: string | number }[];
+  for (const r of children('vacancy_session', 'session_id')) byId.get(r.id)!.app.sessionIds.push(r.session_id as string);
+  for (const r of children('vacancy_url', 'url')) byId.get(r.id)!.app.urls.push(r.url as string);
+  for (const r of children('vacancy_email', 'address, source')) (byId.get(r.id)!.app.emails ??= []).push({ address: r.address as string, source: r.source as VacancyEmail['source'] });
+  for (const r of children('letter', 'body')) (byId.get(r.id)!.app.mail ??= []).push(JSON.parse(r.body as string));
+  return [...byId.values()];
 }
+
+export const readApplication = (folder: string): Application | null => load('v.folder = ?', nameOf(folder))[0]?.app ?? null;
+
+/** Every application (not those that are a duplicate of another: join.ts), by folder name. */
+export const listApplications = (rootDir: string): ApplicationRef[] =>
+  load('v.duplicate_of IS NULL').map(({ name, app }) => ({ folder: path.join(rootDir, name), app }));
+
+/** The folders joined to this one as its duplicates. */
+export const duplicatesOf = (folder: string): string[] =>
+  load('v.duplicate_of = (SELECT id FROM vacancy WHERE folder = ?)', nameOf(folder)).map((r) => path.join(path.dirname(folder), r.name));
+
+const refused = (e: unknown): never => {
+  const m = (e as Error)?.message ?? '';
+  if (m.includes('vacancy_session.session_id'))
+    throw new Error(tr('Этот анализ уже в папке другой вакансии: объедините их («🔗 Дубликат»).', 'This analysis is in another vacancy\'s folder already: join them (“🔗 Duplicate”).'));
+  if (m.includes('letter.message_id')) throw new Error(tr('Это письмо уже привязано к другой вакансии.', 'This letter is linked to another vacancy already.'));
+  throw e;
+};
 
 export function writeApplication(folder: string, app: Application): void {
-  const body = JSON.stringify(app, null, 2) + '\n';
-  fs.writeFileSync(path.join(folder, FILE), body);
-  remember(folder, body);
-}
-
-/** From the index (app-index.ts), read from the disk the first time; throws when the file cannot be read or parsed. */
-function readIndexed(folder: string): Application | null {
-  let body = indexed(folder);
-  if (body === undefined) {
-    try {
-      body = fs.readFileSync(path.join(folder, FILE), 'utf8');
-      JSON.parse(body);
-    } catch (e) {
-      if (!isMissing(e)) throw e;
-      body = null;
-    }
-    remember(folder, body);
+  const { sessionIds, urls, mail, emails, duplicateOf, ...rest } = app;
+  // An empty list stays a list (`mail: []` is not "never checked").
+  const body = JSON.stringify({ ...rest, ...(mail && { mail: [] }), ...(emails && { emails: [] }) });
+  try {
+    write(() => {
+      const d = store();
+      const main = duplicateOf ? ((d.prepare('SELECT id FROM vacancy WHERE folder = ?').get(duplicateOf) as { id: number } | undefined)?.id ?? null) : null;
+      const { id } = d
+        .prepare('INSERT INTO vacancy (folder, duplicate_of, body) VALUES (?, ?, ?) ON CONFLICT(folder) DO UPDATE SET duplicate_of = excluded.duplicate_of, body = excluded.body RETURNING id')
+        .get(nameOf(folder), main, body) as { id: number };
+      for (const t of ['vacancy_session', 'vacancy_url', 'vacancy_email', 'letter']) d.prepare(`DELETE FROM ${t} WHERE vacancy_id = ?`).run(id);
+      const add = (sql: string) => d.prepare(sql);
+      const session = add('INSERT INTO vacancy_session (session_id, vacancy_id, n) VALUES (?, ?, ?)');
+      sessionIds?.forEach((x, n) => session.run(x, id, n));
+      const url = add('INSERT INTO vacancy_url (vacancy_id, n, url, canonical) VALUES (?, ?, ?, ?)');
+      urls?.forEach((x, n) => url.run(id, n, x, canonicalUrl(x)));
+      const email = add('INSERT INTO vacancy_email (vacancy_id, n, address, source) VALUES (?, ?, ?, ?)');
+      emails?.forEach((x, n) => email.run(id, n, x.address, x.source));
+      const letter = add('INSERT INTO letter (message_id, vacancy_id, n, thread_id, date, body) VALUES (?, ?, ?, ?, ?, ?)');
+      mail?.forEach((x, n) => letter.run(x.id, id, n, x.threadId, x.date, JSON.stringify(x)));
+    });
+  } catch (e) {
+    refused(e);
   }
-  return body === null ? null : JSON.parse(body);
 }
 
-/** At the companion's start: application.json changed by hand. */
-export const resyncApplications = (rootDir: string) => resyncIndex(rootDir, FILE);
+/** The row taken out with what links it (the folder moved to deleted\: remove.ts). */
+export const forgetApplication = (folder: string) => write(() => store().prepare('DELETE FROM vacancy WHERE folder = ?').run(nameOf(folder)));
 
-/** Every application, and the folders whose application.json is there but cannot be read now (a missing root is one). */
-export function scanApplications(rootDir: string): { apps: ApplicationRef[]; unreadable: string[] } {
-  const apps: ApplicationRef[] = [];
-  const unreadable: string[] = [];
-  if (!fs.existsSync(rootDir)) return { apps, unreadable: [rootDir] };
-  for (const name of fs.readdirSync(rootDir))
+const FILE = 'application.json';
+
+/**
+ * At the start: application.json found in a folder of the root (one made before the database, or a folder moved back
+ * from deleted\) is read in, replacing its row, and removed. Synchronous: nothing must look for a folder meanwhile.
+ * One that cannot be read, or whose analysis or letter is another vacancy's, is left and said in the journal.
+ */
+export function importApplications(rootDir: string): void {
+  let names: string[];
+  try {
+    names = fs.readdirSync(rootDir);
+  } catch {
+    return; // no root (yet)
+  }
+  const found: { name: string; app: Application }[] = [];
+  for (const name of names)
     try {
-      const folder = path.join(rootDir, name);
-      const app = readIndexed(folder);
-      if (app) apps.push({ folder, app });
+      found.push({ name, app: JSON.parse(fs.readFileSync(path.join(rootDir, name, FILE), 'utf8')) });
     } catch (e) {
-      if (!isMissing(e)) unreadable.push(name);
+      if (!isMissing(e)) console.warn(`${name}/${FILE} not read in: ${(e as Error)?.name ?? 'error'}`);
     }
-  return { apps, unreadable };
+  // A duplicate after the folder it names.
+  for (const { name, app } of found.sort((a, b) => Number(!!a.app.duplicateOf) - Number(!!b.app.duplicateOf)))
+    try {
+      writeApplication(path.join(rootDir, name), app);
+      fs.rmSync(path.join(rootDir, name, FILE));
+    } catch (e) {
+      console.warn(`${name}/${FILE} not read in: ${(e as Error)?.message}`); // its analysis or letter is another's: left as it is
+    }
 }
 
-export const listApplications = (rootDir: string) => scanApplications(rootDir).apps;
-
-// application.json comes from the index (app-index.ts), the folder's vacancy.md is kept in memory, as the shingles
+// The folder's vacancy.md is kept in memory, as the shingles
 // it is compared by (built once, not on every lookup): /mnt/c is slow from WSL, and a stat costs about as much as a read.
 // The companion replaces vacancy.md only when it rebuilds the resume copy, and changes cvSessionId right after, so that
 // is part of the key.
@@ -180,14 +225,15 @@ export function applicationFolderName(company: string, title: string, at = new D
 /** A new vacancy folder under this name; another one of the same company and title in the same minute is numbered. */
 export function makeFolder(rootDir: string, name: string): string {
   let folder = path.join(rootDir, name);
-  for (let n = 2; fs.existsSync(folder); n++) folder = path.join(rootDir, `${name} (${n})`);
+  // Nor the name of a row whose folder is gone (renamed by hand): it would be taken for this one.
+  for (let n = 2; fs.existsSync(folder) || readApplication(folder); n++) folder = path.join(rootDir, `${name} (${n})`);
   fs.mkdirSync(folder, { recursive: true });
   return folder;
 }
 
 export function updateApplication(folder: string, change: (app: Application) => void): Application {
   const app = readApplication(folder);
-  if (!app) throw new Error(tr('В папке вакансии нет application.json.', 'The vacancy folder has no application.json.'));
+  if (!app) throw new Error(tr('Отклик этой папки не найден.', 'The application of this folder was not found.'));
   change(app);
   sentByProof(app); // every change of the letters or of the mark
   writeApplication(folder, app);

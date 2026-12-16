@@ -4,8 +4,8 @@ import path from 'node:path';
 import type { Context } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
 import type { PostProcessed } from '../../../shared/analysis.ts';
-import { type Application, type ApplicationRef, listApplications, listing, readApplication, scanApplications, setMark } from '../applications.ts';
-import { findSession, mustBeComplete, savedSessions } from '../vacancy-match.ts';
+import { type Application, type ApplicationRef, listApplications, listing, readApplication, setMark } from '../applications.ts';
+import { findSession, savedSessions } from '../vacancy-match.ts';
 import { type Mark, inOrder } from '../../../shared/marks.ts';
 import { errorText, messageOf } from '../../../shared/problems.ts';
 import { moveForms } from '../forms.ts';
@@ -107,13 +107,12 @@ export function applyMarks(marks: Mark[], settings: Folders): { settled: Mark[];
   const marked = new Set<ApplicationRef>();
   let sentFailed = false;
   // Read once for all of them (the disk is slow), when the first one needs it; kept as the marks change it.
-  let scan: ReturnType<typeof scanApplications> | undefined;
+  let scan: ReturnType<typeof listApplications> | undefined;
   for (const m of inOrder(marks)) {
     try {
       const dir = findSession(sessionsDir, m.id);
-      const { apps, unreadable } = (scan ??= scanApplications(rootDir));
+      const apps = (scan ??= listApplications(rootDir));
       let ref = dir ? applicationOf(dir, rootDir, apps) : listing(apps, m.id);
-      if (!ref) mustBeComplete(unreadable); // or a second folder would be made
       // As a direct click does: the analysis joins its folder, or the browser would not find the mark by it.
       if (dir && (ref || (m.kind === 'applied' && m.value))) ref = ensureApplication({ sessionDir: dir, rootDir, masterCvDir: masterCvDirOf(settings), apps, found: ref ?? null });
       if (ref) {
@@ -129,7 +128,7 @@ export function applyMarks(marks: Mark[], settings: Folders): { settled: Mark[];
       console.warn(`mark ${m.kind} of ${m.id} not applied: ${errorText(e)}`);
     }
   }
-  if (marked.size) takeForms(settings, scan?.apps);
+  if (marked.size) takeForms(settings, scan);
   return { settled, applications: withWindowsFolders([...marked]) };
 }
 

@@ -12,11 +12,10 @@ import { sentByProof } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
 import { sumCosts } from '../../shared/price.ts';
 import { errorText, messageOf } from '../../shared/problems.ts';
-import { type ApplicationRef, readApplication, scanApplications, shownSession, updateApplication } from './applications.ts';
+import { type ApplicationRef, readApplication, listApplications, shownSession, updateApplication } from './applications.ts';
 import { GMAIL_MODEL, gmail } from './gmail.ts';
 import { type LlmSettings, runStructured } from './llm.ts';
 import { contactsIn, ownWords, readTexts, saveEmails, withAddress } from './mail-contacts.ts';
-import { mustBeComplete } from './vacancy-match.ts';
 import { type Judgement, type Letter, type MailDeps, addOffer, briefly, changeState, knownMailbox, offerOf, ownOf, pair, readState, shown, toLabel, workAddresses } from './mail-state.ts';
 import { addInvites, byHirifyMail, chunks, daySearches, readThread, telegramLetter } from './mail-read.ts';
 import { type Known, TRIAGE_SCHEMA, TRIAGE_SYSTEM, choose, decide, hirifyOf, judge, linkedTo, readOldFacts } from './mail-judge.ts';
@@ -56,7 +55,7 @@ interface Listed {
 /** `apps`: read already by the request (they are read once per request). */
 export function mailQuestions(rootDir: string, apps?: ApplicationRef[]): MailQuestions {
   const { questions, until } = readState(rootDir);
-  return { questions: questions.length ? shown(questions, apps ?? scanApplications(rootDir).apps) : [], checkedAt: until };
+  return { questions: questions.length ? shown(questions, apps ?? listApplications(rootDir)) : [], checkedAt: until };
 }
 
 const running = new Map<string, MailProgress>();
@@ -69,22 +68,21 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   const startedAt = new Date().toISOString();
   const progress = (step: MailProgress['step'], share: number, done = 0, total = 0) => void running.set(rootDir, { step, share, done, total, startedAt });
   progress('list', 0);
-  const scan = scanApplications(rootDir);
-  mustBeComplete(scan.unreadable); // a letter could go to another application of the company
-  const before = snapshot(scan.apps);
+  const all = listApplications(rootDir);
+  const before = snapshot(all);
   // Proof from before "sent" followed it, letters and refusals or interviews clicked (sentByProof, in every write).
-  for (const ref of scan.apps) if (sentByProof(structuredClone(ref.app))) ref.app = updateApplication(ref.folder, () => {});
+  for (const ref of all) if (sentByProof(structuredClone(ref.app))) ref.app = updateApplication(ref.folder, () => {});
   // Saved before refusals went to the trash too: never moved, so never taken back from it (that one has its time).
   const oldRefusal = (m: MailRef) => m.kind === 'rejected' && !m.trash && !writerIsMe(m) && !inTelegram(m.id);
-  for (const ref of scan.apps)
+  for (const ref of all)
     if (ref.app.mail?.some(oldRefusal)) ref.app = updateApplication(ref.folder, (a) => a.mail?.filter(oldRefusal).forEach((m) => (m.trash = 'wanted')));
   changeState(rootDir, (s) => {
     if (s.labeledOld) return;
-    s.toLabel = toLabel(s, scan.apps.flatMap((a) => (a.app.mail ?? []).map(briefly)));
+    s.toLabel = toLabel(s, all.flatMap((a) => (a.app.mail ?? []).map(briefly)));
     s.labeledOld = true;
   });
   // One without an analysis cannot be asked about.
-  const apps = scan.apps.filter((a) => a.app.sessionIds.length);
+  const apps = all.filter((a) => a.app.sessionIds.length);
   const costs: (number | null)[] = [];
   const problems: string[] = [];
   let linked: LinkedLetter[] = [];
@@ -346,7 +344,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     changed.add(ref ?? t);
   }
   linked = refreshed(linked, apps);
-  const since = changesSince(before, scanApplications(rootDir).apps);
+  const since = changesSince(before, listApplications(rootDir));
   const report: MailReport = {
     at: now.toISOString(), found: count([...threads.values()]) + fromTelegram, digests, notWork: count(unread) - digests, read, linked, unlinked,
     trashed: trashed.moved, trashedLetters: trashed.letters, labeled: labeled.labeled.length, labeledLetters: labeled.labeled, offers, ...since,
@@ -388,7 +386,7 @@ const withLinks = (r: MailReport | undefined, apps: ApplicationRef[]) => r && { 
 
 /** Yes: the letters are saved and the marks set as the question says. No: nothing, and it is not asked again. */
 export async function answerMail(rootDir: string, id: string, yes: boolean, d: MailDeps): Promise<MailAnswer<ApplicationRef>> {
-  const { apps } = scanApplications(rootDir);
+  const apps = listApplications(rootDir);
   const q = readState(rootDir).questions.find((x) => x.id === id);
   const ref = q && apps.find((a) => a.app.sessionIds.includes(q.application));
   let linked: LinkedLetter[] = [];

@@ -3,6 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { promptPrintOf } from './prompt-print.ts';
+import { type Application, writeApplication } from './applications.ts';
 
 const m = vi.hoisted(() => ({
   items: [] as object[], analyze: vi.fn(), read: vi.fn(), rules: { 'questions.md': 'p1', 'ats-text.md': 'a' } as Record<string, string>, root: '',
@@ -55,7 +56,7 @@ const marks = (d: object) => fs.writeFileSync(path.join(m.root, 'user-marks.json
 it('without a cursor: from the first one open, never the messages read before; a page of a folder is decided', async () => {
   m.items = m.items.map((i, k) => (k < 3 ? { ...i, read: true } : i));
   fs.mkdirSync(path.join(m.root, 'Acme (PM) 2026-12-09 1000'));
-  fs.writeFileSync(path.join(m.root, 'Acme (PM) 2026-12-09 1000', 'application.json'), JSON.stringify({ urls: [page('5-job')], sessions: [] }));
+  writeApplication(path.join(m.root, 'Acme (PM) 2026-12-09 1000'), { urls: [page('5-job')], sessionIds: [] } as unknown as Application);
   await prepareHirify();
   expect(analysed()).toEqual(['4-job', '6-job', '7-job', '8-job', '9-job', '10-job', '11-job', '12-job', '13-job', '14-job']);
 });

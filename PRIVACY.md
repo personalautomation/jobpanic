@@ -17,9 +17,11 @@ On your own computer only:
   readable only by your user;
 - in WSL, when you sign in to Telegram: the session (`~/.local/share/jobpanic/tdlib`) and your app's api_id and api_hash
   (`~/.config/jobpanic/telegram.json`), readable only by your user. Never in the browser;
-- in WSL, a copy of each vacancy folder's `application.json`, to find them quickly (`~/.local/state/jobpanic/index.db`).
+- in WSL, the companion's database (`~/.local/state/jobpanic/jobpanic.db`): each vacancy's application (its links,
+  analyses, status, notes, letters' senders and subjects), and a copy of it in your Windows Documents folder
+  (`Documents\JobPanic\jobpanic.db`; when OneDrive backs Documents up, it is in your OneDrive too).
 
-You can delete any of it at any time: remove the extension, the folder and `~/.local/state/jobpanic`.
+You can delete any of it at any time: remove the extension, the folder, `~/.local/state/jobpanic` and `Documents\JobPanic`.
 
 ## What leaves your computer
 

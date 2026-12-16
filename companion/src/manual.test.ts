@@ -23,7 +23,7 @@ function session(id: string, url: string, text = words(id)): string {
 }
 
 beforeEach(() => {
-  const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'manual-'));
+  const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aa-hand-'));
   o = { rootDir, sessionsDir: path.join(rootDir, 'sessions'), masterCvDir: path.join(rootDir, 'none') };
   fs.mkdirSync(o.sessionsDir);
 });

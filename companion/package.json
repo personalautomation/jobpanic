@@ -5,6 +5,7 @@
   "scripts": {
     "start": "node src/server.ts",
     "typecheck": "tsc --noEmit",
+    "export": "node scripts/export.ts",
     "service:install": "bash scripts/install-service.sh",
     "service:logs": "journalctl --user -u jobpanic-companion -f"
   },

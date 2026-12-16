@@ -21,7 +21,7 @@ import { hirifyQueue, telegramSetUp } from './telegram.ts';
 import { masterCvDirOf, rootDirOf, sessionsDirOf } from './routes/common.ts';
 import { analyzeVacancy } from './routes/analysis.ts';
 import { savedSessions } from './vacancy-match.ts';
-import { scanApplications } from './applications.ts';
+import { listApplications } from './applications.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { isRevealed } from './telegram-send.ts';
 import { syncUserMarks } from './user-marks.ts';
@@ -180,7 +180,7 @@ async function run(): Promise<void> {
     writeDecisions(rootDir, { ...d, seen: d.seen.filter((k) => keys.has(k)) }); // a letter decided is out of the queue: its "read" too
     const tried = new Set<string>();
     // The pages of the folders: once a run and when the window moved.
-    const folderPages = () => new Set(scanApplications(rootDir).apps.flatMap(({ app }) => app.urls.map(canonicalUrl)).filter(Boolean)); // a list's address has none
+    const folderPages = () => new Set(listApplications(rootDir).flatMap(({ app }) => app.urls.map(canonicalUrl)).filter(Boolean)); // a list's address has none
     let pages = new Set<string>(); // read on the first pass: `moved` is set by every start
     for (;;) {
       if (moved) {

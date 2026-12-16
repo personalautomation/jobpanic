@@ -49,7 +49,8 @@ not shown to the user. Only about this vacancy: the context gets nothing from ou
 The details of each part, with the user's decisions, are in `docs/`. Before changing a part, read its document; a change
 that makes it say other than the code does updates it in the same commit, as this file. Reviews read the documents of the parts the change touches.
 - `docs/config.md` — The user's configuration (for other users): its shape, where it lives, the phases (settings screens, wizard, install options, wiki). Code: shared/config.ts, default-config.ts, companion/src/user-config.ts, extension/lib/user-config.ts.
-- `docs/vacancies.md` — Same vacancy, repeats, vacancy folders, the main link, status, History (☰). Code: shared/urls.ts, shared/match.ts, companion/src/applications.ts, app-index.ts (the SQLite index of application.json), main-url.ts, cost.ts, extension History.
+- `docs/storage.md` — Where the companion keeps its data: the SQLite database (what is in it, what stays in files), its copy in Documents, the files of before read in. Code: companion/src/store.ts, vitest.setup.ts, companion/scripts/export.ts.
+- `docs/vacancies.md` — Same vacancy, repeats, vacancy folders, the main link, status, History (☰). Code: shared/urls.ts, shared/match.ts, companion/src/applications.ts, main-url.ts, cost.ts, extension History.
 - `docs/hirify.md` — Hirify: the API, the original, the queue window, letters offering a job, applications sent there. Code: extension/lib/hirify*.ts, HirifyOriginal.tsx, original-job.ts, entrypoints/hirify, shared/hirify.ts, companion/src/telegram.ts (queue), hirify-prepare.ts, hirify-vacancy.ts and prompt-print.ts (the queue prepared ahead), saved-settings.ts.
 - `docs/dashboard.md` — Dashboard, the vacancy's page, outcomes, phase and todo, notes, manual applications, deletion, editing by hand. Code: extension/lib/dashboard.ts, decision.ts, stage.ts, outcome.ts, entrypoints/dashboard, entrypoints/vacancy, companion/src/manual.ts, remove.ts, edit.ts, join.ts.
 - `docs/earlier-applications.md` — Earlier applications to the same company, resume differences. Code: companion/src/cv-diff.ts, shared/company.ts.
@@ -93,7 +94,7 @@ must not lose a paid answer); the panel talks to it through `lib/engine-client.t
    and for a vacancy without an application only when a waiting "sent" mark will make its folder.
 6. Marks ("Application sent", "Interview", "Rejected"; `shared/marks.ts`): with the companion a click goes to it directly; without
    it (or before it has the analysis) the mark waits with the time of the click, and `/marks` applies it unless a later
-   change is there (`appliedChangedAt`, `interviewChangedAt` in application.json); a direct click always applies.
+   change is there (`appliedChangedAt`, `interviewChangedAt` in the application, docs/storage.md); a direct click always applies.
    `/marks` never closes anything in Word or Explorer. While marks wait, clicks in History join the queue, sent at once.
    Waiting "sent" marks go before the next analysis (its answer names the applications sent); the applications
    changed by marks (the answer of `/marks`) or by a direct click go into the browser's copy at once (`putApplications`).
@@ -101,8 +102,7 @@ must not lose a paid answer); the panel talks to it through `lib/engine-client.t
    companion does not know was deleted: a mark goes to the application that lists it, otherwise all are settled (an
    interview mark without a folder too, with a warning in the journal). A missing sessions folder is 503, never a
    deletion. Nor is an id that is not found while a session with a `meta.json` cannot be read (`findSession`,
-   `/repeat`: an error, nothing is settled or forgotten; `/memory` still lists its id; an unreadable `application.json`
-   keeps a mark that found no folder waiting, so it makes no second one); of `/marks` only such marks wait (the problem log and History say so); `/handoff` still saves.
+   `/repeat`: an error, nothing is settled or forgotten; `/memory` still lists its id); of `/marks` only such marks wait (the problem log and History say so); `/handoff` still saves.
    Each waiting mark counts for its whole vacancy, under any id of its analyses (`vacancyState`).
 7. Chat in a new tab (`entrypoints/chat`, `shared/chat.ts`, API key only): the API keeps no conversation, so every
    question sends the analysis's own system, user message and answer (thinking blocks included, unchanged), then the
