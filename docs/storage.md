@@ -63,7 +63,8 @@ How it works:
 - **The files of before** (`application.json`, `vacancy.md`, `mail\*.md`, the mail state, the journal, the forms' folders…)
   were read in once, on 2026-12-16, and removed; what was there before is in
   `<Documents>\JobPanic\before-sqlite-2026-12-16.tar.gz`. Nothing reads such files any more: an install of before that
-  date is brought over by running the companion of commit 2623fb5 once.
+  date is brought over by running the companion of commit 2623fb5 once (the start says so in the problem log when the
+  database has no vacancy and a folder of the root has an `application.json`).
 - **At each start** `syncSessions` makes one listing of the sessions folder: an analysis whose folder was deleted by hand
   is forgotten (analysed again, as CLAUDE.md says). A listing that fails, an empty one while rows exist, or one missing
   more than 10 of them or more than a tenth (another folder in the settings) forgets nothing, said in the journal and the

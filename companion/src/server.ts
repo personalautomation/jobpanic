@@ -10,7 +10,7 @@ import { inLang } from './lang.ts';
 import { VERSION } from './version.ts';
 import { startPreparing } from './hirify-prepare.ts';
 import { savedSettings } from './saved-settings.ts';
-import { findApplication, listApplications } from './applications.ts';
+import { allFolders, findApplication, listApplications } from './applications.ts';
 import { backupOnExit, ownRoot } from './store.ts';
 import { findMatches } from './vacancy-match.ts';
 import { syncSessions } from './session-docs.ts';
@@ -149,6 +149,21 @@ serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, (i) => {
     if (refused) startProblem('analyses not forgotten at the start', `${refused} analyses are not in the sessions folder: too many to be deleted by hand, so none was forgotten (another folder in the settings?)`);
   }
   startPreparing(); // the Hirify queue prepared ahead
+  // Folders renamed or deleted by hand (the user's decision, 2026-12-16): said, never made again. Their names (a vacancy's)
+  // only in the service's journal, not in the problem log. And an install of before the database (docs/storage.md): said.
+  try {
+    const names = fs.readdirSync(rootDir);
+    const here = new Set(names);
+    const gone = mine ? allFolders().filter((f) => !here.has(f)) : [];
+    if (gone.length) {
+      console.warn(`vacancy folders not found in ${rootDir}: ${gone.join('; ')}`);
+      startProblem('vacancy folders not found at the start', `${gone.length} folder(s) renamed or deleted by hand: their names are in the companion's journal`);
+    }
+    if (mine && !allFolders().length && names.some((n) => fs.existsSync(path.join(rootDir, n, 'application.json'))))
+      startProblem('files of before the database at the start', 'the vacancy folders still have application.json: run the companion of commit 2623fb5 once to read them in (docs/storage.md)');
+  } catch (e) {
+    console.warn(`vacancy folders not checked: ${errorText(e)}`);
+  }
   // The first search reads every saved session from the slow Windows disk (1.5 s and growing): do it now,
   // not in the first analysis. Best effort; other folders from the settings are read on first use.
   try {
