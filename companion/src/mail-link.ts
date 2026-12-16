@@ -177,7 +177,6 @@ async function answer(rootDir: string, d: MailDeps, changed: Set<ApplicationRef>
  * deleted: its letters go to `unlinked` of the mail state, their texts stay (a receipt may be in the trash in Gmail already).
  */
 export function unlinkThread(rootDir: string, folder: string, threadId: string, d: MailDeps): Promise<MailAnswer<ApplicationRef>> {
-
   const { ref } = read(rootDir, folder);
   const letters = lettersOf(ref.app.mail ?? [], threadId);
   if (letters.length) {
