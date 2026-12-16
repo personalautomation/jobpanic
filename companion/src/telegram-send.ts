@@ -12,40 +12,31 @@ import { withoutRole } from '../../shared/urls.ts';
 import { type AuditEntry, isGmail } from '../../shared/mail.ts';
 import { type TelegramChatKind, type TelegramContact, type TelegramSent, telegramUsername } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
-import { type Application, type ApplicationRef, readApplication, reportedOf, updateApplication } from './applications.ts';
+import { type Application, type ApplicationRef, readApplication, reportedOf, updateApplication, vacancyText } from './applications.ts';
 import { ruleFile } from './config.ts';
 import { messageOf } from '../../shared/problems.ts';
+import { sessionDoc } from './session-docs.ts';
 
 /** The username written in the text as @name, t.me/name or telegram.me/name (not a part of a word, an address or a path). */
 const inText = (text: string, username: string) => new RegExp(`(?<![A-Za-z0-9_])(?:@|(?:t|telegram)\\.me/)${username}(?![A-Za-z0-9_])`, 'i').test(text);
 
-/** What Hirify gave for an analysis (`<session>/hirify.json`): the Telegram usernames among its contacts. */
-export const HIRIFY_FILE = 'hirify.json';
-/** What the reveal gave for the analysis in `dir` (one saved before 2026-12-09 has only its Telegram contacts); null when not revealed. `auto`: the background's (docs/hirify.md), which decides nothing in the queue. */
+/**
+ * What the reveal gave for the analysis in `dir` (its `hirify.json`, session-docs.ts; one saved before 2026-12-09 has only its
+ * Telegram contacts); null when not revealed. `auto`: the background's (docs/hirify.md), which decides nothing in the queue.
+ */
 export function readHirifyFile(dir: string): { links: string[]; contacts: string[]; auto: boolean } | null {
-  try {
-    const { links, contacts, auto } = JSON.parse(fs.readFileSync(path.join(dir, HIRIFY_FILE), 'utf8')) as { links?: unknown; contacts?: unknown; auto?: unknown };
-    const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
-    return { links: strings(links), contacts: strings(contacts), auto: auto === true };
-  } catch {
-    return null;
-  }
+  const saved = sessionDoc<{ links?: unknown; contacts?: unknown; auto?: unknown }>(dir, 'hirify.json');
+  if (!saved) return null;
+  const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+  return { links: strings(saved.links), contacts: strings(saved.contacts), auto: saved.auto === true };
 }
-/** Revealed ones, known: hirify.json is written, never taken away (files on /mnt/c are slow to look for). */
-const revealedIds = new Set<string>();
 /** Whether the analysis `id` (its folder's name) was revealed by the user (the background's reveal does not count). */
-export function isRevealed(sessionsDir: string, id: string): boolean {
-  if (revealedIds.has(id)) return true;
-  const f = fs.existsSync(path.join(sessionsDir, id, HIRIFY_FILE)) ? readHirifyFile(path.join(sessionsDir, id)) : null;
-  const yes = !!f && !f.auto;
-  if (yes) revealedIds.add(id);
-  return yes;
-}
+export const isRevealed = (sessionsDir: string, id: string): boolean => readHirifyFile(path.join(sessionsDir, id))?.auto === false;
 const hirifyTelegram = (dir: string): string[] => (readHirifyFile(dir)?.contacts ?? []).flatMap((c) => telegramUsername(c) || []);
 
 /**
  * The Telegram contacts linked to a vacancy by themselves (the user's decision): those to apply to, named so in the text of
- * one of its analyses that is in the folder's vacancy.md, or given by Hirify for one of them. Any other only by hand. One the
+ * one of its analyses that is in the vacancy's text, or given by Hirify for one of them. Any other only by hand. One the
  * user unlinked (`telegram.removed`) never again.
  */
 export function autoTelegram(app: Application, folder: string, sessionsDir: string): { username: string; why: 'vacancy' | 'hirify' }[] {
@@ -94,14 +85,8 @@ export function telegramContacts(processed: PostProcessed, vacancyText: string, 
   return [...found, ...more];
 }
 
-/** The folder's vacancy.md, '' when it cannot be read: its contacts are the only ones that may be written to. */
-export function vacancyFileText(folder: string): string {
-  try {
-    return fs.readFileSync(path.join(folder, 'vacancy.md'), 'utf8');
-  } catch {
-    return '';
-  }
-}
+/** The vacancy's text, '' without one: its contacts are the only ones that may be written to. */
+export const vacancyFileText = (folder: string): string => vacancyText(folder) ?? '';
 
 /**
  * The vacancy's address to give in an application: the main link, else its first one, never a Gmail thread (a vacancy made
@@ -154,7 +139,7 @@ interface SendResult {
 
 /** Why the application cannot be sent yet (by e-mail or here): it must be accepted ("ready" or later) and have its resume file. */
 export function notSendable(folder: string, app: Application | null): string | undefined {
-  if (!app) return tr('В папке вакансии нет application.json.', 'The vacancy folder has no application.json.');
+  if (!app) return tr('Отклик этой папки не найден.', 'The application of this folder was not found.');
   if (!app.readyAt) return tr('Сначала нажмите «Принять все правки».', 'Press “Accept all changes” first.');
   if (!app.cvFile || !fs.existsSync(path.join(folder, app.cvFile))) return tr('В папке вакансии нет резюме.', 'The vacancy folder has no resume.');
 }
@@ -239,7 +224,7 @@ export async function sendApplication(
         a.telegram = { ...a.telegram, sent: [...(a.telegram?.sent ?? []), sent] };
       });
     } catch (e) {
-      result.failed.push({ to: sent.to, error: `${tr('Не записано в application.json', 'Not written to application.json')}: ${messageOf(e)}` });
+      result.failed.push({ to: sent.to, error: `${tr('Не записано в отклик', 'Not written to the application')}: ${messageOf(e)}` });
     }
   }
   return result;

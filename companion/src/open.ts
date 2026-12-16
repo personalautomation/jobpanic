@@ -1,5 +1,6 @@
-// What the page of a vacancy can open on the computer. It names a thing, never a path: the files are found here, and they are
-// only a resume (.docx) and the texts saved by the companion (.md), never an attachment.
+// What the page of a vacancy can open on the computer. It names a thing, never a path: the files are found here, and they
+// are only a resume (.docx) and changes.md, never an attachment. The vacancy's and the letters' texts are in the database:
+// the page shows them (and edits the vacancy's).
 import fs from 'node:fs';
 import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
@@ -12,15 +13,12 @@ function inside(folder: string | undefined, name: string | undefined, type: '.do
 }
 
 /** The file or folder to open. `sessionDir`: of the analysis asked for, null when it was deleted. */
-export function openPath({ what, letter }: OpenTarget, ref: ApplicationRef | null, sessionDir: string | null): string {
+export function openPath({ what }: OpenTarget, ref: ApplicationRef | null, sessionDir: string | null): string {
   const folder = ref?.folder;
   const places: Record<OpenTarget['what'], () => string[]> = {
     folder: () => (folder ? [folder] : []),
     resume: () => inside(folder, ref?.app.cvFile, '.docx'),
     changes: () => inside(folder, 'changes.md', '.md'),
-    // Without a vacancy folder the analysis has its own.
-    vacancy: () => [...inside(folder, 'vacancy.md', '.md'), ...inside(sessionDir ?? undefined, 'vacancy.md', '.md')],
-    letter: () => inside(folder && path.join(folder, 'mail'), ref?.app.mail?.find((m) => m.id === letter)?.file, '.md'),
     analysis: () => (sessionDir ? [sessionDir] : []),
   };
   const found = Object.hasOwn(places, what) && places[what]().find((p) => fs.existsSync(p));

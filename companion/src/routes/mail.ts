@@ -2,13 +2,13 @@
 import { resumeAddresses } from '../prompt.ts';
 import type { Hono } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
-import { scanApplications } from '../applications.ts';
+import { listApplications } from '../applications.ts';
 import { savedSessions } from '../vacancy-match.ts';
 import { canonicalUrl } from '../../../shared/urls.ts';
 import { sameCompany } from '../../../shared/company.ts';
 import type { Mark } from '../../../shared/marks.ts';
 import { answerMail, checkMail, mailDeps, mailProgress, mailQuestions } from '../mail.ts';
-import { decideOffer, mailOffers } from '../mail-state.ts';
+import { decideOffer, mailOffers, stateWritable } from '../mail-state.ts';
 import { mailAudit } from '../mail-audit.ts';
 import { type HirifyApplication, isHirifyApplication } from '../../../shared/telegram.ts';
 import { hirifyNotices, readVacancyChats } from '../telegram.ts';
@@ -22,7 +22,7 @@ import { messageOf } from '../../../shared/problems.ts';
  * or older than the mark's last change (a click, a letter, an earlier one of Hirify), is not sent (nothing to change).
  */
 function hirifyMarks(list: HirifyApplication[], settings: Folders): Mark[] {
-  const { apps } = scanApplications(rootDirOf(settings));
+  const apps = listApplications(rootDirOf(settings));
   return list.flatMap((h) => {
     const ids = h.sessionIds ?? [];
     const id = ids.at(-1);
@@ -50,6 +50,7 @@ export function mailRoutes(app: Hono) {
       companyHere: sessions.some((x) => sameCompany(x.company, h.company)),
     }));
     try {
+      stateWritable(); // the check would fail later, its marks made
       // Hirify's marks first: then its letters find the folders they make.
       const marked = hirify.length ? applyMarks(hirifyMarks(hirify, settings), settings).applications : [];
       const r = await checkMail(rootDirOf(settings), { ...mailDeps(settings, sessionsDirOf(settings)), hirify, telegram: hirifyNotices, chats: readVacancyChats, addresses: await resumeAddresses(masterCvDirOf(settings)) });

@@ -1,4 +1,4 @@
-import type { FormReply, PreparedForm } from '../../shared/form-prep.ts';
+import type { FormReply } from '../../shared/form-prep.ts';
 import { keepConfig, storedConfig } from './user-config.ts';
 import type { SavedTurn } from '../../shared/chat.ts';
 import type { CvTemplate, PostProcessed } from '../../shared/analysis.ts';
@@ -220,8 +220,6 @@ export const analyze = (s: Settings, page: PageCapture, force = false, sourceOf?
 export const searchWebThere = (s: Settings, sessionId: string, vacancy: WebVacancy) =>
   request<Pick<WebSearch, 'candidates' | 'companyWebsite'>>(s, '/source/candidates', { settings: s, sessionId, vacancy });
 
-/** The form prepared ahead, into the analysis's session (form-prep.json). */
-export const saveFormPrep = (s: Settings, id: string, prep: PreparedForm) => inSession<{ saved: boolean }>(s, id, 'form-prep', { prep }, 15_000, false);
 /** The model's answers of a form prepared ahead, when the browser cannot ask it (claude -p, or the API refused the browser). */
 export const answerFormThere = (s: Settings, system: string, user: string) =>
   request<FormReply>(s, '/forms/answer', { settings: s, system, user }, getLang(), 180_000, false);
@@ -417,7 +415,7 @@ export const decideMailOffer = (s: Settings, threadId: string) => request<{ deci
 export const telegramChats = (s: Settings) => request<{ chats: TelegramChatLink[] }>(s, '/telegram/chats', {}, getLang(), TELEGRAM_MS);
 /** The position written by hand: the application's title. */
 export const setTitle = (s: Settings, id: string, title: string) => inSession<{ application: Application }>(s, id, 'title', { title });
-/** The user's outcome and interview rounds in application.json: a field given replaces the old, null takes it away. */
+/** The user's outcome and interview rounds in the application: a field given replaces the old, null takes it away. */
 export const setOutcomeIn = (s: Settings, id: string, change: { outcome?: Outcome | null; rounds?: number | null; turn?: Turn | null; meetings?: HandMeeting[] }) =>
   inSession<{ application: Application }>(s, id, 'outcome', change);
 /** One Gmail draft of the application (the resume attached) to the ticked addresses; never sent. */

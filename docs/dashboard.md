@@ -15,10 +15,10 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   on the vacancy's page (a toggle until it is sent), an outcome kept as the others are (below: the folder, else the browser by the vacancy's canonical addresses and analysis ids; a repeat found by its text has another address); the row is grey with
   the outcome `duplicate`, no todo and no buttons to apply, unless the vacancy was sent after it.
 - The vacancy's page has its buttons at the top (the user's decisions, 2026-12-03, 2026-12-07): 📂, once sent "⏳ Ждём их" and "👉 Ждём меня", two switches
-  (whose move by hand, `turn` in application.json: both on = "⇄ Ждём друг друга", both off = "🗓 Ждём собеса"; until a letter or a mark
+  (whose move by hand, `turn` in the application: both on = "⇄ Ждём друг друга", both off = "🗓 Ждём собеса"; until a letter or a mark
   after it, "↺ по письмам" takes it back; with the folder and the companion) and the outcomes
   with "❌ Отказ" among them; the events (sent, interviews) are not buttons there but in the timeline: "＋ Добавить событие" (sent, or an
-  interview at any time, ahead too: `meetings` in application.json; it counts as an invitation from when it was added, for the
+  interview at any time, ahead too: `meetings` in the application; it counts as an invitation from when it was added, for the
   sending, an answer and reopening an outcome set before it, `handInvitedAt`), ✎ the date (never ahead: a mark is what happened) and ✕ of the marks, the outcome and the interviews
   (of a letter: `/sessions/:id/letters` corrects its `meeting`, and its `asks` by a toggle under it); 📄 Резюме (no folder), Дубль, "Не моё"
   (kept like Дубль, the outcome `notMine`: no todo, unless sent after it; "Не моё" of the Hirify window sets it too) and, with a Hirify link,
@@ -27,7 +27,9 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
 - An outcome for every vacancy analysed (the user's decisions, 2026-12-04; `lib/decision.ts`, `lib/DecisionBar.tsx`): sent, "Не моё",
   "Дубль", "Снята" (the outcome `gone`; set after the sending it holds), "🔗 Дубликат: та же вакансия, что…"
   (`lib/JoinVacancy.tsx`, `/sessions/:id/join`, `companion/src/join.ts`: the one without a folder joins the other's folder, its
-  analyses and addresses, the folder found as the dashboard groups (`listingFolder`); two folders are not merged, nor two without one;
+  analyses and addresses, the folder found as the dashboard groups (`listingFolder`); of two folders (the user's decision, 2026-12-16) this
+  page's becomes a duplicate of the other's (`duplicateOf`, `joinFolders`: in no list from then on): what is tracked goes to the other
+  (analyses, addresses, letters, notes, Telegram, drafts, a mark only it has, its manual id, and its resume, copied, when the other has none), its forms stay with it; the other's folder must be on the disk (renamed or deleted by hand: refused, as joining an analysis to it); two without a folder are not joined; 🗑 moves both folders to `deleted\` together, or neither when one is held open (one that cannot be moved back then stays there, said);
   it lets the tab go as "Позже" does), or "Позже" (only this time: the next analysis asks again).
   `isDecided` (dashboard.ts): sent, any outcome (resolution), the model's "not mine at all" (q1 no: needs no answer; another failed filter does, the user's report 2026-12-04); an analysis
   the browser has no row of yet, by the marks on its keys, and in the panel a sent application it shows. Until then
@@ -40,10 +42,10 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   with their time, one per vacancy (a new one replaces the old): notMine, duplicate, gone, offer, withdrawn (the last two once sent,
   on the vacancy's page). Interview rounds are counted (the user, 2026-12-07): the interviews of its timeline that took place (`lib/meetings.ts`: a letter says so,
   or its time passed; a last day does not count), at least one with the mark, at least the `interviewRounds` set by hand before. Both are kept in the folder's
-  application.json (`outcome`, `interviewRounds`; `/sessions/:id/outcome`) when there is a folder and the companion answers
+  application (`outcome`, `interviewRounds`; `/sessions/:id/outcome`) when there is a folder and the companion answers
   (`lib/outcome.ts`), else in the browser by the vacancy's keys (`outcomes`, `interviewRounds` in `storage.local`, `lib/duplicates.ts`),
   moved to the folder by the dashboard once there is one (`moveToFolders`); the newer of the two counts. What the browser keeps of
-  no folder (those, and "Later" of the Hirify window, an attribute of the vacancy too) is on the disk too, `<root>\user-marks.json` (`lib/user-data.ts`, `/user-marks`,
+  no folder (those, and "Later" of the Hirify window, an attribute of the vacancy too) is in the companion's database too (`user-marks.ts`, docs/storage.md) (`lib/user-data.ts`, `/user-marks`,
   `companion/src/user-marks.ts`): every change and every sync sends the browser's copy, and the newer copy wins whole. The newest wins against the
   refusal too; an interview after it reopens it (but an offer), and a sending after notMine/duplicate/gone. The funnel (sent → answered → interview, an interview counted
   once invited, then a step for each round held) is drawn around a zero line (the user's requests, 2026-12-08): on the left what stopped at each
@@ -71,22 +73,25 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   marked as sent too (the user's decisions, 2026-12-02; `sentByProof` in `shared/marks.ts`, in every `updateApplication`, for the old ones at the
   start of each mail check, and in the browser's copy with waiting marks): with the earliest one's date and `appliedBy: 'letter'` or `'mark'`, until the user clicks the mark either way; taken away
   with its conversation or mark; nothing closed in Explorer or Word; never used as the time of sending (`isNear`). "Answered" never counts an automatic receipt alone (an interview counts, whoever wrote it).
-- Notes (`shared/notes.ts`, `/sessions/:id/notes`, on the page of every vacancy): `notes` in application.json. A note makes no folder: without
+- Notes (`shared/notes.ts`, `/sessions/:id/notes`, on the page of every vacancy): `notes` in the application. A note makes no folder: without
   one it is in `<root>\notes.json` under the analysis's id, and stays there (`notesOf` reads both; a change is made where the note is). A note's
   id is made in the page, so it is saved once. `/history` gives notes.json to the browser's copy. They are part of what to learn from.
 - "Добавить отклик вручную" (`companion/src/manual.ts`, `/manual`): a vacancy folder as any other, without a resume. `manual` = its id
   (`manual-...`, made in the form, so it is added once). Without an analysis this id is in `sessionIds` and stands for one
-  everywhere (page, marks, letters, notes), but is never a session: not priced, not in analysis-session.txt, not in ☰. An analysed vacancy without
+  everywhere (page, marks, letters, notes), but is never a session: not priced, not in ☰. An analysed vacancy without
   a folder gets its usual one; a later analysis joins by the address or the text. When there is such an application (address, text, or the same
   company and title) the user is asked: it is this one (then marked as sent, a time the user marked before stays; over a "sent" only the letters set, the form's date counts) or another one.
 - Adding notes, letters and manual applications needs the companion. The page of a vacancy has "❌ Отказ" on top and the other marks in its timeline ("＋ Добавить событие", ✎, ✕).
 - 🗑 in a row (the user's decision, 2026-12-02; `companion/src/remove.ts`, `/vacancy/delete`): the vacancy's folder and every analysis of it
   (the application's `sessionIds` and the row's `ids`) leave the lists, moved, never erased, to `<root>\deleted\<date time> <name>\` (the
-  folder first: when Word holds it, nothing moves); the browser forgets them by the next sync. Gmail and Telegram are not touched.
+  folder first, with its duplicates: when Word holds one, nothing moves (one that cannot be moved back stays in `deleted\`, said)); nothing
+  is written into `deleted\`: the vacancy's row and its duplicates' stay in the database marked removed (`removed_at`, out of every list, with
+  their text, letters and forms; their analyses and letters free for another vacancy; there is no undo: the user's decision, 2026-12-16);
+  the browser forgets them by the next sync. Gmail and Telegram are not touched.
   ✎ next to the position (rows with a folder): the application's `title` by hand (`/sessions/:id/title`); the folder's name stays.
 - The vacancy's page edits it by hand (the user's decision, 2026-12-02; `companion/src/edit.ts`, `/sessions/:id/edit`, `EditVacancy.tsx`), only
-  with a folder: company, title, position, `urls` (the main link is made again) and the description in vacancy.md (the head kept,
-  `forgetSavedText`); and what it is linked to, each list whole: `emails` (`source: 'user'`, as certain as one in the text, offered for
+  with a folder: company, title, position, `urls` (the main link is made again) and the description of the vacancy's text (`vacancy_text`,
+  the head kept; the page shows the text under «Вакансия» and this one form edits it: there is no file to open); and what it is linked to, each list whole: `emails` (`source: 'user'`, as certain as one in the text, offered for
   the draft; no-reply and service addresses refused; any can be unlinked, and is then kept in `emailsRemoved`, never added again from
   the text or letters until linked by hand: the user's decision), `telegram.contacts` (offered for the application in Telegram), `telegram.chats` (picked from the newest 100, `/telegram/chats`,
   reading only). The folder's name and the resume stay.

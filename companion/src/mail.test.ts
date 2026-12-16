@@ -5,14 +5,16 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { type Application, readApplication, setMark, updateApplication, writeApplication } from './applications.ts';
 import { type Gmail, readCalls, readSaved, unaskedLines } from './gmail.ts';
 import { answerMail, checkMail, mailProgress } from './mail.ts';
-import { type Judgement, type MailDeps, decideOffer, mailOffers, ownOf, readState, offerOf } from './mail-state.ts';
+import { type Judgement, type MailDeps, changeState, decideOffer, mailOffers, ownOf, readState, offerOf } from './mail-state.ts';
+import { store } from './store.ts';
 import { daySearches, inviteLine } from './mail-read.ts';
-import { readLetter } from './mail-save.ts';
+import { importLetters, readLetter } from './mail-save.ts';
 import { readAudit } from './audit.ts';
 import { mailAudit } from './mail-audit.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
 import { addressesIn } from '../../shared/mail-address.ts';
-import { TELEGRAM_LETTER, letterFacts, trashWanted } from '../../shared/mail.ts';
+import { type MailRef, TELEGRAM_LETTER, letterFacts, trashWanted } from '../../shared/mail.ts';
+import { putText } from './test-texts.ts';
 
 let root: string;
 /** Gmail: threads by id, each with its letters. */
@@ -90,7 +92,7 @@ function application(company: string, title: string, text?: string): string {
   fs.mkdirSync(folder);
   const app: Application = { createdAt: '2026-11-30T10:00:00.000Z', company, title, position: title, urls: [], sessionIds: [`s-${company}-${title}`], cvFile: '', status: 'applied', appliedAt: '2026-11-30T11:00:00.000Z' };
   writeApplication(folder, app);
-  if (text) fs.writeFileSync(path.join(folder, 'vacancy.md'), `# ${title}\n\n## Описание\n\n${text}`);
+  if (text) putText(folder, `# ${title}\n\n## Описание\n\n${text}`);
   return folder;
 }
 
@@ -121,7 +123,7 @@ it('saves a receipt whole, and only then moves it to the trash', async () => {
   expect(trashed()).toEqual(['t1']);
   const [ref] = readApplication(folder)!.mail!;
   expect(ref).toMatchObject({ id: 't1', kind: 'received', trash: '2026-12-01T18:00:00.000Z', url: viewUrl });
-  expect(fs.readFileSync(path.join(folder, ref!.file), 'utf8')).toContain(receipt.text);
+  expect(readLetter(ref!)!.text).toContain(receipt.text);
   expect(r.applications[0]!.app.mail).toEqual(readApplication(folder)!.mail);
 
   // Not listed as new, nor paid for, nor moved again.
@@ -201,8 +203,8 @@ it('writes down every change in Gmail, a failed one too, for the audit page', as
   expect(audit.events.filter((e) => e.restored)).toEqual([]);
   expect(audit.waiting.trash).toEqual([]);
 
-  // Moved before the journal existed: known from application.json.
-  fs.rmSync(path.join(root, 'audit.jsonl'));
+  // Moved before the journal existed: known from the application. (The journal refuses a deletion: its guard taken away here.)
+  store().exec('DROP TRIGGER audit_not_deleted; DELETE FROM audit');
   expect(mailAudit(root).events).toMatchObject([{ action: 'trash', ok: true, restored: true, at: readApplication(folder)!.mail![0]!.trash, vacancy }]);
 });
 
@@ -292,10 +294,11 @@ it('never saves or marks a letter twice when the list of those dealt with is los
   expect((await checkMail(root, deps)).report.linked).toMatchObject([{ marked: true }]);
   setMark(folder, { kind: 'rejected', value: false, at: '2026-12-01T19:00:00.000Z' });
   const before = readApplication(folder);
-  fs.rmSync(path.join(root, 'mail'), { recursive: true });
+  store().exec("DELETE FROM mail_seen; DELETE FROM doc WHERE key = 'mail-state'");
   expect((await checkMail(root, deps)).report.linked).toEqual([]);
   expect(readApplication(folder)).toEqual(before);
-  expect(fs.readdirSync(path.join(folder, 'mail'))).toHaveLength(1);
+  expect(readLetter(readApplication(folder)!.mail![0]!)).not.toBeNull(); // its text kept in the database, no file
+  expect(fs.existsSync(path.join(folder, 'mail'))).toBe(false);
 });
 
 it('joins a check that is on its way', async () => {
@@ -451,7 +454,7 @@ it('finds the address in an analysis of the vacancy too', async () => {
   const folder = application('Unknown', 'PM', 'No address here');
   const sessionsDir = path.join(root, 'sessions');
   fs.mkdirSync(path.join(sessionsDir, 's-Unknown-PM'), { recursive: true });
-  fs.writeFileSync(path.join(sessionsDir, 's-Unknown-PM', 'vacancy.md'), '# PM\n\n## Описание\n\njordan@ensitech.com');
+  putText(path.join(sessionsDir, 's-Unknown-PM'), '# PM\n\n## Описание\n\njordan@ensitech.com');
   box.t1 = [{ id: 't1', from: 'me@gmail.com', to: ['jordan@ensitech.com'], subject: 'My CV', text: 'Hello', sent: true }];
   says.t1 = { letters: [{}] };
   await checkMail(root, { ...deps, sessionsDir });
@@ -470,8 +473,8 @@ it('reads a letter left out before once again for its address, and answers an ol
   expect((await checkMail(root, deps)).questions).toHaveLength(1);
   expect([mails(perle), mails(late)]).toEqual([['perle'], []]);
 
-  fs.writeFileSync(path.join(late, 'vacancy.md'), '## Описание\n\na.b@decskill.com');
-  fs.writeFileSync(path.join(asked, 'vacancy.md'), '## Описание\n\nq@jobs.com');
+  putText(late, '## Описание\n\na.b@decskill.com');
+  putText(asked, '## Описание\n\nq@jobs.com');
   says.late = { letters: [{}] };
   expect(await checkMail(root, deps)).toMatchObject({ questions: [], report: { found: 0, read: 1 } });
   expect([mails(late), mails(asked)]).toEqual([['late'], ['asked']]);
@@ -512,7 +515,7 @@ it('keeps a no of the user against the address', async () => {
   says.t1 = { application: 'Cambium', sure: false, letters: [{}] };
   expect((await checkMail(root, deps)).questions).toHaveLength(1);
   await answerMail(root, 't1', false, deps);
-  fs.writeFileSync(path.join(folder, 'vacancy.md'), '## Описание\n\na@b.com');
+  putText(folder, '## Описание\n\na@b.com');
   box.t1.push({ id: 't1b', from: 'a@b.com', subject: 'Hello again', text: 'Hi' });
   says.t1 = { application: 'Cambium', letters: [{}, {}] };
   expect(await checkMail(root, deps)).toMatchObject({ questions: [], report: { read: 1 } });
@@ -622,11 +625,10 @@ it('looks at the open questions again: links them, drops them or leaves them', a
   says.stays = { application: 'Perle', sure: false, letters: [{}] };
   expect((await checkMail(root, deps)).questions).toHaveLength(2);
   // One asked by older rules.
-  const file = path.join(root, 'mail', 'state.json');
-  const state = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const old = { ...state.questions[0].letters[0], id: 'old', threadId: 'old', from: 'old@jobs.com', subject: 'Delivery Manager', text: '' };
-  state.questions.push({ id: 'old', application: 's-On The Spot Development-Delivery Manager', linked: false, letters: [old] });
-  fs.writeFileSync(file, JSON.stringify(state));
+  changeState(root, (state) => {
+    const old = { ...state.questions[0]!.letters[0]!, id: 'old', threadId: 'old', from: 'old@jobs.com', subject: 'Delivery Manager', text: '' };
+    state.questions.push({ id: 'old', application: 's-On The Spot Development-Delivery Manager', linked: false, letters: [old] });
+  });
   setMark(perle, { kind: 'applied', value: true, at: anHour('12:01:00') });
   prompts = [];
   const r = await checkMail(root, deps);
@@ -714,8 +716,8 @@ it('reads a saved letter back, also when its text looks like its head', async ()
   const text = 'Verda writes\n\nTo: nobody\n\nGmail: x\n\nBye';
   await learn('hr@verda.com', 'Verda', text);
   const [ref] = readApplication(folder)!.mail!;
-  expect(readLetter(folder, ref!)).toEqual({ to: 'me@gmail.com', text });
-  expect(readLetter(folder, { ...ref!, file: '../../application.json' })).toBeNull();
+  expect(readLetter(ref!)).toEqual({ to: 'me@gmail.com', text });
+  expect(readLetter({ id: 'none' })).toBeNull();
 });
 
 // ---- By hand (mail-link.ts)
@@ -766,7 +768,7 @@ it('reads the time of a calendar invitation attached to a letter (its text has n
   await linkThread(root, perle, 't1', deps);
   const line = 'Calendar invitation attached (invite.ics): starts 2026-12-10T12:30 (time zone: Central Europe Standard Time)';
   expect(prompts.at(-1)).toContain(line);
-  expect(readLetter(perle, readApplication(perle)!.mail![0]!)!.text).toContain(line);
+  expect(readLetter(readApplication(perle)!.mail![0]!)!.text).toContain(line);
   expect(readApplication(perle)!.mail![0]).toMatchObject({ meeting: { at: '2026-12-10T12:30:00+01:00' } });
   // The downloaded file is not left behind.
   expect(fs.readdirSync(path.join(root, '.claude/projects/p/s/tool-results'))).toEqual([]);
@@ -817,7 +819,7 @@ it('moves a conversation from another vacancy with its text, mark, addresses and
   expect(readApplication(bain)).toMatchObject({ mail: [], emails: [] });
   expect(readApplication(bain)!.rejectedAt).toBeUndefined();
   expect(texts(path.join(bain, 'mail'))).toEqual([]);
-  expect(readLetter(perle, readApplication(perle)!.mail![0]!)!.text).toBe(refusal.text);
+  expect(readLetter(readApplication(perle)!.mail![0]!)!.text).toBe(refusal.text);
 });
 
 it('takes a conversation away without losing it, and puts it back even when Gmail has it no more', async () => {
@@ -829,7 +831,8 @@ it('takes a conversation away without losing it, and puts it back even when Gmai
   await unlinkThread(root, perle, 't1', deps);
   expect(readApplication(perle)).toMatchObject({ mail: [], emails: [] });
   expect(readApplication(perle)!.rejectedAt).toBeUndefined();
-  expect(texts(path.join(root, 'mail', 'unlinked'))).toHaveLength(1);
+  expect(readLetter(readState(root).unlinked![0]!)!.text).toBe(refusal.text); // kept, nothing moved on the disk
+  expect(texts(path.join(root, 'mail'))).toEqual([]);
 
   // A new letter: the automatic check does not link it there again, nor asks.
   box.t1.push({ id: 't1b', ...refusal, date: '2026-12-01T12:00:00Z' });
@@ -842,8 +845,8 @@ it('takes a conversation away without losing it, and puts it back even when Gmai
   expect(r.problems).toHaveLength(1);
   expect(mailOf(perle)).toEqual(['t1']);
   expect(readApplication(perle)!.rejectedAt).toBe('2026-12-01T10:00:00.000Z');
-  expect(readLetter(perle, readApplication(perle)!.mail![0]!)!.text).toBe(refusal.text);
-  expect(texts(path.join(root, 'mail', 'unlinked'))).toEqual([]);
+  expect(readLetter(readApplication(perle)!.mail![0]!)!.text).toBe(refusal.text);
+  expect(readState(root).unlinked).toEqual([]);
 
   // With Gmail it also gets the letters that came while it was away.
   await unlinkThread(root, perle, 't1', deps);
@@ -931,8 +934,7 @@ it('makes the label when there is none, and keeps its id', async () => {
 it('moves a refusal saved before to the trash, never a letter of the user or one taken back from the trash', async () => {
   const folder = application('Perle', 'Operations Specialist');
   const letter = (id: string, more: object) => ({ id, threadId: id, url: viewUrl, date: '2026-11-30T12:00:00Z', from: 'x@perle.com', subject: 'No', kind: 'rejected' as const, file: `mail/${id}.md`, ...more });
-  fs.mkdirSync(path.join(folder, 'mail'));
-  for (const id of ['r1', 'r2', 'r3']) fs.writeFileSync(path.join(folder, 'mail', `${id}.md`), 'x');
+  for (const id of ['r1', 'r2', 'r3']) store().prepare('INSERT INTO letter_text (message_id, text) VALUES (?, ?)').run(id, 'x');
   writeApplication(folder, { ...readApplication(folder)!, mail: [letter('r1', {}), letter('r2', { trash: '2026-11-30T13:00:00Z' }), letter('r3', { from: 'me@gmail.com' })] });
   const r = await checkMail(root, deps);
   expect(trashed()).toEqual(['r1']);
@@ -1027,7 +1029,7 @@ it('links a letter of Hirify by the application it names; a refusal of one that 
   expect(r.report.unlinked.map((l) => l.id)).toEqual(['b', 'c', 'd', 'e', 'f', 'g']);
   // Only the refusal of an application that Hirify says was refused, its text kept; journaled.
   expect(trashed().sort()).toEqual(['a', 'b']);
-  expect(texts(path.join(root, 'mail', 'hirify'))).toHaveLength(1);
+  expect(readLetter({ id: 'b' })).not.toBeNull();
   expect(readAudit(root).filter((e) => e.action === 'trash').map((e) => [e.letter?.id, e.ok, !!e.vacancy])).toEqual(expect.arrayContaining([['a', true, true], ['b', true, false]]));
   // Not moved again.
   calls = [];
@@ -1095,7 +1097,7 @@ it("reads Hirify's bot in Telegram as letters: a refusal naming its application 
   const app = readApplication(folder)!;
   expect(app.rejectedAt).toBe('2026-12-01T10:17:38.000Z');
   expect(app.mail![0]!.trash).toBeUndefined();
-  expect(readLetter(folder, app.mail![0]!)!.text).toContain('not able to invite you');
+  expect(readLetter(app.mail![0]!)!.text).toContain('not able to invite you');
   // Nothing of it in Gmail: neither the trash nor the label.
   expect(calls.filter((c) => c.tool !== 'search_threads')).toEqual([]);
   // Dealt with once.
@@ -1106,7 +1108,7 @@ it("reads Hirify's bot in Telegram as letters: a refusal naming its application 
 
 it("keeps Telegram's own date: a broken Telegram does not hold Gmail's days back, one the model left out is read again", async () => {
   application('Perle', 'Operations Specialist');
-  const state = () => JSON.parse(fs.readFileSync(path.join(root, 'mail', 'state.json'), 'utf8'));
+  const state = () => readState(root);
   const r = await checkMail(root, { ...deps, telegram: async () => { throw new Error('bridge down'); } });
   expect(r.report.problems).toEqual([expect.stringContaining('bridge down')]);
   expect(state()).toMatchObject({ until: '2026-12-01T18:00:00.000Z' });
@@ -1144,7 +1146,7 @@ describe("the vacancies' chats in Telegram", () => {
     expect(r.report).toMatchObject({ problems: [], linked: [{ marked: true, letter: { id: 'tg-c515-7', kind: 'rejected', url: 'https://t.me/KseniyaRio19' } }] });
     const app = readApplication(folder)!;
     expect(app.rejectedAt).toBe('2026-12-01T09:00:00.000Z');
-    expect(readLetter(folder, app.mail![0]!)!.text).toContain('вакансия уже закрыта');
+    expect(readLetter(app.mail![0]!)!.text).toContain('вакансия уже закрыта');
     expect(calls.filter((c) => c.tool !== 'search_threads')).toEqual([]);
     prompts = [];
     await checkMail(root, d);
@@ -1164,7 +1166,7 @@ describe("the vacancies' chats in Telegram", () => {
     expect((await checkMail(root, d)).questions).toMatchObject([{ id: 'tg-c515-7' }]);
     // A no: kept, to be linked by hand (Gmail's search does not find it).
     await answerMail(root, 'tg-c515-7', false, d);
-    expect(JSON.parse(fs.readFileSync(path.join(root, 'mail', 'state.json'), 'utf8')).unlinked).toMatchObject([{ id: 'tg-c515-7', kind: 'rejected' }]);
+    expect(readState(root).unlinked).toMatchObject([{ id: 'tg-c515-7', kind: 'rejected' }]);
   });
 
   it('a message of a recruiter of several the model chose none for: kept and listed when about work, else left', async () => {
@@ -1177,14 +1179,13 @@ describe("the vacancies' chats in Telegram", () => {
     const r = await checkMail(root, { ...deps, chats: async () => [thread(515, 'KseniyaRio19', [closed, chatter])], ask });
     expect(r.questions).toEqual([]);
     expect(r.report.unlinked).toMatchObject([{ id: 'tg-c515-7' }]);
-    expect(JSON.parse(fs.readFileSync(path.join(root, 'mail', 'state.json'), 'utf8')).unlinked).toMatchObject([{ id: 'tg-c515-7' }]);
+    expect(readState(root).unlinked).toMatchObject([{ id: 'tg-c515-7' }]);
   });
 
   it('a chat taken away from its only vacancy is asked about, never linked again', async () => {
     const folder = application('Acme', 'Project Manager');
     updateApplication(folder, (x) => void (x.telegram = { contacts: ['KseniyaRio19'] }));
-    fs.mkdirSync(path.join(root, 'mail'), { recursive: true });
-    fs.writeFileSync(path.join(root, 'mail', 'state.json'), JSON.stringify({ seen: [], questions: [], refused: ['tg-c515 s-Acme-Project Manager'] }));
+    changeState(root, (s) => void (s.refused = ['tg-c515 s-Acme-Project Manager']));
     const r = await checkMail(root, { ...deps, chats: async () => [thread(515, 'KseniyaRio19', [closed])], ask: judgeChat(1) });
     expect(r.questions).toMatchObject([{ id: 'tg-c515-7', linked: false }]);
     expect(readApplication(folder)!.rejectedAt).toBeUndefined();
@@ -1259,8 +1260,7 @@ it('the addresses of the master resumes are the user\'s: kept, and taken out of 
 });
 
 it('ownOf: the mailbox kept, and the account every link names', () => {
-  fs.mkdirSync(path.join(root, 'mail'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'mail', 'state.json'), JSON.stringify({ seen: [], questions: [], mailbox: 'jane.doe@company.pt' }));
+  changeState(root, (s) => void (s.mailbox = 'jane.doe@company.pt'));
   expect(ownOf(root, ['https://docs.google.com/forms/d/x?authuser=me.other%40gmail.com', 'https://mail.google.com/mail/?authuser=me%40gmail.com#all/x'])).toEqual(['janedoe@company.pt', 'meother@gmail.com', 'me@gmail.com']);
 });
 
@@ -1297,4 +1297,18 @@ it('keeps of the model only a time that is one', () => {
   // Done, with a last day after the letter: maybe the next step's, checked by hand.
   expect(f('2026-12-15', { held: true, deadline: true })).toEqual({ asks: false, meeting: { at: '2026-12-15', by: true, held: true, unsure: true } });
   expect(f('2026-12-09', { cancelled: true, unsure: true })).toEqual({ asks: false, meeting: { at: '2026-12-09', cancelled: true, unsure: true } });
+});
+
+it('reads in the letters kept as files before the database', () => {
+  const folder = application('Perle', 'Lead');
+  const md = (to: string, text: string) => `# Hi\n\nFrom: a@perle.com\nTo: ${to}\nDate: 2026-12-01\nGmail: u\n\n${text}\n`;
+  fs.mkdirSync(path.join(folder, 'mail'), { recursive: true });
+  fs.writeFileSync(path.join(folder, 'mail', '2026-12-01_100000_perle.com_m1.md'), md('me@gmail.com', 'Hello'));
+  fs.mkdirSync(path.join(root, 'mail', 'unlinked'), { recursive: true });
+  fs.writeFileSync(path.join(root, 'mail', 'unlinked', '2026-12-01_100000_x.com_m2.md'), md('me', 'Bye'));
+  importLetters(root, [folder]);
+  expect(readLetter({ id: 'm1' })).toEqual({ to: 'me@gmail.com', text: 'Hello' });
+  expect(readLetter({ id: 'm2' })!.text).toBe('Bye');
+  expect(fs.existsSync(path.join(folder, 'mail'))).toBe(false);
+  expect(fs.existsSync(path.join(root, 'mail', 'unlinked'))).toBe(false);
 });

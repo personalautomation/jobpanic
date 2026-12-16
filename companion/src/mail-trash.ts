@@ -1,24 +1,22 @@
 import { config } from '../../shared/config.ts';
-import fs from 'node:fs';
-import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
 import { type AuditEntry, type MailBrief, type MailRef, inTelegram, trashWanted } from '../../shared/mail.ts';
 import { writerOf } from '../../shared/mail-address.ts';
 import { sumCosts } from '../../shared/price.ts';
-import { type ApplicationRef, scanApplications, updateApplication } from './applications.ts';
+import { type ApplicationRef, listApplications, updateApplication } from './applications.ts';
 import { unaskedLines } from './gmail.ts';
 import { type Letter, type MailDeps, audit, briefly, changeState, idOf, readState, unknownLetter, vacancyOf } from './mail-state.ts';
-import { writeLetter } from './mail-save.ts';
+import { letterText, writeLetter } from './mail-save.ts';
 import { byHirifyMail } from './mail-read.ts';
 import { messageOf } from '../../shared/problems.ts';
 
-/** Hirify's refusal of an application that is no vacancy here (the letters the model calls refusals): saved in <root>/mail/hirify, then to the trash. */
+/** Hirify's refusal of an application that is no vacancy here (the letters the model calls refusals): saved (no vacancy's), then to the trash. */
 export function trashLoose(rootDir: string, letters: Letter[]): void {
-  // One saved before was dealt with: taken back from the trash, it stays there.
-  const dir = path.join(rootDir, 'mail', 'hirify');
-  const saved = fs.existsSync(dir) ? fs.readdirSync(dir) : [];
-  const mine = letters.filter((l) => !l.sent && byHirifyMail(l.from) && !saved.some((f) => f.endsWith(`_${l.id}.md`)));
-  const refs = mine.map((l) => writeLetter(path.join(rootDir, 'mail'), { ...l, kind: 'rejected', sure: true }, true, 'hirify'));
+  // One dealt with before (in trashLoose) was: taken back from the trash, it stays there. One kept before only as unlinked
+  // (its text saved by keepUnlinked) is still trashed.
+  const before = new Set((readState(rootDir).trashLoose ?? []).map((m) => m.id));
+  const mine = letters.filter((l) => !l.sent && byHirifyMail(l.from) && !before.has(l.id));
+  const refs = mine.map((l) => writeLetter({ ...l, kind: 'rejected', sure: true }, true));
   changeState(rootDir, (s) => void (s.trashLoose = [...(s.trashLoose ?? []).filter((m) => !refs.some((r) => r.id === m.id)), ...refs]));
 }
 
@@ -35,11 +33,12 @@ export const trashReceipts = (rootDir: string, d: MailDeps): Promise<Trashed> =>
   moveReceipts(rootDir, d).catch((e) => ({ changed: [], moved: 0, letters: [], costUsd: null, problems: [messageOf(e)] }));
 
 async function moveReceipts(rootDir: string, d: MailDeps): Promise<Trashed> {
-  const { apps } = scanApplications(rootDir);
-  // Never one whose text is not here.
-  const wanted: { ref?: ApplicationRef; id: string; brief: MailBrief }[] = apps.flatMap((ref) => (ref.app.mail ?? []).filter((m) => trashWanted(m) && fs.existsSync(path.join(ref.folder, m.file))).map((m) => ({ ref, id: m.id, brief: briefly(m) })));
-  // Of no vacancy: Hirify's refusals (trashLoose), their texts in <root>/mail.
-  for (const m of readState(rootDir).trashLoose ?? []) if (fs.existsSync(path.join(rootDir, 'mail', m.file))) wanted.push({ id: m.id, brief: briefly(m) });
+  const apps = listApplications(rootDir);
+  // Never one whose text is not kept.
+  const kept = (m: MailRef) => letterText(m.id) !== null;
+  const wanted: { ref?: ApplicationRef; id: string; brief: MailBrief }[] = apps.flatMap((ref) => (ref.app.mail ?? []).filter((m) => trashWanted(m) && kept(m)).map((m) => ({ ref, id: m.id, brief: briefly(m) })));
+  // Of no vacancy: Hirify's refusals (trashLoose).
+  for (const m of readState(rootDir).trashLoose ?? []) if (kept(m)) wanted.push({ id: m.id, brief: briefly(m) });
   if (!wanted.length) return { changed: [], moved: 0, letters: [], problems: [], costUsd: 0 };
   const letters: MailBrief[] = [];
   const trashRun = await d.gmail('trash_message', wanted.map(({ id }) => ({ messageId: id })));
@@ -103,7 +102,7 @@ async function putLabel(rootDir: string, d: MailDeps): Promise<Labeled> {
   const done = wanted.filter((_, i) => 'data' in run.results[i]!);
   const failed = run.results.find((r): r is { error: string } => 'error' in r);
   // An id from before is shown as the saved letter.
-  const apps = scanApplications(rootDir).apps;
+  const apps = listApplications(rootDir);
   const saved = new Map(apps.flatMap((a) => (a.app.mail ?? []).map((m) => [m.id, { brief: briefly(m), ref: a }] as const)));
   const at = d.now().toISOString();
   audit(rootDir, wanted.map((x, i) => {

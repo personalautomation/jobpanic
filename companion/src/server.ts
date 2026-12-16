@@ -8,14 +8,21 @@ import { routePath } from 'hono/route';
 import { LANG_HEADER, isLang } from '../../shared/i18n.ts';
 import { inLang } from './lang.ts';
 import { VERSION } from './version.ts';
-import { startPreparing } from './hirify-prepare.ts';
+import { importForms } from './forms.ts';
+import { importHirify, startPreparing } from './hirify-prepare.ts';
+import { importLetters } from './mail-save.ts';
+import { importState } from './mail-state.ts';
+import { importAudit } from './audit.ts';
+import { importUserMarks } from './user-marks.ts';
 import { savedSettings } from './saved-settings.ts';
-import { findApplication, listApplications, resyncApplications } from './applications.ts';
+import { allFolders, findApplication, importApplications, importVacancyTexts, listApplications } from './applications.ts';
+import { backupOnExit, ownRoot } from './store.ts';
 import { findMatches } from './vacancy-match.ts';
+import { syncSessions } from './session-docs.ts';
 import { type Problem, errorStack, errorText, isProblem, mergeProblems } from '../../shared/problems.ts';
 import { refreshMainUrl } from './main-url.ts';
-import { DEFAULT_ROOT_DIR, DEFAULT_SESSIONS_DIR, PORT, toWindowsPath } from './config.ts';
-import { type Folders, rootDirOf, takeForms } from './routes/common.ts';
+import { DEFAULT_SESSIONS_DIR, PORT, toWindowsPath } from './config.ts';
+import { type Folders, rootPathOf, sessionsDirOf, takeForms } from './routes/common.ts';
 import { analysisRoutes } from './routes/analysis.ts';
 import { useUserConfig } from './user-config.ts';
 import { cvRoutes } from './routes/cv.ts';
@@ -92,17 +99,21 @@ app.get('/health', (c) =>
   c.json({ ok: true, version: VERSION, sessionsDir: toWindowsPath(DEFAULT_SESSIONS_DIR) }),
 );
 
-/** The extension's log of problems, into <root>/logs/problems.json for Claude to read. */
-app.post('/problems', async (c) => {
-  const { problems, settings } = await c.req.json<{ problems: unknown[]; settings: Folders }>();
-  if (!Array.isArray(problems) || !problems.every(isProblem)) return c.json({ error: 'bad problems' }, 400);
-  const file = path.join(rootDirOf(settings), 'logs', 'problems.json');
+/** Into <root>/logs/problems.json for Claude to read: the extension's, and the companion's own at the start. */
+function saveProblems(rootDir: string, problems: Problem[]): void {
+  const file = path.join(rootDir, 'logs', 'problems.json');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   let saved: Problem[] = [];
   try {
     saved = JSON.parse(fs.readFileSync(file, 'utf8')).problems.filter(isProblem);
   } catch {} // the first one, or a broken file (also JSON of another shape): a log is not worth an error
   fs.writeFileSync(file, JSON.stringify({ companion: VERSION, problems: mergeProblems(saved, problems) }, null, 2));
+}
+
+app.post('/problems', async (c) => {
+  const { problems, settings } = await c.req.json<{ problems: unknown[]; settings: Folders }>();
+  if (!Array.isArray(problems) || !problems.every(isProblem)) return c.json({ error: 'bad problems' }, 400);
+  saveProblems(rootPathOf(settings), problems); // not refused by the root's check: the log says why others are
   return c.json({ ok: true });
 });
 
@@ -115,9 +126,46 @@ sendRoutes(app);
 sourceRoutes(app);
 vacancyRoutes(app);
 hirifyRoutes(app);
+// The files kept before the database (store.ts): read in before anything looks for them.
+const settings = savedSettings() ?? {};
+const rootDir = rootPathOf(settings);
+const mine = (() => {
+  try {
+    return !!ownRoot(rootDir);
+  } catch (e) {
+    console.warn(`files not read in: ${errorText(e)}`); // a root the database does not belong to: the requests say so
+    return false;
+  }
+})();
+if (mine) {
+  importApplications(rootDir);
+  const folders = allFolders().map((f) => path.join(rootDir, f));
+  // Each start, at the cost of one listing when nothing is left to read in (/mnt/c is slow).
+  importVacancyTexts(folders);
+  syncSessions(sessionsDirOf(settings));
+  importLetters(rootDir, folders);
+  importForms(rootDir, folders);
+  importState(rootDir);
+  importAudit(rootDir);
+  importUserMarks(rootDir);
+  importHirify(rootDir);
+}
+backupOnExit();
 startPreparing(); // the Hirify queue prepared ahead
-// The index of the applications (app-index.ts): what was changed by hand while the companion was off.
-void resyncApplications(rootDirOf(savedSettings() ?? undefined)).catch((e) => console.warn(`applications' index not read again: ${(e as Error)?.name ?? 'error'}`));
+// Folders renamed or deleted by hand (the user's decision, 2026-12-16): said, never made again. Their names (a vacancy's)
+// only in the service's journal, not in the problem log.
+try {
+  const here = new Set(fs.readdirSync(rootDir));
+  const gone = mine ? allFolders().filter((f) => !here.has(f)) : [];
+  if (gone.length) {
+    console.warn(`vacancy folders not found in ${rootDir}: ${gone.join('; ')}`);
+    const now = new Date().toISOString();
+    const day = `${now.slice(0, 10)}T00:00:00.000Z`; // one entry a day, not one a restart
+    saveProblems(rootDir, [{ at: day, lastAt: now, count: 1, expected: false, where: 'companion', build: VERSION.commit, what: 'vacancy folders not found at the start', error: `${gone.length} folder(s) renamed or deleted by hand: their names are in the companion's journal` }]);
+  }
+} catch (e) {
+  console.warn(`vacancy folders not checked: ${errorText(e)}`);
+}
 formsRoutes(app);
 
 serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, (i) => {
@@ -125,15 +173,16 @@ serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, (i) => {
   // The first search reads every saved session from the slow Windows disk (1.5 s and growing): do it now,
   // not in the first analysis. Best effort; other folders from the settings are read on first use.
   try {
-    findMatches(DEFAULT_SESSIONS_DIR, { url: '', description: '' });
-    findApplication(DEFAULT_ROOT_DIR, { sessionIds: [], url: '', description: '' });
+    findMatches(sessionsDirOf(settings), { url: '', description: '' });
+    if (mine) findApplication(rootDir, { sessionIds: [], url: '', description: '' });
   } catch (e) {
     console.warn('saved sessions not read at start:', e);
   }
-  takeForms({}); // never throws; those that could not be moved before (the default folders; others on their next click)
+  if (!mine) return;
+  takeForms(settings); // never throws; those that could not be moved before
   try {
-    // Folders made before the main link was kept, or whose link is unknown (no address at all): the default root only.
-    for (const { folder, app } of listApplications(DEFAULT_ROOT_DIR)) if (!app.mainUrl) refreshMainUrl(folder, DEFAULT_SESSIONS_DIR);
+    // Folders made before the main link was kept, or whose link is unknown (no address at all).
+    for (const { folder, app } of listApplications(rootDir)) if (!app.mainUrl) refreshMainUrl(folder, sessionsDirOf(settings));
   } catch (e) {
     console.warn('main links not chosen at start:', e);
   }

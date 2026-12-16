@@ -1,6 +1,7 @@
 import { config } from '../../shared/config.ts';
 import { DEFAULT_CONFIG } from '../../shared/default-config.ts';
 import fs from 'node:fs';
+import { tr } from '../../shared/i18n.ts';
 import path from 'node:path';
 import { type AuditEntry, type MailBrief, type MailKind, type MailOffer, type MailQuestion, type MailRef, type MailReport, isGmail, offerUrl, inTelegram } from '../../shared/mail.ts';
 import { NOBODY, addressKey, addressesIn, mailboxOf, ownAddresses } from '../../shared/mail-address.ts';
@@ -9,7 +10,7 @@ import { type ApplicationRef, reportedOf, shownSession } from './applications.ts
 import type { Gmail } from './gmail.ts';
 import type { HirifyApplication, HirifySkipped, TelegramChatLink, TelegramThread } from '../../shared/telegram.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
-import { isMissing } from './vacancy-match.ts';
+import { readDoc, readIn, store, write, writeDoc } from './store.ts';
 
 export interface Letter {
   id: string;
@@ -51,7 +52,7 @@ export interface State {
   refused?: string[];
   /** The same of each thread read again for its address, whatever came of it: once is enough. */
   revisited?: string[];
-  /** Letters the user took away from their vacancies; their texts are in <root>/mail/unlinked. */
+  /** Letters the user took away from their vacancies; their texts stay in the database (letter_text), by message id. */
   unlinked?: MailRef[];
   /** RULES of the last check in which everything worked. */
   rules?: number;
@@ -67,7 +68,7 @@ export interface State {
   workLabelName?: string;
   /**
    * Hirify's refusals of applications that are no vacancy here (sent on Hirify without an analysis): to the trash in Gmail
-   * (the user's decision, 2026-12-03), their texts in <root>/mail/hirify first; tried again by each check.
+   * (the user's decision, 2026-12-03), their texts saved first (letter_text); tried again by each check.
    */
   trashLoose?: MailRef[];
   /** The threads linked before labels were set have been given theirs. */
@@ -107,7 +108,7 @@ export interface MailDeps {
   sessionsDir: string;
   /** The applications sent through Hirify (read by the extension with its key): its letters name them. */
   hirify?: HirifyApplication[];
-  /** The user's addresses in the master resumes (`resumeAddresses`): letters come to them too; kept as `addresses` in state.json. */
+  /** The user's addresses in the master resumes (`resumeAddresses`): letters come to them too; kept as `addresses` in the mail state. */
   addresses?: string[];
   /** The messages of Hirify's bot in Telegram that name no vacancy, since a time; null: Telegram is not set up. */
   telegram?: (since: Date) => Promise<HirifySkipped[] | null>;
@@ -117,31 +118,53 @@ export interface MailDeps {
 
 // ---- State
 
+// In the database (store.ts, docs/storage.md): the letters seen a row each (`mail_seen`), the rest one document. `rootDir`:
+// where <root>\mail\state.json was before it (`importState`).
+const DOC = 'mail-state';
 const stateFile = (rootDir: string) => path.join(rootDir, 'mail', 'state.json');
 
-export function readState(rootDir: string): State {
-  let text: string;
-  try {
-    text = fs.readFileSync(stateFile(rootDir), 'utf8');
-  } catch (e) {
-    if (isMissing(e)) return { seen: [], questions: [] };
-    throw e;
-  }
-  const s: State = JSON.parse(text); // damaged: an error, never a new start that asks everything again
+/**
+ * An old state.json not read in: nothing is written over it (what reads only goes on with the stored state). Called also
+ * first by what changes letters before the state (linking by hand, answers), so that it changes nothing.
+ */
+export function stateWritable(): void {
+  if (unread) throw new Error(tr(`Состояние проверки почты не прочитано (${unread}): см. журнал companion.`, `The mail check's state was not read in (${unread}): see the companion's journal.`));
+}
+
+export function readState(_rootDir?: string): State {
+  const rest = readDoc<Omit<State, 'seen'>>(DOC);
+  if (!rest) return { seen: [], questions: [] };
+  const seen = (store().prepare('SELECT message_id FROM mail_seen ORDER BY rowid').all() as { message_id: string }[]).map((r) => r.message_id);
+  const s: State = { ...rest, seen };
   s.workLabelName ??= DEFAULT_CONFIG.gmailLabel; // a state of before the configuration: the label then had this name
   return s;
 }
 
-/** Read and written at once: a question can be answered during a check. */
+const save = (state: State) =>
+  write(() => {
+    const { seen, ...rest } = state;
+    writeDoc(DOC, rest);
+    const add = store().prepare('INSERT OR IGNORE INTO mail_seen (message_id) VALUES (?)');
+    for (const id of seen) add.run(id);
+  });
+
+/** Read and written at once, in one transaction: a question can be answered during a check. The letters seen only grow. */
 export function changeState(rootDir: string, change: (s: State) => void): State {
-  const state = readState(rootDir);
-  change(state);
-  const file = stateFile(rootDir);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(`${file}.tmp`, JSON.stringify(state, null, 1));
-  fs.renameSync(`${file}.tmp`, file);
-  return state;
+  stateWritable();
+  return write(() => {
+    const state = readState(rootDir);
+    change(state);
+    save(state);
+    return state;
+  });
 }
+
+/** At the start: <root>\mail\state.json of before the database read in and removed. */
+export function importState(rootDir: string): void {
+  if (!readIn(stateFile(rootDir), (text) => save(JSON.parse(text))) && fs.existsSync(stateFile(rootDir))) unread = stateFile(rootDir);
+}
+/** A state of before that could not be read in: no check starts from nothing meanwhile (it would ask and label everything again). */
+let unread: string | undefined;
 
 export const pair = (threadId: string, application: string) => `${threadId} ${application}`;
 

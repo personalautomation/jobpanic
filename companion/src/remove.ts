@@ -1,12 +1,14 @@
 // A vacancy removed from the dashboard (the user's decision): its folder and every analysis of it leave the lists. Nothing
-// is erased: they move to `<root>\deleted\<date time> <name>\` (the folder as it was, the analyses under `sessions\`), so a
-// wrong click can be undone by moving them back; the user empties that folder when they like. Gmail and Telegram are not
-// touched: the letters stay where they are.
+// is erased: they move to `<root>\deleted\<date time> <name>\` (the folder as it was, its duplicates' too, the analyses under
+// `sessions\`, forgotten in the database); the user empties that folder when they like. Its row stays in the database, marked removed, with its text,
+// letters and forms (`removeApplication`; no undo is offered). Gmail and Telegram are not touched.
 import fs from 'node:fs';
 import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
-import { type ApplicationRef, folderStamp, listApplications } from './applications.ts';
+import { type ApplicationRef, duplicatesOf, folderStamp, listApplications, removeApplication } from './applications.ts';
+import { write } from './store.ts';
 import { findSession } from './vacancy-match.ts';
+import { forgetSession } from './session-docs.ts';
 
 const DELETED = 'deleted';
 
@@ -23,18 +25,43 @@ export function removeVacancy(rootDir: string, sessionsDir: string, ids: string[
   const name = ref ? path.basename(ref.folder) : path.basename(dirs[0]!);
   const to = path.join(rootDir, DELETED, `${folderStamp(now)} ${name}`);
   fs.mkdirSync(to, { recursive: true });
+  // Its duplicates (join.ts) along, first: the same vacancy. When one cannot move, nothing does.
+  const folders = ref ? [...duplicatesOf(ref.folder), ref.folder] : [];
+  const moved: string[] = [];
+  const made: string[] = [];
   try {
-    if (ref) fs.renameSync(ref.folder, path.join(to, name));
+    for (const f of folders) {
+      // Its row is there, its folder may not be (deleted by hand): an empty one is made in deleted\, never under its old name.
+      if (!fs.existsSync(f)) (fs.mkdirSync(path.join(to, path.basename(f)), { recursive: true }), made.push(f));
+      else (fs.renameSync(f, path.join(to, path.basename(f))), moved.push(f));
+    }
   } catch (e) {
-    fs.rmSync(to, { recursive: true, force: true }); // empty: nothing was moved
+    // Back as they were; one that cannot come back stays in deleted\ (said), never removed with it.
+    const stuck = moved.filter((f) => {
+      try {
+        fs.renameSync(path.join(to, path.basename(f)), f);
+        return false;
+      } catch {
+        return true;
+      }
+    });
+    // Only the empty folders made here, and `to` when it is empty: what an earlier try left stuck in it stays.
+    for (const f of [...made.map((m) => path.join(to, path.basename(m))), to])
+      try {
+        fs.rmdirSync(f);
+      } catch {}
     const busy = ['EBUSY', 'EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '');
-    throw new Error(busy ? tr('Папка вакансии занята: закройте её резюме в Word и окно Проводника и попробуйте ещё раз.', 'The vacancy folder is in use: close its resume in Word and its Explorer window, and try again.') : (e as Error).message);
+    const why = busy ? tr('Папка вакансии занята: закройте её резюме в Word и окно Проводника и попробуйте ещё раз.', 'The vacancy folder is in use: close its resume in Word and its Explorer window, and try again.') : (e as Error).message;
+    const names = stuck.map((f) => path.basename(f)).join(', ');
+    throw new Error(stuck.length ? `${why} ${tr(`Папки ${names} не удалось вернуть: они в ${to}, перенесите их обратно вручную.`, `The folders ${names} could not be moved back: they are in ${to}; move them back by hand.`)}` : why);
   }
+  write(() => folders.forEach((f) => removeApplication(f, now.toISOString())));
   if (dirs.length) fs.mkdirSync(path.join(to, 'sessions'), { recursive: true });
   // The rest is moved also when one is held open (a follow-up chat in Claude): it stays as an analysis without a folder.
   const held = dirs.filter((dir) => {
     try {
       fs.renameSync(dir, path.join(to, 'sessions', path.basename(dir)));
+      forgetSession(dir); // its state and text in the database go with it: the files left are what the model got and gave
       return false;
     } catch {
       return true;

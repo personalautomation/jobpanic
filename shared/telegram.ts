@@ -17,7 +17,7 @@ export type TelegramLogin =
   | { step: 'code'; code: string }
   | { step: 'password'; password: string };
 
-/** An application sent in Telegram: in application.json (`telegram.sent`). */
+/** An application sent in Telegram: in the application (`telegram.sent`). */
 export interface TelegramSent {
   /** @username as the vacancy names it. */
   to: string;
@@ -52,7 +52,7 @@ export function telegramUsername(value: string): string | null {
 /** t.me paths that are no account. */
 const SERVICE_PATHS = new Set(['joinchat', 'share', 'addstickers', 'addemoji', 'addlist', 'proxy', 'socks', 'boost', 'setlanguage', 'login', 'invoice']);
 
-/** A Telegram chat linked to the vacancy by hand (its correspondence): in application.json, `telegram.chats`. */
+/** A Telegram chat linked to the vacancy by hand (its correspondence): in the application, `telegram.chats`. */
 export interface TelegramChatLink {
   chatId: number;
   title: string;
@@ -65,7 +65,7 @@ export interface EmailContact {
   quote: string;
 }
 
-/** A Gmail draft of the application, or the letter itself sent at once (`sent`; `draftId` is then the message's id): in application.json (`emailDrafts`). */
+/** A Gmail draft of the application, or the letter itself sent at once (`sent`; `draftId` is then the message's id): in the application (`emailDrafts`). */
 export interface EmailDraft {
   to: string[];
   draftId: string;

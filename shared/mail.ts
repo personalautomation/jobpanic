@@ -75,7 +75,7 @@ export const trashable = (l: Pick<MailRef, 'id' | 'kind' | 'asks'>, wholeThread:
 /** Waits to be moved to the Gmail trash: never a Telegram message, nor a receipt that asks for a step (marked before that was known, or switched by hand). */
 export const trashWanted = (m: Pick<MailRef, 'id' | 'trash' | 'kind' | 'asks'>) => m.trash === 'wanted' && !inTelegram(m.id) && !(m.kind === 'received' && m.asks);
 
-/** A letter in application.json; its text is `file` in the vacancy folder. */
+/** A letter in the application; its text is `file` in the vacancy folder. */
 export interface MailRef {
   id: string;
   threadId: string;
@@ -86,7 +86,8 @@ export interface MailRef {
   from: string;
   subject: string;
   kind: MailKind;
-  file: string;
+  /** Its file before 2026-12-16 (the texts are in the companion's database since). */
+  file?: string;
   /** 'wanted': to be moved to the trash in Gmail (tried again by each check); then the time it was. */
   trash?: string;
   /** The model's reading (letters judged before 2026-12-07 lack it): it waits for a step of the user (an answer, a time to choose, a task, an interview to do). */
@@ -112,7 +113,7 @@ export interface LetterMeeting {
   unsure?: boolean;
 }
 
-/** The model's answer about a letter (companion/src/mail-judge.ts JUDGE_SCHEMA), as kept in application.json; `date`: the letter's. */
+/** The model's answer about a letter (companion/src/mail-judge.ts JUDGE_SCHEMA), as kept in the application; `date`: the letter's. */
 export function letterFacts(x: { asks: boolean; meeting: string; deadline: boolean; held: boolean; cancelled?: boolean; unsure?: boolean }, date: string): Pick<MailRef, 'asks' | 'meeting'> {
   const day = /^\d{4}-\d\d-\d\d$/.test(x.meeting);
   // A time that is none ("to be confirmed") is left out.
@@ -135,7 +136,7 @@ export interface VacancyEmail {
   source: 'vacancy' | 'letter' | 'user';
 }
 
-/** What application.json does not have of a saved letter. */
+/** What the application does not have of a saved letter. */
 export interface SavedLetter {
   to: string;
   text: string;
@@ -198,7 +199,7 @@ export interface MailReport {
   labeledLetters?: MailBrief[];
   /** Marked "📨 sent" by the letters (shared/marks.ts sentByProof), with the date taken; older reports lack it. */
   sentMarked?: (ReportedApplication & { at: string })[];
-  /** E-mail addresses newly saved to the vacancies (`emails` in application.json): letters from them are linked there. */
+  /** E-mail addresses newly saved to the vacancies (`emails` in the application): letters from them are linked there. */
   newEmails?: (ReportedApplication & { addresses: string[] })[];
   /** Letters offering a job, added to the Hirify window's queue (`MailOffer`); older reports lack it. */
   offers?: MailBrief[];
@@ -304,7 +305,7 @@ export interface AuditEntry {
   chat?: string;
   messageId?: number;
   file?: string;
-  /** Made from what was saved before the journal existed (a trash time in application.json, the last check's report). */
+  /** Made from what was saved before the journal existed (a trash time in the application, the last check's report). */
   restored?: boolean;
 }
 

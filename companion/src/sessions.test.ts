@@ -28,17 +28,8 @@ it('does not take a half-written session for a saved one, and writes over it', (
   expect(() => sessionDir(root, id!)).toThrow();
 
   copy.mockRestore();
-  // meta.json appears whole or not at all.
-  const rename = vi.spyOn(fs, 'renameSync').mockImplementation(() => {
-    throw new Error('power lost');
-  });
-  expect(save).toThrow('power lost');
-  expect(fs.existsSync(path.join(root, id!, 'meta.json'))).toBe(false);
-  expect(savedSessions(root)).toEqual([]);
-  rename.mockRestore();
-
   expect(save().id).toBe(id);
   expect(savedSessions(root)).toMatchObject([{ id, clientId: 'client-1' }]);
-  expect(fs.readdirSync(path.join(root, id!))).not.toContain('meta.json.tmp');
+  expect(fs.readdirSync(path.join(root, id!))).not.toContain('meta.json'); // its row in the database
   expect(save().id).toBe(`${id}_2`); // a complete one is never written over
 });

@@ -4,12 +4,14 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { WebSearch } from '../../shared/source.ts';
 import { searchOnce } from './source.ts';
+import { putText, putDoc } from './test-texts.ts';
+import { sessionDoc } from './session-docs.ts';
 
 let root: string;
 const save = (id: string, clientId?: string) => {
   fs.mkdirSync(path.join(root, id));
-  fs.writeFileSync(path.join(root, id, 'vacancy.md'), 'text');
-  fs.writeFileSync(path.join(root, id, 'meta.json'), JSON.stringify({ url: '', status: 'ok', clientId }));
+  putText(path.join(root, id), 'text');
+  putDoc(path.join(root, id), 'meta.json', { url: '', status: 'ok', clientId });
 };
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'aa-search-'));
@@ -35,14 +37,13 @@ it('the same when the analysis is saved while the search is on its way', async (
   await Promise.all([first, searchOnce(root, 'client-1', search)]);
   expect((await searchOnce(root, 'client-1', search)).costUsd).toBe(1);
   expect(search).toHaveBeenCalledTimes(1);
-  expect(fs.existsSync(path.join(root, 'S1', 'source-web.json'))).toBe(true);
+  expect(sessionDoc(path.join(root, 'S1'), 'source-web.json')).toBeTruthy();
 });
 
-it('searches again after a failed search or a broken file, and gives the answer when it cannot be saved', async () => {
+it('searches again after a failed search, and gives the answer when it cannot be saved', async () => {
   save('S1');
   await expect(searchOnce(root, 'S1', async () => { throw new Error('API'); })).rejects.toThrow('API');
-  fs.writeFileSync(path.join(root, 'S1', 'source-web.json'), '{"candi');
   expect((await searchOnce(root, 'S1', async () => found(2))).costUsd).toBe(2);
-  expect(JSON.parse(fs.readFileSync(path.join(root, 'S1', 'source-web.json'), 'utf8')).costUsd).toBe(2);
+  expect(sessionDoc<WebSearch>(path.join(root, 'S1'), 'source-web.json')?.costUsd).toBe(2);
   expect((await searchOnce(root, 'unknown', async () => found(3))).costUsd).toBe(3);
 });

@@ -4,9 +4,9 @@ import path from 'node:path';
 import type { Hono } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
 import { renderReport } from '../../../shared/analysis.ts';
-import { type Application, type ApplicationRef, listApplications, updateApplication } from '../applications.ts';
+import { type Application, type ApplicationRef, listApplications, updateApplication, vacancyText } from '../applications.ts';
 import { sessionCost } from '../cost.ts';
-import { findSession, parseVacancyMd, vacancyGroup } from '../vacancy-match.ts';
+import { findSession, parseVacancyMd, sessionText, vacancyGroup } from '../vacancy-match.ts';
 import { namesOneJob } from '../../../shared/urls.ts';
 import { type SavedTurn, isSavedTurn, savedTurn } from '../../../shared/chat.ts';
 import { type ManualChoice, isManual } from '../../../shared/manual.ts';
@@ -19,7 +19,7 @@ import { mailQuestions } from '../mail.ts';
 import { readLetter } from '../mail-save.ts';
 import { autoTelegram } from '../telegram-send.ts';
 import { type VacancyEdit, editVacancy } from '../edit.ts';
-import { addAddress, bothHaveFolders, joinVacancy, listingFolder, neitherHasFolder } from '../join.ts';
+import { addAddress, joinFolders, joinVacancy, listingFolder, neitherHasFolder } from '../join.ts';
 import { removeVacancy } from '../remove.ts';
 import { addManual } from '../manual.ts';
 import { looseNotes, notesOf, saveNote } from '../notes.ts';
@@ -109,7 +109,7 @@ export function vacancyRoutes(app: Hono) {
     return { application: withWindowsFolder(ref.folder, application) };
   }));
 
-  /** "The same vacancy as…": the one without a folder joins the other's (`join.ts`). */
+  /** "The same vacancy as…": the one without a folder joins the other's; of two folders, this page's becomes a duplicate (`join.ts`). */
   app.post('/sessions/:id/join', jsonOr400(async (c) => {
     const s = await bodyOf<Folders & { other?: string }>(c);
     if (typeof s.other !== 'string' || !s.other) throw new Error(tr('Не выбрана вакансия, к которой присоединить.', 'No vacancy to join is picked.'));
@@ -117,10 +117,12 @@ export function vacancyRoutes(app: Hono) {
     const a = vacancyById(s, c.req.param('id')!);
     const b = vacancyById(s, s.other, a.apps);
     const [fa, fb] = [a, b].map((x) => listingFolder(a.apps, sessionsDir, x.id));
-    if (fa && fb && fa.folder !== fb.folder) throw bothHaveFolders();
-    const ref = fa ?? fb;
+    const ref = fb ?? fa;
     if (!ref) throw neitherHasFolder();
-    const application = fa && fb ? fa.app : await inFolderOrder(ref.folder, async () => joinVacancy(ref, fa ? b.id : a.id, sessionsDir, a.apps));
+    const application =
+      fa && fb
+        ? fa.folder === fb.folder ? fa.app : await inFolderOrder(fb.folder, async () => joinFolders(fb, fa, sessionsDir))
+        : await inFolderOrder(ref.folder, async () => joinVacancy(ref, fa ? b.id : a.id, sessionsDir, a.apps));
     takeForms(s); // a form of the joined page waits for a folder
     return { application: withWindowsFolder(ref.folder, application) };
   }));
@@ -211,10 +213,14 @@ export function vacancyRoutes(app: Hono) {
     // The folder's text (what the resume was made for); when it is missing or only a scrap (a bad first
     // capture), the newest analysis with a full one. Ids start with the date, so they sort by time.
     const sessions = [...new Set([...(ref?.app.sessionIds ?? []), id])].sort().reverse().filter(isSessionId).map((x) => path.join(sessionsDir, x));
-    const saved = [...(ref ? [ref.folder] : []), ...sessions]
-      .map((dir) => path.join(dir, 'vacancy.md'))
-      .filter((f) => fs.existsSync(f))
-      .map((f) => parseVacancyMd(fs.readFileSync(f, 'utf8')));
+    const own = ref && vacancyText(ref.folder);
+    const saved = [...(own ? [own] : []), ...sessions.flatMap((dir) => {
+      try {
+        return [sessionText(dir)];
+      } catch {
+        return []; // none saved (an error session)
+      }
+    })].map(parseVacancyMd);
     const v = saved.find((x) => x.description.length >= MIN_TEXT) ?? saved[0];
     if (!v) throw new Error(tr('Сохранённого описания этой вакансии нет.', 'There is no saved description of this vacancy.'));
     // Those that can be read; the main one first: the one asked for, else the newest.
@@ -227,7 +233,7 @@ export function vacancyRoutes(app: Hono) {
     });
     const [analysis] = analyses;
     const letters = ref && Object.fromEntries((ref.app.mail ?? []).flatMap((m) => {
-      const letter = readLetter(ref.folder, m);
+      const letter = readLetter(m);
       return letter ? [[m.id, letter]] : [];
     }));
     return {

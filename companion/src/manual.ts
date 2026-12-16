@@ -1,23 +1,20 @@
 // An application sent without JobPanic, added by the user: a vacancy folder as any other, only without a resume. When the
 // vacancy was analysed, it gets the folder of that analysis. Otherwise its own id stands for an analysis's
 // (`sessionIds`): everything finds a folder by those (its page, marks, letters, notes).
-import fs from 'node:fs';
 import path from 'node:path';
 import { sameCompany } from '../../shared/company.ts';
 import { emailsIn } from '../../shared/mail-address.ts';
 import type { ManualAdded, ManualApplication, ManualChoice } from '../../shared/manual.ts';
 import { applyClick } from '../../shared/marks.ts';
-import { type Application, type ApplicationRef, applicationFolderName, findApplication, makeFolder, scanApplications, updateApplication, writeApplication } from './applications.ts';
+import { type Application, type ApplicationRef, applicationFolderName, findApplication, makeFolder, listApplications, setVacancyText, updateApplication, writeApplication } from './applications.ts';
 import { applicationOf, ensureApplication } from './cv.ts';
 import { addEmails } from './mail-contacts.ts';
-import { findMatches, mustBeComplete, vacancyMd } from './vacancy-match.ts';
+import { findMatches, vacancyMd } from './vacancy-match.ts';
 
 const line = (s: string) => s.replace(/\s+/g, ' ').trim();
 
 function newFolder(rootDir: string, company: string, title: string, m: ManualApplication): ApplicationRef {
   const folder = makeFolder(rootDir, applicationFolderName(company, title, new Date(m.appliedAt)));
-  // As of an analysis (see saveSession): repeats are found by it, and letters by the addresses in it.
-  fs.writeFileSync(path.join(folder, 'vacancy.md'), vacancyMd({ title, company, url: m.url, source: 'manual', header: '', description: m.text.trim() }));
   const app: Application = {
     createdAt: new Date().toISOString(), company, title, position: title, urls: m.url ? [m.url] : [], sessionIds: [m.id], cvFile: '', status: 'prepared', manual: m.id,
   };
@@ -29,10 +26,9 @@ function newFolder(rootDir: string, company: string, title: string, m: ManualApp
  * user has not said what to do (`choice`).
  */
 export function addManual(o: { rootDir: string; sessionsDir: string; masterCvDir: string }, m: ManualApplication, choice?: ManualChoice): ManualAdded<ApplicationRef> {
-  const { apps, unreadable } = scanApplications(o.rootDir);
+  const apps = listApplications(o.rootDir);
   const added = apps.find((a) => a.app.manual === m.id);
   if (added) return { application: added };
-  mustBeComplete(unreadable); // it may be one of those
   const company = line(m.company);
   const title = line(m.title);
   const page = { url: m.url, description: m.text };
@@ -63,6 +59,8 @@ export function addManual(o: { rootDir: string; sessionsDir: string; masterCvDir
     // A new one: written once, with everything in it.
     change(ref.app);
     writeApplication(ref.folder, ref.app);
+    // As of an analysis (see saveSession): repeats are found by it, and letters by the addresses in it.
+    setVacancyText(ref.folder, vacancyMd({ title, company, url: m.url, source: 'manual', header: '', description: m.text.trim() }));
   } else ref.app = updateApplication(ref.folder, change);
   return { application: ref };
 }

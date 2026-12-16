@@ -4,18 +4,20 @@ import path from 'node:path';
 import type { Context } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
 import type { PostProcessed } from '../../../shared/analysis.ts';
-import { type Application, type ApplicationRef, listApplications, listing, readApplication, scanApplications, setMark } from '../applications.ts';
-import { findSession, mustBeComplete, savedSessions } from '../vacancy-match.ts';
+import { type Application, type ApplicationRef, listApplications, listing, readApplication, setMark } from '../applications.ts';
+import { findSession, savedSessions } from '../vacancy-match.ts';
 import { type Mark, inOrder } from '../../../shared/marks.ts';
 import { errorText, messageOf } from '../../../shared/problems.ts';
 import { moveForms } from '../forms.ts';
 import { refreshMainUrl } from '../main-url.ts';
 import { readSource } from '../source.ts';
+import { ownRoot } from '../store.ts';
 import { DEFAULT_ROOT_DIR, DEFAULT_SESSIONS_DIR, toLinuxPath, toWindowsPath } from '../config.ts';
 import { applicationOf, ensureApplication } from '../cv.ts';
 import { closeDocument, closeFolderWindows } from '../word.ts';
 import type { LlmSettings } from '../llm.ts';
 import { isSessionId } from '../sessions.ts';
+import { metaOf } from '../session-docs.ts';
 
 export interface Folders {
   sessionsDir?: string;
@@ -35,9 +37,12 @@ export const minKeywordsOf = (s?: Folders) => {
   return s?.positionMinKeywords != null && Number.isFinite(n) ? n : 15;
 };
 
-export const rootDirOf = (s?: Folders) => (s?.rootDir?.trim() ? toLinuxPath(s.rootDir) : DEFAULT_ROOT_DIR);
+/** The root of the request, which must be the database's (store.ts, `ownRoot`). */
+export const rootDirOf = (s?: Folders) => ownRoot(rootPathOf(s));
+/** The root the settings name, whatever the database's. */
+export const rootPathOf = (s?: Folders) => (s?.rootDir?.trim() ? toLinuxPath(s.rootDir) : DEFAULT_ROOT_DIR);
 export const masterCvDirOf = (s?: Folders) =>
-  s?.masterCvDir?.trim() ? toLinuxPath(s.masterCvDir) : path.join(rootDirOf(s), 'masterCV');
+  s?.masterCvDir?.trim() ? toLinuxPath(s.masterCvDir) : path.join(rootPathOf(s), 'masterCV');
 
 /** Session logs: explicit setting, else <root folder>/sessions, else the default under Downloads\\JobPanic. */
 export const sessionsDirOf = (s?: Folders) => {
@@ -63,7 +68,7 @@ export function shownFolder(...args: Parameters<typeof applicationOf>): Applicat
 export function savedAnswer(sessionsDir: string, id: string) {
   const dir = path.join(sessionsDir, id);
   const processed = JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')) as PostProcessed;
-  const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));
+  const meta = metaOf(dir);
   return {
     createdAt: meta.createdAt as string,
     url: meta.url as string,
@@ -97,7 +102,7 @@ export function folderOfForms(settings: Folders, apps?: ApplicationRef[]) {
 export const formPlaced = (settings: Folders) => (folder: string) => refreshMainUrl(folder, sessionsDirOf(settings));
 
 /** After a vacancy folder was made, or got another analysis: the forms filled in before that. */
-export const takeForms = (settings: Folders, apps?: ApplicationRef[]) => moveForms(rootDirOf(settings), folderOfForms(settings, apps), formPlaced(settings));
+export const takeForms = (settings: Folders, apps?: ApplicationRef[]) => moveForms(folderOfForms(settings, apps), formPlaced(settings));
 
 export function applyMarks(marks: Mark[], settings: Folders): { settled: Mark[]; applications: (Application & { folder: string })[] } {
   const sessionsDir = sessionsDirOf(settings);
@@ -107,13 +112,12 @@ export function applyMarks(marks: Mark[], settings: Folders): { settled: Mark[];
   const marked = new Set<ApplicationRef>();
   let sentFailed = false;
   // Read once for all of them (the disk is slow), when the first one needs it; kept as the marks change it.
-  let scan: ReturnType<typeof scanApplications> | undefined;
+  let scan: ReturnType<typeof listApplications> | undefined;
   for (const m of inOrder(marks)) {
     try {
       const dir = findSession(sessionsDir, m.id);
-      const { apps, unreadable } = (scan ??= scanApplications(rootDir));
+      const apps = (scan ??= listApplications(rootDir));
       let ref = dir ? applicationOf(dir, rootDir, apps) : listing(apps, m.id);
-      if (!ref) mustBeComplete(unreadable); // or a second folder would be made
       // As a direct click does: the analysis joins its folder, or the browser would not find the mark by it.
       if (dir && (ref || (m.kind === 'applied' && m.value))) ref = ensureApplication({ sessionDir: dir, rootDir, masterCvDir: masterCvDirOf(settings), apps, found: ref ?? null });
       if (ref) {
@@ -129,7 +133,7 @@ export function applyMarks(marks: Mark[], settings: Folders): { settled: Mark[];
       console.warn(`mark ${m.kind} of ${m.id} not applied: ${errorText(e)}`);
     }
   }
-  if (marked.size) takeForms(settings, scan?.apps);
+  if (marked.size) takeForms(settings, scan);
   return { settled, applications: withWindowsFolders([...marked]) };
 }
 

@@ -112,7 +112,7 @@ function Report({ title, r }: { title: string; r: MailReport }) {
     [tr('Рассылки вакансий, пропущены', 'Lists of jobs, skipped'), r.digests],
     [tr('Не о работе, не открывались', 'Not about work, not opened'), r.notWork],
     [tr('Прочитано переписок', 'Conversations read'), r.read],
-    [tr('Сохранено или обновлено писем в папках вакансий', 'Letters saved or updated in the vacancy folders'), r.linked.length],
+    [tr('Сохранено или обновлено писем у вакансий', 'Letters saved or updated with their vacancies'), r.linked.length],
     [tr('Новых отметок «❌ отказ»', 'New “❌ rejected” marks'), marked('rejected')],
     [tr('Новых отметок «🎤 собес»', 'New “🎤 interview” marks'), marked('interview')],
     [tr('Новых отметок «📨 отклик отправлен» по письмам, отказам и собесам', 'New “📨 sent” marks by letters, refusals and interviews'), r.sentMarked?.length ?? 0],
@@ -222,7 +222,7 @@ export function Question({ q, onAnswer }: { q: MailQuestion; onAnswer: (r: MailA
       </div>
       <Letters mail={q.letters} />
       <div className="row">
-        <button className="primary" disabled={busy} title={toTrash ? tr('Сохранить письмо в папку вакансии, а в Gmail убрать в корзину (автоответ или отказ)', 'Save the letter to the vacancy folder and move it to the trash in Gmail (a receipt or a refusal)') : undefined} onClick={() => answer(true)}>
+        <button className="primary" disabled={busy} title={toTrash ? tr('Сохранить письмо у вакансии, а в Gmail убрать в корзину (автоответ или отказ)', 'Save the letter with the vacancy and move it to the trash in Gmail (a receipt or a refusal)') : undefined} onClick={() => answer(true)}>
           {tr('Да', 'Yes')}{toTrash && ' 🗑'}
         </button>
         <button disabled={busy} onClick={() => answer(false)}>{tr('Нет', 'No')}</button>

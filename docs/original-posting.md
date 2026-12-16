@@ -21,12 +21,12 @@ fresh analysis linked by `sourceOf` to the aggregator session: one application f
 whichever page it was made from. `vacancyGroup` = the analyses joined by links and equal addresses, in any number of steps;
 `applicationOf` is the only lookup of an analysis's folder, for the panel, its buttons and the vacancy's page: the one that
 lists it, else has its address, lists one of its group, has its text, lists a copy of one of the group. (History rows
-only use the lists in application.json.) Unconfirmed candidates are plain links, never linked (but a link Hirify gave for the vacancy, below its `byLink`). What a tab was opened from is in `storage.session` by its id (`openedFrom`), not in the panel's path (a click on
+only use the lists in the application.) Unconfirmed candidates are plain links, never linked (but a link Hirify gave for the vacancy, below its `byLink`). What a tab was opened from is in `storage.session` by its id (`openedFrom`), not in the panel's path (a click on
 the icon sets that again), and counts only while the tab shows that posting. An analysis made since the tab was opened (`since`,
 in the browser and in `/analyze`, `/repeat`) is a repeat (any earlier one too when the analysis it was found from was made from the
 employer's own text, a Hirify original: `sameText`, the user's decisions, 2026-12-03: then that analysis is the repeat, looked up by its
 address whatever the texts' similarity, since Hirify says they are one), and one on its way is joined, so opening the panel again pays nothing; ↻ has no `sourceOf`. Result
-saved as `source.json` in the session and shown again on repeats. What is found in the browser waits in its own queue
+saved as the analysis's `source.json` (in the database, docs/storage.md) and shown again on repeats. What is found in the browser waits in its own queue
 (`searches` in IndexedDB): the paid web search as soon as the model answers (closing the panel does not lose it, and it
 is not paid for twice), the result when the candidates are checked; `/sessions/:id/source` takes either, more than once.
 The companion's `/source/candidates` pays once per analysis too (`searchOnce`, by the stable id: the search on

@@ -9,7 +9,6 @@ describe('the review of the disagreements with the model', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'jp-feedback-'));
     const sessions = path.join(root, 'sessions');
     fs.mkdirSync(path.join(sessions, 'S1'), { recursive: true });
-    fs.writeFileSync(path.join(sessions, 'S1', 'meta.json'), '{}');
     const item = { id: 'C1', title: 'PM', company: 'Acme', field: 'score', label: 'Скоринг', value: 78, preset: 'Этот фактор не влияет', quote: '−5: East Coast hours', comment: 'Hours do not matter', at: '2026-12-10T10:00:00Z' };
     const dir = writeReview(sessions, [item, { ...item, id: 'gone', at: '2026-12-10T11:00:00Z' }, { junk: 1 }], (id) => (id === 'C1' ? path.join(sessions, 'S1') : undefined), new Date(2026, 11, 10, 15, 4, 5));
     expect(dir).toBe(path.join(root, 'feedback', '2026-12-10_150405'));

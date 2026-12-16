@@ -37,7 +37,7 @@ export type Todo = 'meeting' | 'reply' | 'draft' | 'mine' | 'quiet' | 'fits';
  * each promised something; meeting = neither, an interview ahead (at a time: whatever else is to do is said beside). By
  * itself: meeting when an interview at a time is ahead, the user's when there is a todo of theirs (a last day to do an
  * interview, a letter to answer, an application to send), else the company's once sent. The user can set any of them by hand
- * (`turn` in application.json); that holds until a letter or a mark after it.
+ * (`turn` in the application); that holds until a letter or a mark after it.
  */
 export type Turn = 'me' | 'them' | 'both' | 'meeting';
 /** A strength of the configuration said yes (its id). */

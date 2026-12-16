@@ -1,20 +1,19 @@
 // Linking letters to a vacancy by hand, on its page: a conversation is found in Gmail (or among the saved ones), linked,
 // moved from another vacancy, or taken away. The user's choice is certain; only what each letter means is judged as in a check.
-import fs from 'node:fs';
 import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
 import { type FoundThread, gmailUrl, type LinkedLetter, type MailAnswer, type MailRef, type MailSearch, addLinked, inTelegram, trashWanted } from '../../shared/mail.ts';
 import { applyMark } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
 import { errorText, messageOf } from '../../shared/problems.ts';
-import { type Application, type ApplicationRef, scanApplications, shownSession, updateApplication } from './applications.ts';
-import { type Letter, type MailDeps, changeState, pair, readState, shown, knownMailbox, ownOf } from './mail-state.ts';
+import { type Application, type ApplicationRef, listApplications, onDisk, shownSession, updateApplication } from './applications.ts';
+import { write } from './store.ts';
+import { type Letter, type MailDeps, changeState, pair, readState, shown, knownMailbox, ownOf, stateWritable } from './mail-state.ts';
 import { addInvites, readThread } from './mail-read.ts';
 import { decide, judge, linkedTo } from './mail-judge.ts';
-import { addLetterEmails, addUnlinked, isStatus, linkedLetters, refreshed, savedText, settle, unlinkedDir } from './mail-save.ts';
+import { addLetterEmails, addUnlinked, isStatus, linkedLetters, refreshed, savedText, settle } from './mail-save.ts';
 import { trashReceipts } from './mail-trash.ts';
 import { contactsIn, keepEmails } from './mail-contacts.ts';
-import { isMissing, mustBeComplete } from './vacancy-match.ts';
 
 const PAGE = 25;
 const MAX_QUERY = 200;
@@ -44,7 +43,7 @@ export async function searchMail(rootDir: string, given: string, d: Pick<MailDep
     console.warn(`mail: not searched: ${errorText(e)}`);
     problem = messageOf(e);
   }
-  const { apps } = scanApplications(rootDir);
+  const apps = listApplications(rootDir);
   const linkOf = (threadId: string) => {
     const app = linkedTo(apps, threadId)?.app;
     return app && { application: shownSession(app), company: app.company, title: app.title };
@@ -69,29 +68,20 @@ export async function searchMail(rootDir: string, given: string, d: Pick<MailDep
 
 /** All of them and one of them, as they are now. */
 function read(rootDir: string, folder: string): { apps: ApplicationRef[]; ref: ApplicationRef } {
-  const { apps, unreadable } = scanApplications(rootDir);
-  mustBeComplete(unreadable); // the conversation may be linked to one of those
+  const apps = listApplications(rootDir);
   const ref = apps.find((a) => a.folder === folder);
   if (!ref) throw new Error(tr('Папка этой вакансии не найдена.', 'The folder of this vacancy was not found.'));
   return { apps, ref };
 }
 
-/** Puts letters saved before (their texts are in `from`) into the vacancy folder, with their marks. The texts are copied first. */
-function putIn(ref: ApplicationRef, letters: MailRef[], from: string): LinkedLetter[] {
-  const dir = path.join(ref.folder, 'mail');
-  fs.mkdirSync(dir, { recursive: true });
-  for (const { file } of letters)
-    try {
-      fs.copyFileSync(path.join(from, path.basename(file)), path.join(dir, path.basename(file)));
-    } catch (e) {
-      if (!isMissing(e)) throw e; // deleted by the user: the entry is still true
-    }
+/** Puts letters saved before into the vacancy, with their marks (their texts are kept by their ids: nothing moves). */
+function putIn(ref: ApplicationRef, letters: MailRef[]): LinkedLetter[] {
   const marked = new Set<string>();
   ref.app = updateApplication(ref.folder, (a) => {
     const added = letters.filter((l) => !a.mail?.some((m) => m.id === l.id));
     a.mail = [...(a.mail ?? []), ...added].sort((x, y) => x.date.localeCompare(y.date));
     for (const l of added) if (isStatus(l.kind) && !a[`${l.kind}At`] && applyMark(a, { kind: l.kind, value: true, at: l.date })) marked.add(l.id);
-    addLetterEmails(a, added.map((m) => savedText(ref.folder, m)), ownOf(path.dirname(ref.folder), added.map((m) => m.url)));
+    addLetterEmails(a, added.map(savedText), ownOf(path.dirname(ref.folder), added.map((m) => m.url)));
   });
   return linkedLetters(ref, new Set(letters.map((l) => l.id)), marked);
 }
@@ -99,7 +89,7 @@ function putIn(ref: ApplicationRef, letters: MailRef[], from: string): LinkedLet
 /**
  * Takes the conversation away from the vacancy, with what it brought: its marks (not one the user clicked since), unless
  * another letter says the same, and the addresses no other letter has (they would link more letters here).
- * Returns what it was; the files stay for the caller.
+ * Returns what it was.
  */
 function takeOut(ref: ApplicationRef, threadId: string): MailRef[] {
   const taken = lettersOf(ref.app.mail ?? [], threadId);
@@ -113,19 +103,19 @@ function takeOut(ref: ApplicationRef, threadId: string): MailRef[] {
       const other = a.mail.find((l) => l.kind === kind);
       if (other) applyMark(a, { kind, value: true, at: other.date });
     }
-    if (a.emails) a.emails = keepEmails(a.emails, a.mail.map((m) => savedText(ref.folder, m)).join('\n'));
+    if (a.emails) a.emails = keepEmails(a.emails, taken.map(savedText).join('\n'), a.mail.map(savedText).join('\n'));
   });
   return taken;
 }
-
-const removeFiles = (dir: string, letters: MailRef[]) => letters.forEach((l) => fs.rmSync(path.join(dir, path.basename(l.file)), { force: true }));
 
 /** Links the conversation to the vacancy, whatever it was linked to. The letters are read in Gmail, but one that is moved is here. */
 export const linkThread = (rootDir: string, folder: string, threadId: string, d: MailDeps): Promise<MailAnswer<ApplicationRef>> =>
   once(['link', rootDir, folder, threadId], () => link(rootDir, folder, threadId, d));
 
 async function link(rootDir: string, folder: string, threadId: string, d: MailDeps): Promise<MailAnswer<ApplicationRef>> {
+  stateWritable();
   let { apps, ref } = read(rootDir, folder);
+  onDisk(ref.folder); // a folder renamed or deleted by hand gets nothing new (the user's decision, 2026-12-16); unlinking from it is not refused
   const stored = () => lettersOf(readState(rootDir).unlinked ?? [], threadId);
   let letters: Letter[] = [];
   let judgement;
@@ -156,15 +146,14 @@ async function link(rootDir: string, folder: string, threadId: string, d: MailDe
   let linked: LinkedLetter[] = [];
   const from = linkedTo(apps, threadId);
   if (from && from !== ref) {
-    linked = putIn(ref, lettersOf(from.app.mail ?? [], threadId), path.join(from.folder, 'mail'));
-    removeFiles(path.join(from.folder, 'mail'), takeOut(from, threadId));
+    // Taken out first: a letter belongs to one vacancy (store.ts); in one transaction.
+    write(() => void (linked = putIn(ref, takeOut(from, threadId))));
     changed.add(from);
   } else if (!from) {
     const back = stored();
-    if (back.length) linked = putIn(ref, back, unlinkedDir(rootDir));
+    if (back.length) linked = putIn(ref, back);
     const decided = judgement && decide(letters, judgement, apps, known(), ref);
     if (decided) linked = addLinked(linked, settle(rootDir, threadId, letters.length, decided));
-    removeFiles(unlinkedDir(rootDir), back);
   }
   const ids = ref.app.sessionIds;
   const mine = new Set((ref.app.mail ?? []).filter((m) => m.threadId === threadId).map((m) => m.id));
@@ -180,35 +169,27 @@ async function link(rootDir: string, folder: string, threadId: string, d: MailDe
 
 async function answer(rootDir: string, d: MailDeps, changed: Set<ApplicationRef>, linked: LinkedLetter[], problems: string[]): Promise<MailAnswer<ApplicationRef>> {
   const trashed = linked.some((l) => trashWanted(l.letter)) ? await trashReceipts(rootDir, d) : null;
-  const { apps } = scanApplications(rootDir);
+  const apps = listApplications(rootDir);
   const applications = apps.filter((a) => [...changed].some((c) => c.folder === a.folder));
   return { questions: shown(readState(rootDir).questions, apps), linked: refreshed(linked, applications), trashed: trashed?.moved ?? 0, trashedLetters: trashed?.letters ?? [], problems: [...problems, ...(trashed?.problems ?? [])], applications };
 }
 
 /**
  * Takes the conversation away from the vacancy. It is never linked to it again by itself, only by hand. Nothing is
- * deleted: the texts move to <root>/mail/unlinked (a receipt may be in the trash in Gmail already).
+ * deleted: its letters go to `unlinked` of the mail state, their texts stay (a receipt may be in the trash in Gmail already).
  */
 export function unlinkThread(rootDir: string, folder: string, threadId: string, d: MailDeps): Promise<MailAnswer<ApplicationRef>> {
+  stateWritable();
   const { ref } = read(rootDir, folder);
   const letters = lettersOf(ref.app.mail ?? [], threadId);
   if (letters.length) {
-    const dir = unlinkedDir(rootDir);
-    const kept = letters.map((l) => path.basename(l.file));
-    fs.mkdirSync(dir, { recursive: true });
-    for (const file of kept)
-      try {
-        fs.copyFileSync(path.join(ref.folder, 'mail', file), path.join(dir, file));
-      } catch (e) {
-        if (!isMissing(e)) throw e;
-      }
     const ids = new Set(letters.map((l) => l.id));
     changeState(rootDir, (s) => {
       addUnlinked(s, letters);
       s.refused = [...new Set([...(s.refused ?? []), pair(threadId, ref.app.sessionIds[0]!)])];
       s.questions = s.questions.filter((q) => q.id !== threadId && !ids.has(q.id));
     });
-    removeFiles(path.join(ref.folder, 'mail'), takeOut(ref, threadId));
+    takeOut(ref, threadId);
   }
   return answer(rootDir, d, new Set([ref]), [], []);
 }

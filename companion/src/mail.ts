@@ -1,8 +1,8 @@
 // The letters about the applications (the ✉ button of the panel): every new letter of every folder of Gmail but the
-// trash is listed, those about an application are saved to its vacancy folder (`mail`, and in application.json), and
+// trash is listed, those about an application are saved to its vacancy folder (`mail`, and in the application), and
 // a refusal or an invitation sets its mark. What is not certain is asked (the user's decision), so the model's word is
 // checked here. An automatic "we got your application" goes to the trash in Gmail once it is saved (the user's
-// decision), no other letter does. In <root>/mail/state.json: what was seen, and the questions with their letters.
+// decision), no other letter does. In the mail state (mail-state.ts, the database): what was seen, and the questions with their letters.
 import { isDeepStrictEqual } from 'node:util';
 import { mentions, sameCompany } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
@@ -12,12 +12,11 @@ import { sentByProof } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
 import { sumCosts } from '../../shared/price.ts';
 import { errorText, messageOf } from '../../shared/problems.ts';
-import { type ApplicationRef, readApplication, scanApplications, shownSession, updateApplication } from './applications.ts';
+import { type ApplicationRef, readApplication, listApplications, shownSession, updateApplication } from './applications.ts';
 import { GMAIL_MODEL, gmail } from './gmail.ts';
 import { type LlmSettings, runStructured } from './llm.ts';
 import { contactsIn, ownWords, readTexts, saveEmails, withAddress } from './mail-contacts.ts';
-import { mustBeComplete } from './vacancy-match.ts';
-import { type Judgement, type Letter, type MailDeps, addOffer, briefly, changeState, knownMailbox, offerOf, ownOf, pair, readState, shown, toLabel, workAddresses } from './mail-state.ts';
+import { type Judgement, type Letter, type MailDeps, addOffer, briefly, changeState, knownMailbox, offerOf, ownOf, pair, readState, shown, stateWritable, toLabel, workAddresses } from './mail-state.ts';
 import { addInvites, byHirifyMail, chunks, daySearches, readThread, telegramLetter } from './mail-read.ts';
 import { type Known, TRIAGE_SCHEMA, TRIAGE_SYSTEM, choose, decide, hirifyOf, judge, linkedTo, readOldFacts } from './mail-judge.ts';
 import { keepUnlinked, refreshed, saveLetters, savedText, settle } from './mail-save.ts';
@@ -56,7 +55,7 @@ interface Listed {
 /** `apps`: read already by the request (they are read once per request). */
 export function mailQuestions(rootDir: string, apps?: ApplicationRef[]): MailQuestions {
   const { questions, until } = readState(rootDir);
-  return { questions: questions.length ? shown(questions, apps ?? scanApplications(rootDir).apps) : [], checkedAt: until };
+  return { questions: questions.length ? shown(questions, apps ?? listApplications(rootDir)) : [], checkedAt: until };
 }
 
 const running = new Map<string, MailProgress>();
@@ -66,25 +65,25 @@ export const checkMail = (rootDir: string, d: MailDeps): Promise<MailCheck<Appli
   once(['mail', rootDir], () => check(rootDir, d).finally(() => running.delete(rootDir)));
 
 async function check(rootDir: string, d: MailDeps): Promise<MailCheck<ApplicationRef>> {
+  stateWritable(); // before any application changes
   const startedAt = new Date().toISOString();
   const progress = (step: MailProgress['step'], share: number, done = 0, total = 0) => void running.set(rootDir, { step, share, done, total, startedAt });
   progress('list', 0);
-  const scan = scanApplications(rootDir);
-  mustBeComplete(scan.unreadable); // a letter could go to another application of the company
-  const before = snapshot(scan.apps);
+  const all = listApplications(rootDir);
+  const before = snapshot(all);
   // Proof from before "sent" followed it, letters and refusals or interviews clicked (sentByProof, in every write).
-  for (const ref of scan.apps) if (sentByProof(structuredClone(ref.app))) ref.app = updateApplication(ref.folder, () => {});
+  for (const ref of all) if (sentByProof(structuredClone(ref.app))) ref.app = updateApplication(ref.folder, () => {});
   // Saved before refusals went to the trash too: never moved, so never taken back from it (that one has its time).
   const oldRefusal = (m: MailRef) => m.kind === 'rejected' && !m.trash && !writerIsMe(m) && !inTelegram(m.id);
-  for (const ref of scan.apps)
+  for (const ref of all)
     if (ref.app.mail?.some(oldRefusal)) ref.app = updateApplication(ref.folder, (a) => a.mail?.filter(oldRefusal).forEach((m) => (m.trash = 'wanted')));
   changeState(rootDir, (s) => {
     if (s.labeledOld) return;
-    s.toLabel = toLabel(s, scan.apps.flatMap((a) => (a.app.mail ?? []).map(briefly)));
+    s.toLabel = toLabel(s, all.flatMap((a) => (a.app.mail ?? []).map(briefly)));
     s.labeledOld = true;
   });
   // One without an analysis cannot be asked about.
-  const apps = scan.apps.filter((a) => a.app.sessionIds.length);
+  const apps = all.filter((a) => a.app.sessionIds.length);
   const costs: (number | null)[] = [];
   const problems: string[] = [];
   let linked: LinkedLetter[] = [];
@@ -100,14 +99,14 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   let refused = refusedPairs();
   const isIn = (pairs: Set<string>, threadId: string, ref: ApplicationRef) => ref.app.sessionIds.some((id) => pairs.has(pair(threadId, id)));
   const texts = readTexts(apps, d.sessionsDir);
-  // The user's mailbox, from every Gmail link known, kept in state.json (`knownMailbox`).
+  // The user's mailbox, from every Gmail link known, kept in the mail state (`knownMailbox`).
   const links = [...apps.flatMap(({ app }) => [...app.urls, ...(app.mail ?? []).map((m) => m.url)]), ...(state.offers ?? []).map((o) => o.url)];
   const mailbox = knownMailbox(state, links);
   if (mailbox && !state.mailbox) changeState(rootDir, (s) => void (s.mailbox = mailbox));
   // A resume that cannot be read keeps those known (an empty list is not saved).
   if (d.addresses?.length && !isDeepStrictEqual(d.addresses, state.addresses)) changeState(rootDir, (s) => void (s.addresses = d.addresses));
   const own = [...new Set(ownOf(rootDir, links))];
-  for (const ref of saveEmails(texts, own, (ref) => ref.app.mail!.map((m) => savedText(ref.folder, m)).join('\n'))) changed.add(ref);
+  for (const ref of saveEmails(texts, own, (ref) => ref.app.mail!.map(savedText).join('\n'))) changed.add(ref);
   const known: Known = {
     // As they are now: a letter just linked brings its addresses.
     get contacts() {
@@ -346,7 +345,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     changed.add(ref ?? t);
   }
   linked = refreshed(linked, apps);
-  const since = changesSince(before, scanApplications(rootDir).apps);
+  const since = changesSince(before, listApplications(rootDir));
   const report: MailReport = {
     at: now.toISOString(), found: count([...threads.values()]) + fromTelegram, digests, notWork: count(unread) - digests, read, linked, unlinked,
     trashed: trashed.moved, trashedLetters: trashed.letters, labeled: labeled.labeled.length, labeledLetters: labeled.labeled, offers, ...since,
@@ -388,7 +387,8 @@ const withLinks = (r: MailReport | undefined, apps: ApplicationRef[]) => r && { 
 
 /** Yes: the letters are saved and the marks set as the question says. No: nothing, and it is not asked again. */
 export async function answerMail(rootDir: string, id: string, yes: boolean, d: MailDeps): Promise<MailAnswer<ApplicationRef>> {
-  const { apps } = scanApplications(rootDir);
+  stateWritable();
+  const apps = listApplications(rootDir);
   const q = readState(rootDir).questions.find((x) => x.id === id);
   const ref = q && apps.find((a) => a.app.sessionIds.includes(q.application));
   let linked: LinkedLetter[] = [];

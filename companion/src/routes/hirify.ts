@@ -1,13 +1,12 @@
 /** Hirify: what a reveal gave, the queue of the bot's messages and their "read" marks. */
-import fs from 'node:fs';
-import path from 'node:path';
 import type { Hono } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
 import { findSession } from '../vacancy-match.ts';
 import { audit } from '../audit.ts';
 import type { AuditEntry } from '../../../shared/mail.ts';
 import { HIRIFY_BOT, hirifyArrivals, hirifyQueue, markHirifyRead } from '../telegram.ts';
-import { HIRIFY_FILE, isRevealed, readHirifyFile } from '../telegram-send.ts';
+import { isRevealed, readHirifyFile } from '../telegram-send.ts';
+import { setSessionDoc } from '../session-docs.ts';
 import { type Folders, type Settings, masterCvDirOf, rootDirOf, sessionsDirOf, jsonOr400, fromTelegram, bodyOf } from './common.ts';
 import { applyOnHirify, coverLetter } from '../hirify-apply.ts';
 import { PASSED_MAX, type Prepared, messageOfKey, slugOfKey } from '../../../shared/hirify.ts';
@@ -52,7 +51,7 @@ export function hirifyRoutes(app: Hono) {
     const dir = findSession(sessionsDirOf(b), c.req.param('id')!);
     if (!dir || !(contacts.length || links.length)) return { saved: false };
     if (auto && readHirifyFile(dir)?.auto === false) return { saved: false };
-    fs.writeFileSync(path.join(dir, HIRIFY_FILE), JSON.stringify({ at: new Date().toISOString(), links, contacts, ...(auto && { auto }) }, null, 2));
+    setSessionDoc(dir, 'hirify.json', { at: new Date().toISOString(), links, contacts, ...(auto && { auto }) });
     return { saved: true };
   }));
 
@@ -151,16 +150,17 @@ export function hirifyRoutes(app: Hono) {
     const messageId = Number(b.messageId);
     if (!Number.isSafeInteger(messageId) || messageId <= 0) throw new Error(tr('Нет сообщения.', 'No message.'));
     const line = (error?: string): AuditEntry => ({ at: new Date().toISOString(), action: 'read', ok: !error, to: `@${HIRIFY_BOT}`, messageId, ...(typeof b.title === 'string' && { chat: b.title.slice(0, 200) }), ...(error && { error }) });
+    const rootDir = rootDirOf(b); // before Telegram: a refused root changes nothing there, unaudited
     try {
       await fromTelegram(markHirifyRead(messageId));
     } catch (e) {
-      audit(rootDirOf(b), 'telegram', [line(messageOf(e))]);
+      audit(rootDir, 'telegram', [line(messageOf(e))]);
       throw e;
     }
-    audit(rootDirOf(b), 'telegram', [line()]);
+    audit(rootDir, 'telegram', [line()]);
     // Read in Telegram now: "read in the window" is done with for those messages (a letter has none: kept).
-    const now = readDecisions(rootDirOf(b));
-    writeDecisions(rootDirOf(b), { ...now, seen: now.seen.filter((k) => !messageOfKey(k) || messageOfKey(k) > messageId) });
+    const now = readDecisions(rootDir);
+    writeDecisions(rootDir, { ...now, seen: now.seen.filter((k) => !messageOfKey(k) || messageOfKey(k) > messageId) });
     return { read: true };
   }));
 }

@@ -1,4 +1,4 @@
-// The user's notes. Those of a vacancy with a folder are in its application.json. A note makes no folder (as a letter
+// The user's notes. Those of a vacancy with a folder are in its application. A note makes no folder (as a letter
 // does not): without one they are in <root>/notes.json by the analysis, and stay there when a folder is made later.
 import fs from 'node:fs';
 import path from 'node:path';

@@ -1,5 +1,5 @@
 {
-  "_comment_retro": "Reviewed against the real applications on 2026-12-08 (107 applications up to that day: which proposed edits the user kept, which titles he changed by hand). Next retrospective about 2027-01-08: look only at applications created from 2026-12-08 on (application.json createdAt), comparing each sent resume with changes.md.",
+  "_comment_retro": "Reviewed against the real applications on 2026-12-08 (107 applications up to that day: which proposed edits the user kept, which titles he changed by hand). Next retrospective about 2027-01-08: look only at applications created from 2026-12-08 on (createdAt of each application: `cd companion && npm run export`), comparing each sent resume with changes.md.",
   "_comment": "Resume summary clause by industry. Keys: template ids (summaryAnchors) and strength ids of the configuration (summaryClauses; docs/config.md). The clause goes right after the anchor text (before the sentence's full stop) in the summary of the chosen master resume. A clause only when its strength is yes with confidence >= 50%; one clause only: the most confident, on a tie the first here, but summaryClauseWins: a strength's clause wins over those listed whatever their confidence (crypto over banking: its clause names both; summaryIndustry in companion/src/cv.ts).",
   "summaryAnchors": {
     "standard": "in several companies)",

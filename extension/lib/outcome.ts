@@ -1,4 +1,4 @@
-// Where the user's outcome and interview rounds are kept (the user's decision, 2026-12-05): in the vacancy's application.json
+// Where the user's outcome and interview rounds are kept (the user's decision, 2026-12-05): in the vacancy's application
 // when it has a folder and the companion answers, so they outlive the browser; else in the browser (lib/duplicates.ts), and
 // moved to the folder once there is one and the companion answers (`moveToFolders`, from the dashboard).
 import { tr } from '../../shared/i18n.ts';

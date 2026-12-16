@@ -1,8 +1,10 @@
-import fs from 'node:fs';
 import path from 'node:path';
 import { type Analysed, type Match, matchAnalysed } from '../../shared/match.ts';
 import { tr } from '../../shared/i18n.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
+import { store, write } from './store.ts';
+import { allMetas } from './session-docs.ts';
+import type { SessionMeta } from './sessions.ts';
 
 /** vacancy.md of an analysis (and of an application added by hand): its «## Описание» is what the readers split on. */
 export const vacancyMd = (v: { title: string; company: string; url: string; source: string; header: string; description: string }) =>
@@ -24,6 +26,19 @@ export function parseVacancyMd(md: string): { url: string; header: string; descr
 /** Description part of a saved vacancy.md: what repeats are compared by. */
 export const savedDescription = (md: string) => parseVacancyMd(md).description;
 
+// An analysis's text (its vacancy.md before the database: `session_text`, store.ts, read in at the start by
+// `syncSessions`), by its id. A chat in Claude reads the same text in prompt-user.md.
+
+/** The text of the analysis in `dir`; throws as a missing file does when it has none. */
+export function sessionText(dir: string): string {
+  const row = store().prepare('SELECT text FROM session_text WHERE session_id = ?').get(path.basename(dir)) as { text: string } | undefined;
+  if (!row) throw Object.assign(new Error(`${path.basename(dir)}: ${tr('нет текста вакансии', 'no text of the vacancy')}`), { code: 'ENOENT' }); // as a missing file did
+  return row.text;
+}
+
+export const setSessionText = (dir: string, text: string) =>
+  write(() => store().prepare('INSERT INTO session_text (session_id, text) VALUES (?, ?) ON CONFLICT(session_id) DO UPDATE SET text = excluded.text').run(path.basename(dir), text));
+
 interface SavedSession extends Analysed {
   ok: boolean;
   title: string;
@@ -37,21 +52,22 @@ interface SavedSession extends Analysed {
   prompt?: string;
 }
 
-// The sessions are on the Windows disk (/mnt/c), about 4 ms per file from WSL: reading them all took
-// 10 ms per session, twice per analysis. meta.json and vacancy.md never change once saved, so they are
-// kept in memory (by path); the folder is listed every time, so new and deleted sessions are seen.
-// A hand edit of these two files is seen after a companion restart.
+// The saved analyses, from their meta (session-docs.ts): never changed once saved, so each is kept in memory by its folder
+// (the description is parsed once).
 const cache = new Map<string, SavedSession>();
-
-/** Throws when the session cannot be read (not remembered: it may be read the next time). */
-function savedSession(sessionsDir: string, id: string): SavedSession {
-  const dir = path.join(sessionsDir, id);
+const textOf = (dir: string) => {
+  try {
+    return sessionText(dir);
+  } catch {
+    return ''; // not read in: compared with nothing
+  }
+};
+function savedSession(meta: SessionMeta, dir: string): SavedSession {
   let s = cache.get(dir);
   if (!s) {
-    const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));
     const ok = meta.status === 'ok';
     s = {
-      id,
+      id: meta.id,
       ok,
       title: meta.title ?? '',
       company: meta.company ?? '',
@@ -62,7 +78,7 @@ function savedSession(sessionsDir: string, id: string): SavedSession {
       ...(typeof meta.prompt === 'string' && { prompt: meta.prompt }),
       url: canonicalUrl(meta.url),
       createdAt: meta.createdAt,
-      description: ok ? savedDescription(fs.readFileSync(path.join(dir, 'vacancy.md'), 'utf8')) : '',
+      description: ok ? savedDescription(textOf(dir)) : '',
     };
     cache.set(dir, s);
   }
@@ -72,41 +88,17 @@ function savedSession(sessionsDir: string, id: string): SavedSession {
 /** Whether the file is not there (as opposed to one that cannot be read now). */
 export const isMissing = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '');
 
-/**
- * Every session, failed ones too, and the ids of those that could not be read now. A folder without meta.json is
- * neither: it was not saved to the end.
- */
-export function scanSessions(sessionsDir: string): { saved: SavedSession[]; unreadable: string[] } {
-  const saved: SavedSession[] = [];
-  const unreadable: string[] = [];
-  if (!fs.existsSync(sessionsDir)) return { saved, unreadable };
-  for (const id of fs.readdirSync(sessionsDir))
-    try {
-      saved.push(savedSession(sessionsDir, id));
-    } catch (e) {
-      if (!isMissing(e) || fs.existsSync(path.join(sessionsDir, id, 'meta.json'))) unreadable.push(id);
-    }
-  return { saved, unreadable };
-}
-
-export const savedSessions = (sessionsDir: string) => scanSessions(sessionsDir).saved;
-
-/** What was not found may be in what could not be read now: then it must not count as deleted. */
-export function mustBeComplete(unreadable: string[]): void {
-  if (unreadable.length) throw new Error(tr(`Не удалось прочитать: ${unreadable.join(', ')}. Попробуйте позже.`, `Could not read: ${unreadable.join(', ')}. Try again later.`));
-}
+/** Every saved analysis, failed ones too. `sessionsDir`: where their folders are. */
+export const savedSessions = (sessionsDir: string): SavedSession[] =>
+  allMetas().map((m) => savedSession(m, path.join(sessionsDir, m.id)));
 
 /**
  * The session's folder, by its id or the extension's; null when it was deleted. The extension sends what belongs
- * to an analysis only after the analysis itself, so an id not found here was deleted too. Throws when a session
- * could not be read: it may be that one.
+ * to an analysis only after the analysis itself, so an id not found here was deleted too.
  */
 export function findSession(sessionsDir: string, id: string): string | null {
-  const { saved, unreadable } = scanSessions(sessionsDir);
-  const own = saved.find((s) => s.id === id || s.clientId === id)?.id ?? unreadable.find((x) => x === id);
-  if (own) return path.join(sessionsDir, own);
-  mustBeComplete(unreadable);
-  return null;
+  const own = savedSessions(sessionsDir).find((s) => s.id === id || s.clientId === id)?.id;
+  return own ? path.join(sessionsDir, own) : null;
 }
 
 /**

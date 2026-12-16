@@ -1,6 +1,6 @@
 # Resume tailoring (v2)
 The master resumes: one .docx in `masterCV\PM` (standard) and one in `masterCV\Director` (PMO), any file name, the same in both
-(the user's layout, 2026-12-08: the file sent never says PMO). The template is the folder: `masterFile` in application.json is
+(the user's layout, 2026-12-08: the file sent never says PMO). The template is the folder: `masterFile` in the application is
 the path in masterCV ("Director/CV_X.docx"); an older application names a bare file, its template by "PMO" in the name
 (`templateOfFile`, `masterPath`).
 On the q8 link click (`companion/src/cv.ts`), a fresh copy of the master resume is edited as Word
@@ -40,13 +40,14 @@ Suffix first, then the rename, so the
 two insertions never nest.
 Tracked changes must stay minimal: only the changed characters/words.
 `changes.md` in the vacancy folder says what changed and why. An existing copy is not touched again, except one built from an older analysis and not yet accepted or
-sent (`cvSessionId` in application.json): a re-analysis rebuilds it on the next q8 click (not the source tab's own analysis, `sourceOf`):
-the old copy, its changes.md and vacancy.md move to `old\`, position and master are decided again from
-the new analysis, vacancy.md is replaced. Rejecting all changes must give back the master exactly.
+sent (`cvSessionId` in the application): a re-analysis rebuilds it on the next q8 click (not the source tab's own analysis, `sourceOf`):
+the old copy and its changes.md move to `old\` (with the vacancy's text it was built for, written there as `vacancy <tag>.md`:
+it may have been edited by hand), position and master are decided again from
+the new analysis, the vacancy's text (`vacancy_text`, in the database) is replaced by the new analysis's. Rejecting all changes must give back the master exactly.
 The small red "⇄Dir" / "⇄PM" right before the answer in line 10 (q8), always on its line (`template` in `/sessions/:id/cv`; not shown once the application is sent, and refused then)
-does what the q8 link does, from the other template. The choice is `chosenTemplate` in application.json: it wins over q8, also
+does what the q8 link does, from the other template. The choice is `chosenTemplate` in the application: it wins over q8, also
 of a newer analysis, until switched again; the answer in line 10 (q8) and the report stay the model's. An existing copy, accepted too, moves to `old\` with its
-PDF and changes.md; the new one is built from the same analysis (`cvSessionId`), with the same position and vacancy.md, unless the panel's is newer.
+PDF and changes.md; the new one is built from the same analysis (`cvSessionId`), with the same position and vacancy text, unless the panel's is newer.
 Word is driven via COM from Windows PowerShell (`companion/src/word.ts`, scripts written to
 `%TEMP%\jobpanic`): `open-review.ps1` opens the copy with All Markup, the vertical Revisions pane and
 the Review tab (UI Automation, id `TabReviewWord`; never by keys: Alt+R does nothing with the Russian keyboard) and the English keyboard (both best effort); `accept-all.ps1` = Accept All Changes and Stop Tracking + save + a PDF next to the copy (same name, overwritten on every click, best effort: when it cannot be written (held by a viewer) the accept still succeeds, the panel says «PDF не обновлён» next to the button and the journal has Word's reason; moves to `old\` with the copy)

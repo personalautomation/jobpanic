@@ -840,7 +840,7 @@ describe('forms prepared ahead', () => {
     ],
   };
 
-  it('opens the vacancy of a high score in a window of its own, answers its form, and gives it to the companion', async () => {
+  it('opens the vacancy of a high score in a window of its own, answers its form, and keeps it in the browser', async () => {
     const opened: string[] = [];
     Object.assign((globalThis as any).browser, {
       windows: { create: async ({ url }: { url: string }) => (opened.push(url), { id: 1, tabs: [{ id: 7 }] }), remove: async () => {} },
@@ -862,11 +862,5 @@ describe('forms prepared ahead', () => {
     expect(apiCalls[1].messages[0].content).toContain('Do you need sponsorship?');
     expect(prep).toMatchObject({ id: data.clientId, status: 'ready' });
     expect(prep.fields.map((f: any) => [f.answer, f.confidence])).toEqual([['me@example.com', 'sure'], ['No', 'sure'], [null, 'unknown']]);
-    // Given to the companion once the analysis has its session.
-    const saved: any[] = [];
-    companion[`/sessions/${encodeURIComponent('S-https://jobs.acme.com/1')}/form-prep`] = (b: any) => (saved.push(b.prep), { saved: true });
-    up = true;
-    await flushed();
-    expect(saved).toMatchObject([{ id: data.clientId, sessionId: 'S-https://jobs.acme.com/1', status: 'ready' }]);
   }, 20_000);
 });

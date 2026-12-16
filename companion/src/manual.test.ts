@@ -6,6 +6,7 @@ import { type ManualApplication, isManual } from '../../shared/manual.ts';
 import { findApplication, listApplications, readApplication, updateApplication } from './applications.ts';
 import { applicationOf, ensureApplication } from './cv.ts';
 import { addManual } from './manual.ts';
+import { putText, putDoc } from './test-texts.ts';
 
 let o: { rootDir: string; sessionsDir: string; masterCvDir: string };
 const words = (p: string) => Array.from({ length: 80 }, (_, i) => `${p}${i}`).join(' ');
@@ -17,13 +18,13 @@ function session(id: string, url: string, text = words(id)): string {
   fs.mkdirSync(dir, { recursive: true });
   const answer = { answer: 'yes', confidence: 90, justification: '', quotes: [] };
   fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ result: { vacancy: { title: 'PM', company: 'Analysed', location: '' }, answers: { q8: answer } } }));
-  fs.writeFileSync(path.join(dir, 'vacancy.md'), `# PM\n\n## Описание\n\n${text}\n`);
-  fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({ id, url, status: 'ok', createdAt: '2026-11-19T09:00:00.000Z', company: 'Analysed', title: 'PM' }));
+  putText(dir, `# PM\n\n## Описание\n\n${text}\n`);
+  putDoc(dir, 'meta.json', { id, url, status: 'ok', createdAt: '2026-11-19T09:00:00.000Z', company: 'Analysed', title: 'PM' });
   return dir;
 }
 
 beforeEach(() => {
-  const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'manual-'));
+  const rootDir = fs.mkdtempSync(path.join(os.tmpdir(), 'aa-hand-'));
   o = { rootDir, sessionsDir: path.join(rootDir, 'sessions'), masterCvDir: path.join(rootDir, 'none') };
   fs.mkdirSync(o.sessionsDir);
 });
@@ -51,9 +52,6 @@ it('is joined by a later analysis, and its own id is never listed as one', () =>
   const dir = session('s1', 'https://acme.com/jobs/1');
   ensureApplication({ sessionDir: dir, ...o });
   expect(readApplication(folder)!.sessionIds).toEqual(['manual-1', 's1']);
-  const listed = fs.readFileSync(path.join(folder, 'analysis-session.txt'), 'utf8');
-  expect(listed).toContain('s1');
-  expect(listed).not.toContain('manual-1');
 });
 
 it('takes the analysis of the vacancy when there is one', () => {

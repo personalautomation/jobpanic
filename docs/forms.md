@@ -1,13 +1,14 @@
 # Recorded application forms, and forms prepared ahead and filled in
 Only while the panel is open (the user's decision) it records the forms in its tab: the questions, options and answers.
-They belong to the vacancy (the user's decision): `<vacancy folder>\forms\<date_time>_<site>_<id>\`, one folder per form, where
-`applicationOf` says. A form never makes a vacancy folder: until there is one (and without an analysis) it waits in
-`<root>\forms\`, and `takeForms` moves it after everything that makes or joins a folder, and at the companion's start (a move can
-fail while Windows has a file open). Once in a vacancy folder it stays there, with its first analysis. In it:
-`form.json` (sessionId, company and title of the analysis;
-each field with section, question, type, options, `attrs` to find it again, and `byUser`: changed by the user, otherwise
-the site's own value), `form.md` (the same to read), `page-N.html` (the markup of each step without typed values: look here
-first when a question came out wrong). Read all of them (`<root>\*\forms\*`, `<root>\forms\*`) when learning to fill forms in.
+They belong to the vacancy (the user's decision), where `applicationOf` says; kept in the companion's database since 2026-12-16
+(`form`: docs/storage.md; `companion/src/forms.ts`); its pages are files by the form's id, `<root>\forms\<id>\` (the user's decision, 2026-12-16: only to look at, large, and the database is copied after each change; linking a form to a vacancy moves no file). A form never makes a vacancy folder: until there is one (and
+without an analysis) it waits with no vacancy, and `takeForms` gives it one after everything that makes or joins a folder, and at
+the companion's start. Once with a vacancy it stays there, with its first analysis. A form is its record (`body`, form.json
+before: sessionId, company and title of the analysis; each field with section, question, type, options, `attrs` to find it again,
+and `byUser`: changed by the user, otherwise the site's own value), `page-N` (the markup of each step without typed values: look
+here first when a question came out wrong), `after-…` and the requests (below). Read them all (`cd companion && npm run export`,
+`forms`; the pages in `<root>\forms\<id>\`: `page-N.html`, `after-….html.gz` gzipped) when learning to fill forms in. A removed vacancy keeps them (its row stays,
+marked removed): nothing is written into `deleted\`.
 - `lib/forms.ts` (panel) puts `form-recorder.js` into every frame and holds a port to each (`webNavigation`: new frames); the ports
   close with the panel and the recorders stop. Never a content script in the manifest. `lib/form-recorder.ts` = events,
   `lib/form-scan.ts` = reading the fields by labels, roles and groups (a site's classes only when a widget shows its answer no
@@ -23,15 +24,15 @@ first when a question came out wrong). Read all of them (`<root>\*\forms\*`, `<r
   `/forms` after its analysis, the whole record each time. The panel lists what was recorded ("📝", ✎ = by the user).
 - What follows a press, collected to learn later how each site shows that an application was sent (the user's decision, 2026-12-08:
   nothing is concluded from it now, no "sent" mark is set by it; to be compared later with the marks and receipts): every press of a
-  button once the form has begun, by the pointer or the keyboard (`presses` in form.json and form.md: time, text, address; a `submit`
+  button once the form has begun, by the pointer or the keyboard (`presses` in the record: time, text, address; a `submit`
   event right after one is the same press), the files put into its file fields with their SHA-256 (`files`; over 30 MB without it), and, read by the panel
   (`lib/forms.ts`) 2, 10 and 30 s after a press in the frame where it was (or the tab's own when that frame is gone),
   `after-<press>-<s>s.html.gz` (only when it differs from the one before: dedup; gzip, as it is for a script, ~10 times smaller)
-  and `network.json`: the tab's requests from 5 s before to 30 s after (`lib/form-traffic.ts`, `webRequest`, only observed;
+  and the requests (the form row's `network` column; `network.json` before the database): the tab's requests from 5 s before to 30 s after (`lib/form-traffic.ts`, `webRequest`, only observed;
   documents, XHR/fetch, pings; without images, styles, scripts): method, address (the path and the query's keys as they are, of its values
   only an operation's name: `op`, `operation`, `operationName`, any case), status, content types, of the body its size, form field names, file names and GraphQL operations,
   never a value. Closing the panel before 30 s loses the rest.
-- A field JobPanic filled in (below) has `filled` in form.json: the answer it put in; an answer not equal to it was corrected by the user.
+- A field JobPanic filled in (below) has `filled` in the record: the answer it put in; an answer not equal to it was corrected by the user.
 
 ## Forms prepared ahead and filled in (the user's decisions, 2026-12-15)
 Why: the user should not wait while the form is thought over, nor spend a click on Hirify's contacts. Data enough? The
@@ -64,8 +65,7 @@ application forms"), the rest are answered by the model from the facts, the prof
   the vacancy folder's resume on a click, its PDF once the changes are accepted, else the .docx copy, with «Принять все
   правки» and «Отклик отправлен» under it in one row; without a copy the click makes it as the template line's link does (the folder, Word), the user's
   decision, 2026-12-15). Each answer has `confidence`: sure, unsure or unknown, and `why` in the interface language; a choice must be
-  one of the field's options (`pickOption`), or it is unknown. Kept in the browser and sent to the companion into the
-  session as `form-prep.json` (`/sessions/:id/form-prep`, once the analysis has its session).
+  one of the field's options (`pickOption`), or it is unknown. Kept in the browser only (nothing read the companion's copy: no longer sent, 2026-12-16).
 - Filling: when the panel is open on a page whose address is the job's or its form's (`prepForUrl`, `postingKey`: `/apply`,
   `/application` cut off; not prepared yet: asked again every 10 s for 5 minutes, then with a change of a form), the first prepared form found is given to every frame's recorder (`watchForms(...).fill`),
   which fills the fields that are empty (not before the page's `load`, at most 5 s: Contact Form 7 on a cached page resets its form then), each once, also those that appear later (a step, a dialog), matched by key or

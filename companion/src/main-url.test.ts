@@ -2,8 +2,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import type { Application } from './applications.ts';
+import { type Application, writeApplication } from './applications.ts';
+import { store } from './store.ts';
 import { chooseMainUrl, listOriginal, setMainUrl } from './main-url.ts';
+import { putText, putDoc } from './test-texts.ts';
 
 const LI = 'https://www.linkedin.com/jobs/view/111';
 const HIRIFY = 'https://hirify.me/jobs/pm-acme';
@@ -40,15 +42,15 @@ it('reads the analyses, their searches and the forms of the folder', () => {
   const sessions = path.join(root, 'sessions');
   const session = (id: string, url: string, source?: object) => {
     fs.mkdirSync(path.join(sessions, id), { recursive: true });
-    fs.writeFileSync(path.join(sessions, id, 'meta.json'), JSON.stringify({ status: 'ok', url, createdAt: '2026-12-01' }));
-    fs.writeFileSync(path.join(sessions, id, 'vacancy.md'), '## Описание\ntext');
-    if (source) fs.writeFileSync(path.join(sessions, id, 'source.json'), JSON.stringify(source));
+    putDoc(path.join(sessions, id), 'meta.json', { status: 'ok', url, createdAt: '2026-12-01' });
+    putText(path.join(sessions, id), '## Описание\ntext');
+    if (source) putDoc(path.join(sessions, id), 'source.json', source);
   };
   session('2026-12-01_1', LI);
   const folder = path.join(root, 'Acme (PM)');
-  fs.mkdirSync(path.join(folder, 'forms', 'f1'), { recursive: true });
-  fs.writeFileSync(path.join(folder, 'forms', 'f1', 'form.json'), JSON.stringify({ url: HIRIFY, startedAt: '2026-12-01T10' }));
   const a = { urls: [LI, HIRIFY], sessionIds: ['2026-12-01_1'] } as Application;
+  writeApplication(folder, a);
+  store().prepare("INSERT INTO form (id, vacancy_id, body) VALUES ('f1', (SELECT id FROM vacancy WHERE folder = 'Acme (PM)'), ?)").run(JSON.stringify({ url: HIRIFY, startedAt: '2026-12-01T10' }));
   expect(setMainUrl(folder, a, sessions)).toBe(true);
   expect(a.mainUrl).toEqual({ url: HIRIFY, why: 'applied' });
   expect(setMainUrl(folder, a, sessions)).toBe(false);

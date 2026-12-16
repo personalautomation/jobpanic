@@ -1,9 +1,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type Application, findApplication, resyncApplications, scanApplications, writeApplication } from './applications.ts';
-import { findMatches, findSession, scanSessions } from './vacancy-match.ts';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { type Application, findApplication, importApplications, listApplications, setVacancyText, writeApplication } from './applications.ts';
+import { findMatches, findSession } from './vacancy-match.ts';
+import { forgetSession } from './session-docs.ts';
+import { putText, putDoc } from './test-texts.ts';
 
 const words = (p: string) => Array.from({ length: 80 }, (_, i) => `${p}${i}`).join(' ');
 const A = words('alpha');
@@ -18,8 +20,8 @@ describe('findMatches over saved sessions', () => {
   const save = (id: string, text: string, status = 'ok') => {
     const dir = path.join(root, id);
     fs.mkdirSync(dir);
-    fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({ url: `https://acme.com/${id}`, createdAt: id, status }));
-    fs.writeFileSync(path.join(dir, 'vacancy.md'), md(text));
+    putDoc(dir, 'meta.json', { url: `https://acme.com/${id}`, createdAt: id, status });
+    putText(dir, md(text));
   };
   const ids = (text: string, exclude?: string) => findMatches(root, { url: '', description: text }, exclude).map((m) => m.sessionId);
 
@@ -31,59 +33,39 @@ describe('findMatches over saved sessions', () => {
     save('4', A, 'error');
     expect(ids(A)).toEqual(['2', '1']);
     expect(ids(A, '2')).toEqual(['1']);
-    fs.rmSync(path.join(root, '1'), { recursive: true });
+    forgetSession(path.join(root, '1')); // a removal
     expect(ids(A)).toEqual(['2']);
-  });
-
-  it('retries a session that could not be read', () => {
-    fs.mkdirSync(path.join(root, '1'));
-    expect(ids(A)).toEqual([]);
-    fs.rmdirSync(path.join(root, '1'));
-    save('1', A);
-    expect(ids(A)).toEqual(['1']);
   });
 });
 
 describe('an id that is not found', () => {
   const save = (id: string, clientId?: string) => {
     fs.mkdirSync(path.join(root, id));
-    fs.writeFileSync(path.join(root, id, 'meta.json'), JSON.stringify({ url: '', createdAt: id, status: 'error', clientId }));
+    putDoc(path.join(root, id), 'meta.json', { url: '', createdAt: id, status: 'error', clientId });
   };
 
-  it('was deleted only when every session could be read', () => {
+  it('is a deleted one: a session is its row in the database, by its own id or the clientId', () => {
     save('S1', 'client-1');
     save('S2', 'client-2');
-    fs.mkdirSync(path.join(root, 'half-written'));
-    fs.writeFileSync(path.join(root, 'desktop.ini'), '');
-    const read = fs.readFileSync;
-    const broken = vi.spyOn(fs, 'readFileSync').mockImplementation(((f: string, ...a: any[]) => {
-      if (path.basename(path.dirname(f)) === 'S2') throw Object.assign(new Error('EIO'), { code: 'EIO' });
-      return (read as any)(f, ...a);
-    }) as any);
-    expect(scanSessions(root)).toMatchObject({ saved: [{ id: 'S1' }], unreadable: ['S2'] });
+    fs.mkdirSync(path.join(root, 'half-written')); // a folder without its row: not saved to the end
     expect(findSession(root, 'client-1')).toBe(path.join(root, 'S1'));
     expect(findSession(root, 'S2')).toBe(path.join(root, 'S2'));
-    expect(() => findSession(root, 'client-2')).toThrow('S2');
-    expect(() => findSession(root, 'deleted')).toThrow('S2');
-    broken.mockRestore();
-    expect(findSession(root, 'client-2')).toBe(path.join(root, 'S2'));
     expect(findSession(root, 'deleted')).toBeNull();
     expect(findSession(root, 'half-written')).toBeNull();
     expect(findSession(root, '..')).toBeNull();
   });
 
-  it('may be in a broken application.json, or in a missing root; one written by hand is seen once read again (the start)', async () => {
+  it('reads in the application found at the start (made before the database, a folder moved back), leaves a broken one', () => {
     save('sessions');
     fs.writeFileSync(path.join(root, 'desktop.ini'), '');
     for (const name of ['Acme (PM)', 'Beta (PM)']) fs.mkdirSync(path.join(root, name));
-    expect(scanApplications(root)).toEqual({ apps: [], unreadable: [] });
     fs.writeFileSync(path.join(root, 'Acme (PM)', 'application.json'), '{"sessionIds": [');
     fs.writeFileSync(path.join(root, 'Beta (PM)', 'application.json'), '{"sessionIds": ["S1"]}');
-    expect(scanApplications(root).apps).toEqual([]); // the index: no file there when last read
-    await resyncApplications(root);
-    expect(scanApplications(root)).toEqual({ apps: [{ folder: path.join(root, 'Beta (PM)'), app: { sessionIds: ['S1'] } }], unreadable: ['Acme (PM)'] });
-    const gone = path.join(root, 'gone');
-    expect(scanApplications(gone)).toEqual({ apps: [], unreadable: [gone] });
+    importApplications(root);
+    expect(listApplications(root)).toEqual([{ folder: path.join(root, 'Beta (PM)'), app: { sessionIds: ['S1'], urls: [] } }]);
+    expect(fs.existsSync(path.join(root, 'Beta (PM)', 'application.json'))).toBe(false);
+    expect(fs.existsSync(path.join(root, 'Acme (PM)', 'application.json'))).toBe(true);
+    importApplications(path.join(root, 'gone')); // no root: nothing
   });
 });
 
@@ -97,13 +79,12 @@ describe('findApplication over vacancy folders', () => {
     const folder = path.join(root, 'Acme (PM)');
     fs.mkdirSync(folder);
     writeApplication(folder, app);
-    expect(find(A)).toBeNull(); // no vacancy.md yet
-    fs.writeFileSync(path.join(folder, 'vacancy.md'), md(A));
+    expect(find(A)).toBeNull(); // no text yet
+    setVacancyText(folder, md(A));
     expect(find(A)?.app.status).toBe('prepared');
     writeApplication(folder, { ...app, status: 'applied' });
     expect(find(A)?.app.status).toBe('applied');
-    fs.writeFileSync(path.join(folder, 'vacancy.md'), md(B));
-    writeApplication(folder, { ...app, cvSessionId: 's2' });
+    setVacancyText(folder, md(B));
     expect(find(A)).toBeNull();
     expect(find(B)?.folder).toBe(folder);
   });

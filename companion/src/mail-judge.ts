@@ -258,7 +258,7 @@ export async function readOldFacts(apps: ApplicationRef[], d: MailDeps): Promise
   const lacking = (m: MailRef) => m.asks === undefined && !inTelegram(m.id) && !writerIsMe(m);
   for (const ref of apps.filter((a) => a.app.mail?.some(lacking)).slice(0, OLD_FACTS_PER_CHECK)) {
     const mail = [...ref.app.mail!].sort((a, b) => a.date.localeCompare(b.date));
-    const texts = mail.map((m) => readLetter(ref.folder, m));
+    const texts = mail.map(readLetter);
     try {
       const lines = mail.map((m, n) => [`--- LETTER ${n + 1}${writerIsMe(m) ? ' FROM ME' : ''}`, `Date: ${m.date}`, `From: ${m.from}`, `Subject: ${m.subject}`, '', (texts[n]?.text ?? '').slice(0, TEXT_FOR_MODEL)].join('\n'));
       const { result, costUsd } = await d.ask<{ letters: ({ letter: number } & Facts)[] }>(FACTS_SYSTEM(), `APPLICATION: ${ref.app.company}: ${ref.app.title}\n\n${lines.join('\n\n')}`, FACTS_SCHEMA);

@@ -1,11 +1,11 @@
-// The vacancy's main link, shown everywhere its link is: kept in application.json, since its inputs (each analysis's
-// source.json, the forms) are too many files to read for every list. Made again for one folder where they change.
-import fs from 'node:fs';
+// The vacancy's main link, shown everywhere its link is: kept in the application, since its inputs (each analysis's
+// source.json, the forms) are too many to read for every list. Made again for one folder where they change.
 import path from 'node:path';
 import type { SourceResult } from '../../shared/source.ts';
 import { type MainUrl, canonicalUrl, isAtsHost, isLink, sameLink } from '../../shared/urls.ts';
 import { errorText } from '../../shared/problems.ts';
 import { type Application, type ApplicationRef, hasAddress, listApplications, readApplication, writeApplication } from './applications.ts';
+import { formsOf } from './forms.ts';
 import { readSource } from './source.ts';
 import { savedSessions } from './vacancy-match.ts';
 
@@ -37,18 +37,6 @@ export function chooseMainUrl(app: Pick<Application, 'urls'>, pages: Page[], for
   return first ? { url: first, why: 'first' } : undefined;
 }
 
-function formsOf(folder: string): { url: string; startedAt: string }[] {
-  const dir = path.join(folder, 'forms');
-  if (!fs.existsSync(dir)) return [];
-  return fs.readdirSync(dir).flatMap((name) => {
-    try {
-      const { url, startedAt } = JSON.parse(fs.readFileSync(path.join(dir, name, 'form.json'), 'utf8'));
-      return [{ url, startedAt: startedAt ?? '' }];
-    } catch {
-      return []; // being written, or damaged
-    }
-  });
-}
 
 /**
  * Lists the folder's original among its addresses, as a folder is found by them (applicationOf): that page, opened in

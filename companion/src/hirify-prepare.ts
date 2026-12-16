@@ -5,8 +5,8 @@
 // an analysis made here (`ahead` in its meta.json) whose prompt
 // is not the one of now (`prompt`) is made again for every vacancy not decided yet. Nothing is decided by it: the vacancy
 // stays unread in Telegram and in the queue, and its analysis is no repeat of itself and stays off the dashboard until
-// the window has shown it (shown.json). The master copy is here, on the disk (<root>\hirify\, the sessions).
-import fs from 'node:fs';
+// the window has shown it (shown.json). The master copy is the database (store.ts: an item a row, the window's decisions a
+// document; <root>\hirify\*.json before it, read in at the start) and the sessions.
 import path from 'node:path';
 import { AHEAD, type Decisions, type HirifyDecisions, type Prepared, type QueueItem, decisionsOf, itemKey, letterPage, mailItem } from '../../shared/hirify.ts';
 import { HirifyGone, readHirifyVacancy } from './hirify-vacancy.ts';
@@ -21,35 +21,32 @@ import { hirifyQueue, telegramSetUp } from './telegram.ts';
 import { masterCvDirOf, rootDirOf, sessionsDirOf } from './routes/common.ts';
 import { analyzeVacancy } from './routes/analysis.ts';
 import { savedSessions } from './vacancy-match.ts';
-import { scanApplications } from './applications.ts';
+import { listApplications } from './applications.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { isRevealed } from './telegram-send.ts';
 import { syncUserMarks } from './user-marks.ts';
 import { messageOf } from '../../shared/problems.ts';
+import { readDoc, readIn, store, write, writeDoc } from './store.ts';
 
-const dir = (rootDir: string) => path.join(rootDir, 'hirify');
-const readJson = <T,>(file: string, empty: T): T => {
-  try {
-    return JSON.parse(fs.readFileSync(file, 'utf8')) as T;
-  } catch {
-    return empty;
-  }
-};
-/** By a rename: a write cut off never leaves half a file. */
-function writeJson(file: string, data: unknown): void {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(`${file}.tmp`, JSON.stringify(data, null, 2));
-  fs.renameSync(`${file}.tmp`, file);
+// `rootDir`: the root they belong to (its <root>\hirify\ of before the database).
+const DECISIONS = 'hirify-decisions';
+export const readDecisions = (_rootDir?: string): HirifyDecisions => ({ seen: [], ...readDoc<Partial<HirifyDecisions>>(DECISIONS) });
+export const writeDecisions = (_rootDir: string, d: HirifyDecisions) => writeDoc(DECISIONS, d);
+export const readPrepared = (_rootDir?: string): Record<string, Prepared> =>
+  Object.fromEntries((store().prepare('SELECT key, body FROM hirify_item').all() as { key: string; body: string }[]).map((r) => [r.key, JSON.parse(r.body)]));
+const putPrepared = (key: string, p: Prepared) =>
+  write(() => store().prepare('INSERT INTO hirify_item (key, body) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET body = excluded.body').run(key, JSON.stringify(p)));
+function update(_rootDir: string, key: string, p: Partial<Prepared> & Pick<Prepared, 'messageId' | 'slug'>): void {
+  write(() => {
+    const row = store().prepare('SELECT body FROM hirify_item WHERE key = ?').get(key) as { body: string } | undefined;
+    putPrepared(key, { ...({ status: 'waiting' } as const), ...(row && JSON.parse(row.body)), ...p });
+  });
 }
 
-export const readDecisions = (rootDir: string): HirifyDecisions => ({ seen: [], ...readJson<Partial<HirifyDecisions>>(path.join(dir(rootDir), 'decisions.json'), {}) });
-export const writeDecisions = (rootDir: string, d: HirifyDecisions) => writeJson(path.join(dir(rootDir), 'decisions.json'), d);
-export const readPrepared = (rootDir: string): Record<string, Prepared> => readJson(path.join(dir(rootDir), 'prepared.json'), {});
-const writePrepared = (rootDir: string, p: Record<string, Prepared>) => writeJson(path.join(dir(rootDir), 'prepared.json'), p);
-function update(rootDir: string, key: string, p: Partial<Prepared> & Pick<Prepared, 'messageId' | 'slug'>): void {
-  const all = readPrepared(rootDir);
-  all[key] = { ...({ status: 'waiting' } as const), ...all[key], ...p };
-  writePrepared(rootDir, all);
+/** At the start: <root>\hirify\prepared.json and decisions.json of before the database read in and removed. */
+export function importHirify(rootDir: string): void {
+  readIn(path.join(rootDir, 'hirify', 'prepared.json'), (text) => write(() => Object.entries(JSON.parse(text) as Record<string, Prepared>).forEach(([k, p]) => putPrepared(k, p))));
+  readIn(path.join(rootDir, 'hirify', 'decisions.json'), (text) => writeDecisions(rootDir, JSON.parse(text)));
 }
 
 /** The queue as the window has it: Hirify's vacancies and the letters, by date. */
@@ -61,7 +58,7 @@ async function queueOf(s: SavedSettings): Promise<QueueItem[]> {
 
 /**
  * The decisions of the items, from the vacancies' attributes as the companion has them (`decisionsOf`): the window's "read",
- * the outcomes and "Later" of vacancies without a folder (user-marks.json, the browser's copy), the reveal (hirify.json of
+ * the outcomes and "Later" of vacancies without a folder (user-marks.ts, the browser's copy), the reveal (hirify.json of
  * the analysis), taken down, and a page of any folder (it was sent, set an outcome or opened a resume: decided here, even
  * though the extension may count it not decided; then the window shows it, prepared when it is on the screen).
  */
@@ -171,16 +168,16 @@ async function run(): Promise<void> {
     const rootDir = rootDirOf(s);
     // Cut off with the process before (one at a time here): to do again.
     const before = readPrepared(rootDir);
-    for (const p of Object.values(before)) if (p.status === 'reading' || p.status === 'analysing') p.status = 'waiting';
+    for (const [k, p] of Object.entries(before)) if (p.status === 'reading' || p.status === 'analysing') putPrepared(k, { ...p, status: 'waiting' });
     let items = await queueOf(s);
     const keys = new Set(items.map(itemKey));
     // Out of the queue: forgotten (its analysis stays a session: shown or not, it is the vacancy's).
-    writePrepared(rootDir, Object.fromEntries(Object.entries(before).filter(([k]) => keys.has(k))));
+    write(() => Object.keys(before).filter((k) => !keys.has(k)).forEach((k) => store().prepare('DELETE FROM hirify_item WHERE key = ?').run(k)));
     const d = readDecisions(rootDir);
     writeDecisions(rootDir, { ...d, seen: d.seen.filter((k) => keys.has(k)) }); // a letter decided is out of the queue: its "read" too
     const tried = new Set<string>();
     // The pages of the folders: once a run and when the window moved.
-    const folderPages = () => new Set(scanApplications(rootDir).apps.flatMap(({ app }) => app.urls.map(canonicalUrl)).filter(Boolean)); // a list's address has none
+    const folderPages = () => new Set(listApplications(rootDir).flatMap(({ app }) => app.urls.map(canonicalUrl)).filter(Boolean)); // a list's address has none
     let pages = new Set<string>(); // read on the first pass: `moved` is set by every start
     for (;;) {
       if (moved) {

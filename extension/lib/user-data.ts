@@ -1,5 +1,5 @@
 // The user's marks of no folder, on disk too (the user's decision, 2026-12-05: what can be lost with the browser goes to
-// the disk): the outcomes, interview rounds and "Later" (the Hirify window's) of vacancies without a folder (lib/duplicates.ts), as <root>/user-marks.json (the companion's user-marks.ts). Every change sets the time of
+// the disk): the outcomes, interview rounds and "Later" (the Hirify window's) of vacancies without a folder (lib/duplicates.ts), in the companion's database (its user-marks.ts). Every change sets the time of
 // the browser's copy and sends it; each sync sends it too and takes the disk's when that is newer (a new browser).
 import type { Later, UserMarks } from '../../shared/marks.ts';
 import { MARK_KEYS, duplicateKey } from './marks-of.ts';

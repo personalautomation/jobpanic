@@ -1,9 +1,9 @@
 // The audit page of the dashboard: everything the extension did in Gmail (the trash, the label of the configuration), from
 // the audit journal (audit.ts), and what is linked where (letters, addresses, the user's no's), to check it.
 // What was done before the journal existed is made from what was saved: the trash time of each letter in
-// application.json and in the letters taken away, the labels of the last check's report.
+// the applications and in the letters taken away, the labels of the last check's report.
 import { type AuditEntry, type AuditLetter, type MailAudit, type MailBrief, gmailUrl, inTelegram, telegramThreadUrl, trashWanted } from '../../shared/mail.ts';
-import { scanApplications } from './applications.ts';
+import { listApplications } from './applications.ts';
 import { readAudit } from './audit.ts';
 import { briefly, knownMailbox, readState, unknownLetter, vacancyOf } from './mail-state.ts';
 
@@ -11,7 +11,7 @@ const isTime = (t?: string) => !!t && t !== 'wanted';
 const vacancy = ({ application, company, title }: AuditLetter) => ({ application, company, title });
 
 export function mailAudit(rootDir: string): MailAudit {
-  const { apps } = scanApplications(rootDir);
+  const apps = listApplications(rootDir);
   const state = readState(rootDir);
   const journal = readAudit(rootDir); // every channel: Telegram's sendings are shown with Gmail's changes
   const journaled = new Set(journal.flatMap((e) => (e.ok && e.letter ? [`${e.action} ${e.letter.id}`] : [])));

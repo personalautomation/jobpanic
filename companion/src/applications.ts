@@ -8,11 +8,11 @@ import { SAME_SIMILARITY } from '../../shared/match.ts';
 import { shingleSimilarity, shingles } from '../../shared/similarity.ts';
 import type { EmailDraft, TelegramChatLink, TelegramSent } from '../../shared/telegram.ts';
 import { type MainUrl, canonicalUrl } from '../../shared/urls.ts';
-import { isMissing, savedDescription } from './vacancy-match.ts';
-import { indexed, remember, resyncIndex } from './app-index.ts';
+import { savedDescription } from './vacancy-match.ts';
+import { readIn, readInAll, store, write } from './store.ts';
 import { tr } from '../../shared/i18n.ts';
 
-/** application.json in each vacancy folder: the folder describes itself; app-index.ts keeps a copy to scan quickly. */
+/** A vacancy folder's application: a row of the database (store.ts), application.json until 2026-12-16. */
 export interface Application extends Markable {
   createdAt: string;
   company: string;
@@ -46,6 +46,8 @@ export interface Application extends Markable {
   telegram?: { sent?: TelegramSent[]; contacts?: string[]; removed?: string[]; chats?: TelegramChatLink[] };
   /** Gmail drafts of the application (mail-draft.ts); the user sends them. */
   emailDrafts?: EmailDraft[];
+  /** The folder (its name) of the same vacancy this one was joined to (join.ts): then this one is in no list. */
+  duplicateOf?: string;
 }
 
 export interface ApplicationRef {
@@ -63,85 +65,172 @@ export const shownSession = (app: Application) => app.cvSessionId ?? app.session
 /** The vacancy as reports and the audit journal name it. */
 export const reportedOf = (app: Application): ReportedApplication => ({ application: shownSession(app), company: app.company, title: app.title });
 
-const FILE = 'application.json';
+// Kept in the database (store.ts, docs/storage.md), by the folder's name: the folder is under the root, which may be moved.
+// Its analyses and letters are in tables of their own (each of one vacancy only: a second one is refused); the rest of it
+// is its `body`; its text is `vacancy_text`. A folder renamed or deleted by hand keeps its row under the old name: said at
+// the start (server.ts), never made again (mail-save.ts). A removed vacancy keeps its row, marked (`removeApplication`).
+const nameOf = (folder: string) => path.basename(folder);
 
-/** From the file, which the index then takes (a change made by hand). */
-export function readApplication(folder: string): Application | null {
-  try {
-    const body = fs.readFileSync(path.join(folder, FILE), 'utf8');
-    const app = JSON.parse(body) as Application | null;
-    remember(folder, body);
-    return app;
-  } catch {
-    return null;
-  }
+/** The applications of the vacancies `where` picks (`v` is the vacancy), with what links them, by folder name. */
+function load(where: string, ...args: string[]): { name: string; app: Application }[] {
+  const d = store();
+  const rows = d.prepare(`SELECT v.id, v.folder, m.folder AS main, v.body FROM vacancy v LEFT JOIN vacancy m ON m.id = v.duplicate_of WHERE ${where} ORDER BY v.folder`).all(...args) as { id: number; folder: string; main: string | null; body: string }[];
+  // A removed one's body has its analyses and letters (`removeApplication`); the others' are in their tables.
+  const byId = new Map(rows.map((r) => [r.id, { name: r.folder, app: { urls: [], sessionIds: [], ...JSON.parse(r.body), ...(r.main && { duplicateOf: r.main }) } as Application }]));
+  const children = (table: string, cols: string) =>
+    d.prepare(`SELECT vacancy_id AS id, ${cols} FROM ${table} WHERE vacancy_id IN (SELECT id FROM vacancy v WHERE ${where}) ORDER BY vacancy_id, n`).all(...args) as { id: number; [k: string]: string | number }[];
+  for (const r of children('vacancy_session', 'session_id')) byId.get(r.id)!.app.sessionIds.push(r.session_id as string);
+  for (const r of children('letter', 'body')) (byId.get(r.id)!.app.mail ??= []).push(JSON.parse(r.body as string));
+  return [...byId.values()];
 }
+
+/** Of a removed vacancy too (its name is taken: makeFolder). */
+export const readApplication = (folder: string): Application | null => load('v.folder = ?', nameOf(folder))[0]?.app ?? null;
+
+/** Every application (not those that are a duplicate of another: join.ts, nor a removed one), by folder name. */
+export const listApplications = (rootDir: string): ApplicationRef[] =>
+  load('v.duplicate_of IS NULL AND v.removed_at IS NULL').map(({ name, app }) => ({ folder: path.join(rootDir, name), app }));
+
+/** Refuses a folder renamed or deleted by hand (the user's decision, 2026-12-16): what is put there would be nowhere. */
+export function onDisk(folder: string): void {
+  if (!fs.existsSync(folder)) throw new Error(tr(`Папки ${path.basename(folder)} нет на диске: её переименовали или удалили.`, `The folder ${path.basename(folder)} is not on the disk: it was renamed or deleted.`));
+}
+
+/** The names of every vacancy's folder, duplicates too. */
+export const allFolders = (): string[] => (store().prepare('SELECT folder FROM vacancy WHERE removed_at IS NULL').all() as { folder: string }[]).map((r) => r.folder);
+
+/** The folders joined to this one as its duplicates. */
+export const duplicatesOf = (folder: string): string[] =>
+  load('v.removed_at IS NULL AND v.duplicate_of = (SELECT id FROM vacancy WHERE folder = ?)', nameOf(folder)).map((r) => path.join(path.dirname(folder), r.name));
+
+const refused = (e: unknown): never => {
+  const m = (e as Error)?.message ?? '';
+  if (m.includes('vacancy_session.session_id'))
+    throw new Error(tr('Этот анализ уже в папке другой вакансии: объедините их («🔗 Дубликат»).', 'This analysis is in another vacancy\'s folder already: join them (“🔗 Duplicate”).'));
+  if (m.includes('letter.message_id')) throw new Error(tr('Это письмо уже привязано к другой вакансии.', 'This letter is linked to another vacancy already.'));
+  throw e;
+};
 
 export function writeApplication(folder: string, app: Application): void {
-  const body = JSON.stringify(app, null, 2) + '\n';
-  fs.writeFileSync(path.join(folder, FILE), body);
-  remember(folder, body);
-}
-
-/** From the index (app-index.ts), read from the disk the first time; throws when the file cannot be read or parsed. */
-function readIndexed(folder: string): Application | null {
-  let body = indexed(folder);
-  if (body === undefined) {
-    try {
-      body = fs.readFileSync(path.join(folder, FILE), 'utf8');
-      JSON.parse(body);
-    } catch (e) {
-      if (!isMissing(e)) throw e;
-      body = null;
-    }
-    remember(folder, body);
+  const { sessionIds, mail, duplicateOf, ...rest } = app;
+  // An empty list stays a list (`mail: []` is not "never checked").
+  const body = JSON.stringify({ ...rest, ...(mail && { mail: [] }) });
+  try {
+    write(() => {
+      const d = store();
+      const main = duplicateOf ? (d.prepare('SELECT id FROM vacancy WHERE folder = ?').get(duplicateOf) as { id: number } | undefined)?.id : null;
+      if (main === undefined) throw new Error(`${duplicateOf}: ${tr('папка, дублем которой это помечено, не найдена', 'the folder this is marked a duplicate of was not found')}`);
+      const { id } = d
+        .prepare('INSERT INTO vacancy (folder, duplicate_of, body) VALUES (?, ?, ?) ON CONFLICT(folder) DO UPDATE SET duplicate_of = excluded.duplicate_of, body = excluded.body RETURNING id')
+        .get(nameOf(folder), main, body) as { id: number };
+      for (const t of ['vacancy_session', 'letter']) d.prepare(`DELETE FROM ${t} WHERE vacancy_id = ?`).run(id);
+      const session = d.prepare('INSERT INTO vacancy_session (session_id, vacancy_id, n) VALUES (?, ?, ?)');
+      sessionIds?.forEach((x, n) => session.run(x, id, n));
+      const letter = d.prepare('INSERT INTO letter (message_id, vacancy_id, n, thread_id, date, body) VALUES (?, ?, ?, ?, ?, ?)');
+      mail?.forEach((x, n) => letter.run(x.id, id, n, x.threadId, x.date, JSON.stringify(x)));
+    });
+  } catch (e) {
+    refused(e);
   }
-  return body === null ? null : JSON.parse(body);
 }
 
-/** At the companion's start: application.json changed by hand. */
-export const resyncApplications = (rootDir: string) => resyncIndex(rootDir, FILE);
-
-/** Every application, and the folders whose application.json is there but cannot be read now (a missing root is one). */
-export function scanApplications(rootDir: string): { apps: ApplicationRef[]; unreadable: string[] } {
-  const apps: ApplicationRef[] = [];
-  const unreadable: string[] = [];
-  if (!fs.existsSync(rootDir)) return { apps, unreadable: [rootDir] };
-  for (const name of fs.readdirSync(rootDir))
-    try {
-      const folder = path.join(rootDir, name);
-      const app = readIndexed(folder);
-      if (app) apps.push({ folder, app });
-    } catch (e) {
-      if (!isMissing(e)) unreadable.push(name);
-    }
-  return { apps, unreadable };
+/**
+ * A removed vacancy (remove.ts): its row stays, marked, out of every list, with its text and forms; its analyses and
+ * letters go into its body, so that each may belong to another vacancy later (a thread linked again by hand).
+ */
+export function removeApplication(folder: string, at: string): void {
+  const app = readApplication(folder);
+  if (!app) return;
+  const { duplicateOf: _, ...body } = app;
+  write(() => {
+    const d = store();
+    const { id } = d.prepare('SELECT id FROM vacancy WHERE folder = ?').get(nameOf(folder)) as { id: number };
+    for (const t of ['vacancy_session', 'letter']) d.prepare(`DELETE FROM ${t} WHERE vacancy_id = ?`).run(id);
+    d.prepare('UPDATE vacancy SET removed_at = ?, body = ? WHERE id = ?').run(at, JSON.stringify(body), id);
+  });
 }
 
-export const listApplications = (rootDir: string) => scanApplications(rootDir).apps;
+const FILE = 'application.json';
 
-// application.json comes from the index (app-index.ts), the folder's vacancy.md is kept in memory, as the shingles
-// it is compared by (built once, not on every lookup): /mnt/c is slow from WSL, and a stat costs about as much as a read.
-// The companion replaces vacancy.md only when it rebuilds the resume copy, and changes cvSessionId right after, so that
-// is part of the key.
-const savedTexts = new Map<string, Set<string>>();
-
-/** After the folder's vacancy.md was changed by hand (edit.ts). */
-export function forgetSavedText(folder: string): void {
-  for (const key of savedTexts.keys()) if (key.startsWith(`${folder}|`)) savedTexts.delete(key);
-}
-
-/** Shingles of the folder's vacancy text; null without vacancy.md (not remembered: it may appear later). */
-function vacancyShingles({ folder, app }: ApplicationRef): Set<string> | null {
-  const key = `${folder}|${app.createdAt}|${app.cvSessionId ?? ''}`;
-  let text = savedTexts.get(key);
-  if (text === undefined) {
-    const md = path.join(folder, 'vacancy.md');
-    if (!fs.existsSync(md)) return null;
-    text = shingles(savedDescription(fs.readFileSync(md, 'utf8')));
-    savedTexts.set(key, text);
+/**
+ * At the start: application.json found in a folder of the root (one made before the database) is read in, replacing its
+ * row, and removed. Synchronous: nothing must look for a folder meanwhile.
+ * One that cannot be read, or whose analysis or letter is another vacancy's, is left and said in the journal.
+ */
+export function importApplications(rootDir: string): void {
+  let names: string[];
+  try {
+    names = fs.readdirSync(rootDir);
+  } catch {
+    return; // no root (yet)
   }
-  return text;
+  const files = names.map((name) => ({ name, file: path.join(rootDir, name, FILE) })).filter(({ file }) => fs.existsSync(file) || fs.existsSync(`${file}.importing`));
+  // A duplicate after the folder it names.
+  const isDup = (f: { file: string }) => {
+    try {
+      return !!JSON.parse(fs.readFileSync(fs.existsSync(f.file) ? f.file : `${f.file}.importing`, 'utf8')).duplicateOf;
+    } catch {
+      return false;
+    }
+  };
+  for (const { name, file } of files.sort((a, b) => Number(isDup(a)) - Number(isDup(b))))
+    readIn(file, (text) => writeApplication(path.join(rootDir, name), JSON.parse(text)));
+}
+
+const FOLDER_TEXT = 'vacancy.md'; // where the text was before the database, read in at the start (`importVacancyTexts`)
+
+/** The vacancy's text (as vacancy.md had it: «## Описание» is what the readers split on), null when it has none. */
+export function vacancyText(folder: string): string | null {
+  const row = store().prepare('SELECT t.text FROM vacancy_text t JOIN vacancy v ON v.id = t.vacancy_id WHERE v.folder = ?').get(nameOf(folder)) as { text: string } | undefined;
+  return row?.text ?? null;
+}
+
+/** Of a vacancy whose row is written. */
+export function setVacancyText(folder: string, text: string): void {
+  const row = store().prepare('SELECT id FROM vacancy WHERE folder = ?').get(nameOf(folder)) as { id: number } | undefined;
+  if (!row) throw new Error(`${nameOf(folder)}: ${tr('вакансия не найдена', 'the vacancy was not found')}`);
+  write(() => store().prepare('INSERT INTO vacancy_text (vacancy_id, text) VALUES (?, ?) ON CONFLICT(vacancy_id) DO UPDATE SET text = excluded.text').run(row.id, text));
+  savedTexts.delete(folder);
+}
+
+/** The lines of the template the folder's resume copy was made from (`CvLine[]`, cv-diff.ts), null when not kept. */
+export function masterLines<T>(folder: string): T | null {
+  const row = store().prepare('SELECT m.lines FROM vacancy_master m JOIN vacancy v ON v.id = m.vacancy_id WHERE v.folder = ?').get(nameOf(folder)) as { lines: string } | undefined;
+  return row ? (JSON.parse(row.lines) as T) : null;
+}
+
+/** Of a vacancy whose row is written. */
+export function setMasterLines(folder: string, lines: unknown): void {
+  const row = store().prepare('SELECT id FROM vacancy WHERE folder = ?').get(nameOf(folder)) as { id: number } | undefined;
+  if (!row) throw new Error(`${nameOf(folder)}: ${tr('вакансия не найдена', 'the vacancy was not found')}`);
+  write(() => store().prepare('INSERT INTO vacancy_master (vacancy_id, lines) VALUES (?, ?) ON CONFLICT(vacancy_id) DO UPDATE SET lines = excluded.lines').run(row.id, JSON.stringify(lines)));
+}
+
+/**
+ * At each start, of the folders whose vacancy has no text yet (one made before the database, or whose application.json
+ * was just read in; the others cost nothing on the slow disk): vacancy.md and master.json read in and removed;
+ * analysis-session.txt, which only listed the analyses (the vacancy's page lists them), removed.
+ */
+export function importVacancyTexts(all: string[]): void {
+  const texted = new Set((store().prepare('SELECT v.folder FROM vacancy v JOIN vacancy_text t ON t.vacancy_id = v.id').all() as { folder: string }[]).map((r) => r.folder));
+  const folders = all.filter((f) => !texted.has(nameOf(f)));
+  readInAll(folders.map((f) => path.join(f, FOLDER_TEXT)), (file, text) => setVacancyText(path.dirname(file), text));
+  readInAll(folders.map((f) => path.join(f, 'master.json')), (file, text) => setMasterLines(path.dirname(file), JSON.parse(text)));
+  for (const f of folders)
+    try {
+      fs.rmSync(path.join(f, 'analysis-session.txt'), { force: true });
+    } catch {} // held: harmless, nothing reads it
+}
+
+// The shingles each text is compared by, built once (not on every lookup); a text set anew forgets them.
+const savedTexts = new Map<string, Set<string> | null>();
+
+function vacancyShingles({ folder }: ApplicationRef): Set<string> | null {
+  if (!savedTexts.has(folder)) {
+    const text = vacancyText(folder);
+    savedTexts.set(folder, text === null ? null : shingles(savedDescription(text)));
+  }
+  return savedTexts.get(folder)!;
 }
 
 /**
@@ -180,14 +269,15 @@ export function applicationFolderName(company: string, title: string, at = new D
 /** A new vacancy folder under this name; another one of the same company and title in the same minute is numbered. */
 export function makeFolder(rootDir: string, name: string): string {
   let folder = path.join(rootDir, name);
-  for (let n = 2; fs.existsSync(folder); n++) folder = path.join(rootDir, `${name} (${n})`);
+  // Nor the name of a row whose folder is gone (renamed by hand): it would be taken for this one.
+  for (let n = 2; fs.existsSync(folder) || readApplication(folder); n++) folder = path.join(rootDir, `${name} (${n})`);
   fs.mkdirSync(folder, { recursive: true });
   return folder;
 }
 
 export function updateApplication(folder: string, change: (app: Application) => void): Application {
   const app = readApplication(folder);
-  if (!app) throw new Error(tr('В папке вакансии нет application.json.', 'The vacancy folder has no application.json.'));
+  if (!app) throw new Error(tr('Отклик этой папки не найден.', 'The application of this folder was not found.'));
   change(app);
   sentByProof(app); // every change of the letters or of the mark
   writeApplication(folder, app);

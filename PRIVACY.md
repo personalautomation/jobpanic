@@ -11,15 +11,19 @@ On your own computer only:
 
 - in the browser (the extension's storage and IndexedDB): settings, keys, copies of analyses, waiting marks;
 - in your folder (by default `Downloads\JobPanic`), written by the local companion on `127.0.0.1`: analyses,
-  vacancy folders, resumes, saved letters, recorded application forms, the Hirify queue's state (`hirify\`), the problem log;
+  vacancy folders, resumes, the problem log;
 - in WSL, a copy of the extension's settings the companion needs for the work it does by itself (preparing the Hirify
   queue ahead): the analysis's settings, your Claude API key and your Hirify key (`~/.config/jobpanic/settings.json`),
   readable only by your user;
 - in WSL, when you sign in to Telegram: the session (`~/.local/share/jobpanic/tdlib`) and your app's api_id and api_hash
   (`~/.config/jobpanic/telegram.json`), readable only by your user. Never in the browser;
-- in WSL, a copy of each vacancy folder's `application.json`, to find them quickly (`~/.local/state/jobpanic/index.db`).
+- in WSL, the companion's database (`~/.local/state/jobpanic/jobpanic.db`): each vacancy's application (its links,
+  analyses, status, notes) and text, the text of each analysed vacancy, the vacancies you removed (kept, hidden), the letters linked to vacancies or kept to be linked (their texts too), the recorded
+  application forms (their pages' markup as files in the folder, `forms\`), the state of the letters' check and the journal of changes
+  (🔍 Audit), your marks of vacancies without a folder, the Hirify queue's state, each analysis's state (its details, the original posting found, what Hirify revealed) and the template a resume copy was made from; and a copy of it in your Windows Documents folder
+  (`Documents\JobPanic\jobpanic.db`; when OneDrive backs Documents up, it is in your OneDrive too).
 
-You can delete any of it at any time: remove the extension, the folder and `~/.local/state/jobpanic`.
+You can delete any of it at any time: remove the extension, the folder, `~/.local/state/jobpanic` and `Documents\JobPanic`.
 
 ## What leaves your computer
 
@@ -65,7 +69,7 @@ For a vacancy whose analysis scores above 50 (not on LinkedIn), its application 
 - **The employer's page** is opened in a minimized window of its own, as if you had opened it; its form's questions are
   read (its "Apply" button may be pressed to get to the form). Nothing is typed into it and nothing is sent there.
 - **Claude** gets the form's questions with your "Answers for application forms", your profile and resumes and the
-  vacancy, and answers them. The answers are kept with the analysis on your computer, and put into the form only when
+  vacancy, and answers them. The answers are kept in the browser on your computer, and put into the form only when
   you open it with the panel; the form is never sent by JobPanic.
 
 ## Permissions

@@ -7,7 +7,9 @@ import type { PostProcessed } from '../../shared/analysis.ts';
 import { RULES_DIR, WIN_HOME, ruleFile, toWindowsPath } from './config.ts';
 import { type PageCapture, type Rules, isLocalRule } from '../../shared/prompt.ts';
 import { tr } from '../../shared/i18n.ts';
-import { vacancyMd } from './vacancy-match.ts';
+import { setSessionText, vacancyMd } from './vacancy-match.ts';
+import { allMetas, sessionDoc, setSessionDoc } from './session-docs.ts';
+import { write } from './store.ts';
 
 export interface SessionMeta {
   id: string;
@@ -83,9 +85,9 @@ export function stamp(d: Date): string {
 }
 
 /**
- * Writes one folder per analysis: everything needed to explain it later or to improve the prompts.
- * meta.json is written last and appears whole: it marks a complete session. Every reader (the repeats, the history, sessionDir)
- * skips a folder without it, so an analysis only half written is not taken for a saved one.
+ * Writes one folder per analysis: everything needed to explain it later or to improve the prompts. Its meta and text go
+ * into the database last, in one transaction (session-docs.ts): the meta's row marks a saved session, so an analysis only
+ * half written is not taken for one (its folder is written over by the next of the same name).
  */
 export function saveSession(i: SessionInput): { id: string; dir: string } {
   const now = i.at ?? new Date();
@@ -94,7 +96,7 @@ export function saveSession(i: SessionInput): { id: string; dir: string } {
   // Two analyses finishing in the same second must not share a folder. One half written before is written over.
   const base = `${stamp(now)}_${slug(company, 30)}_${slug(title)}`;
   let id = base;
-  for (let n = 2; fs.existsSync(path.join(i.sessionsDir, id, 'meta.json')); n++) id = `${base}_${n}`;
+  for (let n = 2; sessionDoc(path.join(i.sessionsDir, id), 'meta.json'); n++) id = `${base}_${n}`;
   const dir = path.join(i.sessionsDir, id);
   fs.mkdirSync(path.join(dir, 'rules-snapshot'), { recursive: true });
 
@@ -121,7 +123,6 @@ export function saveSession(i: SessionInput): { id: string; dir: string } {
   const w = (f: string, data: string) => fs.writeFileSync(path.join(dir, f), data);
   // The page as captured, to see why the text came out as it did.
   if (i.page.html) w('page.html', i.page.html); // already stripped of scripts, styles, JSON blobs and capped in the page
-  w('vacancy.md', vacancyMd({ ...i.page, title, company }));
   w('prompt-system.md', i.system);
   w('prompt-user.md', i.user);
   if (i.raw !== undefined) w('response.json', JSON.stringify(i.raw, null, 2));
@@ -135,8 +136,10 @@ export function saveSession(i: SessionInput): { id: string; dir: string } {
   w(path.join('rules-snapshot', 'config.json'), JSON.stringify(i.config ?? config(), null, 2));
   w('CLAUDE.md', sessionInstructions(dir));
   // Last and at once, see above.
-  w('meta.json.tmp', JSON.stringify(meta, null, 2));
-  fs.renameSync(path.join(dir, 'meta.json.tmp'), path.join(dir, 'meta.json'));
+  write(() => {
+    setSessionText(dir, vacancyMd({ ...i.page, title, company }));
+    setSessionDoc(dir, 'meta.json', meta);
+  });
   return { id, dir };
 }
 
@@ -174,9 +177,8 @@ export function sessionInstructions(dir: string): string {
 Файлы:
 - report.md — отчёт, который пользователь видел в панели Chrome.
 - result.json — ответ модели после обработки кодом (ответы, уверенность, цитаты, ключевые слова шага A, текст B, предупреждения).
-- vacancy.md — текст вакансии, снятый со страницы.
-- prompt-system.md, prompt-user.md — промпт ровно в том виде, в каком он ушёл модели.
-- response.json — сырой ответ провайдера; meta.json — провайдер, модель, effort, время ответа модели; timings.json — время этапов (если есть).
+- prompt-user.md — текст вакансии, снятый со страницы, ровно как ушёл модели; prompt-system.md — остальной промпт.
+- response.json — сырой ответ провайдера; timings.json — время этапов (если есть).
 - chat.md — чат пользователя об этом анализе в браузере, если был (модель там правил не меняла, только предлагала правки).
 - rules-snapshot/ — правила на момент анализа, с config.json (конфигурация пользователя). Действующие правила (их и правим): ${toWindowsPath(RULES_DIR)}
   (из Ubuntu тот же путь: ${RULES_DIR}). Если рядом с файлом есть его копия X.local.md (или .json), действует и правится она.
@@ -190,7 +192,7 @@ export function sessionInstructions(dir: string): string {
 - в терминале Ubuntu: ${chatsDir(os.homedir(), dir)} (из Windows: ${toWindowsPath(chatsDir(os.homedir(), dir))})
 Файл самого этого чата (самый свежий в папке приложения, где он идёт) — не прошлый чат.
 
-В начале разговора (твоих ответов в нём ещё нет): прочитай report.md, result.json, vacancy.md, а также feedback.md и chat.md (если
+В начале разговора (твоих ответов в нём ещё нет): прочитай report.md, result.json, prompt-user.md (если есть), а также feedback.md и chat.md (если
 есть). Сначала посмотри список файлов в папке. Читай каждый файл отдельно инструментом Read, не объединяй их в одной
 команде; feedback.md и chat.md — только если они есть. Если вывод обрезан (например, есть метка truncated) или файл
 прочитан не до конца, дочитай пропущенное до ответа. Если есть прошлые чаты, прочитай самый свежий из них по времени изменения, в обеих папках, кроме файла этого
@@ -208,41 +210,19 @@ export function sessionInstructions(dir: string): string {
 }
 
 /** The newest `limit` sessions for History; one made ahead for the Hirify queue and not shown yet is not one of them. */
-export function listSessions(sessionsDir: string, limit = 50): SessionMeta[] {
-  if (!fs.existsSync(sessionsDir)) return [];
-  const out: SessionMeta[] = [];
-  for (const d of fs.readdirSync(sessionsDir).sort().reverse()) {
-    if (out.length >= limit) break;
-    try {
-      const meta = JSON.parse(fs.readFileSync(path.join(sessionsDir, d, 'meta.json'), 'utf8')) as SessionMeta;
-      if (!meta.ahead || shownAt(path.join(sessionsDir, d))) out.push(meta);
-    } catch {}
-  }
-  return out;
-}
+export const listSessions = (sessionsDir: string, limit = 50): SessionMeta[] =>
+  allMetas().reverse().filter((m) => !m.ahead || shownAt(path.join(sessionsDir, m.id))).slice(0, limit);
 
 /**
- * When the analysis was shown to the user (the Hirify window: one made ahead comes to the dashboard then). Its own file:
- * meta.json never changes once saved (vacancy-match.ts keeps it in memory).
+ * When the analysis was shown to the user (the Hirify window: one made ahead comes to the dashboard then). Apart from its
+ * meta, which never changes once saved (vacancy-match.ts keeps it in memory).
  */
-export const SHOWN_FILE = 'shown.json';
-/** Found ones only (written once, never changed): every /memory asks of each analysis made ahead. */
-const shownKnown = new Map<string, string>();
-export function shownAt(dir: string): string | undefined {
-  if (shownKnown.has(dir)) return shownKnown.get(dir);
-  try {
-    const at = (JSON.parse(fs.readFileSync(path.join(dir, SHOWN_FILE), 'utf8')) as { at?: string }).at;
-    if (at) shownKnown.set(dir, at);
-    return at;
-  } catch {
-    return undefined;
-  }
-}
+export const shownAt = (dir: string): string | undefined => sessionDoc<{ at?: string }>(dir, 'shown.json')?.at;
 /** The first time only. */
 export function markShown(dir: string, at = new Date()): string {
   const had = shownAt(dir);
   if (had) return had;
-  fs.writeFileSync(path.join(dir, SHOWN_FILE), JSON.stringify({ at: at.toISOString() }, null, 2));
+  setSessionDoc(dir, 'shown.json', { at: at.toISOString() });
   return at.toISOString();
 }
 
@@ -252,6 +232,6 @@ export const isSessionId = (id: string): boolean => /^\w[\w.-]*$/.test(id);
 export function sessionDir(sessionsDir: string, id: string): string {
   if (!isSessionId(id)) throw new Error(tr('Некорректный id сессии.', 'Invalid session id.'));
   const dir = path.join(sessionsDir, id);
-  if (!fs.existsSync(path.join(dir, 'meta.json'))) throw new Error(tr('Сессия не найдена.', 'Session not found.'));
+  if (!sessionDoc(dir, 'meta.json')) throw new Error(tr('Сессия не найдена.', 'Session not found.'));
   return dir;
 }

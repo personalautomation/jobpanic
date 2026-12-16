@@ -29,8 +29,6 @@ export interface PrepDeps {
   applications: () => Promise<{ ids: string[]; accepted: boolean }[]>;
   /** The model's answers (from the browser with an API key, else by the companion). */
   answer: (system: string, user: string) => Promise<FormReply>;
-  /** To the companion, into the analysis's session (form-prep.json); false when it is off (sent later). */
-  save: (p: PreparedForm) => Promise<boolean>;
 }
 
 const LOAD_MS = 25_000;
@@ -208,21 +206,6 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
   return out;
 }
 
-/** The prepared forms the companion has not saved yet. */
-export async function sendPreps(deps: Pick<PrepDeps, 'save'>): Promise<void> {
-  const unsent = (await store.listPreps()).filter((x) => !x.sent);
-  if (!unsent.length) return;
-  const rows = await store.listVacancies();
-  for (const p of unsent) {
-    const row = rows.find((r) => r.id === p.id || r.clientId === p.id);
-    // Not saved yet as a session (it waits in the queue): sent once it is.
-    if (!row || row.id === row.clientId) continue;
-    const { sent, ...prep } = p;
-    if (!(await deps.save({ ...prep, sessionId: row.id }))) return;
-    await store.prepSent(p);
-  }
-}
-
 let running: Promise<void> | undefined;
 let again = false;
 
@@ -248,7 +231,6 @@ export function prepareForms(s: Settings, deps: PrepDeps): Promise<void> {
         }
         await store.putPrep(p);
       }
-      await sendPreps(deps).catch((e) => logProblem('prepared forms not sent', e));
     } while (again);
   })().finally(() => {
     running = undefined;

@@ -5,7 +5,7 @@ import type { Hono } from 'hono';
 import { getLang, tr } from '../../../shared/i18n.ts';
 import { cvTemplate, type PostProcessed, postProcess, renderReport, appTemplate } from '../../../shared/analysis.ts';
 import { type Application, type ApplicationRef, hasAddress, listApplications, shownSession } from '../applications.ts';
-import { findMatches, findSession, mustBeComplete, savedSessions, scanSessions, vacancyGroup } from '../vacancy-match.ts';
+import { findMatches, findSession, savedSessions, vacancyGroup } from '../vacancy-match.ts';
 import { once } from '../../../shared/once.ts';
 import { canonicalUrl, withRole } from '../../../shared/urls.ts';
 import { type SentBefore, isNamed, sentTo } from '../../../shared/company.ts';
@@ -27,6 +27,7 @@ import { markShown, saveSession, saveTimings, sessionDir, sessionInstructions, s
 import { promptPrint } from '../prompt-print.ts';
 import { VERSION } from '../version.ts';
 import { type Folders, type Settings, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, shownFolder, savedAnswer, sessionIdOf, takeForms, jsonOr400, withWindowsFolder, bodyOf } from './common.ts';
+import { metaOf } from '../session-docs.ts';
 
 /**
  * What we already know about the vacancy of analysis `id`: earlier analyses (`all` matches), its folder with the application
@@ -232,16 +233,15 @@ export function analysisRoutes(app: Hono) {
   });
 
   /**
-   * The analyses the extension does not have yet (newest first, in parts), and the ids of all of them (those that
-   * cannot be read now too), so that it forgets the deleted ones. A short text (a selection) is sent too:
+   * The analyses the extension does not have yet (newest first, in parts), and the ids of all of them, so that it
+   * forgets the deleted ones. A short text (a selection) is sent too:
    * matchAnalysed never answers a repeat with it.
    */
   app.post('/memory', async (c) => {
     const { settings, known } = await c.req.json<{ settings: Folders; known: string[] }>();
     const sessionsDir = sessionsDirOf(settings);
     if (!fs.existsSync(sessionsDir)) return noSessions(c);
-    const { saved, unreadable } = scanSessions(sessionsDir);
-    const all = saved.filter((s) => s.ok);
+    const all = savedSessions(sessionsDir).filter((s) => s.ok);
     const have = new Set(known);
     const missing = all.filter((s) => !have.has(s.id)).sort((a, b) => b.id.localeCompare(a.id));
     const entries = missing.slice(0, 50).flatMap((s): MemoryEntry[] => {
@@ -254,7 +254,7 @@ export function analysisRoutes(app: Hono) {
     });
     // Of the analyses made ahead, when each was shown: it changes after the browser got the analysis (a few files, small).
     const shown = Object.fromEntries(all.filter((s) => s.ahead).flatMap((s) => { const at = shownAt(path.join(sessionsDir, s.id)); return at ? [[s.id, at]] : []; }));
-    return c.json({ ids: [...all.map((s) => s.id), ...unreadable], entries, more: missing.length > 50 && entries.length > 0, shown });
+    return c.json({ ids: all.map((s) => s.id), entries, more: missing.length > 50 && entries.length > 0, shown });
   });
 
   /** A repeat as /analyze answers it (status, folder, original posting), but never a model call. */
@@ -262,13 +262,9 @@ export function analysisRoutes(app: Hono) {
     const { page, settings, since } = await c.req.json<{ page: PageCapture; settings: Settings; since?: string }>();
     const sessionsDir = sessionsDirOf(settings);
     if (!fs.existsSync(sessionsDir)) return noSessions(c);
-    const { saved, unreadable } = scanSessions(sessionsDir);
-    const matches = matchAnalysed(saved.filter((s) => s.ok), page);
+    const matches = matchAnalysed(savedSessions(sessionsDir).filter((s) => s.ok), page);
     const repeat = repeatOf(matches, since);
-    if (!repeat) {
-      mustBeComplete(unreadable);
-      return c.json({ missing: true });
-    }
+    if (!repeat) return c.json({ missing: true });
     // The browser's copy shown (a repeat in a panel): one made ahead is shown now.
     shownNow(sessionsDir, repeat.sessionId);
     return c.json({ answer: await savedResponse(sessionsDir, repeat.sessionId, settings, page, matches) });
@@ -322,7 +318,7 @@ export function analysisRoutes(app: Hono) {
           try {
             const dir = sessionDir(sessionsDir, id);
             const read = (f: string) => fs.readFileSync(path.join(dir, f), 'utf8');
-            const meta = JSON.parse(read('meta.json'));
+            const meta = metaOf(dir);
             const raw = JSON.parse(read('response.json'));
             // claude -p returns its own JSON, not the API's blocks: that chat starts from the report.
             const answer = raw.type === 'message' && Array.isArray(raw.content) ? raw.content : undefined;

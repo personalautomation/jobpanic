@@ -93,7 +93,7 @@ function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolea
           className="danger"
           title={tr('Удалить вакансию: её папку и все анализы (переносятся в папку deleted)', 'Remove the vacancy: its folder and every analysis (moved to the deleted folder)')}
           toggle={async () => {
-            if (!confirm(tr(`Удалить «${v.title || v.company}»${v.company ? ` (${v.company})` : ''}? Папка вакансии с резюме и письмами и все её анализы уйдут из списков в папку deleted.`, `Remove “${v.title || v.company}”${v.company ? ` (${v.company})` : ''}? The vacancy folder with the resume and letters and all its analyses leave the lists for the deleted folder.`))) return;
+            if (!confirm(tr(`Удалить «${v.title || v.company}»${v.company ? ` (${v.company})` : ''}? Она уйдёт из всех списков; папка вакансии с резюме и её анализы будут перенесены в папку deleted.`, `Remove “${v.title || v.company}”${v.company ? ` (${v.company})` : ''}? It leaves every list; the vacancy folder with the resume and its analyses are moved to the deleted folder.`))) return;
             await deleteVacancy(await loadSettings(), v.ids);
             onChanged([]);
           }}

@@ -73,7 +73,7 @@ export interface Later {
 }
 
 /**
- * The user's marks of no folder, kept in the browser and as <root>/user-marks.json (the extension's lib/user-data.ts, the
+ * The user's marks of no folder, kept in the browser and in the companion's database (the extension's lib/user-data.ts, the
  * companion's user-marks.ts): outcomes and rounds by the vacancy's keys (canonical addresses, analysis ids), Hirify's "Later".
  */
 export interface UserMarks {

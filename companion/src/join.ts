@@ -1,10 +1,15 @@
 // "The same vacancy as…" (the user's decision, 2026-12-04): two rows of one vacancy (a LinkedIn copy and the employer's
 // page, a recruiter's post) joined by hand. The one without a folder joins the folder of the other: its analyses and
-// their addresses go into that application.json, so every page of it finds that folder and its status. Two folders are
-// not merged (their resumes, letters and forms would have to be): the user is told to do it by hand.
+// their addresses go into that application, so every page of it finds that folder and its status. Of two folders (the
+// user's decision, 2026-12-16) the one of the page joined becomes a duplicate of the other (`duplicateOf`, in no list):
+// what is tracked goes to the other (analyses, addresses and letters move; notes, Telegram, marks the other has not; its
+// resume copied when the other has none); its forms and files stay with it. Removing the vacancy moves its duplicates' folders along (remove.ts).
+import fs from 'node:fs';
+import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
 import { canonicalUrl, sameLink } from '../../shared/urls.ts';
-import { type Application, type ApplicationRef, hasAddress, listing, updateApplication } from './applications.ts';
+import { type Application, type ApplicationRef, hasAddress, listing, onDisk, updateApplication, writeApplication } from './applications.ts';
+import { store, write } from './store.ts';
 import { setMainUrl } from './main-url.ts';
 import { savedSessions, vacancyGroup } from './vacancy-match.ts';
 
@@ -22,6 +27,7 @@ export function joinVacancy(ref: ApplicationRef, loose: string, sessionsDir: str
   const elsewhere = (id: string, url: string) => apps.some((a) => a.folder !== ref.folder && (a.app.sessionIds.includes(id) || hasAddress(a, canonicalUrl(url))));
   const sessions = vacancyGroup(sessionsDir, [loose]).sessions.filter((s) => !elsewhere(s.id, s.url));
   if (!sessions.length) throw new Error(tr('Анализы этой вакансии не найдены или уже в другой папке.', 'The analyses of this vacancy were not found, or are in another folder already.'));
+  onDisk(ref.folder);
   return updateApplication(ref.folder, (app) => {
     for (const s of sessions) {
       if (!app.sessionIds.includes(s.id)) app.sessionIds.push(s.id);
@@ -41,7 +47,65 @@ export function addAddress(ref: ApplicationRef, url: string, sessionsDir: string
   });
 }
 
-export const bothHaveFolders = () =>
-  new Error(tr('У обеих вакансий есть папки отклика: объединить их можно только вручную.', 'Both vacancies have application folders: they can only be merged by hand.'));
+const STATUS_RANK = { prepared: 0, ready: 1, applied: 2 } as const;
+/** Each item once (by `key`, else whole). */
+const joined = <T,>(a: T[] | undefined, b: T[] | undefined, key: (x: T) => string = (x) => JSON.stringify(x)): T[] | undefined => {
+  if (!a?.length && !b?.length) return a ?? b;
+  const out = [...(a ?? [])];
+  for (const x of b ?? []) if (!out.some((y) => key(y) === key(x))) out.push(x);
+  return out;
+};
+
+/** `dup`'s folder becomes a duplicate of `main`'s: what is tracked goes there (see the top). */
+export function joinFolders(main: ApplicationRef, dup: ApplicationRef, sessionsDir: string): Application {
+  onDisk(main.folder); // what is tracked would name files that are nowhere
+  // Its resume, when the other has none (a folder made by a "sent" mark): sending it needs one. Only when it is there
+  // (one copied by an earlier try that failed later is kept).
+  const resume = !main.app.cvFile && dup.app.cvFile ? path.join(dup.folder, dup.app.cvFile) : '';
+  const copied = !!resume && fs.existsSync(resume);
+  if (copied && !fs.existsSync(path.join(main.folder, dup.app.cvFile!))) fs.copyFileSync(resume, path.join(main.folder, dup.app.cvFile!));
+  return write(() => {
+    // Its analyses, addresses and letters leave it first: an analysis and a letter belong to one vacancy (store.ts).
+    const d = dup.app;
+    writeApplication(dup.folder, { ...d, sessionIds: [], urls: [], ...(d.mail && { mail: [] }), ...(d.emails && { emails: [] }), duplicateOf: path.basename(main.folder) });
+    // Those joined to it before are the other's duplicates now.
+    store()
+      .prepare('UPDATE vacancy SET duplicate_of = (SELECT id FROM vacancy WHERE folder = ?) WHERE duplicate_of = (SELECT id FROM vacancy WHERE folder = ?)')
+      .run(path.basename(main.folder), path.basename(dup.folder));
+    return updateApplication(main.folder, (a) => {
+      if (copied) Object.assign(a, { cvFile: d.cvFile, cvSessionId: d.cvSessionId, masterFile: d.masterFile, chosenTemplate: d.chosenTemplate });
+      for (const k of ['cvSessionId', 'masterFile', 'chosenTemplate'] as const) if (a[k] === undefined) delete a[k];
+      a.manual ??= d.manual;
+      if (a.manual === undefined) delete a.manual;
+      a.sessionIds = joined(a.sessionIds, d.sessionIds)!;
+      a.urls = joined(a.urls, d.urls, (u) => canonicalUrl(u) || u)!;
+      a.mail = joined(a.mail, d.mail, (m) => m.id)?.sort((x, y) => x.date.localeCompare(y.date));
+      a.emails = joined(a.emails, d.emails, (e) => e.address.toLowerCase());
+      a.emailsRemoved = joined(a.emailsRemoved, d.emailsRemoved);
+      a.notes = joined(a.notes, d.notes, (n) => n.id);
+      a.emailDrafts = joined(a.emailDrafts, d.emailDrafts);
+      a.meetings = joined(a.meetings, d.meetings);
+      if (d.telegram) {
+        const t = (a.telegram ??= {});
+        for (const k of ['sent', 'contacts', 'removed', 'chats'] as const) (t as Record<string, unknown[] | undefined>)[k] = joined(t[k] as unknown[], d.telegram[k] as unknown[]);
+      }
+      // A mark only the duplicate has: as it is there.
+      for (const k of ['applied', 'interview', 'rejected'] as const)
+        if (d[`${k}At`] && !a[`${k}At`]) {
+          a[`${k}At`] = d[`${k}At`];
+          a[`${k}ChangedAt`] = d[`${k}ChangedAt`];
+          if (k === 'applied') a.appliedBy = d.appliedBy;
+        }
+      if (STATUS_RANK[d.status] > STATUS_RANK[a.status]) a.status = d.status;
+      a.readyAt ??= d.readyAt;
+      a.outcome ??= d.outcome;
+      a.turn ??= d.turn;
+      a.interviewRounds ??= d.interviewRounds;
+      for (const k of ['mail', 'emails', 'emailsRemoved', 'notes', 'emailDrafts', 'meetings'] as const) if (a[k] === undefined) delete a[k];
+      setMainUrl(main.folder, a, sessionsDir);
+    });
+  });
+}
+
 export const neitherHasFolder = () =>
   new Error(tr('Ни у одной из вакансий нет папки отклика: сначала «📄 Резюме» или «Отклик отправлен» у одной из них.', 'Neither vacancy has an application folder: first “📄 Resume” or “Application sent” on one of them.'));
