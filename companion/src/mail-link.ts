@@ -113,8 +113,8 @@ function takeOut(ref: ApplicationRef, threadId: string): MailRef[] {
       const other = a.mail.find((l) => l.kind === kind);
       if (other) applyMark(a, { kind, value: true, at: other.date });
     }
-    // Only with the texts at hand: a folder gone from the disk would lose every address a letter's body brought.
-    if (a.emails && fs.existsSync(ref.folder)) a.emails = keepEmails(a.emails, a.mail.map((m) => savedText(ref.folder, m)).join('\n'));
+    const text = (letters: MailRef[]) => letters.map((m) => savedText(ref.folder, m)).join('\n');
+    if (a.emails) a.emails = keepEmails(a.emails, text(taken), text(a.mail));
   });
   return taken;
 }

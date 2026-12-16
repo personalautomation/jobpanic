@@ -32,7 +32,7 @@ export function removeVacancy(rootDir: string, sessionsDir: string, ids: string[
   try {
     for (const f of folders) {
       // Its row is there, its folder may not be (deleted by hand): an empty one is made in deleted\, never under its old name.
-      if (!fs.existsSync(f)) (fs.mkdirSync(path.join(to, path.basename(f))), made.push(f));
+      if (!fs.existsSync(f)) (fs.mkdirSync(path.join(to, path.basename(f)), { recursive: true }), made.push(f));
       else (fs.renameSync(f, path.join(to, path.basename(f))), moved.push(f));
     }
   } catch (e) {

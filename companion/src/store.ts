@@ -202,10 +202,10 @@ export function readIn(file: string, use: (text: string) => void): boolean {
 const ROOT = 'root';
 // One folder however it was written (a trailing separator; the letters' case on a Windows disk).
 const rootKey = (rootDir: string) => (/^\/mnt\/[a-z]\//i.test(rootDir) ? path.resolve(rootDir).toLowerCase() : path.resolve(rootDir));
-export const setRoot = (rootDir: string) => writeDoc(ROOT, rootKey(rootDir));
+export const setRoot = (rootDir: string) => writeDoc(ROOT, path.resolve(rootDir));
 export function ownRoot(rootDir: string): string {
   const mine = readDoc<string>(ROOT);
-  if (mine && rootKey(mine) === rootKey(rootDir)) return rootDir;
+  if (mine && rootKey(mine) === rootKey(rootDir)) return mine; // one spelling: the checks in progress are kept by it
   if (mine && store().prepare('SELECT 1 FROM vacancy LIMIT 1').get())
     throw new Error(tr(
       `База companion относится к папке ${mine}, а запрос — к ${rootDir}. Если вы перенесли папку: cd ~/jobpanic/companion && npm run root -- "${rootDir}"; второму companion нужна своя база (JOBPANIC_DB).`,
