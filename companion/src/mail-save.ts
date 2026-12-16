@@ -69,6 +69,13 @@ export function writeLetter(folder: string, l: JudgedLetter, toTrash: boolean, d
   return { ...briefly(l), threadId: l.threadId, file, ...(toTrash && { trash: 'wanted' }), ...(l.asks !== undefined && { asks: l.asks }), ...(l.meeting && { meeting: l.meeting }) };
 }
 
+/** Kept to be linked by hand (<root>/mail/unlinked, `unlinked` in state.json, as a thread taken away): an unsure kind is 'other'. */
+export function keepUnlinked(rootDir: string, letters: JudgedLetter[]): void {
+  const kept = letters.map((l) => writeLetter(path.join(rootDir, 'mail'), l.sure ? l : { ...l, kind: 'other' }, false, 'unlinked'));
+  const ids = new Set(kept.map((m) => m.id));
+  changeState(rootDir, (s) => void (s.unlinked = [...(s.unlinked ?? []).filter((m) => !ids.has(m.id)), ...kept]));
+}
+
 /** A letter as writeLetter saved it; null when its file was deleted. */
 export function readLetter(folder: string, m: MailRef): SavedLetter | null {
   let md: string;

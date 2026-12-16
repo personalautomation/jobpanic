@@ -24,7 +24,7 @@ export const fromHirifyBot = (id: string) => inTelegram(id) && !id.startsWith(TE
 /** Where the chat opens: its @name, else Telegram Web by its id. */
 export const telegramChatUrl = (chatId: number, username?: string) => (username ? `https://t.me/${username}` : `https://web.telegram.org/a/#${chatId}`);
 /** Where a Telegram letter's thread opens, from its id alone: its chat, or Hirify's bot. */
-export const telegramThreadUrl = (threadId: string) => (fromHirifyBot(threadId) ? HIRIFY_BOT_URL : telegramChatUrl(Number(threadId.slice(TELEGRAM_CHAT.length).split('-')[0])));
+export const telegramThreadUrl = (threadId: string) => (fromHirifyBot(threadId) ? HIRIFY_BOT_URL : telegramChatUrl(Number(threadId.match(/^tg-c(-?\d+)/)?.[1])));
 
 /**
  * A letter offering the user one job, written to them (a recruiter's), linked to no application: found by the mail check,

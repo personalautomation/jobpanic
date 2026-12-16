@@ -1,6 +1,6 @@
 // What happened to a vacancy, for its page.
 import type { SavedTurn } from '../../shared/chat.ts';
-import type { MailRef } from '../../shared/mail.ts';
+import { type MailRef, chatLetterId } from '../../shared/mail.ts';
 import { type Meeting, meetingsOf } from './meetings.ts';
 import type { Outcome, UserOutcome } from '../../shared/marks.ts';
 import type { Note } from '../../shared/notes.ts';
@@ -46,7 +46,10 @@ export function timeline(app: Application | null, analyses: SavedAnalysis[], not
     chat.forEach((turn, i) => events.push({ kind: 'chat', at: turn.at, turn, analysis, last: i === chat.length - 1 }));
   }
   for (const note of notes) events.push({ kind: 'note', at: note.at, note });
-  for (const thread of threads) for (const message of thread.messages) events.push({ kind: 'telegram', at: message.at, message, thread });
+  // One the mail check saved is shown as its letter.
+  const saved = new Set((app?.mail ?? []).map((m) => m.id));
+  for (const thread of threads)
+    for (const message of thread.messages) if (!saved.has(chatLetterId(thread.chatId, message.id))) events.push({ kind: 'telegram', at: message.at, message, thread });
   return events.filter((e) => e.at).sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 

@@ -7,7 +7,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { mentions, sameCompany } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
 import { addressesIn } from '../../shared/mail-address.ts';
-import { type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplication, type MailCheck, type MailProgress, type MailQuestions, type MailRef, type MailReport, addLinked, addReported, inTelegram } from '../../shared/mail.ts';
+import { type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplication, type MailCheck, type MailProgress, type MailQuestions, type MailRef, type MailReport, addLinked, addReported, inTelegram, TELEGRAM_CHAT } from '../../shared/mail.ts';
 import { sentByProof } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
 import { sumCosts } from '../../shared/price.ts';
@@ -20,7 +20,7 @@ import { mustBeComplete } from './vacancy-match.ts';
 import { type Judgement, type Letter, type MailDeps, addOffer, briefly, changeState, knownMailbox, offerOf, ownOf, pair, readState, shown, toLabel, workAddresses } from './mail-state.ts';
 import { addInvites, byHirifyMail, chunks, daySearches, readThread, telegramLetter } from './mail-read.ts';
 import { type Known, TRIAGE_SCHEMA, TRIAGE_SYSTEM, choose, decide, hirifyOf, judge, linkedTo, readOldFacts } from './mail-judge.ts';
-import { refreshed, saveLetters, savedText, settle } from './mail-save.ts';
+import { keepUnlinked, refreshed, saveLetters, savedText, settle } from './mail-save.ts';
 import { chatLetters, vacancyChats } from './mail-telegram.ts';
 import { type Trashed, labelWork, trashLoose, trashReceipts, writerIsMe } from './mail-trash.ts';
 
@@ -120,7 +120,8 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   };
   // Asked about by older rules, or before "sent" was clicked: what they say now. (The model's "sure" is not kept.)
   for (const q of state.questions.filter((q) => !q.linked)) {
-    if (linkedTo(apps, q.id)) continue;
+    // A message of a recruiter's chat is never decided by itself: it waits for the answer.
+    if (linkedTo(apps, q.id) || q.id.startsWith(TELEGRAM_CHAT)) continue;
     const asked = apps.find((a) => a.app.sessionIds.includes(q.application));
     const vacancy = choose(q.letters, asked, false, apps, known);
     if (vacancy && !vacancy.certain) continue;
@@ -294,9 +295,13 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
         continue;
       }
       const owners = targets.owners(t);
-      const letters = owners.length ? chatLetters(t, owners, (id) => seen.has(id)) : [];
+      // Its one vacancy, unless the user took the chat away from it, or it is linked to another one (then each message is asked about).
+      const chat = `${TELEGRAM_CHAT}${t.chatId}`;
+      const holder = linkedTo(apps, chat);
+      const sole = owners.length === 1 && !known.refused(chat, owners[0]!) && (!holder || holder === owners[0]);
+      const letters = owners.length ? chatLetters(t, owners, (id) => seen.has(id), sole) : [];
       if (!letters.length) continue;
-      if (owners.length === 1) {
+      if (sole) {
         const { result, costUsd } = await judge(d, [letters], apps, known, owners[0]);
         costs.push(costUsd);
         for (const ref of apps) ref.app = readApplication(ref.folder) ?? ref.app;
@@ -313,6 +318,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
         const chosen = owners[j.application - 1];
         const decided = chosen && decide([l], j, owners, known, chosen);
         if (decided) settle(rootDir, l.threadId, 1, { ...decided, certain: false });
+        else keepUnlinked(rootDir, [{ ...l, kind: 'other', sure: true }]); // to be linked by hand: Gmail's search does not find it
         done([l.id]);
       });
     }
@@ -394,6 +400,8 @@ export async function answerMail(rootDir: string, id: string, yes: boolean, d: M
     s.questions = s.questions.filter((x) => !(x.id === id && x.linked === q?.linked));
     if (q && !yes && !q.linked) s.refused = [...new Set([...(s.refused ?? []), pair(q.id, q.application)])];
   });
+  // A recruiter's message said no to: kept, to be linked by hand to another of the chat's vacancies.
+  if (q && !yes && !q.linked && q.id.startsWith(TELEGRAM_CHAT)) keepUnlinked(rootDir, q.letters);
   const trashed: Trashed | null = linked.length ? await trashReceipts(rootDir, d) : null;
   if (ref && linked.length) {
     ref.app = readApplication(ref.folder) ?? ref.app;

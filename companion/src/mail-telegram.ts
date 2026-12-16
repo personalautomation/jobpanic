@@ -37,10 +37,10 @@ export function vacancyChats(apps: ApplicationRef[], sessionsDir: string) {
 }
 
 /**
- * The new messages of a chat from the other side, since the first of its vacancies was analysed, as letters; `seen`: dealt
- * with before. Of one vacancy: one thread, the chat. Of several: a thread for each message.
+ * The new messages of a chat from the other side, since the folder of the first of its vacancies was made, as letters; `seen`:
+ * dealt with before. `sole`: of one vacancy, one thread, the chat. Else a thread for each message.
  */
-export function chatLetters(t: TelegramThread, owners: ApplicationRef[], seen: (id: string) => boolean): Letter[] {
+export function chatLetters(t: TelegramThread, owners: ApplicationRef[], seen: (id: string) => boolean, sole: boolean): Letter[] {
   const since = owners.map((o) => o.app.createdAt).sort()[0] ?? '';
   const url = telegramChatUrl(t.chatId, t.username);
   const where = t.chat === 'private' ? 'Telegram' : `Telegram, ${t.title}`;
@@ -48,6 +48,6 @@ export function chatLetters(t: TelegramThread, owners: ApplicationRef[], seen: (
     const id = chatLetterId(t.chatId, m.id);
     if (m.out || m.at < since || seen(id) || owners.some((o) => o.app.mail?.some((x) => x.id === id))) return [];
     const text = m.text.trim();
-    return [{ id, threadId: owners.length === 1 ? `${TELEGRAM_CHAT}${t.chatId}` : id, url, date: m.at, from: `${m.from || t.title}${t.username ? ` @${t.username}` : ''} (${where})`, to: [], subject: text.split('\n')[0]!.slice(0, 100), text, attachments: [], sent: false }];
+    return [{ id, threadId: sole ? `${TELEGRAM_CHAT}${t.chatId}` : id, url, date: m.at, from: `${m.from || t.title}${t.username ? ` @${t.username}` : ''} (${where})`, to: [], subject: text.split('\n')[0]!.slice(0, 100), text, attachments: [], sent: false }];
   });
 }

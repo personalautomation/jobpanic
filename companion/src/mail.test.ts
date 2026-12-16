@@ -1124,7 +1124,7 @@ it("keeps Telegram's own date: a broken Telegram does not hold Gmail's days back
 describe("the vacancies' chats in Telegram", () => {
   const closed = { id: 7, at: '2026-12-01T09:00:00.000Z', out: false, from: 'Ксения', text: 'Здравствуйте! К сожалению, вакансия уже закрыта(' };
   const thread = (chatId: number, username: string, messages: object[]) => ({ chatId, title: 'Ксения', chat: 'private' as const, username, messages }) as any;
-  const judgeChat = (application: number) => async (system: string, user: string) => {
+  const judgeChat = (application: number): MailDeps["ask"] => async (system: string, user: string): Promise<any> => {
     if (!user.includes('(Telegram)')) return deps.ask(system, user, {});
     prompts.push(user);
     const n = user.split('=== THREAD ').length - 1;
@@ -1160,6 +1160,21 @@ describe("the vacancies' chats in Telegram", () => {
     expect(r.questions).toMatchObject([{ id: 'tg-c515-7', linked: false, company: 'Beta' }]);
     expect(readApplication(b)!.rejectedAt).toBeUndefined();
     expect(readApplication(b)!.mail).toBeUndefined();
+    // Never weighed again by the next check: only the answer decides.
+    expect((await checkMail(root, d)).questions).toMatchObject([{ id: 'tg-c515-7' }]);
+    // A no: kept, to be linked by hand (Gmail's search does not find it).
+    await answerMail(root, 'tg-c515-7', false, d);
+    expect(JSON.parse(fs.readFileSync(path.join(root, 'mail', 'state.json'), 'utf8')).unlinked).toMatchObject([{ id: 'tg-c515-7', kind: 'rejected' }]);
+  });
+
+  it('a chat taken away from its only vacancy is asked about, never linked again', async () => {
+    const folder = application('Acme', 'Project Manager');
+    updateApplication(folder, (x) => void (x.telegram = { contacts: ['KseniyaRio19'] }));
+    fs.mkdirSync(path.join(root, 'mail'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'mail', 'state.json'), JSON.stringify({ seen: [], questions: [], refused: ['tg-c515 s-Acme-Project Manager'] }));
+    const r = await checkMail(root, { ...deps, chats: async () => [thread(515, 'KseniyaRio19', [closed])], ask: judgeChat(1) });
+    expect(r.questions).toMatchObject([{ id: 'tg-c515-7', linked: false }]);
+    expect(readApplication(folder)!.rejectedAt).toBeUndefined();
   });
 
   it('Telegram not set up: nothing read, no problem', async () => {
