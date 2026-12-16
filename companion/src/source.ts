@@ -2,14 +2,13 @@
 // verifies the candidates in real tabs; here is only what it cannot do: the web search on the subscription, and
 // Workday boards that refused the browser.
 import { spawn } from 'node:child_process';
-import fs from 'node:fs';
-import path from 'node:path';
 import { type BoardRef, type SourceResult, WEB_SCHEMA, WEB_SYSTEM, type WebAnswer, type WebSearch, type WebVacancy, webPrompt, webSearch } from '../../shared/source.ts';
 import { once } from '../../shared/once.ts';
 import { errorText } from '../../shared/problems.ts';
 import { workdayRequest } from '../../shared/workday.ts';
 import { type LlmSettings, runStructured } from './llm.ts';
-import { findSession, isMissing } from './vacancy-match.ts';
+import { findSession } from './vacancy-match.ts';
+import { sessionDoc, setSessionDoc } from './session-docs.ts';
 
 /** POST JSON with curl (for hosts that reject Node's fetch). */
 function curlJson(url: string, body: unknown, timeoutS = 10): Promise<any | null> {
@@ -42,10 +41,7 @@ export async function webCandidates(s: LlmSettings, v: WebVacancy): Promise<WebS
   return webSearch(await runStructured<WebAnswer>(s, WEB_SYSTEM, webPrompt(v), WEB_SCHEMA, { web: true, effort: 'low', timeoutMs: 240_000 }));
 }
 
-const webFile = (dir: string) => path.join(dir, 'source-web.json');
-
-export const saveWeb = (dir: string, { candidates, companyWebsite, costUsd, raw }: WebSearch) =>
-  fs.writeFileSync(webFile(dir), JSON.stringify({ candidates, companyWebsite, costUsd, raw }, null, 2));
+export const saveWeb = (dir: string, { candidates, companyWebsite, costUsd, raw }: WebSearch) => setSessionDoc(dir, 'source-web.json', { candidates, companyWebsite, costUsd, raw });
 
 /**
  * One paid search per analysis, whoever asks and however often (its answer may have been lost): the one on its
@@ -55,13 +51,9 @@ export const saveWeb = (dir: string, { candidates, companyWebsite, costUsd, raw 
  */
 export const searchOnce = (sessionsDir: string, id: string, search: () => Promise<WebSearch>): Promise<WebSearch> =>
   once(['web', id], async () => {
-    try {
-      const dir = findSession(sessionsDir, id);
-      const saved: WebSearch | null = dir && JSON.parse(fs.readFileSync(webFile(dir), 'utf8'));
-      if (Array.isArray(saved?.candidates)) return saved;
-    } catch (e) {
-      if (!isMissing(e)) console.error(`could not look for a saved web search of ${id}, searching: ${errorText(e)}`);
-    }
+    const dir = findSession(sessionsDir, id);
+    const saved = dir ? sessionDoc<WebSearch>(dir, 'source-web.json') : undefined;
+    if (Array.isArray(saved?.candidates)) return saved;
     const w = await search();
     try {
       const dir = findSession(sessionsDir, id);
@@ -73,14 +65,5 @@ export const searchOnce = (sessionsDir: string, id: string, search: () => Promis
     return w;
   });
 
-export function readSource(sessionDir: string): SourceResult | null {
-  try {
-    return JSON.parse(fs.readFileSync(path.join(sessionDir, 'source.json'), 'utf8'));
-  } catch {
-    return null;
-  }
-}
-
-export function saveSource(sessionDir: string, r: SourceResult): void {
-  fs.writeFileSync(path.join(sessionDir, 'source.json'), JSON.stringify(r, null, 2) + '\n');
-}
+export const readSource = (sessionDir: string): SourceResult | null => sessionDoc<SourceResult>(sessionDir, 'source.json') ?? null;
+export const saveSource = (sessionDir: string, r: SourceResult) => setSessionDoc(sessionDir, 'source.json', r);

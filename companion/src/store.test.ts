@@ -83,7 +83,9 @@ it('moves the addresses of before into the vacancy\'s body, and reads in the tex
   expect(d.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name IN ('vacancy_url', 'vacancy_email')").get()).toEqual({ n: 0 });
 
   const { importVacancyTexts, vacancyText } = await import('./applications.ts');
-  const { importSessionTexts, sessionText } = await import('./vacancy-match.ts');
+  const { sessionText, savedSessions } = await import('./vacancy-match.ts');
+  const { importSessionDocs, sessionDoc } = await import('./session-docs.ts');
+  const { masterLines } = await import('./applications.ts');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'texts-'));
   const folder = path.join(root, 'Acme (PM)');
   const session = path.join(root, 'sessions', 's1');
@@ -91,10 +93,23 @@ it('moves the addresses of before into the vacancy\'s body, and reads in the tex
   fs.mkdirSync(session, { recursive: true });
   writeApplication(folder, app({}));
   fs.writeFileSync(path.join(folder, 'vacancy.md'), '## Описание\n\nfolder');
+  fs.writeFileSync(path.join(folder, 'master.json'), '[{"text":"PM"}]');
+  fs.writeFileSync(path.join(folder, 'analysis-session.txt'), 'Анализ вакансии: C:\\…');
   fs.writeFileSync(path.join(session, 'vacancy.md'), '## Описание\n\nsession');
+  fs.writeFileSync(path.join(session, 'meta.json'), '{"status":"ok","url":"https://a.com/1","createdAt":"2026-12-01"}');
+  fs.writeFileSync(path.join(session, 'shown.json'), '{"at":"2026-12-02"}');
+  fs.writeFileSync(path.join(session, 'report.md'), 'stays'); // what the model gave stays a file
+  const half = path.join(root, 'sessions', 's2'); // written up to its meta: not a saved analysis
+  fs.mkdirSync(half);
+  fs.writeFileSync(path.join(half, 'vacancy.md'), 'half');
+  fs.writeFileSync(path.join(root, 'sessions', 'desktop.ini'), '');
   importVacancyTexts([folder]);
-  importSessionTexts(path.join(root, 'sessions'));
-  expect([fs.existsSync(path.join(folder, 'vacancy.md')), fs.existsSync(path.join(session, 'vacancy.md'))]).toEqual([false, false]);
+  importSessionDocs(path.join(root, 'sessions'));
+  expect(fs.readdirSync(folder)).toEqual([]);
+  expect(fs.readdirSync(session)).toEqual(['report.md']);
   expect([vacancyText(folder), sessionText(session)]).toEqual(['## Описание\n\nfolder', '## Описание\n\nsession']);
+  expect(masterLines(folder)).toEqual([{ text: 'PM' }]);
+  expect(sessionDoc(session, 'shown.json')).toEqual({ at: '2026-12-02' });
+  expect(savedSessions(path.join(root, 'sessions')).map((s) => s.id)).toEqual(['s1']); // the meta's row is the marker
   expect(() => sessionText(path.join(root, 'sessions', 'none'))).toThrow();
 });

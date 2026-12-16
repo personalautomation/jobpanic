@@ -1,6 +1,6 @@
 // A vacancy removed from the dashboard (the user's decision): its folder and every analysis of it leave the lists. Nothing
 // is erased: they move to `<root>\deleted\<date time> <name>\` (the folder as it was, its duplicates' too, the analyses under
-// `sessions\`); the user empties that folder when they like. Its row stays in the database, marked removed, with its text,
+// `sessions\`, forgotten in the database); the user empties that folder when they like. Its row stays in the database, marked removed, with its text,
 // letters and forms (`removeApplication`; no undo is offered). Gmail and Telegram are not touched.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,6 +8,7 @@ import { tr } from '../../shared/i18n.ts';
 import { type ApplicationRef, duplicatesOf, folderStamp, listApplications, removeApplication } from './applications.ts';
 import { write } from './store.ts';
 import { findSession } from './vacancy-match.ts';
+import { forgetSession } from './session-docs.ts';
 
 const DELETED = 'deleted';
 
@@ -60,6 +61,7 @@ export function removeVacancy(rootDir: string, sessionsDir: string, ids: string[
   const held = dirs.filter((dir) => {
     try {
       fs.renameSync(dir, path.join(to, 'sessions', path.basename(dir)));
+      forgetSession(dir); // its state and text in the database go with it: the files left are what the model got and gave
       return false;
     } catch {
       return true;

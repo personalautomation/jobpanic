@@ -78,7 +78,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   id is made in the page, so it is saved once. `/history` gives notes.json to the browser's copy. They are part of what to learn from.
 - "Добавить отклик вручную" (`companion/src/manual.ts`, `/manual`): a vacancy folder as any other, without a resume. `manual` = its id
   (`manual-...`, made in the form, so it is added once). Without an analysis this id is in `sessionIds` and stands for one
-  everywhere (page, marks, letters, notes), but is never a session: not priced, not in analysis-session.txt, not in ☰. An analysed vacancy without
+  everywhere (page, marks, letters, notes), but is never a session: not priced, not in ☰. An analysed vacancy without
   a folder gets its usual one; a later analysis joins by the address or the text. When there is such an application (address, text, or the same
   company and title) the user is asked: it is this one (then marked as sent, a time the user marked before stays; over a "sent" only the letters set, the form's date counts) or another one.
 - Adding notes, letters and manual applications needs the companion. The page of a vacancy has "❌ Отказ" on top and the other marks in its timeline ("＋ Добавить событие", ✎, ✕).

@@ -66,7 +66,7 @@ application forms"), the rest are answered by the model from the facts, the prof
   правки» and «Отклик отправлен» under it in one row; without a copy the click makes it as the template line's link does (the folder, Word), the user's
   decision, 2026-12-15). Each answer has `confidence`: sure, unsure or unknown, and `why` in the interface language; a choice must be
   one of the field's options (`pickOption`), or it is unknown. Kept in the browser and sent to the companion into the
-  session as `form-prep.json` (`/sessions/:id/form-prep`, once the analysis has its session).
+  session as `form-prep.json` (in the database, docs/storage.md; `/sessions/:id/form-prep`, once the analysis has its session).
 - Filling: when the panel is open on a page whose address is the job's or its form's (`prepForUrl`, `postingKey`: `/apply`,
   `/application` cut off; not prepared yet: asked again every 10 s for 5 minutes, then with a change of a form), the first prepared form found is given to every frame's recorder (`watchForms(...).fill`),
   which fills the fields that are empty (not before the page's `load`, at most 5 s: Contact Form 7 on a cached page resets its form then), each once, also those that appear later (a step, a dialog), matched by key or

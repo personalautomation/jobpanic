@@ -8,11 +8,12 @@ from WSL (reading the ~200 vacancy folders' `application.json` took a second a r
   the rest one document) and the audit journal of every change in Gmail, Telegram and Hirify (docs/mail.md); the user's marks of
   vacancies without a folder (`user-marks.ts`, docs/dashboard.md); the Hirify queue prepared ahead, an item a row, and the window's
   decisions (docs/hirify.md); the letters' texts (`letter_text`, below) and the recorded forms (`form`, `form_page`, docs/forms.md);
-  the vacancies' texts and the analyses' (`vacancy_text`, `session_text`, below);
-  and a cache of what is read of the saved analyses' `meta.json` and texts (`session_cache`:
-  never the master copy, it may be emptied; with it the first search after a start takes 60 ms, not 15 s).
-- **Files:** only what Word, a form or a chat in Claude opens (the analyses' folders under `sessions\`: their prompt, answer,
-  report, meta and rules, kept as the model saw them; a vacancy folder's resume and `changes.md`), and what is made to be read or
+  the vacancies' texts and the analyses' (`vacancy_text`, `session_text`, below); each analysis's state (`session_doc`, below)
+  and the template a vacancy's resume copy was made from (`vacancy_master`).
+- **Files:** only what Word, a form or a chat in Claude opens, and records that never change: an analysis's folder under
+  `sessions\` holds what the model got and gave (`prompt-system.md`, `prompt-user.md`, `page.html`, `response.json`,
+  `result.json`, `report.md`, `rules-snapshot\`, `timings.json`, `error.txt`) and the chat's (`CLAUDE.md`, `continue.sh`,
+  `chat.json`, `chat.md`, `feedback.md`); a vacancy folder its resume files (`old\` too) and `changes.md`. Then what is made to be read or
   edited: the configuration
   (`config\jobpanic.json`, docs/config.md), the problem log (`logs\problems.json`), the settings and secrets in
   `~/.config/jobpanic` (never copied to Documents).
@@ -32,6 +33,17 @@ How it works:
     (docs/dashboard.md); an analysis's is written once, when it is saved. A chat in Claude («Продолжить в Claude», the feedback
     review) reads the same text in the analysis's `prompt-user.md` (the page as sent to the model); no `vacancy.md` is written.
     To get one: `cd companion && npm run export -- text <session id>`.
+  - `session_doc` (the user's decision, 2026-12-16): an analysis's state, what the companion reads or decides by, a row per
+    file it was (`session-docs.ts`, by the analysis's id and the file's name, its JSON as it was): `meta.json` (provider,
+    model, cost, `clientId`, `ahead`, `prompt`…; written last, with its text, in one transaction: **its row is what makes a
+    saved analysis**, a folder without one is an analysis cut off, written over by the next of its name), `shown.json`,
+    `source.json` and `source-web.json` (docs/original-posting.md), `hirify.json` (docs/hirify.md), `form-prep.json`
+    (docs/forms.md). The rule: what is read back to decide goes here; an immutable record of what the model got and gave
+    stays a file. Of those files some are read back too, never changed: `result.json` (the resume, Telegram, the e-mail
+    draft, the Hirify apply, `/repeat`), `response.json` (the cost of an older analysis, the chat's context), `report.md`
+    (`/repeat`), `chat.json` (the chat's cost and turns). A removal (docs/dashboard.md) forgets the rows of the analyses
+    it moves to `deleted\`. `npm run export` lists them (`sessions`).
+  - `vacancy_master` (by the vacancy's id): the template's lines when the copy was made (docs/earlier-applications.md).
   - `letter`: Gmail's message id is the key, so **a letter belongs to one vacancy**; its thread and date as columns, the rest JSON.
   - `letter_text` (the user's decision, 2026-12-16): each letter's text as it is, the .md file of before (its head lines Subject,
     From, To, Date, Gmail, Attachments, then the body), by Gmail's message id alone, with no key to `letter` or `vacancy`: a
@@ -51,9 +63,11 @@ How it works:
 - **The files of before** are read in at the companion's start, before anything looks for them, and removed:
   `<root>\mail\state.json`, `<root>\audit.jsonl` and `<root>\mail\audit.jsonl` (the older first), `<root>\user-marks.json`,
   `<root>\hirify\prepared.json` and `decisions.json` (`importState`, `importAudit`, `importUserMarks`, `importHirify`),
-  `application.json` of every folder of the root (`importApplications`), the texts (once: `vacancy.md` of every vacancy folder and
-  every analysis's folder, `importVacancyTexts`, `importSessionTexts`, in one transaction each, `readInAll`: 1,500 analyses took
-  0.5 s on the Linux disk), then the letters' texts (`<folder>\mail\*.md`, `<root>\mail\unlinked\`,
+  `application.json` of every folder of the root (`importApplications`), then once (`filesImported`) a vacancy folder's
+  `vacancy.md` and `master.json` (`analysis-session.txt`, a list of its analyses, removed: `importVacancyTexts`) and an
+  analysis's `vacancy.md`, `meta.json` (last), `source.json`, `source-web.json`, `shown.json`, `hirify.json`,
+  `form-prep.json` (`importSessionDocs`), in one transaction each (`readInAll`: 720 synthetic analyses took 0.6 s on the
+  Linux disk; on `/mnt/c` the reading, ~3,000 files, takes some seconds), then the letters' texts (`<folder>\mail\*.md`, `<root>\mail\unlinked\`,
   `<root>\mail\hirify\`: `importLetters`, by the id each name ends with) and the forms (`<folder>\forms\*\`, `<root>\forms\*\`:
   `importForms`; a form's folder that cannot be removed is renamed `*.imported`). A removal writes nothing into `deleted\`: the row
   keeps all (there is no undo). One that cannot be read, or would give an analysis or a letter to a

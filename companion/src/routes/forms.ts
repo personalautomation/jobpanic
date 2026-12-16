@@ -1,6 +1,5 @@
 /** Recorded application forms. */
 import fs from 'node:fs';
-import path from 'node:path';
 import type { Hono } from 'hono';
 import { type ModelFormReply, formSchema } from '../../../shared/form-prep.ts';
 import { type LlmSettings, runStructured } from '../llm.ts';
@@ -10,9 +9,9 @@ import { tr } from '../../../shared/i18n.ts';
 import { isSavedForm } from '../../../shared/forms.ts';
 import { saveForm } from '../forms.ts';
 import { type Folders, sessionsDirOf, noSessions, sessionIdOf, folderOfForms, formPlaced, bodyOf } from './common.ts';
+import { setSessionDoc } from '../session-docs.ts';
 
 /** The form prepared ahead for an analysis (shared/form-prep.ts): in its session. */
-const FORM_PREP_FILE = 'form-prep.json';
 
 export function formsRoutes(app: Hono) {
   /** A form the user is filling in: sent again with every change, the whole record each time (of its markup only what is new). */
@@ -36,7 +35,7 @@ export function formsRoutes(app: Hono) {
     try {
       const dir = findSession(sessionsDir, c.req.param('id')!);
       if (!dir || typeof b.prep?.status !== 'string') return c.json({ saved: false }); // deleted: nothing to keep it in
-      fs.writeFileSync(path.join(dir, FORM_PREP_FILE), JSON.stringify(b.prep, null, 2));
+      setSessionDoc(dir, 'form-prep.json', b.prep);
       return c.json({ saved: true });
     } catch (e) {
       return c.json({ error: messageOf(e) }, 400);

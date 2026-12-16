@@ -17,6 +17,7 @@ import { applicationOf, ensureApplication } from '../cv.ts';
 import { closeDocument, closeFolderWindows } from '../word.ts';
 import type { LlmSettings } from '../llm.ts';
 import { isSessionId } from '../sessions.ts';
+import { metaOf } from '../session-docs.ts';
 
 export interface Folders {
   sessionsDir?: string;
@@ -67,7 +68,7 @@ export function shownFolder(...args: Parameters<typeof applicationOf>): Applicat
 export function savedAnswer(sessionsDir: string, id: string) {
   const dir = path.join(sessionsDir, id);
   const processed = JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')) as PostProcessed;
-  const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));
+  const meta = metaOf(dir);
   return {
     createdAt: meta.createdAt as string,
     url: meta.url as string,

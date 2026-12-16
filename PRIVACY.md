@@ -20,7 +20,7 @@ On your own computer only:
 - in WSL, the companion's database (`~/.local/state/jobpanic/jobpanic.db`): each vacancy's application (its links,
   analyses, status, notes) and text, the text of each analysed vacancy, the vacancies you removed (kept, hidden), the letters linked to vacancies or kept to be linked (their texts too), the recorded
   application forms, the state of the letters' check and the journal of changes
-  (🔍 Audit), your marks of vacancies without a folder, the Hirify queue's state, and what was read of the saved analyses; and a copy of it in your Windows Documents folder
+  (🔍 Audit), your marks of vacancies without a folder, the Hirify queue's state, each analysis's state (its details, the original posting found, what Hirify revealed, the form prepared ahead) and the template a resume copy was made from; and a copy of it in your Windows Documents folder
   (`Documents\JobPanic\jobpanic.db`; when OneDrive backs Documents up, it is in your OneDrive too).
 
 You can delete any of it at any time: remove the extension, the folder, `~/.local/state/jobpanic` and `Documents\JobPanic`.

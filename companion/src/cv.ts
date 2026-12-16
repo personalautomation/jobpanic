@@ -7,7 +7,7 @@ import { ruleFile, toWindowsPath } from './config.ts';
 import { tailorDocx, type TailorResult } from './docx.ts';
 import { type RunFormat, cleanPositionTitle, plainTitle } from './docx-xml.ts';
 import { isNamed } from '../../shared/company.ts';
-import { MASTER_LINES, readCvLines } from './cv-diff.ts';
+import { readCvLines } from './cv-diff.ts';
 import { closeDocument } from './word.ts';
 import {
   type Application,
@@ -19,6 +19,7 @@ import {
   listing,
   makeFolder,
   readApplication,
+  setMasterLines,
   setVacancyText,
   vacancyText,
   writeApplication,
@@ -26,6 +27,7 @@ import {
 import { canonicalUrl, sameLink } from '../../shared/urls.ts';
 import { findMatches, savedDescription, sessionText, vacancyGroup } from './vacancy-match.ts';
 import { setMainUrl } from './main-url.ts';
+import { metaOf, sessionDoc } from './session-docs.ts';
 
 /** Master resume for a template: the .docx in its folder (masterCV\\PM, masterCV\\Director). */
 export function findMasterCv(masterCvDir: string, template: CvTemplate): string {
@@ -74,7 +76,7 @@ interface SessionInfo {
 
 function readSession(sessionDir: string): SessionInfo {
   const processed = JSON.parse(fs.readFileSync(path.join(sessionDir, 'result.json'), 'utf8')) as PostProcessed;
-  const meta = JSON.parse(fs.readFileSync(path.join(sessionDir, 'meta.json'), 'utf8'));
+  const meta = metaOf(sessionDir);
   const description = savedDescription(sessionText(sessionDir));
   const id = path.basename(sessionDir);
   return { id, sourceOf: meta.sourceOf, processed, url: meta.url, description };
@@ -113,7 +115,7 @@ export function applicationOf(sessionDir: string, rootDir: string, apps = listAp
 
 /**
  * The vacancy folder for this analysis: found (and linked to this session) or created as
- * "<Company> (<Position>) <date time>" with analysis-session.txt, and its application and text (the analysis's).
+ * "<Company> (<Position>) <date time>" with its application and text (the analysis's).
  * A new one is added to `apps`, see findApplication. `found`: what applicationOf gave, when it was asked (it is slow).
  */
 export function ensureApplication(opts: { sessionDir: string; rootDir: string; masterCvDir: string; apps?: ApplicationRef[]; found?: ApplicationRef | null }): ApplicationRef {
@@ -172,10 +174,6 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
     if (dirty) writeApplication(ref.folder, app);
   }
   if (vacancyText(ref.folder) === null) setVacancyText(ref.folder, sessionText(opts.sessionDir));
-  fs.writeFileSync(
-    path.join(ref.folder, 'analysis-session.txt'),
-    ref.app.sessionIds.filter((id) => id !== ref.app.manual).map((id) => `${tr('Анализ вакансии', 'Vacancy analysis')}: ${toWindowsPath(path.join(sessionsDir, id))}`).join('\r\n') + '\r\n',
-  );
   return ref;
 }
 
@@ -229,7 +227,7 @@ export async function prepareCv(opts: {
   const switching = has && !!opts.template && appTemplate(app, undefined) !== opts.template;
   const rebuild = has && app.status !== 'applied' && (switching || (newer && !app.readyAt));
   const builtFrom = path.join(path.dirname(opts.sessionDir), app.cvSessionId ?? '');
-  const refresh = rebuild && (newer || !fs.existsSync(path.join(builtFrom, 'meta.json')));
+  const refresh = rebuild && (newer || !sessionDoc(builtFrom, 'meta.json'));
   if (rebuild && !refresh) session = readSession((sessionDir = builtFrom));
   const r = session.processed.result;
   const chosen = opts.template ?? app.chosenTemplate;
@@ -254,9 +252,9 @@ export async function prepareCv(opts: {
     const tmp = path.join(folder, `.${name}.tmp`);
     fs.copyFileSync(master, tmp);
     let tailored: TailorResult;
-    let masterLines: string;
+    let masterLines: unknown;
     try {
-      masterLines = JSON.stringify(await readCvLines(tmp));
+      masterLines = await readCvLines(tmp);
       tailored = await tailorDocx(tmp, {
         position: plainTitle(position),
         lookingFor: withPosition ? r.looking_for : null,
@@ -279,7 +277,7 @@ export async function prepareCv(opts: {
     }
     file = path.join(folder, name);
     // Before the copy is in place: if it fails, the next click builds the copy again, never beside another template's lines.
-    fs.writeFileSync(path.join(folder, MASTER_LINES), masterLines);
+    setMasterLines(folder, masterLines);
     fs.renameSync(tmp, file);
     if (refresh) setVacancyText(folder, sessionText(sessionDir));
     // Only this copy's fields, over the file as it is now: a status marked meanwhile ("Отклик

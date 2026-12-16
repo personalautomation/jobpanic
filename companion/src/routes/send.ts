@@ -14,9 +14,10 @@ import { draftLetter, makeDraft, replyLetter, vacancyEmails } from '../mail-draf
 import { gmail } from '../gmail.ts';
 import { applicationOf } from '../cv.ts';
 import { saveAndCloseDocument } from '../word.ts';
-import { type SessionMeta, sessionDir } from '../sessions.ts';
+import { sessionDir } from '../sessions.ts';
 import { type Folders, rootDirOf, sessionsDirOf, inFolderOrder, closeSent, jsonOr400, fromTelegram, pageFolder, withWindowsFolder, bodyOf } from './common.ts';
 import { messageOf } from '../../../shared/problems.ts';
+import { metaOf } from '../session-docs.ts';
 
 /** The ticked recipients of a sending, its folder and the analysis's answer (telegramTarget). */
 async function sending(c: Context, none: string): Promise<{ s: Folders; to: string[] } & ReturnType<typeof telegramTarget>> {
@@ -52,7 +53,7 @@ function telegramTarget(s: Folders, id: string): { ref: ApplicationRef; processe
   const dir = sessionDir(sessionsDirOf(s), id);
   const ref = applicationOf(dir, rootDirOf(s));
   if (!ref) throw new Error(tr('У вакансии ещё нет папки: сначала подготовьте резюме.', 'The vacancy has no folder yet: prepare the resume first.'));
-  const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8')) as SessionMeta;
+  const meta = metaOf(dir);
   return { ref, processed: JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')) as PostProcessed, offer: offerAt(rootDirOf(s), meta.url ?? '') };
 }
 

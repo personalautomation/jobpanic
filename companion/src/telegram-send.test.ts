@@ -8,7 +8,7 @@ import { type Application, readApplication, vacancyText, writeApplication } from
 import { readAudit } from './audit.ts';
 import { editVacancy } from './edit.ts';
 import { type TelegramSender, TelegramUnconfirmed, autoTelegram, caption, sendApplication, telegramContacts } from './telegram-send.ts';
-import { putText } from './test-texts.ts';
+import { putText, putDoc } from './test-texts.ts';
 
 let root: string;
 let folder: string;
@@ -124,7 +124,7 @@ it('links by themselves only the contacts to apply to in the vacancy text and th
   const sessions = path.join(root, 'sessions');
   fs.mkdirSync(path.join(sessions, 's1'), { recursive: true });
   fs.writeFileSync(path.join(sessions, 's1', 'result.json'), JSON.stringify(processed([contact('@anna_hr'), contact('@acme_news', 'other'), contact('@made_up')])));
-  fs.writeFileSync(path.join(sessions, 's1', 'hirify.json'), JSON.stringify({ contacts: ['https://t.me/hirify_recruiter', 'hr@acme.com'] }));
+  putDoc(path.join(sessions, 's1'), 'hirify.json', { contacts: ['https://t.me/hirify_recruiter', 'hr@acme.com'] });
   const app = readApplication(folder)!;
   expect(autoTelegram(app, folder, sessions)).toEqual([{ username: 'anna_hr', why: 'vacancy' }, { username: 'hirify_recruiter', why: 'hirify' }]);
   // Offered for the application too.

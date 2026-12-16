@@ -193,9 +193,30 @@ export function setVacancyText(folder: string, text: string): void {
   savedTexts.delete(folder);
 }
 
-/** At the start: each folder's vacancy.md read in and removed. */
+/** The lines of the template the folder's resume copy was made from (`CvLine[]`, cv-diff.ts), null when not kept. */
+export function masterLines<T>(folder: string): T | null {
+  const row = store().prepare('SELECT m.lines FROM vacancy_master m JOIN vacancy v ON v.id = m.vacancy_id WHERE v.folder = ?').get(nameOf(folder)) as { lines: string } | undefined;
+  return row ? (JSON.parse(row.lines) as T) : null;
+}
+
+/** Of a vacancy whose row is written. */
+export function setMasterLines(folder: string, lines: unknown): void {
+  const row = store().prepare('SELECT id FROM vacancy WHERE folder = ?').get(nameOf(folder)) as { id: number } | undefined;
+  if (!row) throw new Error(`${nameOf(folder)}: ${tr('вакансия не найдена', 'the vacancy was not found')}`);
+  write(() => store().prepare('INSERT INTO vacancy_master (vacancy_id, lines) VALUES (?, ?) ON CONFLICT(vacancy_id) DO UPDATE SET lines = excluded.lines').run(row.id, JSON.stringify(lines)));
+}
+
+/**
+ * At the start: each folder's vacancy.md and master.json read in and removed; analysis-session.txt, which only listed
+ * the analyses (the vacancy's page lists them), removed.
+ */
 export function importVacancyTexts(folders: string[]): void {
   readInAll(folders.map((f) => path.join(f, FOLDER_TEXT)), (file, text) => setVacancyText(path.dirname(file), text));
+  readInAll(folders.map((f) => path.join(f, 'master.json')), (file, text) => setMasterLines(path.dirname(file), JSON.parse(text)));
+  for (const f of folders)
+    try {
+      fs.rmSync(path.join(f, 'analysis-session.txt'), { force: true });
+    } catch {} // held: harmless, nothing reads it
 }
 
 // The shingles each text is compared by, built once (not on every lookup); a text set anew forgets them.

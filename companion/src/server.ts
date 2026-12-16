@@ -17,7 +17,8 @@ import { importUserMarks } from './user-marks.ts';
 import { savedSettings } from './saved-settings.ts';
 import { allFolders, findApplication, importApplications, importVacancyTexts, listApplications } from './applications.ts';
 import { backupOnExit, ownRoot, readDoc, writeDoc } from './store.ts';
-import { findMatches, importSessionTexts } from './vacancy-match.ts';
+import { findMatches } from './vacancy-match.ts';
+import { importSessionDocs } from './session-docs.ts';
 import { type Problem, errorStack, errorText, isProblem, mergeProblems } from '../../shared/problems.ts';
 import { refreshMainUrl } from './main-url.ts';
 import { DEFAULT_SESSIONS_DIR, PORT, toWindowsPath } from './config.ts';
@@ -139,11 +140,12 @@ const mine = (() => {
 if (mine) {
   importApplications(rootDir);
   const folders = allFolders().map((f) => path.join(rootDir, f));
-  // Once (the analyses are thousands, and /mnt/c is slow): the companion writes these files no more, but a chat's.
-  if (!readDoc('textsImported')) {
+  // Once (the analyses are thousands, and /mnt/c is slow): the companion writes these files no more. The key is new with
+  // the analyses' state (an earlier one read in only the texts): what was read in already is not there to read again.
+  if (!readDoc('filesImported')) {
     importVacancyTexts(folders);
-    importSessionTexts(sessionsDirOf(settings));
-    writeDoc('textsImported', new Date().toISOString());
+    importSessionDocs(sessionsDirOf(settings));
+    writeDoc('filesImported', new Date().toISOString());
   }
   importLetters(rootDir, folders);
   importForms(rootDir, folders);

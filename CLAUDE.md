@@ -81,10 +81,11 @@ must not lose a paid answer); the panel talks to it through `lib/engine-client.t
 2. Otherwise the API is called from the browser (streaming, so that Chrome keeps the worker). 401/403 = the call
    (the web search too) is left to the companion; when it is off, the API's reason is shown. The subscription (`claude -p`) always needs the companion.
 3. The answer is shown, remembered and queued (outbox) in one transaction. `/handoff` saves it as a normal session,
-   processed again from the raw message; `clientId` in meta.json makes a repeated sending save it once, and a
+   processed again from the raw message; `clientId` in its meta makes a repeated sending save it once, and a
    `sourceOf` that is a clientId becomes the session id. Queue: sent after each analysis, on a repeat, when a panel
    opens and when Chrome starts; an analysis waits for the one named in its `sourceOf`. The rules used are in the
-   session's `rules-snapshot`. The companion writes `meta.json` last, by a rename: a folder without it is not a session. When the
+   session's `rules-snapshot`. The companion writes the analysis's meta and text into its database last, in one transaction
+   (`session_doc`, docs/storage.md): an analysis without that row is not a session. When the
    browser cannot store an answer, the panel keeps it and says so (`link: 'unsaved'`).
 4. Sync in the background (Chrome start, panel open, after an analysis): `/rules` and `/memory` (missing analyses,
    ids of all, short selections too). The first analysis after a rules edit may use the old rules: accepted. Before the first sync the
@@ -101,8 +102,7 @@ must not lose a paid answer); the panel talks to it through `lib/engine-client.t
    Marks, chats and searches are sent after the analysis they belong to (the outbox is read after them), so an id the
    companion does not know was deleted: a mark goes to the application that lists it, otherwise all are settled (an
    interview mark without a folder too, with a warning in the journal). A missing sessions folder is 503, never a
-   deletion. Nor is an id that is not found while a session with a `meta.json` cannot be read (`findSession`,
-   `/repeat`: an error, nothing is settled or forgotten; `/memory` still lists its id); of `/marks` only such marks wait (the problem log and History say so); `/handoff` still saves.
+   deletion. The analyses known are the database's rows (`findSession`), so an id not there is a deleted one.
    Each waiting mark counts for its whole vacancy, under any id of its analyses (`vacancyState`).
 7. Chat in a new tab (`entrypoints/chat`, `shared/chat.ts`, API key only): the API keeps no conversation, so every
    question sends the analysis's own system, user message and answer (thinking blocks included, unchanged), then the
@@ -150,10 +150,13 @@ Only our extension may call the companion: the first `chrome-extension://` origi
 
 ## Session logs (use them to improve the prompts)
 `C:\Users\<user>\Downloads\JobPanic\sessions\<date_time>_<company>_<title>\` (from WSL: `/mnt/c/Users/<user>/Downloads/JobPanic/sessions/`), one folder per analysis: `prompt-system.md`,
-`prompt-user.md`, `page.html` (the page as captured, scripts dropped — look here first when the text came out wrong), `response.json`, `result.json`, `report.md`, `meta.json` (with `effort`; `durationMs` is the model call only; `prompt` its fingerprint, `ahead` made for the Hirify queue), `shown.json` (when one made ahead was shown to the user), `timings.json` (every step of the request in the companion), `rules-snapshot/` (with `config.json`, the configuration then),
+`prompt-user.md`, `page.html` (the page as captured, scripts dropped — look here first when the text came out wrong), `response.json`, `result.json`, `report.md`, `timings.json` (every step of the request in the companion), `rules-snapshot/` (with `config.json`, the configuration then),
 `feedback.md` (written during follow-up chats: what was wrong and which rule changed), `CLAUDE.md`
 (instructions for the follow-up chat). The vacancy's text is `prompt-user.md` (as sent to the model) and, as captured, in the
-companion's database (`session_text`: `cd companion && npm run export -- text <session id>`); no `vacancy.md` since 2026-12-16. Follow-up chats run in Claude for Windows (the `claude://code/new?folder=C:\...` link; it ignores
+companion's database (`session_text`: `cd companion && npm run export -- text <session id>`); no `vacancy.md` since 2026-12-16.
+The analysis's state is in the database too (`session_doc`, `npm run export`'s `sessions`): its meta (with `effort`; `durationMs` is the model call only;
+`prompt` its fingerprint, `ahead` made for the Hirify queue), `shown.json` (when one made ahead was shown to the user), the original posting found
+(`source.json`, `source-web.json`), Hirify's reveal (`hirify.json`), the form prepared ahead (`form-prep.json`). Follow-up chats run in Claude for Windows (the `claude://code/new?folder=C:\...` link; it ignores
 `\\wsl.localhost` folders; no `q=` prompt, since a prompt makes Desktop ask "Trust this workspace?" every time:
 the folder's `CLAUDE.md`, rewritten from the template on each click, says what to read first and where earlier chats are;
 opened through PowerShell `Process.Start`, not explorer.exe). Their transcripts: `/mnt/c/Users/<user>/.claude/projects/C--Users-<user>-Downloads-JobPanic-sessions-<folder name with non-alphanumerics as ->/*.jsonl`
@@ -204,7 +207,7 @@ qs "the stated pay reaches my minimum" (the minimum is in the configuration's `p
 reaches it): shown only when the vacancy states the pay (the hidden `qs_stated`), otherwise no line and it decides nothing;
 "Нет" is orange (as q2), red when the hidden `qs_far` says it is far below (under two thirds; `farLowPay`), shows q9 and fails no filter.
 q8 "PM or Dir?" answers **PM**/**Dir** (Dir = the PMO template, masterCV\Director; the configuration's `templates[].label`) and links to the master resume: the click creates
-`<root>\<Company> (<Position>) YYYY-MM-DD HHmm\` with a copy of it and `analysis-session.txt` (the vacancy's text into the database), and opens it
+`<root>\<Company> (<Position>) YYYY-MM-DD HHmm\` with a copy of it (the vacancy's text and the template's lines into the database), and opens it
 in Word (never overwrites). q9 red flags: shown only when a filter failed, working Portuguese is required or the pay is below the minimum. q10 unique fit: shown only
 when the role is mine and the model found something beyond q4-q7. No "Шаблон:" line on top. Text B starts with
 "The company is looking for a", plain text, no dashes, quotes, brackets, links. Keywords come only from

@@ -5,12 +5,11 @@ import path from 'node:path';
 import JSZip from 'jszip';
 import type { CvChange, CvDiff, DiffPart } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
-import type { ApplicationRef } from './applications.ts';
+import { type ApplicationRef, masterLines } from './applications.ts';
 import { masterPath } from './cv.ts';
 import { lineText, paragraphStyle, paragraphs } from './docx-xml.ts';
 
 /** The template's lines (CvLine[]) when the copy was made: the template may be edited later. */
-export const MASTER_LINES = 'master.json';
 
 export interface CvLine {
   text: string;
@@ -124,9 +123,8 @@ export async function sentCvDiff({ folder, app }: ApplicationRef, masterCvDir: s
     const file = path.join(folder, app.cvFile);
     if (!fs.existsSync(file)) return { problem: tr(`в папке отклика нет ${app.cvFile}`, `${app.cvFile} is not in the application folder`) };
     const master = app.masterFile ?? app.cvFile;
-    const saved = path.join(folder, MASTER_LINES);
-    if (fs.existsSync(saved)) {
-      const lines: CvLine[] = JSON.parse(fs.readFileSync(saved, 'utf8'));
+    const lines = masterLines<CvLine[]>(folder);
+    if (lines) {
       return { master, changes: cvChanges(lines, await readCvLines(file)), masterChanged: false };
     }
     // A copy made before its template's lines were kept: today's template, if it is still the one.

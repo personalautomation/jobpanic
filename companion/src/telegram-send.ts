@@ -15,32 +15,23 @@ import { audit } from './audit.ts';
 import { type Application, type ApplicationRef, readApplication, reportedOf, updateApplication, vacancyText } from './applications.ts';
 import { ruleFile } from './config.ts';
 import { messageOf } from '../../shared/problems.ts';
+import { sessionDoc } from './session-docs.ts';
 
 /** The username written in the text as @name, t.me/name or telegram.me/name (not a part of a word, an address or a path). */
 const inText = (text: string, username: string) => new RegExp(`(?<![A-Za-z0-9_])(?:@|(?:t|telegram)\\.me/)${username}(?![A-Za-z0-9_])`, 'i').test(text);
 
-/** What Hirify gave for an analysis (`<session>/hirify.json`): the Telegram usernames among its contacts. */
-export const HIRIFY_FILE = 'hirify.json';
-/** What the reveal gave for the analysis in `dir` (one saved before 2026-12-09 has only its Telegram contacts); null when not revealed. `auto`: the background's (docs/hirify.md), which decides nothing in the queue. */
+/**
+ * What the reveal gave for the analysis in `dir` (its `hirify.json`, session-docs.ts; one saved before 2026-12-09 has only its
+ * Telegram contacts); null when not revealed. `auto`: the background's (docs/hirify.md), which decides nothing in the queue.
+ */
 export function readHirifyFile(dir: string): { links: string[]; contacts: string[]; auto: boolean } | null {
-  try {
-    const { links, contacts, auto } = JSON.parse(fs.readFileSync(path.join(dir, HIRIFY_FILE), 'utf8')) as { links?: unknown; contacts?: unknown; auto?: unknown };
-    const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
-    return { links: strings(links), contacts: strings(contacts), auto: auto === true };
-  } catch {
-    return null;
-  }
+  const saved = sessionDoc<{ links?: unknown; contacts?: unknown; auto?: unknown }>(dir, 'hirify.json');
+  if (!saved) return null;
+  const strings = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+  return { links: strings(saved.links), contacts: strings(saved.contacts), auto: saved.auto === true };
 }
-/** Revealed ones, known: hirify.json is written, never taken away (files on /mnt/c are slow to look for). */
-const revealedIds = new Set<string>();
 /** Whether the analysis `id` (its folder's name) was revealed by the user (the background's reveal does not count). */
-export function isRevealed(sessionsDir: string, id: string): boolean {
-  if (revealedIds.has(id)) return true;
-  const f = fs.existsSync(path.join(sessionsDir, id, HIRIFY_FILE)) ? readHirifyFile(path.join(sessionsDir, id)) : null;
-  const yes = !!f && !f.auto;
-  if (yes) revealedIds.add(id);
-  return yes;
-}
+export const isRevealed = (sessionsDir: string, id: string): boolean => readHirifyFile(path.join(sessionsDir, id))?.auto === false;
 const hirifyTelegram = (dir: string): string[] => (readHirifyFile(dir)?.contacts ?? []).flatMap((c) => telegramUsername(c) || []);
 
 /**

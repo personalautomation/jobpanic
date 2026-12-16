@@ -53,6 +53,12 @@ export const MIGRATIONS = [
    ALTER TABLE vacancy ADD COLUMN removed_at TEXT;
    CREATE TABLE vacancy_text (vacancy_id INTEGER PRIMARY KEY REFERENCES vacancy(id) ON DELETE CASCADE, text TEXT NOT NULL);
    CREATE TABLE session_text (session_id TEXT PRIMARY KEY, text TEXT NOT NULL);`,
+  // An analysis's state, under the names its files had (session-docs.ts; the meta's row marks a saved analysis): the
+  // cache of the analyses read from the disk is no longer needed. The lines of the template a vacancy's resume copy was
+  // made from (its folder's master.json then), to show what the copy changed (cv-diff.ts).
+  `CREATE TABLE session_doc (session_id TEXT NOT NULL, name TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (session_id, name));
+   DROP TABLE session_cache;
+   CREATE TABLE vacancy_master (vacancy_id INTEGER PRIMARY KEY REFERENCES vacancy(id) ON DELETE CASCADE, lines TEXT NOT NULL);`,
 ];
 
 let db: DatabaseSync | undefined;

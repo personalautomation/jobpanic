@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { putDoc } from './test-texts.ts';
 import os from 'node:os';
 import path from 'node:path';
 import { beforeEach, expect, it } from 'vitest';
@@ -6,13 +7,13 @@ import { type Application, allFolders, listApplications, readApplication, setVac
 import { readLetter } from './mail-save.ts';
 import { store } from './store.ts';
 import { removeVacancy } from './remove.ts';
-import { scanSessions, setSessionText } from './vacancy-match.ts';
+import { savedSessions, setSessionText } from './vacancy-match.ts';
 
 let root: string;
 let sessions: string;
 const session = (id: string) => {
   fs.mkdirSync(path.join(sessions, id));
-  fs.writeFileSync(path.join(sessions, id, 'meta.json'), JSON.stringify({ status: 'ok', url: `https://acme.com/${id}`, createdAt: '2026-12-01T10:00:00Z' }));
+  putDoc(path.join(sessions, id), 'meta.json', { status: 'ok', url: `https://acme.com/${id}`, createdAt: '2026-12-01T10:00:00Z' });
   setSessionText(path.join(sessions, id), '# PM\n\n## Описание\n\ntext\n');
 };
 
@@ -40,7 +41,7 @@ it('moves the folder and every analysis of the vacancy to deleted, and nothing e
   expect(fs.existsSync(path.join(r.to, 'Acme (PM) 2026-12-02 1000', 'CV.docx'))).toBe(true);
   expect(fs.readdirSync(path.join(r.to, 'sessions')).sort()).toEqual(['s1', 's2', 's3']);
   expect(listApplications(root)).toEqual([]);
-  expect(scanSessions(sessions).saved.map((s) => s.id)).toEqual(['other']);
+  expect(savedSessions(sessions).map((s) => s.id)).toEqual(['other']); // forgotten in the database
   // Its row stays, marked, out of every list, with its text, letters and forms; nothing is written into deleted\.
   const folder = path.join(root, 'Acme (PM) 2026-12-02 1000');
   expect(allFolders()).toEqual([]);

@@ -4,7 +4,7 @@ import path from 'node:path';
 import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CvChange } from '../../shared/company.ts';
-import type { Application } from './applications.ts';
+import { type Application, setMasterLines, writeApplication } from './applications.ts';
 import { cvChanges, cvLines, diffWords, sentCvDiff } from './cv-diff.ts';
 
 const p = (text: string, style = '') => `<w:p>${style && `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>`}<w:r><w:t>${text}</w:t></w:r></w:p>`;
@@ -87,7 +87,8 @@ describe('sentCvDiff', () => {
   });
 
   it('the template as it was when the copy was made, also when it is gone', async () => {
-    fs.writeFileSync(path.join(folder, 'master.json'), JSON.stringify(cvLines(changed({ 7: p('CEO', 'Heading2') }))));
+    writeApplication(folder, app);
+    setMasterLines(folder, cvLines(changed({ 7: p('CEO', 'Heading2') })));
     fs.rmSync(path.join(root, 'CV.docx'));
     expect(await diff()).toEqual({ master: 'CV.docx', masterChanged: false, changes: [] });
   });
