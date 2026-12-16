@@ -12,12 +12,13 @@ const JOB_PARAM = /id$|^(?:jk|token)$|(?:job|vacancy|posting|opening|req|requisi
 const TRACKING_NAME = /(?<!re)source|track(?:er|ing)/;
 /** The same by the whole value: LinkedIn, www.linkedin.com, LinkedIn Job Board (but not "LinkedIn Ads Specialist"). */
 const JOB_SITE_VALUE = /^(?:www\.)?(?:linkedin|indeed|glassdoor|wellfound|welcometothejungle)(?:\.[a-z]{2,3}){0,2}(?:[\s_-]*(?:jobs?|boards?|postings?))*$/i;
-/** A path part that says the id after it is a job's: jobs, job-ads, job_posts, JobDetail, externaljobs, vacancies. */
-const JOB_PART = /^(?:(?:external|internal)?jobs?(?:[_-]?(?:ads?|posts?|postings?|details?|offers?|openings?))?|vacanc(?:y|ies)|positions?|openings?|postings?|requisitions?)$/i;
+/**
+ * A path part that lists jobs: jobs, job-ads, job_posts, JobDetail, externaljobs, vacancies, careers, open-positions. An id
+ * after it is a job's (jobParams); an address ending in it is a list (namesOneJob).
+ */
+const JOB_PART = /^(?:(?:external|internal)?jobs?(?:[_-]?(?:ads?|posts?|postings?|details?|offers?|openings?))?|vacanc(?:y|ies)|(?:open[_-]?)?positions?|openings?|postings?|requisitions?|careers?|opportunit(?:y|ies))$/i;
 /** A page's extension, which says nothing of the job: "pm-25557.aspx" is "pm-25557". */
 export const PAGE_EXT = /\.(?:aspx?|html?|php)$/i;
-/** A path part that lists jobs: an address ending in it is a list (namesOneJob). */
-const JOBS_PART = /^(?:jobs?|vacanc(?:y|ies)|careers?|positions?|postings?|openings?|opportunit(?:y|ies))$/i;
 /** A path part that starts with a number of 5 digits or more, or with a UUID: 1484063, 1484063-project-manager. */
 const ID_PART = /^(?:\d{5,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-|$)/i;
 
@@ -130,9 +131,13 @@ const ATS_HOSTS = [
 
 /**
  * The address names one vacancy, not a list of them: the whole address without its parameters is the vacancy's id (the
- * user's decision, 2026-12-16: "project-manager is an id"). Only a site's root, a last part that is itself a jobs list
- * (/careers, /jobs, /vacancies.html) without a parameter naming the job, or a search, an ATS's company board, what has no key (LinkedIn's feed and searches) and a
- * LinkedIn post without its role are not.
+ * user's decision, 2026-12-16: "project-manager is an id"). Not: a site's root (a locale or an index page alone: /en/,
+ * /index.html), a last part that lists jobs (JOB_PART: /careers, /job-openings, /vacancies.html) without a parameter naming
+ * the job, a search (/search, /jobsearch, /search-results), what has no key (LinkedIn's feed and searches) and a LinkedIn
+ * post without its role. On an ATS, where a closed job's link leads to the company's board (/en-US/External,
+ * /companies/acme), only an address with the job's id: a part of 5+ digits or a UUID, a requisition id or a number at the
+ * end of the last part (Project-Manager_JR12345), the ATS's job prefix (Workable /j/, Recruitee /o/, Breezy /p/) or a part
+ * /job/ before it (Workday, Personio).
  */
 export function namesOneJob(url: string): boolean {
   const key = canonicalUrl(url);
@@ -143,9 +148,11 @@ export function namesOneJob(url: string): boolean {
   // The parameters the key kept that name the job (/job?jobId=7): a click id (gclid) ends in "id" too, but is dropped from it.
   if ([...new URLSearchParams(key.split('?')[1] ?? '').keys()].some((k) => JOB_PARAM.test(k))) return true;
   const parts = new URL(url).pathname.split('/').filter(Boolean);
-  const last = parts.at(-1)?.replace(PAGE_EXT, '');
-  // An ATS's first part is the company's board (boards.greenhouse.io/acme, jobs.lever.co/acme).
-  return !!last && !JOBS_PART.test(last) && last.toLowerCase() !== 'search' && !(isAtsHost(url) && parts.length === 1);
+  const rest = parts.slice(/^[a-z]{2}(?:[-_][a-z]{2,4})?$/i.test(parts[0] ?? '') ? 1 : 0); // a locale first: /en/, /en-us/
+  const last = rest.at(-1)?.replace(PAGE_EXT, '');
+  if (!last || (rest.length === 1 && /^(?:index|default|home)$/i.test(last)) || JOB_PART.test(last) || /(?<!re)search/i.test(last)) return false;
+  return !isAtsHost(url) || ID_PART.test(last) || /[-_](?:(?:j?r|req)[-_]?\d{4,}|\d{5,})$/i.test(last)
+    || /^[jop]$/i.test(parts.at(-2) ?? '') || parts.slice(0, -1).some((p) => /^job$/i.test(p));
 }
 
 export function hostOf(url: string): string {

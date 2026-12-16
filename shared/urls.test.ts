@@ -96,6 +96,15 @@ describe('canonicalUrl: parameters', () => {
       'https://acme.com/jobs?page=2', 'https://jobs.lever.co/acme?team=Engineering', 'https://acme.com/careers/search?q=pm', 'https://x.com/12345/jobs', 'chrome-extension://abc/waiting.html?job=x',
       'https://acme.com/careers?gclid=abc', 'https://www.linkedin.com/feed/update/urn:li:activity:7534542812185358336/'])
       expect(namesOneJob(u)).toBe(false);
+    // Lists by their words, a locale or an index page as the site's root, a search; on an ATS, a company's board (a closed job's
+    // link leads there): one job only by its id.
+    for (const u of ['https://acme.wd3.myworkdayjobs.com/en-US/External', 'https://join.com/companies/acme', 'https://www.comeet.com/jobs/acme',
+      'https://boards.greenhouse.io/embed/job_board?for=acme', 'https://acme.com/en/', 'https://acme.com/index.html', 'https://acme.com/job-openings',
+      'https://acme.com/careers/open-positions', 'https://acme.com/careers/search-results', 'https://acme.com/jobsearch'])
+      expect(namesOneJob(u)).toBe(false);
+    for (const u of ['https://acme.wd3.myworkdayjobs.com/en-US/External/job/Lisbon/Project-Manager_R0012345', 'https://boards.greenhouse.io/acme/jobs/4567890',
+      'https://acme.com/careers/project-manager', 'https://acme.com/en/careers/research-project-manager'])
+      expect(namesOneJob(u)).toBe(true);
   });
   it('names the role of a LinkedIn post: two roles of one post are two vacancies, one role is one', () => {
     const post = 'https://www.linkedin.com/feed/update/urn:li:activity:7534542812185358336/';

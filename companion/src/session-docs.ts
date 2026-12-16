@@ -52,8 +52,8 @@ export const forgetSession = (dir: string) =>
 
 const saved = () => new Set((store().prepare("SELECT session_id FROM session_doc WHERE name = 'meta.json'").all() as { session_id: string }[]).map((r) => r.session_id));
 
-// The sessions folder the database belongs to (the user's decision, 2026-12-16), as its root: set by the first start, and
-// with `npm run root` (scripts/root.ts) when the folders were moved.
+// The sessions folder the database belongs to (the user's decision, 2026-12-16), as its root: it follows the settings while
+// no analysis is saved, then moves only with `npm run root` (scripts/root.ts) when the folders were moved.
 const SESSIONS = 'sessions';
 export const setSessionsDir = (dir: string) => writeDoc(SESSIONS, path.resolve(dir));
 
@@ -64,11 +64,13 @@ export const setSessionsDir = (dir: string) => writeDoc(SESSIONS, path.resolve(d
  */
 export function syncSessions(sessionsDir: string): { other: boolean } {
   const mine = readDoc<string>(SESSIONS);
-  if (mine && folderKey(mine) !== folderKey(sessionsDir)) {
+  const rows = saved();
+  const same = !!mine && folderKey(mine) === folderKey(sessionsDir);
+  if (!same && mine && rows.size) {
     console.warn(`the sessions folder ${sessionsDir} is not the database's ${mine}: no analysis forgotten (npm run root, if it was moved)`);
     return { other: true };
   }
-  if (!mine) setSessionsDir(sessionsDir);
+  if (!same) setSessionsDir(sessionsDir); // it follows the settings while no analysis is saved (a root chosen after the first start)
   let ids: string[];
   try {
     ids = fs.readdirSync(sessionsDir);
@@ -76,7 +78,7 @@ export function syncSessions(sessionsDir: string): { other: boolean } {
     return { other: false }; // not there (yet): never a deletion
   }
   const here = new Set(ids);
-  const gone = [...saved()].filter((id) => !here.has(id));
+  const gone = [...rows].filter((id) => !here.has(id));
   if (ids.length && gone.length) write(() => gone.forEach((id) => forgetSession(id))); // one transaction: a deletion each took seconds
   return { other: false };
 }

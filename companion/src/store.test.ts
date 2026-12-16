@@ -65,15 +65,20 @@ it('moves the addresses of before into the vacancy\'s body', async () => {
 it('syncs the analyses at each start: a folder deleted by hand is forgotten, a listing that fails forgets nothing', async () => {
   const { syncSessions, setSessionDoc, setSessionText, sessionText } = await import('./session-docs.ts');
   const sessions = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sync-')), 'sessions');
-  syncSessions(sessions); // no folder (the disk not ready): nothing happens
+  // No analysis saved yet: the database's folder follows the settings (a root chosen after the first start).
+  expect(syncSessions(path.join(path.dirname(sessions), 'first'))).toEqual({ other: false });
+  expect(syncSessions(sessions)).toEqual({ other: false }); // no folder (the disk not ready): nothing happens
   for (const id of ['a', 'b']) {
     fs.mkdirSync(path.join(sessions, id), { recursive: true });
     setSessionText(path.join(sessions, id), id);
     setSessionDoc(path.join(sessions, id), 'meta.json', { url: `https://${id}.com/1` });
   }
   fs.rmSync(path.join(sessions, 'a'), { recursive: true });
-  syncSessions(path.join(sessions, 'missing'));
+  fs.renameSync(sessions, `${sessions}.away`); // the database's own folder cannot be listed
+  expect(syncSessions(sessions)).toEqual({ other: false });
+  fs.renameSync(`${sessions}.away`, sessions);
   expect(sessionText(path.join(sessions, 'a'))).toBe('a');
+  expect(syncSessions(path.join(path.dirname(sessions), 'first'))).toEqual({ other: true }); // analyses saved: it stays
   syncSessions(sessions);
   expect(() => sessionText(path.join(sessions, 'a'))).toThrow();
   expect(sessionText(path.join(sessions, 'b'))).toBe('b');
