@@ -57,6 +57,7 @@ export function useForms() {
     const p = prepNow.current;
     const key = p && resumeFieldOf(p);
     if (!p || !key || !here(p)) return;
+    retry.current = false;
     // Asked again: a prep read before the companion had its analysis gets the session id now.
     Promise.all([loadSettings(), formPrepFor(tabRaw.current)])
       .then(([s, now]) => resumePdf(s, (now?.id === p.id && now.sessionId) || p.sessionId || p.id))
@@ -78,7 +79,6 @@ export function useForms() {
     // Only when that changes: a record of the form calls this on every change.
     const on = here(prepNow.current);
     if (prepNow.current && (on !== onVacancy.current || (on && retry.current))) {
-      retry.current = false;
       if (on) attachResume();
       else watch.current?.attach(undefined);
     }
