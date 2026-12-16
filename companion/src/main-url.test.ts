@@ -56,4 +56,7 @@ it('reads the analyses, their searches and the forms of the folder', () => {
   a.sessionIds.push('2026-12-01_2');
   expect(setMainUrl(folder, a, sessions)).toBe(true);
   expect(a.mainUrl).toEqual({ url: OWN, why: 'original' });
+  // A confirmed original is one of the folder's addresses: opened in any way, its page finds this folder.
+  expect(a.urls).toEqual([LI, HIRIFY, OWN]);
+  expect(setMainUrl(folder, a, sessions)).toBe(false);
 });

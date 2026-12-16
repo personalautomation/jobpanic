@@ -50,13 +50,22 @@ function formsOf(folder: string): { url: string; startedAt: string }[] {
   });
 }
 
-/** Sets `mainUrl` from the folder's analyses and forms; whether it changed. Reads a file per analysis and per form. */
+/** Whether the original is one of the folder's addresses, as a folder is found by them (applicationOf). */
+export const originalListed = (app: Pick<Application, 'urls' | 'mainUrl'>) =>
+  app.mainUrl?.why !== 'original' || app.urls.some((u) => sameLink(u, app.mainUrl!.url));
+
+/**
+ * Sets `mainUrl` from the folder's analyses and forms, and lists a confirmed original among its addresses: that page,
+ * opened in any way and analysed again, then joins this folder; whether it changed. Reads a file per analysis and per form.
+ */
 export function setMainUrl(folder: string, app: Application, sessionsDir: string): boolean {
   const pages = savedSessions(sessionsDir)
     .filter((s) => app.sessionIds.includes(s.id))
     .map((s) => ({ id: s.id, url: s.address, sourceOf: s.sourceOf, source: readSource(path.join(sessionsDir, s.id)) }));
   const main = chooseMainUrl(app, pages, formsOf(folder));
-  if (JSON.stringify(main) === JSON.stringify(app.mainUrl)) return false;
+  const listed = !main || originalListed({ urls: app.urls, mainUrl: main });
+  if (!listed) app.urls.push(main.url);
+  if (listed && JSON.stringify(main) === JSON.stringify(app.mainUrl)) return false;
   if (main) app.mainUrl = main;
   else delete app.mainUrl;
   return true;

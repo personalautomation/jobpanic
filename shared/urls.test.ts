@@ -135,6 +135,16 @@ describe('canonicalUrl: parameters', () => {
   });
 });
 
+describe('canonicalUrl: the form of an Ashby or Lever job', () => {
+  it('is the job itself', () => {
+    const ashby = 'https://jobs.ashbyhq.com/lilt-corporate/6b604904-a44a-4ff1-8670-212cac109f65';
+    expect(canonicalUrl(`${ashby}/application`)).toBe(canonicalUrl(ashby));
+    const lever = 'https://jobs.lever.co/acme/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d';
+    expect(canonicalUrl(`${lever}/apply/`)).toBe(canonicalUrl(lever));
+    expect(canonicalUrl('https://acme.com/jobs/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d/apply')).not.toBe(canonicalUrl('https://acme.com/jobs/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d'));
+  });
+});
+
 describe('canonicalUrl: a letter offering a job', () => {
   it('is its Gmail thread, one vacancy; other Gmail pages are none', () => {
     expect(canonicalUrl('https://mail.google.com/mail/?authuser=a%40b.com#all/1a2510457c2aee30')).toBe('gmail:1a2510457c2aee30');

@@ -1,6 +1,6 @@
 # Vacancies, repeats and application status
 - Same vacancy = same canonical URL (`shared/urls.ts`: LinkedIn job id from /jobs/view/<id> or currentJobId; other LinkedIn pages but a post (feed, saved items, searches) have no key, never the same; a text selected in a post of such a list is analysed with that post's own address, `/feed/update/<urn>/` from the post's block (`postUrl` in extract.ts); a post's own page that names one vacancy by its link is not analysed at all, the tab goes to that link (docs/original-posting.md); a post may offer several roles, so an analysis of a post is saved with the role the model named, `#role=<position>` (`withRole`, the user's decision 2026-12-04): one key per role, and a post without a role is no vacancy's key (namesOneJob); before the model call a post is a repeat only by its text; elsewhere
-  known tracking parameters are dropped, those that name a job (any ...id, jobCode, token) are kept, then those that look
+  the form's tab of an Ashby or Lever job (`/<org>/<uuid>/application`, `/apply`) is the job itself; known tracking parameters are dropped, those that name a job (any ...id, jobCode, token) are kept, then those that look
   like the visitor's source by name or whole value are dropped; unknown ones are dropped only when the path names the
   job itself (a job part such as /jobs/, and a last part that starts with a 5+ digit id or a UUID): merging two jobs is
   worse than missing a repeat. A key is its own key, and saved keys are brought to the current rules) or text
@@ -30,7 +30,9 @@
 - One link of the vacancy is the main one, shown everywhere its link is (the user's decision, 2026-12-02): `mainUrl` in application.json
   (`companion/src/main-url.ts`, `{ url, why }`): the confirmed original posting (`original`: the page of an analysis with `sourceOf`, not one another
   original was found from; a session's `source.json` found / already_source; a page on an ATS), else the page of the newest recorded form
-  when it is one of `urls` (`applied`; a form's frame or step address is not), else the first of `urls` (`first`). Never an unconfirmed candidate. Its inputs are too many files
+  when it is one of `urls` (`applied`; a form's frame or step address is not), else the first of `urls` (`first`). Never an unconfirmed candidate. A confirmed original is also one of `urls`
+  (`originalListed`; added at the start to the folders made before, 2026-12-16): that page, opened in any way (not from the panel) and analysed again
+  under another company name or with a text under 85% alike, joins this folder instead of making a second one when it is marked sent. Its inputs are too many files
   for every list, so it is made again for one folder where they change: `ensureApplication`, a `/sessions/:id/source` result (written only when
   the link changes), a form that comes into the folder (`placed` of `moveForms` / `saveForm`); at the start for the folders without it. The extension
   orders the links by `vacancyLinks` (`shared/urls.ts`): a copy without `mainUrl` starts with the first of `urls`.

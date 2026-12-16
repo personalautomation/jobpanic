@@ -95,6 +95,9 @@ export function canonicalUrl(url: string): string {
       const role = u.hash.match(/^#role=(.+)/)?.[1];
       return `${u.origin.toLowerCase()}${u.pathname.replace(/\/+$/, '').toLowerCase()}${role ? `#role=${role}` : ''}`;
     }
+    // The form's tab of an Ashby or Lever job is the same job: the original is found as the job, sent from the form.
+    const host = u.hostname.toLowerCase();
+    if (host === 'jobs.ashbyhq.com' || host === 'jobs.lever.co') u.pathname = u.pathname.replace(/^(\/[^/]+\/[0-9a-f-]{36})\/(?:application|apply)\/*$/i, '$1');
     // Hash routes of single-page career sites (#/job/123, #!/jobs/9) identify the job too.
     let route = '';
     if (/^#!?\//.test(u.hash)) {
