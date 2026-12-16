@@ -134,7 +134,7 @@ serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, (i) => {
     const apps = listApplications(DEFAULT_ROOT_DIR);
     for (const { folder, app } of apps)
       if (!app.mainUrl) refreshMainUrl(folder, DEFAULT_SESSIONS_DIR);
-      else if (listOriginal(folder, app, apps)) writeApplication(folder, app);
+      else if (app.createdAt < '2026-12-16' && listOriginal(folder, app, apps)) writeApplication(folder, app);
   } catch (e) {
     console.warn('main links not chosen at start:', e);
   }
