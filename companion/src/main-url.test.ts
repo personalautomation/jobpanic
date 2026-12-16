@@ -69,6 +69,8 @@ it('lists the original only when no other folder has it', () => {
   const a = { urls: [LI], sessionIds: [] } as unknown as Application;
   const other = { folder: path.join(root, 'Acme (PM) 2'), app: { urls: [OWN] } as Application };
   listOriginal(folder, a, OWN, [other]);
+  // A list's address has no key: never listed (it would be added again each time).
+  listOriginal(folder, a, 'https://www.linkedin.com/jobs/search/?keywords=pm', []);
   expect(a.urls).toEqual([LI]);
   listOriginal(folder, a, OWN, []);
   listOriginal(folder, a, OWN, []);

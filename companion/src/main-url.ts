@@ -58,7 +58,7 @@ function formsOf(folder: string): { url: string; startedAt: string }[] {
  */
 export function listOriginal(folder: string, app: Application, url: string, apps?: ApplicationRef[]): void {
   const key = canonicalUrl(url);
-  if (hasAddress({ folder, app }, key) || (apps ?? listApplications(path.dirname(folder))).some((a) => a.folder !== folder && hasAddress(a, key))) return;
+  if (!key || hasAddress({ folder, app }, key) || (apps ?? listApplications(path.dirname(folder))).some((a) => a.folder !== folder && hasAddress(a, key))) return;
   app.urls.push(url);
 }
 
