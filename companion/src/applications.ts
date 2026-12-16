@@ -9,10 +9,10 @@ import { shingleSimilarity, shingles } from '../../shared/similarity.ts';
 import type { EmailDraft, TelegramChatLink, TelegramSent } from '../../shared/telegram.ts';
 import { type MainUrl, canonicalUrl } from '../../shared/urls.ts';
 import { savedDescription } from './vacancy-match.ts';
-import { readIn, readInAll, store, write } from './store.ts';
+import { put, store, write } from './store.ts';
 import { tr } from '../../shared/i18n.ts';
 
-/** A vacancy folder's application: a row of the database (store.ts), application.json until 2026-12-16. */
+/** A vacancy folder's application: a row of the database (store.ts). */
 export interface Application extends Markable {
   createdAt: string;
   company: string;
@@ -118,7 +118,7 @@ export function writeApplication(folder: string, app: Application): void {
   try {
     write(() => {
       const d = store();
-      const main = duplicateOf ? (d.prepare('SELECT id FROM vacancy WHERE folder = ?').get(duplicateOf) as { id: number } | undefined)?.id : null;
+      const main = duplicateOf ? vacancyId(duplicateOf) : null;
       if (main === undefined) throw new Error(`${duplicateOf}: ${tr('папка, дублем которой это помечено, не найдена', 'the folder this is marked a duplicate of was not found')}`);
       const { id } = d
         .prepare('INSERT INTO vacancy (folder, duplicate_of, body) VALUES (?, ?, ?) ON CONFLICT(folder) DO UPDATE SET duplicate_of = excluded.duplicate_of, body = excluded.body RETURNING id')
@@ -144,40 +144,20 @@ export function removeApplication(folder: string, at: string): void {
   const { duplicateOf: _, ...body } = app;
   write(() => {
     const d = store();
-    const { id } = d.prepare('SELECT id FROM vacancy WHERE folder = ?').get(nameOf(folder)) as { id: number };
+    const id = vacancyIdOf(folder);
     for (const t of ['vacancy_session', 'letter']) d.prepare(`DELETE FROM ${t} WHERE vacancy_id = ?`).run(id);
     d.prepare('UPDATE vacancy SET removed_at = ?, body = ? WHERE id = ?').run(at, JSON.stringify(body), id);
   });
 }
 
-const FILE = 'application.json';
+/** The id of the vacancy kept in `folder`, undefined when it has no row. */
+export const vacancyId = (folder: string) => (store().prepare('SELECT id FROM vacancy WHERE folder = ?').get(nameOf(folder)) as { id: number } | undefined)?.id;
 
-/**
- * At the start: application.json found in a folder of the root (one made before the database) is read in, replacing its
- * row, and removed. Synchronous: nothing must look for a folder meanwhile.
- * One that cannot be read, or whose analysis or letter is another vacancy's, is left and said in the journal.
- */
-export function importApplications(rootDir: string): void {
-  let names: string[];
-  try {
-    names = fs.readdirSync(rootDir);
-  } catch {
-    return; // no root (yet)
-  }
-  const files = names.map((name) => ({ name, file: path.join(rootDir, name, FILE) })).filter(({ file }) => fs.existsSync(file) || fs.existsSync(`${file}.importing`));
-  // A duplicate after the folder it names.
-  const isDup = (f: { file: string }) => {
-    try {
-      return !!JSON.parse(fs.readFileSync(fs.existsSync(f.file) ? f.file : `${f.file}.importing`, 'utf8')).duplicateOf;
-    } catch {
-      return false;
-    }
-  };
-  for (const { name, file } of files.sort((a, b) => Number(isDup(a)) - Number(isDup(b))))
-    readIn(file, (text) => writeApplication(path.join(rootDir, name), JSON.parse(text)));
+function vacancyIdOf(folder: string): number {
+  const id = vacancyId(folder);
+  if (id === undefined) throw new Error(`${nameOf(folder)}: ${tr('вакансия не найдена', 'the vacancy was not found')}`);
+  return id;
 }
-
-const FOLDER_TEXT = 'vacancy.md'; // where the text was before the database, read in at the start (`importVacancyTexts`)
 
 /** The vacancy's text (as vacancy.md had it: «## Описание» is what the readers split on), null when it has none. */
 export function vacancyText(folder: string): string | null {
@@ -187,9 +167,7 @@ export function vacancyText(folder: string): string | null {
 
 /** Of a vacancy whose row is written. */
 export function setVacancyText(folder: string, text: string): void {
-  const row = store().prepare('SELECT id FROM vacancy WHERE folder = ?').get(nameOf(folder)) as { id: number } | undefined;
-  if (!row) throw new Error(`${nameOf(folder)}: ${tr('вакансия не найдена', 'the vacancy was not found')}`);
-  write(() => store().prepare('INSERT INTO vacancy_text (vacancy_id, text) VALUES (?, ?) ON CONFLICT(vacancy_id) DO UPDATE SET text = excluded.text').run(row.id, text));
+  put('vacancy_text', { vacancy_id: vacancyIdOf(folder), text });
   savedTexts.delete(folder);
 }
 
@@ -201,26 +179,9 @@ export function masterLines<T>(folder: string): T | null {
 
 /** Of a vacancy whose row is written. */
 export function setMasterLines(folder: string, lines: unknown): void {
-  const row = store().prepare('SELECT id FROM vacancy WHERE folder = ?').get(nameOf(folder)) as { id: number } | undefined;
-  if (!row) throw new Error(`${nameOf(folder)}: ${tr('вакансия не найдена', 'the vacancy was not found')}`);
-  write(() => store().prepare('INSERT INTO vacancy_master (vacancy_id, lines) VALUES (?, ?) ON CONFLICT(vacancy_id) DO UPDATE SET lines = excluded.lines').run(row.id, JSON.stringify(lines)));
+  put('vacancy_master', { vacancy_id: vacancyIdOf(folder), lines: JSON.stringify(lines) });
 }
 
-/**
- * At each start, of the folders whose vacancy has no text yet (one made before the database, or whose application.json
- * was just read in; the others cost nothing on the slow disk): vacancy.md and master.json read in and removed;
- * analysis-session.txt, which only listed the analyses (the vacancy's page lists them), removed.
- */
-export function importVacancyTexts(all: string[]): void {
-  const texted = new Set((store().prepare('SELECT v.folder FROM vacancy v JOIN vacancy_text t ON t.vacancy_id = v.id').all() as { folder: string }[]).map((r) => r.folder));
-  const folders = all.filter((f) => !texted.has(nameOf(f)));
-  readInAll(folders.map((f) => path.join(f, FOLDER_TEXT)), (file, text) => setVacancyText(path.dirname(file), text));
-  readInAll(folders.map((f) => path.join(f, 'master.json')), (file, text) => setMasterLines(path.dirname(file), JSON.parse(text)));
-  for (const f of folders)
-    try {
-      fs.rmSync(path.join(f, 'analysis-session.txt'), { force: true });
-    } catch {} // held: harmless, nothing reads it
-}
 
 // The shingles each text is compared by, built once (not on every lookup); a text set anew forgets them.
 const savedTexts = new Map<string, Set<string> | null>();

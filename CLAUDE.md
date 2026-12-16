@@ -49,7 +49,7 @@ not shown to the user. Only about this vacancy: the context gets nothing from ou
 The details of each part, with the user's decisions, are in `docs/`. Before changing a part, read its document; a change
 that makes it say other than the code does updates it in the same commit, as this file. Reviews read the documents of the parts the change touches.
 - `docs/config.md` — The user's configuration (for other users): its shape, where it lives, the phases (settings screens, wizard, install options, wiki). Code: shared/config.ts, default-config.ts, companion/src/user-config.ts, extension/lib/user-config.ts.
-- `docs/storage.md` — Where the companion keeps its data: the SQLite database (what is in it, what stays in files), its copy in Documents, the files of before read in. Code: companion/src/store.ts, vitest.setup.ts, companion/scripts/export.ts.
+- `docs/storage.md` — Where the companion keeps its data: the SQLite database (what is in it, what stays in files), its copy in Documents, the analyses synced at each start. Code: companion/src/store.ts, vitest.setup.ts, companion/scripts/export.ts.
 - `docs/vacancies.md` — Same vacancy, repeats, vacancy folders, the main link, status, History (☰). Code: shared/urls.ts, shared/match.ts, companion/src/applications.ts, main-url.ts, cost.ts, extension History.
 - `docs/hirify.md` — Hirify: the API, the original, the queue window, letters offering a job, applications sent there. Code: extension/lib/hirify*.ts, HirifyOriginal.tsx, original-job.ts, entrypoints/hirify, shared/hirify.ts, companion/src/telegram.ts (queue), hirify-prepare.ts, hirify-vacancy.ts and prompt-print.ts (the queue prepared ahead), saved-settings.ts.
 - `docs/dashboard.md` — Dashboard, the vacancy's page, outcomes, phase and todo, notes, manual applications, deletion, editing by hand. Code: extension/lib/dashboard.ts, decision.ts, stage.ts, outcome.ts, entrypoints/dashboard, entrypoints/vacancy, companion/src/manual.ts, remove.ts, edit.ts, join.ts.
@@ -68,7 +68,7 @@ messages and errors (the extension sends `x-jobpanic-lang` on every request; the
 request in AsyncLocalStorage), the report, `changes.md`, and the model's justifications (`buildPromptFrom(rules, page, lang)`
 sets the output language; rules say "in the output language"). The copied report is rendered in the panel
 in the current language. A cached repeat keeps the language it was analysed in. Not translated: session
-files for follow-up chats (CLAUDE.md, launch prompts), the vacancy texts (`vacancy_text`, `session_text`: vacancy.md before; their
+files for follow-up chats (CLAUDE.md, launch prompts), the vacancy texts (`vacancy_text`, `session_text`: their
 «## Описание» heading is what `vacancy-match.ts` splits on), folder names, the manifest, rules/*.md.
 
 ## Working without the companion (the user's decision, 2026-12-01)
@@ -153,7 +153,7 @@ Only our extension may call the companion: the first `chrome-extension://` origi
 `prompt-user.md`, `page.html` (the page as captured, scripts dropped — look here first when the text came out wrong), `response.json`, `result.json`, `report.md`, `timings.json` (every step of the request in the companion), `rules-snapshot/` (with `config.json`, the configuration then),
 `feedback.md` (written during follow-up chats: what was wrong and which rule changed), `CLAUDE.md`
 (instructions for the follow-up chat). The vacancy's text is `prompt-user.md` (as sent to the model) and, as captured, in the
-companion's database (`session_text`: `cd companion && npm run export -- text <session id>`); no `vacancy.md` since 2026-12-16.
+companion's database (`session_text`: `cd companion && npm run export -- text <session id>`).
 The analysis's state is in the database too (`session_doc`, `npm run export`'s `sessions`): its meta (with `effort`; `durationMs` is the model call only;
 `prompt` its fingerprint, `ahead` made for the Hirify queue), `shown.json` (when one made ahead was shown to the user), the original posting found
 (`source.json`, `source-web.json`), Hirify's reveal (`hirify.json`). Follow-up chats run in Claude for Windows (the `claude://code/new?folder=C:\...` link; it ignores

@@ -8,7 +8,8 @@ import type { VacancyEmail } from '../../shared/mail.ts';
 import { NOBODY, addressKey, addressesIn, emailsIn } from '../../shared/mail-address.ts';
 import { isAtsHost } from '../../shared/urls.ts';
 import { type ApplicationRef, updateApplication, vacancyText } from './applications.ts';
-import { isMissing, parseVacancyMd, sessionText } from './vacancy-match.ts';
+import { parseVacancyMd } from './vacancy-match.ts';
+import { sessionTextOf } from './session-docs.ts';
 
 /** By the address (see `addressKey`): the applications that have it, and whether it is in the text of their vacancy. */
 export type Contacts = Map<string, { ref: ApplicationRef; own: boolean }[]>;
@@ -64,14 +65,7 @@ export function readTexts(apps: ApplicationRef[], sessionsDir: string): Map<Appl
     return `${header}\n${description}`;
   };
   for (const ref of apps) {
-    const text = [words(vacancyText(ref.folder)), ...ref.app.sessionIds.map((id) => {
-      try {
-        return words(sessionText(path.join(sessionsDir, path.basename(id))));
-      } catch (e) {
-        if (isMissing(e)) return '';
-        throw e; // another vacancy with the same address or word could be missed
-      }
-    })];
+    const text = [words(vacancyText(ref.folder)), ...ref.app.sessionIds.map((id) => words(sessionTextOf(path.join(sessionsDir, path.basename(id)))))];
     texts.set(ref, text.join('\n'));
   }
   return texts;

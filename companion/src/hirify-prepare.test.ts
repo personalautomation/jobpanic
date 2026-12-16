@@ -16,7 +16,7 @@ vi.mock('./mail-state.ts', () => ({ mailOffers: () => [] }));
 vi.mock('./hirify-vacancy.ts', () => ({ HirifyGone: class extends Error {}, readHirifyVacancy: m.read }));
 vi.mock('./routes/analysis.ts', () => ({ analyzeVacancy: m.analyze }));
 vi.mock('./prompt.ts', () => ({ readRules: async () => m.rules }));
-vi.mock('./vacancy-match.ts', () => ({ savedSessions: () => m.sessions, findSession: () => null, isMissing: (e: any) => e?.code === 'ENOENT' }));
+vi.mock('./vacancy-match.ts', () => ({ savedSessions: () => m.sessions, findSession: () => null }));
 vi.mock('./saved-settings.ts', () => ({ savedSettings: () => ({ provider: 'api', model: 'm', effort: 'low', rootDir: m.root, uiLanguage: 'ru', hirifyKey: 'k' }) }));
 
 const { prepareHirify, readDecisions, readPrepared, writeDecisions } = await import('./hirify-prepare.ts');
@@ -49,11 +49,11 @@ it('prepares the vacancy shown and the next 10 only, once, one at a time', async
   expect(m.analyze.mock.calls.every((c) => c[2].ahead === true)).toBe(true);
   await prepareHirify('1:1-job');
   expect(m.analyze).toHaveBeenCalledTimes(11);
-  expect(readDecisions(m.root).cursor).toBe('1:1-job');
+  expect(readDecisions().cursor).toBe('1:1-job');
 });
 
 const page = (slug: string) => `https://hirify.me/jobs/${slug}`;
-const marks = (d: object) => syncUserMarks(m.root, { changedAt: new Date().toISOString(), rounds: {}, outcomes: {}, ...d } as UserMarks);
+const marks = (d: object) => syncUserMarks({ changedAt: new Date().toISOString(), rounds: {}, outcomes: {}, ...d } as UserMarks);
 
 it('without a cursor: from the first one open, never the messages read before; a page of a folder is decided', async () => {
   m.items = m.items.map((i, k) => (k < 3 ? { ...i, read: true } : i));
@@ -66,7 +66,7 @@ it('without a cursor: from the first one open, never the messages read before; a
 it('going on in the window moves the part prepared; decided ones are passed', async () => {
   await prepareHirify('1:1-job');
   // Not mine and "Later" are the vacancies' own marks (user-marks.ts); only "read" is the window's.
-  writeDecisions(m.root, { ...readDecisions(m.root), seen: ['2:2-job'] });
+  writeDecisions({ ...readDecisions(), seen: ['2:2-job'] });
   marks({ outcomes: { [page('1-job')]: { kind: 'notMine', at: 'x' } }, later: { [page('3-job')]: { at: 'x', title: '', url: page('3-job') } } });
   await prepareHirify('4:4-job');
   expect(analysed().slice(11)).toEqual(['12-job', '13-job', '14-job']);
@@ -87,7 +87,7 @@ it('a failure is not tried again by itself; the window showing it tries again, â
   m.items = [item(1, '1-job')];
   m.analyze.mockResolvedValue({ status: 500, body: { error: 'overloaded', sessionId: 'e1' } });
   await prepareHirify('1:1-job');
-  expect(readPrepared(m.root)['1:1-job']).toMatchObject({ messageId: 1, slug: '1-job', status: 'failed', error: 'overloaded' });
+  expect(readPrepared()['1:1-job']).toMatchObject({ messageId: 1, slug: '1-job', status: 'failed', error: 'overloaded' });
   await prepareHirify(); // the timer
   expect(m.analyze).toHaveBeenCalledTimes(1);
   await prepareHirify('1:1-job'); // on the screen again
@@ -95,7 +95,7 @@ it('a failure is not tried again by itself; the window showing it tries again, â
   expect(m.analyze.mock.calls.at(-1)![2]).toMatchObject({ force: false });
   m.analyze.mockImplementation(async () => ({ status: 200, body: { sessionId: 'ok1', cached: false } }));
   await prepareHirify('1:1-job', true);
-  expect(readPrepared(m.root)['1:1-job']).toMatchObject({ status: 'done' });
+  expect(readPrepared()['1:1-job']).toMatchObject({ status: 'done' });
   expect(m.analyze.mock.calls.at(-1)![2]).toMatchObject({ force: true });
 });
 

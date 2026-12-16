@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { putDoc } from './test-texts.ts';
+import { setSessionDoc, setSessionText } from './session-docs.ts';
 import os from 'node:os';
 import path from 'node:path';
 import { beforeEach, expect, it } from 'vitest';
@@ -7,13 +7,13 @@ import { type Application, allFolders, listApplications, readApplication, setVac
 import { readLetter } from './mail-save.ts';
 import { store } from './store.ts';
 import { removeVacancy } from './remove.ts';
-import { savedSessions, setSessionText } from './vacancy-match.ts';
+import { savedSessions } from './vacancy-match.ts';
 
 let root: string;
 let sessions: string;
 const session = (id: string) => {
   fs.mkdirSync(path.join(sessions, id));
-  putDoc(path.join(sessions, id), 'meta.json', { status: 'ok', url: `https://acme.com/${id}`, createdAt: '2026-12-01T10:00:00Z' });
+  setSessionDoc(path.join(sessions, id), 'meta.json', { status: 'ok', url: `https://acme.com/${id}`, createdAt: '2026-12-01T10:00:00Z' });
   setSessionText(path.join(sessions, id), '# PM\n\n## Описание\n\ntext\n');
 };
 

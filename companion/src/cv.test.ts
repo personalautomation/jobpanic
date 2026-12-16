@@ -7,7 +7,8 @@ import type { AnalysisResult } from '../../shared/analysis.ts';
 import { listApplications, readApplication, setMark, setReady, vacancyText } from './applications.ts';
 import { applicationOf, ensureApplication, masterPath, prepareCv, summaryIndustry, titleEditsFor } from './cv.ts';
 import { templateOfFile } from '../../shared/analysis.ts';
-import { putText, putDoc } from './test-texts.ts';
+import { putText } from './test-texts.ts';
+import { setSessionDoc } from './session-docs.ts';
 
 // No Word in tests.
 vi.mock('./word.ts', () => ({ closeDocument: async () => false }));
@@ -166,7 +167,7 @@ describe('an original posting and its aggregator page', () => {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ result: { vacancy: { company, title: 'PM', position: 'PM' } } }));
     putText(dir, `## Описание\n\n${Array.from({ length: 90 }, (_, i) => text + i).join(' ')}`);
-    putDoc(dir, 'meta.json', { status: 'ok', createdAt: id, url, sourceOf, company });
+    setSessionDoc(dir, 'meta.json', { status: 'ok', createdAt: id, url, sourceOf, company });
     return dir;
   };
   const ensure = (sessionDir: string) => ensureApplication({ sessionDir, rootDir, masterCvDir: path.join(rootDir, 'none') });
@@ -292,7 +293,7 @@ describe('switching the resume template', () => {
     const result = { vacancy: { company: 'Acme', title: 'PM', position }, answers, keywords: [], looking_for: '' };
     fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ result }));
     putText(dir, `## Описание\n\n${id}`);
-    putDoc(dir, 'meta.json', { status: 'ok', createdAt: id, url: 'https://jobs.lever.co/acme/1', company: 'Acme' });
+    setSessionDoc(dir, 'meta.json', { status: 'ok', createdAt: id, url: 'https://jobs.lever.co/acme/1', company: 'Acme' });
     return dir;
   };
   const prepare = (sessionDir: string, template?: 'standard' | 'pmo') => prepareCv({ sessionDir, rootDir, masterCvDir, positionMinKeywords: 15, template });

@@ -24,9 +24,9 @@ import {
   writeApplication,
 } from './applications.ts';
 import { canonicalUrl, sameLink } from '../../shared/urls.ts';
-import { findMatches, savedDescription, sessionText, vacancyGroup } from './vacancy-match.ts';
+import { findMatches, savedDescription, vacancyGroup } from './vacancy-match.ts';
 import { setMainUrl } from './main-url.ts';
-import { metaOf, sessionDoc } from './session-docs.ts';
+import { metaOf, sessionDoc, sessionText } from './session-docs.ts';
 
 /** Master resume for a template: the .docx in its folder (masterCV\\PM, masterCV\\Director). */
 export function findMasterCv(masterCvDir: string, template: CvTemplate): string {

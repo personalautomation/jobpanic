@@ -57,8 +57,8 @@ export const userEmails = (app: Pick<Application, 'emails'>) => (app.emails ?? [
  * The addresses the application may be written to (`emailContacts` of its folder's text), never the user's own: the mailbox the
  * mail check knows (`ownOf`), or named by its Gmail links (a recruiter's letter can quote the user's, with their address).
  */
-export const vacancyEmails = (rootDir: string, processed: PostProcessed, vacancyText: string, app: Application, offer?: MailOffer): EmailContact[] =>
-  emailContacts(processed, vacancyText, userEmails(app), [...(app.emailsRemoved ?? []), ...ownOf(rootDir, [...app.urls, ...(app.mail ?? []).map((m) => m.url), offer?.url ?? ''])]);
+export const vacancyEmails = (processed: PostProcessed, vacancyText: string, app: Application, offer?: MailOffer): EmailContact[] =>
+  emailContacts(processed, vacancyText, userEmails(app), [...(app.emailsRemoved ?? []), ...ownOf([...app.urls, ...(app.mail ?? []).map((m) => m.url), offer?.url ?? ''])]);
 
 const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -92,19 +92,19 @@ const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.doc
  * `send`: the letter goes out at once (send_message), else a draft (create_draft). `before`: once the checks passed (Word saves and
  * closes the resume). `offer`: the letter this analysis was made from (`offerAt` its own address), answered in its thread.
  */
-export async function makeDraft(rootDir: string, ref: ApplicationRef, processed: PostProcessed, to: string[], gmail: Gmail, { now = () => new Date(), send = false, before, offer }: { now?: () => Date; send?: boolean; before?: () => Promise<void>; offer?: MailOffer } = {}): Promise<EmailDraft> {
+export async function makeDraft(ref: ApplicationRef, processed: PostProcessed, to: string[], gmail: Gmail, { now = () => new Date(), send = false, before, offer }: { now?: () => Date; send?: boolean; before?: () => Promise<void>; offer?: MailOffer } = {}): Promise<EmailDraft> {
   const action = send ? 'send' : 'draft';
   const app = readApplication(ref.folder);
   const wanted = [...new Set(to.map((a) => a.trim().toLowerCase()))];
   const line = (error?: string): AuditEntry => ({ at: now().toISOString(), action, ok: false, to: wanted.join(', '), ...(app && { vacancy: reportedOf(app), file: app.cvFile }), ...(error && { error }) });
   const refuse = (error: string): never => {
-    audit(rootDir, 'gmail', [line(error)]);
+    audit('gmail', [line(error)]);
     throw new Error(error);
   };
   const why = notSendable(ref.folder, app);
   if (why || !app?.cvFile) return refuse(why ?? '');
   const file = path.join(ref.folder, app.cvFile);
-  const known = new Set(vacancyEmails(rootDir, processed, vacancyFileText(ref.folder), app, offer).map((c) => c.address));
+  const known = new Set(vacancyEmails(processed, vacancyFileText(ref.folder), app, offer).map((c) => c.address));
   const strangers = wanted.filter((a) => !known.has(a));
   if (!wanted.length || strangers.length) return refuse(tr(`Этих адресов нет среди адресов вакансии для отклика: ${strangers.join(', ')}`, `These addresses are not among the vacancy's addresses to apply to: ${strangers.join(', ')}`));
   // A letter cannot be taken back: one address gets it once (no draft to it either, the panel offers none).
@@ -144,7 +144,7 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
     const made = calls.find((c) => 'data' in c.result && typeof c.result.data === 'object' && c.result.data?.id) ?? calls[0];
     returned = made?.result ?? run.results[0];
     if (made) recipients = recipientsOf(made.input);
-    audit(rootDir, 'gmail', unaskedLines({ ...run, unasked: calls.filter((c) => c !== made) }, action, now().toISOString()).map((l) => ({ ...l, vacancy: reportedOf(app), file: app.cvFile })));
+    audit('gmail', unaskedLines({ ...run, unasked: calls.filter((c) => c !== made) }, action, now().toISOString()).map((l) => ({ ...l, vacancy: reportedOf(app), file: app.cvFile })));
   } catch (e) {
     returned = { error: messageOf(e) };
   } finally {
@@ -155,11 +155,11 @@ export async function makeDraft(rootDir: string, ref: ApplicationRef, processed:
   if (!data?.id) {
     const note = returned && 'data' in returned && typeof returned.data === 'string' ? returned.data.slice(0, 300) : '';
     const error = returned && 'error' in returned ? returned.error : note ? tr(`Gmail ответил без ${send ? 'письма' : 'черновика'}: ${note}`, `Gmail answered without a ${send ? 'letter' : 'draft'}: ${note}`) : tr(`Gmail не вернул ${send ? 'письмо' : 'черновик'}.`, `Gmail returned no ${send ? 'letter' : 'draft'}.`);
-    audit(rootDir, 'gmail', [line(error)]);
+    audit('gmail', [line(error)]);
     throw new Error(error);
   }
   const draft: EmailDraft = { to: recipients, draftId: data.id, url: data.viewUrl ?? '', at: now().toISOString(), ...(send && { sent: true as const }) };
-  audit(rootDir, 'gmail', [{ ...line(), at: draft.at, ok: true, url: draft.url, to: recipients.join(', ') }]);
+  audit('gmail', [{ ...line(), at: draft.at, ok: true, url: draft.url, to: recipients.join(', ') }]);
   try {
     updateApplication(ref.folder, (a) => {
       a.emailDrafts = [...(a.emailDrafts ?? []), draft];

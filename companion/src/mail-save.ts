@@ -1,11 +1,9 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { type LinkedLetter, type MailBrief, type MailKind, type MailRef, type SavedLetter, trashable } from '../../shared/mail.ts';
 import { addressesIn } from '../../shared/mail-address.ts';
 import { applyClick, applyMark } from '../../shared/marks.ts';
 import { type Application, type ApplicationRef, shownSession, updateApplication } from './applications.ts';
 import { addEmails } from './mail-contacts.ts';
-import { readIn, store, write } from './store.ts';
+import { store, write } from './store.ts';
 import { type JudgedLetter, type Question, type State, briefly, changeState, ownOf, pair, toLabel } from './mail-state.ts';
 
 // ---- Saving
@@ -43,7 +41,7 @@ export function saveLetters(ref: ApplicationRef, letters: JudgedLetter[], thread
     }
     a.mail = mail.sort((x, y) => x.date.localeCompare(y.date));
     const saved = letters.filter((l) => changed.has(l.id));
-    addLetterEmails(a, saved.map((l) => [l.from, ...l.to, l.text].join('\n')), [...ownOf(path.dirname(ref.folder), saved.map((l) => l.url)), ...saved.filter((l) => l.sent).flatMap((l) => addressesIn(l.from))]);
+    addLetterEmails(a, saved.map((l) => [l.from, ...l.to, l.text].join('\n')), [...ownOf(saved.map((l) => l.url)), ...saved.filter((l) => l.sent).flatMap((l) => addressesIn(l.from))]);
   });
   return linkedLetters(ref, changed, marked);
 }
@@ -67,7 +65,7 @@ export function writeLetter(l: JudgedLetter, toTrash: boolean): MailRef {
 }
 
 const setText = (id: string, text: string) => write(() => void store().prepare('INSERT OR REPLACE INTO letter_text (message_id, text) VALUES (?, ?)').run(id, text));
-/** The letter's text as it was saved (the .md file of before); null when there is none. */
+/** The letter's text as it was saved; null when there is none. */
 export const letterText = (id: string): string | null => (store().prepare('SELECT text FROM letter_text WHERE message_id = ?').get(id) as { text: string } | undefined)?.text ?? null;
 /** Adds them to `unlinked` of the mail state, in place of the same letters. */
 export const addUnlinked = (s: State, letters: MailRef[]) => {
@@ -76,13 +74,13 @@ export const addUnlinked = (s: State, letters: MailRef[]) => {
 };
 
 /** Kept to be linked by hand (as a thread taken away): an unsure kind is 'other'. Returns them for the report. */
-export function keepUnlinked(rootDir: string, letters: JudgedLetter[]): MailBrief[] {
+export function keepUnlinked(letters: JudgedLetter[]): MailBrief[] {
   const kept = letters.map((l) => writeLetter(l.sure ? l : { ...l, kind: 'other' }, false));
-  changeState(rootDir, (s) => addUnlinked(s, kept));
+  changeState((s) => addUnlinked(s, kept));
   return letters.map((l) => briefly({ ...l, kind: 'other' }));
 }
 
-/** A letter as writeLetter saved it; null when it has no text (one saved before the database whose file was deleted). */
+/** A letter as writeLetter saved it; null when it has no text. */
 export function readLetter(m: Pick<MailRef, 'id'>): SavedLetter | null {
   const md = letterText(m.id)?.replace(/\r\n/g, '\n');
   if (md == null) return null;
@@ -94,26 +92,6 @@ export function readLetter(m: Pick<MailRef, 'id'>): SavedLetter | null {
 /** A saved letter's sender, recipients and text, for the addresses in them. */
 export const savedText = (m: MailRef) => [m.from, ...Object.values(readLetter(m) ?? {})].join('\n');
 
-/**
- * The texts saved as files before the database (`mail\*.md` of each vacancy folder,
- * `<root>\mail\unlinked` and `<root>\mail\hirify`), read in and removed (store.ts, `readIn`): by the id their name ends with.
- */
-export function importLetters(rootDir: string, folders: string[]): void {
-  for (const dir of [path.join(rootDir, 'mail', 'unlinked'), path.join(rootDir, 'mail', 'hirify'), ...folders.map((f) => path.join(f, 'mail'))]) {
-    let names: string[];
-    try {
-      names = fs.readdirSync(dir);
-    } catch {
-      continue; // none
-    }
-    for (const name of new Set(names.map((n) => n.replace(/\.importing$/, '')).filter((n) => n.endsWith('.md'))))
-      readIn(path.join(dir, name), (text) => setText(name.slice(name.lastIndexOf('_') + 1, -3), text));
-    try {
-      fs.rmdirSync(dir); // when empty
-    } catch {}
-  }
-}
-
 /** The letters as they are in the application now (moved to the trash since). */
 export const refreshed = (list: LinkedLetter[], apps: ApplicationRef[]): LinkedLetter[] => {
   const now = new Map(apps.flatMap(({ app }) => (app.mail ?? []).map((letter) => [letter.id, { letter, application: shownSession(app), company: app.company, title: app.title }])));
@@ -124,7 +102,7 @@ export const refreshed = (list: LinkedLetter[], apps: ApplicationRef[]): LinkedL
  * Asks about what is not certain, then saves what is (in this order: a saved letter is not looked at again).
  * `thread`: how many letters it has; `asked`: the user has just said which vacancy it is (its letters are labelled already).
  */
-export function settle(rootDir: string, threadId: string, thread: number, decided: { ref: ApplicationRef; certain: boolean; letters: JudgedLetter[] } | null, asked = false): LinkedLetter[] {
+export function settle(threadId: string, thread: number, decided: { ref: ApplicationRef; certain: boolean; letters: JudgedLetter[] } | null, asked = false): LinkedLetter[] {
   const questions: Question[] = [];
   if (decided) {
     const application = decided.ref.app.sessionIds[0]!;
@@ -132,7 +110,7 @@ export function settle(rootDir: string, threadId: string, thread: number, decide
     // Not when that mark is set already: the answer would change nothing (the user's decision: never ask what is known).
     else for (const l of decided.letters) if (!l.sure && isStatus(l.kind) && !decided.ref.app[`${l.kind}At`]) questions.push({ id: l.id, application, linked: true, letters: [l] });
   }
-  changeState(rootDir, (s) => {
+  changeState((s) => {
     if (decided && !asked) s.toLabel = toLabel(s, decided.letters.map(briefly)); // an asked one got it when it was asked
     const refused = (q: Question) => !q.linked && s.refused?.includes(pair(q.id, q.application));
     // A newer letter of the thread: the question about all of it is asked anew, or not at all.

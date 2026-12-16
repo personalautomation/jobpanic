@@ -4,14 +4,14 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { WebSearch } from '../../shared/source.ts';
 import { searchOnce } from './source.ts';
-import { putText, putDoc } from './test-texts.ts';
-import { sessionDoc } from './session-docs.ts';
+import { putText } from './test-texts.ts';
+import { sessionDoc, setSessionDoc } from './session-docs.ts';
 
 let root: string;
 const save = (id: string, clientId?: string) => {
   fs.mkdirSync(path.join(root, id));
   putText(path.join(root, id), 'text');
-  putDoc(path.join(root, id), 'meta.json', { url: '', status: 'ok', clientId });
+  setSessionDoc(path.join(root, id), 'meta.json', { url: '', status: 'ok', clientId });
 };
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'aa-search-'));

@@ -17,7 +17,7 @@
 - Speed: `/mnt/c` is slow from WSL (3-4 ms per file, a stat costs as much as a read). The saved analyses are the database's
   rows (their meta and texts, `session_doc`, `session_text`, docs/storage.md), each kept in memory as it is compared once read
   (a meta never changes once saved), and each vacancy's text as the shingles it is compared by (forgotten when it is set anew,
-  `setVacancyText`); the texts themselves are in the database (`vacancy_text`, `session_text`: no `vacancy.md` since 2026-12-16);
+  `setVacancyText`); the texts themselves are in the database (`vacancy_text`, `session_text`);
   the applications are in the database on the Linux disk (below). The memory is filled when the service starts. Before the model
   call only the sessions are searched; the vacancy folder is looked up for a repeat or after the answer.
 - The panel reads the page every half second until its text has not grown for a second and holds 200 characters,
@@ -28,8 +28,7 @@
   letters and forms are in the database. Its application (urls, sessionIds, notes, cvFile, status prepared -> ready -> applied, dates; `Application` in
   `companion/src/applications.ts`) is a row of the companion's database by the folder's name, not a file (the user's decision,
   2026-12-16: reading the ~200 `application.json` on /mnt/c took a second a request; `companion/src/store.ts`, `~/.local/state/jobpanic/jobpanic.db`,
-  docs/storage.md). An `application.json` found in a folder at the companion's start (made before the database) is read into its
-  row and removed, as its `vacancy.md` once (the text). A folder renamed or deleted by hand keeps its row under the old name (the user's decision,
+  docs/storage.md). A folder renamed or deleted by hand keeps its row under the old name (the user's decision,
   2026-12-16): the companion says so at its start (the problem log, the names in its journal) and never makes a folder under that name
   again (a letter of it is listed without its text); rename folders only through the vacancy's page, or not at all. `npm run export` (companion) prints them all to read. Found as `applicationOf` says (below).
 - One link of the vacancy is the main one, shown everywhere its link is (the user's decision, 2026-12-02): `mainUrl` in the application

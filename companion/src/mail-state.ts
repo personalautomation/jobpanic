@@ -1,8 +1,5 @@
 import { config } from '../../shared/config.ts';
 import { DEFAULT_CONFIG } from '../../shared/default-config.ts';
-import fs from 'node:fs';
-import { tr } from '../../shared/i18n.ts';
-import path from 'node:path';
 import { type AuditEntry, type MailBrief, type MailKind, type MailOffer, type MailQuestion, type MailRef, type MailReport, isGmail, offerUrl, inTelegram } from '../../shared/mail.ts';
 import { NOBODY, addressKey, addressesIn, mailboxOf, ownAddresses } from '../../shared/mail-address.ts';
 import { audit as auditJournal } from './audit.ts';
@@ -10,7 +7,7 @@ import { type ApplicationRef, reportedOf, shownSession } from './applications.ts
 import type { Gmail } from './gmail.ts';
 import type { HirifyApplication, HirifySkipped, TelegramChatLink, TelegramThread } from '../../shared/telegram.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
-import { readDoc, readIn, store, write, writeDoc } from './store.ts';
+import { readDoc, store, write, writeDoc } from './store.ts';
 
 export interface Letter {
   id: string;
@@ -119,20 +116,10 @@ export interface MailDeps {
 
 // ---- State
 
-// In the database (store.ts, docs/storage.md): the letters seen a row each (`mail_seen`), the rest one document. `rootDir`:
-// where <root>\mail\state.json was before it (`importState`).
+// In the database (store.ts, docs/storage.md): the letters seen a row each (`mail_seen`), the rest one document.
 const DOC = 'mail-state';
-const stateFile = (rootDir: string) => path.join(rootDir, 'mail', 'state.json');
 
-/**
- * An old state.json not read in: nothing is written over it (what reads only goes on with the stored state). Called also
- * first by what changes letters before the state (linking by hand, answers), so that it changes nothing.
- */
-export function stateWritable(): void {
-  if (unread) throw new Error(tr(`Состояние проверки почты не прочитано (${unread}): см. журнал companion.`, `The mail check's state was not read in (${unread}): see the companion's journal.`));
-}
-
-export function readState(_rootDir?: string): State {
+export function readState(): State {
   const rest = readDoc<Omit<State, 'seen'>>(DOC);
   if (!rest) return { seen: [], questions: [] };
   const seen = (store().prepare('SELECT message_id FROM mail_seen ORDER BY rowid').all() as { message_id: string }[]).map((r) => r.message_id);
@@ -150,27 +137,19 @@ const save = (state: State) =>
   });
 
 /** Read and written at once, in one transaction: a question can be answered during a check. The letters seen only grow. */
-export function changeState(rootDir: string, change: (s: State) => void): State {
-  stateWritable();
+export function changeState(change: (s: State) => void): State {
   return write(() => {
-    const state = readState(rootDir);
+    const state = readState();
     change(state);
     save(state);
     return state;
   });
 }
 
-/** At the start: <root>\mail\state.json of before the database read in and removed. */
-export function importState(rootDir: string): void {
-  if (!readIn(stateFile(rootDir), (text) => save(JSON.parse(text))) && fs.existsSync(stateFile(rootDir))) unread = stateFile(rootDir);
-}
-/** A state of before that could not be read in: no check starts from nothing meanwhile (it would ask and label everything again). */
-let unread: string | undefined;
-
 export const pair = (threadId: string, application: string) => `${threadId} ${application}`;
 
 /** Writes down what was done in Gmail (or tried): the audit page of the dashboard. */
-export const audit = (rootDir: string, entries: AuditEntry[]) => auditJournal(rootDir, 'gmail', entries);
+export const audit = (entries: AuditEntry[]) => auditJournal('gmail', entries);
 
 export const vacancyOf = ({ app }: ApplicationRef) => reportedOf(app);
 
@@ -208,9 +187,9 @@ export function offerOf(letters: Letter[], known: string[], knownMailbox = ''): 
 }
 
 /** Added once per thread (a decided one stays decided). True when it is new. */
-export function addOffer(rootDir: string, offer: MailOffer): boolean {
+export function addOffer(offer: MailOffer): boolean {
   let added = false;
-  changeState(rootDir, (s) => {
+  changeState((s) => {
     if ((s.offers ?? []).some((o) => o.threadId === offer.threadId)) return;
     s.offers = [...(s.offers ?? []), offer];
     added = true;
@@ -228,8 +207,8 @@ export const knownMailbox = (state: Pick<State, 'mailbox'>, urls: string[]): str
  * The user's own addresses as keys: the mailbox the mail check keeps, those of the master resumes, and every one these links name (authuser=, any site: a page
  * captured in the user's browser names the user's account; only the one mailbox kept is taken from Gmail's links alone). Never a contact.
  */
-export const ownOf = (rootDir: string, urls: string[]): string[] => {
-  const { mailbox, addresses = [] } = readState(rootDir);
+export const ownOf = (urls: string[]): string[] => {
+  const { mailbox, addresses = [] } = readState();
   return [...(mailbox ? [addressKey(mailbox)] : []), ...workAddresses(), ...addresses, ...ownAddresses(urls)];
 };
 
@@ -237,19 +216,19 @@ export const ownOf = (rootDir: string, urls: string[]): string[] => {
 export const workAddresses = (): string[] => addressesIn(config().workAddress ?? '');
 
 /** The offers not decided yet, the oldest first. */
-export const mailOffers = (rootDir: string): MailOffer[] =>
-  (readState(rootDir).offers ?? []).filter((o) => !o.decided).sort((a, b) => a.at.localeCompare(b.at));
+export const mailOffers = (): MailOffer[] =>
+  (readState().offers ?? []).filter((o) => !o.decided).sort((a, b) => a.at.localeCompare(b.at));
 
 /** Decided in the queue: not shown there again. */
-export const decideOffer = (rootDir: string, threadId: string, now = new Date()): void =>
-  void changeState(rootDir, (s) => {
+export const decideOffer = (threadId: string, now = new Date()): void =>
+  void changeState((s) => {
     for (const o of s.offers ?? []) if (o.threadId === threadId && !o.decided) o.decided = now.toISOString();
   });
 
 /** The offer whose thread is this address (a vacancy analysed from a letter), decided or not. */
-export function offerAt(rootDir: string, url: string): MailOffer | undefined {
+export function offerAt(url: string): MailOffer | undefined {
   const key = canonicalUrl(url);
-  return key.startsWith('gmail:') ? (readState(rootDir).offers ?? []).find((o) => canonicalUrl(o.url) === key) : undefined;
+  return key.startsWith('gmail:') ? (readState().offers ?? []).find((o) => canonicalUrl(o.url) === key) : undefined;
 }
 
 export const idOf = (x: string | MailBrief) => (typeof x === 'string' ? x : x.id);

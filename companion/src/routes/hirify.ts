@@ -70,7 +70,8 @@ export function hirifyRoutes(app: Hono) {
   app.post('/hirify/apply', jsonOr400(async (c) => {
     const b = await bodyOf<Folders & { slug?: unknown; letter?: unknown; title?: unknown }>(c);
     const str = (v: unknown) => (typeof v === 'string' ? v : '');
-    return applyOnHirify(rootDirOf(b), str(b.slug), str(b.letter), str(b.title));
+    rootDirOf(b); // the database's root
+    return applyOnHirify(str(b.slug), str(b.letter), str(b.title));
   }));
 
   /** What the reveal gave for the analysis, kept here; null when it was not revealed (or the companion did not get it). */
@@ -83,9 +84,9 @@ export function hirifyRoutes(app: Hono) {
   /** The queue's state: what is prepared (without the texts), the decisions not yet marked read, the item the window shows. */
   app.post('/hirify/prepared', jsonOr400(async (c) => {
     const b = await bodyOf<Folders>(c);
-    const rootDir = rootDirOf(b);
-    const prepared = readPrepared(rootDir);
-    return { prepared: Object.fromEntries(Object.entries(prepared).map(([k, p]) => [k, brief(p, sessionsDirOf(b))])), ...readDecisions(rootDir), ready: !!savedSettings() };
+    rootDirOf(b); // the database's root
+    const prepared = readPrepared();
+    return { prepared: Object.fromEntries(Object.entries(prepared).map(([k, p]) => [k, brief(p, sessionsDirOf(b))])), ...readDecisions(), ready: !!savedSettings() };
   }));
 
   /** The window shows this item: it and the next ones are prepared (`force`: analysed again, ↻). */
@@ -102,7 +103,8 @@ export function hirifyRoutes(app: Hono) {
    */
   app.post('/hirify/item', jsonOr400(async (c) => {
     const b = await bodyOf<Settings & { key?: unknown }>(c);
-    const p = typeof b.key === 'string' ? readPrepared(rootDirOf(b))[b.key] : undefined;
+    rootDirOf(b); // the database's root
+    const p = typeof b.key === 'string' ? readPrepared()[b.key] : undefined;
     if (!p) return { prepared: null };
     if (p.status !== 'done' || !p.sessionId || !p.read) return { prepared: p };
     const sessionsDir = sessionsDirOf(b);
@@ -124,10 +126,10 @@ export function hirifyRoutes(app: Hono) {
   app.post('/hirify/seen', jsonOr400(async (c) => {
     const b = await bodyOf<Folders & { keys?: unknown }>(c);
     const keys = Array.isArray(b.keys) ? b.keys.filter((k): k is string => typeof k === 'string') : [];
-    const rootDir = rootDirOf(b);
-    const now = readDecisions(rootDir);
+    rootDirOf(b); // the database's root
+    const now = readDecisions();
     const passed = [...new Set([...(now.passed ?? []), ...keys.map(slugOfKey)])].slice(-PASSED_MAX);
-    writeDecisions(rootDir, { ...now, seen: [...new Set([...now.seen, ...keys])], passed });
+    writeDecisions({ ...now, seen: [...new Set([...now.seen, ...keys])], passed });
     return {};
   }));
 
@@ -150,17 +152,17 @@ export function hirifyRoutes(app: Hono) {
     const messageId = Number(b.messageId);
     if (!Number.isSafeInteger(messageId) || messageId <= 0) throw new Error(tr('Нет сообщения.', 'No message.'));
     const line = (error?: string): AuditEntry => ({ at: new Date().toISOString(), action: 'read', ok: !error, to: `@${HIRIFY_BOT}`, messageId, ...(typeof b.title === 'string' && { chat: b.title.slice(0, 200) }), ...(error && { error }) });
-    const rootDir = rootDirOf(b); // before Telegram: a refused root changes nothing there, unaudited
+    rootDirOf(b); // before Telegram: a refused root changes nothing there, unaudited
     try {
       await fromTelegram(markHirifyRead(messageId));
     } catch (e) {
-      audit(rootDir, 'telegram', [line(messageOf(e))]);
+      audit('telegram', [line(messageOf(e))]);
       throw e;
     }
-    audit(rootDir, 'telegram', [line()]);
+    audit('telegram', [line()]);
     // Read in Telegram now: "read in the window" is done with for those messages (a letter has none: kept).
-    const now = readDecisions(rootDir);
-    writeDecisions(rootDir, { ...now, seen: now.seen.filter((k) => !messageOfKey(k) || messageOfKey(k) > messageId) });
+    const now = readDecisions();
+    writeDecisions({ ...now, seen: now.seen.filter((k) => !messageOfKey(k) || messageOfKey(k) > messageId) });
     return { read: true };
   }));
 }

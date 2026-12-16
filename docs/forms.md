@@ -3,8 +3,7 @@ Only while the panel is open (the user's decision) it records the forms in its t
 They belong to the vacancy (the user's decision), where `applicationOf` says; kept in the companion's database since 2026-12-16
 (`form`: docs/storage.md; `companion/src/forms.ts`); its pages are files by the form's id, `<root>\forms\<id>\` (the user's decision, 2026-12-16: only to look at, large, and the database is copied after each change; linking a form to a vacancy moves no file). A form never makes a vacancy folder: until there is one (and
 without an analysis) it waits with no vacancy, and `takeForms` gives it one after everything that makes or joins a folder, and at
-the companion's start. Once with a vacancy it stays there, with its first analysis. A form is its record (`body`, form.json
-before: sessionId, company and title of the analysis; each field with section, question, type, options, `attrs` to find it again,
+the companion's start. Once with a vacancy it stays there, with its first analysis. A form is its record (`body`: sessionId, company and title of the analysis; each field with section, question, type, options, `attrs` to find it again,
 and `byUser`: changed by the user, otherwise the site's own value), `page-N` (the markup of each step without typed values: look
 here first when a question came out wrong), `after-…` and the requests (below). Read them all (`cd companion && npm run export`,
 `forms`; the pages in `<root>\forms\<id>\`: `page-N.html`, `after-….html.gz` gzipped) when learning to fill forms in. A removed vacancy keeps them (its row stays,

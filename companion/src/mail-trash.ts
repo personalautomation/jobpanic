@@ -11,13 +11,13 @@ import { byHirifyMail } from './mail-read.ts';
 import { messageOf } from '../../shared/problems.ts';
 
 /** Hirify's refusal of an application that is no vacancy here (the letters the model calls refusals): saved (no vacancy's), then to the trash. */
-export function trashLoose(rootDir: string, letters: Letter[]): void {
+export function trashLoose(letters: Letter[]): void {
   // One dealt with before (in trashLoose) was: taken back from the trash, it stays there. One kept before only as unlinked
   // (its text saved by keepUnlinked) is still trashed.
-  const before = new Set((readState(rootDir).trashLoose ?? []).map((m) => m.id));
+  const before = new Set((readState().trashLoose ?? []).map((m) => m.id));
   const mine = letters.filter((l) => !l.sent && byHirifyMail(l.from) && !before.has(l.id));
   const refs = mine.map((l) => writeLetter({ ...l, kind: 'rejected', sure: true }, true));
-  changeState(rootDir, (s) => void (s.trashLoose = [...(s.trashLoose ?? []).filter((m) => !refs.some((r) => r.id === m.id)), ...refs]));
+  changeState((s) => void (s.trashLoose = [...(s.trashLoose ?? []).filter((m) => !refs.some((r) => r.id === m.id)), ...refs]));
 }
 
 export interface Trashed {
@@ -38,7 +38,7 @@ async function moveReceipts(rootDir: string, d: MailDeps): Promise<Trashed> {
   const kept = (m: MailRef) => letterText(m.id) !== null;
   const wanted: { ref?: ApplicationRef; id: string; brief: MailBrief }[] = apps.flatMap((ref) => (ref.app.mail ?? []).filter((m) => trashWanted(m) && kept(m)).map((m) => ({ ref, id: m.id, brief: briefly(m) })));
   // Of no vacancy: Hirify's refusals (trashLoose), those not trashed yet (one trashed stays listed: taken back, it stays out).
-  for (const m of readState(rootDir).trashLoose ?? []) if (trashWanted(m) && kept(m)) wanted.push({ id: m.id, brief: briefly(m) });
+  for (const m of readState().trashLoose ?? []) if (trashWanted(m) && kept(m)) wanted.push({ id: m.id, brief: briefly(m) });
   if (!wanted.length) return { changed: [], moved: 0, letters: [], problems: [], costUsd: 0 };
   const letters: MailBrief[] = [];
   const trashRun = await d.gmail('trash_message', wanted.map(({ id }) => ({ messageId: id })));
@@ -47,12 +47,12 @@ async function moveReceipts(rootDir: string, d: MailDeps): Promise<Trashed> {
   let failed = '';
   let moved = 0;
   const at = d.now().toISOString();
-  audit(rootDir, [...results.map((r, i): AuditEntry => ({ at, action: 'trash', ok: !('error' in r), ...('error' in r && { error: r.error }), letter: wanted[i]!.brief, ...(wanted[i]!.ref && { vacancy: vacancyOf(wanted[i]!.ref!) }) })), ...unaskedLines(trashRun, 'trash', at)]);
+  audit([...results.map((r, i): AuditEntry => ({ at, action: 'trash', ok: !('error' in r), ...('error' in r && { error: r.error }), letter: wanted[i]!.brief, ...(wanted[i]!.ref && { vacancy: vacancyOf(wanted[i]!.ref!) }) })), ...unaskedLines(trashRun, 'trash', at)]);
   results.forEach((r, i) => {
     const { ref, id, brief } = wanted[i]!;
     if ('error' in r) return void (failed = r.error);
     letters.push(brief);
-    if (!ref) return void (moved++, changeState(rootDir, (s) => s.trashLoose?.filter((m) => m.id === id).forEach((m) => (m.trash = at))));
+    if (!ref) return void (moved++, changeState((s) => s.trashLoose?.filter((m) => m.id === id).forEach((m) => (m.trash = at))));
     ref.app = updateApplication(ref.folder, (a) => a.mail?.filter((m) => m.id === id).forEach((m) => (m.trash = at)));
     changed.add(ref);
     moved++;
@@ -72,7 +72,7 @@ export const labelWork = (rootDir: string, d: MailDeps): Promise<Labeled> =>
 
 async function putLabel(rootDir: string, d: MailDeps): Promise<Labeled> {
   // Where Gmail is called: a message of Telegram is never labelled there, whoever put it in the list.
-  const state = readState(rootDir);
+  const state = readState();
   const wanted = (state.toLabel ?? []).filter((x) => !inTelegram(idOf(x)));
   if (!wanted.length) return { labeled: [], problems: [], costUsd: 0 };
   const costs: (number | null)[] = [];
@@ -92,10 +92,10 @@ async function putLabel(rootDir: string, d: MailDeps): Promise<Labeled> {
       label = 'data' in m ? (m.data?.labelId ?? m.data?.label?.labelId) : undefined;
       const error = 'error' in m ? m.error : tr('нет id ярлыка', 'no label id');
       const at = d.now().toISOString();
-      audit(rootDir, [{ at, action: 'create-label', label: name, ok: !!label, ...(!label && { error }) }, ...unaskedLines(made, 'create-label', at)]);
+      audit([{ at, action: 'create-label', label: name, ok: !!label, ...(!label && { error }) }, ...unaskedLines(made, 'create-label', at)]);
       if (!label) throw new Error(error);
     }
-    changeState(rootDir, (s) => void Object.assign(s, { workLabel: label, workLabelName: name }));
+    changeState((s) => void Object.assign(s, { workLabel: label, workLabelName: name }));
   }
   const run = await d.gmail('label_message', wanted.map((x) => ({ messageId: idOf(x), labelIds: [label!] })));
   costs.push(run.costUsd);
@@ -105,13 +105,13 @@ async function putLabel(rootDir: string, d: MailDeps): Promise<Labeled> {
   const apps = listApplications(rootDir);
   const saved = new Map(apps.flatMap((a) => (a.app.mail ?? []).map((m) => [m.id, { brief: briefly(m), ref: a }] as const)));
   const at = d.now().toISOString();
-  audit(rootDir, wanted.map((x, i) => {
+  audit(wanted.map((x, i) => {
     const r = run.results[i]!;
     const known = saved.get(idOf(x));
     const letter = typeof x !== 'string' ? x : (known?.brief ?? unknownLetter(x));
     return { at, action: 'label', label: name, ok: 'data' in r, ...('error' in r && { error: r.error }), letter, ...(known && { vacancy: vacancyOf(known.ref) }) } as AuditEntry;
   }).concat(unaskedLines(run, 'label', at, (id) => (id === label ? name : id))));
-  changeState(rootDir, (s) => {
+  changeState((s) => {
     s.toLabel = (s.toLabel ?? []).filter((x) => !done.some((y) => idOf(y) === idOf(x)));
     if (failed && !done.length) delete s.workLabel; // maybe deleted in Gmail: looked up again next time
   });

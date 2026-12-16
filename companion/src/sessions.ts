@@ -7,8 +7,8 @@ import type { PostProcessed } from '../../shared/analysis.ts';
 import { RULES_DIR, WIN_HOME, ruleFile, toWindowsPath } from './config.ts';
 import { type PageCapture, type Rules, isLocalRule } from '../../shared/prompt.ts';
 import { tr } from '../../shared/i18n.ts';
-import { setSessionText, vacancyMd } from './vacancy-match.ts';
-import { allMetas, sessionDoc, setSessionDoc } from './session-docs.ts';
+import { vacancyMd } from './vacancy-match.ts';
+import { allMetas, sessionDoc, setSessionDoc, setSessionText } from './session-docs.ts';
 import { write } from './store.ts';
 
 export interface SessionMeta {

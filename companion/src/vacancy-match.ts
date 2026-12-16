@@ -1,16 +1,15 @@
 import path from 'node:path';
 import { type Analysed, type Match, matchAnalysed } from '../../shared/match.ts';
-import { tr } from '../../shared/i18n.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
-import { store, write } from './store.ts';
-import { allMetas } from './session-docs.ts';
+import { store } from './store.ts';
+import { metaOf, sessionTextOf } from './session-docs.ts';
 import type { SessionMeta } from './sessions.ts';
 
-/** vacancy.md of an analysis (and of an application added by hand): its «## Описание» is what the readers split on. */
+/** The text of an analysis (and of an application added by hand): its «## Описание» is what the readers split on. */
 export const vacancyMd = (v: { title: string; company: string; url: string; source: string; header: string; description: string }) =>
   `# ${v.title}\n\n${v.company}\n\nURL: ${v.url}\nИсточник текста: ${v.source}\n\n## Шапка\n\n${v.header}\n\n## Описание\n\n${v.description}\n`;
 
-/** Address, page header and description of a saved vacancy.md (all of it is the description without the heading). */
+/** Address, page header and description of a saved text (all of it is the description without the heading). */
 export function parseVacancyMd(md: string): { url: string; header: string; description: string } {
   // Line breaks around: the heading is found also first or last in the file.
   const text = `\n${md.replace(/\r\n/g, '\n')}\n`;
@@ -23,21 +22,8 @@ export function parseVacancyMd(md: string): { url: string; header: string; descr
   };
 }
 
-/** Description part of a saved vacancy.md: what repeats are compared by. */
+/** Description part of a saved text: what repeats are compared by. */
 export const savedDescription = (md: string) => parseVacancyMd(md).description;
-
-// An analysis's text (its vacancy.md before the database: `session_text`, store.ts, read in at the start by
-// `syncSessions`), by its id. A chat in Claude reads the same text in prompt-user.md.
-
-/** The text of the analysis in `dir`; throws as a missing file does when it has none. */
-export function sessionText(dir: string): string {
-  const row = store().prepare('SELECT text FROM session_text WHERE session_id = ?').get(path.basename(dir)) as { text: string } | undefined;
-  if (!row) throw Object.assign(new Error(`${path.basename(dir)}: ${tr('нет текста вакансии', 'no text of the vacancy')}`), { code: 'ENOENT' }); // as a missing file did
-  return row.text;
-}
-
-export const setSessionText = (dir: string, text: string) =>
-  write(() => store().prepare('INSERT INTO session_text (session_id, text) VALUES (?, ?) ON CONFLICT(session_id) DO UPDATE SET text = excluded.text').run(path.basename(dir), text));
 
 interface SavedSession extends Analysed {
   ok: boolean;
@@ -55,13 +41,6 @@ interface SavedSession extends Analysed {
 // The saved analyses, from their meta (session-docs.ts): never changed once saved, so each is kept in memory by its folder
 // (the description is parsed once).
 const cache = new Map<string, SavedSession>();
-const textOf = (dir: string) => {
-  try {
-    return sessionText(dir);
-  } catch {
-    return ''; // not read in: compared with nothing
-  }
-};
 function savedSession(meta: SessionMeta, dir: string): SavedSession {
   let s = cache.get(dir);
   if (!s) {
@@ -78,27 +57,30 @@ function savedSession(meta: SessionMeta, dir: string): SavedSession {
       ...(typeof meta.prompt === 'string' && { prompt: meta.prompt }),
       url: canonicalUrl(meta.url),
       createdAt: meta.createdAt,
-      description: ok ? savedDescription(textOf(dir)) : '',
+      description: ok ? savedDescription(sessionTextOf(dir) ?? '') : '', // no text: compared with nothing
     };
     cache.set(dir, s);
   }
   return s;
 }
 
-/** Whether the file is not there (as opposed to one that cannot be read now). */
-export const isMissing = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '');
 
 /** Every saved analysis, failed ones too. `sessionsDir`: where their folders are. */
 export const savedSessions = (sessionsDir: string): SavedSession[] =>
-  allMetas().map((m) => savedSession(m, path.join(sessionsDir, m.id)));
+  (store().prepare("SELECT session_id FROM session_doc WHERE name = 'meta.json' ORDER BY session_id").all() as { session_id: string }[]).map(({ session_id: id }) => {
+    const dir = path.join(sessionsDir, id);
+    return cache.get(dir) ?? savedSession(metaOf(dir), dir); // a meta is parsed once
+  });
 
 /**
  * The session's folder, by its id or the extension's; null when it was deleted. The extension sends what belongs
  * to an analysis only after the analysis itself, so an id not found here was deleted too.
  */
 export function findSession(sessionsDir: string, id: string): string | null {
-  const own = savedSessions(sessionsDir).find((s) => s.id === id || s.clientId === id)?.id;
-  return own ? path.join(sessionsDir, own) : null;
+  const own = store()
+    .prepare("SELECT session_id FROM session_doc WHERE name = 'meta.json' AND (session_id = ? OR json_extract(body, '$.clientId') = ?) ORDER BY session_id = ? DESC, session_id LIMIT 1")
+    .get(id, id, id) as { session_id: string } | undefined;
+  return own ? path.join(sessionsDir, own.session_id) : null;
 }
 
 /**

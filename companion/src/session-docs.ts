@@ -3,12 +3,11 @@
 // found), shown.json (when one made ahead was shown), hirify.json (what Hirify's reveal gave). What the model got and gave stays in the folder as files, for a chat in Claude (docs/storage.md).
 import fs from 'node:fs';
 import path from 'node:path';
-import { store, write } from './store.ts';
+import { put, store, write } from './store.ts';
 import type { SessionMeta } from './sessions.ts';
 import { tr } from '../../shared/i18n.ts';
-import { setSessionText } from './vacancy-match.ts';
 
-export const SESSION_DOCS = ['meta.json', 'source.json', 'source-web.json', 'shown.json', 'hirify.json'] as const;
+const SESSION_DOCS = ['meta.json', 'source.json', 'source-web.json', 'shown.json', 'hirify.json'] as const;
 export type SessionDoc = (typeof SESSION_DOCS)[number];
 
 /** Of the analysis in `dir` (its id is the folder's name); undefined when it has none. */
@@ -18,7 +17,20 @@ export function sessionDoc<T>(dir: string, name: SessionDoc): T | undefined {
 }
 
 export const setSessionDoc = (dir: string, name: SessionDoc, value: unknown) =>
-  write(() => store().prepare('INSERT INTO session_doc (session_id, name, body) VALUES (?, ?, ?) ON CONFLICT(session_id, name) DO UPDATE SET body = excluded.body').run(path.basename(dir), name, JSON.stringify(value)));
+  put('session_doc', { session_id: path.basename(dir), name, body: JSON.stringify(value) }, 2);
+
+/** The text of the analysis in `dir` (its vacancy as captured: «## Описание» is what the readers split on), null when it has none. */
+export const sessionTextOf = (dir: string) =>
+  (store().prepare('SELECT text FROM session_text WHERE session_id = ?').get(path.basename(dir)) as { text: string } | undefined)?.text ?? null;
+
+/** The same; throws when it has none. */
+export function sessionText(dir: string): string {
+  const text = sessionTextOf(dir);
+  if (text === null) throw new Error(`${path.basename(dir)}: ${tr('нет текста вакансии', 'no text of the vacancy')}`);
+  return text;
+}
+
+export const setSessionText = (dir: string, text: string) => put('session_text', { session_id: path.basename(dir), text });
 
 /** The meta of the analysis in `dir`; throws as a missing file did when it is not a saved one. */
 export function metaOf(dir: string): SessionMeta {
@@ -42,8 +54,8 @@ const saved = () => new Set((store().prepare("SELECT session_id FROM session_doc
 
 /**
  * At each start, by one listing of the sessions folder (the disk is slow): an analysis whose folder was deleted by hand is
- * forgotten (CLAUDE.md: deleted from the log = analysed again), and a folder with no row yet (one saved before the
- * database) is read in. A listing that fails changes nothing; nor does an empty one while rows exist (a wrong folder).
+ * forgotten (CLAUDE.md: deleted from the log = analysed again). A listing that fails changes nothing; nor does an empty
+ * one while rows exist (a wrong folder).
  */
 export function syncSessions(sessionsDir: string): { refused: number } {
   let ids: string[];
@@ -62,46 +74,7 @@ export function syncSessions(sessionsDir: string): { refused: number } {
     console.warn(`${refused} analyses not in ${sessionsDir}: not forgotten (too many at once)`);
     gone = [];
   }
-  const found = ids.filter((id) => !rows.has(id)).flatMap((id) => readSession(path.join(sessionsDir, id)) ?? []);
-  // One transaction (720 separate ones took 9 s), the files removed after its commit.
-  write(() => {
-    if (ids.length) gone.forEach((id) => forgetSession(id));
-    for (const f of found) f.store();
-  });
-  for (const f of found) f.remove();
+  if (ids.length && gone.length) write(() => gone.forEach((id) => forgetSession(id))); // one transaction: a deletion each took seconds
   return { refused };
 }
 
-/**
- * One session folder of before the database, whole or not at all: its files read; without a readable meta.json, null
- * (nothing stored or removed: tried again at the next start). `store` within the caller's transaction, `remove` after it.
- */
-function readSession(dir: string): { store: () => void; remove: () => void } | null {
-  const wanted = new Set<string>([...SESSION_DOCS, 'vacancy.md']);
-  let read: [string, string][];
-  let docs: [string, unknown][];
-  try {
-    read = fs.readdirSync(dir).filter((n) => wanted.has(n)).map((n) => [n, fs.readFileSync(path.join(dir, n), 'utf8')]);
-    docs = read.filter(([n]) => n !== 'vacancy.md').map(([n, text]) => [n, JSON.parse(text)]);
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== 'ENOTDIR') console.warn(`${path.basename(dir)} not read in: ${(e as Error)?.message}`);
-    return null;
-  }
-  if (!docs.some(([n]) => n === 'meta.json')) return null; // not a saved analysis (yet)
-  const text = read.find(([n]) => n === 'vacancy.md')?.[1];
-  return {
-    store: () => {
-      if (text !== undefined) setSessionText(dir, text);
-      // meta.json last: its row is what makes a saved analysis.
-      for (const [n, body] of docs.sort(([a], [b]) => Number(a === 'meta.json') - Number(b === 'meta.json'))) setSessionDoc(dir, n as SessionDoc, body);
-    },
-    remove: () => {
-      for (const [n] of read)
-        try {
-          fs.rmSync(path.join(dir, n));
-        } catch (e) {
-          console.warn(`${path.basename(dir)}/${n} not removed: ${(e as Error)?.message}`); // read in: its row is there, never read again
-        }
-    },
-  };
-}
