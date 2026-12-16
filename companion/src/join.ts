@@ -2,8 +2,8 @@
 // page, a recruiter's post) joined by hand. The one without a folder joins the folder of the other: its analyses and
 // their addresses go into that application, so every page of it finds that folder and its status. Of two folders (the
 // user's decision, 2026-12-16) the one of the page joined becomes a duplicate of the other (`duplicateOf`, in no list):
-// what is tracked goes to the other (analyses, addresses and letters move, their texts copied; notes, Telegram, marks the
-// other has not; its resume copied when the other has none); its files stay in it. Removing the vacancy moves its duplicates' folders along (remove.ts).
+// what is tracked goes to the other (analyses, addresses and letters move; notes, Telegram, marks the other has not; its
+// resume copied when the other has none); its forms and files stay with it. Removing the vacancy moves its duplicates' folders along (remove.ts).
 import fs from 'node:fs';
 import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
@@ -59,9 +59,6 @@ const joined = <T,>(a: T[] | undefined, b: T[] | undefined, key: (x: T) => strin
 /** `dup`'s folder becomes a duplicate of `main`'s: what is tracked goes there (see the top). */
 export function joinFolders(main: ApplicationRef, dup: ApplicationRef, sessionsDir: string): Application {
   onDisk(main.folder); // what is tracked would name files that are nowhere
-  // The letters' texts first: a copy, so the duplicate stays whole.
-  const mail = path.join(dup.folder, 'mail');
-  if (dup.app.mail?.length && fs.existsSync(mail)) fs.cpSync(mail, path.join(main.folder, 'mail'), { recursive: true, force: false });
   // Its resume, when the other has none (a folder made by a "sent" mark): sending it needs one. Only when it is there
   // (one copied by an earlier try that failed later is kept).
   const resume = !main.app.cvFile && dup.app.cvFile ? path.join(dup.folder, dup.app.cvFile) : '';

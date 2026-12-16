@@ -87,8 +87,8 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   links letters) only for vacancies analysed here, by the Hirify page (`hirifyMarks`); the others are not added. A letter of no-reply@hirify.me
   names `hirify.me/applications/<id>`: it is linked with certainty to the folder that lists an analysis of that page or has it (`hirifyOf` in
   mail.ts; letters of one thread naming two ids: the usual way); a refusal of an application never analysed here, to a company no application or analysis here is of, its name certain and in Latin letters (Hirify's stage refused,
-  and the model calls it a refusal with its quote in the letter; one saved before is not moved again) is saved to
-  `<root>\mail\hirify\` and moved to the trash (`trashLoose` in the mail state, audited without a vacancy). Hirify's letters are read once more
+  and the model calls it a refusal with its quote in the letter; one saved before is not moved again) is saved (its text kept,
+  as any letter's) and moved to the trash (`trashLoose` in the mail state, audited without a vacancy). Hirify's letters are read once more
   when the list came (`revisited` "<thread> hirify").
 Never judge its API by a headless test: headless Chromium gets ERR_HTTP2_PROTOCOL_ERROR, the same build in a window an answer (2026-12-01).
 

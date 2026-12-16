@@ -11,14 +11,15 @@ On your own computer only:
 
 - in the browser (the extension's storage and IndexedDB): settings, keys, copies of analyses, waiting marks;
 - in your folder (by default `Downloads\JobPanic`), written by the local companion on `127.0.0.1`: analyses,
-  vacancy folders, resumes, saved letters, recorded application forms, the problem log;
+  vacancy folders, resumes, the problem log;
 - in WSL, a copy of the extension's settings the companion needs for the work it does by itself (preparing the Hirify
   queue ahead): the analysis's settings, your Claude API key and your Hirify key (`~/.config/jobpanic/settings.json`),
   readable only by your user;
 - in WSL, when you sign in to Telegram: the session (`~/.local/share/jobpanic/tdlib`) and your app's api_id and api_hash
   (`~/.config/jobpanic/telegram.json`), readable only by your user. Never in the browser;
 - in WSL, the companion's database (`~/.local/state/jobpanic/jobpanic.db`): each vacancy's application (its links,
-  analyses, status, notes, letters' senders and subjects), the state of the letters' check and the journal of changes
+  analyses, status, notes), the letters linked to vacancies or kept to be linked (their texts too), the recorded
+  application forms, the state of the letters' check and the journal of changes
   (🔍 Audit), your marks of vacancies without a folder, the Hirify queue's state, and what was read of the saved analyses; and a copy of it in your Windows Documents folder
   (`Documents\JobPanic\jobpanic.db`; when OneDrive backs Documents up, it is in your OneDrive too).
 

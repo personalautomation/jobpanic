@@ -8,7 +8,9 @@ import { routePath } from 'hono/route';
 import { LANG_HEADER, isLang } from '../../shared/i18n.ts';
 import { inLang } from './lang.ts';
 import { VERSION } from './version.ts';
+import { importForms } from './forms.ts';
 import { importHirify, startPreparing } from './hirify-prepare.ts';
+import { importLetters } from './mail-save.ts';
 import { importState } from './mail-state.ts';
 import { importAudit } from './audit.ts';
 import { importUserMarks } from './user-marks.ts';
@@ -136,6 +138,9 @@ const mine = (() => {
 })();
 if (mine) {
   importApplications(rootDir);
+  const folders = allFolders().map((f) => path.join(rootDir, f));
+  importLetters(rootDir, folders);
+  importForms(rootDir, folders);
   importState(rootDir);
   importAudit(rootDir);
   importUserMarks(rootDir);

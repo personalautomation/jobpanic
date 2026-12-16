@@ -106,7 +106,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   // A resume that cannot be read keeps those known (an empty list is not saved).
   if (d.addresses?.length && !isDeepStrictEqual(d.addresses, state.addresses)) changeState(rootDir, (s) => void (s.addresses = d.addresses));
   const own = [...new Set(ownOf(rootDir, links))];
-  for (const ref of saveEmails(texts, own, (ref) => ref.app.mail!.map((m) => savedText(ref.folder, m)).join('\n'))) changed.add(ref);
+  for (const ref of saveEmails(texts, own, (ref) => ref.app.mail!.map(savedText).join('\n'))) changed.add(ref);
   const known: Known = {
     // As they are now: a letter just linked brings its addresses.
     get contacts() {

@@ -6,7 +6,7 @@ import { applyClick, applyMark } from '../../shared/marks.ts';
 import { type Application, type ApplicationRef, shownSession, updateApplication } from './applications.ts';
 import { addEmails } from './mail-contacts.ts';
 import { stamp } from './sessions.ts';
-import { isMissing } from './vacancy-match.ts';
+import { readIn, store, write } from './store.ts';
 import { type JudgedLetter, type Question, type State, briefly, changeState, ownOf, pair, toLabel } from './mail-state.ts';
 
 // ---- Saving
@@ -23,15 +23,12 @@ function setMark(a: Application, { kind, date: at }: JudgedLetter, confirmed: bo
 }
 
 /**
- * Saves the letters to the vacancy folder, their texts first, then the application with their marks, in one write: a
- * letter that is there has been dealt with. One saved before is never saved or (unless `confirmed`) marked again.
+ * Saves the letters to the vacancy, their texts with them, and its marks, in one write: a letter that is there has been
+ * dealt with. One saved before is never saved or (unless `confirmed`) marked again.
  */
 export function saveLetters(ref: ApplicationRef, letters: JudgedLetter[], thread: number, confirmed = false): LinkedLetter[] {
   const marked = new Set<string>();
   const changed = new Set<string>();
-  // A folder renamed or deleted by hand is not made again under its old name (the user's decision, 2026-12-16; said at
-  // the start, server.ts): its letters are listed without their texts.
-  const there = fs.existsSync(ref.folder);
   ref.app = updateApplication(ref.folder, (a) => {
     const mail = [...(a.mail ?? [])];
     for (const l of [...letters].sort((x, y) => x.date.localeCompare(y.date))) {
@@ -41,7 +38,7 @@ export function saveLetters(ref: ApplicationRef, letters: JudgedLetter[], thread
         saved.kind = l.kind;
         if (l.asks !== undefined) Object.assign(saved, { asks: l.asks, meeting: l.meeting });
         if (toTrash(l, thread) && !saved.trash) saved.trash = 'wanted';
-      } else mail.push(writeLetter(ref.folder, l, toTrash(l, thread), 'mail', there));
+      } else mail.push(writeLetter(l, toTrash(l, thread)));
       changed.add(l.id);
       if (setMark(a, l, confirmed)) marked.add(l.id);
     }
@@ -60,23 +57,25 @@ export function addLetterEmails(a: Application, texts: string[], own: string[]):
 export const linkedLetters = ({ app }: ApplicationRef, ids: Set<string>, marked: Set<string>): LinkedLetter[] =>
   (app.mail ?? []).filter((m) => ids.has(m.id)).map((letter) => ({ application: shownSession(app), company: app.company, title: app.title, letter, marked: marked.has(letter.id) }));
 
-/** `text`: false for a vacancy folder renamed or deleted by hand (its row is still there): the letter is listed without its text. */
-export function writeLetter(folder: string, l: JudgedLetter, toTrash: boolean, dir = 'mail', text = true): MailRef {
+/**
+ * Keeps its text in the database (store.ts, `letter_text`: as it is, by its id alone, whatever vacancy it is linked to).
+ * `file`: the name it has as a file (`dir` for one of no vacancy): the vacancy's folder in deleted\ gets it so, and the
+ * page opens it so (`letterFile`).
+ */
+export function writeLetter(l: JudgedLetter, toTrash: boolean, dir = 'mail'): MailRef {
   const site = l.from.replace(/^.*@/, '').replace(/[^\w.-]/g, '');
   const file = `${dir}/${stamp(new Date(l.date))}_${site}_${l.id}.md`;
   const head = [
     `# ${l.subject}`, '', `From: ${l.from}`, `To: ${l.to.join(', ')}`, `Date: ${l.date}`, `Gmail: ${l.url}`,
     ...(l.attachments.length ? [`Attachments: ${l.attachments.join(', ')}`] : []),
   ];
-  if (text) {
-    fs.mkdirSync(path.join(folder, dir), { recursive: true });
-    fs.writeFileSync(path.join(folder, file), `${head.join('\n')}\n\n${l.text}\n`);
-  }
-  return { ...briefly(l), threadId: l.threadId, file, addresses: addressesIn([l.from, ...l.to, l.text].join('\n')), ...(toTrash && { trash: 'wanted' }), ...(l.asks !== undefined && { asks: l.asks }), ...(l.meeting && { meeting: l.meeting }) };
+  setText(l.id, `${head.join('\n')}\n\n${l.text}\n`);
+  return { ...briefly(l), threadId: l.threadId, file, ...(toTrash && { trash: 'wanted' }), ...(l.asks !== undefined && { asks: l.asks }), ...(l.meeting && { meeting: l.meeting }) };
 }
 
-/** Letters taken away from their vacancies, or never linked, to be linked by hand: their texts are here. */
-export const unlinkedDir = (rootDir: string) => path.join(rootDir, 'mail', 'unlinked');
+const setText = (id: string, text: string) => write(() => void store().prepare('INSERT OR REPLACE INTO letter_text (message_id, text) VALUES (?, ?)').run(id, text));
+/** The letter's text as it was saved (the .md file of before); null when there is none. */
+export const letterText = (id: string): string | null => (store().prepare('SELECT text FROM letter_text WHERE message_id = ?').get(id) as { text: string } | undefined)?.text ?? null;
 /** Adds them to `unlinked` of the mail state, in place of the same letters. */
 export const addUnlinked = (s: State, letters: MailRef[]) => {
   const ids = new Set(letters.map((m) => m.id));
@@ -85,27 +84,52 @@ export const addUnlinked = (s: State, letters: MailRef[]) => {
 
 /** Kept to be linked by hand (as a thread taken away): an unsure kind is 'other'. Returns them for the report. */
 export function keepUnlinked(rootDir: string, letters: JudgedLetter[]): MailBrief[] {
-  const kept = letters.map((l) => writeLetter(path.join(rootDir, 'mail'), l.sure ? l : { ...l, kind: 'other' }, false, 'unlinked')); // in unlinkedDir
+  const kept = letters.map((l) => writeLetter(l.sure ? l : { ...l, kind: 'other' }, false, 'unlinked'));
   changeState(rootDir, (s) => addUnlinked(s, kept));
   return letters.map((l) => briefly({ ...l, kind: 'other' }));
 }
 
-/** A letter as writeLetter saved it; null when its file was deleted. */
-export function readLetter(folder: string, m: MailRef): SavedLetter | null {
-  let md: string;
-  try {
-    md = fs.readFileSync(path.join(folder, 'mail', path.basename(m.file)), 'utf8').replace(/\r\n/g, '\n');
-  } catch (e) {
-    if (isMissing(e)) return null;
-    throw e;
-  }
+/** A letter as writeLetter saved it; null when it has no text (one saved before the database whose file was deleted). */
+export function readLetter(m: Pick<MailRef, 'id'>): SavedLetter | null {
+  const md = letterText(m.id)?.replace(/\r\n/g, '\n');
+  if (md == null) return null;
   // "# subject", an empty line, the head, an empty line, the text (which can look like a head itself).
   const [, , head = '', ...text] = md.match(/^(.*)\n\n([^]*?)\n\n([^]*)$/) ?? [];
   return { to: head.match(/^To: (.*)$/m)?.[1] ?? '', text: (text[0] ?? md).trim() };
 }
 
 /** A saved letter's sender, recipients and text, for the addresses in them. */
-export const savedText = (folder: string, m: MailRef) => [m.from, ...Object.values(readLetter(folder, m) ?? {})].join('\n');
+export const savedText = (m: MailRef) => [m.from, ...Object.values(readLetter(m) ?? {})].join('\n');
+
+/**
+ * The texts saved as files before the database (`mail\*.md` of each vacancy folder, also one moved back from deleted\,
+ * `<root>\mail\unlinked` and `<root>\mail\hirify`), read in and removed (store.ts, `readIn`): by the id their name ends with.
+ */
+export function importLetters(rootDir: string, folders: string[]): void {
+  for (const dir of [path.join(rootDir, 'mail', 'unlinked'), path.join(rootDir, 'mail', 'hirify'), ...folders.map((f) => path.join(f, 'mail'))]) {
+    let names: string[];
+    try {
+      names = fs.readdirSync(dir);
+    } catch {
+      continue; // none
+    }
+    for (const name of new Set(names.map((n) => n.replace(/\.importing$/, '')).filter((n) => n.endsWith('.md'))))
+      readIn(path.join(dir, name), (text) => setText(name.slice(name.lastIndexOf('_') + 1, -3), text));
+    try {
+      fs.rmdirSync(dir); // when empty
+    } catch {}
+  }
+}
+
+/** The letters' texts as files again, as they were (a vacancy's folder moved to deleted\, `importLetters` reads them back). */
+export function exportLetters(folder: string, letters: MailRef[]): void {
+  for (const m of letters) {
+    const text = letterText(m.id);
+    if (text === null) continue;
+    fs.mkdirSync(path.join(folder, 'mail'), { recursive: true });
+    fs.writeFileSync(path.join(folder, 'mail', path.basename(m.file)), text);
+  }
+}
 
 /** The letters as they are in the application now (moved to the trash since). */
 export const refreshed = (list: LinkedLetter[], apps: ApplicationRef[]): LinkedLetter[] => {

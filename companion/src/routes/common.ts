@@ -101,7 +101,7 @@ export function folderOfForms(settings: Folders, apps?: ApplicationRef[]) {
 export const formPlaced = (settings: Folders) => (folder: string) => refreshMainUrl(folder, sessionsDirOf(settings));
 
 /** After a vacancy folder was made, or got another analysis: the forms filled in before that. */
-export const takeForms = (settings: Folders, apps?: ApplicationRef[]) => moveForms(rootDirOf(settings), folderOfForms(settings, apps), formPlaced(settings));
+export const takeForms = (settings: Folders, apps?: ApplicationRef[]) => moveForms(folderOfForms(settings, apps), formPlaced(settings));
 
 export function applyMarks(marks: Mark[], settings: Folders): { settled: Mark[]; applications: (Application & { folder: string })[] } {
   const sessionsDir = sessionsDirOf(settings);

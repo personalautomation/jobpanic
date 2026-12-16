@@ -207,7 +207,7 @@ function Unlinked({ data, query }: { data: AuditData; query: string }) {
   return (
     <>
       <h3>{tr('Отвязанные вами письма', 'Letters you unlinked')}</h3>
-      <p className="muted small">{tr('Тексты лежат в mail\\unlinked; привязать снова можно со страницы вакансии.', 'Their texts are in mail\\unlinked; link them again from the vacancy’s page.')}</p>
+      <p className="muted small">{tr('Их тексты сохранены; привязать снова можно со страницы вакансии.', 'Their texts are kept; link them again from the vacancy’s page.')}</p>
       {letters.map((m) => (
         <div key={m.id} className="small">{fmtDate(m.date, 'numeric')} · {mailKindLabel(m.kind)} · <Letter m={m} /></div>
       ))}

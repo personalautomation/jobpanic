@@ -7,10 +7,9 @@ import { type LlmSettings, runStructured } from '../llm.ts';
 import { findSession } from '../vacancy-match.ts';
 import { messageOf } from '../../../shared/problems.ts';
 import { tr } from '../../../shared/i18n.ts';
-import { type ApplicationRef, listApplications } from '../applications.ts';
 import { isSavedForm } from '../../../shared/forms.ts';
 import { saveForm } from '../forms.ts';
-import { type Folders, rootDirOf, sessionsDirOf, noSessions, sessionIdOf, folderOfForms, formPlaced, bodyOf } from './common.ts';
+import { type Folders, sessionsDirOf, noSessions, sessionIdOf, folderOfForms, formPlaced, bodyOf } from './common.ts';
 
 /** The form prepared ahead for an analysis (shared/form-prep.ts): in its session. */
 const FORM_PREP_FILE = 'form-prep.json';
@@ -22,10 +21,7 @@ export function formsRoutes(app: Hono) {
     if (!isSavedForm(form)) return c.json({ error: tr('Форма записана не полностью.', 'The form was not recorded whole.') }, 400);
     const sessionsDir = sessionsDirOf(settings);
     if (!fs.existsSync(sessionsDir)) return noSessions(c); // the same disk
-    const rootDir = rootDirOf(settings);
-    let apps: ApplicationRef[] | undefined;
-    const folderOf = (id: string) => folderOfForms(settings, (apps ??= listApplications(rootDir)))(id);
-    saveForm(rootDir, form, sessionIdOf(sessionsDir, form.owner?.id), folderOf, () => (apps ??= listApplications(rootDir)).map((a) => a.folder), formPlaced(settings));
+    saveForm(form, sessionIdOf(sessionsDir, form.owner?.id), folderOfForms(settings), formPlaced(settings));
     return c.json({ ok: true });
   });
 

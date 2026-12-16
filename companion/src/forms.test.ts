@@ -1,9 +1,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import zlib from 'node:zlib';
+import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { SavedForm } from '../../shared/forms.ts';
-import { moveForms, saveForm } from './forms.ts';
+import { type Application, writeApplication } from './applications.ts';
+import { exportForms, formsOf, importForms, moveForms, saveForm } from './forms.ts';
+import { store } from './store.ts';
 
 let root: string;
 beforeEach(() => (root = fs.mkdtempSync(path.join(os.tmpdir(), 'aa-forms-'))));
@@ -22,108 +25,76 @@ const owner = { id: 'c', company: 'Acme', title: 'PM' };
 /** The vacancy folders, by the analysis. */
 let folders: Record<string, string>;
 beforeEach(() => (folders = {}));
-const newFolder = (session: string, name = 'Acme (PM) 2026') => fs.mkdirSync((folders[session] = path.join(root, name)));
+const newFolder = (session: string, name = 'Acme (PM) 2026') => writeApplication((folders[session] = path.join(root, name)), { createdAt: 'c', company: 'Acme', title: 'PM', urls: [], sessionIds: [session], cvFile: '' } as unknown as Application);
 const folderOf = (id: string) => folders[id] ?? null;
-const save = (f: SavedForm, session?: string) => saveForm(root, f, session, folderOf, () => Object.values(folders));
-const json = (dir: string) => JSON.parse(fs.readFileSync(path.join(dir, 'form.json'), 'utf8'));
-const NAME = /2026-12-01_\d{6}_jobs\.lever\.co_12345678$/;
+const save = (f: SavedForm, session?: string, placed?: (x: string) => void) => saveForm(f, session, folderOf, placed);
+const row = () => store().prepare('SELECT v.folder, f.body, f.network FROM form f LEFT JOIN vacancy v ON v.id = f.vacancy_id').get() as { folder: string | null; body: string; network: string | null };
+const pages = () => (store().prepare('SELECT name, html FROM form_page ORDER BY name').all() as { name: string; html: Uint8Array }[]).map((p) => [p.name, zlib.gunzipSync(p.html).toString()]);
 
-it('saves a form in its vacancy folder: the last answers and every page, in one folder', () => {
+it('keeps a form with its vacancy: the last answers and every page, its first analysis', () => {
   newFolder('S1');
-  const dir = save(form('1', { 1: '<one>' }, owner), 'S1');
-  expect(path.dirname(dir)).toBe(path.join(folders.S1!, 'forms'));
-  expect(dir).toMatch(NAME);
-  expect(save(form('2', { 2: '<two>' }, owner), 'S1')).toBe(dir);
-  expect(save(form('3'))).toBe(dir); // the panel was opened again, its analysis is not shown yet
-  // Another analysis in the panel since.
-  newFolder('S2', 'Other');
-  expect(save(form('4', {}, { ...owner, company: 'Other' }), 'S2')).toBe(dir);
-  expect(fs.readdirSync(dir).sort()).toEqual(['form.json', 'form.md', 'page-1.html', 'page-2.html']);
-  expect(json(dir)).toMatchObject({ sessionId: 'S1', company: 'Acme', fields: [{ answer: '4' }] });
-  expect(fs.readFileSync(path.join(dir, 'form.md'), 'utf8')).toContain('## About you\n\n- **Salary** * (text, заполнено пользователем)\n  4\n');
-  expect(fs.existsSync(path.join(root, 'forms'))).toBe(false);
+  save(form('1', { 1: '<one>' }, owner), 'S1');
+  save(form('2', { 2: '<two>' }, owner), 'S1');
+  save(form('3')); // the panel was opened again, its analysis is not shown yet
+  newFolder('S2', 'Other'); // another analysis in the panel since
+  save(form('4', {}, { ...owner, company: 'Other' }), 'S2');
+  expect(row().folder).toBe('Acme (PM) 2026');
+  expect(JSON.parse(row().body)).toMatchObject({ sessionId: 'S1', company: 'Acme', fields: [{ answer: '4' }] });
+  expect(pages()).toEqual([['page-1', '<one>'], ['page-2', '<two>']]);
 });
 
-it('waits for the vacancy folder, never makes one, and goes on in it', () => {
-  const dir = save(form('1', { 1: '<one>' }, owner), 'S1');
-  expect(path.dirname(dir)).toBe(path.join(root, 'forms'));
-  moveForms(root, folderOf);
-  expect(fs.readdirSync(root)).toEqual(['forms']);
+it('waits for the vacancy folder, never makes one, and goes on in it; says so once', () => {
+  const placed: string[] = [];
+  save(form('1', { 1: '<one>' }, owner), 'S1', (x) => placed.push(x));
+  moveForms(folderOf);
+  expect(row().folder).toBeNull();
+  expect(fs.readdirSync(root)).toEqual([]);
   newFolder('S1');
-  moveForms(root, folderOf);
-  expect(fs.readdirSync(root)).toEqual(['Acme (PM) 2026']);
-  const moved = save(form('2', {}, owner), 'S1');
-  expect(moved).toBe(path.join(folders.S1!, 'forms', path.basename(dir)));
-  expect(fs.readdirSync(moved)).toContain('page-1.html');
-  expect(json(moved).fields[0].answer).toBe('2');
+  moveForms(folderOf, (x) => placed.push(x));
+  expect(row().folder).toBe('Acme (PM) 2026');
+  save(form('2', {}, owner), 'S1', (x) => placed.push(x));
+  expect(placed).toEqual([folders.S1]);
+  expect(formsOf(folders.S1!)).toEqual([{ url: 'https://jobs.lever.co/acme/1/apply', startedAt: '2026-12-01T10:00:00Z' }]);
 });
 
 it('moves as soon as its analysis is known; without one it stays', () => {
   newFolder('S1');
-  const dir = save(form('1'));
-  moveForms(root, folderOf);
-  expect(fs.existsSync(dir)).toBe(true);
-  expect(path.dirname(save(form('2', {}, owner), 'S1'))).toBe(path.join(folders.S1!, 'forms'));
-  expect(fs.existsSync(dir)).toBe(false);
+  save(form('1'));
+  moveForms(folderOf);
+  expect(row().folder).toBeNull();
+  save(form('2', {}, owner), 'S1');
+  expect(row().folder).toBe('Acme (PM) 2026');
 });
 
-it('finds the form again after a restart, also in a renamed vacancy folder', async () => {
-  newFolder('S1');
-  save(form('1', {}, owner), 'S1');
-  fs.renameSync(folders.S1!, path.join(root, 'Renamed'));
-  folders.S1 = path.join(root, 'Renamed');
-  expect(path.dirname(save(form('2', {}, owner), 'S1'))).toBe(path.join(root, 'Renamed', 'forms'));
-  vi.resetModules();
-  const again = await import('./forms.ts');
-  expect(again.saveForm(root, form('3'), undefined, folderOf, () => Object.values(folders))).toContain('Renamed');
-  expect(fs.readdirSync(path.join(root, 'Renamed', 'forms'))).toHaveLength(1);
-  expect(fs.readdirSync(root)).toEqual(['Renamed']);
-});
-
-it('keeps a form that cannot be moved now where it is, and moves it the next time', () => {
-  const dir = save(form('1', {}, owner), 'S1');
-  newFolder('S1');
-  vi.spyOn(console, 'warn').mockImplementation(() => {});
-  const rename = vi.spyOn(fs, 'renameSync').mockImplementationOnce(() => {
-    throw new Error('EACCES');
-  });
-  moveForms(root, folderOf);
-  rename.mockRestore();
-  expect(save(form('2', {}, owner), 'S1')).toBe(dir);
-  moveForms(root, folderOf);
-  expect(json(path.join(folders.S1!, 'forms', path.basename(dir))).fields[0].answer).toBe('2');
-  vi.restoreAllMocks();
-});
-
-it('says when a form comes into a vacancy folder (its page may be the main link), once', () => {
-  const placed: string[] = [];
-  const put = (f: SavedForm, session?: string) => saveForm(root, f, session, folderOf, () => Object.values(folders), (x) => placed.push(x));
-  put(form('1', {}, owner), 'S1');
-  expect(placed).toEqual([]);
-  newFolder('S1');
-  moveForms(root, folderOf, (x) => placed.push(x));
-  put(form('2', {}, owner), 'S1');
-  newFolder('S2', 'Other');
-  put({ ...form('1', {}, { ...owner, id: 'd' }), record: { ...form('1').record, id: '87654321-bbbb' } }, 'S2');
-  put({ ...form('2', {}, { ...owner, id: 'd' }), record: { ...form('2').record, id: '87654321-bbbb' } }, 'S2');
-  expect(placed).toEqual([folders.S1, folders.S2]);
-});
-
-it('keeps what followed a press: the page gzipped, the requests merged by id, the presses and files in form.md', async () => {
-  const zlib = await import('node:zlib');
+it('keeps what followed a press: the page then, the requests merged by id', () => {
   newFolder('S1');
   const req = (id: string, status?: number) => ({ id, at: `2026-12-01T10:00:0${id}Z`, method: 'POST', url: 'https://x.com/apply', kind: 'xmlhttprequest', ...(status && { status }) });
   const f = form('1', {}, owner);
-  f.record.presses = [{ at: '2026-12-01T10:00:00Z', text: 'Submit', url: 'https://x.com/apply' }];
-  f.record.files = [{ at: '2026-12-01T09:59:00Z', name: 'cv.pdf', size: 2048, type: 'application/pdf', lastModified: 1, sha256: 'abcdef0123456789' }];
-  const dir = save({ ...f, after: { '1-2': '<thanks>' }, network: [req('1'), req('2')] }, 'S1');
+  save({ ...f, after: { '1-2': '<thanks>' }, network: [req('1'), req('2')] }, 'S1');
   save({ ...f, after: { '1-10': '<later>' }, network: [req('2', 200), req('3')] }, 'S1');
-  expect(zlib.gunzipSync(fs.readFileSync(path.join(dir, 'after-1-2s.html.gz'))).toString()).toBe('<thanks>');
-  expect(fs.existsSync(path.join(dir, 'after-1-10s.html.gz'))).toBe(true);
-  const net = JSON.parse(fs.readFileSync(path.join(dir, 'network.json'), 'utf8'));
-  expect(net.map((r: any) => [r.id, r.status])).toEqual([['1', undefined], ['2', 200], ['3', undefined]]);
-  const md = fs.readFileSync(path.join(dir, 'form.md'), 'utf8');
-  expect(md).toContain('- cv.pdf (2 KB, sha256 abcdef012345)');
-  expect(md).toContain('1. 2026-12-01T10:00:00Z «Submit» https://x.com/apply');
+  expect(pages()).toEqual([['after-1-10s', '<later>'], ['after-1-2s', '<thanks>']]);
+  expect(JSON.parse(row().network!).map((r: { id: string; status?: number }) => [r.id, r.status])).toEqual([['1', undefined], ['2', 200], ['3', undefined]]);
 });
 
+it('reads in the forms kept as files before, and writes them out so again (a folder moved to deleted\\)', () => {
+  newFolder('S1');
+  const old = path.join(folders.S1!, 'forms', '2026-12-01_100000_jobs.lever.co_12345678');
+  fs.mkdirSync(old, { recursive: true });
+  fs.writeFileSync(path.join(old, 'form.json'), JSON.stringify({ ...form('1').record, sessionId: 'S1' }));
+  fs.writeFileSync(path.join(old, 'page-1.html'), '<one>');
+  fs.writeFileSync(path.join(old, 'after-1-2s.html.gz'), zlib.gzipSync('<thanks>'));
+  fs.writeFileSync(path.join(old, 'form.md'), 'read only');
+  const waiting = path.join(root, 'forms', '2026-12-02_100000_x.com_87654321');
+  fs.mkdirSync(waiting, { recursive: true });
+  fs.writeFileSync(path.join(waiting, 'form.json'), JSON.stringify({ ...form('1').record, id: '87654321-bbbb' }));
+  importForms(root, [folders.S1!]);
+  expect(fs.existsSync(path.join(folders.S1!, 'forms'))).toBe(false);
+  expect(fs.existsSync(path.join(root, 'forms'))).toBe(false);
+  expect((store().prepare('SELECT id, vacancy_id IS NULL AS waits FROM form ORDER BY id').all() as { id: string; waits: number }[]).map((r) => [r.id, r.waits])).toEqual([['12345678-aaaa', 0], ['87654321-bbbb', 1]]);
+  expect(pages()).toEqual([['after-1-2s', '<thanks>'], ['page-1', '<one>']]);
+  const out = path.join(root, 'out');
+  exportForms(folders.S1!, out);
+  const [name] = fs.readdirSync(path.join(out, 'forms'));
+  expect(fs.readdirSync(path.join(out, 'forms', name!)).sort()).toEqual(['after-1-2s.html.gz', 'form.json', 'page-1.html']);
+  expect(fs.readFileSync(path.join(out, 'forms', name!, 'page-1.html'), 'utf8')).toBe('<one>');
+});

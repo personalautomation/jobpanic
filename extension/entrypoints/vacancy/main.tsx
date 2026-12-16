@@ -572,7 +572,7 @@ function Letter({ letter, saved, open, here, children }: { letter: MailRef; save
       </summary>
       {here && (
         <div className="row small">
-          <OpenLink id={ID} here={here} what="letter" letter={letter.id} title={tr('Открыть письмо, сохранённое в папке вакансии', 'Open the letter saved in the vacancy folder')}>{tr('Открыть сохранённое письмо', 'Open the saved letter')}</OpenLink>
+          <OpenLink id={ID} here={here} what="letter" letter={letter.id} title={tr('Открыть сохранённый текст письма', 'Open the saved text of the letter')}>{tr('Открыть сохранённое письмо', 'Open the saved letter')}</OpenLink>
           {children}
         </div>
       )}

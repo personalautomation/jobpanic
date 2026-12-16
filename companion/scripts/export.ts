@@ -15,4 +15,6 @@ console.log(JSON.stringify({
   hirify: { prepared: readPrepared(), decisions: readDecisions() },
   docs: Object.fromEntries(all<{ key: string; body: string }>('SELECT key, body FROM doc ORDER BY key').map((r) => [r.key, JSON.parse(r.body)])),
   audit: all<{ body: string }>('SELECT body FROM audit ORDER BY n').map((r) => JSON.parse(r.body)),
+  // Without their pages (`form_page`, the markup gzipped) and the letters' texts (`letter_text`): read them in the database.
+  forms: all<{ folder: string | null; body: string }>('SELECT v.folder, f.body FROM form f LEFT JOIN vacancy v ON v.id = f.vacancy_id ORDER BY f.id').map((r) => ({ folder: r.folder, ...JSON.parse(r.body) })),
 }, null, 2));

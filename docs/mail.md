@@ -38,7 +38,7 @@ page it has read, before anything is sent (a tab still loading has its old addre
    the list are not used) or a no-reply one. Every address is kept and compared in lower case (the user's decision, 2026-12-02; `addressKey`), and compared without the dots before the @: Gmail's list leaves them out. A no of the user is
    stronger. Pending questions are answered by it first. A thread left out before is read once more when an address fits (`revisited`), if it is in the
    days listed; after a new rule (raise `RULES`) all days are listed again.
-4. Certain: the whole thread is saved to `<vacancy folder>\mail\*.md` and listed in `mail` of the application (`MailRef`: thread, Gmail
+4. Certain: the whole thread is saved (its texts in the database, `letter_text`: docs/storage.md) and listed in `mail` of the application (`MailRef`: thread, Gmail
    link, date, kind). Not certain: a question (yes / no) in the ✉ view, kept until it is answered or the rules decide it; nothing is written before the answer.
    An uncertain kind of a linked letter is `other` until then. A letter never makes a folder; "sent" it sets only as docs/dashboard.md says.
    The vacancies' chats in Telegram (`companion/src/mail-telegram.ts`, the user's decision 2026-12-16: a recruiter wrote there that the
@@ -50,7 +50,7 @@ page it has read, before anything is sent (a tab still loading has its old addre
    its letters are that vacancy's without a question, the model gives their kind. A chat of several vacancies, one the user took away from
    its vacancy, or one linked to another vacancy than its only one is never linked by itself (the user's decision): each message is its
    own thread, and the model's choice among them is a question, never weighed again by a check (only the answer decides). A message about
-   work the model chose no vacancy for (listed as unlinked), one the user said no to, or one whose vacancy was deleted before the answer is kept in `<root>\mail\unlinked` (`keepUnlinked`), to be found and linked by
+   work the model chose no vacancy for (listed as unlinked), one the user said no to, or one whose vacancy was deleted before the answer is kept in `unlinked` of the mail state (`keepUnlinked`), to be found and linked by
    hand on a vacancy's page. Never trashed or labelled: Gmail does not have them.
 5. Marks: `rejected` (`rejectedAt`, `rejectedChangedAt`) and `interview`, by the letter's date, so the user's later click wins; a yes always
    applies; the first date stays. History shows the letters and takes a mark back ("✓ Отказ" only then).
@@ -91,7 +91,7 @@ threads, about 7 s, $0.001; the list has no dates: they come from the thread's i
 in the trash). `/mail/link` reads the thread and judges only the kinds, then goes on as a check (`settle`: questions, marks, receipts to the trash); when it cannot be
 read or judged, nothing is saved. A thread of another vacancy is moved without Gmail. `/mail/unlink` takes the whole thread away and is a no for that
 vacancy: with the mark it set (not one clicked since; another letter that says the same sets it again) and the addresses only it had, or they would link
-more letters there. Nothing is deleted: its texts go to `<root>\mail\unlinked`, its entries to `unlinked` in the mail state, and linking it again brings them back, also without Gmail. Linking to a vacancy whose folder was renamed or deleted by hand is refused (unlinking from it is not); so is any of them, and the mail check with the Hirify marks it applies first, while an old `state.json` could not be read in (docs/storage.md). The addresses taken away are those the taken letters have (sender, recipients, text: kept with each letter, `MailRef.addresses`; of a letter saved before 2026-12-16 its saved text) that no other letter has.
+more letters there. Nothing is deleted: its entries go to `unlinked` in the mail state (the texts stay where they are kept, by the letters' ids), and linking it again brings them back, also without Gmail. Linking to a vacancy whose folder was renamed or deleted by hand is refused (unlinking from it is not); so is any of them, and the mail check with the Hirify marks it applies first, while an old `state.json` could not be read in (docs/storage.md). The addresses taken away are those the taken letters have (sender, recipients, text: kept with each letter, `MailRef.addresses`; of a letter saved before 2026-12-16 its saved text) that no other letter has.
 `companion/src/gmail.ts`: `claude -p` makes exactly the calls it is given. Data come only from the tool results in its output, never from
 its words (without the tool it makes up calls and results); a long result is whole only in `tool_use_result`. One tool per run through
 an agent's `tools`: `--tools` does not limit connectors, and their hundreds of tools also cost $0.4 a call. Reading and the trash are

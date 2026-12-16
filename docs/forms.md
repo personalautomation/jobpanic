@@ -1,13 +1,14 @@
 # Recorded application forms, and forms prepared ahead and filled in
 Only while the panel is open (the user's decision) it records the forms in its tab: the questions, options and answers.
-They belong to the vacancy (the user's decision): `<vacancy folder>\forms\<date_time>_<site>_<id>\`, one folder per form, where
-`applicationOf` says. A form never makes a vacancy folder: until there is one (and without an analysis) it waits in
-`<root>\forms\`, and `takeForms` moves it after everything that makes or joins a folder, and at the companion's start (a move can
-fail while Windows has a file open). Once in a vacancy folder it stays there, with its first analysis. In it:
-`form.json` (sessionId, company and title of the analysis;
-each field with section, question, type, options, `attrs` to find it again, and `byUser`: changed by the user, otherwise
-the site's own value), `form.md` (the same to read), `page-N.html` (the markup of each step without typed values: look here
-first when a question came out wrong). Read all of them (`<root>\*\forms\*`, `<root>\forms\*`) when learning to fill forms in.
+They belong to the vacancy (the user's decision), where `applicationOf` says; kept in the companion's database since 2026-12-16
+(`form`, `form_page`: docs/storage.md; `companion/src/forms.ts`). A form never makes a vacancy folder: until there is one (and
+without an analysis) it waits with no vacancy, and `takeForms` gives it one after everything that makes or joins a folder, and at
+the companion's start. Once with a vacancy it stays there, with its first analysis. A form is its record (`body`, form.json
+before: sessionId, company and title of the analysis; each field with section, question, type, options, `attrs` to find it again,
+and `byUser`: changed by the user, otherwise the site's own value), `page-N` (the markup of each step without typed values: look
+here first when a question came out wrong), `after-…` and the requests (below). Read them all (`cd companion && npm run export`,
+`forms`; the pages with `sqlite3`) when learning to fill forms in. A vacancy moved to `deleted\` takes them as files
+(`<folder>\forms\<date_time>_<site>_<id>\`: form.json, network.json, page-N.html, after-….html.gz), read in again when moved back.
 - `lib/forms.ts` (panel) puts `form-recorder.js` into every frame and holds a port to each (`webNavigation`: new frames); the ports
   close with the panel and the recorders stop. Never a content script in the manifest. `lib/form-recorder.ts` = events,
   `lib/form-scan.ts` = reading the fields by labels, roles and groups (a site's classes only when a widget shows its answer no
@@ -23,7 +24,7 @@ first when a question came out wrong). Read all of them (`<root>\*\forms\*`, `<r
   `/forms` after its analysis, the whole record each time. The panel lists what was recorded ("📝", ✎ = by the user).
 - What follows a press, collected to learn later how each site shows that an application was sent (the user's decision, 2026-12-08:
   nothing is concluded from it now, no "sent" mark is set by it; to be compared later with the marks and receipts): every press of a
-  button once the form has begun, by the pointer or the keyboard (`presses` in form.json and form.md: time, text, address; a `submit`
+  button once the form has begun, by the pointer or the keyboard (`presses` in the record: time, text, address; a `submit`
   event right after one is the same press), the files put into its file fields with their SHA-256 (`files`; over 30 MB without it), and, read by the panel
   (`lib/forms.ts`) 2, 10 and 30 s after a press in the frame where it was (or the tab's own when that frame is gone),
   `after-<press>-<s>s.html.gz` (only when it differs from the one before: dedup; gzip, as it is for a script, ~10 times smaller)
@@ -31,7 +32,7 @@ first when a question came out wrong). Read all of them (`<root>\*\forms\*`, `<r
   documents, XHR/fetch, pings; without images, styles, scripts): method, address (the path and the query's keys as they are, of its values
   only an operation's name: `op`, `operation`, `operationName`, any case), status, content types, of the body its size, form field names, file names and GraphQL operations,
   never a value. Closing the panel before 30 s loses the rest.
-- A field JobPanic filled in (below) has `filled` in form.json: the answer it put in; an answer not equal to it was corrected by the user.
+- A field JobPanic filled in (below) has `filled` in the record: the answer it put in; an answer not equal to it was corrected by the user.
 
 ## Forms prepared ahead and filled in (the user's decisions, 2026-12-15)
 Why: the user should not wait while the form is thought over, nor spend a click on Hirify's contacts. Data enough? The

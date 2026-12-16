@@ -46,11 +46,10 @@ export function addEmails(list: VacancyEmail[], text: string, source: VacancyEma
   return [...all.values()].filter((e) => isContact(e.address, own));
 }
 
-/** After letters were taken away: without the addresses that only those had. `gone`: what those taken have, `left`: the others (MailRef.addresses). */
-export function keepEmails(list: VacancyEmail[], gone: string, left: string): VacancyEmail[] {
-  const taken = addressesIn(gone);
+/** After letters were taken away: without the addresses that only those had. `left`: the text of the others. */
+export function keepEmails(list: VacancyEmail[], left: string): VacancyEmail[] {
   const still = addressesIn(left);
-  return list.filter((e) => e.source !== 'letter' || !taken.includes(addressKey(e.address)) || still.includes(addressKey(e.address)));
+  return list.filter((e) => e.source !== 'letter' || still.includes(addressKey(e.address)));
 }
 
 /** Of each application: the folder's vacancy.md and those of all its analyses (the folder's can be another page of the vacancy). */

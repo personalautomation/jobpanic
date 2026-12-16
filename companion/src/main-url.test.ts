@@ -2,7 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import type { Application } from './applications.ts';
+import { type Application, writeApplication } from './applications.ts';
+import { store } from './store.ts';
 import { chooseMainUrl, listOriginal, setMainUrl } from './main-url.ts';
 
 const LI = 'https://www.linkedin.com/jobs/view/111';
@@ -46,9 +47,9 @@ it('reads the analyses, their searches and the forms of the folder', () => {
   };
   session('2026-12-01_1', LI);
   const folder = path.join(root, 'Acme (PM)');
-  fs.mkdirSync(path.join(folder, 'forms', 'f1'), { recursive: true });
-  fs.writeFileSync(path.join(folder, 'forms', 'f1', 'form.json'), JSON.stringify({ url: HIRIFY, startedAt: '2026-12-01T10' }));
   const a = { urls: [LI, HIRIFY], sessionIds: ['2026-12-01_1'] } as Application;
+  writeApplication(folder, a);
+  store().prepare("INSERT INTO form (id, vacancy_id, body) VALUES ('f1', (SELECT id FROM vacancy WHERE folder = 'Acme (PM)'), ?)").run(JSON.stringify({ url: HIRIFY, startedAt: '2026-12-01T10' }));
   expect(setMainUrl(folder, a, sessions)).toBe(true);
   expect(a.mainUrl).toEqual({ url: HIRIFY, why: 'applied' });
   expect(setMainUrl(folder, a, sessions)).toBe(false);

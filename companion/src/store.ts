@@ -1,8 +1,8 @@
 // The companion's data (the user's decision, 2026-12-16): SQLite on the Linux disk, ~/.local/state/jobpanic/jobpanic.db,
-// the master copy of what changes: the vacancies' applications, the mail check's state and the audit journal, the user's
-// marks without a folder, the Hirify queue, and a cache of the saved analyses. What is written once and then only read
-// stays in files on the Windows disk (resumes, letters' texts, the analyses' folders), as do the configuration and the
-// problem log (made to be read and edited). /mnt/c costs 3-4 ms a file from WSL; this is local.
+// the master copy: the vacancies' applications, the letters with their texts, the recorded forms, the mail check's state
+// and the audit journal, the user's marks without a folder, the Hirify queue, and a cache of the saved analyses. Files on
+// the Windows disk stay only for what Word, a form or a chat in Claude opens (resumes, vacancy.md and changes.md, the
+// analyses' folders), and the configuration and the problem log (made to be read and edited). /mnt/c costs 3-4 ms a file from WSL; this is local.
 // Only the companion writes it, one process, with the synchronous node:sqlite: a read-change-write is never split.
 // A copy goes to the Windows Documents folder (OneDrive backs it up; Downloads is not), a minute after the last change and
 // when the companion stops; a missing database is taken from it at the start.
@@ -35,6 +35,13 @@ const MIGRATIONS = [
    CREATE TABLE hirify_item (key TEXT PRIMARY KEY, body TEXT NOT NULL);
    CREATE TABLE doc (key TEXT PRIMARY KEY, body TEXT NOT NULL);
    CREATE TABLE session_cache (dir TEXT PRIMARY KEY, body TEXT NOT NULL);`,
+  // The letters' texts, as they are (the user's decision, 2026-12-16: denormalized, nothing queries them), by message id
+  // alone: a letter not linked (or Hirify's) has one too, and moving a thread never touches them. The recorded forms: the
+  // record (`body`, form.json then) and the requests around the presses; waiting ones have no vacancy; their pages gzipped.
+  `CREATE TABLE letter_text (message_id TEXT PRIMARY KEY, text TEXT NOT NULL);
+   CREATE TABLE form (id TEXT PRIMARY KEY, vacancy_id INTEGER REFERENCES vacancy(id) ON DELETE CASCADE, body TEXT NOT NULL, network TEXT);
+   CREATE INDEX form_vacancy ON form (vacancy_id);
+   CREATE TABLE form_page (form_id TEXT NOT NULL REFERENCES form(id) ON DELETE CASCADE, name TEXT NOT NULL, html BLOB NOT NULL, PRIMARY KEY (form_id, name));`,
 ];
 
 let db: DatabaseSync | undefined;

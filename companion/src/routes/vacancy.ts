@@ -229,7 +229,7 @@ export function vacancyRoutes(app: Hono) {
     });
     const [analysis] = analyses;
     const letters = ref && Object.fromEntries((ref.app.mail ?? []).flatMap((m) => {
-      const letter = readLetter(ref.folder, m);
+      const letter = readLetter(m);
       return letter ? [[m.id, letter]] : [];
     }));
     return {
