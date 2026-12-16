@@ -16,9 +16,10 @@ On your own computer only:
   queue ahead): the analysis's settings, your Claude API key and your Hirify key (`~/.config/jobpanic/settings.json`),
   readable only by your user;
 - in WSL, when you sign in to Telegram: the session (`~/.local/share/jobpanic/tdlib`) and your app's api_id and api_hash
-  (`~/.config/jobpanic/telegram.json`), readable only by your user. Never in the browser.
+  (`~/.config/jobpanic/telegram.json`), readable only by your user. Never in the browser;
+- in WSL, a copy of each vacancy folder's `application.json`, to find them quickly (`~/.local/state/jobpanic/index.db`).
 
-You can delete any of it at any time: remove the extension and the folder.
+You can delete any of it at any time: remove the extension, the folder and `~/.local/state/jobpanic`.
 
 ## What leaves your computer
 

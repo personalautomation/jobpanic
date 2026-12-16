@@ -161,11 +161,13 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
     opts.apps?.push(ref); // before the writing: one half written must not get a second folder
     writeApplication(folder, app);
   } else {
-    let dirty = addUrls(ref.app.urls);
-    for (const id of ids) if (!ref.app.sessionIds.includes(id)) (ref.app.sessionIds.push(id), (dirty = true));
-    if (original && !isNamed(ref.app.company)) ((ref.app.company = original), (dirty = true)); // the folder keeps its name
-    if (setMainUrl(ref.folder, ref.app, sessionsDir)) dirty = true;
-    if (dirty) writeApplication(ref.folder, ref.app);
+    // From the file, not the index (app-index.ts): a change made by hand meanwhile (two folders joined) is kept.
+    const app = (ref.app = readApplication(ref.folder) ?? ref.app);
+    let dirty = addUrls(app.urls);
+    for (const id of ids) if (!app.sessionIds.includes(id)) (app.sessionIds.push(id), (dirty = true));
+    if (original && !isNamed(app.company)) ((app.company = original), (dirty = true)); // the folder keeps its name
+    if (setMainUrl(ref.folder, app, sessionsDir)) dirty = true;
+    if (dirty) writeApplication(ref.folder, app);
   }
   const vacancy = path.join(ref.folder, 'vacancy.md');
   if (!fs.existsSync(vacancy)) fs.copyFileSync(path.join(opts.sessionDir, 'vacancy.md'), vacancy);

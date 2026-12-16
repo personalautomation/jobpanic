@@ -14,8 +14,9 @@ let db: DatabaseSync | undefined;
 function open(): DatabaseSync {
   if (!db) {
     if (FILE !== ':memory:') fs.mkdirSync(path.dirname(FILE), { recursive: true });
-    db = new DatabaseSync(FILE);
-    db.exec('CREATE TABLE IF NOT EXISTS applications (folder TEXT PRIMARY KEY, body TEXT)');
+    const d = new DatabaseSync(FILE);
+    d.exec('CREATE TABLE IF NOT EXISTS applications (folder TEXT PRIMARY KEY, body TEXT)');
+    db = d; // only once it can be used: a failure is tried again on the next call
   }
   return db;
 }

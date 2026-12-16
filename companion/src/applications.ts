@@ -12,7 +12,7 @@ import { isMissing, savedDescription } from './vacancy-match.ts';
 import { indexed, remember, resyncIndex } from './app-index.ts';
 import { tr } from '../../shared/i18n.ts';
 
-/** application.json in each vacancy folder: the folder describes itself, there is no central index. */
+/** application.json in each vacancy folder: the folder describes itself; app-index.ts keeps a copy to scan quickly. */
 export interface Application extends Markable {
   createdAt: string;
   company: string;
@@ -65,11 +65,13 @@ export const reportedOf = (app: Application): ReportedApplication => ({ applicat
 
 const FILE = 'application.json';
 
-const read = (folder: string): Application | null => JSON.parse(fs.readFileSync(path.join(folder, FILE), 'utf8'));
-
+/** From the file, which the index then takes (a change made by hand). */
 export function readApplication(folder: string): Application | null {
   try {
-    return read(folder);
+    const body = fs.readFileSync(path.join(folder, FILE), 'utf8');
+    const app = JSON.parse(body) as Application | null;
+    remember(folder, body);
+    return app;
   } catch {
     return null;
   }
