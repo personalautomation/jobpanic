@@ -9,7 +9,8 @@ import { LANG_HEADER, isLang } from '../../shared/i18n.ts';
 import { inLang } from './lang.ts';
 import { VERSION } from './version.ts';
 import { startPreparing } from './hirify-prepare.ts';
-import { findApplication, listApplications } from './applications.ts';
+import { savedSettings } from './saved-settings.ts';
+import { findApplication, listApplications, resyncApplications } from './applications.ts';
 import { findMatches } from './vacancy-match.ts';
 import { type Problem, errorStack, errorText, isProblem, mergeProblems } from '../../shared/problems.ts';
 import { refreshMainUrl } from './main-url.ts';
@@ -115,6 +116,8 @@ sourceRoutes(app);
 vacancyRoutes(app);
 hirifyRoutes(app);
 startPreparing(); // the Hirify queue prepared ahead
+// The index of the applications (app-index.ts): what was changed by hand while the companion was off.
+void resyncApplications(rootDirOf(savedSettings() ?? undefined)).catch((e) => console.warn(`applications' index not read again: ${(e as Error)?.name ?? 'error'}`));
 formsRoutes(app);
 
 serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, (i) => {

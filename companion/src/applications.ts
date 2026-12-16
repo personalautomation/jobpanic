@@ -9,6 +9,7 @@ import { shingleSimilarity, shingles } from '../../shared/similarity.ts';
 import type { EmailDraft, TelegramChatLink, TelegramSent } from '../../shared/telegram.ts';
 import { type MainUrl, canonicalUrl } from '../../shared/urls.ts';
 import { isMissing, savedDescription } from './vacancy-match.ts';
+import { indexed, remember, resyncIndex } from './app-index.ts';
 import { tr } from '../../shared/i18n.ts';
 
 /** application.json in each vacancy folder: the folder describes itself, there is no central index. */
@@ -75,8 +76,29 @@ export function readApplication(folder: string): Application | null {
 }
 
 export function writeApplication(folder: string, app: Application): void {
-  fs.writeFileSync(path.join(folder, FILE), JSON.stringify(app, null, 2) + '\n');
+  const body = JSON.stringify(app, null, 2) + '\n';
+  fs.writeFileSync(path.join(folder, FILE), body);
+  remember(folder, body);
 }
+
+/** From the index (app-index.ts), read from the disk the first time; throws when the file cannot be read or parsed. */
+function readIndexed(folder: string): Application | null {
+  let body = indexed(folder);
+  if (body === undefined) {
+    try {
+      body = fs.readFileSync(path.join(folder, FILE), 'utf8');
+      JSON.parse(body);
+    } catch (e) {
+      if (!isMissing(e)) throw e;
+      body = null;
+    }
+    remember(folder, body);
+  }
+  return body === null ? null : JSON.parse(body);
+}
+
+/** At the companion's start: application.json changed by hand. */
+export const resyncApplications = (rootDir: string) => resyncIndex(rootDir, FILE);
 
 /** Every application, and the folders whose application.json is there but cannot be read now (a missing root is one). */
 export function scanApplications(rootDir: string): { apps: ApplicationRef[]; unreadable: string[] } {
@@ -86,7 +108,7 @@ export function scanApplications(rootDir: string): { apps: ApplicationRef[]; unr
   for (const name of fs.readdirSync(rootDir))
     try {
       const folder = path.join(rootDir, name);
-      const app = read(folder);
+      const app = readIndexed(folder);
       if (app) apps.push({ folder, app });
     } catch (e) {
       if (!isMissing(e)) unreadable.push(name);
@@ -96,7 +118,7 @@ export function scanApplications(rootDir: string): { apps: ApplicationRef[]; unr
 
 export const listApplications = (rootDir: string) => scanApplications(rootDir).apps;
 
-// application.json is read every time (statuses change), the folder's vacancy.md is kept in memory, as the shingles
+// application.json comes from the index (app-index.ts), the folder's vacancy.md is kept in memory, as the shingles
 // it is compared by (built once, not on every lookup): /mnt/c is slow from WSL, and a stat costs about as much as a read.
 // The companion replaces vacancy.md only when it rebuilds the resume copy, and changes cvSessionId right after, so that
 // is part of the key.
