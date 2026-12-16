@@ -66,9 +66,8 @@ How it works:
   date is brought over by running the companion of commit 2623fb5 once (the start says so in the problem log when the
   database has no vacancy and a folder of the root has an `application.json`).
 - **At each start** `syncSessions` makes one listing of the sessions folder: an analysis whose folder was deleted by hand
-  is forgotten (analysed again, as CLAUDE.md says). A listing that fails, an empty one while rows exist, or one missing
-  more than 10 of them or more than a tenth (another folder in the settings) forgets nothing, said in the journal and the
-  problem log. A removal writes nothing into `deleted\`: the row keeps all (there is no undo).
+  is forgotten (analysed again, as CLAUDE.md says). A listing that fails forgets nothing; nor does one missing more than
+  half of the rows (an empty one included: another folder in the settings), said in the journal and the problem log. A removal writes nothing into `deleted\`: the row keeps all (there is no undo).
 - **It belongs to one root** (the user's decision, 2026-12-16, a simple check): written by the first request or start that
   names one, followed while the database holds no vacancy (a new install, before the wizard's root); then a request naming
   another root is refused (`ownRoot` in `rootDirOf`), not the start, the settings or the problem log. A moved root is set

@@ -90,7 +90,7 @@ describe('canonicalUrl: parameters', () => {
       'https://acme.com/jobs?page=2', 'https://jobs.lever.co/acme?team=Engineering', 'https://acme.com/careers/search?q=pm', 'https://x.com/12345/jobs', 'chrome-extension://abc/waiting.html?job=x',
       'https://acme.com/careers?gclid=abc', 'https://acme.com/careers/internships-2025', 'https://acme.com/jobs/lisbon-1000',
       'https://acme.com/jobs/berlin-10115', 'https://www.linkedin.com/feed/update/urn:li:activity:7534542812185358336/', 'https://acme.com/jobs/austin-78701', 'https://acme.com/reports/fy2026', 'https://acme.com/news/q12025',
-      'https://acme.com/jobs/fy2026', 'https://example.com/jobs/10115/berlin', 'https://acme.com/careers/abc123', 'https://acme.com/careers/team2026', 'https://acme.com/office/31873/jobs/pm'])
+      'https://acme.com/jobs/fy2026', 'https://example.com/jobs/10115/berlin', 'https://acme.com/jobs/10115/berlin-mitte', 'https://acme.com/careers/abc123', 'https://acme.com/careers/team2026', 'https://acme.com/office/31873/jobs/pm'])
       expect(namesOneJob(u)).toBe(false);
   });
   it('names the role of a LinkedIn post: two roles of one post are two vacancies, one role is one', () => {

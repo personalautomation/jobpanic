@@ -76,7 +76,7 @@ The goal: as much as possible works with Ubuntu off; no Windows companion for no
 analysis never waits for the companion. `extension/lib/engine.ts` runs in the background worker (closing the panel
 must not lose a paid answer); the panel talks to it through `lib/engine-client.ts`; its memory is IndexedDB (`lib/store.ts`).
 1. Repeat (every provider): found in the browser's memory by URL or text, shown at once (`link: 'waiting'`); `/repeat`
-   (never calls the model) adds status, folder, source. Deleted from the log = forgotten and analysed again (its folder deleted by hand: forgotten at the companion's next start, `syncSessions`). Every answer
+   (never calls the model) adds status, folder, source. Deleted from the log = forgotten and analysed again (its folder deleted by hand: forgotten at the companion's next start, `syncSessions`, unless more than half are missing: another folder). Every answer
    carries its `clientId`, so one analysis has one key before and after it gets a session id.
 2. Otherwise the API is called from the browser (streaming, so that Chrome keeps the worker). 401/403 = the call
    (the web search too) is left to the companion; when it is off, the API's reason is shown. The subscription (`claude -p`) always needs the companion.

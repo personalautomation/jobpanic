@@ -159,9 +159,9 @@ export function namesOneJob(url: string): boolean {
     /^[a-z]+(?:[-_][a-z]+)+[-_]\d{5}$/i.test(last) ||
     (isAtsHost(url) && /^[jop]$/i.test(before) && !!last) ||
     (JOBS_PART.test(before) && MIXED_ID.test(last)) ||
-    // A number after a jobs part, the job's title last (".../careers/31873/index7/Tech-Lead-Cto"): without the title it may be
-    // a postal code (".../jobs/10115/berlin").
-    (/^[a-z]+(?:[-_][a-z]+)+$/i.test(last) && parts.some((p, i) => i > 0 && i < parts.length - 1 && /^\d{5,}$/.test(p) && JOBS_PART.test(parts[i - 1]!)))
+    // A number after a jobs part, the job's title of three words or more last (".../careers/31873/index7/Tech-Lead-Cto"):
+    // a shorter last part may be a postal code and its place (".../jobs/10115/berlin", ".../jobs/10115/berlin-mitte").
+    (/^[a-z]+(?:[-_][a-z]+){2,}$/i.test(last) && parts.some((p, i) => i > 0 && i < parts.length - 1 && /^\d{5,}$/.test(p) && JOBS_PART.test(parts[i - 1]!)))
   );
 }
 

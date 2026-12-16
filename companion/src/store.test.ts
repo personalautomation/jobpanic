@@ -86,4 +86,7 @@ it('forgets no analysis when many are missing at once (another sessions folder)'
   fs.mkdirSync(path.join(sessions, 's0'), { recursive: true });
   expect(syncSessions(sessions)).toEqual({ refused: 11 });
   expect(sessionDoc(path.join(sessions, 's5'), 'meta.json')).toEqual({ url: 'https://a.com/5' });
+  for (let n = 0; n < 7; n++) fs.mkdirSync(path.join(sessions, `s${n}`), { recursive: true }); // 5 of 12 deleted by hand
+  expect(syncSessions(sessions)).toEqual({ refused: 0 });
+  expect(sessionDoc(path.join(sessions, 's9'), 'meta.json')).toBeUndefined();
 });

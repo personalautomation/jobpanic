@@ -54,8 +54,8 @@ const saved = () => new Set((store().prepare("SELECT session_id FROM session_doc
 
 /**
  * At each start, by one listing of the sessions folder (the disk is slow): an analysis whose folder was deleted by hand is
- * forgotten (CLAUDE.md: deleted from the log = analysed again). A listing that fails changes nothing; nor does an empty
- * one while rows exist (a wrong folder).
+ * forgotten (CLAUDE.md: deleted from the log = analysed again). A listing that fails changes nothing; nor does one
+ * that misses more than half of the rows (a wrong folder).
  */
 export function syncSessions(sessionsDir: string): { refused: number } {
   let ids: string[];
@@ -67,9 +67,9 @@ export function syncSessions(sessionsDir: string): { refused: number } {
   const rows = saved();
   const here = new Set(ids);
   let gone = [...rows].filter((id) => !here.has(id));
-  // Many at once is another folder (a sessions folder changed in the settings), not folders deleted by hand: none forgotten.
-  // More than 10, or more than a tenth of them (one alone always goes: a small database deletes too).
-  const refused = gone.length > 10 || (gone.length > 1 && gone.length > rows.size / 10) ? gone.length : 0;
+  // Most of them at once is another folder (a sessions folder changed in the settings), not folders deleted by hand: none
+  // forgotten. A share, not a count: refused ones stay, so a count would refuse every later start too.
+  const refused = gone.length > rows.size / 2 ? gone.length : 0;
   if (refused) {
     console.warn(`${refused} analyses not in ${sessionsDir}: not forgotten (too many at once)`);
     gone = [];
