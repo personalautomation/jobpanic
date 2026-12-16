@@ -461,7 +461,7 @@ export function HirifyWindow() {
           {decision ? (
             <span>
               {decision !== chosen && decision !== 'revealed' ? label(decision) : <span className="muted small">{fmtDate(item!.at)}</span>}
-              {waiting > 0 && !item?.read && <span className="muted small"> · {tr(`в Telegram пометится, когда решите предыдущие (${waiting})`, `marked read in Telegram once the earlier ones are decided (${waiting})`)}</span>}
+              {waiting > 0 && !item?.read && <span className="muted small"> · {tr(`в Telegram пометится, когда решите ещё ${waiting}: из этого сообщения бота и более ранних (сообщение помечается целиком)`, `marked read in Telegram once ${waiting} more are decided: of this bot message and earlier ones (a message is marked as a whole)`)}</span>}
             </span>
           ) : <span className="muted small">{fmtDate(item!.at)}</span>}
           {item && !item.mail && <HirifySite url={hirifyPage(item.slug)} />}
