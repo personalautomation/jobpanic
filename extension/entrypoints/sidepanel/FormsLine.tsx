@@ -26,6 +26,7 @@ export function useForms() {
   const tabRaw = useRef('');
   const prepNow = useRef<PreparedForm | undefined>(undefined);
   const onVacancy = useRef(false);
+  const retry = useRef(false);
   // Read by the recorder's messages, never shown.
   const now = useRef<{ tabUrl: string; analysed: string; owner?: FormOwner; forms: typeof forms }>({ tabUrl: '', analysed: '', forms: [] });
 
@@ -63,8 +64,8 @@ export function useForms() {
         (r) => r.file && here(p) && watch.current?.attach({ key, ...r.file }),
         (e) => {
           // Not got (the companion still starting): tried again with the next change of the form.
-          onVacancy.current = false;
-          if (!(e instanceof CompanionOffline)) void logProblem('resume not attached to the form', e, { site: prepSite(p) });
+          if (e instanceof CompanionOffline) retry.current = true;
+          else void logProblem('resume not attached to the form', e, { site: prepSite(p) });
         },
       );
   }, []);
@@ -76,7 +77,8 @@ export function useForms() {
     // Another vacancy's page in this tab: its forms lose this one's resume (the page's too); back on it, sent again.
     // Only when that changes: a record of the form calls this on every change.
     const on = here(prepNow.current);
-    if (prepNow.current && on !== onVacancy.current) {
+    if (prepNow.current && (on !== onVacancy.current || (on && retry.current))) {
+      retry.current = false;
       if (on) attachResume();
       else watch.current?.attach(undefined);
     }
