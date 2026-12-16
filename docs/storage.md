@@ -57,7 +57,7 @@ How it works:
     an error, nothing changed: what moves one (a conversation linked elsewhere, two folders joined) takes it out first, in the same transaction.
   - The schema's versions are `MIGRATIONS` in store.ts (`PRAGMA user_version`): a change is a new one, never an edit.
 - **A copy in Documents** (`<Documents>\JobPanic\jobpanic.db`, the folder Windows names, OneDrive's when it moved it;
-  Downloads is not backed up): a minute after the last change and when the service stops, made with `VACUUM INTO` on the
+  Downloads is not backed up): a minute after a change (at most one a minute) and when the service stops, made with `VACUUM INTO` on the
   Linux disk, copied beside the old one and renamed over it. When the database is missing at the start, it is taken from
   that copy. The worst case is the last minute of changes.
 - **The files of before** are read in at the companion's start, before anything looks for them, and removed:

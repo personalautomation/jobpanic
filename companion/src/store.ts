@@ -4,7 +4,7 @@
 // cache of the saved analyses. Files on the Windows disk stay only for what Word, a form or a chat in Claude opens
 // (resumes and changes.md, the analyses' other files), and the configuration and the problem log (made to be read and edited). /mnt/c costs 3-4 ms a file from WSL; this is local.
 // Only the companion writes it, one process, with the synchronous node:sqlite: a read-change-write is never split.
-// A copy goes to the Windows Documents folder (OneDrive backs it up; Downloads is not), a minute after the last change and
+// A copy goes to the Windows Documents folder (OneDrive backs it up; Downloads is not), a minute after a change (at most one a minute) and
 // when the companion stops; a missing database is taken from it at the start.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -164,8 +164,9 @@ let dirty = false;
 function backupSoon(): void {
   if (!backups) return;
   dirty = true;
-  clearTimeout(timer);
+  if (timer) return; // a minute after the first change, not the last: a companion always busy still copies
   timer = setTimeout(() => {
+    timer = undefined;
     try {
       backup();
       dirty = false;
