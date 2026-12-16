@@ -76,4 +76,12 @@ describe('findApplication over vacancy folders', () => {
     expect(find(A)).toBeNull();
     expect(find(B)?.folder).toBe(folder);
   });
+  it("finds a folder by a vacancy's address, never by a list's", () => {
+    const folder = path.join(root, 'Acme (PM2)');
+    fs.mkdirSync(folder);
+    writeApplication(folder, { ...app, sessionIds: ['s2'], urls: ['https://acme.com/careers/pm', 'https://acme.com/careers'] });
+    const byUrl = (url: string) => findApplication(root, { sessionIds: [], url, description: '' })?.folder;
+    expect(byUrl('https://acme.com/careers/pm?utm_source=x')).toBe(folder);
+    expect(byUrl('https://acme.com/careers')).toBeUndefined();
+  });
 });

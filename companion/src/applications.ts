@@ -7,7 +7,7 @@ import { type Mark, type Markable, applyClick, applyMark, sentByProof } from '..
 import { SAME_SIMILARITY } from '../../shared/match.ts';
 import { shingleSimilarity, shingles } from '../../shared/similarity.ts';
 import type { EmailDraft, TelegramChatLink, TelegramSent } from '../../shared/telegram.ts';
-import { type MainUrl, canonicalUrl } from '../../shared/urls.ts';
+import { type MainUrl, canonicalUrl, namesOneJob } from '../../shared/urls.ts';
 import { savedDescription } from './vacancy-match.ts';
 import { put, store, write } from './store.ts';
 import { tr } from '../../shared/i18n.ts';
@@ -58,7 +58,8 @@ export interface ApplicationRef {
 /** The folder that lists the analysis. */
 export const listing = (apps: ApplicationRef[], id: string) => apps.find((a) => a.app.sessionIds.includes(id));
 /** The folder has this canonical address (a list's, '', none). */
-export const hasAddress = ({ app }: ApplicationRef, key: string) => !!key && app.urls.some((u) => canonicalUrl(u) === key);
+/** The folder has this key among its addresses; a list's key (namesOneJob) finds none: it would join every vacancy shown there. */
+export const hasAddress = ({ app }: ApplicationRef, key: string) => !!key && namesOneJob(key) && app.urls.some((u) => canonicalUrl(u) === key);
 
 /** The analysis its page is opened by: the one the resume was made from, else the first. */
 export const shownSession = (app: Application) => app.cvSessionId ?? app.sessionIds[0] ?? '';

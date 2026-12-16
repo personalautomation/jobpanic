@@ -116,11 +116,11 @@ describe('canonicalUrl: parameters', () => {
   });
   it("follows the user's rules for a site: a list, the id in a parameter, the id in a path part", () => {
     setConfig({ ...DEFAULT_CONFIG, urlRules: [
-      { host: 'lists.com', path: '^/team/', kind: 'list' },
-      { host: 'param.com', path: '^/vacancy$', kind: 'idParam', param: 'vid' },
-      { host: 'path.com', path: '^/jobs/\\d+', kind: 'idPath', part: 2 },
-      { host: 'broken.com', path: '(', kind: 'list' },
-      { host: 'one.com', path: '^/careers$', kind: 'job' },
+      { host: 'lists.com', first: 'team', kind: 'list' },
+      { host: 'param.com', first: 'vacancy', kind: 'idParam', param: 'vid' },
+      { host: 'path.com', first: 'jobs', kind: 'idPath', part: 2 },
+      { host: 'one.com', first: 'careers', kind: 'job' },
+      { host: 'jobs.lever.co', first: 'acme', kind: 'list' },
     ] });
     try {
       expect(namesOneJob('https://lists.com/team/project-manager')).toBe(false);
@@ -131,8 +131,12 @@ describe('canonicalUrl: parameters', () => {
       expect(canonicalUrl('https://jobs.path.com/jobs/123/project-manager')).toBe(canonicalUrl('https://jobs.path.com/jobs/123/pm-lisbon'));
       expect(canonicalUrl('https://jobs.path.com/jobs/123/pm')).not.toBe(canonicalUrl('https://jobs.path.com/jobs/124/pm'));
       expect(namesOneJob('https://jobs.path.com/jobs/123/pm')).toBe(true);
-      expect(namesOneJob('https://broken.com/jobs/project-manager')).toBe(true);
       expect(namesOneJob('https://one.com/careers')).toBe(true); // a page the built-in rules take for a list
+      // A `job` rule keeps the parameters that tell its jobs apart.
+      expect(canonicalUrl('https://one.com/careers?jobId=1')).not.toBe(canonicalUrl('https://one.com/careers?jobId=2'));
+      // One company's rule on a site of many: the others' stay as they were.
+      expect(namesOneJob('https://jobs.lever.co/acme/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d')).toBe(false);
+      expect(namesOneJob('https://jobs.lever.co/other/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d')).toBe(true);
       expect(canonicalUrl('https://param.com/vacancy?VID=7')).toBe(canonicalUrl('https://param.com/vacancy?vid=7')); // a saved key's name is lowercased
     } finally {
       setConfig(DEFAULT_CONFIG);
@@ -177,8 +181,10 @@ describe('canonicalUrl: parameters', () => {
     const text = (p: string) => Array.from({ length: 80 }, (_, i) => p + i).join(' ');
     const saved = { id: 's', createdAt: '', description: text('a'), url: 'https://hirify.me/jobs/1484063-x?v=1795609959' };
     expect(matchAnalysed([saved], { url: 'https://hirify.me/jobs/1484063-x?v=2', description: text('b') })[0]?.sameUrl).toBe(true);
-    for (const url of ['https://acme.com/job?title=R%26D+PM', 'https://acme.com/job?title=C%23+dev', 'https://acme.com/#/job?id=ab%2Bcd'])
+    for (const url of ['https://acme.com/role?title=R%26D+PM', 'https://acme.com/role?title=C%23+dev', 'https://acme.com/#/job?id=ab%2Bcd'])
       expect(matchAnalysed([{ ...saved, url: canonicalUrl(url) }], { url, description: text('b') })[0]?.sameUrl).toBe(true);
+    // A list's address never makes two vacancies one: a vacancy opened over a list keeps its address.
+    expect(matchAnalysed([{ ...saved, url: 'https://acme.com/careers' }], { url: 'https://acme.com/careers', description: text('b') })).toEqual([]);
   });
 });
 
@@ -202,6 +208,7 @@ describe('the review of 2026-12-16, iteration 5', () => {
     expect(namesOneJob('https://jobs.lever.co/go-jek/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d')).toBe(true);
     expect(namesOneJob('https://jobs.lever.co/hp')).toBe(false);
     expect(namesOneJob('https://acme.wd3.myworkdayjobs.com/en-US/External')).toBe(false);
+    expect(namesOneJob('https://ats.rippling.com/en-GB/acme')).toBe(false); // a locale with its region, on any ATS
   });
 });
 

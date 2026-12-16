@@ -108,7 +108,7 @@ describe('an edited configuration', () => {
     expect(isConfig({ ...DEFAULT_CONFIG, filters: [{ ...DEFAULT_CONFIG.filters[0]!, warning: { id: 'x' } }] })).toBe(false);
   });
   it('keeps the sites\' rules learned with «Неверно»; a half rule is no configuration; the newer copy brings them', () => {
-    const urlRules = [{ host: 'acme.com', path: '^/team/', kind: 'list' as const }, { host: 'jobs.x.com', kind: 'idParam' as const, param: 'vid' }, { host: 'y.com', kind: 'idPath' as const, part: 2 }];
+    const urlRules = [{ host: 'acme.com', first: 'team', kind: 'list' as const }, { host: 'z.com', first: '', kind: 'job' as const }, { host: 'jobs.x.com', kind: 'idParam' as const, param: 'vid' }, { host: 'y.com', kind: 'idPath' as const, part: 2 }];
     expect(isConfig({ ...DEFAULT_CONFIG, urlRules })).toBe(true);
     expect(isConfig({ ...DEFAULT_CONFIG, urlRules: [{ host: 'x.com', kind: 'idParam' }] })).toBe(false);
     expect(isConfig({ ...DEFAULT_CONFIG, urlRules: [{ host: 'x.com', kind: 'idPath', part: 0 }] })).toBe(false);

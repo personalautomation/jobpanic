@@ -81,7 +81,8 @@ export interface UserConfig {
    */
   applicationFacts?: string;
   /**
-   * The sites whose addresses the default rule reads wrong (a list, or the vacancy's id in a parameter or a path part): proposed
+   * The sites whose addresses the default rule reads wrong (a list, one vacancy, or the vacancy's id in a parameter or a path
+   * part), each scoped by its host and first path part: proposed
    * by the model after «Неверно» beside the vacancy's id and added by the user (shared/urls.ts, docs/vacancies.md). Older
    * configurations have none.
    */
@@ -103,7 +104,7 @@ const isFilter = (f: Filter): boolean =>
   isQuestion(f) && (f.orange === undefined || isText(f.orange)) && (f.warning === undefined || (typeof f.warning.id === 'string' && isText(f.warning.mark) && typeof f.warning.rule === 'string'));
 
 const isUrlRule = (r: UrlRule): boolean =>
-  !!r && typeof r.host === 'string' && ['list', 'idParam', 'idPath'].includes(r.kind) && (r.path === undefined || typeof r.path === 'string') &&
+  !!r && typeof r.host === 'string' && ['list', 'job', 'idParam', 'idPath'].includes(r.kind) && (r.first === undefined || typeof r.first === 'string') &&
   (r.kind !== 'idParam' || typeof r.param === 'string') && (r.kind !== 'idPath' || (Number.isInteger(r.part) && r.part! > 0));
 
 /** Whole enough to build a prompt: anything else never replaces a good copy. */

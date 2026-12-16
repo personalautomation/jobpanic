@@ -359,12 +359,9 @@ export function analysisRoutes(app: Hono) {
   /** «Неверно» beside the vacancy's id when the browser cannot ask the model itself (the subscription, or the API refused it). */
   app.post('/url-id', async (c) => {
     const b = await c.req.json<{ settings: LlmSettings; system: string; user: string }>();
-    try {
-      const r = await runStructured<UrlIdAnswer>(b.settings, b.system, b.user, URL_ID_SCHEMA);
-      return c.json({ ...r.result, costUsd: r.costUsd });
-    } catch (e) {
-      return c.json({ error: messageOf(e) }, 500);
-    }
+    // An error is thrown to app.onError: the journal gets its kind (QUOTING_ROUTES), never its text, which can quote the page.
+    const r = await runStructured<UrlIdAnswer>(b.settings, b.system, b.user, URL_ID_SCHEMA);
+    return c.json({ ...r.result, costUsd: r.costUsd });
   });
 
   app.post('/sessions/:id/continue', jsonOr400(async (c) => {

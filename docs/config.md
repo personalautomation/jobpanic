@@ -48,7 +48,7 @@ Fixed groups, the number of items in each is the user's. Each text that the user
   "redFlags": { "id": "q9", … }, "uniqueFit": { "id": "q10", … },
   "score": "…",                                      // the rules of the overall score
   "applicationFacts": "…",                           // the usual answers of application forms (docs/forms.md); older ones have none
-  "urlRules": [{ "host": "acme.com", "path": "^/vacancy$", "kind": "idParam", "param": "vid", "note": "…", "changedAt": "…" }]
+  "urlRules": [{ "host": "acme.com", "first": "vacancy", "kind": "idParam", "param": "vid", "note": "…", "changedAt": "…" }]
                                                      // sites whose addresses the default reads wrong (docs/vacancies.md); older ones have none
 }
 ```
@@ -74,9 +74,10 @@ Fixed groups, the number of items in each is the user's. Each text that the user
   name, another label. A meeting time without a zone is read in `timezone`.
 - **Addresses.** `urlRules` (optional): a site whose addresses the default rule reads wrong — a list (`list`), one vacancy by
   its whole path (`job`), the vacancy's id in a parameter (`idParam`, `param`) or in the path up to a part (`idPath`, `part`),
-  for the paths matching `path` (a regular expression) of `host` (and its subdomains). Added by the user after «Неверно» beside
-  the vacancy's id (docs/vacancies.md), never by itself, first in the list (the first that matches wins); they go before the
-  built-in exceptions. A rule that decides a page is named beside its id with «✕ убрать», which removes it.
+  for the addresses of `host` (and its subdomains) whose path's first part is `first` ('' the root; on a site of many
+  companies, `jobs.lever.co/<company>`, the company). The scope is the code's, from the page («Неверно» beside the vacancy's id,
+  docs/vacancies.md): the model says only the kind; one rule a scope, a new one in place of the old. Added by the user, never by
+  itself; they go before the built-in exceptions. A rule that decides a page is named beside its id with «✕ убрать», which removes it.
 - **Thresholds** stay in the code (70% open, 50% clause, 2/3 far below, 15 keywords): none is personal.
 
 ## The first configuration
