@@ -2,11 +2,10 @@
 // the next AHEAD ones not decided are read and analysed, one at a time, so the window shows each one ready; going on in
 // the window moves that part of the queue (`cursor`). Not the whole queue: the prompt may change meanwhile. Each is done
 // once: done, failed or taken down, it is not done again by itself (a failed one is tried again when the window shows it);
-// an analysis made here (`ahead` in its meta.json) whose prompt
-// is not the one of now (`prompt`) is made again for every vacancy not decided yet. Nothing is decided by it: the vacancy
+// an analysis made here (`ahead` in its meta) whose prompt is not the one of now (`prompt`) is made again for every vacancy not decided yet. Nothing is decided by it: the vacancy
 // stays unread in Telegram and in the queue, and its analysis is no repeat of itself and stays off the dashboard until
-// the window has shown it (shown.json). The master copy is the database (store.ts: an item a row, the window's decisions a
-// document; <root>\hirify\*.json before it, read in at the start) and the sessions.
+// the window has shown it (`shown.json` of session-docs.ts). The master copy is the database (store.ts: an item a row,
+// the window's decisions a document) and the sessions.
 import path from 'node:path';
 import { AHEAD, type Decisions, type HirifyDecisions, type Prepared, type QueueItem, decisionsOf, itemKey, letterPage, mailItem } from '../../shared/hirify.ts';
 import { HirifyGone, readHirifyVacancy } from './hirify-vacancy.ts';
@@ -26,17 +25,16 @@ import { canonicalUrl } from '../../shared/urls.ts';
 import { isRevealed } from './telegram-send.ts';
 import { syncUserMarks } from './user-marks.ts';
 import { messageOf } from '../../shared/problems.ts';
-import { readDoc, readIn, store, write, writeDoc } from './store.ts';
+import { put, readDoc, readIn, store, write, writeDoc } from './store.ts';
 
-// `rootDir`: the root they belong to (its <root>\hirify\ of before the database).
 const DECISIONS = 'hirify-decisions';
-export const readDecisions = (_rootDir?: string): HirifyDecisions => ({ seen: [], ...readDoc<Partial<HirifyDecisions>>(DECISIONS) });
-export const writeDecisions = (_rootDir: string, d: HirifyDecisions) => writeDoc(DECISIONS, d);
-export const readPrepared = (_rootDir?: string): Record<string, Prepared> =>
+export const readDecisions = (): HirifyDecisions => ({ seen: [], ...readDoc<Partial<HirifyDecisions>>(DECISIONS) });
+export const writeDecisions = (d: HirifyDecisions) => writeDoc(DECISIONS, d);
+export const readPrepared = (): Record<string, Prepared> =>
   Object.fromEntries((store().prepare('SELECT key, body FROM hirify_item').all() as { key: string; body: string }[]).map((r) => [r.key, JSON.parse(r.body)]));
 const putPrepared = (key: string, p: Prepared) =>
-  write(() => store().prepare('INSERT INTO hirify_item (key, body) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET body = excluded.body').run(key, JSON.stringify(p)));
-function update(_rootDir: string, key: string, p: Partial<Prepared> & Pick<Prepared, 'messageId' | 'slug'>): void {
+  put('hirify_item', { key, body: JSON.stringify(p) });
+function update(key: string, p: Partial<Prepared> & Pick<Prepared, 'messageId' | 'slug'>): void {
   write(() => {
     const row = store().prepare('SELECT body FROM hirify_item WHERE key = ?').get(key) as { body: string } | undefined;
     putPrepared(key, { ...({ status: 'waiting' } as const), ...(row && JSON.parse(row.body)), ...p });
@@ -46,13 +44,14 @@ function update(_rootDir: string, key: string, p: Partial<Prepared> & Pick<Prepa
 /** At the start: <root>\hirify\prepared.json and decisions.json of before the database read in and removed. */
 export function importHirify(rootDir: string): void {
   readIn(path.join(rootDir, 'hirify', 'prepared.json'), (text) => write(() => Object.entries(JSON.parse(text) as Record<string, Prepared>).forEach(([k, p]) => putPrepared(k, p))));
-  readIn(path.join(rootDir, 'hirify', 'decisions.json'), (text) => writeDecisions(rootDir, JSON.parse(text)));
+  readIn(path.join(rootDir, 'hirify', 'decisions.json'), (text) => writeDecisions(JSON.parse(text)));
 }
 
 /** The queue as the window has it: Hirify's vacancies and the letters, by date. */
 async function queueOf(s: SavedSettings): Promise<QueueItem[]> {
   const hirify = s.hirifyKey && telegramSetUp() ? (await hirifyQueue()).items : [];
-  return [...hirify, ...mailOffers(rootDirOf(s)).map(mailItem)].sort((a, b) => a.at.localeCompare(b.at));
+  rootDirOf(s); // the database's root
+  return [...hirify, ...mailOffers().map(mailItem)].sort((a, b) => a.at.localeCompare(b.at));
 }
 
 
@@ -63,17 +62,17 @@ async function queueOf(s: SavedSettings): Promise<QueueItem[]> {
  * though the extension may count it not decided; then the window shows it, prepared when it is on the screen).
  */
 function decidedNow(s: SavedSettings, items: QueueItem[], prepared: Record<string, Prepared>, pages: Set<string>): Decisions {
-  const rootDir = rootDirOf(s);
+  rootDirOf(s); // the database's root
   let marks: ReturnType<typeof syncUserMarks> = null;
   try {
-    marks = syncUserMarks(rootDir);
+    marks = syncUserMarks();
   } catch {} // damaged: only what is known otherwise
   const revealed = new Set(items.filter((i) => {
     const id = prepared[itemKey(i)]?.sessionId;
     return !!id && isRevealed(sessionsDirOf(s), id);
   }).map(itemKey));
   const gone = new Set(items.filter((i) => prepared[itemKey(i)]?.status === 'gone').map(itemKey));
-  return decisionsOf(items, { seen: new Set(readDecisions(rootDir).seen), outcomes: marks?.outcomes ?? {}, later: marks?.later ?? {}, revealed, gone, pages });
+  return decisionsOf(items, { seen: new Set(readDecisions().seen), outcomes: marks?.outcomes ?? {}, later: marks?.later ?? {}, revealed, gone, pages });
 }
 
 /**
@@ -102,31 +101,31 @@ export function plan(items: QueueItem[], d: { decided: Decisions; cursor?: strin
  * are kept simple (the user's decision, 2026-12-09): an extra paid analysis now and then (a failed item shown again while
  * a run goes on, a moment's gap read as "stopped") is accepted; such corner cases are not fixed.
  */
-export function requeue(rootDir: string, key: string): void {
-  const p = readPrepared(rootDir)[key];
-  if (p && p.status !== 'reading' && p.status !== 'analysing') update(rootDir, key, { messageId: p.messageId, slug: p.slug, status: 'waiting', error: undefined });
+function requeue(key: string): void {
+  const p = readPrepared()[key];
+  if (p && p.status !== 'reading' && p.status !== 'analysing') update(key, { messageId: p.messageId, slug: p.slug, status: 'waiting', error: undefined });
 }
 
 /** One item: read, then analysed (a repeat of an earlier analysis costs nothing; `again`: never a repeat). */
 async function prepare(s: SavedSettings, i: QueueItem, again: boolean): Promise<void> {
-  const rootDir = rootDirOf(s);
+  rootDirOf(s); // the database's root
   const key = itemKey(i);
   const tag = { messageId: i.messageId, slug: i.slug };
   try {
-    let read = readPrepared(rootDir)[key]?.read;
+    let read = readPrepared()[key]?.read;
     if (!read) {
-      update(rootDir, key, { ...tag, status: 'reading', error: undefined });
+      update(key, { ...tag, status: 'reading', error: undefined });
       read = i.mail ? { page: letterPage(i.mail) } : await readHirifyVacancy(s.hirifyKey, i.slug);
     }
-    update(rootDir, key, { ...tag, status: 'analysing', read, error: undefined });
+    update(key, { ...tag, status: 'analysing', read, error: undefined });
     const { body } = await analyzeVacancy(read.page, s, { force: again, ahead: true });
     if (body.error || !body.sessionId) throw new Error(body.error ?? tr('Анализ не сохранился.', 'The analysis was not saved.'));
-    update(rootDir, key, { ...tag, status: 'done', sessionId: body.sessionId });
+    update(key, { ...tag, status: 'done', sessionId: body.sessionId });
   } catch (e) {
-    if (e instanceof HirifyGone) return update(rootDir, key, { ...tag, status: 'gone' });
+    if (e instanceof HirifyGone) return update(key, { ...tag, status: 'gone' });
     // Only its kind in the journal: an analysis's error can quote the page or the model (its cause is in the session's error.txt).
     console.warn(`hirify prepare ${key}: failed (${(e as Error)?.name ?? 'error'})`);
-    update(rootDir, key, { ...tag, status: 'failed', error: messageOf(e) });
+    update(key, { ...tag, status: 'failed', error: messageOf(e) });
   }
 }
 
@@ -144,12 +143,12 @@ let moved = false;
 export function prepareHirify(key?: string, force = false): Promise<void> {
   const s = savedSettings();
   if (s && key) {
-    const rootDir = rootDirOf(s);
-    writeDecisions(rootDir, { ...readDecisions(rootDir), cursor: key });
+    rootDirOf(s); // the database's root
+    writeDecisions({ ...readDecisions(), cursor: key });
     if (force) {
       forced.add(key);
-      requeue(rootDir, key);
-    } else if (readPrepared(rootDir)[key]?.status === 'failed') requeue(rootDir, key); // on the screen: tried again (once a run), as a repeat if it can be
+      requeue(key);
+    } else if (readPrepared()[key]?.status === 'failed') requeue(key); // on the screen: tried again (once a run), as a repeat if it can be
   }
   moved = true;
   if (running) return running;
@@ -167,14 +166,14 @@ async function run(): Promise<void> {
   await inLang(s.uiLanguage, async () => {
     const rootDir = rootDirOf(s);
     // Cut off with the process before (one at a time here): to do again.
-    const before = readPrepared(rootDir);
+    const before = readPrepared();
     for (const [k, p] of Object.entries(before)) if (p.status === 'reading' || p.status === 'analysing') putPrepared(k, { ...p, status: 'waiting' });
     let items = await queueOf(s);
     const keys = new Set(items.map(itemKey));
     // Out of the queue: forgotten (its analysis stays a session: shown or not, it is the vacancy's).
     write(() => Object.keys(before).filter((k) => !keys.has(k)).forEach((k) => store().prepare('DELETE FROM hirify_item WHERE key = ?').run(k)));
-    const d = readDecisions(rootDir);
-    writeDecisions(rootDir, { ...d, seen: d.seen.filter((k) => keys.has(k)) }); // a letter decided is out of the queue: its "read" too
+    const d = readDecisions();
+    writeDecisions({ ...d, seen: d.seen.filter((k) => keys.has(k)) }); // a letter decided is out of the queue: its "read" too
     const tried = new Set<string>();
     // The pages of the folders: once a run and when the window moved.
     const folderPages = () => new Set(listApplications(rootDir).flatMap(({ app }) => app.urls.map(canonicalUrl)).filter(Boolean)); // a list's address has none
@@ -183,7 +182,7 @@ async function run(): Promise<void> {
       if (moved) {
         moved = false;
         pages = folderPages();
-        const d = readDecisions(rootDir);
+        const d = readDecisions();
         if (d.cursor && !items.some((i) => itemKey(i) === d.cursor)) items = await queueOf(s); // new since it was read
       }
       useUserConfig(s); // works outside a request
@@ -194,8 +193,8 @@ async function run(): Promise<void> {
         const was = p?.status === 'done' && p.sessionId ? ahead.get(p.sessionId) : undefined;
         return was !== undefined && was !== prompt;
       };
-      const now = readPrepared(rootDir);
-      const next = plan(items, { cursor: readDecisions(rootDir).cursor, decided: decidedNow(s, items, now, pages) }, now, stale, forced).find((i) => !tried.has(itemKey(i)) || forced.has(itemKey(i)));
+      const now = readPrepared();
+      const next = plan(items, { cursor: readDecisions().cursor, decided: decidedNow(s, items, now, pages) }, now, stale, forced).find((i) => !tried.has(itemKey(i)) || forced.has(itemKey(i)));
       if (!next) return;
       const k = itemKey(next);
       tried.add(k); // once per run: a failure of the model does not loop

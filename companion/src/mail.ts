@@ -54,7 +54,7 @@ interface Listed {
 
 /** `apps`: read already by the request (they are read once per request). */
 export function mailQuestions(rootDir: string, apps?: ApplicationRef[]): MailQuestions {
-  const { questions, until } = readState(rootDir);
+  const { questions, until } = readState();
   return { questions: questions.length ? shown(questions, apps ?? listApplications(rootDir)) : [], checkedAt: until };
 }
 
@@ -77,7 +77,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   const oldRefusal = (m: MailRef) => m.kind === 'rejected' && !m.trash && !writerIsMe(m) && !inTelegram(m.id);
   for (const ref of all)
     if (ref.app.mail?.some(oldRefusal)) ref.app = updateApplication(ref.folder, (a) => a.mail?.filter(oldRefusal).forEach((m) => (m.trash = 'wanted')));
-  changeState(rootDir, (s) => {
+  changeState((s) => {
     if (s.labeledOld) return;
     s.toLabel = toLabel(s, all.flatMap((a) => (a.app.mail ?? []).map(briefly)));
     s.labeledOld = true;
@@ -90,22 +90,22 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   const unlinked: MailReport['unlinked'] = [];
   const offers: MailBrief[] = [];
   const changed = new Set<ApplicationRef>();
-  const state = readState(rootDir);
+  const state = readState();
   const now = d.now();
   const first = apps.map((a) => a.app.createdAt).sort()[0];
   if (!first) return { report: { at: now.toISOString(), found: 0, digests: 0, notWork: 0, read: 0, linked, unlinked, trashed: 0, problems, costUsd: 0 }, questions: [], applications: [] };
 
-  const refusedPairs = () => new Set(readState(rootDir).refused ?? []);
+  const refusedPairs = () => new Set(readState().refused ?? []);
   let refused = refusedPairs();
   const isIn = (pairs: Set<string>, threadId: string, ref: ApplicationRef) => ref.app.sessionIds.some((id) => pairs.has(pair(threadId, id)));
   const texts = readTexts(apps, d.sessionsDir);
   // The user's mailbox, from every Gmail link known, kept in the mail state (`knownMailbox`).
   const links = [...apps.flatMap(({ app }) => [...app.urls, ...(app.mail ?? []).map((m) => m.url)]), ...(state.offers ?? []).map((o) => o.url)];
   const mailbox = knownMailbox(state, links);
-  if (mailbox && !state.mailbox) changeState(rootDir, (s) => void (s.mailbox = mailbox));
+  if (mailbox && !state.mailbox) changeState((s) => void (s.mailbox = mailbox));
   // A resume that cannot be read keeps those known (an empty list is not saved).
-  if (d.addresses?.length && !isDeepStrictEqual(d.addresses, state.addresses)) changeState(rootDir, (s) => void (s.addresses = d.addresses));
-  const own = [...new Set(ownOf(rootDir, links))];
+  if (d.addresses?.length && !isDeepStrictEqual(d.addresses, state.addresses)) changeState((s) => void (s.addresses = d.addresses));
+  const own = [...new Set(ownOf(links))];
   for (const ref of saveEmails(texts, own, (ref) => ref.app.mail!.map(savedText).join('\n'))) changed.add(ref);
   const known: Known = {
     // As they are now: a letter just linked brings its addresses.
@@ -124,13 +124,13 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     // A message of a recruiter's chat is never decided by itself: it waits for the answer, or, its vacancy deleted, to be linked by hand.
     if (q.id.startsWith(TELEGRAM_CHAT)) {
       if (asked) continue;
-      settle(rootDir, q.id, q.letters.length, null);
-      unlinked.push(...keepUnlinked(rootDir, q.letters));
+      settle(q.id, q.letters.length, null);
+      unlinked.push(...keepUnlinked(q.letters));
       continue;
     }
     const vacancy = choose(q.letters, asked, false, apps, known);
     if (vacancy && !vacancy.certain) continue;
-    linked.push(...settle(rootDir, q.id, q.letters.length, vacancy && { ...vacancy, letters: q.letters }));
+    linked.push(...settle(q.id, q.letters.length, vacancy && { ...vacancy, letters: q.letters }));
     if (vacancy) changed.add(vacancy.ref);
     else unlinked.push(briefly({ ...q.letters.at(-1)!, kind: 'other' }));
   }
@@ -165,12 +165,12 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     });
   }
   const count = (list: Listed[]) => list.reduce((n, t) => n + t.ids.length, 0);
-  const done = (ids: string[]) => changeState(rootDir, (s) => void (s.seen = [...new Set([...s.seen, ...ids])]));
+  const done = (ids: string[]) => changeState((s) => void (s.seen = [...new Set([...s.seen, ...ids])]));
 
   // With an address from a vacancy: read whatever its subject, and once again when it was left out before (the rule is
   // newer than the check, or the folder than the letter). Which of the addresses is the user's must be known: it is in every letter.
   const revisited = new Set(state.revisited ?? []);
-  const asking = new Set(readState(rootDir).questions.map((q) => q.id));
+  const asking = new Set(readState().questions.map((q) => q.id));
   const addressed = new Map<string, ApplicationRef[]>();
   if (own.length) {
     const { contacts } = known;
@@ -218,10 +218,10 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     read++;
     const decided = decide(letters, judgement, apps, known, given);
     if (!decided) unlinked.push(briefly({ ...letters.at(-1)!, kind: 'other' }));
-    if (!decided && (judgement.work || toWork.has(threadId))) changeState(rootDir, (s) => void (s.toLabel = toLabel(s, letters.map((l) => briefly({ ...l, kind: 'other' })))));
+    if (!decided && (judgement.work || toWork.has(threadId))) changeState((s) => void (s.toLabel = toLabel(s, letters.map((l) => briefly({ ...l, kind: 'other' })))));
     const offer = !decided && judgement.offer ? offerOf(letters, own, mailbox) : null;
-    if (offer && addOffer(rootDir, offer)) offers.push(briefly({ id: offer.messageId, url: offer.url, date: offer.at, from: offer.from, subject: offer.subject, kind: 'other' }));
-    linked.push(...settle(rootDir, threadId, letters.length, decided));
+    if (offer && addOffer(offer)) offers.push(briefly({ id: offer.messageId, url: offer.url, date: offer.at, from: offer.from, subject: offer.subject, kind: 'other' }));
+    linked.push(...settle(threadId, letters.length, decided));
     if (decided?.certain) changed.add(decided.ref);
     // A refusal of Hirify for an application that is no vacancy here: saved and to the trash (the user's decision).
     const hirify = !decided && hirifyOf(letters, d.hirify);
@@ -231,9 +231,9 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     const { company } = hirify ? hirify.item : { company: '' };
     const sure = sameCompany(company, company) && !/[а-яё]/i.test(company);
     if (hirify && !hirify.item.sessionIds?.length && !hirify.ref(apps) && sure && !hirify.item.companyHere && !apps.some((a) => sameCompany(a.app.company, company)) && /reject/i.test(hirify.item.stage))
-      trashLoose(rootDir, letters.filter((l, n) => judgement.letters.some((x) => x.letter === n + 1 && x.kind === 'rejected' && x.sure && !!x.quote && mentions(`${l.subject}\n${l.text}`, x.quote))));
+      trashLoose(letters.filter((l, n) => judgement.letters.some((x) => x.letter === n + 1 && x.kind === 'rejected' && x.sure && !!x.quote && mentions(`${l.subject}\n${l.text}`, x.quote))));
     const pairs = [...(addressed.get(threadId) ?? []).map((ref) => pair(threadId, ref.app.sessionIds[0]!)), ...(hirifyRead.has(threadId) ? [pair(threadId, 'hirify')] : [])];
-    if (pairs.length) changeState(rootDir, (s) => void (s.revisited = [...new Set([...(s.revisited ?? []), ...pairs])]));
+    if (pairs.length) changeState((s) => void (s.revisited = [...new Set([...(s.revisited ?? []), ...pairs])]));
     done([...(threads.get(threadId)?.ids ?? []), ...letters.map((l) => l.id)]);
   };
   const judgeAndTake = async (got: Letter[][], given?: ApplicationRef) => {
@@ -285,7 +285,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
       await judgeAndTake(got);
     }
     // One the model left out is read again next time.
-    if (notices && read - fromGmail === fresh.length) changeState(rootDir, (s) => void (s.telegramUntil = now.toISOString()));
+    if (notices && read - fromGmail === fresh.length) changeState((s) => void (s.telegramUntil = now.toISOString()));
   } catch (e) {
     console.warn(`mail: Hirify's messages in Telegram not read: ${errorText(e)}`);
     problems.push(`${tr('Сообщения Hirify в Telegram не разобраны', "Hirify's messages in Telegram were not read")}: ${messageOf(e)}`);
@@ -319,9 +319,9 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
         read++;
         const chosen = owners[j.application - 1];
         const decided = chosen && decide([l], j, owners, known, chosen);
-        if (decided) settle(rootDir, l.threadId, 1, { ...decided, certain: false });
+        if (decided) settle(l.threadId, 1, { ...decided, certain: false });
         // About work, to be linked by hand (Gmail's search does not find it); chatter is left.
-        else if (j.work) unlinked.push(...keepUnlinked(rootDir, [{ ...l, kind: 'other', sure: true }]));
+        else if (j.work) unlinked.push(...keepUnlinked([{ ...l, kind: 'other', sure: true }]));
         done([l.id]);
       });
     }
@@ -352,7 +352,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     problems: [...problems, ...trashed.problems], costUsd: sumCosts(costs),
   };
   const didSomething = read > 0 || linked.length > 0 || unlinked.length > 0 || trashed.moved > 0 || labeled.labeled.length > 0 || since.sentMarked.length > 0 || since.newEmails.length > 0 || offers.length > 0;
-  const { questions } = changeState(rootDir, (s) => {
+  const { questions } = changeState((s) => {
     // Otherwise the same days again: what was dealt with is known.
     if (listedAll && fromGmail === reading.size) {
       s.until = now.toISOString();
@@ -360,7 +360,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
     }
     if (didSomething) s.report = report;
   });
-  return { report, ...(!didSomething && { previous: withLinks(readState(rootDir).report, apps) }), questions: shown(questions, apps), applications: [...changed] };
+  return { report, ...(!didSomething && { previous: withLinks(readState().report, apps) }), questions: shown(questions, apps), applications: [...changed] };
 }
 
 type Snapshot = Map<string, { applied?: string; emails: Set<string> }>;
@@ -389,7 +389,7 @@ const withLinks = (r: MailReport | undefined, apps: ApplicationRef[]) => r && { 
 export async function answerMail(rootDir: string, id: string, yes: boolean, d: MailDeps): Promise<MailAnswer<ApplicationRef>> {
   stateWritable();
   const apps = listApplications(rootDir);
-  const q = readState(rootDir).questions.find((x) => x.id === id);
+  const q = readState().questions.find((x) => x.id === id);
   const ref = q && apps.find((a) => a.app.sessionIds.includes(q.application));
   let linked: LinkedLetter[] = [];
   const before = snapshot(ref ? [ref] : []);
@@ -397,22 +397,22 @@ export async function answerMail(rootDir: string, id: string, yes: boolean, d: M
     if (!ref) throw new Error(tr('Папка этой вакансии не найдена.', 'The folder of this vacancy was not found.'));
     // About the vacancy: now certain, and what a letter means is weighed (or asked about) as for any certain one.
     // About a letter's kind: that kind, as the user confirmed it.
-    linked = q.linked ? saveLetters(ref, q.letters, q.letters.length, true) : settle(rootDir, q.id, q.letters.length, { ref, certain: true, letters: q.letters }, true);
+    linked = q.linked ? saveLetters(ref, q.letters, q.letters.length, true) : settle(q.id, q.letters.length, { ref, certain: true, letters: q.letters }, true);
   }
-  changeState(rootDir, (s) => {
+  changeState((s) => {
     // Only the one answered: a thread's first letter has its id, and a yes about the thread may have just asked about that letter.
     s.questions = s.questions.filter((x) => !(x.id === id && x.linked === q?.linked));
     if (q && !yes && !q.linked) s.refused = [...new Set([...(s.refused ?? []), pair(q.id, q.application)])];
   });
   // A recruiter's message said no to: kept, to be linked by hand to another of the chat's vacancies.
-  if (q && !yes && !q.linked && q.id.startsWith(TELEGRAM_CHAT)) keepUnlinked(rootDir, q.letters);
+  if (q && !yes && !q.linked && q.id.startsWith(TELEGRAM_CHAT)) keepUnlinked(q.letters);
   const trashed: Trashed | null = linked.length ? await trashReceipts(rootDir, d) : null;
   if (ref && linked.length) {
     ref.app = readApplication(ref.folder) ?? ref.app;
     linked = refreshed(linked, [ref]);
   }
   const since = changesSince(before, ref && yes ? [{ ...ref, app: readApplication(ref.folder) ?? ref.app }] : []);
-  const { questions } = changeState(rootDir, (s) => {
+  const { questions } = changeState((s) => {
     if (s.report) s.report = { ...s.report, ...addReported(s.report, since), linked: addLinked(s.report.linked, linked), trashed: s.report.trashed + (trashed?.moved ?? 0), trashedLetters: [...(s.report.trashedLetters ?? []), ...(trashed?.letters ?? [])] };
   });
   return { questions: shown(questions, apps), linked, trashed: trashed?.moved ?? 0, trashedLetters: trashed?.letters ?? [], ...since, problems: trashed?.problems ?? [], applications: ref && yes ? [ref] : [] };

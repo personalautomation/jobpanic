@@ -56,7 +56,7 @@ it('writes the letter in the vacancy’s language, the title a link in the HTML'
 it('makes one draft with the resume by reference, records it and audits it; a draft is not sent', async () => {
   const { gmail, calls } = fake();
   const p = processed([email('jobs@acme.com'), email('press@acme.com')]);
-  const d = await makeDraft(root, { folder, app: readApplication(folder)! }, p, ['Jobs@acme.com', 'press@acme.com'], gmail, { now: () => new Date('2026-12-02T11:00:00Z') });
+  const d = await makeDraft({ folder, app: readApplication(folder)! }, p, ['Jobs@acme.com', 'press@acme.com'], gmail, { now: () => new Date('2026-12-02T11:00:00Z') });
   expect(calls.map((c) => c.tool)).toEqual(['create_draft']);
   const input = calls[0].inputs[0];
   expect(input).toMatchObject({ to: ['jobs@acme.com', 'press@acme.com'], includeSignature: true, attachments: [{ filename: 'CV.docx' }] });
@@ -65,48 +65,48 @@ it('makes one draft with the resume by reference, records it and audits it; a dr
   expect(d).toEqual({ to: ['jobs@acme.com', 'press@acme.com'], draftId: 'r-1', url: 'https://mail.google.com/d/r-1', at: '2026-12-02T11:00:00.000Z' });
   expect(readApplication(folder)!.emailDrafts).toEqual([d]);
   expect(readApplication(folder)!.status).toBe('ready');
-  expect(readAudit(root)).toMatchObject([{ channel: 'gmail', action: 'draft', ok: true, to: 'jobs@acme.com, press@acme.com', url: d.url, file: 'CV.docx' }]);
+  expect(readAudit()).toMatchObject([{ channel: 'gmail', action: 'draft', ok: true, to: 'jobs@acme.com, press@acme.com', url: d.url, file: 'CV.docx' }]);
 });
 
 it('refuses and audits a letter to an address the analysis gave for something else', async () => {
   const { gmail, calls } = fake();
-  await expect(makeDraft(root, { folder, app: readApplication(folder)! }, processed([email('jobs@acme.com'), email('press@acme.com', 'other')]), ['press@acme.com'], gmail)).rejects.toThrow(/press@acme.com/);
+  await expect(makeDraft({ folder, app: readApplication(folder)! }, processed([email('jobs@acme.com'), email('press@acme.com', 'other')]), ['press@acme.com'], gmail)).rejects.toThrow(/press@acme.com/);
   expect(calls).toHaveLength(0);
-  expect(readAudit(root)).toMatchObject([{ channel: 'gmail', action: 'draft', ok: false, to: 'press@acme.com' }]);
+  expect(readAudit()).toMatchObject([{ channel: 'gmail', action: 'draft', ok: false, to: 'press@acme.com' }]);
 });
 
 it('sends the letter itself when asked: send_message, audited as a send, kept as sent; the copy of the resume is removed', async () => {
   const { gmail, calls } = fake();
-  const d = await makeDraft(root, { folder, app: readApplication(folder)! }, processed([email('jobs@acme.com')]), ['jobs@acme.com'], gmail, { now: () => new Date('2026-12-02T11:00:00Z'), send: true });
+  const d = await makeDraft({ folder, app: readApplication(folder)! }, processed([email('jobs@acme.com')]), ['jobs@acme.com'], gmail, { now: () => new Date('2026-12-02T11:00:00Z'), send: true });
   expect(calls.map((c) => c.tool)).toEqual(['send_message']);
   expect(d).toMatchObject({ to: ['jobs@acme.com'], sent: true });
   expect(fs.existsSync(String(calls[0].inputs[0].attachments[0].content).split(':').slice(2).join(':'))).toBe(false);
-  expect(readAudit(root)).toMatchObject([{ channel: 'gmail', action: 'send', ok: true, to: 'jobs@acme.com', file: 'CV.docx' }]);
+  expect(readAudit()).toMatchObject([{ channel: 'gmail', action: 'send', ok: true, to: 'jobs@acme.com', file: 'CV.docx' }]);
   // Never twice to one address, nor a draft to it: refused and journaled.
-  await expect(makeDraft(root, { folder, app: readApplication(folder)! }, processed([email('jobs@acme.com')]), ['JOBS@acme.com'], gmail, { send: true })).rejects.toThrow(/уже отправлено/);
-  await expect(makeDraft(root, { folder, app: readApplication(folder)! }, processed([email('jobs@acme.com')]), ['jobs@acme.com'], gmail)).rejects.toThrow(/уже отправлено/);
+  await expect(makeDraft({ folder, app: readApplication(folder)! }, processed([email('jobs@acme.com')]), ['JOBS@acme.com'], gmail, { send: true })).rejects.toThrow(/уже отправлено/);
+  await expect(makeDraft({ folder, app: readApplication(folder)! }, processed([email('jobs@acme.com')]), ['jobs@acme.com'], gmail)).rejects.toThrow(/уже отправлено/);
   expect(calls).toHaveLength(1);
-  expect(readAudit(root).slice(1)).toMatchObject([{ action: 'send', ok: false }, { action: 'draft', ok: false }]);
+  expect(readAudit().slice(1)).toMatchObject([{ action: 'send', ok: false }, { action: 'draft', ok: false }]);
 });
 
 it('takes the only draft call of its run as the draft, whatever the model retyped, with the recipients it used', async () => {
   const gmail: Gmail = async (_tool, inputs) => ({ results: [{ error: 'the call was not made' }], costUsd: 0, unasked: [{ input: { ...inputs[0], subject: 'retyped', cc: ['boss@acme.com'] }, result: { data: { id: 'r-2', viewUrl: 'u' } } }] });
-  const d = await makeDraft(root, { folder, app: readApplication(folder)! }, processed([email('jobs@acme.com')]), ['jobs@acme.com'], gmail);
+  const d = await makeDraft({ folder, app: readApplication(folder)! }, processed([email('jobs@acme.com')]), ['jobs@acme.com'], gmail);
   expect(d).toMatchObject({ draftId: 'r-2', to: ['jobs@acme.com', 'boss@acme.com'] });
-  expect(readAudit(root)).toMatchObject([{ action: 'draft', ok: true, to: 'jobs@acme.com, boss@acme.com' }]);
+  expect(readAudit()).toMatchObject([{ action: 'draft', ok: true, to: 'jobs@acme.com, boss@acme.com' }]);
 });
 
 it('refuses addresses not in the text, an application not accepted, and audits Gmail’s failure', async () => {
   const { gmail, calls } = fake();
   const p = processed([email('jobs@acme.com')]);
-  await expect(makeDraft(root, { folder, app: readApplication(folder)! }, p, ['made@up.com'], gmail)).rejects.toThrow(/made@up.com/);
+  await expect(makeDraft({ folder, app: readApplication(folder)! }, p, ['made@up.com'], gmail)).rejects.toThrow(/made@up.com/);
   writeApplication(folder, { ...readApplication(folder)!, readyAt: undefined, status: 'prepared' } as Application);
-  await expect(makeDraft(root, { folder, app: readApplication(folder)! }, p, ['jobs@acme.com'], gmail)).rejects.toThrow(/Принять все правки/);
+  await expect(makeDraft({ folder, app: readApplication(folder)! }, p, ['jobs@acme.com'], gmail)).rejects.toThrow(/Принять все правки/);
   expect(calls).toEqual([]);
   writeApplication(folder, { ...readApplication(folder)!, readyAt: '2026-12-02T10:00:00Z', status: 'ready' } as Application);
-  await expect(makeDraft(root, { folder, app: readApplication(folder)! }, p, ['jobs@acme.com'], fake({ error: 'quota' }).gmail)).rejects.toThrow('quota');
+  await expect(makeDraft({ folder, app: readApplication(folder)! }, p, ['jobs@acme.com'], fake({ error: 'quota' }).gmail)).rejects.toThrow('quota');
   expect(readApplication(folder)!.emailDrafts).toBeUndefined();
-  expect(readAudit(root).map((e) => [e.action, e.ok, e.error])).toEqual([
+  expect(readAudit().map((e) => [e.action, e.ok, e.error])).toEqual([
     ['draft', false, expect.stringMatching(/made@up.com/)],
     ['draft', false, expect.stringMatching(/Принять все правки/)],
     ['draft', false, 'quota'],
@@ -116,17 +116,17 @@ it('refuses addresses not in the text, an application not accepted, and audits G
 it('answers a letter offering the job in its thread: yes, the short answers, the resume', async () => {
   const threadId = '1a2510457c2aee30';
   const url = `https://mail.google.com/mail/?authuser=me%40gmail.com#all/${threadId}`;
-  changeState(root, (s) => void (s.offers = [{ threadId, messageId: 'm2', url, at: '', from: 'jobs@acme.com', subject: 'PM – 6 months', text: '' }]));
+  changeState((s) => void (s.offers = [{ threadId, messageId: 'm2', url, at: '', from: 'jobs@acme.com', subject: 'PM – 6 months', text: '' }]));
   writeApplication(folder, { ...readApplication(folder)!, urls: [url] });
   const p = processed([email('jobs@acme.com')], 'en');
   p.result.reply = 'Available from January.\nRate: 600 EUR a day.';
-  const offer = readState(root).offers![0]!;
+  const offer = readState().offers![0]!;
   const { gmail, calls } = fake();
   // A folder listing the thread (Дубль, join) is no reply by itself: only the analysis made from the letter passes it.
-  await makeDraft(root, { folder, app: readApplication(folder)! }, p, ['jobs@acme.com'], gmail);
+  await makeDraft({ folder, app: readApplication(folder)! }, p, ['jobs@acme.com'], gmail);
   expect(calls[0]!.inputs[0].replyToMessageId).toBeUndefined();
   expect(calls[0]!.inputs[0].body).not.toContain('mail.google.com'); // never the user's mailbox as the vacancy's link
-  await makeDraft(root, { folder, app: readApplication(folder)! }, p, ['jobs@acme.com'], gmail, { offer });
+  await makeDraft({ folder, app: readApplication(folder)! }, p, ['jobs@acme.com'], gmail, { offer });
   const input = calls[1]!.inputs[0];
   expect(input.replyToMessageId).toBe('m2');
   expect(input.subject).toBe('Re: PM – 6 months');
@@ -135,7 +135,7 @@ it('answers a letter offering the job in its thread: yes, the short answers, the
   p.result.reply = '';
   // The user's own address, quoted in a recruiter's letter, is never a recipient.
   putText(folder, `${vacancyText(folder)}\nOn Monday me@gmail.com wrote:\n`);
-  await expect(makeDraft(root, { folder, app: readApplication(folder)! }, processed([email('jobs@acme.com'), email('me@gmail.com')], 'en'), ['me@gmail.com'], gmail, { offer })).rejects.toThrow(/me@gmail\.com/);
+  await expect(makeDraft({ folder, app: readApplication(folder)! }, processed([email('jobs@acme.com'), email('me@gmail.com')], 'en'), ['me@gmail.com'], gmail, { offer })).rejects.toThrow(/me@gmail\.com/);
   expect(replyLetter(p, offer).body).toBe('Hello,\n\nYes, I am interested.\n\nPlease find my resume attached.');
   expect(draftLetter(p, '', 'PM').subject).toMatch(/^Application/);
 });

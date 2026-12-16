@@ -9,6 +9,7 @@ import zlib from 'node:zlib';
 import { type FormRecord, type FormRequest, type SavedForm, mergeRequests } from '../../shared/forms.ts';
 import { errorText } from '../../shared/problems.ts';
 import { store, write } from './store.ts';
+import { vacancyId } from './applications.ts';
 
 /** The vacancy folder of an analysis, null without one. */
 type FolderOf = (sessionId: string) => string | null;
@@ -18,12 +19,10 @@ type Placed = (folder: string) => void;
 /** form.json of before: the analysis it was filled in for (its first), and the record. */
 type Body = FormRecord & { sessionId?: string; company?: string; title?: string };
 
-const vacancyOf = (folder: string) => (store().prepare('SELECT id FROM vacancy WHERE folder = ?').get(path.basename(folder)) as { id: number } | undefined)?.id;
-
 /** Into the vacancy of its analysis, when that has a folder now: that folder (for `placed`, called by the caller after its transaction). */
 function place(id: string, sessionId: string | undefined, folderOf: FolderOf): string | null {
   const folder = sessionId ? folderOf(sessionId) : null;
-  const vacancy = folder && vacancyOf(folder);
+  const vacancy = folder && vacancyId(folder);
   if (!folder || !vacancy) return null;
   write(() => store().prepare('UPDATE form SET vacancy_id = ? WHERE id = ?').run(vacancy, id));
   return folder;
@@ -64,7 +63,7 @@ export function saveForm(rootDir: string, { record, pages, after, network, owner
   for (const [n, html] of Object.entries(after ?? {})) fs.writeFileSync(path.join(dir, `after-${n}s.html.gz`), zlib.gzipSync(html));
 }
 
-/** Where a form's pages are: `page-N.html`, and `after-<press>-<seconds>s.html.gz` gzipped, as before the database. */
+/** Where a form's pages are: `page-N.html`, and `after-<press>-<seconds>s.html.gz` gzipped. */
 export const pagesDir = (rootDir: string, id: string) => path.join(rootDir, 'forms', id.replace(/[^\w.-]/g, '_'));
 
 /** The forms of a vacancy: where each was filled in and when (its main link may be one). */
@@ -96,7 +95,7 @@ export function importForms(rootDir: string, folders: string[]): void {
         fs.mkdirSync(pages, { recursive: true });
         for (const f of files.filter((f) => /^(?:page-\d+\.html|after-.+\.html\.gz)$/.test(f))) fs.copyFileSync(path.join(form, f), path.join(pages, f));
         write(() =>
-          store().prepare('INSERT OR REPLACE INTO form (id, vacancy_id, body, network) VALUES (?, ?, ?, ?)').run(body.id, (folder && vacancyOf(folder)) ?? null, JSON.stringify(body), network),
+          store().prepare('INSERT OR REPLACE INTO form (id, vacancy_id, body, network) VALUES (?, ?, ?, ?)').run(body.id, (folder && vacancyId(folder)) ?? null, JSON.stringify(body), network),
         );
       } catch (e) {
         console.warn(`form ${name} not read in: ${errorText(e)}`);

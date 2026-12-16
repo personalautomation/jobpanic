@@ -1,6 +1,5 @@
 // Linking letters to a vacancy by hand, on its page: a conversation is found in Gmail (or among the saved ones), linked,
 // moved from another vacancy, or taken away. The user's choice is certain; only what each letter means is judged as in a check.
-import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
 import { type FoundThread, gmailUrl, type LinkedLetter, type MailAnswer, type MailRef, type MailSearch, addLinked, inTelegram, trashWanted } from '../../shared/mail.ts';
 import { applyMark } from '../../shared/marks.ts';
@@ -50,14 +49,14 @@ export async function searchMail(rootDir: string, given: string, d: Pick<MailDep
   };
   const threads = new Map<string, FoundThread>();
   // In the user's mailbox (the one the mail check keeps, else the saved letters' links'): account 0 of the browser may be another one.
-  const mailbox = knownMailbox(readState(rootDir), apps.flatMap(({ app }) => (app.mail ?? []).map((m) => m.url)));
+  const mailbox = knownMailbox(readState(), apps.flatMap(({ app }) => (app.mail ?? []).map((m) => m.url)));
   for (const t of listed) {
     const [first] = t.messages ?? [];
     if (typeof t.id !== 'string' || !first) continue;
     threads.set(t.id, { threadId: t.id, url: gmailUrl(mailbox, `all/${t.id}`), date: dateOf(t.id), from: first.sender ?? '', subject: first.subject ?? '', letters: t.messageCount ?? t.messages.length, linked: linkOf(t.id) });
   }
   const words = query.toLowerCase().split(' ');
-  const saved = [...apps.flatMap(({ app }) => (app.mail ?? []).map((m) => ({ m, about: `${app.company} ${app.title}` }))), ...(readState(rootDir).unlinked ?? []).map((m) => ({ m, about: '' }))];
+  const saved = [...apps.flatMap(({ app }) => (app.mail ?? []).map((m) => ({ m, about: `${app.company} ${app.title}` }))), ...(readState().unlinked ?? []).map((m) => ({ m, about: '' }))];
   for (const { m, about } of saved) {
     if (threads.has(m.threadId) || !words.every((w) => `${m.from} ${m.subject} ${about}`.toLowerCase().includes(w))) continue;
     const letters = saved.filter((x) => x.m.threadId === m.threadId).length;
@@ -81,7 +80,7 @@ function putIn(ref: ApplicationRef, letters: MailRef[]): LinkedLetter[] {
     const added = letters.filter((l) => !a.mail?.some((m) => m.id === l.id));
     a.mail = [...(a.mail ?? []), ...added].sort((x, y) => x.date.localeCompare(y.date));
     for (const l of added) if (isStatus(l.kind) && !a[`${l.kind}At`] && applyMark(a, { kind: l.kind, value: true, at: l.date })) marked.add(l.id);
-    addLetterEmails(a, added.map(savedText), ownOf(path.dirname(ref.folder), added.map((m) => m.url)));
+    addLetterEmails(a, added.map(savedText), ownOf(added.map((m) => m.url)));
   });
   return linkedLetters(ref, new Set(letters.map((l) => l.id)), marked);
 }
@@ -116,7 +115,7 @@ async function link(rootDir: string, folder: string, threadId: string, d: MailDe
   stateWritable();
   let { apps, ref } = read(rootDir, folder);
   onDisk(ref.folder); // a folder renamed or deleted by hand gets nothing new (the user's decision, 2026-12-16); unlinking from it is not refused
-  const stored = () => lettersOf(readState(rootDir).unlinked ?? [], threadId);
+  const stored = () => lettersOf(readState().unlinked ?? [], threadId);
   let letters: Letter[] = [];
   let judgement;
   const problems: string[] = [];
@@ -153,11 +152,11 @@ async function link(rootDir: string, folder: string, threadId: string, d: MailDe
     const back = stored();
     if (back.length) linked = putIn(ref, back);
     const decided = judgement && decide(letters, judgement, apps, known(), ref);
-    if (decided) linked = addLinked(linked, settle(rootDir, threadId, letters.length, decided));
+    if (decided) linked = addLinked(linked, settle(threadId, letters.length, decided));
   }
   const ids = ref.app.sessionIds;
   const mine = new Set((ref.app.mail ?? []).filter((m) => m.threadId === threadId).map((m) => m.id));
-  changeState(rootDir, (s) => {
+  changeState((s) => {
     s.seen = [...new Set([...s.seen, ...mine])];
     s.unlinked = s.unlinked?.filter((m) => m.threadId !== threadId);
     s.refused = s.refused?.filter((p) => !ids.some((id) => p === pair(threadId, id)));
@@ -171,7 +170,7 @@ async function answer(rootDir: string, d: MailDeps, changed: Set<ApplicationRef>
   const trashed = linked.some((l) => trashWanted(l.letter)) ? await trashReceipts(rootDir, d) : null;
   const apps = listApplications(rootDir);
   const applications = apps.filter((a) => [...changed].some((c) => c.folder === a.folder));
-  return { questions: shown(readState(rootDir).questions, apps), linked: refreshed(linked, applications), trashed: trashed?.moved ?? 0, trashedLetters: trashed?.letters ?? [], problems: [...problems, ...(trashed?.problems ?? [])], applications };
+  return { questions: shown(readState().questions, apps), linked: refreshed(linked, applications), trashed: trashed?.moved ?? 0, trashedLetters: trashed?.letters ?? [], problems: [...problems, ...(trashed?.problems ?? [])], applications };
 }
 
 /**
@@ -184,7 +183,7 @@ export function unlinkThread(rootDir: string, folder: string, threadId: string, 
   const letters = lettersOf(ref.app.mail ?? [], threadId);
   if (letters.length) {
     const ids = new Set(letters.map((l) => l.id));
-    changeState(rootDir, (s) => {
+    changeState((s) => {
       addUnlinked(s, letters);
       s.refused = [...new Set([...(s.refused ?? []), pair(threadId, ref.app.sessionIds[0]!)])];
       s.questions = s.questions.filter((q) => q.id !== threadId && !ids.has(q.id));

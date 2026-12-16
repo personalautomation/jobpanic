@@ -5,7 +5,7 @@
 // application of Hirify's allowance). Every sending, done or failed, is a line of the journal (channel hirify).
 import fs from 'node:fs';
 import path from 'node:path';
-import { sessionText } from './vacancy-match.ts';
+import { sessionText } from './session-docs.ts';
 import { cvTemplate, masterFolder, type PostProcessed } from '../../shared/analysis.ts';
 import { config } from '../../shared/config.ts';
 import { hirifyPage } from '../../shared/hirify.ts';
@@ -51,16 +51,16 @@ export async function coverLetter(s: LlmSettings, dir: string, masterCvDir: stri
 }
 
 /** Applies on Hirify with this letter; journaled, done or failed. */
-export async function applyOnHirify(rootDir: string, slug: string, letter: string, title: string): Promise<{ at: string }> {
+export async function applyOnHirify(slug: string, letter: string, title: string): Promise<{ at: string }> {
   if (!SLUG.test(slug)) throw new Error(tr('Не та вакансия Hirify.', 'Not a Hirify vacancy.'));
   const at = new Date().toISOString();
   const line = { at, action: 'send' as const, to: title || slug, url: hirifyPage(slug) };
   try {
     await call(keyOf(), `/vacancies/${slug}/apply`, { cover_letter: letter.trim() || null });
   } catch (e) {
-    audit(rootDir, 'hirify', [{ ...line, ok: false, error: messageOf(e) }]);
+    audit('hirify', [{ ...line, ok: false, error: messageOf(e) }]);
     throw e;
   }
-  audit(rootDir, 'hirify', [{ ...line, ok: true }]);
+  audit('hirify', [{ ...line, ok: true }]);
   return { at };
 }

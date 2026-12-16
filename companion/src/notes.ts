@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { type Note, mergeNotes } from '../../shared/notes.ts';
 import { type ApplicationRef, updateApplication } from './applications.ts';
-import { isMissing } from './vacancy-match.ts';
+import { isMissing } from './store.ts';
 
 type Loose = Record<string, Note[]>;
 

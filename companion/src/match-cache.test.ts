@@ -4,8 +4,8 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Application, findApplication, importApplications, listApplications, setVacancyText, writeApplication } from './applications.ts';
 import { findMatches, findSession } from './vacancy-match.ts';
-import { forgetSession } from './session-docs.ts';
-import { putText, putDoc } from './test-texts.ts';
+import { forgetSession, setSessionDoc } from './session-docs.ts';
+import { putText } from './test-texts.ts';
 
 const words = (p: string) => Array.from({ length: 80 }, (_, i) => `${p}${i}`).join(' ');
 const A = words('alpha');
@@ -20,7 +20,7 @@ describe('findMatches over saved sessions', () => {
   const save = (id: string, text: string, status = 'ok') => {
     const dir = path.join(root, id);
     fs.mkdirSync(dir);
-    putDoc(dir, 'meta.json', { url: `https://acme.com/${id}`, createdAt: id, status });
+    setSessionDoc(dir, 'meta.json', { url: `https://acme.com/${id}`, createdAt: id, status });
     putText(dir, md(text));
   };
   const ids = (text: string, exclude?: string) => findMatches(root, { url: '', description: text }, exclude).map((m) => m.sessionId);
@@ -41,7 +41,7 @@ describe('findMatches over saved sessions', () => {
 describe('an id that is not found', () => {
   const save = (id: string, clientId?: string) => {
     fs.mkdirSync(path.join(root, id));
-    putDoc(path.join(root, id), 'meta.json', { url: '', createdAt: id, status: 'error', clientId });
+    setSessionDoc(path.join(root, id), 'meta.json', { url: '', createdAt: id, status: 'error', clientId });
   };
 
   it('is a deleted one: a session is its row in the database, by its own id or the clientId', () => {

@@ -5,7 +5,8 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { type Application, writeApplication } from './applications.ts';
 import { store } from './store.ts';
 import { chooseMainUrl, listOriginal, setMainUrl } from './main-url.ts';
-import { putText, putDoc } from './test-texts.ts';
+import { putText } from './test-texts.ts';
+import { setSessionDoc } from './session-docs.ts';
 
 const LI = 'https://www.linkedin.com/jobs/view/111';
 const HIRIFY = 'https://hirify.me/jobs/pm-acme';
@@ -42,9 +43,9 @@ it('reads the analyses, their searches and the forms of the folder', () => {
   const sessions = path.join(root, 'sessions');
   const session = (id: string, url: string, source?: object) => {
     fs.mkdirSync(path.join(sessions, id), { recursive: true });
-    putDoc(path.join(sessions, id), 'meta.json', { status: 'ok', url, createdAt: '2026-12-01' });
+    setSessionDoc(path.join(sessions, id), 'meta.json', { status: 'ok', url, createdAt: '2026-12-01' });
     putText(path.join(sessions, id), '## Описание\ntext');
-    if (source) putDoc(path.join(sessions, id), 'source.json', source);
+    if (source) setSessionDoc(path.join(sessions, id), 'source.json', source);
   };
   session('2026-12-01_1', LI);
   const folder = path.join(root, 'Acme (PM)');

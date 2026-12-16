@@ -12,8 +12,8 @@ const vacancy = ({ application, company, title }: AuditLetter) => ({ application
 
 export function mailAudit(rootDir: string): MailAudit {
   const apps = listApplications(rootDir);
-  const state = readState(rootDir);
-  const journal = readAudit(rootDir); // every channel: Telegram's sendings are shown with Gmail's changes
+  const state = readState();
+  const journal = readAudit(); // every channel: Telegram's sendings are shown with Gmail's changes
   const journaled = new Set(journal.flatMap((e) => (e.ok && e.letter ? [`${e.action} ${e.letter.id}`] : [])));
   const done = (action: AuditEntry['action'], id: string) => journaled.has(`${action} ${id}`);
 

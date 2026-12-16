@@ -150,7 +150,6 @@ export function notSendable(folder: string, app: Application | null): string | u
  * contacts linked by themselves (`autoTelegram`); `before`: once the checks passed (Word saves and closes the resume).
  */
 export async function sendApplication(
-  rootDir: string,
   ref: ApplicationRef,
   processed: PostProcessed,
   to: string[],
@@ -163,7 +162,7 @@ export async function sendApplication(
   const line = (name: string, error?: string): AuditEntry => ({ at: now().toISOString(), action: 'send', ok: false, to: `@${name}`, vacancy, file: app?.cvFile, error });
   // Refused before anything goes to Telegram: a line for each contact asked for, then the reason.
   const refuse = (names: string[], error: string): never => {
-    audit(rootDir, 'telegram', names.map((n) => line(n, error)));
+    audit('telegram', names.map((n) => line(n, error)));
     throw new Error(error);
   };
   const why = notSendable(ref.folder, app);
@@ -177,7 +176,7 @@ export async function sendApplication(
 
   const result: SendResult = { sent: [], failed: [] };
   const fail = (name: string, error: string) => {
-    audit(rootDir, 'telegram', [line(name, error)]);
+    audit('telegram', [line(name, error)]);
     result.failed.push({ to: `@${name}`, error });
   };
   const sendable: string[] = [];
@@ -206,12 +205,12 @@ export async function sendApplication(
       try {
         const { messageId } = await telegram.sendDocument(chat.chatId, file, body, entities);
         sent = { to: `@${username}`, chatId: chat.chatId, messageId, at: now().toISOString() };
-        audit(rootDir, 'telegram', [{ ...line(username), at: sent.at, ok: true, chat: chat.title, messageId }]);
+        audit('telegram', [{ ...line(username), at: sent.at, ok: true, chat: chat.title, messageId }]);
       } catch (e) {
         if (!(e instanceof TelegramUnconfirmed)) throw e;
         // Maybe sent: recorded, so that it is not sent again by itself; the journal says to check the chat.
         sent = { to: `@${username}`, chatId: chat.chatId, at: now().toISOString(), unconfirmed: true };
-        audit(rootDir, 'telegram', [{ ...line(username, e.message), at: sent.at, chat: chat.title }]);
+        audit('telegram', [{ ...line(username, e.message), at: sent.at, chat: chat.title }]);
       }
     } catch (e) {
       fail(username, messageOf(e));

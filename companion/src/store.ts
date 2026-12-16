@@ -9,7 +9,7 @@ import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { toLinuxPath, WIN_HOME } from './config.ts';
 import { tr } from '../../shared/i18n.ts';
 
@@ -108,14 +108,27 @@ export function write<T>(change: () => T): T {
   }
 }
 
+/** The row stored, or its other columns changed when one with its key (the first `keys` columns) is there. */
+export function put(table: string, row: Record<string, SQLInputValue>, keys = 1): void {
+  const cols = Object.keys(row);
+  const set = cols.slice(keys).map((c) => `${c} = excluded.${c}`).join(', ');
+  write(() =>
+    store()
+      .prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')}) ON CONFLICT(${cols.slice(0, keys).join(', ')}) DO UPDATE SET ${set}`)
+      .run(...Object.values(row)),
+  );
+}
+
+/** Whether the file is not there (as opposed to one that cannot be read now). */
+export const isMissing = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '');
+
 /** A document kept whole (the mail check's state, the user's marks, the Hirify queue): undefined when there is none. */
 export function readDoc<T>(key: string): T | undefined {
   const row = store().prepare('SELECT body FROM doc WHERE key = ?').get(key) as { body: string } | undefined;
   return row && (JSON.parse(row.body) as T);
 }
 
-export const writeDoc = (key: string, value: unknown) =>
-  write(() => store().prepare('INSERT INTO doc (key, body) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET body = excluded.body').run(key, JSON.stringify(value)));
+export const writeDoc = (key: string, value: unknown) => put('doc', { key, body: JSON.stringify(value) });
 
 // The copy in Documents. Not in tests, nor in a companion with a database of its own (JOBPANIC_DB).
 const backups = FILE !== ':memory:' && !process.env.JOBPANIC_DB;
@@ -151,12 +164,18 @@ function restore(): void {
   }
 }
 
+/** The copy made on the Linux disk first: the only part that blocks. */
+function vacuumLocal(): string {
+  const local = `${FILE}.backup`;
+  fs.rmSync(local, { force: true });
+  db!.prepare('VACUUM INTO ?').run(local);
+  return local;
+}
+
 /** Whole or not at all: made here, then copied beside the old copy and renamed over it (OneDrive never sees half of it). */
 export function backup(): void {
   if (!backups || !db) return;
-  const local = `${FILE}.backup`;
-  fs.rmSync(local, { force: true });
-  db.prepare('VACUUM INTO ?').run(local);
+  const local = vacuumLocal();
   const copy = backupFile();
   fs.mkdirSync(path.dirname(copy), { recursive: true });
   fs.copyFileSync(local, `${copy}.tmp`);
@@ -166,9 +185,7 @@ export function backup(): void {
 
 /** The same while the companion runs: only `VACUUM INTO` on the Linux disk blocks; the copy to /mnt/c does not. */
 async function backupInBackground(): Promise<void> {
-  const local = `${FILE}.backup`;
-  fs.rmSync(local, { force: true });
-  db!.prepare('VACUUM INTO ?').run(local);
+  const local = vacuumLocal();
   const copy = await backupFileSoon();
   await fs.promises.mkdir(path.dirname(copy), { recursive: true });
   await fs.promises.copyFile(local, `${copy}.tmp`);
@@ -220,12 +237,11 @@ export function backupOnExit(): void {
  */
 export function readIn(file: string, use: (text: string) => void): boolean {
   const taken = `${file}.importing`;
-  const missing = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '');
   try {
     if (!fs.existsSync(file) && fs.existsSync(taken)) fs.renameSync(taken, file); // cut off before it was read in
     fs.renameSync(file, taken);
   } catch (e) {
-    if (!missing(e)) console.warn(`${file} not read in: ${(e as Error)?.message}`);
+    if (!isMissing(e)) console.warn(`${file} not read in: ${(e as Error)?.message}`);
     return false;
   }
   try {
@@ -257,7 +273,7 @@ export function readInAll(files: string[], use: (file: string, text: string) => 
     try {
       return [[file, fs.readFileSync(file, 'utf8')] as const];
     } catch (e) {
-      if (!['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '')) console.warn(`${file} not read in: ${(e as Error)?.message}`);
+      if (!isMissing(e)) console.warn(`${file} not read in: ${(e as Error)?.message}`);
       return [];
     }
   });

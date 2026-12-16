@@ -54,7 +54,7 @@ function telegramTarget(s: Folders, id: string): { ref: ApplicationRef; processe
   const ref = applicationOf(dir, rootDirOf(s));
   if (!ref) throw new Error(tr('У вакансии ещё нет папки: сначала подготовьте резюме.', 'The vacancy has no folder yet: prepare the resume first.'));
   const meta = metaOf(dir);
-  return { ref, processed: JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')) as PostProcessed, offer: offerAt(rootDirOf(s), meta.url ?? '') };
+  return { ref, processed: JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')) as PostProcessed, offer: offerAt(meta.url ?? '') };
 }
 
 export function sendRoutes(app: Hono) {
@@ -79,7 +79,7 @@ export function sendRoutes(app: Hono) {
     const letter = offer ? replyLetter(processed, offer) : draftLetter(processed, vacancyLink(ref.app), ref.app.title);
     return {
       contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text,
-      emails: vacancyEmails(rootDirOf(s), processed, vacancyText, ref.app, offer), drafts: ref.app.emailDrafts ?? [], letter: `${letter.subject}\n\n${letter.body}`,
+      emails: vacancyEmails(processed, vacancyText, ref.app, offer), drafts: ref.app.emailDrafts ?? [], letter: `${letter.subject}\n\n${letter.body}`,
     };
   }));
 
@@ -89,8 +89,8 @@ export function sendRoutes(app: Hono) {
    */
   for (const send of [false, true]) {
     app.post(`/sessions/:id/email/${send ? 'send' : 'draft'}`, jsonOr400(async (c) => {
-      const { s, to, ref, processed, offer } = await sending(c, tr('Не выбран ни один адрес.', 'No address is ticked.'));
-      const draft = await inFolderOrder(ref.folder, () => makeDraft(rootDirOf(s), ref, processed, to, gmail, { send, before: () => saveAndClose(ref), offer }));
+      const { to, ref, processed, offer } = await sending(c, tr('Не выбран ни один адрес.', 'No address is ticked.'));
+      const draft = await inFolderOrder(ref.folder, () => makeDraft(ref, processed, to, gmail, { send, before: () => saveAndClose(ref), offer }));
       return send ? { draft, application: markSent(ref, draft.at) } : { draft };
     }));
   }
@@ -98,7 +98,7 @@ export function sendRoutes(app: Hono) {
   /** Sends the application in Telegram to the ticked contacts; one that went out (confirmed) marks it sent, as its button. */
   app.post('/sessions/:id/telegram/send', jsonOr400(async (c) => {
     const { s, to, ref, processed } = await sending(c, tr('Не выбран ни один контакт.', 'No contact is ticked.'));
-    const r = await inFolderOrder(ref.folder, () => sendApplication(rootDirOf(s), ref, processed, to, telegramSender, { sessionsDir: sessionsDirOf(s), before: () => saveAndClose(ref) }));
+    const r = await inFolderOrder(ref.folder, () => sendApplication(ref, processed, to, telegramSender, { sessionsDir: sessionsDirOf(s), before: () => saveAndClose(ref) }));
     return { ...r, application: markSent(ref, r.sent.find((x) => !x.unconfirmed)?.at) };
   }));
 

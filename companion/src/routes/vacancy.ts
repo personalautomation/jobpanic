@@ -6,7 +6,8 @@ import { tr } from '../../../shared/i18n.ts';
 import { renderReport } from '../../../shared/analysis.ts';
 import { type Application, type ApplicationRef, listApplications, updateApplication, vacancyText } from '../applications.ts';
 import { sessionCost } from '../cost.ts';
-import { findSession, parseVacancyMd, sessionText, vacancyGroup } from '../vacancy-match.ts';
+import { findSession, parseVacancyMd, vacancyGroup } from '../vacancy-match.ts';
+import { sessionText } from '../session-docs.ts';
 import { namesOneJob } from '../../../shared/urls.ts';
 import { type SavedTurn, isSavedTurn, savedTurn } from '../../../shared/chat.ts';
 import { type ManualChoice, isManual } from '../../../shared/manual.ts';
@@ -159,7 +160,8 @@ export function vacancyRoutes(app: Hono) {
   app.post('/user-marks', jsonOr400(async (c) => {
     const { settings, data } = await c.req.json<{ settings?: Folders; data?: unknown }>();
     if (data !== undefined && !isUserMarks(data)) throw new Error(tr('Непонятные отметки.', 'Unknown marks.'));
-    return { data: syncUserMarks(rootDirOf(settings), data) };
+    rootDirOf(settings); // the database's root
+    return { data: syncUserMarks(data) };
   }));
 
   /** The user's outcome, rounds, whose move, interviews added by hand (the extension's `lib/outcome.ts`); each field given replaces the old, null takes it away. */

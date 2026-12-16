@@ -68,7 +68,7 @@ messages and errors (the extension sends `x-jobpanic-lang` on every request; the
 request in AsyncLocalStorage), the report, `changes.md`, and the model's justifications (`buildPromptFrom(rules, page, lang)`
 sets the output language; rules say "in the output language"). The copied report is rendered in the panel
 in the current language. A cached repeat keeps the language it was analysed in. Not translated: session
-files for follow-up chats (CLAUDE.md, launch prompts), the vacancy texts (`vacancy_text`, `session_text`: vacancy.md before; their
+files for follow-up chats (CLAUDE.md, launch prompts), the vacancy texts (`vacancy_text`, `session_text`: their
 «## Описание» heading is what `vacancy-match.ts` splits on), folder names, the manifest, rules/*.md.
 
 ## Working without the companion (the user's decision, 2026-12-01)
@@ -153,7 +153,7 @@ Only our extension may call the companion: the first `chrome-extension://` origi
 `prompt-user.md`, `page.html` (the page as captured, scripts dropped — look here first when the text came out wrong), `response.json`, `result.json`, `report.md`, `timings.json` (every step of the request in the companion), `rules-snapshot/` (with `config.json`, the configuration then),
 `feedback.md` (written during follow-up chats: what was wrong and which rule changed), `CLAUDE.md`
 (instructions for the follow-up chat). The vacancy's text is `prompt-user.md` (as sent to the model) and, as captured, in the
-companion's database (`session_text`: `cd companion && npm run export -- text <session id>`); no `vacancy.md` since 2026-12-16.
+companion's database (`session_text`: `cd companion && npm run export -- text <session id>`).
 The analysis's state is in the database too (`session_doc`, `npm run export`'s `sessions`): its meta (with `effort`; `durationMs` is the model call only;
 `prompt` its fingerprint, `ahead` made for the Hirify queue), `shown.json` (when one made ahead was shown to the user), the original posting found
 (`source.json`, `source-web.json`), Hirify's reveal (`hirify.json`). Follow-up chats run in Claude for Windows (the `claude://code/new?folder=C:\...` link; it ignores

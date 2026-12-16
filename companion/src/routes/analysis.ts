@@ -135,7 +135,7 @@ export async function analyzeVacancy(page: PageCapture, settings: Settings, opts
 }
 
 /** An analysis made ahead for the Hirify queue and shown to the user (outside its window too): shown.json, the first time. */
-export function shownNow(sessionsDir: string, id: string): void {
+function shownNow(sessionsDir: string, id: string): void {
   if (!savedSessions(sessionsDir).some((s) => s.id === id && s.ahead)) return;
   const dir = findSession(sessionsDir, id);
   if (dir) markShown(dir);

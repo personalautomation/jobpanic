@@ -3,7 +3,7 @@ The panel says when applications (status applied, except this vacancy's own) wer
 changed against its template: `previous.sent`, `companion/src/cv-diff.ts`. The docx files are compared, never
 `changes.md`: the user edits the copies in Word too. Everything from the "Position" paragraph on is left out (the
 user's decision); renamed job titles are shown. The template's lines at the time of the copy are in the database
-(`vacancy_master`, written by `prepareCv`; the folder's `master.json` before 2026-12-16); older folders are compared with today's master, and the panel says so if it
+(`vacancy_master`, written by `prepareCv`); older folders are compared with today's master, and the panel says so if it
 was edited after the copy. A resume that cannot be compared gives its reason, never an error of the analysis.
 Same company = `sameCompany` in `shared/company.ts`: the whole name without legal forms and "Group" at the end,
 or the other's abbreviation in brackets (BCG); never a part of the name, never a name that may be no name (`UNSURE`,

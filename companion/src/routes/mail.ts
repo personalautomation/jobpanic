@@ -77,12 +77,16 @@ export function mailRoutes(app: Hono) {
   app.post('/mail/questions', async (c) => c.json(mailQuestions(rootDirOf(await c.req.json<Folders>()))));
 
   /** The letters offering a job found by the mail checks, not decided yet: vacancies of the Hirify window's queue (nothing paid, Gmail not asked). */
-  app.post('/mail/offers', async (c) => c.json({ offers: mailOffers(rootDirOf(await c.req.json<Folders>())) }));
+  app.post('/mail/offers', async (c) => {
+    rootDirOf(await c.req.json<Folders>()); // the database's root
+    return c.json({ offers: mailOffers() });
+  });
   /** One of them decided in the queue: not offered there again. Gmail is not touched. */
   app.post('/mail/offers/decide', jsonOr400(async (c) => {
     const b = await c.req.json<Folders & { threadId?: unknown }>();
     if (typeof b.threadId !== 'string' || !b.threadId) throw new Error(tr('Нет письма.', 'No letter.'));
-    decideOffer(rootDirOf(b), b.threadId);
+    rootDirOf(b); // the database's root
+    decideOffer(b.threadId);
     return { decided: true };
   }));
 

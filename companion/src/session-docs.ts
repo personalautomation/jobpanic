@@ -3,12 +3,11 @@
 // found), shown.json (when one made ahead was shown), hirify.json (what Hirify's reveal gave). What the model got and gave stays in the folder as files, for a chat in Claude (docs/storage.md).
 import fs from 'node:fs';
 import path from 'node:path';
-import { store, write } from './store.ts';
+import { put, store, write } from './store.ts';
 import type { SessionMeta } from './sessions.ts';
 import { tr } from '../../shared/i18n.ts';
-import { setSessionText } from './vacancy-match.ts';
 
-export const SESSION_DOCS = ['meta.json', 'source.json', 'source-web.json', 'shown.json', 'hirify.json'] as const;
+const SESSION_DOCS = ['meta.json', 'source.json', 'source-web.json', 'shown.json', 'hirify.json'] as const;
 export type SessionDoc = (typeof SESSION_DOCS)[number];
 
 /** Of the analysis in `dir` (its id is the folder's name); undefined when it has none. */
@@ -18,7 +17,20 @@ export function sessionDoc<T>(dir: string, name: SessionDoc): T | undefined {
 }
 
 export const setSessionDoc = (dir: string, name: SessionDoc, value: unknown) =>
-  write(() => store().prepare('INSERT INTO session_doc (session_id, name, body) VALUES (?, ?, ?) ON CONFLICT(session_id, name) DO UPDATE SET body = excluded.body').run(path.basename(dir), name, JSON.stringify(value)));
+  put('session_doc', { session_id: path.basename(dir), name, body: JSON.stringify(value) }, 2);
+
+/** The text of the analysis in `dir` (its vacancy as captured: «## Описание» is what the readers split on), null when it has none. */
+export const sessionTextOf = (dir: string) =>
+  (store().prepare('SELECT text FROM session_text WHERE session_id = ?').get(path.basename(dir)) as { text: string } | undefined)?.text ?? null;
+
+/** The same; throws when it has none. */
+export function sessionText(dir: string): string {
+  const text = sessionTextOf(dir);
+  if (text === null) throw new Error(`${path.basename(dir)}: ${tr('нет текста вакансии', 'no text of the vacancy')}`);
+  return text;
+}
+
+export const setSessionText = (dir: string, text: string) => put('session_text', { session_id: path.basename(dir), text });
 
 /** The meta of the analysis in `dir`; throws as a missing file did when it is not a saved one. */
 export function metaOf(dir: string): SessionMeta {

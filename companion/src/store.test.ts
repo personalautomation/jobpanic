@@ -81,7 +81,8 @@ it('moves the addresses of before into the vacancy\'s body, and reads in the tex
   expect(d.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name IN ('vacancy_url', 'vacancy_email')").get()).toEqual({ n: 0 });
 
   const { importVacancyTexts, vacancyText } = await import('./applications.ts');
-  const { sessionText, savedSessions } = await import('./vacancy-match.ts');
+  const { savedSessions } = await import('./vacancy-match.ts');
+  const { sessionText } = await import('./session-docs.ts');
   const { syncSessions, sessionDoc } = await import('./session-docs.ts');
   const { masterLines } = await import('./applications.ts');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'texts-'));
@@ -114,7 +115,7 @@ it('moves the addresses of before into the vacancy\'s body, and reads in the tex
 
 it('syncs the analyses at each start: a folder deleted by hand is forgotten, one whose meta.json cannot be read waits', async () => {
   const { syncSessions, sessionDoc } = await import('./session-docs.ts');
-  const { sessionText } = await import('./vacancy-match.ts');
+  const { sessionText } = await import('./session-docs.ts');
   const sessions = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sync-')), 'sessions');
   const make = (id: string, meta: string) => {
     fs.mkdirSync(path.join(sessions, id), { recursive: true });
