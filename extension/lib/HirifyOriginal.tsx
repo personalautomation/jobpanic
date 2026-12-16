@@ -10,24 +10,26 @@ import { tr } from '../../shared/i18n.ts';
 import type { PageCapture } from '../../shared/prompt.ts';
 import { telegramUsername } from '../../shared/telegram.ts';
 import { hostOf } from '../../shared/urls.ts';
-import type { AnalyzeResponse } from './companion.ts';
+import { type AnalyzeResponse, type Application, hirifyApply, hirifyCover } from './companion.ts';
 import { hirifySlug } from './hirify.ts';
 import { type OriginalOutcome, type SavedReveal, onReveal, savedReveal } from './original-job.ts';
 import { useAction } from './action.ts';
 import { loadSettings } from './settings.ts';
 import { logProblem } from './problems.ts';
-import { prepareFormFor } from './engine-client.ts';
+import { prepareFormFor, setMark } from './engine-client.ts';
 import { openOriginalTab } from './source.ts';
 
 /**
  * On a vacancy's page on Hirify, with its API key: the page to apply on, instead of "Show contacts" there. It takes
  * one reveal of the day's allowance, so only on a click; a second click on the same vacancy is free.
  */
-export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
+export function HirifyOriginal({ d, page, onRevealed, onSent, inRow, inPlace, pulse }: {
   /** The analysis of Hirify's page: its ids and the position. */
   d: Pick<AnalyzeResponse, 'clientId' | 'sessionId'> & { result: { vacancy: { title: string; position?: string } } };
   page: PageCapture;
   onRevealed?: () => void;
+  /** Applied on Hirify itself from the window and marked sent: its application. */
+  onSent?: (app: Application | null) => void;
   /** In the Hirify queue's row of actions (the user's decision, 2026-12-02): the button highlighted, what it says under the row. */
   inRow?: boolean;
   /** The Hirify window only: what the reveal gave is shown here, and contacts alone close the tab (`back`). */
@@ -87,7 +89,7 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
           </span>
         )}
         {others.length > 0 && <span className="hirify-found small">{others.join(', ')}</span>}
-        {!known.links.length && !known.contacts.length && <span className="hirify-found small">{tr('Hirify не дал ни ссылки, ни контактов.', 'Hirify gave no link and no contacts.')}</span>}
+        {!known.links.length && !known.contacts.length && <HirifyApply id={id} slug={slug} title={d.result.vacancy.position || d.result.vacancy.title} onSent={onSent} />}
         {((opened && known.links.length > 0) || error) && <span className="hirify-found small">{error || tr('Открыта в новой вкладке: её панель сверяет текст и разбирает вакансию.', 'Opened in a new tab: its panel checks the text and analyses the vacancy.')}</span>}
       </span>
     );
@@ -110,6 +112,42 @@ export function HirifyOriginal({ d, page, onRevealed, inRow, inPlace, pulse }: {
         </div>
       )}
     </Box>
+  );
+}
+
+/**
+ * No link and no contacts: Hirify takes the application on its platform (the user's decision, 2026-12-16). The model writes
+ * the cover letter (the companion: resumes, the vacancy, rules/hirify-cover.md, Hirify's guidance); the user edits it, and
+ * only "Send" applies (one of Hirify's applications), then the vacancy is marked sent.
+ */
+function HirifyApply({ id, slug, title, onSent }: { id: string; slug: string; title: string; onSent?: (app: Application | null) => void }) {
+  const { busy, error, run } = useAction(id);
+  const [letter, setLetter] = useState<string>();
+  const write = () => run('Hirify cover letter not written', async () => setLetter((await hirifyCover(await loadSettings(), id)).letter));
+  const send = () => run('Hirify application not sent', async () => {
+    await hirifyApply(await loadSettings(), slug, letter ?? '', title);
+    onSent?.(await setMark(id, 'applied', true));
+  });
+  return (
+    <span className="hirify-found small" style={{ flexBasis: '100%' }}>
+      {letter === undefined ? (
+        <>
+          {tr('Hirify не дал ни ссылки, ни контактов: отклик через саму платформу.', 'Hirify gave no link and no contacts: the application goes through the platform itself.')}{' '}
+          <button className="primary" disabled={busy} onClick={() => void write()} title={tr('Модель напишет сопроводительное письмо по резюме и вакансии; отправите его после проверки', 'The model writes a cover letter from the resume and the vacancy; you send it after reading it')}>
+            ✍ {busy ? tr('Пишу письмо…', 'Writing the letter…') : tr('Откликнуться на Hirify', 'Apply on Hirify')}
+          </button>
+        </>
+      ) : (
+        <>
+          <textarea value={letter} onChange={(e) => setLetter(e.target.value)} rows={8} style={{ width: '100%' }} disabled={busy} />
+          <button className="primary" disabled={busy} onClick={() => void send()} title={tr('Отправить отклик на Hirify с этим письмом: тратит один отклик Hirify', 'Apply on Hirify with this letter: takes one Hirify application')}>
+            📨 {tr('Отправить отклик', 'Send the application')}
+          </button>{' '}
+          <button disabled={busy} onClick={() => setLetter(undefined)}>{tr('Отмена', 'Cancel')}</button>
+        </>
+      )}
+      {error && <div>{error}</div>}
+    </span>
   );
 }
 

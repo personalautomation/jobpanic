@@ -378,6 +378,10 @@ export const telegramThreads = (s: Settings, id: string) => inSession<{ threads:
 /** Hirify's contacts of the analysis: its Telegram ones are linked to the vacancy by themselves. */
 export const saveHirifyContacts = (s: Settings, id: string, revealed: { links: string[]; contacts: string[]; auto?: boolean }) => inSession<{ saved: boolean }>(s, id, 'hirify', revealed, undefined, false); // at once: its tab may close meanwhile
 /** What the reveal gave for the analysis, as the companion keeps it (null: not revealed, or it did not get it). */
+/** The cover letter of an application on Hirify itself, written by the model (slow: a call of Claude). */
+export const hirifyCover = (s: Settings, id: string) => inSession<{ letter: string }>(s, id, 'hirify/cover', {}, 180_000);
+/** Applies on Hirify with the letter the user read; journaled by the companion. */
+export const hirifyApply = (s: Settings, slug: string, letter: string, title: string) => request<{ at: string }>(s, '/hirify/apply', { ...folders(s), slug, letter, title }, getLang(), 30_000);
 export const readHirifyReveal = (s: Settings, id: string) => inSession<{ revealed: { links: string[]; contacts: string[] } | null }>(s, id, 'hirify/read', {});
 
 /** The queue of vacancies: the Hirify bot's messages not read yet. */

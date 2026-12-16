@@ -309,6 +309,12 @@ export function HirifyWindow() {
       if (after >= 0) setAt(after);
     }, 1400);
   };
+  // Applied on Hirify itself from this window (lib/HirifyOriginal.tsx): marked sent there, so as one sent in the original's tab.
+  const sentHere = (app: Application | null) => {
+    const st = item && entries[itemKey(item)]?.state;
+    if (app && st?.kind === 'done') setLiveMap((m) => ({ ...m, [st.data.sessionId]: app }));
+    if (item) flashAndGo(item, 'elsewhere');
+  };
   const sentBack = useRef<(slug: string) => Promise<void>>(async () => {});
   sentBack.current = async (slug) => {
     const st = item && entries[itemKey(item)]?.state;
@@ -455,7 +461,7 @@ export function HirifyWindow() {
           ) : <span className="muted small">{fmtDate(item!.at)}</span>}
           {item && !item.mail && <HirifySite url={hirifyPage(item.slug)} />}
           {!item?.mail && entry?.state.kind === 'done' && entry.state.data.source?.status !== 'found' && (
-            <HirifyOriginal key={entry.state.data.clientId ?? entry.state.data.sessionId} d={entry.state.data} page={entry.state.page} onRevealed={() => void decide('revealed')} inRow inPlace pulse={likely === 'apply'} />
+            <HirifyOriginal key={entry.state.data.clientId ?? entry.state.data.sessionId} d={entry.state.data} page={entry.state.page} onRevealed={() => void decide('revealed')} onSent={sentHere} inRow inPlace pulse={likely === 'apply'} />
           )}
           <span>
             <button className={likely === 'duplicate' ? 'pulse' : undefined} {...pressed('duplicate')} onClick={() => void decide('duplicate')} title={`${tr('Уже подавался на неё', 'Applied to it already')}: ${then}`}>⧉ {tr('Дубль', 'Duplicate')}</button>{' '}

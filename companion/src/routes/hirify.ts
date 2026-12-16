@@ -8,7 +8,8 @@ import { audit } from '../audit.ts';
 import type { AuditEntry } from '../../../shared/mail.ts';
 import { HIRIFY_BOT, hirifyArrivals, hirifyQueue, markHirifyRead } from '../telegram.ts';
 import { HIRIFY_FILE, isRevealed, readHirifyFile } from '../telegram-send.ts';
-import { type Folders, type Settings, rootDirOf, sessionsDirOf, jsonOr400, fromTelegram, bodyOf } from './common.ts';
+import { type Folders, type Settings, masterCvDirOf, rootDirOf, sessionsDirOf, jsonOr400, fromTelegram, bodyOf } from './common.ts';
+import { applyOnHirify, coverLetter } from '../hirify-apply.ts';
 import { PASSED_MAX, type Prepared, messageOfKey, slugOfKey } from '../../../shared/hirify.ts';
 import { canonicalUrl } from '../../../shared/urls.ts';
 import { prepareHirify, readDecisions, readPrepared, writeDecisions } from '../hirify-prepare.ts';
@@ -53,6 +54,24 @@ export function hirifyRoutes(app: Hono) {
     if (auto && readHirifyFile(dir)?.auto === false) return { saved: false };
     fs.writeFileSync(path.join(dir, HIRIFY_FILE), JSON.stringify({ at: new Date().toISOString(), links, contacts, ...(auto && { auto }) }, null, 2));
     return { saved: true };
+  }));
+
+  /** The cover letter of an application on Hirify itself, written by the model for the user to edit (hirify-apply.ts). */
+  app.post('/sessions/:id/hirify/cover', jsonOr400(async (c) => {
+    const b = await bodyOf<Folders>(c);
+    // The model of the settings, as the queue prepared ahead uses them.
+    const s = savedSettings();
+    if (!s) throw new Error(tr('Компаньон не знает настройки: сохраните их ещё раз.', 'The companion does not know the settings: save them again.'));
+    const dir = findSession(sessionsDirOf(b), c.req.param('id')!);
+    if (!dir) throw new Error(tr('Анализ этой вакансии не найден.', 'The analysis of this vacancy was not found.'));
+    return coverLetter(s, dir, masterCvDirOf(b));
+  }));
+
+  /** Applies on Hirify with the letter the user read (one of Hirify's allowance); journaled. The extension then marks it sent. */
+  app.post('/hirify/apply', jsonOr400(async (c) => {
+    const b = await bodyOf<Folders & { slug?: unknown; letter?: unknown; title?: unknown }>(c);
+    const str = (v: unknown) => (typeof v === 'string' ? v : '');
+    return applyOnHirify(rootDirOf(b), str(b.slug), str(b.letter), str(b.title));
   }));
 
   /** What the reveal gave for the analysis, kept here; null when it was not revealed (or the companion did not get it). */

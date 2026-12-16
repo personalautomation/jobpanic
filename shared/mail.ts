@@ -281,7 +281,7 @@ export function addReported(old: Pick<MailReport, 'sentMarked' | 'newEmails'>, m
 type AuditAction = 'trash' | 'label' | 'create-label' | 'draft' | 'send' | 'read';
 
 /** The outside service a change was made in (lines written before there was a channel are Gmail's). */
-export type AuditChannel = 'gmail' | 'telegram';
+export type AuditChannel = 'gmail' | 'telegram' | 'hirify';
 
 export interface AuditEntry {
   /** ISO time. */

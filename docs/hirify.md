@@ -91,3 +91,15 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   `<root>\mail\hirify\` and moved to the trash (`trashLoose` in state.json, audited without a vacancy). Hirify's letters are read once more
   when the list came (`revisited` "<thread> hirify").
 Never judge its API by a headless test: headless Chromium gets ERR_HTTP2_PROTOCOL_ERROR, the same build in a window an answer (2026-12-01).
+
+## Applying on Hirify itself (the user's decision, 2026-12-16)
+A vacancy whose reveal gives no link and no contacts is applied to on Hirify's platform (`can_apply_directly` in its card;
+seen on 1581643-it-project-manager-igaming). In the window, in place of "Hirify gave no link and no contacts", "✍ Apply on
+Hirify" (`HirifyApply` in lib/HirifyOriginal.tsx) asks the companion for a cover letter (`/sessions/:id/hirify/cover`,
+`companion/src/hirify-apply.ts`): the model of the saved settings writes it from the master resumes (the template the analysis
+chose named), the vacancy's text (the session's vacancy.md), the profile, `rules/hirify-cover.md` (style and requirements;
+a `.local` copy wins) and Hirify's own guidance (`/application-guidance`). The letter is shown in a field to edit; only
+"📨 Send the application" applies (`/hirify/apply` → `POST /vacancies/{slug}/apply` with `cover_letter`, one of Hirify's
+applications; Hirify's own reason of a refusal, "already applied", is shown), journaled (channel hirify, done or failed), then
+the vacancy is marked sent (`setMark`) and the window flashes "Application sent" and goes on, as after a tab's "sent".
+Needs the companion (the model, the key from the saved settings, the journal).

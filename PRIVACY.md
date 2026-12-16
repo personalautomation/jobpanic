@@ -32,7 +32,9 @@ To services you set up yourself:
 - **Hirify**, only when you enter its key: the vacancy's address, when you ask to open its original, and the vacancies
   of the Hirify queue (the unread messages of its bot), whose texts the companion reads ahead to analyse them before you
   open the queue; and, when you check your mail, the list of applications you sent through Hirify (which vacancy and its
-  stage, to mark your vacancies and to know Hirify's letters). The key goes only to Hirify and to your own companion on
+  stage, to mark your vacancies and to know Hirify's letters); and, when you press "Send the application" for a vacancy
+  that Hirify takes on its own platform, that application with the cover letter you read and edited (it is written to the
+  journal, 🔍 Audit). The key goes only to Hirify and to your own companion on
   this computer. The Telegram contacts Hirify gives for a vacancy are kept with its analysis on your computer.
 - **Gmail**, only when you ask for it (✉, or the extension's icon or ↻ on a Gmail page): through your own Claude's
   Gmail connector. JobPanic sends a letter only on your click: the application (your resume attached, the text shown

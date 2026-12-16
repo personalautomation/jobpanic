@@ -22,19 +22,22 @@ class HirifyError extends Error {
   }
 }
 
-async function call(key: string, path: string): Promise<any> {
+/** `body`: a POST (Hirify's own reason of a refusal is then said: "already applied"). */
+export async function call(key: string, path: string, body?: object): Promise<any> {
   if (!/^[\x21-\x7e]+$/.test(key)) throw new HirifyError(tr('В ключе Hirify есть лишние символы.', 'The Hirify key has characters that cannot be in a key.'));
   let r: Response;
   let d: any;
   try {
-    r = await fetch(API + path, { headers: { authorization: `Bearer ${key}`, accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
+    const post = body && { method: 'POST', body: JSON.stringify(body) };
+    r = await fetch(API + path, { headers: { authorization: `Bearer ${key}`, accept: 'application/json', ...(post && { 'content-type': 'application/json' }) }, ...post, signal: AbortSignal.timeout(15_000) });
     d = await r.json().catch(() => null);
   } catch (e) {
     throw new HirifyError((e as Error).name === 'TimeoutError' ? tr('Hirify не ответил за 15 с.', 'Hirify did not answer in 15 s.') : tr('Нет связи с Hirify.', 'No connection to Hirify.'));
   }
   if (r.ok && d?.ok === true) return d.data ?? {};
   if (r.status === 401) throw new HirifyError(tr('Hirify не принимает ключ: он неверный или отозван.', 'Hirify does not accept the key: it is wrong or revoked.'), 401);
-  throw new HirifyError(`${tr('Hirify ответил ошибкой', 'Hirify answered with an error')}: HTTP ${r.status}`, r.status);
+  const why = body && (d?.error?.notice?.message ?? d?.error?.message);
+  throw new HirifyError(`${tr('Hirify ответил ошибкой', 'Hirify answered with an error')}: HTTP ${r.status}${typeof why === 'string' ? `, ${why}` : ''}`, r.status);
 }
 
 /** The employer's own text, or null. */

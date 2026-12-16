@@ -18,6 +18,7 @@ const failed = (e: AuditEntry) => !e.ok || !!e.unasked;
 
 const actionLabel = (e: AuditEntry): string =>
   e.action === 'send' && e.channel === 'telegram' ? `✈ ${tr('отклик в Telegram', 'application in Telegram')}`
+  : e.action === 'send' && e.channel === 'hirify' ? `📨 ${tr('отклик на Hirify', 'application on Hirify')}`
   : e.action === 'send' ? `📨 ${tr('отклик письмом из Gmail', 'application letter from Gmail')}`
   : e.action === 'draft' ? `✉ ${tr('черновик отклика в Gmail', 'application draft in Gmail')}`
   : e.action === 'read' ? `👁 ${tr('прочитано в Telegram (очередь Hirify)', 'marked read in Telegram (the Hirify queue)')}`

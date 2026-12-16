@@ -17,7 +17,7 @@ const leftOut = (t: CvTemplate, e: unknown) => console.warn(`resume ${masterFold
  * changed. One that cannot be found or read (two .docx in a folder, a broken file) is left out, with a line in the journal:
  * the analysis goes on without it.
  */
-async function readResumes(masterCvDir: string): Promise<string> {
+export async function readResumes(masterCvDir: string): Promise<string> {
   const files = config().templates.flatMap(({ id: t, folder }) => {
     try {
       const file = findMasterCv(masterCvDir, t);
