@@ -201,7 +201,7 @@ export function readIn(file: string, use: (text: string) => void): boolean {
 // (tests) needs a database of its own, JOBPANIC_DB. A moved root is set with `npm run root -- <folder>` (scripts/root.ts).
 const ROOT = 'root';
 // One folder however it was written (a trailing separator; the letters' case on a Windows disk).
-const rootKey = (rootDir: string) => (/^\/mnt\/[a-z]\//i.test(rootDir) ? path.resolve(rootDir).toLowerCase() : path.resolve(rootDir));
+const rootKey = (rootDir: string) => (/^\/mnt\/[a-z](?:\/|$)/i.test(rootDir) ? path.resolve(rootDir).toLowerCase() : path.resolve(rootDir));
 export const setRoot = (rootDir: string) => writeDoc(ROOT, path.resolve(rootDir));
 export function ownRoot(rootDir: string): string {
   const mine = readDoc<string>(ROOT);
@@ -212,5 +212,5 @@ export function ownRoot(rootDir: string): string {
       `The companion's database belongs to the folder ${mine}, the request to ${rootDir}. If you moved the folder: cd ~/jobpanic/companion && npm run root -- "${rootDir}"; a second companion needs a database of its own (JOBPANIC_DB).`,
     ));
   setRoot(rootDir);
-  return rootDir;
+  return path.resolve(rootDir); // the spelling stored, as later calls return
 }

@@ -113,7 +113,7 @@ function takeOut(ref: ApplicationRef, threadId: string): MailRef[] {
       const other = a.mail.find((l) => l.kind === kind);
       if (other) applyMark(a, { kind, value: true, at: other.date });
     }
-    const text = (letters: MailRef[]) => letters.map((m) => savedText(ref.folder, m)).join('\n');
+    const text = (letters: MailRef[]) => letters.map((m) => m.addresses?.join(' ') ?? savedText(ref.folder, m)).join('\n');
     if (a.emails) a.emails = keepEmails(a.emails, text(taken), text(a.mail));
   });
   return taken;

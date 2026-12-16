@@ -46,11 +46,7 @@ export function addEmails(list: VacancyEmail[], text: string, source: VacancyEma
   return [...all.values()].filter((e) => isContact(e.address, own));
 }
 
-/**
- * After letters were taken away: without the addresses that only those had. `gone`: the text of those taken, `left`: of
- * the others (a letter whose text is not saved gives only its sender: an address its body brought is kept, unless it is
- * in what was taken).
- */
+/** After letters were taken away: without the addresses that only those had. `gone`: what those taken have, `left`: the others (MailRef.addresses). */
 export function keepEmails(list: VacancyEmail[], gone: string, left: string): VacancyEmail[] {
   const taken = addressesIn(gone);
   const still = addressesIn(left);

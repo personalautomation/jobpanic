@@ -93,6 +93,11 @@ export interface MailRef {
   asks?: boolean;
   /** An interview it names (`LetterMeeting`). */
   meeting?: LetterMeeting;
+  /**
+   * The addresses it has (sender, recipients, text), kept with it: taking it away takes those only it brought, also when
+   * its text was not saved (a folder gone from the disk). Letters saved before 2026-12-16 lack it: their saved text is read.
+   */
+  addresses?: string[];
 }
 
 /**

@@ -72,7 +72,7 @@ export function writeLetter(folder: string, l: JudgedLetter, toTrash: boolean, d
     fs.mkdirSync(path.join(folder, dir), { recursive: true });
     fs.writeFileSync(path.join(folder, file), `${head.join('\n')}\n\n${l.text}\n`);
   }
-  return { ...briefly(l), threadId: l.threadId, file, ...(toTrash && { trash: 'wanted' }), ...(l.asks !== undefined && { asks: l.asks }), ...(l.meeting && { meeting: l.meeting }) };
+  return { ...briefly(l), threadId: l.threadId, file, addresses: addressesIn([l.from, ...l.to, l.text].join('\n')), ...(toTrash && { trash: 'wanted' }), ...(l.asks !== undefined && { asks: l.asks }), ...(l.meeting && { meeting: l.meeting }) };
 }
 
 /** Letters taken away from their vacancies, or never linked, to be linked by hand: their texts are here. */
