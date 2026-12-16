@@ -61,7 +61,11 @@ export function useForms() {
       .then(([s, now]) => resumePdf(s, (now?.id === p.id && now.sessionId) || p.sessionId || p.id))
       .then(
         (r) => r.file && here(p) && watch.current?.attach({ key, ...r.file }),
-        (e) => void (!(e instanceof CompanionOffline) && logProblem('resume not attached to the form', e, { site: prepSite(p) })),
+        (e) => {
+          // Not got (the companion still starting): tried again with the next change of the form.
+          onVacancy.current = false;
+          if (!(e instanceof CompanionOffline)) void logProblem('resume not attached to the form', e, { site: prepSite(p) });
+        },
       );
   }, []);
 
