@@ -12,8 +12,10 @@ import { messageOf } from '../../shared/problems.ts';
 
 /** Hirify's refusal of an application that is no vacancy here (the letters the model calls refusals): saved (no vacancy's), then to the trash. */
 export function trashLoose(rootDir: string, letters: Letter[]): void {
-  // One saved before was dealt with: taken back from the trash, it stays there.
-  const mine = letters.filter((l) => !l.sent && byHirifyMail(l.from) && letterText(l.id) === null);
+  // One dealt with before (in trashLoose) was: taken back from the trash, it stays there. One kept before only as unlinked
+  // (its text saved by keepUnlinked) is still trashed.
+  const before = new Set((readState(rootDir).trashLoose ?? []).map((m) => m.id));
+  const mine = letters.filter((l) => !l.sent && byHirifyMail(l.from) && !before.has(l.id));
   const refs = mine.map((l) => writeLetter({ ...l, kind: 'rejected', sure: true }, true));
   changeState(rootDir, (s) => void (s.trashLoose = [...(s.trashLoose ?? []).filter((m) => !refs.some((r) => r.id === m.id)), ...refs]));
 }

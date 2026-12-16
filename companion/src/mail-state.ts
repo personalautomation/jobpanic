@@ -52,7 +52,7 @@ export interface State {
   refused?: string[];
   /** The same of each thread read again for its address, whatever came of it: once is enough. */
   revisited?: string[];
-  /** Letters the user took away from their vacancies; their texts are in <root>/mail/unlinked. */
+  /** Letters the user took away from their vacancies; their texts stay in the database (letter_text), by message id. */
   unlinked?: MailRef[];
   /** RULES of the last check in which everything worked. */
   rules?: number;
@@ -68,7 +68,7 @@ export interface State {
   workLabelName?: string;
   /**
    * Hirify's refusals of applications that are no vacancy here (sent on Hirify without an analysis): to the trash in Gmail
-   * (the user's decision, 2026-12-03), their texts in <root>/mail/hirify first; tried again by each check.
+   * (the user's decision, 2026-12-03), their texts saved first (letter_text); tried again by each check.
    */
   trashLoose?: MailRef[];
   /** The threads linked before labels were set have been given theirs. */

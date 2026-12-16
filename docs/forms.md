@@ -28,7 +28,7 @@ marked removed): nothing is written into `deleted\`.
   event right after one is the same press), the files put into its file fields with their SHA-256 (`files`; over 30 MB without it), and, read by the panel
   (`lib/forms.ts`) 2, 10 and 30 s after a press in the frame where it was (or the tab's own when that frame is gone),
   `after-<press>-<s>s.html.gz` (only when it differs from the one before: dedup; gzip, as it is for a script, ~10 times smaller)
-  and `network.json`: the tab's requests from 5 s before to 30 s after (`lib/form-traffic.ts`, `webRequest`, only observed;
+  and the requests (the form row's `network` column; `network.json` before the database): the tab's requests from 5 s before to 30 s after (`lib/form-traffic.ts`, `webRequest`, only observed;
   documents, XHR/fetch, pings; without images, styles, scripts): method, address (the path and the query's keys as they are, of its values
   only an operation's name: `op`, `operation`, `operationName`, any case), status, content types, of the body its size, form field names, file names and GraphQL operations,
   never a value. Closing the panel before 30 s loses the rest.

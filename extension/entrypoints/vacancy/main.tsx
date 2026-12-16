@@ -218,7 +218,7 @@ function Vacancy() {
           {a?.folder ? (
             <LinkLetters id={ID} ids={[ID, ...a.sessionIds]} company={v.company} onLinked={onLinked} />
           ) : (
-            <div className="muted small">{tr('Привязать письма можно после отметки «Отклик отправлен»: они хранятся в папке вакансии.', 'Letters can be linked once the application is marked as sent: they are kept in the vacancy folder.')}</div>
+            <div className="muted small">{tr('Привязать письма можно после отметки «Отклик отправлен»: они хранятся у отклика.', 'Letters can be linked once the application is marked as sent: they are kept with the application.')}</div>
           )}
         </section>
       ) : (

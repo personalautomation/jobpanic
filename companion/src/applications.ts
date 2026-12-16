@@ -207,10 +207,13 @@ export function setMasterLines(folder: string, lines: unknown): void {
 }
 
 /**
- * At the start: each folder's vacancy.md and master.json read in and removed; analysis-session.txt, which only listed
- * the analyses (the vacancy's page lists them), removed.
+ * At each start, of the folders whose vacancy has no text yet (one made before the database, or whose application.json
+ * was just read in; the others cost nothing on the slow disk): vacancy.md and master.json read in and removed;
+ * analysis-session.txt, which only listed the analyses (the vacancy's page lists them), removed.
  */
-export function importVacancyTexts(folders: string[]): void {
+export function importVacancyTexts(all: string[]): void {
+  const texted = new Set((store().prepare('SELECT v.folder FROM vacancy v JOIN vacancy_text t ON t.vacancy_id = v.id').all() as { folder: string }[]).map((r) => r.folder));
+  const folders = all.filter((f) => !texted.has(nameOf(f)));
   readInAll(folders.map((f) => path.join(f, FOLDER_TEXT)), (file, text) => setVacancyText(path.dirname(file), text));
   readInAll(folders.map((f) => path.join(f, 'master.json')), (file, text) => setMasterLines(path.dirname(file), JSON.parse(text)));
   for (const f of folders)

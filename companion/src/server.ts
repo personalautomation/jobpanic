@@ -16,9 +16,9 @@ import { importAudit } from './audit.ts';
 import { importUserMarks } from './user-marks.ts';
 import { savedSettings } from './saved-settings.ts';
 import { allFolders, findApplication, importApplications, importVacancyTexts, listApplications } from './applications.ts';
-import { backupOnExit, ownRoot, readDoc, writeDoc } from './store.ts';
+import { backupOnExit, ownRoot } from './store.ts';
 import { findMatches } from './vacancy-match.ts';
-import { importSessionDocs } from './session-docs.ts';
+import { syncSessions } from './session-docs.ts';
 import { type Problem, errorStack, errorText, isProblem, mergeProblems } from '../../shared/problems.ts';
 import { refreshMainUrl } from './main-url.ts';
 import { DEFAULT_SESSIONS_DIR, PORT, toWindowsPath } from './config.ts';
@@ -140,13 +140,9 @@ const mine = (() => {
 if (mine) {
   importApplications(rootDir);
   const folders = allFolders().map((f) => path.join(rootDir, f));
-  // Once (the analyses are thousands, and /mnt/c is slow): the companion writes these files no more. The key is new with
-  // the analyses' state (an earlier one read in only the texts): what was read in already is not there to read again.
-  if (!readDoc('filesImported')) {
-    importVacancyTexts(folders);
-    importSessionDocs(sessionsDirOf(settings));
-    writeDoc('filesImported', new Date().toISOString());
-  }
+  // Each start, at the cost of one listing when nothing is left to read in (/mnt/c is slow).
+  importVacancyTexts(folders);
+  syncSessions(sessionsDirOf(settings));
   importLetters(rootDir, folders);
   importForms(rootDir, folders);
   importState(rootDir);

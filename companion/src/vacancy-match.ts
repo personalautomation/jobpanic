@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { type Analysed, type Match, matchAnalysed } from '../../shared/match.ts';
+import { tr } from '../../shared/i18n.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { store, write } from './store.ts';
 import { allMetas } from './session-docs.ts';
@@ -26,12 +27,12 @@ export function parseVacancyMd(md: string): { url: string; header: string; descr
 export const savedDescription = (md: string) => parseVacancyMd(md).description;
 
 // An analysis's text (its vacancy.md before the database: `session_text`, store.ts, read in at the start by
-// `importSessionDocs`), by its id. A chat in Claude reads the same text in prompt-user.md.
+// `syncSessions`), by its id. A chat in Claude reads the same text in prompt-user.md.
 
 /** The text of the analysis in `dir`; throws as a missing file does when it has none. */
 export function sessionText(dir: string): string {
   const row = store().prepare('SELECT text FROM session_text WHERE session_id = ?').get(path.basename(dir)) as { text: string } | undefined;
-  if (!row) throw Object.assign(new Error(`${path.basename(dir)}: no text`), { code: 'ENOENT' }); // as a missing file did
+  if (!row) throw Object.assign(new Error(`${path.basename(dir)}: ${tr('нет текста вакансии', 'no text of the vacancy')}`), { code: 'ENOENT' }); // as a missing file did
   return row.text;
 }
 

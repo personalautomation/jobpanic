@@ -63,11 +63,15 @@ How it works:
 - **The files of before** are read in at the companion's start, before anything looks for them, and removed:
   `<root>\mail\state.json`, `<root>\audit.jsonl` and `<root>\mail\audit.jsonl` (the older first), `<root>\user-marks.json`,
   `<root>\hirify\prepared.json` and `decisions.json` (`importState`, `importAudit`, `importUserMarks`, `importHirify`),
-  `application.json` of every folder of the root (`importApplications`), then once (`filesImported`) a vacancy folder's
-  `vacancy.md` and `master.json` (`analysis-session.txt`, a list of its analyses, removed: `importVacancyTexts`) and an
-  analysis's `vacancy.md`, `meta.json` (last), `source.json`, `source-web.json`, `shown.json`, `hirify.json`
-  (`importSessionDocs`; an old `form-prep.json` is left: nothing reads it), in one transaction each (`readInAll`: 720 synthetic analyses took 0.6 s on the
-  Linux disk; on `/mnt/c` the reading, ~3,000 files, takes some seconds), then the letters' texts (`<folder>\mail\*.md`, `<root>\mail\unlinked\`,
+  `application.json` of every folder of the root (`importApplications`), then, at every start (nothing to read in costs
+  one listing: 2 ms for 720 analyses), the `vacancy.md` and `master.json` of a vacancy folder whose vacancy has no text yet
+  (`analysis-session.txt`, a list of its analyses, removed: `importVacancyTexts`), and `syncSessions`: one listing of the
+  sessions folder; an analysis whose folder was deleted by hand is forgotten (analysed again, as CLAUDE.md says; a
+  listing that fails, or an empty one while rows exist, forgets nothing), and a folder without a row is read in whole or
+  not at all: its `vacancy.md`, `meta.json` (last), `source.json`, `source-web.json`, `shown.json`, `hirify.json`; one
+  whose meta.json cannot be read keeps its files for the next start (an old `form-prep.json` is left: nothing reads it).
+  All in one transaction, the files removed after it (720 synthetic analyses: 0.45 s on the Linux disk; on `/mnt/c` the
+  reading, ~3,000 files, takes some seconds, once); then the letters' texts (`<folder>\mail\*.md`, `<root>\mail\unlinked\`,
   `<root>\mail\hirify\`: `importLetters`, by the id each name ends with) and the forms (`<folder>\forms\*\`, `<root>\forms\*\`:
   `importForms`: the record into the database, the pages to `<root>\forms\<id>\`; a form's old folder that cannot be removed is renamed `*.imported`). A removal writes nothing into `deleted\`: the row
   keeps all (there is no undo). One that cannot be read, or would give an analysis or a letter to a

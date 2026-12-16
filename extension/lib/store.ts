@@ -228,4 +228,3 @@ export const putHistory = (h: HistoryData) => tx('readwrite', (s) => void s.kv.p
 /** A form prepared ahead (kept in the browser only). */
 export const listPreps = () => tx<PreparedForm[]>('readonly', (s) => s.preps.getAll());
 export const putPrep = (p: PreparedForm) => tx('readwrite', (s) => void s.preps.put(p));
-/** Saved by the companion: only as it was sent (one prepared again meanwhile stays to send). */

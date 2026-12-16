@@ -20,20 +20,22 @@ type Body = FormRecord & { sessionId?: string; company?: string; title?: string 
 
 const vacancyOf = (folder: string) => (store().prepare('SELECT id FROM vacancy WHERE folder = ?').get(path.basename(folder)) as { id: number } | undefined)?.id;
 
-/** Into the vacancy of its analysis, when that has a folder now. */
-function place(id: string, sessionId: string | undefined, folderOf: FolderOf, placed?: Placed): void {
+/** Into the vacancy of its analysis, when that has a folder now: that folder (for `placed`, called by the caller after its transaction). */
+function place(id: string, sessionId: string | undefined, folderOf: FolderOf): string | null {
   const folder = sessionId ? folderOf(sessionId) : null;
   const vacancy = folder && vacancyOf(folder);
-  if (!folder || !vacancy) return;
-  store().prepare('UPDATE form SET vacancy_id = ? WHERE id = ?').run(vacancy, id);
-  placed?.(folder);
+  if (!folder || !vacancy) return null;
+  write(() => store().prepare('UPDATE form SET vacancy_id = ? WHERE id = ?').run(vacancy, id));
+  return folder;
 }
 
 /** The forms that wait go to the vacancies that have a folder since. Never throws. */
 export function moveForms(folderOf: FolderOf, placed?: Placed): void {
   try {
-    for (const r of store().prepare('SELECT id, body FROM form WHERE vacancy_id IS NULL').all() as { id: string; body: string }[])
-      place(r.id, (JSON.parse(r.body) as Body).sessionId, folderOf, placed);
+    for (const r of store().prepare('SELECT id, body FROM form WHERE vacancy_id IS NULL').all() as { id: string; body: string }[]) {
+      const folder = place(r.id, (JSON.parse(r.body) as Body).sessionId, folderOf);
+      if (folder) placed?.(folder);
+    }
   } catch (e) {
     console.warn(`waiting forms not placed: ${errorText(e)}`);
   }
@@ -45,7 +47,7 @@ export function moveForms(folderOf: FolderOf, placed?: Placed): void {
  * the presses, merged. Once in a vacancy it stays there.
  */
 export function saveForm(rootDir: string, { record, pages, after, network, owner }: SavedForm, sessionId: string | undefined, folderOf: FolderOf, placed?: Placed): void {
-  write(() => {
+  const into = write(() => {
     const d = store();
     const old = d.prepare('SELECT vacancy_id, body, network FROM form WHERE id = ?').get(record.id) as { vacancy_id: number | null; body: string; network: string | null } | undefined;
     const was = old ? (JSON.parse(old.body) as Body) : undefined;
@@ -53,8 +55,9 @@ export function saveForm(rootDir: string, { record, pages, after, network, owner
     const net = network?.length ? JSON.stringify(mergeRequests(old?.network ? (JSON.parse(old.network) as FormRequest[]) : [], network)) : (old?.network ?? null);
     d.prepare('INSERT INTO form (id, vacancy_id, body, network) VALUES (?, NULL, ?, ?) ON CONFLICT (id) DO UPDATE SET body = excluded.body, network = excluded.network')
       .run(record.id, JSON.stringify({ ...about, ...record }), net);
-    if (!old?.vacancy_id) place(record.id, about.sessionId, folderOf, placed);
+    return old?.vacancy_id ? null : place(record.id, about.sessionId, folderOf);
   });
+  if (into) placed?.(into);
   const dir = pagesDir(rootDir, record.id);
   fs.mkdirSync(dir, { recursive: true });
   for (const [n, html] of Object.entries(pages)) fs.writeFileSync(path.join(dir, `page-${n}.html`), html);

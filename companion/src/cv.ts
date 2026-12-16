@@ -325,7 +325,10 @@ async function archiveOld(folder: string, copy: string, withVacancy: boolean, se
       if (fs.existsSync(path.join(folder, f))) move(path.join(folder, f));
     } catch {}
   const text = withVacancy && vacancyText(folder);
-  if (text) fs.writeFileSync(path.join(old, `vacancy ${tag}.md`), text); // replaced by the new analysis's: kept beside the copy it was for
+  // Replaced by the new analysis's: kept beside the copy it was for (best effort, as the moves above: the rebuild goes on).
+  try {
+    if (text) fs.writeFileSync(path.join(old, `vacancy ${tag}.md`), text);
+  } catch {}
 }
 
 /** Path of the tailored copy for a session (without creating anything). */

@@ -105,8 +105,8 @@ function Journal({ data, query }: { data: AuditData; query: string }) {
     <>
       <p className="muted small">
         {tr(
-          `Плагин меняет в Gmail только это: убирает в корзину автоответы «резюме получено» (если письмо одно в переписке) и отказы, уже сохранённые в папке вакансии, и ставит ярлык «${config().gmailLabel}» на письма о работе. По вашей кнопке он создаёт черновик отклика или отправляет письмо с резюме на адрес вакансии. Письма он не удаляет навсегда и не читает те, что не о работе. В Telegram он отправляет только отклик с резюме контакту вакансии, по вашей кнопке; сообщения он не меняет и не удаляет (мост к Telegram этого не умеет), здесь и каждая неудачная попытка.`,
-          `The extension changes only this in Gmail: it moves to the trash automatic “application received” letters (when alone in their thread) and refusals already saved in the vacancy folder, and gives letters about work the label “${config().gmailLabel}”. On your click it makes an application draft or sends the letter with the resume to the vacancy’s address. It never deletes letters for good, and never reads those not about work. In Telegram it sends only the application with the resume to the vacancy’s contact, on your click; it never edits or deletes messages (the Telegram bridge cannot), and every failed attempt is here too.`,
+          `Плагин меняет в Gmail только это: убирает в корзину автоответы «резюме получено» (если письмо одно в переписке) и отказы, текст которых уже сохранён, и ставит ярлык «${config().gmailLabel}» на письма о работе. По вашей кнопке он создаёт черновик отклика или отправляет письмо с резюме на адрес вакансии. Письма он не удаляет навсегда и не читает те, что не о работе. В Telegram он отправляет только отклик с резюме контакту вакансии, по вашей кнопке; сообщения он не меняет и не удаляет (мост к Telegram этого не умеет), здесь и каждая неудачная попытка.`,
+          `The extension changes only this in Gmail: it moves to the trash automatic “application received” letters (when alone in their thread) and refusals whose text is already saved, and gives letters about work the label “${config().gmailLabel}”. On your click it makes an application draft or sends the letter with the resume to the vacancy’s address. It never deletes letters for good, and never reads those not about work. In Telegram it sends only the application with the resume to the vacancy’s contact, on your click; it never edits or deletes messages (the Telegram bridge cannot), and every failed attempt is here too.`,
         )}{' '}
         {data.since
           ? tr(`Журнал ведётся с ${fmtDate(data.since, 'numeric')}; более ранние записи (↺) восстановлены по сохранённым данным: корзина — по времени, сохранённому у письма вакансии, ярлыки — только из последней проверки.`, `The journal is kept since ${fmtDate(data.since, 'numeric')}; earlier entries (↺) are restored from what was saved: the trash by the time kept with the vacancy's letter, labels only from the last check.`)
@@ -151,8 +151,8 @@ function LinkedLetters({ list, query }: { list: AuditLetter[]; query: string }) 
     <>
       <p className="muted small">
         {tr(
-          'Письма, сохранённые в папки вакансий. Если письмо не про эту вакансию, откройте вакансию и отвяжите переписку там (раздел «Письма»): тексты не удаляются, а переписка больше не привяжется к ней сама.',
-          'Letters saved to the vacancy folders. When one is not about its vacancy, open the vacancy and unlink the thread there (the “Letters” part): the texts are not deleted, and the thread is never linked to it again by itself.',
+          'Письма, привязанные к вакансиям (их тексты сохранены). Если письмо не про эту вакансию, откройте вакансию и отвяжите переписку там (раздел «Письма»): тексты не удаляются, а переписка больше не привяжется к ней сама.',
+          'Letters linked to vacancies (their texts are saved). When one is not about its vacancy, open the vacancy and unlink the thread there (the “Letters” part): the texts are not deleted, and the thread is never linked to it again by itself.',
         )}
       </p>
       <table className="small audit">

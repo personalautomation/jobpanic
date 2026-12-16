@@ -1,4 +1,4 @@
-import type { FormReply, PreparedForm } from '../../shared/form-prep.ts';
+import type { FormReply } from '../../shared/form-prep.ts';
 import { keepConfig, storedConfig } from './user-config.ts';
 import type { SavedTurn } from '../../shared/chat.ts';
 import type { CvTemplate, PostProcessed } from '../../shared/analysis.ts';
