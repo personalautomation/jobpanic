@@ -3,11 +3,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { PostProcessed, VacancyContact } from '../../shared/analysis.ts';
-import { type Application, readApplication, writeApplication } from './applications.ts';
+import { type Application, readApplication, vacancyText, writeApplication } from './applications.ts';
 import { readAudit } from './audit.ts';
 import { changeState, readState } from './mail-state.ts';
 import type { Gmail } from './gmail.ts';
 import { draftLetter, emailContacts, makeDraft, replyLetter } from './mail-draft.ts';
+import { putText } from './test-texts.ts';
 
 // The published rule, not the user's own rules/email-message.local.json.
 vi.mock('./config.ts', async (real) => ({ ...(await real<typeof import('./config.ts')>()), ruleFile: (name: string) => path.join(import.meta.dirname, '../../rules', name) }));
@@ -23,9 +24,9 @@ beforeEach(() => {
   folder = path.join(root, 'Acme (PM) 2026-12-02 1000');
   fs.mkdirSync(folder);
   fs.writeFileSync(path.join(folder, 'CV.docx'), 'cv');
-  fs.writeFileSync(path.join(folder, 'vacancy.md'), '# PM\n\nSend your CV to jobs@acme.com. Press: press@acme.com. Not: anna.jobs@acme.com.ua\n');
   const app = { createdAt: '', company: 'Acme', title: 'PM', position: 'PM', urls: ['https://acme.com/jobs/1'], sessionIds: ['s1'], cvFile: 'CV.docx', status: 'ready', readyAt: '2026-12-02T10:00:00Z' };
   writeApplication(folder, app as unknown as Application);
+  putText(folder, '# PM\n\nSend your CV to jobs@acme.com. Press: press@acme.com. Not: anna.jobs@acme.com.ua\n');
 });
 
 function fake(answer: { data: unknown } | { error: string } = { data: { id: 'r-1', viewUrl: 'https://mail.google.com/d/r-1' } }) {
@@ -39,7 +40,7 @@ function fake(answer: { data: unknown } | { error: string } = { data: { id: 'r-1
 
 it('lists only the addresses to apply to written whole in the vacancy text, each once', () => {
   const p = processed([email('jobs@acme.com'), email('mailto:JOBS@acme.com'), email('press@acme.com', 'other'), email('made@up.com'), email('jobs@acme.co'), email('not an address')]);
-  expect(emailContacts(p, fs.readFileSync(path.join(folder, 'vacancy.md'), 'utf8'))).toEqual([
+  expect(emailContacts(p, vacancyText(folder)!)).toEqual([
     { address: 'jobs@acme.com', quote: 'mail jobs@acme.com' },
   ]);
 });
@@ -133,7 +134,7 @@ it('answers a letter offering the job in its thread: yes, the short answers, the
   // Without questions: no empty lines in the middle; a vacancy of a page is answered as before.
   p.result.reply = '';
   // The user's own address, quoted in a recruiter's letter, is never a recipient.
-  fs.appendFileSync(path.join(folder, 'vacancy.md'), '\nOn Monday me@gmail.com wrote:\n');
+  putText(folder, `${vacancyText(folder)}\nOn Monday me@gmail.com wrote:\n`);
   await expect(makeDraft(root, { folder, app: readApplication(folder)! }, processed([email('jobs@acme.com'), email('me@gmail.com')], 'en'), ['me@gmail.com'], gmail, { offer })).rejects.toThrow(/me@gmail\.com/);
   expect(replyLetter(p, offer).body).toBe('Hello,\n\nYes, I am interested.\n\nPlease find my resume attached.');
   expect(draftLetter(p, '', 'PM').subject).toMatch(/^Application/);

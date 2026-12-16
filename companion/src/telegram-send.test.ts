@@ -4,10 +4,11 @@ import path from 'node:path';
 import { beforeEach, expect, it } from 'vitest';
 import type { PostProcessed, VacancyContact } from '../../shared/analysis.ts';
 import { telegramUsername } from '../../shared/telegram.ts';
-import { type Application, readApplication, writeApplication } from './applications.ts';
+import { type Application, readApplication, vacancyText, writeApplication } from './applications.ts';
 import { readAudit } from './audit.ts';
 import { editVacancy } from './edit.ts';
 import { type TelegramSender, TelegramUnconfirmed, autoTelegram, caption, sendApplication, telegramContacts } from './telegram-send.ts';
+import { putText } from './test-texts.ts';
 
 let root: string;
 let folder: string;
@@ -20,9 +21,9 @@ beforeEach(() => {
   folder = path.join(root, 'Acme (PM) 2026-12-02 1000');
   fs.mkdirSync(folder);
   fs.writeFileSync(path.join(folder, 'CV.docx'), 'cv');
-  fs.writeFileSync(path.join(folder, 'vacancy.md'), '# PM\n\n## Описание\n\nSend your CV to @anna_hr or t.me/acme_jobs. News: @acme_news. More at acme.com/careers, mail hr@acmeteam.com\n');
   const app = { createdAt: '', company: 'Acme', title: 'PM', position: 'PM', urls: ['https://acme.com/jobs/1'], sessionIds: ['s1'], cvFile: 'CV.docx', status: 'ready', readyAt: '2026-12-02T10:00:00Z' };
   writeApplication(folder, app as unknown as Application);
+  putText(folder, '# PM\n\n## Описание\n\nSend your CV to @anna_hr or t.me/acme_jobs. News: @acme_news. More at acme.com/careers, mail hr@acmeteam.com\n');
 });
 
 function fake(fail: string[] = [], unconfirmed: string[] = []): TelegramSender & { messages: { chatId: number; file: string; text: string; entities: unknown[] }[] } {
@@ -46,7 +47,7 @@ it('reads usernames, not invite or service links', () => {
 
 it('lists only the contacts written in the vacancy text as @name or t.me/name, each once (the kind of chat is the route’s)', () => {
   const p = processed([contact('@anna_hr'), contact('https://t.me/acme_jobs'), contact('@Anna_HR'), contact('@acme_news', 'other'), contact('@made_up'), contact('@careers'), contact('@acmeteam'), contact('@anna')]);
-  expect(telegramContacts(p, fs.readFileSync(path.join(folder, 'vacancy.md'), 'utf8'))).toEqual([
+  expect(telegramContacts(p, vacancyText(folder)!)).toEqual([
     { username: 'anna_hr', apply: true, quote: 'write to @anna_hr', chat: 'unknown' },
     { username: 'acme_jobs', apply: true, quote: 'write to https://t.me/acme_jobs', chat: 'unknown' },
     { username: 'acme_news', apply: false, quote: 'write to @acme_news', chat: 'unknown' },

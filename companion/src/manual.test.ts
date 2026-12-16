@@ -6,6 +6,7 @@ import { type ManualApplication, isManual } from '../../shared/manual.ts';
 import { findApplication, listApplications, readApplication, updateApplication } from './applications.ts';
 import { applicationOf, ensureApplication } from './cv.ts';
 import { addManual } from './manual.ts';
+import { putText } from './test-texts.ts';
 
 let o: { rootDir: string; sessionsDir: string; masterCvDir: string };
 const words = (p: string) => Array.from({ length: 80 }, (_, i) => `${p}${i}`).join(' ');
@@ -17,7 +18,7 @@ function session(id: string, url: string, text = words(id)): string {
   fs.mkdirSync(dir, { recursive: true });
   const answer = { answer: 'yes', confidence: 90, justification: '', quotes: [] };
   fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ result: { vacancy: { title: 'PM', company: 'Analysed', location: '' }, answers: { q8: answer } } }));
-  fs.writeFileSync(path.join(dir, 'vacancy.md'), `# PM\n\n## Описание\n\n${text}\n`);
+  putText(dir, `# PM\n\n## Описание\n\n${text}\n`);
   fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({ id, url, status: 'ok', createdAt: '2026-11-19T09:00:00.000Z', company: 'Analysed', title: 'PM' }));
   return dir;
 }

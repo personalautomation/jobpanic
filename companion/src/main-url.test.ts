@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { type Application, writeApplication } from './applications.ts';
 import { store } from './store.ts';
 import { chooseMainUrl, listOriginal, setMainUrl } from './main-url.ts';
+import { putText } from './test-texts.ts';
 
 const LI = 'https://www.linkedin.com/jobs/view/111';
 const HIRIFY = 'https://hirify.me/jobs/pm-acme';
@@ -42,7 +43,7 @@ it('reads the analyses, their searches and the forms of the folder', () => {
   const session = (id: string, url: string, source?: object) => {
     fs.mkdirSync(path.join(sessions, id), { recursive: true });
     fs.writeFileSync(path.join(sessions, id, 'meta.json'), JSON.stringify({ status: 'ok', url, createdAt: '2026-12-01' }));
-    fs.writeFileSync(path.join(sessions, id, 'vacancy.md'), '## Описание\ntext');
+    putText(path.join(sessions, id), '## Описание\ntext');
     if (source) fs.writeFileSync(path.join(sessions, id, 'source.json'), JSON.stringify(source));
   };
   session('2026-12-01_1', LI);

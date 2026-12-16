@@ -8,7 +8,7 @@ import { SAME_SIMILARITY } from '../../shared/match.ts';
 import { shingleSimilarity, shingles } from '../../shared/similarity.ts';
 import type { EmailDraft, TelegramChatLink, TelegramSent } from '../../shared/telegram.ts';
 import { type MainUrl, canonicalUrl } from '../../shared/urls.ts';
-import { isMissing, savedDescription } from './vacancy-match.ts';
+import { savedDescription } from './vacancy-match.ts';
 import { readIn, readInAll, store, write } from './store.ts';
 import { tr } from '../../shared/i18n.ts';
 
@@ -179,19 +179,10 @@ export function importApplications(rootDir: string): void {
 
 const FOLDER_TEXT = 'vacancy.md'; // where the text was before the database, read in at the start (`importVacancyTexts`)
 
-/**
- * The vacancy's text (as vacancy.md had it: «## Описание» is what the readers split on), null when it has none. One not
- * read in yet (the start reads them) is read from its file.
- */
+/** The vacancy's text (as vacancy.md had it: «## Описание» is what the readers split on), null when it has none. */
 export function vacancyText(folder: string): string | null {
   const row = store().prepare('SELECT t.text FROM vacancy_text t JOIN vacancy v ON v.id = t.vacancy_id WHERE v.folder = ?').get(nameOf(folder)) as { text: string } | undefined;
-  if (row) return row.text;
-  try {
-    return fs.readFileSync(path.join(folder, FOLDER_TEXT), 'utf8');
-  } catch (e) {
-    if (isMissing(e)) return null;
-    throw e;
-  }
+  return row?.text ?? null;
 }
 
 /** Of a vacancy whose row is written. */

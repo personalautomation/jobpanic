@@ -7,6 +7,7 @@ import type { AnalysisResult } from '../../shared/analysis.ts';
 import { listApplications, readApplication, setMark, setReady, vacancyText } from './applications.ts';
 import { applicationOf, ensureApplication, masterPath, prepareCv, summaryIndustry, titleEditsFor } from './cv.ts';
 import { templateOfFile } from '../../shared/analysis.ts';
+import { putText } from './test-texts.ts';
 
 // No Word in tests.
 vi.mock('./word.ts', () => ({ closeDocument: async () => false }));
@@ -164,7 +165,7 @@ describe('an original posting and its aggregator page', () => {
     const dir = path.join(rootDir, 'sessions', id);
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ result: { vacancy: { company, title: 'PM', position: 'PM' } } }));
-    fs.writeFileSync(path.join(dir, 'vacancy.md'), `## Описание\n\n${Array.from({ length: 90 }, (_, i) => text + i).join(' ')}`);
+    putText(dir, `## Описание\n\n${Array.from({ length: 90 }, (_, i) => text + i).join(' ')}`);
     fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({ status: 'ok', createdAt: id, url, sourceOf, company }));
     return dir;
   };
@@ -187,7 +188,7 @@ describe('an original posting and its aggregator page', () => {
     save('O2', ORIGINAL, 'A');
     const { folder } = ensure(save('O3', ORIGINAL)); // ↻: no link
     expect(applicationOf(a, rootDir)?.folder).toBe(folder);
-    fs.writeFileSync(path.join(folder, 'vacancy.md'), '## Описание\n\nanother page');
+    putText(folder, '## Описание\n\nanother page');
     expect(ensure(save('X', 'https://other.example/jobs/7', undefined, 'Acme', 'A')).folder).toBe(folder);
   });
 
@@ -290,7 +291,7 @@ describe('switching the resume template', () => {
     const answers = Object.fromEntries(Array.from({ length: 10 }, (_, i) => [`q${i + 1}`, i === 7 ? ans('yes', 85) : no]));
     const result = { vacancy: { company: 'Acme', title: 'PM', position }, answers, keywords: [], looking_for: '' };
     fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ result }));
-    fs.writeFileSync(path.join(dir, 'vacancy.md'), `## Описание\n\n${id}`);
+    putText(dir, `## Описание\n\n${id}`);
     fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({ status: 'ok', createdAt: id, url: 'https://jobs.lever.co/acme/1', company: 'Acme' }));
     return dir;
   };

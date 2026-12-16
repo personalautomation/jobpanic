@@ -14,6 +14,7 @@ import { mailAudit } from './mail-audit.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
 import { addressesIn } from '../../shared/mail-address.ts';
 import { type MailRef, TELEGRAM_LETTER, letterFacts, trashWanted } from '../../shared/mail.ts';
+import { putText } from './test-texts.ts';
 
 let root: string;
 /** Gmail: threads by id, each with its letters. */
@@ -91,7 +92,7 @@ function application(company: string, title: string, text?: string): string {
   fs.mkdirSync(folder);
   const app: Application = { createdAt: '2026-11-30T10:00:00.000Z', company, title, position: title, urls: [], sessionIds: [`s-${company}-${title}`], cvFile: '', status: 'applied', appliedAt: '2026-11-30T11:00:00.000Z' };
   writeApplication(folder, app);
-  if (text) fs.writeFileSync(path.join(folder, 'vacancy.md'), `# ${title}\n\n## Описание\n\n${text}`);
+  if (text) putText(folder, `# ${title}\n\n## Описание\n\n${text}`);
   return folder;
 }
 
@@ -453,7 +454,7 @@ it('finds the address in an analysis of the vacancy too', async () => {
   const folder = application('Unknown', 'PM', 'No address here');
   const sessionsDir = path.join(root, 'sessions');
   fs.mkdirSync(path.join(sessionsDir, 's-Unknown-PM'), { recursive: true });
-  fs.writeFileSync(path.join(sessionsDir, 's-Unknown-PM', 'vacancy.md'), '# PM\n\n## Описание\n\njordan@ensitech.com');
+  putText(path.join(sessionsDir, 's-Unknown-PM'), '# PM\n\n## Описание\n\njordan@ensitech.com');
   box.t1 = [{ id: 't1', from: 'me@gmail.com', to: ['jordan@ensitech.com'], subject: 'My CV', text: 'Hello', sent: true }];
   says.t1 = { letters: [{}] };
   await checkMail(root, { ...deps, sessionsDir });
@@ -472,8 +473,8 @@ it('reads a letter left out before once again for its address, and answers an ol
   expect((await checkMail(root, deps)).questions).toHaveLength(1);
   expect([mails(perle), mails(late)]).toEqual([['perle'], []]);
 
-  fs.writeFileSync(path.join(late, 'vacancy.md'), '## Описание\n\na.b@decskill.com');
-  fs.writeFileSync(path.join(asked, 'vacancy.md'), '## Описание\n\nq@jobs.com');
+  putText(late, '## Описание\n\na.b@decskill.com');
+  putText(asked, '## Описание\n\nq@jobs.com');
   says.late = { letters: [{}] };
   expect(await checkMail(root, deps)).toMatchObject({ questions: [], report: { found: 0, read: 1 } });
   expect([mails(late), mails(asked)]).toEqual([['late'], ['asked']]);
@@ -514,7 +515,7 @@ it('keeps a no of the user against the address', async () => {
   says.t1 = { application: 'Cambium', sure: false, letters: [{}] };
   expect((await checkMail(root, deps)).questions).toHaveLength(1);
   await answerMail(root, 't1', false, deps);
-  fs.writeFileSync(path.join(folder, 'vacancy.md'), '## Описание\n\na@b.com');
+  putText(folder, '## Описание\n\na@b.com');
   box.t1.push({ id: 't1b', from: 'a@b.com', subject: 'Hello again', text: 'Hi' });
   says.t1 = { application: 'Cambium', letters: [{}, {}] };
   expect(await checkMail(root, deps)).toMatchObject({ questions: [], report: { read: 1 } });

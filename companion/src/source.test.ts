@@ -4,11 +4,12 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { WebSearch } from '../../shared/source.ts';
 import { searchOnce } from './source.ts';
+import { putText } from './test-texts.ts';
 
 let root: string;
 const save = (id: string, clientId?: string) => {
   fs.mkdirSync(path.join(root, id));
-  fs.writeFileSync(path.join(root, id, 'vacancy.md'), 'text');
+  putText(path.join(root, id), 'text');
   fs.writeFileSync(path.join(root, id, 'meta.json'), JSON.stringify({ url: '', status: 'ok', clientId }));
 };
 beforeEach(() => {

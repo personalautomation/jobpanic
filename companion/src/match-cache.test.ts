@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Application, findApplication, importApplications, listApplications, setVacancyText, writeApplication } from './applications.ts';
 import { findMatches, findSession, scanSessions } from './vacancy-match.ts';
+import { putText } from './test-texts.ts';
 
 const words = (p: string) => Array.from({ length: 80 }, (_, i) => `${p}${i}`).join(' ');
 const A = words('alpha');
@@ -19,7 +20,7 @@ describe('findMatches over saved sessions', () => {
     const dir = path.join(root, id);
     fs.mkdirSync(dir);
     fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({ url: `https://acme.com/${id}`, createdAt: id, status }));
-    fs.writeFileSync(path.join(dir, 'vacancy.md'), md(text));
+    putText(dir, md(text));
   };
   const ids = (text: string, exclude?: string) => findMatches(root, { url: '', description: text }, exclude).map((m) => m.sessionId);
 

@@ -25,14 +25,15 @@ export function parseVacancyMd(md: string): { url: string; header: string; descr
 /** Description part of a saved vacancy.md: what repeats are compared by. */
 export const savedDescription = (md: string) => parseVacancyMd(md).description;
 
-// An analysis's text (its vacancy.md before the database: `session_text`, store.ts), by its id. One not read in yet (the
-// start reads them, `importSessionTexts`) is read from its file. A chat in Claude reads the same text in prompt-user.md.
+// An analysis's text (its vacancy.md before the database: `session_text`, store.ts, read in at the start by
+// `importSessionTexts`), by its id. A chat in Claude reads the same text in prompt-user.md.
 const SESSION_TEXT = 'vacancy.md';
 
 /** The text of the analysis in `dir`; throws as a missing file does when it has none. */
 export function sessionText(dir: string): string {
   const row = store().prepare('SELECT text FROM session_text WHERE session_id = ?').get(path.basename(dir)) as { text: string } | undefined;
-  return row ? row.text : fs.readFileSync(path.join(dir, SESSION_TEXT), 'utf8');
+  if (!row) throw Object.assign(new Error(`${path.basename(dir)}: no text`), { code: 'ENOENT' }); // as a missing file did
+  return row.text;
 }
 
 export const setSessionText = (dir: string, text: string) =>
