@@ -16,10 +16,8 @@ const JOB_SITE_VALUE = /^(?:www\.)?(?:linkedin|indeed|glassdoor|wellfound|welcom
 const JOB_PART = /^(?:(?:external|internal)?jobs?(?:[_-]?(?:ads?|posts?|postings?|details?|offers?|openings?))?|vacanc(?:y|ies)|positions?|openings?|postings?|requisitions?)$/i;
 /** A page's extension, which says nothing of the job: "pm-25557.aspx" is "pm-25557". */
 export const PAGE_EXT = /\.(?:aspx?|html?|php)$/i;
-/** A path part that lists jobs: what follows it names one (with an id, below). */
+/** A path part that lists jobs: an address ending in it is a list (namesOneJob). */
 const JOBS_PART = /^(?:jobs?|vacanc(?:y|ies)|careers?|positions?|postings?|openings?|opportunit(?:y|ies))$/i;
-/** An id of letters and digits mixed through it, three of each at least ("QV3W33W8"; not "fy2026", "team2026", "2026q"). */
-const MIXED_ID = /^(?![a-z]+\d+$)(?!\d+[a-z]+$)(?=(?:[a-z]*\d){3})(?=(?:\d*[a-z]){3})[a-z\d]{6,20}$/i;
 /** A path part that starts with a number of 5 digits or more, or with a UUID: 1484063, 1484063-project-manager. */
 const ID_PART = /^(?:\d{5,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-|$)/i;
 
@@ -131,12 +129,10 @@ const ATS_HOSTS = [
 ];
 
 /**
- * The address names one vacancy, not a list of them: a LinkedIn job or post; a parameter that names the job; a last path
- * part with its id (5+ digits or a UUID at its start, or at its end 5+ digits (berlin-10115 too: the user's decision, 2026-12-16) or a requisition id like R1234, JR1234, REQ1234: fewer digits may be a year; a page's extension .aspx, .html, .php left out); on an ATS, the part after its
- * job prefix (Workable /j/, Recruitee /o/, Breezy /p/); after a part that lists jobs (/job/, /careers/…), an id of letters and digits
- * mixed as the last part (careers-page.com/…/job/QV3W33W8) or a number of 5 digits or more as the next part, whatever follows
- * (tecpartners.co.uk/careers/31873/index7/Tech-Lead): the user's decisions, 2026-12-16, recruiters' sites in the Hirify queue.
- * Pessimistic: a list linked as a vacancy would join other ones to it.
+ * The address names one vacancy, not a list of them: the whole address without its parameters is the vacancy's id (the
+ * user's decision, 2026-12-16: "project-manager is an id"). Only a site's root, a last part that is itself a jobs list
+ * (/careers, /jobs, /vacancies.html) without a parameter naming the job, or a search, an ATS's company board, what has no key (LinkedIn's feed and searches) and a
+ * LinkedIn post without its role are not.
  */
 export function namesOneJob(url: string): boolean {
   const key = canonicalUrl(url);
@@ -144,22 +140,12 @@ export function namesOneJob(url: string): boolean {
   if (key.startsWith('linkedin:') || key.startsWith('gmail:')) return true;
   // A post is one vacancy only with its role: it may offer several.
   if (/linkedin\.com\/(?:posts|feed\/update)\//.test(key)) return key.includes('#role=');
-  const u = new URL(url);
-  // The parameters the key kept: a click id (gclid, fbclid) ends in "id" too, but is dropped from it.
+  // The parameters the key kept that name the job (/job?jobId=7): a click id (gclid) ends in "id" too, but is dropped from it.
   if ([...new URLSearchParams(key.split('?')[1] ?? '').keys()].some((k) => JOB_PARAM.test(k))) return true;
-  const parts = u.pathname.split('/').filter(Boolean);
-  // A page's extension says nothing: "pm-25557.aspx" is "pm-25557".
-  const last = (parts.at(-1) ?? '').replace(PAGE_EXT, '');
-  const before = parts.at(-2) ?? '';
-  return (
-    ID_PART.test(last) ||
-    // 5+ digits at its end (the user's decisions: 2026-12-15 "senior-project-manager-25557", 2026-12-16 "berlin-10115" too).
-    /[-_](?:(?:j?r|req)\d{4,}|\d{5,})$/i.test(last) ||
-    (isAtsHost(url) && /^[jop]$/i.test(before) && !!last) ||
-    (JOBS_PART.test(before) && MIXED_ID.test(last)) ||
-    // A number of 5+ digits as its own part after a jobs part is the job's id, whatever follows (the user's decision, 2026-12-16).
-    parts.some((p, i) => i > 0 && /^\d{5,}$/.test(p) && JOBS_PART.test(parts[i - 1]!))
-  );
+  const parts = new URL(url).pathname.split('/').filter(Boolean);
+  const last = parts.at(-1)?.replace(PAGE_EXT, '');
+  // An ATS's first part is the company's board (boards.greenhouse.io/acme, jobs.lever.co/acme).
+  return !!last && !JOBS_PART.test(last) && last.toLowerCase() !== 'search' && !(isAtsHost(url) && parts.length === 1);
 }
 
 export function hostOf(url: string): string {

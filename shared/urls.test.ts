@@ -88,11 +88,13 @@ describe('canonicalUrl: parameters', () => {
       expect(namesOneJob(u)).toBe(true);
     for (const u of ['https://acme.wd3.myworkdayjobs.com/en-US/careers/job/Lisbon/Project-Manager_JR12345', 'https://apply.workable.com/acme/j/AB12CD34EF/', 'https://acme.recruitee.com/o/project-manager'])
       expect(namesOneJob(u)).toBe(true);
-    for (const u of ['https://acme.com/careers', 'https://boards.greenhouse.io/acme', 'https://www.linkedin.com/my-items/saved-posts/', 'https://acme.com/jobs/project-manager',
+    // Any other address is the vacancy's id (the user's decision, 2026-12-16), slugs and short numbers included.
+    for (const u of ['https://acme.com/jobs/project-manager', 'https://acme.com/careers/internships-2025', 'https://acme.com/jobs/lisbon-1000', 'https://acme.com/reports/fy2026',
+      'https://acme.com/jobs/fy2026', 'https://acme.com/careers/abc123', 'https://acme.com/office/31873/jobs/pm'])
+      expect(namesOneJob(u)).toBe(true);
+    for (const u of ['https://acme.com/careers', 'https://acme.com/', 'https://acme.com/jobs/', 'https://acme.com/vacancies.html', 'https://boards.greenhouse.io/acme', 'https://www.linkedin.com/my-items/saved-posts/',
       'https://acme.com/jobs?page=2', 'https://jobs.lever.co/acme?team=Engineering', 'https://acme.com/careers/search?q=pm', 'https://x.com/12345/jobs', 'chrome-extension://abc/waiting.html?job=x',
-      'https://acme.com/careers?gclid=abc', 'https://acme.com/careers/internships-2025', 'https://acme.com/jobs/lisbon-1000',
-      'https://www.linkedin.com/feed/update/urn:li:activity:7534542812185358336/', 'https://acme.com/reports/fy2026', 'https://acme.com/news/q12025',
-      'https://acme.com/jobs/fy2026', 'https://acme.com/careers/abc123', 'https://acme.com/careers/team2026', 'https://acme.com/office/31873/jobs/pm'])
+      'https://acme.com/careers?gclid=abc', 'https://www.linkedin.com/feed/update/urn:li:activity:7534542812185358336/'])
       expect(namesOneJob(u)).toBe(false);
   });
   it('names the role of a LinkedIn post: two roles of one post are two vacancies, one role is one', () => {
