@@ -46,11 +46,14 @@ export function watchForms(
   let resume: ResumeFile | undefined;
   /** Of each document, what it filled in. */
   const filled = new Map<string, Record<Confidence, number>>();
-  const give = (port: Port) => {
+  const send = (port: Port, m: PanelMessage) => {
     try {
-      if (plan) port.postMessage({ fill: plan, lang: getLang() } satisfies PanelMessage);
-      if (resume) port.postMessage({ attach: resume } satisfies PanelMessage);
+      port.postMessage(m);
     } catch {} // the page was left just now
+  };
+  const give = (port: Port) => {
+    if (plan) send(port, { fill: plan, lang: getLang() });
+    if (resume) send(port, { attach: resume });
   };
 
   const ports = new Map<string, Port>();
@@ -169,11 +172,7 @@ export function watchForms(
     /** The approved resume, after the plan (each frame attaches it once); undefined: the tab left its vacancy's form. */
     attach: (file: ResumeFile | undefined) => {
       resume = file;
-      ports.forEach((port) => {
-        try {
-          port.postMessage({ attach: file ?? null } satisfies PanelMessage);
-        } catch {} // the page was left just now
-      });
+      ports.forEach((port) => send(port, { attach: file ?? null }));
     },
   });
 }

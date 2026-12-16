@@ -26,7 +26,6 @@ export function useForms() {
   const tabRaw = useRef('');
   const prepNow = useRef<PreparedForm | undefined>(undefined);
   const onVacancy = useRef(false);
-  const retry = useRef(false);
   // Read by the recorder's messages, never shown.
   const now = useRef<{ tabUrl: string; analysed: string; owner?: FormOwner; forms: typeof forms }>({ tabUrl: '', analysed: '', forms: [] });
 
@@ -57,17 +56,12 @@ export function useForms() {
     const p = prepNow.current;
     const key = p && resumeFieldOf(p);
     if (!p || !key || !here(p)) return;
-    retry.current = false;
-    // Asked again: a prep read before the companion had its analysis gets the session id now.
-    Promise.all([loadSettings(), formPrepFor(tabRaw.current)])
-      .then(([s, now]) => resumePdf(s, (now?.id === p.id && now.sessionId) || p.sessionId || p.id))
+    // The companion resolves a clientId (a prep made before it had the analysis); one starting is waited for.
+    loadSettings()
+      .then((s) => resumePdf(s, p.sessionId ?? p.id))
       .then(
         (r) => r.file && here(p) && watch.current?.attach({ key, ...r.file }),
-        (e) => {
-          // Not got (the companion still starting): tried again with the next change of the form.
-          if (e instanceof CompanionOffline) retry.current = true;
-          else void logProblem('resume not attached to the form', e, { site: prepSite(p) });
-        },
+        (e) => void (!(e instanceof CompanionOffline) && logProblem('resume not attached to the form', e, { site: prepSite(p) })),
       );
   }, []);
 
@@ -78,7 +72,7 @@ export function useForms() {
     // Another vacancy's page in this tab: its forms lose this one's resume (the page's too); back on it, sent again.
     // Only when that changes: a record of the form calls this on every change.
     const on = here(prepNow.current);
-    if (prepNow.current && (on !== onVacancy.current || (on && retry.current))) {
+    if (prepNow.current && on !== onVacancy.current) {
       if (on) attachResume();
       else watch.current?.attach(undefined);
     }

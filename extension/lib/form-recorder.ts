@@ -73,9 +73,9 @@ export function recordForms(): void {
   const counts: Record<Confidence, number> = { sure: 0, unsure: 0, unknown: 0 };
   /** The resume the user approved, for its prepared field; the file fields marked red before it came, to try again. */
   let resume: ResumeFile | undefined;
-  const redFiles = new Map<string, string>();
+  const redFiles = new Set<string>();
   /** The inputs the resume was put into: emptied when the tab leaves the vacancy. */
-  const attached: Found[] = [];
+  let attached: Found | undefined;
   let filling = false;
   let fillAgain = false;
   let loaded: Promise<unknown> | undefined;
@@ -169,7 +169,7 @@ export function recordForms(): void {
           // By its own key only: a question alone ("Attach") may be the letter's field too.
           if (f.field.type === 'file' && resume?.key === p.key && f.field.key === p.key) {
             attachFile(f, resume, picked);
-            attached.push(f);
+            attached = f;
             filled.set(f.field.key, [resume.name]);
             markField(f, 'sure', tr('резюме, правки в котором вы приняли', 'the resume whose changes you accepted'));
             counts.sure++;
@@ -179,7 +179,7 @@ export function recordForms(): void {
             if (f.field.required || f.field.type === 'file') {
               markField(f, 'unknown', p.why);
               counts.unknown++;
-              if (f.field.type === 'file') redFiles.set(f.field.key, p.key);
+              if (f.field.type === 'file') redFiles.add(f.field.key);
             }
             continue;
           }
@@ -378,7 +378,8 @@ export function recordForms(): void {
         resume = m.attach ?? undefined;
         if (!resume) {
           // A one-page board keeps the input for the next vacancy: what was put in goes too.
-          for (const { els, box, field } of attached.splice(0)) {
+          if (attached) {
+            const { els, box, field } = attached;
             const el = els[0] as HTMLInputElement;
             el.value = '';
             picked.delete(el);
@@ -387,17 +388,16 @@ export function recordForms(): void {
             filled.delete(field.key);
             tried.delete(field.key);
             counts.sure--;
+            attached = undefined;
             post({ filled: { ...counts } });
           }
           return;
         }
         // Its field was marked red before the resume came: tried again.
-        for (const [key, prepared] of redFiles)
-          if (prepared === resume.key) {
-            redFiles.delete(key);
-            tried.delete(key);
-            counts.unknown--;
-          }
+        if (redFiles.delete(resume.key)) {
+          tried.delete(resume.key);
+          counts.unknown--;
+        }
         if (plan) void fill().catch(failed);
       } else if (!plan) {
         setLang(m.lang);

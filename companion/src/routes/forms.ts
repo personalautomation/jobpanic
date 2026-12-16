@@ -52,7 +52,7 @@ export function formsRoutes(app: Hono) {
     const b = await c.req.json<{ settings: LlmSettings; system: string; user: string }>();
     try {
       const r = await runStructured<ModelFormReply>(b.settings, b.system, b.user, formSchema(), { effort: 'low' });
-      return c.json({ answers: r.result.answers, resumeField: r.result.resume_field, costUsd: r.costUsd });
+      return c.json({ ...r.result, costUsd: r.costUsd });
     } catch (e) {
       return c.json({ error: messageOf(e) }, 500);
     }

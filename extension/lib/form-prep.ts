@@ -135,10 +135,10 @@ async function prepare(s: Settings, row: Omit<MemoryEntry, 'data'>, data: Memory
     facts: c.applicationFacts ?? '', profile: c.profile, resumes: rules?.[RESUMES_FILE],
     vacancy: { company: v.company, title: v.position || v.title, text: row.description, url: where.formUrl }, fields, lang: getLang(),
   });
-  const { answers, resumeField, costUsd } = await deps.answer(system, user);
-  // The model names the resume's file field ("" none); an older companion does not: the panel guesses it then.
-  const resumeKey = resumeField === undefined ? undefined : fields.some((f) => f.type === 'file' && f.key === resumeField) ? resumeField : '';
-  return { ...base, ...where, status: 'ready', fields: readFormAnswers(fields, answers), ...(resumeKey !== undefined && { resumeKey }), costUsd };
+  const { answers, resume_field, costUsd } = await deps.answer(system, user);
+  // The model names the resume's file field ('' none, or one that is not a file field).
+  const resumeKey = fields.some((f) => f.type === 'file' && f.key === resume_field) ? resume_field : '';
+  return { ...base, ...where, status: 'ready', fields: readFormAnswers(fields, answers), resumeKey, costUsd };
 }
 
 /**

@@ -45,7 +45,7 @@ export interface PreparedForm {
   /** Hirify's reveal made for it: kept apart from the user's own, so the Hirify queue still counts it not decided. */
   reveal?: { links: string[]; contacts: string[] };
   fields?: PreparedField[];
-  /** The file field the resume goes to, named by the model ('' none); absent in one prepared before 2026-12-15's change. */
+  /** The file field the resume goes to, named by the model ('' none); absent in one prepared before it did (2026-12-15). */
   resumeKey?: string;
   error?: string;
   costUsd?: number | null;
@@ -195,12 +195,7 @@ export interface ModelFormReply {
   answers: ModelFormAnswer[];
   resume_field: string;
 }
-/** The reply passed on: `resumeField` undefined from a companion older than it. */
-export interface FormReply {
-  answers: ModelFormAnswer[];
-  resumeField?: string;
-  costUsd: number | null;
-}
+export type FormReply = ModelFormReply & { costUsd: number | null };
 
 export interface ModelFormAnswer {
   key: string;

@@ -10,7 +10,7 @@ import { toWindowsPath } from '../config.ts';
 import { applicationOf, ensureApplication, locateCv, prepareCv } from '../cv.ts';
 import { acceptAll, openForReview, openInExplorer, showInFolder } from '../word.ts';
 import { sessionDir } from '../sessions.ts';
-import { type Folders, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, takeForms, inFolderOrder, folderOfSession, jsonOr400, withWindowsFolder, bodyOf } from './common.ts';
+import { type Folders, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, takeForms, inFolderOrder, folderOfSession, jsonOr400, withWindowsFolder, bodyOf, sessionIdOf } from './common.ts';
 
 export function cvRoutes(app: Hono) {
   app.post('/sessions/:id/cv', jsonOr400(async (c) => {
@@ -53,8 +53,9 @@ export function cvRoutes(app: Hono) {
    */
   app.post('/sessions/:id/cv/pdf', jsonOr400(async (c) => {
     const s = await bodyOf<Folders>(c);
-    // Found as the accept finds it: by the vacancy's other analyses too.
-    const ref = applicationOf(sessionDir(sessionsDirOf(s), c.req.param('id')!), rootDirOf(s));
+    // Found as the accept finds it: by the vacancy's other analyses too; a prep made before the session names its clientId.
+    const sessionsDir = sessionsDirOf(s);
+    const ref = applicationOf(sessionDir(sessionsDir, sessionIdOf(sessionsDir, c.req.param('id'))!), rootDirOf(s));
     const docx = ref?.app.readyAt && ref.app.cvFile ? path.join(ref.folder, ref.app.cvFile) : '';
     const file = docx.replace(/\.docx$/i, '.pdf');
     // Only a PDF made after the copy's last change: a failed export leaves an older one under the name.
