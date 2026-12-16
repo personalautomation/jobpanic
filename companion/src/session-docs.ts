@@ -3,7 +3,7 @@
 // found), shown.json (when one made ahead was shown), hirify.json (what Hirify's reveal gave). What the model got and gave stays in the folder as files, for a chat in Claude (docs/storage.md).
 import fs from 'node:fs';
 import path from 'node:path';
-import { put, store, write } from './store.ts';
+import { folderKey, put, readDoc, store, write, writeDoc } from './store.ts';
 import type { SessionMeta } from './sessions.ts';
 import { tr } from '../../shared/i18n.ts';
 
@@ -52,29 +52,32 @@ export const forgetSession = (dir: string) =>
 
 const saved = () => new Set((store().prepare("SELECT session_id FROM session_doc WHERE name = 'meta.json'").all() as { session_id: string }[]).map((r) => r.session_id));
 
+// The sessions folder the database belongs to (the user's decision, 2026-12-16), as its root: set by the first start, and
+// with `npm run root` (scripts/root.ts) when the folders were moved.
+const SESSIONS = 'sessions';
+export const setSessionsDir = (dir: string) => writeDoc(SESSIONS, path.resolve(dir));
+
 /**
  * At each start, by one listing of the sessions folder (the disk is slow): an analysis whose folder was deleted by hand is
- * forgotten (CLAUDE.md: deleted from the log = analysed again). A listing that fails changes nothing; nor does one
- * that misses more than half of the rows (a wrong folder).
+ * forgotten (CLAUDE.md: deleted from the log = analysed again). Nothing is forgotten when the listing fails or is empty, nor
+ * from a folder other than the database's (another one in the settings): `other`.
  */
-export function syncSessions(sessionsDir: string): { refused: number } {
+export function syncSessions(sessionsDir: string): { other: boolean } {
+  const mine = readDoc<string>(SESSIONS);
+  if (mine && folderKey(mine) !== folderKey(sessionsDir)) {
+    console.warn(`the sessions folder ${sessionsDir} is not the database's ${mine}: no analysis forgotten (npm run root, if it was moved)`);
+    return { other: true };
+  }
+  if (!mine) setSessionsDir(sessionsDir);
   let ids: string[];
   try {
     ids = fs.readdirSync(sessionsDir);
   } catch {
-    return { refused: 0 }; // not there (yet): never a deletion
+    return { other: false }; // not there (yet): never a deletion
   }
-  const rows = saved();
   const here = new Set(ids);
-  let gone = [...rows].filter((id) => !here.has(id));
-  // Most of them at once is another folder (a sessions folder changed in the settings), not folders deleted by hand: none
-  // forgotten. A share, not a count: refused ones stay, so a count would refuse every later start too.
-  const refused = gone.length > rows.size / 2 ? gone.length : 0;
-  if (refused) {
-    console.warn(`${refused} analyses not in ${sessionsDir}: not forgotten (too many at once)`);
-    gone = [];
-  }
+  const gone = [...saved()].filter((id) => !here.has(id));
   if (ids.length && gone.length) write(() => gone.forEach((id) => forgetSession(id))); // one transaction: a deletion each took seconds
-  return { refused };
+  return { other: false };
 }
 

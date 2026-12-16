@@ -145,8 +145,8 @@ serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, (i) => {
   console.log(`JobPanic companion on http://localhost:${i.port}, sessions: ${DEFAULT_SESSIONS_DIR}`);
   // Analyses whose folder was deleted by hand are forgotten (one listing of the sessions folder), with the port open.
   if (mine) {
-    const { refused } = syncSessions(sessionsDirOf(settings));
-    if (refused) startProblem('analyses not forgotten at the start', `${refused} analyses are not in the sessions folder: too many to be deleted by hand, so none was forgotten (another folder in the settings?)`);
+    if (syncSessions(sessionsDirOf(settings)).other)
+      startProblem('analyses not forgotten at the start', 'the sessions folder is not the database\'s: no analysis forgotten (npm run root, if it was moved)');
   }
   startPreparing(); // the Hirify queue prepared ahead
   // Folders renamed or deleted by hand (the user's decision, 2026-12-16): said, never made again. Their names (a vacancy's)

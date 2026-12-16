@@ -132,10 +132,10 @@ const ATS_HOSTS = [
 
 /**
  * The address names one vacancy, not a list of them: a LinkedIn job or post; a parameter that names the job; a last path
- * part with its id (5+ digits or a UUID at its start, or at its end 6+ digits, 5 after a title of two words or more, or a requisition id like R1234, JR1234, REQ1234: fewer digits alone may be a year or a postal code; a 6-digit one, rare here, passes; a page's extension .aspx, .html, .php left out); on an ATS, the part after its
+ * part with its id (5+ digits or a UUID at its start, or at its end 5+ digits (berlin-10115 too: the user's decision, 2026-12-16) or a requisition id like R1234, JR1234, REQ1234: fewer digits may be a year; a page's extension .aspx, .html, .php left out); on an ATS, the part after its
  * job prefix (Workable /j/, Recruitee /o/, Breezy /p/); after a part that lists jobs (/job/, /careers/…), an id of letters and digits
- * mixed as the last part (careers-page.com/…/job/QV3W33W8) or a number of 5 digits or more anywhere after it, the title following
- * (tecpartners.co.uk/careers/31873/index7/Tech-Lead): the user's decision, 2026-12-16, recruiters' sites in the Hirify queue.
+ * mixed as the last part (careers-page.com/…/job/QV3W33W8) or a number of 5 digits or more as the next part, whatever follows
+ * (tecpartners.co.uk/careers/31873/index7/Tech-Lead): the user's decisions, 2026-12-16, recruiters' sites in the Hirify queue.
  * Pessimistic: a list linked as a vacancy would join other ones to it.
  */
 export function namesOneJob(url: string): boolean {
@@ -153,15 +153,12 @@ export function namesOneJob(url: string): boolean {
   const before = parts.at(-2) ?? '';
   return (
     ID_PART.test(last) ||
-    /[-_](?:(?:j?r|req)\d{4,}|\d{6,})$/i.test(last) ||
-    // 5 digits after a title of two words or more (the user's decision, 2026-12-15: "senior-project-manager-25557"); after one word
-    // they may be a postal code ("berlin-10115").
-    /^[a-z]+(?:[-_][a-z]+)+[-_]\d{5}$/i.test(last) ||
+    // 5+ digits at its end (the user's decisions: 2026-12-15 "senior-project-manager-25557", 2026-12-16 "berlin-10115" too).
+    /[-_](?:(?:j?r|req)\d{4,}|\d{5,})$/i.test(last) ||
     (isAtsHost(url) && /^[jop]$/i.test(before) && !!last) ||
     (JOBS_PART.test(before) && MIXED_ID.test(last)) ||
-    // A number after a jobs part, the job's title of three words or more last (".../careers/31873/index7/Tech-Lead-Cto"):
-    // a shorter last part may be a postal code and its place (".../jobs/10115/berlin", ".../jobs/10115/berlin-mitte").
-    (/^[a-z]+(?:[-_][a-z]+){2,}$/i.test(last) && parts.some((p, i) => i > 0 && i < parts.length - 1 && /^\d{5,}$/.test(p) && JOBS_PART.test(parts[i - 1]!)))
+    // A number of 5+ digits as its own part after a jobs part is the job's id, whatever follows (the user's decision, 2026-12-16).
+    parts.some((p, i) => i > 0 && /^\d{5,}$/.test(p) && JOBS_PART.test(parts[i - 1]!))
   );
 }
 

@@ -66,12 +66,13 @@ How it works:
   date is brought over by running the companion of commit 2623fb5 once (the start says so in the problem log when the
   database has no vacancy and a folder of the root has an `application.json`).
 - **At each start** `syncSessions` makes one listing of the sessions folder: an analysis whose folder was deleted by hand
-  is forgotten (analysed again, as CLAUDE.md says). A listing that fails forgets nothing; nor does one missing more than
-  half of the rows (an empty one included: another folder in the settings), said in the journal and the problem log. A removal writes nothing into `deleted\`: the row keeps all (there is no undo).
+  is forgotten (analysed again, as CLAUDE.md says). A listing that fails or is empty forgets nothing; nor does a sessions
+  folder other than the database's (the user's decision, 2026-12-16: it remembers it as its root, set by the first start and
+  by `npm run root -- "<folder>" ["<sessions folder>"]`), said in the journal and the problem log. A removal writes nothing into `deleted\`: the row keeps all (there is no undo).
 - **It belongs to one root** (the user's decision, 2026-12-16, a simple check): written by the first request or start that
   names one, followed while the database holds no vacancy (a new install, before the wizard's root); then a request naming
   another root is refused (`ownRoot` in `rootDirOf`), not the start, the settings or the problem log. A moved root is set
-  with `npm run root -- "<folder>"` (`scripts/root.ts`), then a restart. Settled by
+  with `npm run root -- "<folder>"` (`scripts/root.ts`; the sessions folder with it, `<folder>\sessions` unless named), then a restart. Settled by
   the first request that names a root: the problems sync and the configuration go by the settings' root, unchecked.
 - To read it: `cd companion && npm run export` (JSON), or `sqlite3` on the file. A change goes through the extension.
 - `JOBPANIC_DB` points a second companion (tests against a separate one) to a database of its own, without the copy in

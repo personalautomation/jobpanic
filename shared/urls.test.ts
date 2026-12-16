@@ -82,15 +82,17 @@ describe('canonicalUrl: parameters', () => {
     for (const u of ['https://www.linkedin.com/jobs/view/4123456789', 'https://www.linkedin.com/posts/sarah-king_ai-share-7532087381005365250-R_-R/#role=project-manager',
       'https://jobs.lever.co/acme/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d', 'https://boards.greenhouse.io/acme/jobs/5457681008', 'https://acme.com/careers/pm-123456', 'https://acme.com/job?jobId=7', 'https://acme.com/jobs/pm-R1234', 'https://acme.com/jobs/pm_REQ12345',
       'https://jobs.intapeople.com/job/senior-project-manager-25557.aspx', 'https://acme.com/jobs/project-manager-25557',
-      'https://www.careers-page.com/human-power/job/QV3W33W8', 'https://www.tecpartners.co.uk/careers/31873/index7/Tech-Lead-Cto-Permanent-Remote'])
+      'https://www.careers-page.com/human-power/job/QV3W33W8', 'https://www.tecpartners.co.uk/careers/31873/index7/Tech-Lead-Cto-Permanent-Remote',
+      'https://www.tecpartners.co.uk/careers/31873/index7/Tech-Lead', 'https://example.com/jobs/10115/berlin',
+      'https://acme.com/jobs/berlin-10115', 'https://acme.com/jobs/austin-78701'])
       expect(namesOneJob(u)).toBe(true);
     for (const u of ['https://acme.wd3.myworkdayjobs.com/en-US/careers/job/Lisbon/Project-Manager_JR12345', 'https://apply.workable.com/acme/j/AB12CD34EF/', 'https://acme.recruitee.com/o/project-manager'])
       expect(namesOneJob(u)).toBe(true);
     for (const u of ['https://acme.com/careers', 'https://boards.greenhouse.io/acme', 'https://www.linkedin.com/my-items/saved-posts/', 'https://acme.com/jobs/project-manager',
       'https://acme.com/jobs?page=2', 'https://jobs.lever.co/acme?team=Engineering', 'https://acme.com/careers/search?q=pm', 'https://x.com/12345/jobs', 'chrome-extension://abc/waiting.html?job=x',
       'https://acme.com/careers?gclid=abc', 'https://acme.com/careers/internships-2025', 'https://acme.com/jobs/lisbon-1000',
-      'https://acme.com/jobs/berlin-10115', 'https://www.linkedin.com/feed/update/urn:li:activity:7534542812185358336/', 'https://acme.com/jobs/austin-78701', 'https://acme.com/reports/fy2026', 'https://acme.com/news/q12025',
-      'https://acme.com/jobs/fy2026', 'https://example.com/jobs/10115/berlin', 'https://acme.com/jobs/10115/berlin-mitte', 'https://acme.com/careers/abc123', 'https://acme.com/careers/team2026', 'https://acme.com/office/31873/jobs/pm'])
+      'https://www.linkedin.com/feed/update/urn:li:activity:7534542812185358336/', 'https://acme.com/reports/fy2026', 'https://acme.com/news/q12025',
+      'https://acme.com/jobs/fy2026', 'https://acme.com/careers/abc123', 'https://acme.com/careers/team2026', 'https://acme.com/office/31873/jobs/pm'])
       expect(namesOneJob(u)).toBe(false);
   });
   it('names the role of a LinkedIn post: two roles of one post are two vacancies, one role is one', () => {

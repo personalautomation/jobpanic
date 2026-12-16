@@ -79,14 +79,19 @@ it('syncs the analyses at each start: a folder deleted by hand is forgotten, a l
   expect(sessionText(path.join(sessions, 'b'))).toBe('b');
 });
 
-it('forgets no analysis when many are missing at once (another sessions folder)', async () => {
-  const { syncSessions, setSessionDoc, sessionDoc } = await import('./session-docs.ts');
+it('forgets every analysis missing from the database\'s sessions folder, none from another folder', async () => {
+  const { syncSessions, setSessionDoc, sessionDoc, setSessionsDir } = await import('./session-docs.ts');
   const sessions = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sync-')), 'sessions');
+  setSessionsDir(sessions);
   for (let n = 0; n < 12; n++) setSessionDoc(path.join(sessions, `s${n}`), 'meta.json', { url: `https://a.com/${n}` });
-  fs.mkdirSync(path.join(sessions, 's0'), { recursive: true });
-  expect(syncSessions(sessions)).toEqual({ refused: 11 });
+  fs.mkdirSync(path.join(sessions, 'other'), { recursive: true });
+  expect(syncSessions(path.join(path.dirname(sessions), 'elsewhere'))).toEqual({ other: true });
   expect(sessionDoc(path.join(sessions, 's5'), 'meta.json')).toEqual({ url: 'https://a.com/5' });
   for (let n = 0; n < 7; n++) fs.mkdirSync(path.join(sessions, `s${n}`), { recursive: true }); // 5 of 12 deleted by hand
-  expect(syncSessions(sessions)).toEqual({ refused: 0 });
+  expect(syncSessions(sessions)).toEqual({ other: false });
   expect(sessionDoc(path.join(sessions, 's9'), 'meta.json')).toBeUndefined();
+  expect(sessionDoc(path.join(sessions, 's5'), 'meta.json')).toEqual({ url: 'https://a.com/5' });
+  for (let n = 0; n < 7; n++) fs.rmSync(path.join(sessions, `s${n}`), { recursive: true }); // all of them, 'other' left
+  syncSessions(sessions);
+  expect(sessionDoc(path.join(sessions, 's0'), 'meta.json')).toBeUndefined();
 });
