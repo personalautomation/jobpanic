@@ -16,11 +16,11 @@ const JOB_SITE_VALUE = /^(?:www\.)?(?:linkedin|indeed|glassdoor|wellfound|welcom
 const JOB_PART = /^(?:(?:external|internal)?jobs?(?:[_-]?(?:ads?|posts?|postings?|details?|offers?|openings?))?|vacanc(?:y|ies)|positions?|openings?|postings?|requisitions?)$/i;
 /** A page's extension, which says nothing of the job: "pm-25557.aspx" is "pm-25557". */
 export const PAGE_EXT = /\.(?:aspx?|html?|php)$/i;
-/** A path part that starts with a number of 5 digits or more, or with a UUID: 1484063, 1484063-project-manager. */
 /** A path part that lists jobs: what follows it names one (with an id, below). */
 const JOBS_PART = /^(?:jobs?|vacanc(?:y|ies)|careers?|positions?|postings?|openings?|opportunit(?:y|ies))$/i;
 /** An id of letters and digits mixed through it, three of each at least ("QV3W33W8"; not "fy2026", "team2026", "2026q"). */
 const MIXED_ID = /^(?![a-z]+\d+$)(?!\d+[a-z]+$)(?=(?:[a-z]*\d){3})(?=(?:\d*[a-z]){3})[a-z\d]{6,20}$/i;
+/** A path part that starts with a number of 5 digits or more, or with a UUID: 1484063, 1484063-project-manager. */
 const ID_PART = /^(?:\d{5,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-|$)/i;
 
 /**
@@ -159,7 +159,9 @@ export function namesOneJob(url: string): boolean {
     /^[a-z]+(?:[-_][a-z]+)+[-_]\d{5}$/i.test(last) ||
     (isAtsHost(url) && /^[jop]$/i.test(before) && !!last) ||
     (JOBS_PART.test(before) && MIXED_ID.test(last)) ||
-    parts.some((p, i) => i > 0 && i < parts.length - 1 && /^\d{5,}$/.test(p) && JOBS_PART.test(parts[i - 1]!))
+    // A number after a jobs part, the job's title last (".../careers/31873/index7/Tech-Lead-Cto"): without the title it may be
+    // a postal code (".../jobs/10115/berlin").
+    (/^[a-z]+(?:[-_][a-z]+)+$/i.test(last) && parts.some((p, i) => i > 0 && i < parts.length - 1 && /^\d{5,}$/.test(p) && JOBS_PART.test(parts[i - 1]!)))
   );
 }
 

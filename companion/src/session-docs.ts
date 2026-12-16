@@ -45,16 +45,23 @@ const saved = () => new Set((store().prepare("SELECT session_id FROM session_doc
  * forgotten (CLAUDE.md: deleted from the log = analysed again), and a folder with no row yet (one saved before the
  * database) is read in. A listing that fails changes nothing; nor does an empty one while rows exist (a wrong folder).
  */
-export function syncSessions(sessionsDir: string): void {
+export function syncSessions(sessionsDir: string): { refused: number } {
   let ids: string[];
   try {
     ids = fs.readdirSync(sessionsDir);
   } catch {
-    return; // not there (yet): never a deletion
+    return { refused: 0 }; // not there (yet): never a deletion
   }
   const rows = saved();
   const here = new Set(ids);
-  const gone = [...rows].filter((id) => !here.has(id));
+  let gone = [...rows].filter((id) => !here.has(id));
+  // Many at once is another folder (a sessions folder changed in the settings), not folders deleted by hand: none forgotten.
+  // More than 10, or more than a tenth of them (one alone always goes: a small database deletes too).
+  const refused = gone.length > 10 || (gone.length > 1 && gone.length > rows.size / 10) ? gone.length : 0;
+  if (refused) {
+    console.warn(`${refused} analyses not in ${sessionsDir}: not forgotten (too many at once)`);
+    gone = [];
+  }
   const found = ids.filter((id) => !rows.has(id)).flatMap((id) => readSession(path.join(sessionsDir, id)) ?? []);
   // One transaction (720 separate ones took 9 s), the files removed after its commit.
   write(() => {
@@ -62,6 +69,7 @@ export function syncSessions(sessionsDir: string): void {
     for (const f of found) f.store();
   });
   for (const f of found) f.remove();
+  return { refused };
 }
 
 /**

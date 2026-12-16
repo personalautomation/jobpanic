@@ -37,8 +37,8 @@ async function moveReceipts(rootDir: string, d: MailDeps): Promise<Trashed> {
   // Never one whose text is not kept.
   const kept = (m: MailRef) => letterText(m.id) !== null;
   const wanted: { ref?: ApplicationRef; id: string; brief: MailBrief }[] = apps.flatMap((ref) => (ref.app.mail ?? []).filter((m) => trashWanted(m) && kept(m)).map((m) => ({ ref, id: m.id, brief: briefly(m) })));
-  // Of no vacancy: Hirify's refusals (trashLoose).
-  for (const m of readState(rootDir).trashLoose ?? []) if (kept(m)) wanted.push({ id: m.id, brief: briefly(m) });
+  // Of no vacancy: Hirify's refusals (trashLoose), those not trashed yet (one trashed stays listed: taken back, it stays out).
+  for (const m of readState(rootDir).trashLoose ?? []) if (trashWanted(m) && kept(m)) wanted.push({ id: m.id, brief: briefly(m) });
   if (!wanted.length) return { changed: [], moved: 0, letters: [], problems: [], costUsd: 0 };
   const letters: MailBrief[] = [];
   const trashRun = await d.gmail('trash_message', wanted.map(({ id }) => ({ messageId: id })));
@@ -52,7 +52,7 @@ async function moveReceipts(rootDir: string, d: MailDeps): Promise<Trashed> {
     const { ref, id, brief } = wanted[i]!;
     if ('error' in r) return void (failed = r.error);
     letters.push(brief);
-    if (!ref) return void (moved++, changeState(rootDir, (s) => void (s.trashLoose = s.trashLoose?.filter((m) => m.id !== id))));
+    if (!ref) return void (moved++, changeState(rootDir, (s) => s.trashLoose?.filter((m) => m.id === id).forEach((m) => (m.trash = at))));
     ref.app = updateApplication(ref.folder, (a) => a.mail?.filter((m) => m.id === id).forEach((m) => (m.trash = at)));
     changed.add(ref);
     moved++;

@@ -2,7 +2,7 @@
 // (store.ts: `form`), each of its vacancy. A form whose vacancy has no folder yet waits with none (it never makes one: an
 // application given up would look like a prepared one), as does one filled in without an analysis. `npm run export`
 // prints them. Their pages, kept only to look at, are files by the form's id (`<root>\forms\<id>\`, the user's decision,
-// 2026-12-16: large, decided by nobody, and the database is copied after each change): linking a form moves no file.
+// 2026-12-16: large, decided by nobody, and the database is copied a minute after a change): linking a form moves no file.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';

@@ -51,23 +51,25 @@ How it works:
     The vacancy's page shows it; it is never a file.
   - `form` (the record, form.json then; the requests around the presses; its vacancy, none while it waits). Its pages (each
     step's markup, what followed a press) are files by its id, `<root>\forms\<id>\` (the user's decision, 2026-12-16): only
-    looked at, large and growing, and the database is copied to Documents after each change; linking moves no file.
+    looked at, large and growing, and the database is copied to Documents a minute after a change, at most once a minute; linking moves no file.
   - The code sees one `Application` as before: `writeApplication` lays it out over the tables in one transaction, `readApplication`
     and `listApplications` put it together. A write that would give an analysis or a letter to a second vacancy is refused with
     an error, nothing changed: what moves one (a conversation linked elsewhere, two folders joined) takes it out first, in the same transaction.
   - The schema's versions are `MIGRATIONS` in store.ts (`PRAGMA user_version`): a change is a new one, never an edit.
 - **A copy in Documents** (`<Documents>\JobPanic\jobpanic.db`, the folder Windows names, OneDrive's when it moved it;
-  Downloads is not backed up): a minute after a change (at most one a minute) and when the service stops, made with `VACUUM INTO` on the
+  Downloads is not backed up): a minute after a change, at most once a minute, and when the service stops, made with `VACUUM INTO` on the
   Linux disk, copied beside the old one and renamed over it. When the database is missing at the start, it is taken from
   that copy. The worst case is the last minute of changes.
-- **The files of before** are read in at the companion's start, before anything looks for them, and removed:
+- **The files of before** are read in at the companion's start, once its port is open (a refused connection reads as "off"; a request waits
+  meanwhile), before anything else looks for them, and removed:
   `<root>\mail\state.json`, `<root>\audit.jsonl` and `<root>\mail\audit.jsonl` (the older first), `<root>\user-marks.json`,
   `<root>\hirify\prepared.json` and `decisions.json` (`importState`, `importAudit`, `importUserMarks`, `importHirify`),
-  `application.json` of every folder of the root (`importApplications`), then, at every start (nothing to read in costs
-  one listing: 2 ms for 720 analyses), the `vacancy.md` and `master.json` of a vacancy folder whose vacancy has no text yet
+  `application.json` of every folder of the root (`importApplications`), then, at every start (with nothing to read in: a
+  listing of the root, of the sessions folder and of each vacancy folder's `mail\` and `forms\`, a few seconds on `/mnt/c`), the `vacancy.md` and `master.json` of a vacancy folder whose vacancy has no text yet
   (`analysis-session.txt`, a list of its analyses, removed: `importVacancyTexts`), and `syncSessions`: one listing of the
   sessions folder; an analysis whose folder was deleted by hand is forgotten (analysed again, as CLAUDE.md says; a
-  listing that fails, or an empty one while rows exist, forgets nothing), and a folder without a row is read in whole or
+  listing that fails, an empty one while rows exist, or one missing more than 10 of them or more than a tenth (another
+  folder in the settings) forgets nothing, said in the journal and the problem log), and a folder without a row is read in whole or
   not at all: its `vacancy.md`, `meta.json` (last), `source.json`, `source-web.json`, `shown.json`, `hirify.json`; one
   whose meta.json cannot be read keeps its files for the next start (an old `form-prep.json` is left: nothing reads it).
   All in one transaction, the files removed after it (720 synthetic analyses: 0.45 s on the Linux disk; on `/mnt/c` the

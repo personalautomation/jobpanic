@@ -9,8 +9,7 @@ import { type ApplicationRef, masterLines } from './applications.ts';
 import { masterPath } from './cv.ts';
 import { lineText, paragraphStyle, paragraphs } from './docx-xml.ts';
 
-/** The template's lines (CvLine[]) when the copy was made: the template may be edited later. */
-
+/** A line of a resume: the template's lines when the copy was made are kept (`masterLines`): the template may be edited later. */
 export interface CvLine {
   text: string;
   style?: string;

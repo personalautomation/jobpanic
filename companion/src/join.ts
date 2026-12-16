@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
 import { canonicalUrl, sameLink } from '../../shared/urls.ts';
-import { type Application, type ApplicationRef, hasAddress, listing, onDisk, updateApplication, writeApplication } from './applications.ts';
+import { type Application, type ApplicationRef, hasAddress, listing, masterLines, onDisk, setMasterLines, updateApplication, writeApplication } from './applications.ts';
 import { store, write } from './store.ts';
 import { setMainUrl } from './main-url.ts';
 import { savedSessions, vacancyGroup } from './vacancy-match.ts';
@@ -72,6 +72,9 @@ export function joinFolders(main: ApplicationRef, dup: ApplicationRef, sessionsD
     store()
       .prepare('UPDATE vacancy SET duplicate_of = (SELECT id FROM vacancy WHERE folder = ?) WHERE duplicate_of = (SELECT id FROM vacancy WHERE folder = ?)')
       .run(path.basename(main.folder), path.basename(dup.folder));
+    // The resume's template lines go with it: the differences of earlier applications are read against them.
+    const lines = copied ? masterLines(dup.folder) : null;
+    if (lines) setMasterLines(main.folder, lines);
     return updateApplication(main.folder, (a) => {
       if (copied) Object.assign(a, { cvFile: d.cvFile, cvSessionId: d.cvSessionId, masterFile: d.masterFile, chosenTemplate: d.chosenTemplate });
       for (const k of ['cvSessionId', 'masterFile', 'chosenTemplate'] as const) if (a[k] === undefined) delete a[k];

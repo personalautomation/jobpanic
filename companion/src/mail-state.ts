@@ -68,7 +68,8 @@ export interface State {
   workLabelName?: string;
   /**
    * Hirify's refusals of applications that are no vacancy here (sent on Hirify without an analysis): to the trash in Gmail
-   * (the user's decision, 2026-12-03), their texts saved first (letter_text); tried again by each check.
+   * (the user's decision, 2026-12-03), their texts saved first (letter_text); tried again by each check. Kept once
+   * trashed (`trash` its time): one taken back from the trash is never trashed again.
    */
   trashLoose?: MailRef[];
   /** The threads linked before labels were set have been given theirs. */

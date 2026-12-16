@@ -126,7 +126,14 @@ sendRoutes(app);
 sourceRoutes(app);
 vacancyRoutes(app);
 hirifyRoutes(app);
-// The files kept before the database (store.ts): read in before anything looks for them.
+formsRoutes(app);
+
+/** A problem found at the start, one entry a day (not one a restart); never a vacancy's name. */
+function startProblem(what: string, error: string): void {
+  const now = new Date().toISOString();
+  saveProblems(rootDir, [{ at: `${now.slice(0, 10)}T00:00:00.000Z`, lastAt: now, count: 1, expected: false, where: 'companion', build: VERSION.commit, what, error }]);
+}
+
 const settings = savedSettings() ?? {};
 const rootDir = rootPathOf(settings);
 const mine = (() => {
@@ -137,39 +144,39 @@ const mine = (() => {
     return false;
   }
 })();
-if (mine) {
-  importApplications(rootDir);
-  const folders = allFolders().map((f) => path.join(rootDir, f));
-  // Each start, at the cost of one listing when nothing is left to read in (/mnt/c is slow).
-  importVacancyTexts(folders);
-  syncSessions(sessionsDirOf(settings));
-  importLetters(rootDir, folders);
-  importForms(rootDir, folders);
-  importState(rootDir);
-  importAudit(rootDir);
-  importUserMarks(rootDir);
-  importHirify(rootDir);
-}
 backupOnExit();
-startPreparing(); // the Hirify queue prepared ahead
-// Folders renamed or deleted by hand (the user's decision, 2026-12-16): said, never made again. Their names (a vacancy's)
-// only in the service's journal, not in the problem log.
-try {
-  const here = new Set(fs.readdirSync(rootDir));
-  const gone = mine ? allFolders().filter((f) => !here.has(f)) : [];
-  if (gone.length) {
-    console.warn(`vacancy folders not found in ${rootDir}: ${gone.join('; ')}`);
-    const now = new Date().toISOString();
-    const day = `${now.slice(0, 10)}T00:00:00.000Z`; // one entry a day, not one a restart
-    saveProblems(rootDir, [{ at: day, lastAt: now, count: 1, expected: false, where: 'companion', build: VERSION.commit, what: 'vacancy folders not found at the start', error: `${gone.length} folder(s) renamed or deleted by hand: their names are in the companion's journal` }]);
-  }
-} catch (e) {
-  console.warn(`vacancy folders not checked: ${errorText(e)}`);
-}
-formsRoutes(app);
 
 serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, (i) => {
   console.log(`JobPanic companion on http://localhost:${i.port}, sessions: ${DEFAULT_SESSIONS_DIR}`);
+  // The files kept before the database (store.ts), read in with the port open (a refused connection reads as "off"), before
+  // anything else looks for them.
+  if (mine) {
+    importApplications(rootDir);
+    const folders = allFolders().map((f) => path.join(rootDir, f));
+    // Each start, at the cost of one listing when nothing is left to read in (/mnt/c is slow).
+    importVacancyTexts(folders);
+    const { refused } = syncSessions(sessionsDirOf(settings));
+    if (refused) startProblem('analyses not forgotten at the start', `${refused} analyses are not in the sessions folder: too many to be deleted by hand, so none was forgotten (another folder in the settings?)`);
+    importLetters(rootDir, folders);
+    importForms(rootDir, folders);
+    importState(rootDir);
+    importAudit(rootDir);
+    importUserMarks(rootDir);
+    importHirify(rootDir);
+  }
+  startPreparing(); // the Hirify queue prepared ahead
+  // Folders renamed or deleted by hand (the user's decision, 2026-12-16): said, never made again. Their names (a vacancy's)
+  // only in the service's journal, not in the problem log.
+  try {
+    const here = new Set(fs.readdirSync(rootDir));
+    const gone = mine ? allFolders().filter((f) => !here.has(f)) : [];
+    if (gone.length) {
+      console.warn(`vacancy folders not found in ${rootDir}: ${gone.join('; ')}`);
+      startProblem('vacancy folders not found at the start', `${gone.length} folder(s) renamed or deleted by hand: their names are in the companion's journal`);
+    }
+  } catch (e) {
+    console.warn(`vacancy folders not checked: ${errorText(e)}`);
+  }
   // The first search reads every saved session from the slow Windows disk (1.5 s and growing): do it now,
   // not in the first analysis. Best effort; other folders from the settings are read on first use.
   try {

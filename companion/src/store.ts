@@ -1,12 +1,11 @@
 // The companion's data (the user's decision, 2026-12-16): SQLite on the Linux disk, ~/.local/state/jobpanic/jobpanic.db,
 // the master copy: the vacancies' applications and texts, the letters with their texts, the recorded forms, the analyses'
-// vacancy texts, the mail check's state and the audit journal, the user's marks without a folder, the Hirify queue, and a
-// cache of the saved analyses. Files on the Windows disk stay only for what Word, a form or a chat in Claude opens
+// texts and state, the mail check's state and the audit journal, the user's marks without a folder, and the Hirify queue. Files on the Windows disk stay only for what Word, a form or a chat in Claude opens
 // (resumes and changes.md, the analyses' other files), and the configuration and the problem log (made to be read and edited). /mnt/c costs 3-4 ms a file from WSL; this is local.
 // Only the companion writes it, one process, with the synchronous node:sqlite: a read-change-write is never split.
-// A copy goes to the Windows Documents folder (OneDrive backs it up; Downloads is not), a minute after a change (at most one a minute) and
+// A copy goes to the Windows Documents folder (OneDrive backs it up; Downloads is not), a minute after a change, at most once a minute, and
 // when the companion stops; a missing database is taken from it at the start.
-import { execFileSync } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -60,7 +59,7 @@ export const MIGRATIONS = [
    DROP TABLE session_cache;
    CREATE TABLE vacancy_master (vacancy_id INTEGER PRIMARY KEY REFERENCES vacancy(id) ON DELETE CASCADE, lines TEXT NOT NULL);`,
   // The forms' pages are files again, by the form's id (forms.ts, the user's decision, 2026-12-16: only to look at, large,
-  // and the database is copied after each change). No database held any yet (this branch never ran on real data): dropped.
+  // and the database is copied a minute after a change, at most once a minute). No database held any yet (this branch never ran on real data): dropped.
   `DROP TABLE form_page;
    DELETE FROM session_doc WHERE name = 'form-prep.json';`,
 ];
@@ -121,20 +120,27 @@ export const writeDoc = (key: string, value: unknown) =>
 // The copy in Documents. Not in tests, nor in a companion with a database of its own (JOBPANIC_DB).
 const backups = FILE !== ':memory:' && !process.env.JOBPANIC_DB;
 let documents: string | undefined;
-/** <Documents>\JobPanic\jobpanic.db: the folder as Windows names it (OneDrive moves it), else the usual one. */
+const PS = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
+// UTF-8, not the console's code page: a Cyrillic user name or «Документы».
+const PS_ARGS = ['-NoProfile', '-Command', "[Console]::OutputEncoding = [Text.Encoding]::UTF8; [Environment]::GetFolderPath('MyDocuments')"];
+const PS_OPTIONS = { encoding: 'utf8', timeout: 20_000 } as const;
+const documentsOf = (out: string) => (documents = out.trim() ? toLinuxPath(out.trim()) : path.join(WIN_HOME, 'Documents'));
+const fileIn = (dir: string) => path.join(dir, 'JobPanic', 'jobpanic.db');
+
+/** <Documents>\JobPanic\jobpanic.db: the folder as Windows names it (OneDrive moves it), else the usual one. Blocks: the start and the stop only. */
 function backupFile(): string {
   if (!documents)
     try {
-      const ps = '/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe';
-      // UTF-8, not the console's code page: a Cyrillic user name or «Документы».
-      const command = "[Console]::OutputEncoding = [Text.Encoding]::UTF8; [Environment]::GetFolderPath('MyDocuments')";
-      const out = execFileSync(ps, ['-NoProfile', '-Command', command], { encoding: 'utf8', timeout: 20_000 }).trim();
-      documents = out ? toLinuxPath(out) : path.join(WIN_HOME, 'Documents');
+      documentsOf(execFileSync(PS, PS_ARGS, PS_OPTIONS));
     } catch {
-      documents = path.join(WIN_HOME, 'Documents');
+      documentsOf('');
     }
-  return path.join(documents, 'JobPanic', 'jobpanic.db');
+  return fileIn(documents!);
 }
+
+/** The same, without blocking the requests (PowerShell takes a second or more). */
+const backupFileSoon = (): Promise<string> =>
+  documents ? Promise.resolve(fileIn(documents)) : new Promise((done) => execFile(PS, PS_ARGS, PS_OPTIONS, (e, out) => done(fileIn(documentsOf(e ? '' : out)))));
 
 function restore(): void {
   if (!backups) return;
@@ -158,21 +164,39 @@ export function backup(): void {
   fs.rmSync(local, { force: true });
 }
 
+/** The same while the companion runs: only `VACUUM INTO` on the Linux disk blocks; the copy to /mnt/c does not. */
+async function backupInBackground(): Promise<void> {
+  const local = `${FILE}.backup`;
+  fs.rmSync(local, { force: true });
+  db!.prepare('VACUUM INTO ?').run(local);
+  const copy = await backupFileSoon();
+  await fs.promises.mkdir(path.dirname(copy), { recursive: true });
+  await fs.promises.copyFile(local, `${copy}.tmp`);
+  await fs.promises.rename(`${copy}.tmp`, copy);
+  await fs.promises.rm(local, { force: true });
+}
+
 let timer: NodeJS.Timeout | undefined;
-/** Changed since the last copy that worked. */
+/** Changed since the last copy made (a change during a copy waits for the next one). */
 let dirty = false;
+/** A copy on its way: never two at once. */
+let copying = false;
 function backupSoon(): void {
   if (!backups) return;
   dirty = true;
   if (timer) return; // a minute after the first change, not the last: a companion always busy still copies
   timer = setTimeout(() => {
     timer = undefined;
-    try {
-      backup();
-      dirty = false;
-    } catch (e) {
-      console.warn(`database not copied to Documents: ${(e as Error)?.message}`); // tried again with the next change
-    }
+    if (copying) return backupSoon(); // the next minute
+    if (!db) return;
+    copying = true;
+    dirty = false;
+    backupInBackground()
+      .catch((e) => {
+        dirty = true; // tried again with the next change
+        console.warn(`database not copied to Documents: ${(e as Error)?.message}`);
+      })
+      .finally(() => (copying = false));
   }, 60_000).unref();
 }
 

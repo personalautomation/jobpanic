@@ -142,3 +142,12 @@ it('syncs the analyses at each start: a folder deleted by hand is forgotten, one
   expect(sessionDoc(path.join(sessions, 'a'), 'meta.json')).toBeUndefined();
   expect(() => sessionText(path.join(sessions, 'a'))).toThrow();
 });
+
+it('forgets no analysis when many are missing at once (another sessions folder)', async () => {
+  const { syncSessions, setSessionDoc, sessionDoc } = await import('./session-docs.ts');
+  const sessions = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sync-')), 'sessions');
+  for (let n = 0; n < 12; n++) setSessionDoc(path.join(sessions, `s${n}`), 'meta.json', { url: `https://a.com/${n}` });
+  fs.mkdirSync(path.join(sessions, 's0'), { recursive: true });
+  expect(syncSessions(sessions)).toEqual({ refused: 11 });
+  expect(sessionDoc(path.join(sessions, 's5'), 'meta.json')).toEqual({ url: 'https://a.com/5' });
+});
