@@ -1,11 +1,9 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { type LinkedLetter, type MailBrief, type MailKind, type MailRef, type SavedLetter, trashable } from '../../shared/mail.ts';
 import { addressesIn } from '../../shared/mail-address.ts';
 import { applyClick, applyMark } from '../../shared/marks.ts';
 import { type Application, type ApplicationRef, shownSession, updateApplication } from './applications.ts';
 import { addEmails } from './mail-contacts.ts';
-import { readIn, store, write } from './store.ts';
+import { store, write } from './store.ts';
 import { type JudgedLetter, type Question, type State, briefly, changeState, ownOf, pair, toLabel } from './mail-state.ts';
 
 // ---- Saving
@@ -93,26 +91,6 @@ export function readLetter(m: Pick<MailRef, 'id'>): SavedLetter | null {
 
 /** A saved letter's sender, recipients and text, for the addresses in them. */
 export const savedText = (m: MailRef) => [m.from, ...Object.values(readLetter(m) ?? {})].join('\n');
-
-/**
- * The texts saved as files before the database (`mail\*.md` of each vacancy folder,
- * `<root>\mail\unlinked` and `<root>\mail\hirify`), read in and removed (store.ts, `readIn`): by the id their name ends with.
- */
-export function importLetters(rootDir: string, folders: string[]): void {
-  for (const dir of [path.join(rootDir, 'mail', 'unlinked'), path.join(rootDir, 'mail', 'hirify'), ...folders.map((f) => path.join(f, 'mail'))]) {
-    let names: string[];
-    try {
-      names = fs.readdirSync(dir);
-    } catch {
-      continue; // none
-    }
-    for (const name of new Set(names.map((n) => n.replace(/\.importing$/, '')).filter((n) => n.endsWith('.md'))))
-      readIn(path.join(dir, name), (text) => setText(name.slice(name.lastIndexOf('_') + 1, -3), text));
-    try {
-      fs.rmdirSync(dir); // when empty
-    } catch {}
-  }
-}
 
 /** The letters as they are in the application now (moved to the trash since). */
 export const refreshed = (list: LinkedLetter[], apps: ApplicationRef[]): LinkedLetter[] => {

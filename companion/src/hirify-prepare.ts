@@ -6,7 +6,6 @@
 // stays unread in Telegram and in the queue, and its analysis is no repeat of itself and stays off the dashboard until
 // the window has shown it (`shown.json` of session-docs.ts). The master copy is the database (store.ts: an item a row,
 // the window's decisions a document) and the sessions.
-import path from 'node:path';
 import { AHEAD, type Decisions, type HirifyDecisions, type Prepared, type QueueItem, decisionsOf, itemKey, letterPage, mailItem } from '../../shared/hirify.ts';
 import { HirifyGone, readHirifyVacancy } from './hirify-vacancy.ts';
 import { inLang } from './lang.ts';
@@ -25,7 +24,7 @@ import { canonicalUrl } from '../../shared/urls.ts';
 import { isRevealed } from './telegram-send.ts';
 import { syncUserMarks } from './user-marks.ts';
 import { messageOf } from '../../shared/problems.ts';
-import { put, readDoc, readIn, store, write, writeDoc } from './store.ts';
+import { put, readDoc, store, write, writeDoc } from './store.ts';
 
 const DECISIONS = 'hirify-decisions';
 export const readDecisions = (): HirifyDecisions => ({ seen: [], ...readDoc<Partial<HirifyDecisions>>(DECISIONS) });
@@ -39,12 +38,6 @@ function update(key: string, p: Partial<Prepared> & Pick<Prepared, 'messageId' |
     const row = store().prepare('SELECT body FROM hirify_item WHERE key = ?').get(key) as { body: string } | undefined;
     putPrepared(key, { ...({ status: 'waiting' } as const), ...(row && JSON.parse(row.body)), ...p });
   });
-}
-
-/** At the start: <root>\hirify\prepared.json and decisions.json of before the database read in and removed. */
-export function importHirify(rootDir: string): void {
-  readIn(path.join(rootDir, 'hirify', 'prepared.json'), (text) => write(() => Object.entries(JSON.parse(text) as Record<string, Prepared>).forEach(([k, p]) => putPrepared(k, p))));
-  readIn(path.join(rootDir, 'hirify', 'decisions.json'), (text) => writeDecisions(JSON.parse(text)));
 }
 
 /** The queue as the window has it: Hirify's vacancies and the letters, by date. */

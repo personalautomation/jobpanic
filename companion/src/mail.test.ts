@@ -8,7 +8,7 @@ import { answerMail, checkMail, mailProgress } from './mail.ts';
 import { type Judgement, type MailDeps, changeState, decideOffer, mailOffers, ownOf, readState, offerOf } from './mail-state.ts';
 import { store } from './store.ts';
 import { daySearches, inviteLine } from './mail-read.ts';
-import { importLetters, readLetter } from './mail-save.ts';
+import { readLetter } from './mail-save.ts';
 import { readAudit } from './audit.ts';
 import { mailAudit } from './mail-audit.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
@@ -1299,16 +1299,3 @@ it('keeps of the model only a time that is one', () => {
   expect(f('2026-12-09', { cancelled: true, unsure: true })).toEqual({ asks: false, meeting: { at: '2026-12-09', cancelled: true, unsure: true } });
 });
 
-it('reads in the letters kept as files before the database', () => {
-  const folder = application('Perle', 'Lead');
-  const md = (to: string, text: string) => `# Hi\n\nFrom: a@perle.com\nTo: ${to}\nDate: 2026-12-01\nGmail: u\n\n${text}\n`;
-  fs.mkdirSync(path.join(folder, 'mail'), { recursive: true });
-  fs.writeFileSync(path.join(folder, 'mail', '2026-12-01_100000_perle.com_m1.md'), md('me@gmail.com', 'Hello'));
-  fs.mkdirSync(path.join(root, 'mail', 'unlinked'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'mail', 'unlinked', '2026-12-01_100000_x.com_m2.md'), md('me', 'Bye'));
-  importLetters(root, [folder]);
-  expect(readLetter({ id: 'm1' })).toEqual({ to: 'me@gmail.com', text: 'Hello' });
-  expect(readLetter({ id: 'm2' })!.text).toBe('Bye');
-  expect(fs.existsSync(path.join(folder, 'mail'))).toBe(false);
-  expect(fs.existsSync(path.join(root, 'mail', 'unlinked'))).toBe(false);
-});

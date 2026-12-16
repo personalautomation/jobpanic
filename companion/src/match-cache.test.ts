@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { type Application, findApplication, importApplications, listApplications, setVacancyText, writeApplication } from './applications.ts';
+import { type Application, findApplication, setVacancyText, writeApplication } from './applications.ts';
 import { findMatches, findSession } from './vacancy-match.ts';
 import { forgetSession, setSessionDoc } from './session-docs.ts';
 import { putText } from './test-texts.ts';
@@ -55,18 +55,6 @@ describe('an id that is not found', () => {
     expect(findSession(root, '..')).toBeNull();
   });
 
-  it('reads in the application found at the start (made before the database, a folder moved back), leaves a broken one', () => {
-    save('sessions');
-    fs.writeFileSync(path.join(root, 'desktop.ini'), '');
-    for (const name of ['Acme (PM)', 'Beta (PM)']) fs.mkdirSync(path.join(root, name));
-    fs.writeFileSync(path.join(root, 'Acme (PM)', 'application.json'), '{"sessionIds": [');
-    fs.writeFileSync(path.join(root, 'Beta (PM)', 'application.json'), '{"sessionIds": ["S1"]}');
-    importApplications(root);
-    expect(listApplications(root)).toEqual([{ folder: path.join(root, 'Beta (PM)'), app: { sessionIds: ['S1'], urls: [] } }]);
-    expect(fs.existsSync(path.join(root, 'Beta (PM)', 'application.json'))).toBe(false);
-    expect(fs.existsSync(path.join(root, 'Acme (PM)', 'application.json'))).toBe(true);
-    importApplications(path.join(root, 'gone')); // no root: nothing
-  });
 });
 
 describe('findApplication over vacancy folders', () => {

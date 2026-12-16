@@ -36,25 +36,6 @@ it('keeps the audit journal only added to', () => {
   expect(() => d.exec("UPDATE audit SET body = 'x'")).toThrow(/only added to/);
 });
 
-it('reads a file of before in once, leaves one it cannot read, and takes back one cut off before it was read in', async () => {
-  const { readIn } = await import('./store.ts');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aa-readin-'));
-  const file = path.join(dir, 'x.json');
-  const got: string[] = [];
-  fs.writeFileSync(file, '{"a":1}');
-  expect(readIn(file, (t) => got.push(JSON.parse(t).a))).toBe(true);
-  expect(readIn(file, (t) => got.push(t))).toBe(false);
-  expect(got).toEqual([1]);
-  expect(fs.readdirSync(dir)).toEqual([]);
-  fs.writeFileSync(file, '{"a":');
-  expect(readIn(file, (t) => JSON.parse(t))).toBe(false);
-  expect(fs.readdirSync(dir)).toEqual(['x.json']);
-  fs.renameSync(file, `${file}.importing`);
-  fs.writeFileSync(`${file}.importing`, '{"a":2}');
-  expect(readIn(file, (t) => got.push(JSON.parse(t).a))).toBe(true);
-  expect(got).toEqual([1, 2]);
-});
-
 it('belongs to one root: a request naming another is refused', async () => {
   const { ownRoot, setRoot } = await import('./store.ts');
   expect(ownRoot('/any')).toBe('/any');
@@ -65,7 +46,7 @@ it('belongs to one root: a request naming another is refused', async () => {
   expect(ownRoot('/moved')).toBe('/moved');
 });
 
-it('moves the addresses of before into the vacancy\'s body, and reads in the texts of the vacancies and analyses once', async () => {
+it('moves the addresses of before into the vacancy\'s body', async () => {
   const { DatabaseSync } = await import('node:sqlite');
   const { MIGRATIONS } = await import('./store.ts');
   const d = new DatabaseSync(':memory:');
@@ -79,69 +60,23 @@ it('moves the addresses of before into the vacancy\'s body, and reads in the tex
     { title: 'Dir', urls: [] },
   ]);
   expect(d.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name IN ('vacancy_url', 'vacancy_email')").get()).toEqual({ n: 0 });
-
-  const { importVacancyTexts, vacancyText } = await import('./applications.ts');
-  const { savedSessions } = await import('./vacancy-match.ts');
-  const { sessionText } = await import('./session-docs.ts');
-  const { syncSessions, sessionDoc } = await import('./session-docs.ts');
-  const { masterLines } = await import('./applications.ts');
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'texts-'));
-  const folder = path.join(root, 'Acme (PM)');
-  const session = path.join(root, 'sessions', 's1');
-  fs.mkdirSync(folder);
-  fs.mkdirSync(session, { recursive: true });
-  writeApplication(folder, app({}));
-  fs.writeFileSync(path.join(folder, 'vacancy.md'), '## Описание\n\nfolder');
-  fs.writeFileSync(path.join(folder, 'master.json'), '[{"text":"PM"}]');
-  fs.writeFileSync(path.join(folder, 'analysis-session.txt'), 'Анализ вакансии: C:\\…');
-  fs.writeFileSync(path.join(session, 'vacancy.md'), '## Описание\n\nsession');
-  fs.writeFileSync(path.join(session, 'meta.json'), '{"status":"ok","url":"https://a.com/1","createdAt":"2026-12-01"}');
-  fs.writeFileSync(path.join(session, 'shown.json'), '{"at":"2026-12-02"}');
-  fs.writeFileSync(path.join(session, 'report.md'), 'stays'); // what the model gave stays a file
-  const half = path.join(root, 'sessions', 's2'); // written up to its meta: not a saved analysis
-  fs.mkdirSync(half);
-  fs.writeFileSync(path.join(half, 'vacancy.md'), 'half');
-  fs.writeFileSync(path.join(root, 'sessions', 'desktop.ini'), '');
-  importVacancyTexts([folder]);
-  syncSessions(path.join(root, 'sessions'));
-  expect(fs.readdirSync(folder)).toEqual([]);
-  expect(fs.readdirSync(session)).toEqual(['report.md']);
-  expect([vacancyText(folder), sessionText(session)]).toEqual(['## Описание\n\nfolder', '## Описание\n\nsession']);
-  expect(masterLines(folder)).toEqual([{ text: 'PM' }]);
-  expect(sessionDoc(session, 'shown.json')).toEqual({ at: '2026-12-02' });
-  expect(savedSessions(path.join(root, 'sessions')).map((s) => s.id)).toEqual(['s1']); // the meta's row is the marker
-  expect(() => sessionText(path.join(root, 'sessions', 'none'))).toThrow();
 });
 
-it('syncs the analyses at each start: a folder deleted by hand is forgotten, one whose meta.json cannot be read waits', async () => {
-  const { syncSessions, sessionDoc } = await import('./session-docs.ts');
-  const { sessionText } = await import('./session-docs.ts');
+it('syncs the analyses at each start: a folder deleted by hand is forgotten, a listing that fails forgets nothing', async () => {
+  const { syncSessions, setSessionDoc, setSessionText, sessionText } = await import('./session-docs.ts');
   const sessions = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sync-')), 'sessions');
-  const make = (id: string, meta: string) => {
-    fs.mkdirSync(path.join(sessions, id), { recursive: true });
-    fs.writeFileSync(path.join(sessions, id, 'vacancy.md'), id);
-    fs.writeFileSync(path.join(sessions, id, 'meta.json'), meta);
-  };
   syncSessions(sessions); // no folder (the disk not ready): nothing happens
-  make('a', '{"url":"https://a.com/1"}');
-  make('b', '{"url": broken');
-  syncSessions(sessions);
-  expect(sessionDoc(path.join(sessions, 'a'), 'meta.json')).toEqual({ url: 'https://a.com/1' });
-  expect(sessionDoc(path.join(sessions, 'b'), 'meta.json')).toBeUndefined();
-  expect(fs.readdirSync(path.join(sessions, 'b')).sort()).toEqual(['meta.json', 'vacancy.md']); // nothing stored, nothing removed
-  // A second start reads nothing of a saved one: a file put there is left alone.
-  fs.writeFileSync(path.join(sessions, 'a', 'shown.json'), '{"at":"x"}');
-  fs.writeFileSync(path.join(sessions, 'b', 'meta.json'), '{"url":"https://b.com/1"}'); // fixed: read in now
-  syncSessions(sessions);
-  expect(sessionDoc(path.join(sessions, 'a'), 'shown.json')).toBeUndefined();
-  expect(sessionText(path.join(sessions, 'b'))).toBe('b');
-  // Deleted by hand: forgotten; a listing that fails forgets nothing.
+  for (const id of ['a', 'b']) {
+    fs.mkdirSync(path.join(sessions, id), { recursive: true });
+    setSessionText(path.join(sessions, id), id);
+    setSessionDoc(path.join(sessions, id), 'meta.json', { url: `https://${id}.com/1` });
+  }
   fs.rmSync(path.join(sessions, 'a'), { recursive: true });
   syncSessions(path.join(sessions, 'missing'));
   expect(sessionText(path.join(sessions, 'a'))).toBe('a');
   syncSessions(sessions);
-  expect(sessionDoc(path.join(sessions, 'a'), 'meta.json')).toBeUndefined();
   expect(() => sessionText(path.join(sessions, 'a'))).toThrow();
+  expect(sessionText(path.join(sessions, 'b'))).toBe('b');
 });
 
 it('forgets no analysis when many are missing at once (another sessions folder)', async () => {

@@ -29,7 +29,7 @@
   `companion/src/applications.ts`) is a row of the companion's database by the folder's name, not a file (the user's decision,
   2026-12-16: reading the ~200 `application.json` on /mnt/c took a second a request; `companion/src/store.ts`, `~/.local/state/jobpanic/jobpanic.db`,
   docs/storage.md). A folder renamed or deleted by hand keeps its row under the old name (the user's decision,
-  2026-12-16): the companion says so at its start (the problem log, the names in its journal) and never makes a folder under that name
+  2026-12-16): the companion never makes a folder under that name
   again (a letter of it is listed without its text); rename folders only through the vacancy's page, or not at all. `npm run export` (companion) prints them all to read. Found as `applicationOf` says (below).
 - One link of the vacancy is the main one, shown everywhere its link is (the user's decision, 2026-12-02): `mainUrl` in the application
   (`companion/src/main-url.ts`, `{ url, why }`): the confirmed original posting (`original`: the page of an analysis with `sourceOf`, not one another

@@ -60,32 +60,19 @@ How it works:
   Downloads is not backed up): a minute after a change, at most once a minute, and when the service stops, made with `VACUUM INTO` on the
   Linux disk, copied beside the old one and renamed over it. When the database is missing at the start, it is taken from
   that copy. The worst case is the last minute of changes.
-- **The files of before** are read in at the companion's start, once its port is open (a refused connection reads as "off"; a request waits
-  meanwhile), before anything else looks for them, and removed:
-  `<root>\mail\state.json`, `<root>\audit.jsonl` and `<root>\mail\audit.jsonl` (the older first), `<root>\user-marks.json`,
-  `<root>\hirify\prepared.json` and `decisions.json` (`importState`, `importAudit`, `importUserMarks`, `importHirify`),
-  `application.json` of every folder of the root (`importApplications`), then, at every start (with nothing to read in: a
-  listing of the root, of the sessions folder and of each vacancy folder's `mail\` and `forms\`, a few seconds on `/mnt/c`), the `vacancy.md` and `master.json` of a vacancy folder whose vacancy has no text yet
-  (`analysis-session.txt`, a list of its analyses, removed: `importVacancyTexts`), and `syncSessions`: one listing of the
-  sessions folder; an analysis whose folder was deleted by hand is forgotten (analysed again, as CLAUDE.md says; a
-  listing that fails, an empty one while rows exist, or one missing more than 10 of them or more than a tenth (another
-  folder in the settings) forgets nothing, said in the journal and the problem log), and a folder without a row is read in whole or
-  not at all: its `vacancy.md`, `meta.json` (last), `source.json`, `source-web.json`, `shown.json`, `hirify.json`; one
-  whose meta.json cannot be read keeps its files for the next start (an old `form-prep.json` is left: nothing reads it).
-  All in one transaction, the files removed after it (720 synthetic analyses: 0.45 s on the Linux disk; on `/mnt/c` the
-  reading, ~3,000 files, takes some seconds, once); then the letters' texts (`<folder>\mail\*.md`, `<root>\mail\unlinked\`,
-  `<root>\mail\hirify\`: `importLetters`, by the id each name ends with) and the forms (`<folder>\forms\*\`, `<root>\forms\*\`:
-  `importForms`: the record into the database, the pages to `<root>\forms\<id>\`; a form's old folder that cannot be removed is renamed `*.imported`). A removal writes nothing into `deleted\`: the row
-  keeps all (there is no undo). One that cannot be read, or would give an analysis or a letter to a
-  second vacancy, is left and said in the service's journal.
+- **The files of before** (`application.json`, `vacancy.md`, `mail\*.md`, the mail state, the journal, the forms' folders…)
+  were read in once, on 2026-12-16, and removed; what was there before is in
+  `<Documents>\JobPanic\before-sqlite-2026-12-16.tar.gz`. Nothing reads such files any more: an install of before that
+  date is brought over by running the companion of commit 2623fb5 once.
+- **At each start** `syncSessions` makes one listing of the sessions folder: an analysis whose folder was deleted by hand
+  is forgotten (analysed again, as CLAUDE.md says). A listing that fails, an empty one while rows exist, or one missing
+  more than 10 of them or more than a tenth (another folder in the settings) forgets nothing, said in the journal and the
+  problem log. A removal writes nothing into `deleted\`: the row keeps all (there is no undo).
 - **It belongs to one root** (the user's decision, 2026-12-16, a simple check): written by the first request or start that
   names one, followed while the database holds no vacancy (a new install, before the wizard's root); then a request naming
   another root is refused (`ownRoot` in `rootDirOf`), not the start, the settings or the problem log. A moved root is set
-  with `npm run root -- "<folder>"` (`scripts/root.ts`), then a restart (the start reads in what waits there). Settled by
+  with `npm run root -- "<folder>"` (`scripts/root.ts`), then a restart. Settled by
   the first request that names a root: the problems sync and the configuration go by the settings' root, unchecked.
-- A file of before is renamed `*.importing` while it is read in (`readIn`): one that cannot be removed afterwards is renamed
-  `*.imported`, so nothing is read in twice (the journal refuses a deletion); one that cannot be read is left as it was and said.
-  A mail state that cannot be read in stops the mail check (an error) rather than start it from nothing.
 - To read it: `cd companion && npm run export` (JSON), or `sqlite3` on the file. A change goes through the extension.
 - `JOBPANIC_DB` points a second companion (tests against a separate one) to a database of its own, without the copy in
   Documents. Tests use a new one in memory for each (`vitest.setup.ts`).

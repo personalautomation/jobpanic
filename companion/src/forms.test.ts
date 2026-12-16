@@ -5,7 +5,7 @@ import zlib from 'node:zlib';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { SavedForm } from '../../shared/forms.ts';
 import { type Application, writeApplication } from './applications.ts';
-import { formsOf, importForms, moveForms, pagesDir, saveForm } from './forms.ts';
+import { formsOf, moveForms, pagesDir, saveForm } from './forms.ts';
 import { store } from './store.ts';
 
 let root: string;
@@ -78,20 +78,3 @@ it('keeps what followed a press: the page then, the requests merged by id', () =
   expect(JSON.parse(row().network!).map((r: { id: string; status?: number }) => [r.id, r.status])).toEqual([['1', undefined], ['2', 200], ['3', undefined]]);
 });
 
-it('reads in the forms kept as files before: the record into the database, the pages to the files by id', () => {
-  newFolder('S1');
-  const old = path.join(folders.S1!, 'forms', '2026-12-01_100000_jobs.lever.co_12345678');
-  fs.mkdirSync(old, { recursive: true });
-  fs.writeFileSync(path.join(old, 'form.json'), JSON.stringify({ ...form('1').record, sessionId: 'S1' }));
-  fs.writeFileSync(path.join(old, 'page-1.html'), '<one>');
-  fs.writeFileSync(path.join(old, 'after-1-2s.html.gz'), zlib.gzipSync('<thanks>'));
-  fs.writeFileSync(path.join(old, 'form.md'), 'read only');
-  const waiting = path.join(root, 'forms', '2026-12-02_100000_x.com_87654321');
-  fs.mkdirSync(waiting, { recursive: true });
-  fs.writeFileSync(path.join(waiting, 'form.json'), JSON.stringify({ ...form('1').record, id: '87654321-bbbb' }));
-  importForms(root, [folders.S1!]);
-  expect(fs.existsSync(path.join(folders.S1!, 'forms'))).toBe(false);
-  expect(fs.readdirSync(path.join(root, 'forms')).sort()).toEqual(['12345678-aaaa', '87654321-bbbb']); // the old folders gone
-  expect((store().prepare('SELECT id, vacancy_id IS NULL AS waits FROM form ORDER BY id').all() as { id: string; waits: number }[]).map((r) => [r.id, r.waits])).toEqual([['12345678-aaaa', 0], ['87654321-bbbb', 1]]);
-  expect(pages()).toEqual([['after-1-2s', '<thanks>'], ['page-1', '<one>']]);
-});

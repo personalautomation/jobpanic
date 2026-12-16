@@ -16,7 +16,7 @@ import { type ApplicationRef, readApplication, listApplications, shownSession, u
 import { GMAIL_MODEL, gmail } from './gmail.ts';
 import { type LlmSettings, runStructured } from './llm.ts';
 import { contactsIn, ownWords, readTexts, saveEmails, withAddress } from './mail-contacts.ts';
-import { type Judgement, type Letter, type MailDeps, addOffer, briefly, changeState, knownMailbox, offerOf, ownOf, pair, readState, shown, stateWritable, toLabel, workAddresses } from './mail-state.ts';
+import { type Judgement, type Letter, type MailDeps, addOffer, briefly, changeState, knownMailbox, offerOf, ownOf, pair, readState, shown, toLabel, workAddresses } from './mail-state.ts';
 import { addInvites, byHirifyMail, chunks, daySearches, readThread, telegramLetter } from './mail-read.ts';
 import { type Known, TRIAGE_SCHEMA, TRIAGE_SYSTEM, choose, decide, hirifyOf, judge, linkedTo, readOldFacts } from './mail-judge.ts';
 import { keepUnlinked, refreshed, saveLetters, savedText, settle } from './mail-save.ts';
@@ -65,7 +65,6 @@ export const checkMail = (rootDir: string, d: MailDeps): Promise<MailCheck<Appli
   once(['mail', rootDir], () => check(rootDir, d).finally(() => running.delete(rootDir)));
 
 async function check(rootDir: string, d: MailDeps): Promise<MailCheck<ApplicationRef>> {
-  stateWritable(); // before any application changes
   const startedAt = new Date().toISOString();
   const progress = (step: MailProgress['step'], share: number, done = 0, total = 0) => void running.set(rootDir, { step, share, done, total, startedAt });
   progress('list', 0);
@@ -387,7 +386,6 @@ const withLinks = (r: MailReport | undefined, apps: ApplicationRef[]) => r && { 
 
 /** Yes: the letters are saved and the marks set as the question says. No: nothing, and it is not asked again. */
 export async function answerMail(rootDir: string, id: string, yes: boolean, d: MailDeps): Promise<MailAnswer<ApplicationRef>> {
-  stateWritable();
   const apps = listApplications(rootDir);
   const q = readState().questions.find((x) => x.id === id);
   const ref = q && apps.find((a) => a.app.sessionIds.includes(q.application));

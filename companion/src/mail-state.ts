@@ -1,8 +1,5 @@
 import { config } from '../../shared/config.ts';
 import { DEFAULT_CONFIG } from '../../shared/default-config.ts';
-import fs from 'node:fs';
-import { tr } from '../../shared/i18n.ts';
-import path from 'node:path';
 import { type AuditEntry, type MailBrief, type MailKind, type MailOffer, type MailQuestion, type MailRef, type MailReport, isGmail, offerUrl, inTelegram } from '../../shared/mail.ts';
 import { NOBODY, addressKey, addressesIn, mailboxOf, ownAddresses } from '../../shared/mail-address.ts';
 import { audit as auditJournal } from './audit.ts';
@@ -10,7 +7,7 @@ import { type ApplicationRef, reportedOf, shownSession } from './applications.ts
 import type { Gmail } from './gmail.ts';
 import type { HirifyApplication, HirifySkipped, TelegramChatLink, TelegramThread } from '../../shared/telegram.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
-import { readDoc, readIn, store, write, writeDoc } from './store.ts';
+import { readDoc, store, write, writeDoc } from './store.ts';
 
 export interface Letter {
   id: string;
@@ -121,15 +118,6 @@ export interface MailDeps {
 
 // In the database (store.ts, docs/storage.md): the letters seen a row each (`mail_seen`), the rest one document.
 const DOC = 'mail-state';
-const stateFile = (rootDir: string) => path.join(rootDir, 'mail', 'state.json');
-
-/**
- * An old state.json not read in: nothing is written over it (what reads only goes on with the stored state). Called also
- * first by what changes letters before the state (linking by hand, answers), so that it changes nothing.
- */
-export function stateWritable(): void {
-  if (unread) throw new Error(tr(`Состояние проверки почты не прочитано (${unread}): см. журнал companion.`, `The mail check's state was not read in (${unread}): see the companion's journal.`));
-}
 
 export function readState(): State {
   const rest = readDoc<Omit<State, 'seen'>>(DOC);
@@ -150,7 +138,6 @@ const save = (state: State) =>
 
 /** Read and written at once, in one transaction: a question can be answered during a check. The letters seen only grow. */
 export function changeState(change: (s: State) => void): State {
-  stateWritable();
   return write(() => {
     const state = readState();
     change(state);
@@ -158,13 +145,6 @@ export function changeState(change: (s: State) => void): State {
     return state;
   });
 }
-
-/** At the start: <root>\mail\state.json of before the database read in and removed. */
-export function importState(rootDir: string): void {
-  if (!readIn(stateFile(rootDir), (text) => save(JSON.parse(text))) && fs.existsSync(stateFile(rootDir))) unread = stateFile(rootDir);
-}
-/** A state of before that could not be read in: no check starts from nothing meanwhile (it would ask and label everything again). */
-let unread: string | undefined;
 
 export const pair = (threadId: string, application: string) => `${threadId} ${application}`;
 

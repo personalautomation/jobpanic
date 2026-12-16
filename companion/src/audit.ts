@@ -1,10 +1,9 @@
 // The audit journal: every change the extension makes in an outside service (Gmail, Telegram, Hirify), done, failed or
 // refused, a row each of the database's `audit` (store.ts), which only takes new ones (triggers refuse a change or a
 // deletion).
-import path from 'node:path';
 import type { AuditChannel, AuditEntry } from '../../shared/mail.ts';
 import { errorText } from '../../shared/problems.ts';
-import { readIn, store, write } from './store.ts';
+import { store, write } from './store.ts';
 
 const add = (entries: (AuditEntry & { channel: AuditChannel })[]) =>
   write(() => {
@@ -25,21 +24,3 @@ export function audit(channel: AuditChannel, entries: AuditEntry[]): void {
 /** The journal's entries, the oldest first. */
 export const readAudit = (): AuditEntry[] =>
   (store().prepare('SELECT body FROM audit ORDER BY n').all() as { body: string }[]).map((r) => JSON.parse(r.body));
-
-/**
- * At the start: the journal's files of before the database read in, the older first, and removed. A damaged line (a write
- * cut off) is left out, the others stay.
- */
-export function importAudit(rootDir: string): void {
-  for (const file of [path.join(rootDir, 'mail', 'audit.jsonl'), path.join(rootDir, 'audit.jsonl')])
-    readIn(file, (text) =>
-      add(text.split('\n').flatMap((line) => {
-        try {
-          const e = JSON.parse(line) as AuditEntry & { channel?: AuditChannel };
-          return [{ ...e, channel: e.channel ?? 'gmail' }];
-        } catch {
-          return [];
-        }
-      })),
-    );
-}

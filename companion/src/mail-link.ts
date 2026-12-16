@@ -7,7 +7,7 @@ import { once } from '../../shared/once.ts';
 import { errorText, messageOf } from '../../shared/problems.ts';
 import { type Application, type ApplicationRef, listApplications, onDisk, shownSession, updateApplication } from './applications.ts';
 import { write } from './store.ts';
-import { type Letter, type MailDeps, changeState, pair, readState, shown, knownMailbox, ownOf, stateWritable } from './mail-state.ts';
+import { type Letter, type MailDeps, changeState, pair, readState, shown, knownMailbox, ownOf } from './mail-state.ts';
 import { addInvites, readThread } from './mail-read.ts';
 import { decide, judge, linkedTo } from './mail-judge.ts';
 import { addLetterEmails, addUnlinked, isStatus, linkedLetters, refreshed, savedText, settle } from './mail-save.ts';
@@ -112,7 +112,6 @@ export const linkThread = (rootDir: string, folder: string, threadId: string, d:
   once(['link', rootDir, folder, threadId], () => link(rootDir, folder, threadId, d));
 
 async function link(rootDir: string, folder: string, threadId: string, d: MailDeps): Promise<MailAnswer<ApplicationRef>> {
-  stateWritable();
   let { apps, ref } = read(rootDir, folder);
   onDisk(ref.folder); // a folder renamed or deleted by hand gets nothing new (the user's decision, 2026-12-16); unlinking from it is not refused
   const stored = () => lettersOf(readState().unlinked ?? [], threadId);
@@ -178,7 +177,7 @@ async function answer(rootDir: string, d: MailDeps, changed: Set<ApplicationRef>
  * deleted: its letters go to `unlinked` of the mail state, their texts stay (a receipt may be in the trash in Gmail already).
  */
 export function unlinkThread(rootDir: string, folder: string, threadId: string, d: MailDeps): Promise<MailAnswer<ApplicationRef>> {
-  stateWritable();
+
   const { ref } = read(rootDir, folder);
   const letters = lettersOf(ref.app.mail ?? [], threadId);
   if (letters.length) {
