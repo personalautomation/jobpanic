@@ -17,6 +17,10 @@ const JOB_PART = /^(?:(?:external|internal)?jobs?(?:[_-]?(?:ads?|posts?|postings
 /** A page's extension, which says nothing of the job: "pm-25557.aspx" is "pm-25557". */
 export const PAGE_EXT = /\.(?:aspx?|html?|php)$/i;
 /** A path part that starts with a number of 5 digits or more, or with a UUID: 1484063, 1484063-project-manager. */
+/** A path part that lists jobs: what follows it names one (with an id, below). */
+const JOBS_PART = /^(?:jobs?|vacanc(?:y|ies)|careers?|positions?|postings?|openings?|opportunit(?:y|ies))$/i;
+/** An id of letters and digits mixed through it, three of each at least ("QV3W33W8"; not "fy2026", "team2026", "2026q"). */
+const MIXED_ID = /^(?![a-z]+\d+$)(?!\d+[a-z]+$)(?=(?:[a-z]*\d){3})(?=(?:\d*[a-z]){3})[a-z\d]{6,20}$/i;
 const ID_PART = /^(?:\d{5,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:-|$)/i;
 
 /**
@@ -129,7 +133,10 @@ const ATS_HOSTS = [
 /**
  * The address names one vacancy, not a list of them: a LinkedIn job or post; a parameter that names the job; a last path
  * part with its id (5+ digits or a UUID at its start, or at its end 6+ digits, 5 after a title of two words or more, or a requisition id like R1234, JR1234, REQ1234: fewer digits alone may be a year or a postal code; a 6-digit one, rare here, passes; a page's extension .aspx, .html, .php left out); on an ATS, the part after its
- * job prefix (Workable /j/, Recruitee /o/, Breezy /p/). Pessimistic: a list linked as a vacancy would join other ones to it.
+ * job prefix (Workable /j/, Recruitee /o/, Breezy /p/); after a part that lists jobs (/job/, /careers/…), an id of letters and digits
+ * mixed as the last part (careers-page.com/…/job/QV3W33W8) or a number of 5 digits or more anywhere after it, the title following
+ * (tecpartners.co.uk/careers/31873/index7/Tech-Lead): the user's decision, 2026-12-16, recruiters' sites in the Hirify queue.
+ * Pessimistic: a list linked as a vacancy would join other ones to it.
  */
 export function namesOneJob(url: string): boolean {
   const key = canonicalUrl(url);
@@ -150,7 +157,9 @@ export function namesOneJob(url: string): boolean {
     // 5 digits after a title of two words or more (the user's decision, 2026-12-15: "senior-project-manager-25557"); after one word
     // they may be a postal code ("berlin-10115").
     /^[a-z]+(?:[-_][a-z]+)+[-_]\d{5}$/i.test(last) ||
-    (isAtsHost(url) && /^[jop]$/i.test(before) && !!last)
+    (isAtsHost(url) && /^[jop]$/i.test(before) && !!last) ||
+    (JOBS_PART.test(before) && MIXED_ID.test(last)) ||
+    parts.some((p, i) => i > 0 && i < parts.length - 1 && /^\d{5,}$/.test(p) && JOBS_PART.test(parts[i - 1]!))
   );
 }
 

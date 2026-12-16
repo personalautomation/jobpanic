@@ -34,6 +34,8 @@ import { logProblem, withDetails } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { Analysis, type State, appOf } from '../sidepanel/Analysis.tsx';
 import { onSentBack } from '../../lib/hirify-back.ts';
+import { savedReveal } from '../../lib/original-job.ts';
+import { postingKey } from '../../../shared/form-prep.ts';
 
 /**
  * When the item was first shown in this window, kept in storage.session: a reload of the window (⟳, the window reopened) keeps
@@ -315,17 +317,20 @@ export function HirifyWindow() {
     if (app && st?.kind === 'done') setLiveMap((m) => ({ ...m, [st.data.sessionId]: app }));
     if (item) flashAndGo(item, 'elsewhere');
   };
-  const sentBack = useRef<(slug: string) => Promise<void>>(async () => {});
-  sentBack.current = async (slug) => {
+  const sentBack = useRef<(slug: string, url: string) => Promise<void>>(async () => {});
+  sentBack.current = async (slug, url) => {
     const st = item && entries[itemKey(item)]?.state;
     if (!item || item.slug !== slug || st?.kind !== 'done') return;
     const got = await sentOf(analysisIds(st.data)).catch((e) => void logProblem('Hirify queue: application not read again', e));
     if (!got) return; // not read: nothing to say
-    if (!got.sent) return setAskSent(itemKey(item));
+    // Marked on the very link Hirify gave for it, or that link's form (the user's decision, 2026-12-16): this vacancy, no question.
+    const links = (await savedReveal(slug).catch(() => undefined))?.links ?? [];
+    const onItsLink = !!url && links.some((l) => !!canonicalUrl(l) && (canonicalUrl(l) === canonicalUrl(url) || canonicalUrl(l) === postingKey(url)));
+    if (!got.sent) return onItsLink ? flashAndGo(item, 'seen') : setAskSent(itemKey(item));
     if (got.app) setLiveMap((m) => ({ ...m, [st.data.sessionId]: got.app! }));
     flashAndGo(item, 'elsewhere');
   };
-  useEffect(() => onSentBack((slug) => void sentBack.current(slug)), []);
+  useEffect(() => onSentBack((slug, url) => void sentBack.current(slug, url)), []);
 
   // Taken down: decided by itself and left out of the window; the one after it takes its place.
   gone.current = (i) => {

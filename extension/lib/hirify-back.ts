@@ -15,6 +15,8 @@ const SENT_BACK = 'hirifySentBack';
 interface SentBack {
   slug: string;
   at: number;
+  /** The page the tab was marked sent on. */
+  url: string;
 }
 
 /** Kept by tab until Chrome is closed (the tab may move on to the employer's form). */
@@ -34,22 +36,27 @@ export async function backAfterSent(): Promise<void> {
     if (!back) return;
     const hirify = await browser.tabs.get(back.tabId).catch(() => null);
     if (!hirify) return; // the window was closed: the tab stays
+    const url = (await browser.tabs.get(tabId).catch(() => null))?.url ?? '';
     await browser.storage.session.remove(k);
     await new Promise((r) => setTimeout(r, 500)); // the button's ✓ seen
     await browser.tabs.update(back.tabId, { active: true });
     await browser.windows.update(hirify.windowId, { focused: true }).catch((e) => logProblem('Hirify window not focused', e));
     // Told once it is in front: its flash is seen from the start.
-    await browser.storage.session.set({ [SENT_BACK]: { slug: back.slug, at: Date.now() } satisfies SentBack });
+    await browser.storage.session.set({ [SENT_BACK]: { slug: back.slug, at: Date.now(), url } satisfies SentBack });
     await browser.tabs.remove(tabId);
   } catch (e) {
     void logProblem('Hirify window not brought back', e);
   }
 }
 
-/** Calls `on` with the vacancy's slug each time an original's tab goes back to the window after it was sent; returns the unsubscribe. */
-export function onSentBack(on: (slug: string) => void): () => void {
+/**
+ * Calls `on` with the vacancy's slug and the page marked sent each time an original's tab goes back to the window after it
+ * was sent; returns the unsubscribe.
+ */
+export function onSentBack(on: (slug: string, url: string) => void): () => void {
   const listener = (changes: Record<string, { newValue?: unknown }>, area: string) => {
-    if (area === 'session' && changes[SENT_BACK]?.newValue) on((changes[SENT_BACK].newValue as SentBack).slug);
+    const v = area === 'session' ? (changes[SENT_BACK]?.newValue as SentBack | undefined) : undefined;
+    if (v) on(v.slug, v.url ?? '');
   };
   browser.storage.onChanged.addListener(listener);
   return () => browser.storage.onChanged.removeListener(listener);
