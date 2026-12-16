@@ -33,6 +33,7 @@ import { type MainUrl, hostOf, namesOneJob, vacancyLinks } from '../../../shared
 import { LinkLetters, type OnLinked, Unlink } from './LinkLetters.tsx';
 import { NewNote, type SaveNote, SavedNote } from './Notes.tsx';
 import { EditVacancy } from './EditVacancy.tsx';
+import { VacancyId } from '../../lib/VacancyId.tsx';
 import { JoinVacancy } from '../../lib/JoinVacancy.tsx';
 import { DecisionBar, useHold, useMarksTick } from '../../lib/DecisionBar.tsx';
 import { TelegramItem, TelegramState, useTelegramThreads } from './TelegramThreads.tsx';
@@ -189,6 +190,7 @@ function Vacancy() {
           </div>
         )}
         <Links links={vacancyLinks(a, v.url)} why={a?.mainUrl?.why} />
+        {vacancyLinks(a, v.url)[0] && <VacancyId url={vacancyLinks(a, v.url)[0]!} text={[v.header, v.description].filter(Boolean).join('\n\n')} />}
         {a?.folder && <div>{tr('Папка', 'Folder')}: <CopyPath path={a.folder} /></div>}
         {!!a?.emails?.length && (
           <div>

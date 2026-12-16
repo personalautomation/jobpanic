@@ -23,7 +23,8 @@ import { RULE_FILES, type Rules, buildPromptFrom, isRules } from '../../shared/p
 import { WEB_SCHEMA, WEB_SYSTEM, type WebAnswer, type WebSearch, type WebVacancy, webPrompt, webSearch } from '../../shared/source.ts';
 import { messageOf, withLog } from '../../shared/problems.ts';
 import { canonicalUrl, hostOf, withRole } from '../../shared/urls.ts';
-import { type AnalyzeResponse, type Application, CompanionOffline, type HistoryData, type SavedVacancy, type SessionMeta, answerFormThere, folders, pushSettings, request } from './companion.ts';
+import { URL_ID_SCHEMA, type UrlIdAnswer, type UrlIdReply, urlIdPrompt } from '../../shared/url-id.ts';
+import { type AnalyzeResponse, type Application, CompanionOffline, type HistoryData, type SavedVacancy, type SessionMeta, answerFormThere, askUrlIdThere, folders, pushSettings, request } from './companion.ts';
 import type { Analyzed, ChatQuestion, ChatReply, ChatState, Dashboard, Checked, EngineRequest, History, KnownStatus, LocalAnswer, Refused, Saved } from './engine-client.ts';
 import type { PageCapture } from './extract.ts';
 import { logProblem, sendProblems, withDetails } from './problems.ts';
@@ -359,6 +360,21 @@ async function pullMemory(s: Settings): Promise<boolean> {
   }
 }
 
+// ---- «Неверно» beside the vacancy's id (shared/url-id.ts)
+
+/** As the forms: from the browser with the API key, else (the subscription, or the API refuses the browser) through the companion. */
+async function askUrlId(s: Settings, url: string, text: string): Promise<UrlIdReply> {
+  const { system, user } = urlIdPrompt(url, text, getLang());
+  if (s.provider === 'api' && s.apiKey)
+    try {
+      const r = await callApi<UrlIdAnswer>(sender(s), { model: s.model, effort: s.effort, system, user, schema: URL_ID_SCHEMA });
+      return { ...r.result, costUsd: r.costUsd };
+    } catch (e) {
+      if (!refusal(e)) throw e;
+    }
+  return askUrlIdThere(s, system, user);
+}
+
 // ---- Forms prepared ahead (lib/form-prep.ts)
 
 function prepDeps(s: Settings): PrepDeps {
@@ -684,6 +700,7 @@ async function keepAwake<T>(job: () => Promise<T>): Promise<T> {
 
 /** What the log may take from a request: which analysis, and the site of its page. */
 export function aboutRequest(m: EngineRequest): { sessionId?: string; site?: string } {
+  if (m.op === 'urlId') return { site: hostOf(m.url) };
   if (m.op === 'form') return { ...(m.form.owner && { sessionId: m.form.owner.id }), site: hostOf(m.form.record.url) };
   const sessionId = 'id' in m ? m.id : 'clientId' in m ? m.clientId : 'mark' in m ? m.mark.id : undefined;
   return { ...(sessionId && { sessionId }), ...('page' in m && { site: hostOf(m.page.url) }) };
@@ -717,6 +734,7 @@ export async function handle(m: EngineRequest): Promise<unknown> {
       // The analysis may have come from the companion just now (made ahead): memory first, as the timer does.
       case 'prepFor': return wantPrep(m.id).then(() => prepNow(s));
       case 'formPrep': return store.listPreps().then((all) => prepForUrl(all, m.url) ?? null);
+      case 'urlId': return askUrlId(s, m.url, m.text);
       // Stored, then sent in the background: the panel need not wait for the whole queue.
       case 'source': return store.addSearch(m.id, { source: m.result }).then(flushLater);
     }

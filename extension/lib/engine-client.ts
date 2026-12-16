@@ -1,4 +1,5 @@
 import type { PreparedForm } from '../../shared/form-prep.ts';
+import type { UrlIdReply } from '../../shared/url-id.ts';
 // The panel's side of the engine (lib/engine.ts runs in the background).
 import { tr } from '../../shared/i18n.ts';
 import type { ChatTurn } from '../../shared/chat.ts';
@@ -97,7 +98,9 @@ export type EngineRequest =
   /** "↗ Apply" in the Hirify window (id: session id or clientId): its form is prepared whatever its score. */
   | { op: 'prepFor'; id: string }
   /** The form prepared for the page at `url`, or null. */
-  | { op: 'formPrep'; url: string };
+  | { op: 'formPrep'; url: string }
+  /** «Неверно» beside the vacancy's id: the model reads this page's address and text (shared/url-id.ts). */
+  | { op: 'urlId'; url: string; text: string };
 
 /**
  * A new build was copied over the files of the running extension: a page opened after that is new, but the
@@ -137,6 +140,7 @@ export const searchWebDirect = (id: string, vacancy: WebVacancy) => ask<WebSearc
 export const prepareFormFor = (id: string) => ask<void>({ op: 'prepFor', id }).catch((e) => logProblem('form not prepared', e));
 export const prepareFormsNow = () => ask<void>({ op: 'prepForms' }).catch((e) => logProblem('forms not prepared', e));
 export const formPrepFor = (url: string) => ask<PreparedForm | null>({ op: 'formPrep', url });
+export const askUrlId = (url: string, text: string) => ask<UrlIdReply>({ op: 'urlId', url, text });
 export const saveSource = (id: string, result: SourceResult) =>
   ask<void>({ op: 'source', id, result }).catch((e) => logProblem('source not saved', e));
 export const saveForm = (form: SavedForm) => ask<void>({ op: 'form', form });

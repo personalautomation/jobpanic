@@ -47,7 +47,9 @@ Fixed groups, the number of items in each is the user's. Each text that the user
   "templateQuestion": { "id": "q8", …, "rule": "…" }, // which master resume
   "redFlags": { "id": "q9", … }, "uniqueFit": { "id": "q10", … },
   "score": "…",                                      // the rules of the overall score
-  "applicationFacts": "…"                            // the usual answers of application forms (docs/forms.md); older ones have none
+  "applicationFacts": "…",                           // the usual answers of application forms (docs/forms.md); older ones have none
+  "urlRules": [{ "host": "acme.com", "path": "^/vacancy$", "kind": "idParam", "param": "vid", "note": "…", "changedAt": "…" }]
+                                                     // sites whose addresses the default reads wrong (docs/vacancies.md); older ones have none
 }
 ```
 
@@ -70,6 +72,10 @@ Fixed groups, the number of items in each is the user's. Each text that the user
   into `<candidate_profile>` and `<fit_rules>`. The schema's ids come from it too (`resultSchema`, `modelIds`).
 - **Gmail.** `workAddress` (optional): the address for applications, every letter to it is about work (docs/mail.md). The label is `gmailLabel`; the id found is kept with its name (`workLabelName` in the mail state): another
   name, another label. A meeting time without a zone is read in `timezone`.
+- **Addresses.** `urlRules` (optional): a site whose addresses the default rule reads wrong — a list (`list`), the vacancy's id
+  in a parameter (`idParam`, `param`) or in the path up to a part (`idPath`, `part`), for the paths matching `path` (a regular
+  expression) of `host` (and its subdomains). Added by the user after «Неверно» beside the vacancy's id (docs/vacancies.md),
+  never by itself; they go before the built-in exceptions.
 - **Thresholds** stay in the code (70% open, 50% clause, 2/3 far below, 15 keywords): none is personal.
 
 ## The first configuration

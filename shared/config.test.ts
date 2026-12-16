@@ -107,4 +107,13 @@ describe('an edited configuration', () => {
   it('a filter with half a warning is no configuration', () => {
     expect(isConfig({ ...DEFAULT_CONFIG, filters: [{ ...DEFAULT_CONFIG.filters[0]!, warning: { id: 'x' } }] })).toBe(false);
   });
+  it('keeps the sites\' rules learned with «Неверно»; a half rule is no configuration; the newer copy brings them', () => {
+    const urlRules = [{ host: 'acme.com', path: '^/team/', kind: 'list' as const }, { host: 'jobs.x.com', kind: 'idParam' as const, param: 'vid' }, { host: 'y.com', kind: 'idPath' as const, part: 2 }];
+    expect(isConfig({ ...DEFAULT_CONFIG, urlRules })).toBe(true);
+    expect(isConfig({ ...DEFAULT_CONFIG, urlRules: [{ host: 'x.com', kind: 'idParam' }] })).toBe(false);
+    expect(isConfig({ ...DEFAULT_CONFIG, urlRules: [{ host: 'x.com', kind: 'idPath', part: 0 }] })).toBe(false);
+    expect(isConfig({ ...DEFAULT_CONFIG, urlRules: [{ host: 'x.com', kind: 'other' }] })).toBe(false);
+    const later = { ...DEFAULT_CONFIG, urlRules, changedAt: '2099-01-01T00:00:00.000Z' };
+    expect(newer(DEFAULT_CONFIG, later).urlRules).toEqual(urlRules);
+  });
 });

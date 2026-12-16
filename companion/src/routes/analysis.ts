@@ -20,7 +20,8 @@ import { applicationOf, copyName, ensureApplication, findMasterCv, positionWante
 import { sentCvDiff } from '../cv-diff.ts';
 import { type ContinueTarget, openClaude } from '../launch.ts';
 import { reviewInstructions, writeReview } from '../feedback.ts';
-import { runLlm } from '../llm.ts';
+import { type LlmSettings, runLlm, runStructured } from '../llm.ts';
+import { URL_ID_SCHEMA, type UrlIdAnswer } from '../../../shared/url-id.ts';
 import { readRules } from '../prompt.ts';
 import { offerUserConfig, useUserConfig } from '../user-config.ts';
 import { markShown, saveSession, saveTimings, sessionDir, sessionInstructions, shownAt } from '../sessions.ts';
@@ -352,6 +353,17 @@ export function analysisRoutes(app: Hono) {
       return c.json({ ok: true });
     } catch (e) {
       return c.json({ error: messageOf(e) }, 400);
+    }
+  });
+
+  /** «Неверно» beside the vacancy's id when the browser cannot ask the model itself (the subscription, or the API refused it). */
+  app.post('/url-id', async (c) => {
+    const b = await c.req.json<{ settings: LlmSettings; system: string; user: string }>();
+    try {
+      const r = await runStructured<UrlIdAnswer>(b.settings, b.system, b.user, URL_ID_SCHEMA);
+      return c.json({ ...r.result, costUsd: r.costUsd });
+    } catch (e) {
+      return c.json({ error: messageOf(e) }, 500);
     }
   });
 

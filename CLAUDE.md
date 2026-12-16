@@ -35,7 +35,7 @@ not shown to the user. Only about this vacancy: the context gets nothing from ou
 - `shared/` what the companion and the extension must do the same way: `config.ts` (the user's configuration: profile,
   questions, master resumes, Gmail label, answers for forms; `default-config.ts` the first one), `analysis.ts` (JSON schema, question wording,
   post-processing, report format), `company.ts` (same company), `prompt.ts`, `api.ts` (the API request and reading its answer; each side sends it with
-  its own SDK client), `price.ts`, `match.ts` (repeats), `hirify.ts` (the Hirify queue's state), `handoff.ts`, `source.ts` (web search prompt), `once.ts` (a paid call on its way is joined).
+  its own SDK client), `price.ts`, `match.ts` (repeats), `hirify.ts` (the Hirify queue's state), `handoff.ts`, `source.ts` (web search prompt), `once.ts` (a paid call on its way is joined), `url-id.ts` (the vacancy's id and «Неверно»: the model proposes a rule for a site, `urlRules` of the configuration).
 - The user's configuration (`docs/config.md`): `<root>\config\jobpanic.json`, edited in the browser, cached there, the newer
   copy wins (`/config` with each sync). Everything about the one candidate is there: the profile, the fit rules, each
   question's rule, short name and wording, the master resumes (PM/Dir), the Gmail label, the time zone. The code reads the

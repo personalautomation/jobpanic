@@ -17,6 +17,7 @@ import type { PageCapture } from './extract.ts';
 import type { Settings } from './settings.ts';
 import type { SourceResult, WebSearch, WebVacancy } from '../../shared/source.ts';
 import type { MainUrl } from '../../shared/urls.ts';
+import type { UrlIdReply } from '../../shared/url-id.ts';
 import type { HirifyDecisions, Prepared } from '../../shared/hirify.ts';
 import type { Feedback } from '../../shared/feedback.ts';
 
@@ -223,6 +224,10 @@ export const searchWebThere = (s: Settings, sessionId: string, vacancy: WebVacan
 /** The model's answers of a form prepared ahead, when the browser cannot ask it (claude -p, or the API refused the browser). */
 export const answerFormThere = (s: Settings, system: string, user: string) =>
   request<FormReply>(s, '/forms/answer', { settings: s, system, user }, getLang(), 180_000, false);
+
+/** «Неверно» beside the vacancy's id, through the companion (shared/url-id.ts). */
+export const askUrlIdThere = (s: Settings, system: string, user: string) =>
+  request<UrlIdReply>(s, '/url-id', { settings: s, system, user }, getLang(), 180_000, false);
 
 export const continueSession = (s: Settings, id: string) =>
   inSession<{ how: string; sessionPath: string }>(s, id, 'continue', { target: s.continueTarget });
