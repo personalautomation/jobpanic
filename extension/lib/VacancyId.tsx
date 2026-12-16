@@ -1,18 +1,17 @@
 // The vacancy's id as its address gives it, with «Неверно» (shared/url-id.ts, docs/vacancies.md): the model says where the
-// id is; the rule, scoped by the code to this page's host and first path part, is added by the user (never silently).
+// id is; the rule, scoped by the code (this page's host, and its path or its first part), is added by the user (never silently).
 import { useState } from 'react';
-import { config } from '../../shared/config.ts';
 import { tr } from '../../shared/i18n.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { usd } from '../../shared/price.ts';
-import { type UrlIdReply, ruleOf, ruleProblem, ruleText, vacancyIdOf } from '../../shared/url-id.ts';
-import { type UrlRule, hostOf, isLink, isLinkedIn, ruleFor } from '../../shared/urls.ts';
+import { type UrlIdReply, ownKeyed, ruleOf, ruleProblem, ruleText, vacancyIdOf } from '../../shared/url-id.ts';
+import { type UrlRule, hostOf, isLink, ownRule } from '../../shared/urls.ts';
 import { askUrlId } from './engine-client.ts';
 import { logProblem } from './problems.ts';
 import { saveUserConfig, storedConfig } from './user-config.ts';
 
-/** One rule a scope: the same host and first path part. */
-const sameRule = (a: UrlRule, b: UrlRule) => a.host === b.host && (a.first ?? '') === (b.first ?? '');
+/** One rule a scope: the same host, and the same path or first path part. */
+const sameRule = (a: UrlRule, b: UrlRule) => a.host === b.host && a.pathIs === b.pathIs && a.first === b.first;
 
 /** The user's rules changed: only on the browser's own copy (before the first sync the one in effect is the built-in
  * configuration, which would replace the user's on the disk). */
@@ -30,10 +29,10 @@ export function VacancyId({ url, text }: { url: string; text: string }) {
   const [error, setError] = useState('');
   const [added, setAdded] = useState(false);
   const [, setEdits] = useState(0); // the id is read again after a rule is added or removed
-  // LinkedIn's keys are the code's (a job's id, a post's role): no rule changes them.
-  if (!isLink(url) || isLinkedIn(url)) return null;
+  // LinkedIn's and Gmail's keys are the code's (a job's id, a post's role, a thread): no rule changes them.
+  if (!isLink(url) || ownKeyed(url)) return null;
   const id = vacancyIdOf(url);
-  const own = ruleFor(config().urlRules ?? [], new URL(url));
+  const own = ownRule(new URL(url));
   const ask = async () => {
     setBusy(true);
     setError('');
@@ -51,10 +50,10 @@ export function VacancyId({ url, text }: { url: string; text: string }) {
   const rule = reply && ruleOf(reply, url);
   const problem = rule ? ruleProblem(rule, reply, url) : '';
   const failed = (e: unknown) => (void logProblem('url rule not saved', e), setError(messageOf(e)));
-  // In place of the one for the same scope.
+  // First (the first rule that matches decides), in place of the one for the same scope.
   const add = async () => {
     if (!rule) return;
-    await editRules((rules) => [...rules.filter((r) => !sameRule(r, rule)), { ...rule, changedAt: new Date().toISOString() }]);
+    await editRules((rules) => [{ ...rule, changedAt: new Date().toISOString() }, ...rules.filter((r) => !sameRule(r, rule))]);
     setAdded(true);
   };
   const remove = async (r: UrlRule) => {

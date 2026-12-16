@@ -1299,3 +1299,12 @@ it('keeps of the model only a time that is one', () => {
   expect(f('2026-12-09', { cancelled: true, unsure: true })).toEqual({ asks: false, meeting: { at: '2026-12-09', cancelled: true, unsure: true } });
 });
 
+
+it("finds a Hirify letter's vacancy by its page only when the page names one vacancy, never by a list's", async () => {
+  const { hirifyOf } = await import('./mail-judge.ts');
+  const letters = [{ id: 'h', threadId: 't', url: '', date: '', from: 'Hirify <no-reply@hirify.me>', to: [], subject: 'Отказ', text: 'Отказ. https://hirify.me/applications/11', attachments: [], sent: false }];
+  const ref = (url: string) => ({ folder: 'f', app: { sessionIds: [], urls: [url] } }) as never;
+  const find = (url: string) => hirifyOf(letters, [{ applicationId: 11, company: 'Acme', url, stage: 'Rejected', appliedAt: '' }])?.ref([ref(url)]);
+  expect(find('https://acme.com/careers/pm')).toBeDefined();
+  expect(find('https://acme.com/careers')).toBeUndefined();
+});

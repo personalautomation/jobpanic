@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { type Analysed, type Match, matchAnalysed } from '../../shared/match.ts';
-import { canonicalUrl } from '../../shared/urls.ts';
+import { canonicalUrl, vacancyKey } from '../../shared/urls.ts';
 import { store } from './store.ts';
 import { metaOf, sessionTextOf } from './session-docs.ts';
 import type { SessionMeta } from './sessions.ts';
@@ -89,7 +89,7 @@ export function findSession(sessionsDir: string, id: string): string | null {
  * (the user's decision: the application goes to the same page). `ids` has the deleted ones that are still named too. Texts are not compared (slow).
  */
 export function vacancyGroup(sessionsDir: string, ids: string[]): { sessions: SavedSession[]; ids: string[] } {
-  const keysOf = (s: SavedSession) => [s.id, s.sourceOf, canonicalUrl(s.url)].filter((k) => !!k) as string[];
+  const keysOf = (s: SavedSession) => [s.id, s.sourceOf, vacancyKey(s.url)].filter((k) => !!k) as string[]; // a list's address joins none
   const keys = new Set(ids);
   const sessions: SavedSession[] = [];
   let left = savedSessions(sessionsDir).filter((s) => s.ok);

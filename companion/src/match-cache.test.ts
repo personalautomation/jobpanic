@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Application, findApplication, setVacancyText, writeApplication } from './applications.ts';
-import { findMatches, findSession } from './vacancy-match.ts';
+import { findMatches, findSession, vacancyGroup } from './vacancy-match.ts';
 import { forgetSession, setSessionDoc } from './session-docs.ts';
 import { putText } from './test-texts.ts';
 
@@ -35,6 +35,23 @@ describe('findMatches over saved sessions', () => {
     expect(ids(A, '2')).toEqual(['1']);
     forgetSession(path.join(root, '1')); // a removal
     expect(ids(A)).toEqual(['2']);
+  });
+});
+
+describe("a list's address", () => {
+  it('joins no two analyses into one vacancy', () => {
+    const save = (id: string, url: string) => {
+      fs.mkdirSync(path.join(root, id));
+      setSessionDoc(path.join(root, id), 'meta.json', { url, createdAt: id, status: 'ok' });
+      putText(path.join(root, id), md(id === 'a' ? A : B));
+    };
+    save('a', 'https://acme.com/careers');
+    save('b', 'https://acme.com/careers');
+    save('c', 'https://acme.com/careers/pm');
+    save('d', 'https://acme.com/careers/pm?utm_source=x');
+    const group = (id: string) => vacancyGroup(root, [id]).sessions.map((x) => x.id).sort();
+    expect(group('a')).toEqual(['a']);
+    expect(group('c')).toEqual(['c', 'd']);
   });
 });
 

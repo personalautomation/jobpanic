@@ -7,7 +7,7 @@ import { errorText } from '../../shared/problems.ts';
 import { type Application, type ApplicationRef, updateApplication } from './applications.ts';
 import { type Contacts, withAddress } from './mail-contacts.ts';
 import { type HirifyApplication, hirifyApplicationIds } from '../../shared/telegram.ts';
-import { canonicalUrl } from '../../shared/urls.ts';
+import { canonicalUrl, vacancyKey } from '../../shared/urls.ts';
 import type { Facts, JudgedLetter, Judgement, Letter, MailDeps } from './mail-state.ts';
 import { isHirify } from './mail-read.ts';
 import { readLetter } from './mail-save.ts';
@@ -100,8 +100,8 @@ export function hirifyOf(letters: Letter[], list: HirifyApplication[] = []): { i
   const ids = new Set(letters.filter((l) => !l.sent && isHirify(l)).flatMap((l) => hirifyApplicationIds(l.text)));
   const item = ids.size === 1 ? list.find((a) => a.applicationId === Number([...ids][0])) : undefined;
   if (!item) return undefined;
-  const url = canonicalUrl(item.url);
-  return { item, ref: (apps) => apps.find((a) => a.app.sessionIds.some((id) => item.sessionIds?.includes(id)) || a.app.urls?.some((u) => canonicalUrl(u) === url)) };
+  const url = vacancyKey(item.url); // a list's address finds no folder
+  return { item, ref: (apps) => apps.find((a) => a.app.sessionIds.some((id) => item.sessionIds?.includes(id)) || (!!url && a.app.urls?.some((u) => canonicalUrl(u) === url))) };
 }
 
 const isNew = (l: Letter, app?: Application) => !app?.mail?.some((m) => m.id === l.id);

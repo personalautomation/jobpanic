@@ -1,10 +1,8 @@
 // The root the database belongs to, set by hand when the folder was moved (docs/storage.md): npm run root -- "<folder>"
-// ["<sessions folder>"; without it the settings' own when kept apart from the old root's, else JOBPANIC_SESSIONS_DIR (a test
-// or second companion's, as its DEFAULT_SESSIONS_DIR), else <folder>\sessions].
-import path from 'node:path';
-import { DEFAULT_ROOT_DIR, toLinuxPath } from '../src/config.ts';
+// ["<sessions folder>"; without it the one the companion will use with this root: sessionsDirOf of the saved settings].
+import { toLinuxPath } from '../src/config.ts';
 import { savedSettings } from '../src/saved-settings.ts';
-import { backup, folderKey, setRoot } from '../src/store.ts';
+import { backup, setRoot } from '../src/store.ts';
 import { sessionsDirOf } from '../src/routes/common.ts';
 import { setSessionsDir } from '../src/session-docs.ts';
 
@@ -14,11 +12,7 @@ if (!folder) {
   process.exit(1);
 }
 setRoot(toLinuxPath(folder));
-// Without it, the one the companion will use with this root: the settings' own when it is kept apart from the old root's, else
-// the one its environment names, else <folder>\sessions.
-const saved = savedSettings();
-const apart = saved?.sessionsDir?.trim() && folderKey(toLinuxPath(saved.sessionsDir)) !== folderKey(path.join(toLinuxPath(saved.rootDir || DEFAULT_ROOT_DIR), 'sessions'));
-const sessions = toLinuxPath(process.argv[3]?.trim() || sessionsDirOf({ sessionsDir: apart ? saved!.sessionsDir : process.env.JOBPANIC_SESSIONS_DIR, rootDir: folder }));
+const sessions = toLinuxPath(process.argv[3]?.trim() || sessionsDirOf({ sessionsDir: savedSettings()?.sessionsDir, rootDir: folder }));
 setSessionsDir(sessions);
 try {
   backup(); // the copy in Documents too: the timer of a write does not outlive this script

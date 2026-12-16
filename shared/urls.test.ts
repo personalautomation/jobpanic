@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { matchAnalysed } from './match.ts';
-import { canonicalUrl, isCompanySite, namesOneJob, postJobLink, withRole, withoutRole } from './urls.ts';
+import { canonicalUrl, isCompanySite, namesOneJob, postJobLink, vacancyKey, withRole, withoutRole } from './urls.ts';
 import { setConfig } from './config.ts';
 import { DEFAULT_CONFIG } from './default-config.ts';
 
@@ -114,33 +114,49 @@ describe('canonicalUrl: parameters', () => {
     for (const u of ['https://acme.com/vagas', 'https://acme.com/pt/carreiras', 'https://acme.com/de/karriere', 'https://acme.com/join-us', 'https://acme.com/careers/index.html'])
       expect(namesOneJob(u)).toBe(false);
   });
-  it("follows the user's rules for a site: a list, the id in a parameter, the id in a path part", () => {
+  it("follows the user's rules for a site: a list or one vacancy at its path, the id in a parameter or a path part under its first part", () => {
     setConfig({ ...DEFAULT_CONFIG, urlRules: [
-      { host: 'lists.com', first: 'team', kind: 'list' },
+      { host: 'lists.com', pathIs: '/team/project-manager', kind: 'list' },
       { host: 'param.com', first: 'vacancy', kind: 'idParam', param: 'vid' },
-      { host: 'path.com', first: 'jobs', kind: 'idPath', part: 2 },
-      { host: 'one.com', first: 'careers', kind: 'job' },
-      { host: 'jobs.lever.co', first: 'acme', kind: 'list' },
+      { host: 'jobs.path.com', first: 'jobs', kind: 'idPath', part: 2 },
+      { host: 'one.com', pathIs: '/careers', kind: 'job' },
+      { host: 'one.com', pathIs: '', kind: 'job' },
+      { host: 'old.com', path: '.*', kind: 'list' }, // of an older shape: never read
     ] });
     try {
       expect(namesOneJob('https://lists.com/team/project-manager')).toBe(false);
-      expect(namesOneJob('https://lists.com/other/project-manager')).toBe(true);
+      expect(namesOneJob('https://lists.com/team/project-manager/apply')).toBe(false); // its form too
+      expect(namesOneJob('https://lists.com/team/other')).toBe(true); // a list rule is for its own path only
       expect(namesOneJob('https://www.param.com/vacancy?vid=7&city=lisbon')).toBe(true);
       expect(namesOneJob('https://param.com/vacancy?city=lisbon')).toBe(false);
       expect(canonicalUrl('https://param.com/vacancy?vid=7&city=lisbon&utm_source=x')).toBe('https://param.com/vacancy?vid=7');
       expect(canonicalUrl('https://jobs.path.com/jobs/123/project-manager')).toBe(canonicalUrl('https://jobs.path.com/jobs/123/pm-lisbon'));
       expect(canonicalUrl('https://jobs.path.com/jobs/123/pm')).not.toBe(canonicalUrl('https://jobs.path.com/jobs/124/pm'));
       expect(namesOneJob('https://jobs.path.com/jobs/123/pm')).toBe(true);
+      // The host exactly: a rule for jobs.path.com is not one for path.com or x.jobs.path.com.
+      expect(canonicalUrl('https://path.com/jobs/123/project-manager')).not.toBe(canonicalUrl('https://path.com/jobs/123/pm-lisbon'));
       expect(namesOneJob('https://one.com/careers')).toBe(true); // a page the built-in rules take for a list
-      // A `job` rule keeps the parameters that tell its jobs apart.
+      expect(namesOneJob('https://one.com/careers/x/y')).toBe(true);
+      // A `job` rule keeps the parameters and the hash route that tell its jobs apart.
       expect(canonicalUrl('https://one.com/careers?jobId=1')).not.toBe(canonicalUrl('https://one.com/careers?jobId=2'));
-      // One company's rule on a site of many: the others' stay as they were.
-      expect(namesOneJob('https://jobs.lever.co/acme/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d')).toBe(false);
-      expect(namesOneJob('https://jobs.lever.co/other/0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d')).toBe(true);
+      expect(canonicalUrl('https://one.com/#/job/123')).not.toBe(canonicalUrl('https://one.com/#/job/456'));
+      expect(namesOneJob('https://old.com/careers/pm')).toBe(true);
       expect(canonicalUrl('https://param.com/vacancy?VID=7')).toBe(canonicalUrl('https://param.com/vacancy?vid=7')); // a saved key's name is lowercased
     } finally {
       setConfig(DEFAULT_CONFIG);
     }
+  });
+  it('takes a parameter left after a list path for the job, Telegram feeds for lists', () => {
+    for (const u of ['https://acme.com/careers?position=pm', 'https://acme.com/jobs?title=x', 'https://acme.pt/vagas?vaga=gestor-de-projeto', 'https://t.me/pmjobs/1234'])
+      expect(namesOneJob(u)).toBe(true);
+    for (const u of ['https://acme.com/jobs?page=2', 'https://acme.com/careers?location=lisbon&department=it', 'https://web.telegram.org/k/#@pmjobs',
+      'https://web.telegram.org/a/#-1001234567890', 'https://t.me/s/pmjobs', 'https://t.me/pmjobs'])
+      expect(namesOneJob(u)).toBe(false);
+  });
+  it('finds nothing by a list\'s address (vacancyKey)', () => {
+    expect(vacancyKey('https://acme.com/careers')).toBe('');
+    expect(vacancyKey('https://web.telegram.org/k/#@pmjobs')).toBe('');
+    expect(vacancyKey('https://acme.com/careers/pm')).toBe(canonicalUrl('https://acme.com/careers/pm'));
   });
   it('names the role of a LinkedIn post: two roles of one post are two vacancies, one role is one', () => {
     const post = 'https://www.linkedin.com/feed/update/urn:li:activity:7534542812185358336/';

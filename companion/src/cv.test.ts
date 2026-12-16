@@ -238,6 +238,12 @@ describe('an original posting and its aggregator page', () => {
     expect(ensure(save('P2', 'https://jobs.lever.co/b/1?utm_source=x', 'B')).app.urls).toEqual(['https://jobs.lever.co/b/1?utm_source=x', 'https://www.linkedin.com/jobs/view/4000000009']);
   });
 
+  it("keep a list's address as the folder's link, but never find the folder by it", () => {
+    const folder = ensure(save('L1', 'https://acme.com/careers')).app;
+    expect(folder.urls).toEqual(['https://acme.com/careers']);
+    expect(ensure(save('L2', 'https://acme.com/careers', undefined, 'Acme', 'B')).app.sessionIds).toEqual(['L2']);
+  });
+
   it('is one vacancy for every ad with the same confirmed original', () => {
     const a = save('A', AGGREGATOR);
     save('O', ORIGINAL, 'A');

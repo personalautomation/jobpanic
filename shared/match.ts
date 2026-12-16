@@ -2,7 +2,7 @@
 import { q, tr } from './i18n.ts';
 import type { ApplicationStatus } from './marks.ts';
 import { shingleSimilarity, shingles } from './similarity.ts';
-import { canonicalUrl, leavingLinkedIn, namesOneJob } from './urls.ts';
+import { canonicalUrl, leavingLinkedIn, vacancyKey } from './urls.ts';
 
 /** Same vacancy: identical canonical URL or at least this text similarity. */
 export const SAME_SIMILARITY = 0.85;
@@ -45,8 +45,8 @@ function savedShingles(s: Analysed): Set<string> {
 
 /** Analyses of this vacancy or similar ones, best first. */
 export function matchAnalysed(list: Iterable<Analysed>, page: { url: string; description: string }): Match[] {
-  // A list's address (namesOneJob) never makes two vacancies one: only its text may.
-  const url = namesOneJob(page.url) ? canonicalUrl(page.url) : '';
+  // A list's address never makes two vacancies one: only its text may.
+  const url = vacancyKey(page.url);
   const wanted = shingles(page.description);
   const out: Match[] = [];
   for (const s of list) {

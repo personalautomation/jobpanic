@@ -40,6 +40,15 @@ it('joins analyses to their application by id and address, and repeats of one ad
   ]);
 });
 
+it("joins nothing by a list's address: a folder's or another analysis's", () => {
+  const list = vacancies({
+    applications: [app({ sessionIds: ['s1'], urls: ['https://acme.com/careers'] })],
+    analyses: [analysis('s1'), analysis('l1', 'Acme', { url: 'https://acme.com/careers', createdAt: at(4) }), analysis('l2', 'Acme', { url: 'https://acme.com/careers', createdAt: at(5) })],
+    notes: {},
+  }, now);
+  expect(list.map((v) => v.id).sort()).toEqual(['l1', 'l2', 's1']);
+});
+
 it('says how far a vacancy is, and what can be done', () => {
   expect(one({})).toMatchObject({ phase: 'sent', todo: 'quiet', waitingDays: 17, answered: false, template: 'pmo', last: { what: 'applied' } });
   expect(one({ appliedAt: at(14) })).toMatchObject({ phase: 'sent', waitingDays: 6 });

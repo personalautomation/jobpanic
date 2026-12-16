@@ -14,7 +14,7 @@ import { allFolders, findApplication, listApplications } from './applications.ts
 import { backupOnExit, ownRoot } from './store.ts';
 import { findMatches } from './vacancy-match.ts';
 import { syncSessions } from './session-docs.ts';
-import { type Problem, errorStack, errorText, isProblem, mergeProblems } from '../../shared/problems.ts';
+import { type Problem, errorStack, errorText, isProblem, mergeProblems, messageOf } from '../../shared/problems.ts';
 import { refreshMainUrl } from './main-url.ts';
 import { DEFAULT_SESSIONS_DIR, PORT, toWindowsPath } from './config.ts';
 import { type Folders, rootPathOf, sessionsDirOf, takeForms } from './routes/common.ts';
@@ -47,7 +47,7 @@ app.use('*', async (c, next) => {
   if (stack) console.error(stack);
 });
 // One that nobody caught. Hono's own handler would print its text, which can quote the request.
-app.onError((e, c) => c.json({ error: e.message }, 500));
+app.onError((e, c) => c.json({ error: messageOf(e) }, 500));
 
 // Only our extension (and local tools without an Origin header, e.g. curl) may call the companion.
 // The first chrome-extension:// origin that calls is pinned in ORIGINS_FILE; any other extension is

@@ -4,7 +4,7 @@ import type { Hono } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
 import { listApplications } from '../applications.ts';
 import { savedSessions } from '../vacancy-match.ts';
-import { canonicalUrl } from '../../../shared/urls.ts';
+import { canonicalUrl, vacancyKey } from '../../../shared/urls.ts';
 import { sameCompany } from '../../../shared/company.ts';
 import type { Mark } from '../../../shared/marks.ts';
 import { answerMail, checkMail, mailDeps, mailProgress, mailQuestions } from '../mail.ts';
@@ -28,7 +28,7 @@ function hirifyMarks(list: HirifyApplication[], settings: Folders): Mark[] {
     const id = ids.at(-1);
     if (!id) return [];
     // A mark set already stays as it is: its time links the letters ("sent"), and the first date stays.
-    const app = (apps.find((a) => ids.some((x) => a.app.sessionIds.includes(x))) ?? apps.find((a) => a.app.urls?.some((u) => canonicalUrl(u) === canonicalUrl(h.url))))?.app;
+    const app = (apps.find((a) => ids.some((x) => a.app.sessionIds.includes(x))) ?? (vacancyKey(h.url) ? apps.find((a) => a.app.urls?.some((u) => canonicalUrl(u) === vacancyKey(h.url))) : undefined))?.app;
     const set = (k: Mark['kind'], at: string) => (app?.[`${k}ChangedAt`] ?? '') >= at || (k === 'applied' ? app?.status === 'applied' : !!app?.[`${k}At`]);
     const at = (t?: string) => (t && !Number.isNaN(Date.parse(t)) ? t : '');
     return [
@@ -46,7 +46,7 @@ export function mailRoutes(app: Hono) {
     // Each with this companion's analyses of its page (newest last).
     const sessions = Array.isArray(given) && given.length ? savedSessions(sessionsDirOf(settings)).filter((x) => x.ok) : [];
     const hirify = (Array.isArray(given) ? given.filter(isHirifyApplication) : []).map((h) => ({
-      ...h, sessionIds: sessions.filter((x) => canonicalUrl(x.url) === canonicalUrl(h.url)).map((x) => x.id).sort(),
+      ...h, sessionIds: sessions.filter((x) => !!vacancyKey(h.url) && canonicalUrl(x.url) === vacancyKey(h.url)).map((x) => x.id).sort(),
       companyHere: sessions.some((x) => sameCompany(x.company, h.company)),
     }));
     try {

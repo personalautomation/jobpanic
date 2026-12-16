@@ -7,7 +7,7 @@ import { type Settings, loadSettings, saveSettings } from './settings.ts';
 import { companionUp, configFromCompanion, pushSettings } from './companion.ts';
 import { syncMemory } from './engine-client.ts';
 import { TelegramSettings } from './TelegramSettings.tsx';
-import { BUILT_IN_CONFIG, loadUserConfig, saveUserConfig } from './user-config.ts';
+import { BUILT_IN_CONFIG, loadUserConfig, saveUserConfig, storedConfig } from './user-config.ts';
 import { Field, Flag, MailEditor, ProfileEditor, ResumesEditor } from './ConfigEditor.tsx';
 
 const models = (): [id: string, label: string][] => [
@@ -219,8 +219,12 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
     }
     await saveSettings(s);
     if (edited) {
-      await saveUserConfig(c);
-      setSaved(c);
+      // The sites' rules added in the panel («Неверно») since this page loaded stay, unless they were edited here.
+      const own = JSON.stringify(c.urlRules) === JSON.stringify(saved.urlRules) ? (await storedConfig())?.urlRules : undefined;
+      const next = own ? { ...c, urlRules: own } : c;
+      await saveUserConfig(next);
+      setC(next);
+      setSaved(next);
     }
     setStatus(edited ? tr('Сохранено. Вопросы действуют с следующего анализа.', 'Saved. The questions apply from the next analysis.') : tr('Сохранено.', 'Saved.'));
     // The companion keeps the settings for the Hirify queue it prepares ahead, the configuration on the disk; off, it

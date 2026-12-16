@@ -325,7 +325,7 @@ export function HirifyWindow() {
     if (!got) return; // not read: nothing to say
     // Marked on the very link Hirify gave for it, or that link's form (the user's decision, 2026-12-16): this vacancy, no question.
     const links = (await savedReveal(slug).catch(() => undefined))?.links ?? [];
-    const onItsLink = !!url && links.some((l) => !!canonicalUrl(l) && (canonicalUrl(l) === canonicalUrl(url) || canonicalUrl(l) === postingKey(url)));
+    const onItsLink = !!url && links.some((l) => !!postingKey(l) && postingKey(l) === postingKey(url)); // job-25557.aspx and …/job-25557/apply.aspx
     if (!got.sent) return onItsLink ? flashAndGo(item, 'seen') : setAskSent(itemKey(item));
     if (got.app) setLiveMap((m) => ({ ...m, [st.data.sessionId]: got.app! }));
     flashAndGo(item, 'elsewhere');

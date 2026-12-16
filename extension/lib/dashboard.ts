@@ -8,7 +8,7 @@ import { meetingEnd, meetingsOf, nextMeeting, tookPlace } from './meetings.ts';
 import { sumCosts } from '../../shared/price.ts';
 import { asksOf, writerOf } from '../../shared/mail-address.ts';
 import { type Note, mergeNotes } from '../../shared/notes.ts';
-import { canonicalUrl, hostOf, vacancyLinks } from '../../shared/urls.ts';
+import { hostOf, vacancyKey, vacancyLinks } from '../../shared/urls.ts';
 import { type Application, type SessionMeta, analysisIds } from './companion.ts';
 import { type Outcome, type UserOutcome, handInvitedAt } from '../../shared/marks.ts';
 import { type UserMarks, outcomeOf, roundsOf } from './marks-of.ts';
@@ -167,16 +167,17 @@ export const isUndecided = (v: Pick<Vacancy, 'sent' | 'phase' | 'resolution' | '
  * by (one may be of a page never analysed: the Hirify window's "Not mine" keeps its page too).
  */
 export const decidedPages = (vs: Vacancy[], outcomes: UserMarks['outcomes'] | undefined = {}): Set<string> =>
-  new Set([...vs.filter(isDecided).flatMap((v) => v.links.map(canonicalUrl)), ...Object.keys(outcomes)].filter(Boolean));
+  new Set([...vs.filter(isDecided).flatMap((v) => v.links.map(vacancyKey)), ...Object.keys(outcomes)].filter(Boolean));
 
 const newest = <T extends { at: string }>(list: T[]): T | undefined => [...list].sort((a, b) => b.at.localeCompare(a.at))[0];
 
 /** An analysis belongs to the application that lists it, else has its address. The rest with one address and company are one vacancy. */
 export function vacancies({ applications, analyses, notes, costs = [], outcomes = {}, rounds = {} }: Source, now = Date.now()): Vacancy[] {
   const marks = { outcomes, rounds };
-  // Each address made canonical once: the matching below compares every analysis with every vacancy.
+  // Each address's key found once: the matching below compares every analysis with every vacancy. A list's has none: it joins
+  // nothing (vacancyKey).
   const known = new Map<string, string>();
-  const canon = (u: string) => known.get(u) ?? known.set(u, canonicalUrl(u)).get(u)!;
+  const canon = (u: string) => known.get(u) ?? known.set(u, vacancyKey(u)).get(u)!;
   // The first application that lists the id, or has the address (as a search in their order would find).
   const byId = new Map<string, number>(); // the index of the first application that lists the id
   const byUrl = new Map<string, Application>();
@@ -196,7 +197,7 @@ export function vacancies({ applications, analyses, notes, costs = [], outcomes 
     else loose.push([x]);
   }
   // An analysis of an original posting found from another one joins that one's vacancy, also without a folder.
-  const origins = (list: Analysis[]) => list.flatMap((y) => (y.sourceUrl ? [canon(y.sourceUrl)] : []));
+  const origins = (list: Analysis[]) => list.flatMap((y) => (y.sourceUrl && canon(y.sourceUrl) ? [canon(y.sourceUrl)] : []));
   for (const g of [...loose]) {
     const home = [...groups.values(), ...loose].find((h) => h !== g && g.some((x) => origins(h).includes(canon(x.url))));
     if (!home) continue;
@@ -247,7 +248,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const failed = main ? failedFilters(main.result) : [];
   const talked = mail.some(fromPerson);
   /** What the user's marks in the browser are kept by. */
-  const keys = [...analyses.flatMap((x) => [x.url && canonicalUrl(x.url), x.id, x.clientId]), ...(app?.urls ?? []).map(canonicalUrl), ...(app?.sessionIds ?? [])];
+  const keys = [...analyses.flatMap((x) => [x.url && vacancyKey(x.url), x.id, x.clientId]), ...(app?.urls ?? []).map(vacancyKey), ...(app?.sessionIds ?? [])];
   const browserOutcome = outcomeOf(marks, keys);
   const browserRounds = roundsOf(marks, keys);
   const byHand = browserRounds || (app?.interviewRounds ?? 0);
