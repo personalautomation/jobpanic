@@ -5,7 +5,7 @@ import path from 'node:path';
 import type { SourceResult } from '../../shared/source.ts';
 import { type MainUrl, canonicalUrl, isAtsHost, isLink, sameLink } from '../../shared/urls.ts';
 import { errorText } from '../../shared/problems.ts';
-import { type Application, hasAddress, listApplications, readApplication, writeApplication } from './applications.ts';
+import { type Application, type ApplicationRef, hasAddress, listApplications, readApplication, writeApplication } from './applications.ts';
 import { readSource } from './source.ts';
 import { savedSessions } from './vacancy-match.ts';
 
@@ -54,15 +54,12 @@ function formsOf(folder: string): { url: string; startedAt: string }[] {
  * Lists the folder's original among its addresses, as a folder is found by them (applicationOf): that page, opened in
  * any way and analysed again, then joins this folder. A confirmed original's text was this vacancy's, so its address
  * is this one vacancy's (as a `sameText` repeat; `namesOneJob` guards only a link whose text differs). Not one another
- * folder has (two folders of one vacancy: the user joins them); whether it was added.
+ * folder has (two folders of one vacancy: the user joins them).
  */
-export function listOriginal(folder: string, app: Application, apps = listApplications(path.dirname(folder))): boolean {
-  const url = app.mainUrl?.why === 'original' ? app.mainUrl.url : '';
+export function listOriginal(folder: string, app: Application, url: string, apps?: ApplicationRef[]): void {
   const key = canonicalUrl(url);
-  if (!key || app.urls.some((u) => canonicalUrl(u) === key)) return false;
-  if (apps.some((a) => a.folder !== folder && hasAddress(a, key))) return false;
+  if (hasAddress({ folder, app }, key) || (apps ?? listApplications(path.dirname(folder))).some((a) => a.folder !== folder && hasAddress(a, key))) return;
   app.urls.push(url);
-  return true;
 }
 
 /**
@@ -77,7 +74,7 @@ export function setMainUrl(folder: string, app: Application, sessionsDir: string
   if (JSON.stringify(main) === JSON.stringify(app.mainUrl)) return false;
   if (main) app.mainUrl = main;
   else delete app.mainUrl;
-  if (main?.why === 'original') listOriginal(folder, app);
+  if (main?.why === 'original') listOriginal(folder, app, main.url);
   return true;
 }
 

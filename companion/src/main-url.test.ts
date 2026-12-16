@@ -66,10 +66,11 @@ it('reads the analyses, their searches and the forms of the folder', () => {
 
 it('lists the original only when no other folder has it', () => {
   const folder = path.join(root, 'Acme (PM)');
-  const of = (url: string) => ({ urls: [LI], sessionIds: [], mainUrl: { url, why: 'original' } }) as unknown as Application;
+  const a = { urls: [LI], sessionIds: [] } as unknown as Application;
   const other = { folder: path.join(root, 'Acme (PM) 2'), app: { urls: [OWN] } as Application };
-  const a = of(OWN);
-  expect(listOriginal(folder, a, [other])).toBe(false);
-  expect(listOriginal(folder, a, [])).toBe(true);
+  listOriginal(folder, a, OWN, [other]);
+  expect(a.urls).toEqual([LI]);
+  listOriginal(folder, a, OWN, []);
+  listOriginal(folder, a, OWN, []);
   expect(a.urls).toEqual([LI, OWN]);
 });
