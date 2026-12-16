@@ -22,10 +22,15 @@ function chatsOf({ app, folder }: ApplicationRef, sessionsDir: string): { ids: T
   return { ids, usernames: linkedUsernames(app, folder, sessionsDir, sent.map((s) => s.username)) };
 }
 
-/** What to read: every vacancy's chats, and which vacancies a chat read is of. */
-export function vacancyChats(apps: ApplicationRef[], sessionsDir: string) {
+/** How old a vacancy's folder may be for its chats to be read. */
+const FRESH_DAYS = 90;
+/** Its chats are read (the user's decision, 2026-12-16: fewer lookups in Telegram): no refusal, no outcome, a folder of the last 90 days. */
+const isOpen = ({ app }: ApplicationRef, now: Date) => !app.rejectedAt && !app.outcome && now.getTime() - Date.parse(app.createdAt) <= FRESH_DAYS * 86_400_000;
+
+/** What to read: the chats of the open vacancies; and which vacancies, any of them, a chat read is of (a closed one too makes it a question). */
+export function vacancyChats(apps: ApplicationRef[], sessionsDir: string, now: Date) {
   const of = new Map(apps.map((ref) => [ref, chatsOf(ref, sessionsDir)]));
-  const all = [...of.values()];
+  const all = apps.filter((ref) => isOpen(ref, now)).map((ref) => of.get(ref)!);
   return {
     chats: [...new Map(all.flatMap((c) => c.ids).map((c) => [c.chatId, c])).values()],
     usernames: [...new Map(all.flatMap((c) => c.usernames).map((u) => [key(u), u])).values()],

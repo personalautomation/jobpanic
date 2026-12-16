@@ -293,7 +293,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   }
   // The vacancies' chats in Telegram (mail-telegram.ts): a chat of one vacancy is about it; of several, each message is asked about.
   try {
-    const targets = vacancyChats(apps, d.sessionsDir);
+    const targets = vacancyChats(apps, d.sessionsDir, now);
     const chats = targets.chats.length || targets.usernames.length ? await d.chats?.(targets.chats, targets.usernames) : null;
     for (const t of chats ?? []) {
       if (t.error) {

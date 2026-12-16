@@ -42,8 +42,9 @@ page it has read, before anything is sent (a tab still loading has its old addre
    link, date, kind). Not certain: a question (yes / no) in the ✉ view, kept until it is answered or the rules decide it; nothing is written before the answer.
    An uncertain kind of a linked letter is `other` until then. A letter never makes a folder; "sent" it sets only as docs/dashboard.md says.
    The vacancies' chats in Telegram (`companion/src/mail-telegram.ts`, the user's decision 2026-12-16: a recruiter wrote there that the
-   vacancy was closed) are read by each check too, when Telegram is set up and signed in (`vacancyChats` in telegram.ts, reading only, no
-   "read" marks): every chat linked to a vacancy (the contacts the resume went to, `telegram.sent`; those linked by hand or by themselves,
+   vacancy was closed) are read by each check too, when Telegram is set up and signed in (`readVacancyChats` in telegram.ts, reading only, no
+   "read" marks): every chat linked to an open vacancy (no refusal, no outcome, its folder made in the last 90 days: the user's decision,
+   2026-12-16, fewer lookups in Telegram; whose a chat is still counts every vacancy) (the contacts the resume went to, `telegram.sent`; those linked by hand or by themselves,
    `autoTelegram`; the chats linked by hand), its latest 40 messages, only the other side's, since the folder of its first vacancy was
    made. Each message is a letter (`tg-c<chat id>-<message id>`, its link the chat). A chat of one vacancy is its thread (`tg-c<chat id>`):
    its letters are that vacancy's without a question, the model gives their kind. A chat of several vacancies, one the user took away from

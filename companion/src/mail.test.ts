@@ -1190,6 +1190,16 @@ describe("the vacancies' chats in Telegram", () => {
     expect(readApplication(folder)!.rejectedAt).toBeUndefined();
   });
 
+  it('reads only the chats of open vacancies; a closed one still makes a shared chat a question', async () => {
+    const a = application('Acme', 'Project Manager');
+    const b = application('Beta', 'Program Manager');
+    updateApplication(a, (x) => void ((x.telegram = { contacts: ['Closed1'] }), (x.rejectedAt = '2026-11-30T12:00:00.000Z')));
+    updateApplication(b, (x) => void (x.telegram = { contacts: ['KseniyaRio19'] }));
+    const asked: string[][] = [];
+    await checkMail(root, { ...deps, chats: async (_c, usernames) => (asked.push(usernames), []) });
+    expect(asked).toEqual([['KseniyaRio19']]);
+  });
+
   it('Telegram not set up: nothing read, no problem', async () => {
     const folder = application('Acme', 'Project Manager');
     updateApplication(folder, (x) => void (x.telegram = { contacts: ['KseniyaRio19'] }));
