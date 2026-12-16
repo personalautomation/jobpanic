@@ -97,7 +97,7 @@ A vacancy whose reveal gives no link and no contacts is applied to on Hirify's p
 seen on 1581643-it-project-manager-igaming). In the window, in place of "Hirify gave no link and no contacts", "✍ Apply on
 Hirify" (`HirifyApply` in lib/HirifyOriginal.tsx) asks the companion for a cover letter (`/sessions/:id/hirify/cover`,
 `companion/src/hirify-apply.ts`): the model of the saved settings writes it from the master resumes (the template the analysis
-chose named), the vacancy's text (the session's vacancy.md), the profile, `rules/hirify-cover.md` (style and requirements;
+chose named), the vacancy's text (the session's, `session_text`), the profile, `rules/hirify-cover.md` (style and requirements;
 a `.local` copy wins) and Hirify's own guidance (`/application-guidance`). The letter is shown in a field to edit; only
 "📨 Send the application" applies (`/hirify/apply` → `POST /vacancies/{slug}/apply` with `cover_letter`, one of Hirify's
 applications; Hirify's own reason of a refusal, "already applied", is shown), journaled (channel hirify, done or failed), then

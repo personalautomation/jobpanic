@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { beforeEach, expect, it } from 'vitest';
 import type { PostProcessed } from '../../shared/analysis.ts';
-import { type Application, readApplication, writeApplication } from './applications.ts';
+import { type Application, readApplication, setVacancyText, vacancyText, writeApplication } from './applications.ts';
 import { editVacancy, withDescription } from './edit.ts';
 import { emailContacts, userEmails } from './mail-draft.ts';
 import { addLetterEmails } from './mail-save.ts';
@@ -19,14 +19,14 @@ beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), 'edit-'));
   folder = path.join(root, 'Acme (PM) 2026-12-02 1000');
   fs.mkdirSync(folder);
-  fs.writeFileSync(path.join(folder, 'vacancy.md'), '# PM\n\nAcme\n\nURL: https://acme.com/jobs/1\n\n## Шапка\n\nhead\n\n## Описание\n\nold text\n');
   writeApplication(folder, { createdAt: '', company: 'Acme', title: 'PM', position: 'PM', urls: ['https://acme.com/jobs/1'], sessionIds: ['s1'], cvFile: '', status: 'prepared', emails: [{ address: 'hr@acme.com', source: 'vacancy' }] } as unknown as Application);
+  setVacancyText(folder, '# PM\n\nAcme\n\nURL: https://acme.com/jobs/1\n\n## Шапка\n\nhead\n\n## Описание\n\nold text\n');
 });
 
-it('changes the data and the text, keeping the head of vacancy.md', () => {
+it('changes the data and the text, keeping the head of it', () => {
   const app = editVacancy(ref(), path.join(root, 'sessions'), { company: ' Acme  Corp ', title: 'Senior PM', urls: ['https://acme.com/jobs/1', ' https://other.com/x ', ''], description: 'new text' });
   expect(app).toMatchObject({ company: 'Acme Corp', title: 'Senior PM', position: 'PM', urls: ['https://acme.com/jobs/1', 'https://other.com/x'] });
-  expect(fs.readFileSync(path.join(folder, 'vacancy.md'), 'utf8')).toBe('# PM\n\nAcme\n\nURL: https://acme.com/jobs/1\n\n## Шапка\n\nhead\n\n## Описание\n\nnew text\n');
+  expect(vacancyText(folder)).toBe('# PM\n\nAcme\n\nURL: https://acme.com/jobs/1\n\n## Шапка\n\nhead\n\n## Описание\n\nnew text\n');
   expect(withDescription(null, 'x', { title: 'T', company: 'C', urls: [] })).toBe('# T\n\nC\n\nURL: \n\n## Описание\n\nx\n');
 });
 
@@ -60,5 +60,5 @@ it('remembers an unlinked address, so that a letter or the text never brings it 
 it('refuses a wrong value before writing anything', () => {
   for (const e of [{ company: ' ' }, { urls: ['acme.com'] }, { emails: ['nope'] }, { emails: ['no-reply@acme.com'] }, { emails: ['x@greenhouse-mail.io'] }, { telegram: ['t.me/+invite'] }, { chats: [{ chatId: 1, title: 'x', chat: 'unknown' as never }] }])
     expect(() => editVacancy(ref(), '', { ...e, description: 'changed' })).toThrow();
-  expect(fs.readFileSync(path.join(folder, 'vacancy.md'), 'utf8')).toContain('old text');
+  expect(vacancyText(folder)).toContain('old text');
 });

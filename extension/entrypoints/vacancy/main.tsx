@@ -309,7 +309,8 @@ function Vacancy() {
       </ol>
       {/* Copied but neither ready nor sent: no event to show the changes at. */}
       {v.resume && !events.some((e) => 'resume' in e && e.resume) && <Changes resume={v.resume} here={here && !!a?.cvFile} />}
-      <h3><OpenLink id={ID} here={here} what="vacancy" title={tr('Открыть сохранённый файл с текстом вакансии', 'Open the saved file with the text of the vacancy')}>{tr('Вакансия', 'Vacancy')}</OpenLink></h3>
+      {/* Kept by the companion; changed with «✎ Изменить данные вакансии» above. */}
+      <h3>{tr('Вакансия', 'Vacancy')}</h3>
       {v.header && <div className="text head">{v.header}</div>}
       {v.description ? <div className="text">{v.description}</div> : <div className="muted">{tr('Текста вакансии нет.', 'There is no text of the vacancy.')}</div>}
     </main>
@@ -497,7 +498,7 @@ function showLetter(id: string) {
 }
 
 /** Opens it on the computer; only text when the companion cannot (`here`). `id`: the vacancy's, or the analysis's. */
-function OpenLink({ id, here, what, letter, title, children }: OpenTarget & { id: string; here: boolean; title: string; children: ReactNode }) {
+function OpenLink({ id, here, what, title, children }: OpenTarget & { id: string; here: boolean; title: string; children: ReactNode }) {
   const { busy, error, run } = useAction(id);
   if (!here) return <>{children}</>;
   return (
@@ -509,7 +510,7 @@ function OpenLink({ id, here, what, letter, title, children }: OpenTarget & { id
         onClick={(e) => {
           e.preventDefault(); // also keeps a <details> as it is
           // One at a time: PowerShell takes a second or two.
-          void run(`not opened: ${what}`, async () => void (await openThing(await loadSettings(), id, { what, letter })));
+          void run(`not opened: ${what}`, async () => void (await openThing(await loadSettings(), id, { what })));
         }}
       >
         {children}
@@ -570,12 +571,7 @@ function Letter({ letter, saved, open, here, children }: { letter: MailRef; save
           <span className="muted small who">{letter.from}{saved.to && ` → ${saved.to}`}</span>
         </span>
       </summary>
-      {here && (
-        <div className="row small">
-          <OpenLink id={ID} here={here} what="letter" letter={letter.id} title={tr('Открыть сохранённый текст письма', 'Open the saved text of the letter')}>{tr('Открыть сохранённое письмо', 'Open the saved letter')}</OpenLink>
-          {children}
-        </div>
-      )}
+      {here && <div className="row small">{children}</div>}
       <div className="text report">{saved.text}</div>
     </details>
   );

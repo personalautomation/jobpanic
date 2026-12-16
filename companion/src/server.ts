@@ -15,9 +15,9 @@ import { importState } from './mail-state.ts';
 import { importAudit } from './audit.ts';
 import { importUserMarks } from './user-marks.ts';
 import { savedSettings } from './saved-settings.ts';
-import { allFolders, findApplication, importApplications, listApplications } from './applications.ts';
-import { backupOnExit, ownRoot } from './store.ts';
-import { findMatches } from './vacancy-match.ts';
+import { allFolders, findApplication, importApplications, importVacancyTexts, listApplications } from './applications.ts';
+import { backupOnExit, ownRoot, readDoc, writeDoc } from './store.ts';
+import { findMatches, importSessionTexts } from './vacancy-match.ts';
 import { type Problem, errorStack, errorText, isProblem, mergeProblems } from '../../shared/problems.ts';
 import { refreshMainUrl } from './main-url.ts';
 import { DEFAULT_SESSIONS_DIR, PORT, toWindowsPath } from './config.ts';
@@ -125,7 +125,7 @@ sendRoutes(app);
 sourceRoutes(app);
 vacancyRoutes(app);
 hirifyRoutes(app);
-// The files kept before the database (store.ts), and those moved back from deleted\: read in before anything looks for them.
+// The files kept before the database (store.ts): read in before anything looks for them.
 const settings = savedSettings() ?? {};
 const rootDir = rootPathOf(settings);
 const mine = (() => {
@@ -139,6 +139,12 @@ const mine = (() => {
 if (mine) {
   importApplications(rootDir);
   const folders = allFolders().map((f) => path.join(rootDir, f));
+  // Once (the analyses are thousands, and /mnt/c is slow): the companion writes these files no more, but a chat's.
+  if (!readDoc('textsImported')) {
+    importVacancyTexts(folders);
+    importSessionTexts(sessionsDirOf(settings));
+    writeDoc('textsImported', new Date().toISOString());
+  }
   importLetters(rootDir, folders);
   importForms(rootDir, folders);
   importState(rootDir);

@@ -9,7 +9,7 @@ import { shingleSimilarity, shingles } from '../../shared/similarity.ts';
 import type { EmailDraft, TelegramChatLink, TelegramSent } from '../../shared/telegram.ts';
 import { type MainUrl, canonicalUrl } from '../../shared/urls.ts';
 import { isMissing, savedDescription } from './vacancy-match.ts';
-import { readIn, store, write } from './store.ts';
+import { readIn, readInAll, store, write } from './store.ts';
 import { tr } from '../../shared/i18n.ts';
 
 /** A vacancy folder's application: a row of the database (store.ts), application.json until 2026-12-16. */
@@ -66,32 +66,30 @@ export const shownSession = (app: Application) => app.cvSessionId ?? app.session
 export const reportedOf = (app: Application): ReportedApplication => ({ application: shownSession(app), company: app.company, title: app.title });
 
 // Kept in the database (store.ts, docs/storage.md), by the folder's name: the folder is under the root, which may be moved.
-// What links it is in tables of their own: its analyses and letters (each of one vacancy only: a second one is refused),
-// its addresses and e-mail addresses (looked up by); the rest of it is its `body`. A folder renamed or deleted by hand
-// keeps its row under the old name: said at the start (server.ts), never made again (mail-save.ts). One moved to deleted\
-// takes its row along as application.json, and one moved back
-// is read in at the next start (`importApplications`).
+// Its analyses and letters are in tables of their own (each of one vacancy only: a second one is refused); the rest of it
+// is its `body`; its text is `vacancy_text`. A folder renamed or deleted by hand keeps its row under the old name: said at
+// the start (server.ts), never made again (mail-save.ts). A removed vacancy keeps its row, marked (`removeApplication`).
 const nameOf = (folder: string) => path.basename(folder);
 
 /** The applications of the vacancies `where` picks (`v` is the vacancy), with what links them, by folder name. */
 function load(where: string, ...args: string[]): { name: string; app: Application }[] {
   const d = store();
   const rows = d.prepare(`SELECT v.id, v.folder, m.folder AS main, v.body FROM vacancy v LEFT JOIN vacancy m ON m.id = v.duplicate_of WHERE ${where} ORDER BY v.folder`).all(...args) as { id: number; folder: string; main: string | null; body: string }[];
-  const byId = new Map(rows.map((r) => [r.id, { name: r.folder, app: { ...JSON.parse(r.body), sessionIds: [], urls: [], ...(r.main && { duplicateOf: r.main }) } as Application }]));
+  // A removed one's body has its analyses and letters (`removeApplication`); the others' are in their tables.
+  const byId = new Map(rows.map((r) => [r.id, { name: r.folder, app: { urls: [], sessionIds: [], ...JSON.parse(r.body), ...(r.main && { duplicateOf: r.main }) } as Application }]));
   const children = (table: string, cols: string) =>
     d.prepare(`SELECT vacancy_id AS id, ${cols} FROM ${table} WHERE vacancy_id IN (SELECT id FROM vacancy v WHERE ${where}) ORDER BY vacancy_id, n`).all(...args) as { id: number; [k: string]: string | number }[];
   for (const r of children('vacancy_session', 'session_id')) byId.get(r.id)!.app.sessionIds.push(r.session_id as string);
-  for (const r of children('vacancy_url', 'url')) byId.get(r.id)!.app.urls.push(r.url as string);
-  for (const r of children('vacancy_email', 'address, source')) (byId.get(r.id)!.app.emails ??= []).push({ address: r.address as string, source: r.source as VacancyEmail['source'] });
   for (const r of children('letter', 'body')) (byId.get(r.id)!.app.mail ??= []).push(JSON.parse(r.body as string));
   return [...byId.values()];
 }
 
+/** Of a removed vacancy too (its name is taken: makeFolder). */
 export const readApplication = (folder: string): Application | null => load('v.folder = ?', nameOf(folder))[0]?.app ?? null;
 
-/** Every application (not those that are a duplicate of another: join.ts), by folder name. */
+/** Every application (not those that are a duplicate of another: join.ts, nor a removed one), by folder name. */
 export const listApplications = (rootDir: string): ApplicationRef[] =>
-  load('v.duplicate_of IS NULL').map(({ name, app }) => ({ folder: path.join(rootDir, name), app }));
+  load('v.duplicate_of IS NULL AND v.removed_at IS NULL').map(({ name, app }) => ({ folder: path.join(rootDir, name), app }));
 
 /** Refuses a folder renamed or deleted by hand (the user's decision, 2026-12-16): what is put there would be nowhere. */
 export function onDisk(folder: string): void {
@@ -99,11 +97,11 @@ export function onDisk(folder: string): void {
 }
 
 /** The names of every vacancy's folder, duplicates too. */
-export const allFolders = (): string[] => (store().prepare('SELECT folder FROM vacancy').all() as { folder: string }[]).map((r) => r.folder);
+export const allFolders = (): string[] => (store().prepare('SELECT folder FROM vacancy WHERE removed_at IS NULL').all() as { folder: string }[]).map((r) => r.folder);
 
 /** The folders joined to this one as its duplicates. */
 export const duplicatesOf = (folder: string): string[] =>
-  load('v.duplicate_of = (SELECT id FROM vacancy WHERE folder = ?)', nameOf(folder)).map((r) => path.join(path.dirname(folder), r.name));
+  load('v.removed_at IS NULL AND v.duplicate_of = (SELECT id FROM vacancy WHERE folder = ?)', nameOf(folder)).map((r) => path.join(path.dirname(folder), r.name));
 
 const refused = (e: unknown): never => {
   const m = (e as Error)?.message ?? '';
@@ -114,9 +112,9 @@ const refused = (e: unknown): never => {
 };
 
 export function writeApplication(folder: string, app: Application): void {
-  const { sessionIds, urls, mail, emails, duplicateOf, ...rest } = app;
+  const { sessionIds, mail, duplicateOf, ...rest } = app;
   // An empty list stays a list (`mail: []` is not "never checked").
-  const body = JSON.stringify({ ...rest, ...(mail && { mail: [] }), ...(emails && { emails: [] }) });
+  const body = JSON.stringify({ ...rest, ...(mail && { mail: [] }) });
   try {
     write(() => {
       const d = store();
@@ -125,15 +123,10 @@ export function writeApplication(folder: string, app: Application): void {
       const { id } = d
         .prepare('INSERT INTO vacancy (folder, duplicate_of, body) VALUES (?, ?, ?) ON CONFLICT(folder) DO UPDATE SET duplicate_of = excluded.duplicate_of, body = excluded.body RETURNING id')
         .get(nameOf(folder), main, body) as { id: number };
-      for (const t of ['vacancy_session', 'vacancy_url', 'vacancy_email', 'letter']) d.prepare(`DELETE FROM ${t} WHERE vacancy_id = ?`).run(id);
-      const add = (sql: string) => d.prepare(sql);
-      const session = add('INSERT INTO vacancy_session (session_id, vacancy_id, n) VALUES (?, ?, ?)');
+      for (const t of ['vacancy_session', 'letter']) d.prepare(`DELETE FROM ${t} WHERE vacancy_id = ?`).run(id);
+      const session = d.prepare('INSERT INTO vacancy_session (session_id, vacancy_id, n) VALUES (?, ?, ?)');
       sessionIds?.forEach((x, n) => session.run(x, id, n));
-      const url = add('INSERT INTO vacancy_url (vacancy_id, n, url, canonical) VALUES (?, ?, ?, ?)');
-      urls?.forEach((x, n) => url.run(id, n, x, canonicalUrl(x)));
-      const email = add('INSERT INTO vacancy_email (vacancy_id, n, address, source) VALUES (?, ?, ?, ?)');
-      emails?.forEach((x, n) => email.run(id, n, x.address, x.source));
-      const letter = add('INSERT INTO letter (message_id, vacancy_id, n, thread_id, date, body) VALUES (?, ?, ?, ?, ?, ?)');
+      const letter = d.prepare('INSERT INTO letter (message_id, vacancy_id, n, thread_id, date, body) VALUES (?, ?, ?, ?, ?, ?)');
       mail?.forEach((x, n) => letter.run(x.id, id, n, x.threadId, x.date, JSON.stringify(x)));
     });
   } catch (e) {
@@ -141,14 +134,27 @@ export function writeApplication(folder: string, app: Application): void {
   }
 }
 
-/** The row taken out with what links it (the folder moved to deleted\: remove.ts). */
-export const forgetApplication = (folder: string) => write(() => store().prepare('DELETE FROM vacancy WHERE folder = ?').run(nameOf(folder)));
+/**
+ * A removed vacancy (remove.ts): its row stays, marked, out of every list, with its text and forms; its analyses and
+ * letters go into its body, so that each may belong to another vacancy later (a thread linked again by hand).
+ */
+export function removeApplication(folder: string, at: string): void {
+  const app = readApplication(folder);
+  if (!app) return;
+  const { duplicateOf: _, ...body } = app;
+  write(() => {
+    const d = store();
+    const { id } = d.prepare('SELECT id FROM vacancy WHERE folder = ?').get(nameOf(folder)) as { id: number };
+    for (const t of ['vacancy_session', 'letter']) d.prepare(`DELETE FROM ${t} WHERE vacancy_id = ?`).run(id);
+    d.prepare('UPDATE vacancy SET removed_at = ?, body = ? WHERE id = ?').run(at, JSON.stringify(body), id);
+  });
+}
 
 const FILE = 'application.json';
 
 /**
- * At the start: application.json found in a folder of the root (one made before the database, or a folder moved back
- * from deleted\) is read in, replacing its row, and removed. Synchronous: nothing must look for a folder meanwhile.
+ * At the start: application.json found in a folder of the root (one made before the database) is read in, replacing its
+ * row, and removed. Synchronous: nothing must look for a folder meanwhile.
  * One that cannot be read, or whose analysis or letter is another vacancy's, is left and said in the journal.
  */
 export function importApplications(rootDir: string): void {
@@ -171,28 +177,45 @@ export function importApplications(rootDir: string): void {
     readIn(file, (text) => writeApplication(path.join(rootDir, name), JSON.parse(text)));
 }
 
-// The folder's vacancy.md is kept in memory, as the shingles
-// it is compared by (built once, not on every lookup): /mnt/c is slow from WSL, and a stat costs about as much as a read.
-// The companion replaces vacancy.md only when it rebuilds the resume copy, and changes cvSessionId right after, so that
-// is part of the key.
-const savedTexts = new Map<string, Set<string>>();
+const FOLDER_TEXT = 'vacancy.md'; // where the text was before the database, read in at the start (`importVacancyTexts`)
 
-/** After the folder's vacancy.md was changed by hand (edit.ts). */
-export function forgetSavedText(folder: string): void {
-  for (const key of savedTexts.keys()) if (key.startsWith(`${folder}|`)) savedTexts.delete(key);
+/**
+ * The vacancy's text (as vacancy.md had it: «## Описание» is what the readers split on), null when it has none. One not
+ * read in yet (the start reads them) is read from its file.
+ */
+export function vacancyText(folder: string): string | null {
+  const row = store().prepare('SELECT t.text FROM vacancy_text t JOIN vacancy v ON v.id = t.vacancy_id WHERE v.folder = ?').get(nameOf(folder)) as { text: string } | undefined;
+  if (row) return row.text;
+  try {
+    return fs.readFileSync(path.join(folder, FOLDER_TEXT), 'utf8');
+  } catch (e) {
+    if (isMissing(e)) return null;
+    throw e;
+  }
 }
 
-/** Shingles of the folder's vacancy text; null without vacancy.md (not remembered: it may appear later). */
-function vacancyShingles({ folder, app }: ApplicationRef): Set<string> | null {
-  const key = `${folder}|${app.createdAt}|${app.cvSessionId ?? ''}`;
-  let text = savedTexts.get(key);
-  if (text === undefined) {
-    const md = path.join(folder, 'vacancy.md');
-    if (!fs.existsSync(md)) return null;
-    text = shingles(savedDescription(fs.readFileSync(md, 'utf8')));
-    savedTexts.set(key, text);
+/** Of a vacancy whose row is written. */
+export function setVacancyText(folder: string, text: string): void {
+  const row = store().prepare('SELECT id FROM vacancy WHERE folder = ?').get(nameOf(folder)) as { id: number } | undefined;
+  if (!row) throw new Error(`${nameOf(folder)}: ${tr('вакансия не найдена', 'the vacancy was not found')}`);
+  write(() => store().prepare('INSERT INTO vacancy_text (vacancy_id, text) VALUES (?, ?) ON CONFLICT(vacancy_id) DO UPDATE SET text = excluded.text').run(row.id, text));
+  savedTexts.delete(folder);
+}
+
+/** At the start: each folder's vacancy.md read in and removed. */
+export function importVacancyTexts(folders: string[]): void {
+  readInAll(folders.map((f) => path.join(f, FOLDER_TEXT)), (file, text) => setVacancyText(path.dirname(file), text));
+}
+
+// The shingles each text is compared by, built once (not on every lookup); a text set anew forgets them.
+const savedTexts = new Map<string, Set<string> | null>();
+
+function vacancyShingles({ folder }: ApplicationRef): Set<string> | null {
+  if (!savedTexts.has(folder)) {
+    const text = vacancyText(folder);
+    savedTexts.set(folder, text === null ? null : shingles(savedDescription(text)));
   }
-  return text;
+  return savedTexts.get(folder)!;
 }
 
 /**

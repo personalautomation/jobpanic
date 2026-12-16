@@ -15,21 +15,21 @@
   2026-12-07): its outcome again (Не моё, Дубль, Снята), Дубль when sent or a repeat from another address (also over a failed filter: the user, 2026-12-07; a repeat of the same address never applied to is as a fresh analysis: 2026-12-09; but not when sent since the panel or window showed it (the click's or the waiting mark's time: back in the Hirify window after applying from the original, where "Следующая" pulses instead: the user, 2026-12-09; the window keeps the time an item was first shown in storage.session, so a reload of it changes nothing; sent before it was shown, a fresh analysis too, is Дубль), nor on the very page sent, a repeat by its address, nor on a repeat of a vacancy in work, its folder made and not sent: 2026-12-08), Не моё
   on a failed filter, else applying (the q8 resume link; "↗ Откликнуться" in the Hirify window); in Hirify's archive "Снята" after the outcome and those checks of a sending, unless sent (docs/hirify.md).
 - Speed: `/mnt/c` is slow from WSL (3-4 ms per file, a stat costs as much as a read). Saved sessions' `meta.json`
-  and `vacancy.md` are kept, what is read of them, in memory and in the database (`session_cache`, docs/storage.md: never edit them in
-  place, or empty that table), and each vacancy
-  folder's `vacancy.md` (the key has `cvSessionId`: whoever replaces the file must change it right after);
+  and texts are kept, what is read of them, in memory and in the database (`session_cache`, docs/storage.md: never edit `meta.json` in
+  place, or empty that table), and each vacancy's text as the shingles it is compared by (forgotten when it is set anew,
+  `setVacancyText`); the texts themselves are in the database (`vacancy_text`, `session_text`: no `vacancy.md` since 2026-12-16);
   the applications are in the database on the Linux disk (below). The memory is filled when the service starts. Before the model
   call only the sessions are searched; the vacancy folder is looked up for a repeat or after the answer.
 - The panel reads the page every half second until its text has not grown for a second and holds 200 characters,
   up to 15 s: a page may draw its vacancy after loading (Oracle HCM). Not on LinkedIn or Gmail, not for a selection.
 - A captured text under 200 characters (not a selection; any selection is the description) is refused
   before the model call and saved as an error session; its page.html shows what the page held.
-- One folder per vacancy in the root: `<Company> (<Position>) YYYY-MM-DD HHmm`, with its resume, `vacancy.md`, letters and
-  forms. Its application (urls, sessionIds, notes, cvFile, status prepared -> ready -> applied, dates; `Application` in
+- One folder per vacancy in the root: `<Company> (<Position>) YYYY-MM-DD HHmm`, with its resume and `changes.md`; its text,
+  letters and forms are in the database. Its application (urls, sessionIds, notes, cvFile, status prepared -> ready -> applied, dates; `Application` in
   `companion/src/applications.ts`) is a row of the companion's database by the folder's name, not a file (the user's decision,
   2026-12-16: reading the ~200 `application.json` on /mnt/c took a second a request; `companion/src/store.ts`, `~/.local/state/jobpanic/jobpanic.db`,
-  docs/storage.md). An `application.json` found in a folder at the companion's start (made before; a folder moved back from `deleted\`)
-  is read into its row and removed. A folder renamed or deleted by hand keeps its row under the old name (the user's decision,
+  docs/storage.md). An `application.json` found in a folder at the companion's start (made before the database) is read into its
+  row and removed, as its `vacancy.md` once (the text). A folder renamed or deleted by hand keeps its row under the old name (the user's decision,
   2026-12-16): the companion says so at its start (the problem log, the names in its journal) and never makes a folder under that name
   again (a letter of it is listed without its text); rename folders only through the vacancy's page, or not at all. `npm run export` (companion) prints them all to read. Found as `applicationOf` says (below).
 - One link of the vacancy is the main one, shown everywhere its link is (the user's decision, 2026-12-02): `mainUrl` in the application
@@ -56,9 +56,10 @@
   decision): letters with their saved texts (Gmail may have them in the trash, or no more), marks above their letter, "sent" with the resume changes
   (else "ready"), the folder (its `createdAt` is not when the resume was made), notes, every question of an analysis's chat in the browser with its answer (its `chat.json`; the newest one has "Continue the chat"), and every analysis with its report and, but for the main one
   (the one asked for, else the newest), its own buttons. Everything opens by a click (`/open`, `companion/src/open.ts`; the page names
-  a thing, never a path, and only .docx and .md are opened): the folder, the resume ("ready", "sent"; in Word, not for review), `changes.md`, the saved letter,
-  the analysis's folder, `vacancy.md`; a subject opens Gmail, an address a search there, a mark the letter it comes from. Texts open in
-  Notepad: Windows has no program for .md. Always last: the text of the folder's `vacancy.md` (readable after the ad is gone; a text under 200 characters is replaced by the newest full one from
+  a thing, never a path, and only .docx and .md are opened): the folder, the resume ("ready", "sent"; in Word, not for review), `changes.md`,
+  the analysis's folder; a subject opens Gmail, an address a search there, a mark the letter it comes from. `changes.md` opens in
+  Notepad: Windows has no program for .md. A letter's saved text is shown on the page, never a file. Always last: the vacancy's text
+  (`vacancy_text`; changed with «✎ Изменить данные вакансии»; readable after the ad is gone; a text under 200 characters is replaced by the newest full one from
   the vacancy's sessions). It works for an analysis without a folder too, and from the browser's memory when the companion is off or fails (one analysis, no texts of letters, resume changes or "Continue in Claude", the status with its date).
   The panel opens it in a window of its own (`ApplicationLink`) from a similar vacancy (with its title, company and status) and from
   each earlier application to the company. Rows without a folder (successful analyses) show "📄 Резюме" / "Resume" instead: the same as the q8 link

@@ -23,8 +23,8 @@ page it has read, before anything is sent (a tab still loading has its old addre
    by the next checks from their saved texts, never Gmail (`readOldFacts`, 30 applications a check). Without the company: a sure model, the position and the time together. The position alone is nothing,
    not even a question. Several applications to the company: the position tells them apart, else the time. Open questions are weighed again by
    each check. A kind counts only when its quote is in the letter. A thread once linked stays linked.
-   Every e-mail address of a vacancy is saved as `emails` in its application (the user's decision; `mail-contacts.ts`): those in its text (the folder's
-   vacancy.md and those of its analyses, `source: 'vacancy'`) by each check, those of its letters (from, to, copies, texts; `'letter'`) when they
+   Every e-mail address of a vacancy is saved as `emails` in its application (the user's decision; `mail-contacts.ts`): those in its text (the vacancy's
+   and those of its analyses, in the database, `source: 'vacancy'`) by each check, those of its letters (from, to, copies, texts; `'letter'`) when they
    are saved; never one the user unlinked (`emailsRemoved`); such an address does not decide alone for any vacancy (the user is asked),
    unless the user linked it to that vacancy by hand. A letter from one, or the user's to one, is about that vacancy, and such a thread is read whatever its subject. (`choose`:)
    - one in the text decides without the model. Not when several vacancies have it (then it only counts as the company's name), nor when the

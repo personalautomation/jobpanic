@@ -19,10 +19,12 @@ import {
   listing,
   makeFolder,
   readApplication,
+  setVacancyText,
+  vacancyText,
   writeApplication,
 } from './applications.ts';
 import { canonicalUrl, sameLink } from '../../shared/urls.ts';
-import { findMatches, savedDescription, vacancyGroup } from './vacancy-match.ts';
+import { findMatches, savedDescription, sessionText, vacancyGroup } from './vacancy-match.ts';
 import { setMainUrl } from './main-url.ts';
 
 /** Master resume for a template: the .docx in its folder (masterCV\\PM, masterCV\\Director). */
@@ -73,7 +75,7 @@ interface SessionInfo {
 function readSession(sessionDir: string): SessionInfo {
   const processed = JSON.parse(fs.readFileSync(path.join(sessionDir, 'result.json'), 'utf8')) as PostProcessed;
   const meta = JSON.parse(fs.readFileSync(path.join(sessionDir, 'meta.json'), 'utf8'));
-  const description = savedDescription(fs.readFileSync(path.join(sessionDir, 'vacancy.md'), 'utf8'));
+  const description = savedDescription(sessionText(sessionDir));
   const id = path.basename(sessionDir);
   return { id, sourceOf: meta.sourceOf, processed, url: meta.url, description };
 }
@@ -111,7 +113,7 @@ export function applicationOf(sessionDir: string, rootDir: string, apps = listAp
 
 /**
  * The vacancy folder for this analysis: found (and linked to this session) or created as
- * "<Company> (<Position>) <date time>" with vacancy.md and analysis-session.txt, and its application.
+ * "<Company> (<Position>) <date time>" with analysis-session.txt, and its application and text (the analysis's).
  * A new one is added to `apps`, see findApplication. `found`: what applicationOf gave, when it was asked (it is slow).
  */
 export function ensureApplication(opts: { sessionDir: string; rootDir: string; masterCvDir: string; apps?: ApplicationRef[]; found?: ApplicationRef | null }): ApplicationRef {
@@ -169,8 +171,7 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
     if (setMainUrl(ref.folder, app, sessionsDir)) dirty = true;
     if (dirty) writeApplication(ref.folder, app);
   }
-  const vacancy = path.join(ref.folder, 'vacancy.md');
-  if (!fs.existsSync(vacancy)) fs.copyFileSync(path.join(opts.sessionDir, 'vacancy.md'), vacancy);
+  if (vacancyText(ref.folder) === null) setVacancyText(ref.folder, sessionText(opts.sessionDir));
   fs.writeFileSync(
     path.join(ref.folder, 'analysis-session.txt'),
     ref.app.sessionIds.filter((id) => id !== ref.app.manual).map((id) => `${tr('Анализ вакансии', 'Vacancy analysis')}: ${toWindowsPath(path.join(sessionsDir, id))}`).join('\r\n') + '\r\n',
@@ -219,12 +220,12 @@ export async function prepareCv(opts: {
   // original-posting tab's own analysis of the same vacancy (sourceOf = the copy's session), and never
   // from an older session's link, so two panels of one vacancy do not ping-pong. The new analysis decides
   // the master and the position too. The new copy is built first; only then the old copy, its changes.md
-  // and vacancy.md go to old\ (nothing typed into it is lost, it cannot be dragged into a form by
+  // and the vacancy's text (as vacancy.md) go to old\ (nothing typed into it is lost, it cannot be dragged into a form by
   // mistake). A failure before the old copy moves (no master, a Word lock) leaves the folder as it was.
   const newer = !app.cvSessionId || (session.id > app.cvSessionId && session.sourceOf !== app.cvSessionId);
   // Switching the template rebuilds an accepted copy too (the user asks for it), from the analysis the copy was built
   // from unless this one is newer: an older panel must not bring its analysis back. The same analysis keeps the
-  // position and vacancy.md (also a rule of the memory of vacancy texts, see applications.ts).
+  // position and the vacancy's text.
   const switching = has && !!opts.template && appTemplate(app, undefined) !== opts.template;
   const rebuild = has && app.status !== 'applied' && (switching || (newer && !app.readyAt));
   const builtFrom = path.join(path.dirname(opts.sessionDir), app.cvSessionId ?? '');
@@ -280,7 +281,7 @@ export async function prepareCv(opts: {
     // Before the copy is in place: if it fails, the next click builds the copy again, never beside another template's lines.
     fs.writeFileSync(path.join(folder, MASTER_LINES), masterLines);
     fs.renameSync(tmp, file);
-    if (refresh) fs.copyFileSync(path.join(sessionDir, 'vacancy.md'), path.join(folder, 'vacancy.md'));
+    if (refresh) setVacancyText(folder, sessionText(sessionDir));
     // Only this copy's fields, over the file as it is now: a status marked meanwhile ("Отклик
     // отправлен") is kept. A new copy has unaccepted changes again.
     result = readApplication(folder) ?? app;
@@ -301,7 +302,7 @@ export async function prepareCv(opts: {
 }
 
 /**
- * Moves a copy being replaced to old\ with its PDF (made on accepting), its changes.md and (when it is replaced too) vacancy.md, tagged with the analysis it was
+ * Moves a copy being replaced to old\ with its PDF (made on accepting), its changes.md and (when it is replaced too) the vacancy's text as vacancy.md, tagged with the analysis it was
  * built from. The copy goes first (closed in Word before): if Word still holds it, nothing has moved. The
  * others are rewritten anyway (the PDF on the next accept), so a failure to move them is not one.
  */
@@ -322,10 +323,12 @@ async function archiveOld(folder: string, copy: string, withVacancy: boolean, se
     throw new Error(tr(`Не удалось убрать старую копию ${path.basename(copy)} в old\\: её держит Word (например, открыт диалог). Закройте документ и нажмите ещё раз.`, `Could not move the old copy ${path.basename(copy)} to old\\: Word holds it (a dialog may be open). Close the document and press again.`));
   }
   const pdf = path.basename(copy).replace(/\.docx$/i, '.pdf');
-  for (const f of withVacancy ? [pdf, 'changes.md', 'vacancy.md'] : [pdf, 'changes.md'])
+  for (const f of [pdf, 'changes.md'])
     try {
       if (fs.existsSync(path.join(folder, f))) move(path.join(folder, f));
     } catch {}
+  const text = withVacancy && vacancyText(folder);
+  if (text) fs.writeFileSync(path.join(old, `vacancy ${tag}.md`), text); // replaced by the new analysis's: kept beside the copy it was for
 }
 
 /** Path of the tailored copy for a session (without creating anything). */

@@ -5,7 +5,7 @@ import zlib from 'node:zlib';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import type { SavedForm } from '../../shared/forms.ts';
 import { type Application, writeApplication } from './applications.ts';
-import { exportForms, formsOf, importForms, moveForms, saveForm } from './forms.ts';
+import { formsOf, importForms, moveForms, saveForm } from './forms.ts';
 import { store } from './store.ts';
 
 let root: string;
@@ -92,9 +92,4 @@ it('reads in the forms kept as files before, and writes them out so again (a fol
   expect(fs.existsSync(path.join(root, 'forms'))).toBe(false);
   expect((store().prepare('SELECT id, vacancy_id IS NULL AS waits FROM form ORDER BY id').all() as { id: string; waits: number }[]).map((r) => [r.id, r.waits])).toEqual([['12345678-aaaa', 0], ['87654321-bbbb', 1]]);
   expect(pages()).toEqual([['after-1-2s', '<thanks>'], ['page-1', '<one>']]);
-  const out = path.join(root, 'out');
-  exportForms(folders.S1!, out);
-  const [name] = fs.readdirSync(path.join(out, 'forms'));
-  expect(fs.readdirSync(path.join(out, 'forms', name!)).sort()).toEqual(['after-1-2s.html.gz', 'form.json', 'page-1.html']);
-  expect(fs.readFileSync(path.join(out, 'forms', name!, 'page-1.html'), 'utf8')).toBe('<one>');
 });

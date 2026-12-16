@@ -1,14 +1,12 @@
 // The application forms the user filled in while the panel was open, to learn to fill them in later: in the database
 // (store.ts: `form`, its pages in `form_page`), each of its vacancy. A form whose vacancy has no folder yet waits with
 // none (it never makes one: an application given up would look like a prepared one), as does one filled in without an
-// analysis. `npm run export` prints them; a vacancy's folder moved to deleted\ gets them as files (`exportForms`).
+// analysis. `npm run export` prints them.
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { type FormRecord, type FormRequest, type SavedForm, mergeRequests } from '../../shared/forms.ts';
 import { errorText } from '../../shared/problems.ts';
-import { hostOf } from '../../shared/urls.ts';
-import { stamp } from './sessions.ts';
 import { store, write } from './store.ts';
 
 /** The vacancy folder of an analysis, null without one. */
@@ -68,26 +66,7 @@ export const formsOf = (folder: string): { url: string; startedAt: string }[] =>
     .map(({ url, startedAt }) => ({ url, startedAt: startedAt ?? '' }));
 
 /**
- * The forms of a vacancy as files, as they were kept before the database (`<folder>\forms\<date_time>_<site>_<id>\`:
- * form.json, network.json, page-N.html, after-….html.gz): its folder moved to deleted\ gets them, `importForms` reads them back.
- */
-export function exportForms(folder: string, into: string): void {
-  for (const f of store().prepare('SELECT id, body, network FROM form WHERE vacancy_id = (SELECT id FROM vacancy WHERE folder = ?)').all(path.basename(folder)) as { id: string; body: string; network: string | null }[]) {
-    const body = JSON.parse(f.body) as Body;
-    const dir = path.join(into, 'forms', `${stamp(new Date(body.startedAt))}_${hostOf(body.url).replace(/[^\w.-]/g, '')}_${f.id.slice(0, 8)}`);
-    fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(path.join(dir, 'form.json'), JSON.stringify(body, null, 2));
-    if (f.network) fs.writeFileSync(path.join(dir, 'network.json'), f.network);
-    for (const p of store().prepare('SELECT name, html FROM form_page WHERE form_id = ?').all(f.id) as { name: string; html: Uint8Array }[]) {
-      const later = p.name.startsWith('after-');
-      fs.writeFileSync(path.join(dir, later ? `${p.name}.html.gz` : `${p.name}.html`), later ? p.html : zlib.gunzipSync(p.html));
-    }
-  }
-}
-
-/**
- * The forms kept as files before the database (`<root>\forms\*` waiting, `<vacancy folder>\forms\*`, also of a folder
- * moved back from deleted\), read in and removed; one that cannot be read stays (said in the journal). A folder that
+ * The forms kept as files before the database (`<root>\forms\*` waiting, `<vacancy folder>\forms\*`), read in and removed; one that cannot be read stays (said in the journal). A folder that
  * cannot be removed is renamed `….imported`, so it is not read in again.
  */
 export function importForms(rootDir: string, folders: string[]): void {

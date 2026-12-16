@@ -5,7 +5,6 @@ import { addressesIn } from '../../shared/mail-address.ts';
 import { applyClick, applyMark } from '../../shared/marks.ts';
 import { type Application, type ApplicationRef, shownSession, updateApplication } from './applications.ts';
 import { addEmails } from './mail-contacts.ts';
-import { stamp } from './sessions.ts';
 import { readIn, store, write } from './store.ts';
 import { type JudgedLetter, type Question, type State, briefly, changeState, ownOf, pair, toLabel } from './mail-state.ts';
 
@@ -57,20 +56,14 @@ export function addLetterEmails(a: Application, texts: string[], own: string[]):
 export const linkedLetters = ({ app }: ApplicationRef, ids: Set<string>, marked: Set<string>): LinkedLetter[] =>
   (app.mail ?? []).filter((m) => ids.has(m.id)).map((letter) => ({ application: shownSession(app), company: app.company, title: app.title, letter, marked: marked.has(letter.id) }));
 
-/**
- * Keeps its text in the database (store.ts, `letter_text`: as it is, by its id alone, whatever vacancy it is linked to).
- * `file`: the name it has as a file (`dir` for one of no vacancy): the vacancy's folder in deleted\ gets it so, and the
- * page opens it so (`letterFile`).
- */
-export function writeLetter(l: JudgedLetter, toTrash: boolean, dir = 'mail'): MailRef {
-  const site = l.from.replace(/^.*@/, '').replace(/[^\w.-]/g, '');
-  const file = `${dir}/${stamp(new Date(l.date))}_${site}_${l.id}.md`;
+/** Keeps its text in the database (store.ts, `letter_text`: as it is, by its id alone, whatever vacancy it is linked to). */
+export function writeLetter(l: JudgedLetter, toTrash: boolean): MailRef {
   const head = [
     `# ${l.subject}`, '', `From: ${l.from}`, `To: ${l.to.join(', ')}`, `Date: ${l.date}`, `Gmail: ${l.url}`,
     ...(l.attachments.length ? [`Attachments: ${l.attachments.join(', ')}`] : []),
   ];
   setText(l.id, `${head.join('\n')}\n\n${l.text}\n`);
-  return { ...briefly(l), threadId: l.threadId, file, ...(toTrash && { trash: 'wanted' }), ...(l.asks !== undefined && { asks: l.asks }), ...(l.meeting && { meeting: l.meeting }) };
+  return { ...briefly(l), threadId: l.threadId, ...(toTrash && { trash: 'wanted' }), ...(l.asks !== undefined && { asks: l.asks }), ...(l.meeting && { meeting: l.meeting }) };
 }
 
 const setText = (id: string, text: string) => write(() => void store().prepare('INSERT OR REPLACE INTO letter_text (message_id, text) VALUES (?, ?)').run(id, text));
@@ -84,7 +77,7 @@ export const addUnlinked = (s: State, letters: MailRef[]) => {
 
 /** Kept to be linked by hand (as a thread taken away): an unsure kind is 'other'. Returns them for the report. */
 export function keepUnlinked(rootDir: string, letters: JudgedLetter[]): MailBrief[] {
-  const kept = letters.map((l) => writeLetter(l.sure ? l : { ...l, kind: 'other' }, false, 'unlinked'));
+  const kept = letters.map((l) => writeLetter(l.sure ? l : { ...l, kind: 'other' }, false));
   changeState(rootDir, (s) => addUnlinked(s, kept));
   return letters.map((l) => briefly({ ...l, kind: 'other' }));
 }
@@ -102,7 +95,7 @@ export function readLetter(m: Pick<MailRef, 'id'>): SavedLetter | null {
 export const savedText = (m: MailRef) => [m.from, ...Object.values(readLetter(m) ?? {})].join('\n');
 
 /**
- * The texts saved as files before the database (`mail\*.md` of each vacancy folder, also one moved back from deleted\,
+ * The texts saved as files before the database (`mail\*.md` of each vacancy folder,
  * `<root>\mail\unlinked` and `<root>\mail\hirify`), read in and removed (store.ts, `readIn`): by the id their name ends with.
  */
 export function importLetters(rootDir: string, folders: string[]): void {
@@ -118,16 +111,6 @@ export function importLetters(rootDir: string, folders: string[]): void {
     try {
       fs.rmdirSync(dir); // when empty
     } catch {}
-  }
-}
-
-/** The letters' texts as files again, as they were (a vacancy's folder moved to deleted\, `importLetters` reads them back). */
-export function exportLetters(folder: string, letters: MailRef[]): void {
-  for (const m of letters) {
-    const text = letterText(m.id);
-    if (text === null) continue;
-    fs.mkdirSync(path.join(folder, 'mail'), { recursive: true });
-    fs.writeFileSync(path.join(folder, 'mail', path.basename(m.file)), text);
   }
 }
 

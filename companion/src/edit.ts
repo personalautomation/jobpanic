@@ -1,13 +1,11 @@
 // The vacancy's data changed by hand on its page (the user's decision, 2026-12-02): its company, title, position, links and
 // text, and what it is linked to: e-mail addresses (as certain as one in its text: letters from them are its letters),
 // Telegram contacts (offered for the application as those of the analysis) and Telegram chats (its correspondence).
-// Only its application and its folder's vacancy.md. The folder's name and the resume stay as they are.
-import fs from 'node:fs';
-import path from 'node:path';
+// Only its application and its text. The folder's name and the resume stay as they are.
 import { tr } from '../../shared/i18n.ts';
 import { addressKey } from '../../shared/mail-address.ts';
 import { type TelegramChatLink, telegramUsername } from '../../shared/telegram.ts';
-import { type Application, type ApplicationRef, forgetSavedText, readApplication, updateApplication } from './applications.ts';
+import { type Application, type ApplicationRef, readApplication, setVacancyText, updateApplication, vacancyText } from './applications.ts';
 import { isContact } from './mail-contacts.ts';
 import { refreshMainUrl } from './main-url.ts';
 import { autoTelegram } from './telegram-send.ts';
@@ -26,7 +24,7 @@ export interface VacancyEdit {
 const EMAIL = /^[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[A-Za-z]{2,}$/;
 const line = (s: string) => s.replace(/\s+/g, ' ').trim();
 
-/** The text after «## Описание» replaced, the rest of vacancy.md kept (a file is made when there is none). */
+/** The text after «## Описание» replaced, the rest of it kept (one is made when there is none). */
 export function withDescription(md: string | null, description: string, app: Pick<Application, 'title' | 'company' | 'urls'>): string {
   // A leading and a trailing line break, so that the heading is found also first or last in the file.
   const text = `\n${(md ?? `# ${app.title}\n\n${app.company}\n\nURL: ${app.urls[0] ?? ''}\n\n## Описание\n`).replace(/\r\n/g, '\n')}\n`;
@@ -56,11 +54,7 @@ export function editVacancy(ref: ApplicationRef, sessionsDir: string, e: Vacancy
   const badName = usernames?.find(([, u]) => !u);
   if (badName) throw new Error(tr(`Это не имя в Telegram: ${badName[0]}`, `This is not a Telegram username: ${badName[0]}`));
 
-  if (e.description !== undefined) {
-    const md = path.join(ref.folder, 'vacancy.md');
-    fs.writeFileSync(md, withDescription(fs.existsSync(md) ? fs.readFileSync(md, 'utf8') : null, e.description, ref.app));
-    forgetSavedText(ref.folder);
-  }
+  if (e.description !== undefined) setVacancyText(ref.folder, withDescription(vacancyText(ref.folder), e.description, ref.app));
   // Those linked by themselves are in the page's list too: one left out of it is unlinked like one linked by hand.
   const auto = usernames && sessionsDir ? autoTelegram(ref.app, ref.folder, sessionsDir).map((x) => x.username.toLowerCase()) : [];
   const app = updateApplication(ref.folder, (a) => {

@@ -86,7 +86,8 @@ export interface MailRef {
   from: string;
   subject: string;
   kind: MailKind;
-  file: string;
+  /** Its file before 2026-12-16 (the texts are in the companion's database since). */
+  file?: string;
   /** 'wanted': to be moved to the trash in Gmail (tried again by each check); then the time it was. */
   trash?: string;
   /** The model's reading (letters judged before 2026-12-07 lack it): it waits for a step of the user (an answer, a time to choose, a task, an interview to do). */

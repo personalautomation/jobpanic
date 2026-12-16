@@ -5,6 +5,7 @@
 // application of Hirify's allowance). Every sending, done or failed, is a line of the journal (channel hirify).
 import fs from 'node:fs';
 import path from 'node:path';
+import { sessionText } from './vacancy-match.ts';
 import { cvTemplate, masterFolder, type PostProcessed } from '../../shared/analysis.ts';
 import { config } from '../../shared/config.ts';
 import { hirifyPage } from '../../shared/hirify.ts';
@@ -30,7 +31,7 @@ const SCHEMA = { type: 'object', additionalProperties: false, required: ['letter
 /** The cover letter the model writes for the analysis in `dir`; the user edits it before it goes. */
 export async function coverLetter(s: LlmSettings, dir: string, masterCvDir: string): Promise<{ letter: string; costUsd: number | null }> {
   const { result } = JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')) as PostProcessed;
-  const vacancy = fs.readFileSync(path.join(dir, 'vacancy.md'), 'utf8');
+  const vacancy = sessionText(dir);
   // Hirify's own advice, as its apply window shows it; without it the letter is still written.
   const guidance = await call(keyOf(), '/application-guidance').then((g) => JSON.stringify(g), (e) => (console.warn(`hirify guidance not read: ${messageOf(e)}`), ''));
   const system = [

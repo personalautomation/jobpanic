@@ -1,8 +1,8 @@
 // The companion's data (the user's decision, 2026-12-16): SQLite on the Linux disk, ~/.local/state/jobpanic/jobpanic.db,
-// the master copy: the vacancies' applications, the letters with their texts, the recorded forms, the mail check's state
-// and the audit journal, the user's marks without a folder, the Hirify queue, and a cache of the saved analyses. Files on
-// the Windows disk stay only for what Word, a form or a chat in Claude opens (resumes, vacancy.md and changes.md, the
-// analyses' folders), and the configuration and the problem log (made to be read and edited). /mnt/c costs 3-4 ms a file from WSL; this is local.
+// the master copy: the vacancies' applications and texts, the letters with their texts, the recorded forms, the analyses'
+// vacancy texts, the mail check's state and the audit journal, the user's marks without a folder, the Hirify queue, and a
+// cache of the saved analyses. Files on the Windows disk stay only for what Word, a form or a chat in Claude opens
+// (resumes and changes.md, the analyses' other files), and the configuration and the problem log (made to be read and edited). /mnt/c costs 3-4 ms a file from WSL; this is local.
 // Only the companion writes it, one process, with the synchronous node:sqlite: a read-change-write is never split.
 // A copy goes to the Windows Documents folder (OneDrive backs it up; Downloads is not), a minute after the last change and
 // when the companion stops; a missing database is taken from it at the start.
@@ -19,7 +19,7 @@ const FILE = process.env.JOBPANIC_DB ?? (process.env.VITEST ? ':memory:' : path.
 // The schema's versions, in order (PRAGMA user_version counts those applied): a change is a new one, never an edit.
 // What links things is in columns, so the database keeps it right: an analysis and a letter belong to one vacancy each
 // (their keys), the audit journal is only added to (triggers). What belongs to one row and links nothing stays JSON (`body`).
-const MIGRATIONS = [
+export const MIGRATIONS = [
   `CREATE TABLE vacancy (id INTEGER PRIMARY KEY, folder TEXT NOT NULL UNIQUE, duplicate_of INTEGER REFERENCES vacancy(id), body TEXT NOT NULL);
    CREATE TABLE vacancy_session (session_id TEXT PRIMARY KEY, vacancy_id INTEGER NOT NULL REFERENCES vacancy(id) ON DELETE CASCADE, n INTEGER NOT NULL);
    CREATE TABLE vacancy_url (vacancy_id INTEGER NOT NULL REFERENCES vacancy(id) ON DELETE CASCADE, n INTEGER NOT NULL, url TEXT NOT NULL, canonical TEXT NOT NULL, PRIMARY KEY (vacancy_id, n));
@@ -42,6 +42,17 @@ const MIGRATIONS = [
    CREATE TABLE form (id TEXT PRIMARY KEY, vacancy_id INTEGER REFERENCES vacancy(id) ON DELETE CASCADE, body TEXT NOT NULL, network TEXT);
    CREATE INDEX form_vacancy ON form (vacancy_id);
    CREATE TABLE form_page (form_id TEXT NOT NULL REFERENCES form(id) ON DELETE CASCADE, name TEXT NOT NULL, html BLOB NOT NULL, PRIMARY KEY (form_id, name));`,
+  // The vacancy's addresses and e-mail addresses back into its body: nothing looked them up by SQL (the user's decision,
+  // 2026-12-16). The texts of the vacancies and of the analyses (vacancy.md then), as they are. A removed vacancy keeps its
+  // row (`removed_at`), out of every list.
+  `UPDATE vacancy SET body = json_set(body, '$.urls', json((SELECT json_group_array(url ORDER BY n) FROM vacancy_url WHERE vacancy_id = vacancy.id)));
+   UPDATE vacancy SET body = json_set(body, '$.emails', json((SELECT json_group_array(json_object('address', address, 'source', source) ORDER BY n) FROM vacancy_email WHERE vacancy_id = vacancy.id)))
+     WHERE json_type(body, '$.emails') IS NOT NULL;
+   DROP TABLE vacancy_url;
+   DROP TABLE vacancy_email;
+   ALTER TABLE vacancy ADD COLUMN removed_at TEXT;
+   CREATE TABLE vacancy_text (vacancy_id INTEGER PRIMARY KEY REFERENCES vacancy(id) ON DELETE CASCADE, text TEXT NOT NULL);
+   CREATE TABLE session_text (session_id TEXT PRIMARY KEY, text TEXT NOT NULL);`,
 ];
 
 let db: DatabaseSync | undefined;
@@ -200,6 +211,39 @@ export function readIn(file: string, use: (text: string) => void): boolean {
     } catch {}
   }
   return true;
+}
+
+/**
+ * Many files of before read in at once (the texts: some thousand, a transaction each would take seconds), in one
+ * transaction, then removed. Storing one again is harmless, so a stop between the two only reads it in again.
+ */
+export function readInAll(files: string[], use: (file: string, text: string) => void): void {
+  const read = files.flatMap((file) => {
+    try {
+      return [[file, fs.readFileSync(file, 'utf8')] as const];
+    } catch (e) {
+      if (!['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '')) console.warn(`${file} not read in: ${(e as Error)?.message}`);
+      return [];
+    }
+  });
+  const done = write(() => read.filter(([file, text]) => {
+    try {
+      use(file, text);
+      return true;
+    } catch (e) {
+      console.warn(`${file} not read in: ${(e as Error)?.message}`);
+      return false;
+    }
+  }));
+  for (const [file] of done)
+    try {
+      fs.rmSync(file);
+    } catch (e) {
+      console.warn(`${file} not removed: ${(e as Error)?.message}`);
+      try {
+        fs.renameSync(file, `${file}.imported`); // read in: never again (a later edit is not overwritten)
+      } catch {}
+    }
 }
 
 // The root the database belongs to (the user's decision, 2026-12-16: a simple check): its rows name folders under it.

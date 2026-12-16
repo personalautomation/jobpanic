@@ -7,7 +7,7 @@ import type { PostProcessed } from '../../shared/analysis.ts';
 import { RULES_DIR, WIN_HOME, ruleFile, toWindowsPath } from './config.ts';
 import { type PageCapture, type Rules, isLocalRule } from '../../shared/prompt.ts';
 import { tr } from '../../shared/i18n.ts';
-import { vacancyMd } from './vacancy-match.ts';
+import { setSessionText, vacancyMd } from './vacancy-match.ts';
 
 export interface SessionMeta {
   id: string;
@@ -121,7 +121,7 @@ export function saveSession(i: SessionInput): { id: string; dir: string } {
   const w = (f: string, data: string) => fs.writeFileSync(path.join(dir, f), data);
   // The page as captured, to see why the text came out as it did.
   if (i.page.html) w('page.html', i.page.html); // already stripped of scripts, styles, JSON blobs and capped in the page
-  w('vacancy.md', vacancyMd({ ...i.page, title, company }));
+  setSessionText(dir, vacancyMd({ ...i.page, title, company })); // in the database: a chat in Claude gets the file at its click
   w('prompt-system.md', i.system);
   w('prompt-user.md', i.user);
   if (i.raw !== undefined) w('response.json', JSON.stringify(i.raw, null, 2));
@@ -174,8 +174,7 @@ export function sessionInstructions(dir: string): string {
 Файлы:
 - report.md — отчёт, который пользователь видел в панели Chrome.
 - result.json — ответ модели после обработки кодом (ответы, уверенность, цитаты, ключевые слова шага A, текст B, предупреждения).
-- vacancy.md — текст вакансии, снятый со страницы.
-- prompt-system.md, prompt-user.md — промпт ровно в том виде, в каком он ушёл модели.
+- prompt-user.md — текст вакансии, снятый со страницы, ровно как ушёл модели; prompt-system.md — остальной промпт.
 - response.json — сырой ответ провайдера; meta.json — провайдер, модель, effort, время ответа модели; timings.json — время этапов (если есть).
 - chat.md — чат пользователя об этом анализе в браузере, если был (модель там правил не меняла, только предлагала правки).
 - rules-snapshot/ — правила на момент анализа, с config.json (конфигурация пользователя). Действующие правила (их и правим): ${toWindowsPath(RULES_DIR)}
@@ -190,7 +189,7 @@ export function sessionInstructions(dir: string): string {
 - в терминале Ubuntu: ${chatsDir(os.homedir(), dir)} (из Windows: ${toWindowsPath(chatsDir(os.homedir(), dir))})
 Файл самого этого чата (самый свежий в папке приложения, где он идёт) — не прошлый чат.
 
-В начале разговора (твоих ответов в нём ещё нет): прочитай report.md, result.json, vacancy.md, а также feedback.md и chat.md (если
+В начале разговора (твоих ответов в нём ещё нет): прочитай report.md, result.json, prompt-user.md (если есть), а также feedback.md и chat.md (если
 есть). Сначала посмотри список файлов в папке. Читай каждый файл отдельно инструментом Read, не объединяй их в одной
 команде; feedback.md и chat.md — только если они есть. Если вывод обрезан (например, есть метка truncated) или файл
 прочитан не до конца, дочитай пропущенное до ответа. Если есть прошлые чаты, прочитай самый свежий из них по времени изменения, в обеих папках, кроме файла этого

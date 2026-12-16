@@ -68,8 +68,8 @@ messages and errors (the extension sends `x-jobpanic-lang` on every request; the
 request in AsyncLocalStorage), the report, `changes.md`, and the model's justifications (`buildPromptFrom(rules, page, lang)`
 sets the output language; rules say "in the output language"). The copied report is rendered in the panel
 in the current language. A cached repeat keeps the language it was analysed in. Not translated: session
-files for follow-up chats (CLAUDE.md, launch prompts), `vacancy.md` (its «## Описание» heading is what
-`vacancy-match.ts` splits on), folder names, the manifest, rules/*.md.
+files for follow-up chats (CLAUDE.md, launch prompts), the vacancy texts (`vacancy_text`, `session_text`: vacancy.md before; their
+«## Описание» heading is what `vacancy-match.ts` splits on), folder names, the manifest, rules/*.md.
 
 ## Working without the companion (the user's decision, 2026-12-01)
 The goal: as much as possible works with Ubuntu off; no Windows companion for now. With provider `api` and a key the
@@ -149,16 +149,17 @@ Only our extension may call the companion: the first `chrome-extension://` origi
 (curl, local tools) are allowed, web pages and other extensions get 403. Delete the file to re-pin.
 
 ## Session logs (use them to improve the prompts)
-`C:\Users\<user>\Downloads\JobPanic\sessions\<date_time>_<company>_<title>\` (from WSL: `/mnt/c/Users/<user>/Downloads/JobPanic/sessions/`), one folder per analysis: `vacancy.md`, `prompt-system.md`,
+`C:\Users\<user>\Downloads\JobPanic\sessions\<date_time>_<company>_<title>\` (from WSL: `/mnt/c/Users/<user>/Downloads/JobPanic/sessions/`), one folder per analysis: `prompt-system.md`,
 `prompt-user.md`, `page.html` (the page as captured, scripts dropped — look here first when the text came out wrong), `response.json`, `result.json`, `report.md`, `meta.json` (with `effort`; `durationMs` is the model call only; `prompt` its fingerprint, `ahead` made for the Hirify queue), `shown.json` (when one made ahead was shown to the user), `timings.json` (every step of the request in the companion), `rules-snapshot/` (with `config.json`, the configuration then),
 `feedback.md` (written during follow-up chats: what was wrong and which rule changed), `CLAUDE.md`
-(instructions for the follow-up chat). Follow-up chats run in Claude for Windows (the `claude://code/new?folder=C:\...` link; it ignores
+(instructions for the follow-up chat). The vacancy's text is `prompt-user.md` (as sent to the model) and, as captured, in the
+companion's database (`session_text`: `cd companion && npm run export -- text <session id>`); no `vacancy.md` since 2026-12-16. Follow-up chats run in Claude for Windows (the `claude://code/new?folder=C:\...` link; it ignores
 `\\wsl.localhost` folders; no `q=` prompt, since a prompt makes Desktop ask "Trust this workspace?" every time:
 the folder's `CLAUDE.md`, rewritten from the template on each click, says what to read first and where earlier chats are;
 opened through PowerShell `Process.Start`, not explorer.exe). Their transcripts: `/mnt/c/Users/<user>/.claude/projects/C--Users-<user>-Downloads-JobPanic-sessions-<folder name with non-alphanumerics as ->/*.jsonl`
 (terminal follow-ups: `~/.claude/projects/-mnt-c-Users-<user>-Downloads-JobPanic-sessions-.../*.jsonl`).
 When improving prompts, read `feedback.md` and `chat.md` (the chat in the browser) files and those transcripts first, change the configuration (a question's `rule`, `profile`, `fit`, `score`; set its `changedAt` to now) or the generic `rules/*.md`,
-then re-run old vacancies to compare (POST the saved `vacancy.md` content to `/analyze` with
+then re-run old vacancies to compare (POST the analysis's text, `cd companion && npm run export -- text <session id>`, to `/analyze` with
 `"force": true` — without it a repeat vacancy is answered from the earlier session, unchanged).
 
 ## Commands
@@ -203,7 +204,7 @@ qs "the stated pay reaches my minimum" (the minimum is in the configuration's `p
 reaches it): shown only when the vacancy states the pay (the hidden `qs_stated`), otherwise no line and it decides nothing;
 "Нет" is orange (as q2), red when the hidden `qs_far` says it is far below (under two thirds; `farLowPay`), shows q9 and fails no filter.
 q8 "PM or Dir?" answers **PM**/**Dir** (Dir = the PMO template, masterCV\Director; the configuration's `templates[].label`) and links to the master resume: the click creates
-`<root>\<Company> (<Position>) YYYY-MM-DD HHmm\` with a copy of it, `vacancy.md`, `analysis-session.txt`, and opens it
+`<root>\<Company> (<Position>) YYYY-MM-DD HHmm\` with a copy of it and `analysis-session.txt` (the vacancy's text into the database), and opens it
 in Word (never overwrites). q9 red flags: shown only when a filter failed, working Portuguese is required or the pay is below the minimum. q10 unique fit: shown only
 when the role is mine and the model found something beyond q4-q7. No "Шаблон:" line on top. Text B starts with
 "The company is looking for a", plain text, no dashes, quotes, brackets, links. Keywords come only from

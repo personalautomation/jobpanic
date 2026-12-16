@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type Application, findApplication, importApplications, listApplications, writeApplication } from './applications.ts';
+import { type Application, findApplication, importApplications, listApplications, setVacancyText, writeApplication } from './applications.ts';
 import { findMatches, findSession, scanSessions } from './vacancy-match.ts';
 
 const words = (p: string) => Array.from({ length: 80 }, (_, i) => `${p}${i}`).join(' ');
@@ -96,13 +96,12 @@ describe('findApplication over vacancy folders', () => {
     const folder = path.join(root, 'Acme (PM)');
     fs.mkdirSync(folder);
     writeApplication(folder, app);
-    expect(find(A)).toBeNull(); // no vacancy.md yet
-    fs.writeFileSync(path.join(folder, 'vacancy.md'), md(A));
+    expect(find(A)).toBeNull(); // no text yet
+    setVacancyText(folder, md(A));
     expect(find(A)?.app.status).toBe('prepared');
     writeApplication(folder, { ...app, status: 'applied' });
     expect(find(A)?.app.status).toBe('applied');
-    fs.writeFileSync(path.join(folder, 'vacancy.md'), md(B));
-    writeApplication(folder, { ...app, cvSessionId: 's2' });
+    setVacancyText(folder, md(B));
     expect(find(A)).toBeNull();
     expect(find(B)?.folder).toBe(folder);
   });

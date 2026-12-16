@@ -56,5 +56,5 @@ it('a chain of duplicates points at the last one, and removing it moves them all
   const r = removeVacancy(root, path.join(root, 'sessions'), ['sc']);
   expect(fs.readdirSync(r.to).sort()).toEqual([a, b, c].map((f) => path.basename(f)));
   expect(listApplications(root)).toEqual([]);
-  expect(readApplication(a)).toBeNull();
+  expect(readApplication(a)).toMatchObject({ duplicateOf: path.basename(c) }); // kept, marked removed
 });

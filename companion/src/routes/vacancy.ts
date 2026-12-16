@@ -4,9 +4,9 @@ import path from 'node:path';
 import type { Hono } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
 import { renderReport } from '../../../shared/analysis.ts';
-import { type Application, type ApplicationRef, listApplications, updateApplication } from '../applications.ts';
+import { type Application, type ApplicationRef, listApplications, updateApplication, vacancyText } from '../applications.ts';
 import { sessionCost } from '../cost.ts';
-import { findSession, parseVacancyMd, vacancyGroup } from '../vacancy-match.ts';
+import { findSession, parseVacancyMd, sessionText, vacancyGroup } from '../vacancy-match.ts';
 import { namesOneJob } from '../../../shared/urls.ts';
 import { type SavedTurn, isSavedTurn, savedTurn } from '../../../shared/chat.ts';
 import { type ManualChoice, isManual } from '../../../shared/manual.ts';
@@ -213,10 +213,14 @@ export function vacancyRoutes(app: Hono) {
     // The folder's text (what the resume was made for); when it is missing or only a scrap (a bad first
     // capture), the newest analysis with a full one. Ids start with the date, so they sort by time.
     const sessions = [...new Set([...(ref?.app.sessionIds ?? []), id])].sort().reverse().filter(isSessionId).map((x) => path.join(sessionsDir, x));
-    const saved = [...(ref ? [ref.folder] : []), ...sessions]
-      .map((dir) => path.join(dir, 'vacancy.md'))
-      .filter((f) => fs.existsSync(f))
-      .map((f) => parseVacancyMd(fs.readFileSync(f, 'utf8')));
+    const own = ref && vacancyText(ref.folder);
+    const saved = [...(own ? [own] : []), ...sessions.flatMap((dir) => {
+      try {
+        return [sessionText(dir)];
+      } catch {
+        return []; // none saved (an error session)
+      }
+    })].map(parseVacancyMd);
     const v = saved.find((x) => x.description.length >= MIN_TEXT) ?? saved[0];
     if (!v) throw new Error(tr('Сохранённого описания этой вакансии нет.', 'There is no saved description of this vacancy.'));
     // Those that can be read; the main one first: the one asked for, else the newest.

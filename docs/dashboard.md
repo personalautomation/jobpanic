@@ -84,12 +84,14 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
 - Adding notes, letters and manual applications needs the companion. The page of a vacancy has "❌ Отказ" on top and the other marks in its timeline ("＋ Добавить событие", ✎, ✕).
 - 🗑 in a row (the user's decision, 2026-12-02; `companion/src/remove.ts`, `/vacancy/delete`): the vacancy's folder and every analysis of it
   (the application's `sessionIds` and the row's `ids`) leave the lists, moved, never erased, to `<root>\deleted\<date time> <name>\` (the
-  folder first, with its duplicates: when Word holds one, nothing moves (one that cannot be moved back stays in `deleted\`, said); its application goes along as `application.json` and is read in again when the folder is
-  moved back, at the companion's next start); the browser forgets them by the next sync. Gmail and Telegram are not touched.
+  folder first, with its duplicates: when Word holds one, nothing moves (one that cannot be moved back stays in `deleted\`, said)); nothing
+  is written into `deleted\`: the vacancy's row and its duplicates' stay in the database marked removed (`removed_at`, out of every list, with
+  their text, letters and forms; their analyses and letters free for another vacancy; there is no undo: the user's decision, 2026-12-16);
+  the browser forgets them by the next sync. Gmail and Telegram are not touched.
   ✎ next to the position (rows with a folder): the application's `title` by hand (`/sessions/:id/title`); the folder's name stays.
 - The vacancy's page edits it by hand (the user's decision, 2026-12-02; `companion/src/edit.ts`, `/sessions/:id/edit`, `EditVacancy.tsx`), only
-  with a folder: company, title, position, `urls` (the main link is made again) and the description in vacancy.md (the head kept,
-  `forgetSavedText`); and what it is linked to, each list whole: `emails` (`source: 'user'`, as certain as one in the text, offered for
+  with a folder: company, title, position, `urls` (the main link is made again) and the description of the vacancy's text (`vacancy_text`,
+  the head kept; the page shows the text under «Вакансия» and this one form edits it: there is no file to open); and what it is linked to, each list whole: `emails` (`source: 'user'`, as certain as one in the text, offered for
   the draft; no-reply and service addresses refused; any can be unlinked, and is then kept in `emailsRemoved`, never added again from
   the text or letters until linked by hand: the user's decision), `telegram.contacts` (offered for the application in Telegram), `telegram.chats` (picked from the newest 100, `/telegram/chats`,
   reading only). The folder's name and the resume stay.

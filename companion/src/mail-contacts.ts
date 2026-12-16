@@ -1,15 +1,14 @@
 // What tells which vacancy a letter is about (all the user's decisions). The e-mail addresses of each vacancy, kept in its
 // application (`emails`): those in its text are its own, those only in its letters are its company's. The
 // words that only one company has: Cambium Learning writes about a vacancy of Cambium Assessment.
-import fs from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { firstWord, mentions } from '../../shared/company.ts';
 import type { VacancyEmail } from '../../shared/mail.ts';
 import { NOBODY, addressKey, addressesIn, emailsIn } from '../../shared/mail-address.ts';
 import { isAtsHost } from '../../shared/urls.ts';
-import { type ApplicationRef, updateApplication } from './applications.ts';
-import { isMissing, parseVacancyMd } from './vacancy-match.ts';
+import { type ApplicationRef, updateApplication, vacancyText } from './applications.ts';
+import { isMissing, parseVacancyMd, sessionText } from './vacancy-match.ts';
 
 /** By the address (see `addressKey`): the applications that have it, and whether it is in the text of their vacancy. */
 export type Contacts = Map<string, { ref: ApplicationRef; own: boolean }[]>;
@@ -52,20 +51,23 @@ export function keepEmails(list: VacancyEmail[], left: string): VacancyEmail[] {
   return list.filter((e) => e.source !== 'letter' || still.includes(addressKey(e.address)));
 }
 
-/** Of each application: the folder's vacancy.md and those of all its analyses (the folder's can be another page of the vacancy). */
+/** Of each application: its text and those of all its analyses (its own can be another page of the vacancy). */
 export function readTexts(apps: ApplicationRef[], sessionsDir: string): Map<ApplicationRef, string> {
   const texts = new Map<ApplicationRef, string>();
+  const words = (md: string | null) => {
+    if (md === null) return '';
+    const { header, description } = parseVacancyMd(md);
+    return `${header}\n${description}`;
+  };
   for (const ref of apps) {
-    const dirs = [ref.folder, ...ref.app.sessionIds.map((id) => path.join(sessionsDir, path.basename(id)))];
-    const text = dirs.map((dir) => {
+    const text = [words(vacancyText(ref.folder)), ...ref.app.sessionIds.map((id) => {
       try {
-        const { header, description } = parseVacancyMd(fs.readFileSync(path.join(dir, 'vacancy.md'), 'utf8'));
-        return `${header}\n${description}`;
+        return words(sessionText(path.join(sessionsDir, path.basename(id))));
       } catch (e) {
         if (isMissing(e)) return '';
         throw e; // another vacancy with the same address or word could be missed
       }
-    });
+    })];
     texts.set(ref, text.join('\n'));
   }
   return texts;

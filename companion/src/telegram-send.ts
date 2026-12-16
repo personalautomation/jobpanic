@@ -12,7 +12,7 @@ import { withoutRole } from '../../shared/urls.ts';
 import { type AuditEntry, isGmail } from '../../shared/mail.ts';
 import { type TelegramChatKind, type TelegramContact, type TelegramSent, telegramUsername } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
-import { type Application, type ApplicationRef, readApplication, reportedOf, updateApplication } from './applications.ts';
+import { type Application, type ApplicationRef, readApplication, reportedOf, updateApplication, vacancyText } from './applications.ts';
 import { ruleFile } from './config.ts';
 import { messageOf } from '../../shared/problems.ts';
 
@@ -45,7 +45,7 @@ const hirifyTelegram = (dir: string): string[] => (readHirifyFile(dir)?.contacts
 
 /**
  * The Telegram contacts linked to a vacancy by themselves (the user's decision): those to apply to, named so in the text of
- * one of its analyses that is in the folder's vacancy.md, or given by Hirify for one of them. Any other only by hand. One the
+ * one of its analyses that is in the vacancy's text, or given by Hirify for one of them. Any other only by hand. One the
  * user unlinked (`telegram.removed`) never again.
  */
 export function autoTelegram(app: Application, folder: string, sessionsDir: string): { username: string; why: 'vacancy' | 'hirify' }[] {
@@ -94,14 +94,8 @@ export function telegramContacts(processed: PostProcessed, vacancyText: string, 
   return [...found, ...more];
 }
 
-/** The folder's vacancy.md, '' when it cannot be read: its contacts are the only ones that may be written to. */
-export function vacancyFileText(folder: string): string {
-  try {
-    return fs.readFileSync(path.join(folder, 'vacancy.md'), 'utf8');
-  } catch {
-    return '';
-  }
-}
+/** The vacancy's text, '' without one: its contacts are the only ones that may be written to. */
+export const vacancyFileText = (folder: string): string => vacancyText(folder) ?? '';
 
 /**
  * The vacancy's address to give in an application: the main link, else its first one, never a Gmail thread (a vacancy made

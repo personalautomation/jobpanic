@@ -1,5 +1,4 @@
-/** What the companion opens for the page of a vacancy; `letter`: the id of the letter. */
+/** What the companion opens for the page of a vacancy. */
 export interface OpenTarget {
-  what: 'folder' | 'resume' | 'changes' | 'vacancy' | 'letter' | 'analysis';
-  letter?: string;
+  what: 'folder' | 'resume' | 'changes' | 'analysis';
 }

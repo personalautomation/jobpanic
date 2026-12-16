@@ -3,7 +3,7 @@ import path from 'node:path';
 import { type Analysed, type Match, matchAnalysed } from '../../shared/match.ts';
 import { tr } from '../../shared/i18n.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
-import { store, write } from './store.ts';
+import { readInAll, store, write } from './store.ts';
 
 /** vacancy.md of an analysis (and of an application added by hand): its «## Описание» is what the readers split on. */
 export const vacancyMd = (v: { title: string; company: string; url: string; source: string; header: string; description: string }) =>
@@ -24,6 +24,30 @@ export function parseVacancyMd(md: string): { url: string; header: string; descr
 
 /** Description part of a saved vacancy.md: what repeats are compared by. */
 export const savedDescription = (md: string) => parseVacancyMd(md).description;
+
+// An analysis's text (its vacancy.md before the database: `session_text`, store.ts), by its id. One not read in yet (the
+// start reads them, `importSessionTexts`) is read from its file. A chat in Claude reads the same text in prompt-user.md.
+const SESSION_TEXT = 'vacancy.md';
+
+/** The text of the analysis in `dir`; throws as a missing file does when it has none. */
+export function sessionText(dir: string): string {
+  const row = store().prepare('SELECT text FROM session_text WHERE session_id = ?').get(path.basename(dir)) as { text: string } | undefined;
+  return row ? row.text : fs.readFileSync(path.join(dir, SESSION_TEXT), 'utf8');
+}
+
+export const setSessionText = (dir: string, text: string) =>
+  write(() => store().prepare('INSERT INTO session_text (session_id, text) VALUES (?, ?) ON CONFLICT(session_id) DO UPDATE SET text = excluded.text').run(path.basename(dir), text));
+
+/** At the start: every analysis's vacancy.md read in and removed (one pass over the folders: the disk is slow). */
+export function importSessionTexts(sessionsDir: string): void {
+  let ids: string[];
+  try {
+    ids = fs.readdirSync(sessionsDir);
+  } catch {
+    return; // none yet
+  }
+  readInAll(ids.map((id) => path.join(sessionsDir, id, SESSION_TEXT)), (file, text) => setSessionText(path.dirname(file), text));
+}
 
 interface SavedSession extends Analysed {
   ok: boolean;
@@ -68,7 +92,7 @@ function savedSession(sessionsDir: string, id: string): SavedSession {
       ...(typeof meta.prompt === 'string' && { prompt: meta.prompt }),
       url: canonicalUrl(meta.url),
       createdAt: meta.createdAt,
-      description: ok ? savedDescription(fs.readFileSync(path.join(dir, 'vacancy.md'), 'utf8')) : '',
+      description: ok ? savedDescription(sessionText(dir)) : '',
     };
     cache.set(dir, s);
     write(() => store().prepare('INSERT OR REPLACE INTO session_cache (dir, body) VALUES (?, ?)').run(dir, JSON.stringify(s)));

@@ -4,7 +4,7 @@ import path from 'node:path';
 import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnalysisResult } from '../../shared/analysis.ts';
-import { listApplications, readApplication, setMark, setReady } from './applications.ts';
+import { listApplications, readApplication, setMark, setReady, vacancyText } from './applications.ts';
 import { applicationOf, ensureApplication, masterPath, prepareCv, summaryIndustry, titleEditsFor } from './cv.ts';
 import { templateOfFile } from '../../shared/analysis.ts';
 
@@ -322,7 +322,7 @@ describe('switching the resume template', () => {
     const { folder, app } = await prepare(save('2', 'Delivery Manager'));
     expect(app).toMatchObject({ masterFile: 'Director/CV_X.docx', cvSessionId: '2', position: 'Delivery Manager' });
     expect((await prepare(old, 'standard')).app).toMatchObject({ masterFile: 'PM/CV_X.docx', cvSessionId: '2', position: 'Delivery Manager' });
-    expect(read(folder, 'vacancy.md')).toContain('2');
+    expect(vacancyText(folder)).toContain('2');
   });
 
   it('an older application names a bare file of the flat layout: its template by the name, today\'s master of it', async () => {

@@ -64,3 +64,37 @@ it('belongs to one root: a request naming another is refused', async () => {
   setRoot('/moved'); // npm run root
   expect(ownRoot('/moved')).toBe('/moved');
 });
+
+it('moves the addresses of before into the vacancy\'s body, and reads in the texts of the vacancies and analyses once', async () => {
+  const fs = await import('node:fs');
+  const os = await import('node:os');
+  const { DatabaseSync } = await import('node:sqlite');
+  const { MIGRATIONS } = await import('./store.ts');
+  const d = new DatabaseSync(':memory:');
+  d.exec(MIGRATIONS[0]! + MIGRATIONS[1]!);
+  d.exec(`INSERT INTO vacancy (id, folder, body) VALUES (1, 'A', '{"title":"PM","emails":[]}'), (2, 'B', '{"title":"Dir"}');
+    INSERT INTO vacancy_url (vacancy_id, n, url, canonical) VALUES (1, 1, 'https://b.com/2', 'b'), (1, 0, 'https://a.com/1', 'a');
+    INSERT INTO vacancy_email (vacancy_id, n, address, source) VALUES (1, 0, 'hr@a.com', 'letter');`);
+  d.exec(MIGRATIONS[2]!);
+  expect((d.prepare('SELECT body FROM vacancy ORDER BY id').all() as { body: string }[]).map((r) => JSON.parse(r.body))).toEqual([
+    { title: 'PM', urls: ['https://a.com/1', 'https://b.com/2'], emails: [{ address: 'hr@a.com', source: 'letter' }] },
+    { title: 'Dir', urls: [] },
+  ]);
+  expect(d.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name IN ('vacancy_url', 'vacancy_email')").get()).toEqual({ n: 0 });
+
+  const { importVacancyTexts, vacancyText } = await import('./applications.ts');
+  const { importSessionTexts, sessionText } = await import('./vacancy-match.ts');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'texts-'));
+  const folder = path.join(root, 'Acme (PM)');
+  const session = path.join(root, 'sessions', 's1');
+  fs.mkdirSync(folder);
+  fs.mkdirSync(session, { recursive: true });
+  writeApplication(folder, app({}));
+  fs.writeFileSync(path.join(folder, 'vacancy.md'), '## Описание\n\nfolder');
+  fs.writeFileSync(path.join(session, 'vacancy.md'), '## Описание\n\nsession');
+  importVacancyTexts([folder]);
+  importSessionTexts(path.join(root, 'sessions'));
+  expect([fs.existsSync(path.join(folder, 'vacancy.md')), fs.existsSync(path.join(session, 'vacancy.md'))]).toEqual([false, false]);
+  expect([vacancyText(folder), sessionText(session)]).toEqual(['## Описание\n\nfolder', '## Описание\n\nsession']);
+  expect(() => sessionText(path.join(root, 'sessions', 'none'))).toThrow();
+});

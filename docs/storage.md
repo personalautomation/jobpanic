@@ -8,10 +8,12 @@ from WSL (reading the ~200 vacancy folders' `application.json` took a second a r
   the rest one document) and the audit journal of every change in Gmail, Telegram and Hirify (docs/mail.md); the user's marks of
   vacancies without a folder (`user-marks.ts`, docs/dashboard.md); the Hirify queue prepared ahead, an item a row, and the window's
   decisions (docs/hirify.md); the letters' texts (`letter_text`, below) and the recorded forms (`form`, `form_page`, docs/forms.md);
-  and a cache of what is read of the saved analyses' `meta.json` and `vacancy.md` (`session_cache`:
+  the vacancies' texts and the analyses' (`vacancy_text`, `session_text`, below);
+  and a cache of what is read of the saved analyses' `meta.json` and texts (`session_cache`:
   never the master copy, it may be emptied; with it the first search after a start takes 60 ms, not 15 s).
-- **Files:** only what Word, a form or a chat in Claude opens (the analyses' folders under `sessions\`, a vacancy folder's
-  resume, `vacancy.md` and `changes.md`), and what is made to be read or edited: the configuration
+- **Files:** only what Word, a form or a chat in Claude opens (the analyses' folders under `sessions\`: their prompt, answer,
+  report, meta and rules, kept as the model saw them; a vacancy folder's resume and `changes.md`), and what is made to be read or
+  edited: the configuration
   (`config\jobpanic.json`, docs/config.md), the problem log (`logs\problems.json`), the settings and secrets in
   `~/.config/jobpanic` (never copied to Documents).
 
@@ -20,16 +22,22 @@ How it works:
   `write()` makes one transaction of several changes (`joinFolders`). WAL, and a wait when someone reads it meanwhile.
 - **The model** (the user's decision, 2026-12-16): what links things is in tables, so the database keeps it right; what belongs to
   one row and links nothing is its JSON `body` (a new field needs no migration).
-  - `vacancy`: `id`, `folder` (its name under the root, unique), `duplicate_of` (the vacancy it was joined to, docs/dashboard.md), `body`
-    (the rest of `Application`: company, title, resume, marks, notes, Telegram, drafts, meetings).
-  - `vacancy_session`: an analysis's id is the key, so **an analysis belongs to one vacancy**; `vacancy_url` (with its canonical
-    form, indexed, not unique: two folders of one vacancy happen until the user joins them), `vacancy_email`; each with its place `n`.
+  - `vacancy`: `id`, `folder` (its name under the root, unique), `duplicate_of` (the vacancy it was joined to, docs/dashboard.md),
+    `removed_at` (removed from the dashboard: the row stays, out of every list), `body` (the rest of `Application`: company, title,
+    its addresses `urls` and e-mail addresses `emails` (lists nothing looks up by SQL: in the body since migration 3), resume, marks,
+    notes, Telegram, drafts, meetings; of a removed one also its analyses and letters, so that they are free for another vacancy).
+  - `vacancy_session`: an analysis's id is the key, so **an analysis belongs to one vacancy**; with its place `n`.
+  - `vacancy_text` (by the vacancy's id) and `session_text` (by the analysis's id): the text as captured, as vacancy.md had it
+    (title, company, URL, «## Шапка», «## Описание»: what the readers split on), raw. The vacancy's is edited on its page
+    (docs/dashboard.md); an analysis's is written once, when it is saved. A chat in Claude («Продолжить в Claude», the feedback
+    review) reads the same text in the analysis's `prompt-user.md` (the page as sent to the model); no `vacancy.md` is written.
+    To get one: `cd companion && npm run export -- text <session id>`.
   - `letter`: Gmail's message id is the key, so **a letter belongs to one vacancy**; its thread and date as columns, the rest JSON.
   - `letter_text` (the user's decision, 2026-12-16): each letter's text as it is, the .md file of before (its head lines Subject,
     From, To, Date, Gmail, Attachments, then the body), by Gmail's message id alone, with no key to `letter` or `vacancy`: a
     letter not linked (`unlinked` in the mail state) or Hirify's (`trashLoose`) has one too, and moving or unlinking a thread
-    never touches it. Nothing queries it (the matching goes by `vacancy_email` and the letters' fields); `readLetter` parses it.
-    The page's "open the saved letter" writes it to `<root>\mail\open\` and opens that copy.
+    never touches it. Nothing queries it (the matching goes by the vacancies' `emails` and the letters' fields); `readLetter` parses it.
+    The vacancy's page shows it; it is never a file.
   - `form` (the record, form.json then; the requests around the presses; its vacancy, none while it waits) and `form_page`
     (each step's markup and what followed a press, gzipped).
   - The code sees one `Application` as before: `writeApplication` lays it out over the tables in one transaction, `readApplication`
@@ -43,11 +51,12 @@ How it works:
 - **The files of before** are read in at the companion's start, before anything looks for them, and removed:
   `<root>\mail\state.json`, `<root>\audit.jsonl` and `<root>\mail\audit.jsonl` (the older first), `<root>\user-marks.json`,
   `<root>\hirify\prepared.json` and `decisions.json` (`importState`, `importAudit`, `importUserMarks`, `importHirify`),
-  `application.json` of every folder of the root (`importApplications`; also a folder moved back from `deleted\`, which a removal
-  writes there, its duplicates' folders moved along), then the letters' texts (`<folder>\mail\*.md`, `<root>\mail\unlinked\`,
+  `application.json` of every folder of the root (`importApplications`), the texts (once: `vacancy.md` of every vacancy folder and
+  every analysis's folder, `importVacancyTexts`, `importSessionTexts`, in one transaction each, `readInAll`: 1,500 analyses took
+  0.5 s on the Linux disk), then the letters' texts (`<folder>\mail\*.md`, `<root>\mail\unlinked\`,
   `<root>\mail\hirify\`: `importLetters`, by the id each name ends with) and the forms (`<folder>\forms\*\`, `<root>\forms\*\`:
-  `importForms`; a form's folder that cannot be removed is renamed `*.imported`). A removal writes a folder's letters and forms
-  into `deleted\` the same way, so a folder moved back is read in whole. One that cannot be read, or would give an analysis or a letter to a
+  `importForms`; a form's folder that cannot be removed is renamed `*.imported`). A removal writes nothing into `deleted\`: the row
+  keeps all (there is no undo). One that cannot be read, or would give an analysis or a letter to a
   second vacancy, is left and said in the service's journal.
 - **It belongs to one root** (the user's decision, 2026-12-16, a simple check): written by the first request or start that
   names one, followed while the database holds no vacancy (a new install, before the wizard's root); then a request naming

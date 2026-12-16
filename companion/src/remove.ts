@@ -1,15 +1,11 @@
 // A vacancy removed from the dashboard (the user's decision): its folder and every analysis of it leave the lists. Nothing
-// is erased: they move to `<root>\deleted\<date time> <name>\` (the folder as it was, its duplicates' too, the analyses under `sessions\`), so a
-// wrong click can be undone by moving them back; the user empties that folder when they like. Gmail and Telegram are not
-// touched: the letters stay where they are. The folder's row of the database goes with it as application.json, with its
-// letters' texts (`mail\*.md`) and forms (`forms\`), read in again when the folder is moved back (`importApplications`,
-// `importLetters`, `importForms`).
+// is erased: they move to `<root>\deleted\<date time> <name>\` (the folder as it was, its duplicates' too, the analyses under
+// `sessions\`); the user empties that folder when they like. Its row stays in the database, marked removed, with its text,
+// letters and forms (`removeApplication`; no undo is offered). Gmail and Telegram are not touched.
 import fs from 'node:fs';
 import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
-import { type ApplicationRef, duplicatesOf, folderStamp, forgetApplication, listApplications, readApplication } from './applications.ts';
-import { exportForms } from './forms.ts';
-import { exportLetters } from './mail-save.ts';
+import { type ApplicationRef, duplicatesOf, folderStamp, listApplications, removeApplication } from './applications.ts';
 import { write } from './store.ts';
 import { findSession } from './vacancy-match.ts';
 
@@ -58,15 +54,7 @@ export function removeVacancy(rootDir: string, sessionsDir: string, ids: string[
     const names = stuck.map((f) => path.basename(f)).join(', ');
     throw new Error(stuck.length ? `${why} ${tr(`Папки ${names} не удалось вернуть: они в ${to}, перенесите их обратно вручную.`, `The folders ${names} could not be moved back: they are in ${to}; move them back by hand.`)}` : why);
   }
-  // Their rows go along as files, the duplicates' first (they name the other), with their letters' texts and forms.
-  for (const f of folders) {
-    const into = path.join(to, path.basename(f));
-    const app = readApplication(f);
-    fs.writeFileSync(path.join(into, 'application.json'), JSON.stringify(app, null, 2));
-    exportLetters(into, app?.mail ?? []);
-    exportForms(f, into);
-  }
-  write(() => folders.forEach(forgetApplication));
+  write(() => folders.forEach((f) => removeApplication(f, now.toISOString())));
   if (dirs.length) fs.mkdirSync(path.join(to, 'sessions'), { recursive: true });
   // The rest is moved also when one is held open (a follow-up chat in Claude): it stays as an analysis without a folder.
   const held = dirs.filter((dir) => {

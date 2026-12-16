@@ -14,7 +14,7 @@ import { messageOf } from '../../shared/problems.ts';
 export function trashLoose(rootDir: string, letters: Letter[]): void {
   // One saved before was dealt with: taken back from the trash, it stays there.
   const mine = letters.filter((l) => !l.sent && byHirifyMail(l.from) && letterText(l.id) === null);
-  const refs = mine.map((l) => writeLetter({ ...l, kind: 'rejected', sure: true }, true, 'hirify'));
+  const refs = mine.map((l) => writeLetter({ ...l, kind: 'rejected', sure: true }, true));
   changeState(rootDir, (s) => void (s.trashLoose = [...(s.trashLoose ?? []).filter((m) => !refs.some((r) => r.id === m.id)), ...refs]));
 }
 

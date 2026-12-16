@@ -7,8 +7,8 @@ the companion's start. Once with a vacancy it stays there, with its first analys
 before: sessionId, company and title of the analysis; each field with section, question, type, options, `attrs` to find it again,
 and `byUser`: changed by the user, otherwise the site's own value), `page-N` (the markup of each step without typed values: look
 here first when a question came out wrong), `after-…` and the requests (below). Read them all (`cd companion && npm run export`,
-`forms`; the pages with `sqlite3`) when learning to fill forms in. A vacancy moved to `deleted\` takes them as files
-(`<folder>\forms\<date_time>_<site>_<id>\`: form.json, network.json, page-N.html, after-….html.gz), read in again when moved back.
+`forms`; the pages with `sqlite3`) when learning to fill forms in. A removed vacancy keeps them in the database (its row stays,
+marked removed): nothing is written into `deleted\`.
 - `lib/forms.ts` (panel) puts `form-recorder.js` into every frame and holds a port to each (`webNavigation`: new frames); the ports
   close with the panel and the recorders stop. Never a content script in the manifest. `lib/form-recorder.ts` = events,
   `lib/form-scan.ts` = reading the fields by labels, roles and groups (a site's classes only when a widget shows its answer no
