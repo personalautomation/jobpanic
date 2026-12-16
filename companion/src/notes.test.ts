@@ -17,7 +17,7 @@ beforeEach(() => {
   writeApplication(folder, ref.app);
 });
 
-it('keeps the notes of a vacancy with a folder in its application.json', () => {
+it('keeps the notes of a vacancy with a folder in its application', () => {
   saveNote(root, ref, ['s1'], { id: 'n1', text: 'first' }, at(1));
   saveNote(root, ref, ['s1'], { id: 'n2', text: 'second' }, at(2));
   saveNote(root, ref, ['s1'], { id: 'n2', text: 'second' }, at(3)); // sent again

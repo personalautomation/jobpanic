@@ -10,7 +10,7 @@ Login in the settings (`lib/TelegramSettings.tsx`, `/telegram/status|login|logou
 The one write (`companion/src/telegram-send.ts`, `/sessions/:id/telegram/send`): after "Принять все правки", "✈ Send in
 Telegram" (`lib/TelegramSend.tsx`) sends ONE message, the resume file with the caption of `rules/telegram-message.json`
 (by `vacancy.language`; `{position}` = the application's title (the user may have corrected it), else the analysis's, a link to the main link), to each ticked contact once
-(`telegram.sent` in application.json; one Telegram did not confirm is `unconfirmed`, not ticked by itself, sent again only on
+(`telegram.sent` in the application; one Telegram did not confirm is `unconfirmed`, not ticked by itself, sent again only on
 the user's tick), from the user's account, never to a channel (refused by the companion too); one that went out marks the
 application sent (as its button). Only private chats are ticked at first.
 Contacts come from the analysis (`contacts`, step C in `rules/ats-text.md`: `apply` or `other`) and count only when in the
@@ -27,7 +27,7 @@ attached by a file reference (`sha256:<hash>:<path>`, filled in by Claude Code: 
 claude -p's own folder is attached, so a copy goes there for the call), the
 text of `rules/email-message.json` by `vacancy.language` (the title as in the caption; a letter offering the job is answered in its thread, `rules/email-reply.json`, see docs/hirify.md), the user's signature. One draft is asked for, so
 every `create_draft` call of the run is it (the user's decision: the model retypes the text): the one that made it is journaled with the
-recipients it really used (to, cc, bcc), any other as unasked. Listed as `emailDrafts` in application.json
+recipients it really used (to, cc, bcc), any other as unasked. Listed as `emailDrafts` in the application
 (a letter sent with `sent: true`); audited (channel gmail, action draft or send, done or failed or refused). A draft marks nothing: the
 letter the user sends from it is found by the mail check.
 Chats are linked by hand and their latest messages shown on the vacancy's page (docs/dashboard.md); the mail check reads the vacancies' chats for refusals and interviews (docs/mail.md). Next (the plan): saving them to the folder.

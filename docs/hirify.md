@@ -28,7 +28,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   usually a repeat; above it Hirify's facts, skills and the salary against its market; on the right the side panel's `Analysis` (sidepanel/Analysis.tsx; a little wider; its score's card goes over the vacancy's top right corner, `scoreSlot`, the user's decision 2026-12-10), prepared by the companion ahead (below), with
   ← → through the queue. The user: the yellow "Hirify ↗" (`HirifySite`: its page on hirify.me, no reveal), "↗ Откликнуться" (= "Открыть оригинал", short to keep the row on one line) in the row of actions (`HirifyOriginal.tsx`; the reveal in the new tab, `original-job.ts`), "Дубль" (applied to already; also
   kept as a duplicate, below),
-  "Не моё" or "Позже" ("Later": an attribute of the vacancy by its keys, as its outcome, `later` in lib/duplicates.ts and in `<root>\user-marks.json`; the list «Отложенные» is made of them). A vacancy the API does not know is read from its page by the companion (the bot's link, no cookies; `fromSite`): taken
+  "Не моё" or "Позже" ("Later": an attribute of the vacancy by its keys, as its outcome, `later` in lib/duplicates.ts and in the companion's database (`user-marks.ts`); the list «Отложенные» is made of them). A vacancy the API does not know is read from its page by the companion (the bot's link, no cookies; `fromSite`): taken
   down only on Hirify's own word (410 "Job no longer available" for that id, or the page's banner «Подозрительная вакансия… сняли её с
   публикации»), the status `gone`, decided by itself and not shown (any other failure may be Hirify broken); a live page is analysed from its
   text and shown itself in a frame on the left. A page so read that says «Эта вакансия в архиве» (`ARCHIVED`, the user's decision 2026-12-08) is analysed and shown as well,
@@ -42,7 +42,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   the window (`skipped`), so that one the code missed is seen.
 - Letters offering a job are vacancies of the same queue (the user's decision, 2026-12-07): the mail check's model says `offer` (a person
   offers one job they did not apply to) of a thread linked to no application; `offerOf` keeps its newest letter of a person (not the
-  user's, not no-reply) in `offers` of `<root>\mail\state.json` (`MailOffer`: its text with From:/Subject: lines; once per thread), `/mail/offers`
+  user's, not no-reply) in `offers` of the mail state (`MailOffer`: its text with From:/Subject: lines; once per thread), `/mail/offers`
   lists those not decided, `/mail/offers/decide` decides one (Gmail is not touched). The window (`QueueItem.mail`, `mailItem`, `pageOf`) shows
   the letter on the left and analyses its text with the address of its thread, `offerUrl` = `…#all/<thread id>`, whose key is
   `gmail:<thread>` (`canonicalUrl`, one vacancy); never part of Telegram's "read up to". Any decision, ← → too, takes it out of the list.
@@ -68,9 +68,9 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   it was being prepared when the window comes back to it; the companion when a panel shows it, a repeat or a call joined:
   `shownNow`). The browser has the same as attributes of its rows of analyses (`ahead`,
   `shownAt`: `/memory` gives them, `putShown`), and the dashboard leaves out a row made ahead and not shown (`readDashboard`).
-  What belongs to the queue's item before it has an analysis is in `<root>\hirify\prepared.json` (by `itemKey`, the bot's
+  What belongs to the queue's item before it has an analysis is a row of the companion's database (`hirify_item`, docs/storage.md; by `itemKey`, the bot's
   Telegram message id and the slug: what Hirify gave, the status, the analysis's session, the error); the window's "read"
-  until its message is marked read, and the cursor, in `decisions.json`; every other decision is the vacancy's attribute (above).
+  until its message is marked read, and the cursor, in a document of it (`hirify-decisions`); every other decision is the vacancy's attribute (above).
   Each item is done once: done, failed or taken down, it is not done again by itself; a failed one is tried again when the
   window shows it, and ↻ in the window (also beside an error) analyses it again (`force`, `requeue`). When the prompt of now is another one than an analysis made ahead was made with, every such vacancy not decided
   yet is analysed again, with `force`, wherever it is in the queue; a repeat of an analysis made elsewhere is kept as it is.
@@ -88,7 +88,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   names `hirify.me/applications/<id>`: it is linked with certainty to the folder that lists an analysis of that page or has it (`hirifyOf` in
   mail.ts; letters of one thread naming two ids: the usual way); a refusal of an application never analysed here, to a company no application or analysis here is of, its name certain and in Latin letters (Hirify's stage refused,
   and the model calls it a refusal with its quote in the letter; one saved before is not moved again) is saved to
-  `<root>\mail\hirify\` and moved to the trash (`trashLoose` in state.json, audited without a vacancy). Hirify's letters are read once more
+  `<root>\mail\hirify\` and moved to the trash (`trashLoose` in the mail state, audited without a vacancy). Hirify's letters are read once more
   when the list came (`revisited` "<thread> hirify").
 Never judge its API by a headless test: headless Chromium gets ERR_HTTP2_PROTOCOL_ERROR, the same build in a window an answer (2026-12-01).
 

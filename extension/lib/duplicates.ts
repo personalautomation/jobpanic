@@ -4,7 +4,7 @@
 // (lib/dashboard.ts). "Duplicate" (2026-12-02): it fits, but an application was sent already; "Not mine" (2026-12-03);
 // "Taken down" (2026-12-04): the vacancy is closed; "Offer" and "Withdrawn" (2026-12-05): once sent. Also the number of
 // interview rounds, set by hand (one when only the mark is there).
-// With a folder, they are kept in its application.json instead (`lib/outcome.ts`); here those of vacancies without one, those
+// With a folder, they are kept in its application instead (`lib/outcome.ts`); here those of vacancies without one, those
 // set while the companion was off, and those of the decision bar and the Hirify window (which do not know the folder), until
 // the dashboard moves them there.
 import type { Later, Outcome, UserOutcome } from '../../shared/marks.ts';

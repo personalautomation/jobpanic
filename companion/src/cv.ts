@@ -36,7 +36,7 @@ export function findMasterCv(masterCvDir: string, template: CvTemplate): string 
   return path.join(dir, docs[0]!);
 }
 
-/** masterFile in application.json: the master's path in masterCV with its template folder ("PM/CV_X.docx"). */
+/** masterFile in the application: the master's path in masterCV with its template folder ("PM/CV_X.docx"). */
 const masterName = (masterCvDir: string, file: string): string => path.relative(masterCvDir, file).split(path.sep).join('/');
 
 /** The master an application names; an older one names a bare file of the flat layout: today's master of its template. */
@@ -111,7 +111,7 @@ export function applicationOf(sessionDir: string, rootDir: string, apps = listAp
 
 /**
  * The vacancy folder for this analysis: found (and linked to this session) or created as
- * "<Company> (<Position>) <date time>" with application.json, vacancy.md and analysis-session.txt.
+ * "<Company> (<Position>) <date time>" with vacancy.md and analysis-session.txt, and its application.
  * A new one is added to `apps`, see findApplication. `found`: what applicationOf gave, when it was asked (it is slow).
  */
 export function ensureApplication(opts: { sessionDir: string; rootDir: string; masterCvDir: string; apps?: ApplicationRef[]; found?: ApplicationRef | null }): ApplicationRef {

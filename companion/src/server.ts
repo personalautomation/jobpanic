@@ -8,7 +8,10 @@ import { routePath } from 'hono/route';
 import { LANG_HEADER, isLang } from '../../shared/i18n.ts';
 import { inLang } from './lang.ts';
 import { VERSION } from './version.ts';
-import { startPreparing } from './hirify-prepare.ts';
+import { importHirify, startPreparing } from './hirify-prepare.ts';
+import { importState } from './mail-state.ts';
+import { importAudit } from './audit.ts';
+import { importUserMarks } from './user-marks.ts';
 import { savedSettings } from './saved-settings.ts';
 import { findApplication, importApplications, listApplications } from './applications.ts';
 import { backupOnExit } from './store.ts';
@@ -119,6 +122,10 @@ hirifyRoutes(app);
 // The files kept before the database (store.ts), and those moved back from deleted\: read in before anything looks for them.
 const rootDir = rootDirOf(savedSettings() ?? undefined);
 importApplications(rootDir);
+importState(rootDir);
+importAudit(rootDir);
+importUserMarks(rootDir);
+importHirify(rootDir);
 backupOnExit();
 startPreparing(); // the Hirify queue prepared ahead
 formsRoutes(app);

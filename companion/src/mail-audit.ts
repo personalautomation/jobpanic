@@ -1,7 +1,7 @@
 // The audit page of the dashboard: everything the extension did in Gmail (the trash, the label of the configuration), from
 // the audit journal (audit.ts), and what is linked where (letters, addresses, the user's no's), to check it.
 // What was done before the journal existed is made from what was saved: the trash time of each letter in
-// application.json and in the letters taken away, the labels of the last check's report.
+// the applications and in the letters taken away, the labels of the last check's report.
 import { type AuditEntry, type AuditLetter, type MailAudit, type MailBrief, gmailUrl, inTelegram, telegramThreadUrl, trashWanted } from '../../shared/mail.ts';
 import { listApplications } from './applications.ts';
 import { readAudit } from './audit.ts';

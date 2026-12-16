@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { PostProcessed, VacancyContact } from '../../shared/analysis.ts';
 import { type Application, readApplication, writeApplication } from './applications.ts';
 import { readAudit } from './audit.ts';
+import { changeState, readState } from './mail-state.ts';
 import type { Gmail } from './gmail.ts';
 import { draftLetter, emailContacts, makeDraft, replyLetter } from './mail-draft.ts';
 
@@ -114,12 +115,11 @@ it('refuses addresses not in the text, an application not accepted, and audits G
 it('answers a letter offering the job in its thread: yes, the short answers, the resume', async () => {
   const threadId = '1a2510457c2aee30';
   const url = `https://mail.google.com/mail/?authuser=me%40gmail.com#all/${threadId}`;
-  fs.mkdirSync(path.join(root, 'mail'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'mail', 'state.json'), JSON.stringify({ seen: [], questions: [], offers: [{ threadId, messageId: 'm2', url, at: '', from: 'jobs@acme.com', subject: 'PM – 6 months', text: '' }] }));
+  changeState(root, (s) => void (s.offers = [{ threadId, messageId: 'm2', url, at: '', from: 'jobs@acme.com', subject: 'PM – 6 months', text: '' }]));
   writeApplication(folder, { ...readApplication(folder)!, urls: [url] });
   const p = processed([email('jobs@acme.com')], 'en');
   p.result.reply = 'Available from January.\nRate: 600 EUR a day.';
-  const offer = JSON.parse(fs.readFileSync(path.join(root, 'mail', 'state.json'), 'utf8')).offers[0];
+  const offer = readState(root).offers![0]!;
   const { gmail, calls } = fake();
   // A folder listing the thread (Дубль, join) is no reply by itself: only the analysis made from the letter passes it.
   await makeDraft(root, { folder, app: readApplication(folder)! }, p, ['jobs@acme.com'], gmail);

@@ -10,6 +10,7 @@ import type { Gmail } from './gmail.ts';
 import type { HirifyApplication, HirifySkipped, TelegramChatLink, TelegramThread } from '../../shared/telegram.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { isMissing } from './vacancy-match.ts';
+import { readDoc, store, write, writeDoc } from './store.ts';
 
 export interface Letter {
   id: string;
@@ -107,7 +108,7 @@ export interface MailDeps {
   sessionsDir: string;
   /** The applications sent through Hirify (read by the extension with its key): its letters name them. */
   hirify?: HirifyApplication[];
-  /** The user's addresses in the master resumes (`resumeAddresses`): letters come to them too; kept as `addresses` in state.json. */
+  /** The user's addresses in the master resumes (`resumeAddresses`): letters come to them too; kept as `addresses` in the mail state. */
   addresses?: string[];
   /** The messages of Hirify's bot in Telegram that name no vacancy, since a time; null: Telegram is not set up. */
   telegram?: (since: Date) => Promise<HirifySkipped[] | null>;
@@ -117,30 +118,50 @@ export interface MailDeps {
 
 // ---- State
 
+// In the database (store.ts, docs/storage.md): the letters seen a row each (`mail_seen`), the rest one document. `rootDir`:
+// where <root>\mail\state.json was before it (`importState`).
+const DOC = 'mail-state';
 const stateFile = (rootDir: string) => path.join(rootDir, 'mail', 'state.json');
 
-export function readState(rootDir: string): State {
-  let text: string;
-  try {
-    text = fs.readFileSync(stateFile(rootDir), 'utf8');
-  } catch (e) {
-    if (isMissing(e)) return { seen: [], questions: [] };
-    throw e;
-  }
-  const s: State = JSON.parse(text); // damaged: an error, never a new start that asks everything again
+export function readState(_rootDir?: string): State {
+  const rest = readDoc<Omit<State, 'seen'>>(DOC);
+  if (!rest) return { seen: [], questions: [] };
+  const seen = (store().prepare('SELECT message_id FROM mail_seen ORDER BY rowid').all() as { message_id: string }[]).map((r) => r.message_id);
+  const s: State = { ...rest, seen };
   s.workLabelName ??= DEFAULT_CONFIG.gmailLabel; // a state of before the configuration: the label then had this name
   return s;
 }
 
-/** Read and written at once: a question can be answered during a check. */
+const save = (state: State) =>
+  write(() => {
+    const { seen, ...rest } = state;
+    writeDoc(DOC, rest);
+    const add = store().prepare('INSERT OR IGNORE INTO mail_seen (message_id) VALUES (?)');
+    for (const id of seen) add.run(id);
+  });
+
+/** Read and written at once, in one transaction: a question can be answered during a check. The letters seen only grow. */
 export function changeState(rootDir: string, change: (s: State) => void): State {
-  const state = readState(rootDir);
-  change(state);
+  return write(() => {
+    const state = readState(rootDir);
+    change(state);
+    save(state);
+    return state;
+  });
+}
+
+/** At the start: <root>\mail\state.json of before the database read in and removed (a damaged one is left, said). */
+export function importState(rootDir: string): void {
   const file = stateFile(rootDir);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(`${file}.tmp`, JSON.stringify(state, null, 1));
-  fs.renameSync(`${file}.tmp`, file);
-  return state;
+  let state: State;
+  try {
+    state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  } catch (e) {
+    if (!isMissing(e)) console.warn(`mail/state.json not read in: ${(e as Error)?.name ?? 'error'}`);
+    return;
+  }
+  save(state);
+  fs.rmSync(file);
 }
 
 export const pair = (threadId: string, application: string) => `${threadId} ${application}`;

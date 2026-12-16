@@ -15,7 +15,8 @@
   2026-12-07): its outcome again (Не моё, Дубль, Снята), Дубль when sent or a repeat from another address (also over a failed filter: the user, 2026-12-07; a repeat of the same address never applied to is as a fresh analysis: 2026-12-09; but not when sent since the panel or window showed it (the click's or the waiting mark's time: back in the Hirify window after applying from the original, where "Следующая" pulses instead: the user, 2026-12-09; the window keeps the time an item was first shown in storage.session, so a reload of it changes nothing; sent before it was shown, a fresh analysis too, is Дубль), nor on the very page sent, a repeat by its address, nor on a repeat of a vacancy in work, its folder made and not sent: 2026-12-08), Не моё
   on a failed filter, else applying (the q8 resume link; "↗ Откликнуться" in the Hirify window); in Hirify's archive "Снята" after the outcome and those checks of a sending, unless sent (docs/hirify.md).
 - Speed: `/mnt/c` is slow from WSL (3-4 ms per file, a stat costs as much as a read). Saved sessions' `meta.json`
-  and `vacancy.md` are kept in memory (never edit them in place, or restart the companion), as is each vacancy
+  and `vacancy.md` are kept, what is read of them, in memory and in the database (`session_cache`, docs/storage.md: never edit them in
+  place, or empty that table), and each vacancy
   folder's `vacancy.md` (the key has `cvSessionId`: whoever replaces the file must change it right after);
   the applications are in the database on the Linux disk (below). The memory is filled when the service starts. Before the model
   call only the sessions are searched; the vacancy folder is looked up for a repeat or after the answer.
@@ -29,7 +30,7 @@
   2026-12-16: reading the ~200 `application.json` on /mnt/c took a second a request; `companion/src/store.ts`, `~/.local/state/jobpanic/jobpanic.db`,
   docs/storage.md). An `application.json` found in a folder at the companion's start (made before; a folder moved back from `deleted\`)
   is read into its row and removed; a folder renamed by hand loses its row. `npm run export` (companion) prints them all to read. Found as `applicationOf` says (below).
-- One link of the vacancy is the main one, shown everywhere its link is (the user's decision, 2026-12-02): `mainUrl` in application.json
+- One link of the vacancy is the main one, shown everywhere its link is (the user's decision, 2026-12-02): `mainUrl` in the application
   (`companion/src/main-url.ts`, `{ url, why }`): the confirmed original posting (`original`: the page of an analysis with `sourceOf`, not one another
   original was found from; a session's `source.json` found / already_source; a page on an ATS), else the page of the newest recorded form
   when it is one of `urls` (`applied`; a form's frame or step address is not), else the first of `urls` (`first`). Never an unconfirmed candidate. A confirmed original is also one of `urls`
@@ -41,10 +42,10 @@
   orders the links by `vacancyLinks` (`shared/urls.ts`): a copy without `mainUrl` starts with the first of `urls`.
 - Status: prepared (CV copy made), ready ("Принять все правки"), applied (user's "📨 Отклик отправлен"; it also closes every Explorer window showing the vacancy folder, matched by path, and saves and closes the copy if it is open in Word).
 - History list (☰ in the panel): an analysis made ahead for the Hirify queue and not shown yet is not listed (docs/hirify.md). Each row shows the cost of the application, i.e. all analyses of the vacancy
-  (every session in its application.json; a new analysis of a vacancy that has a folder joins it at once) plus their web searches for the original posting and chats in the browser (`companion/src/cost.ts`, prices in `shared/price.ts`:
+  (every session in its application; a new analysis of a vacancy that has a folder joins it at once) plus their web searches for the original posting and chats in the browser (`companion/src/cost.ts`, prices in `shared/price.ts`:
   the API price from the response usage, list prices in the file; `≈` = claude -p's own API-equivalent estimate;
   saved as `costUsd` in meta.json and source-web.json, older sessions priced from response.json; no cost shown when any part is unknown). Button
-  "🎤 Собес" / "Interview" (rows with status applied, or with the mark already set) sets `interviewAt` in application.json.
+  "🎤 Собес" / "Interview" (rows with status applied, or with the mark already set) sets `interviewAt` in the application.
   Rows with a folder but not sent yet (prepared, ready) show "📨 Отклик отправлен" / "Application sent" instead (same action as in the panel); after the click the row gets "🎤 Собес".
   Sent rows (status applied) also have "📂" (`OpenSentButton`): one click opens Explorer on the resume (`/open-folder`, clipboard untouched,
   just the folder when the file is missing) and the vacancy's page in a new Chrome tab (`entrypoints/vacancy`, `/vacancy`). On top: the statuses, every link of the vacancy (the main one first,

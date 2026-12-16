@@ -23,7 +23,7 @@ function setMark(a: Application, { kind, date: at }: JudgedLetter, confirmed: bo
 }
 
 /**
- * Saves the letters to the vacancy folder, their texts first, then application.json with their marks, in one write: a
+ * Saves the letters to the vacancy folder, their texts first, then the application with their marks, in one write: a
  * letter that is there has been dealt with. One saved before is never saved or (unless `confirmed`) marked again.
  */
 export function saveLetters(ref: ApplicationRef, letters: JudgedLetter[], thread: number, confirmed = false): LinkedLetter[] {
@@ -71,7 +71,7 @@ export function writeLetter(folder: string, l: JudgedLetter, toTrash: boolean, d
 
 /** Letters taken away from their vacancies, or never linked, to be linked by hand: their texts are here. */
 export const unlinkedDir = (rootDir: string) => path.join(rootDir, 'mail', 'unlinked');
-/** Adds them to `unlinked` of state.json, in place of the same letters. */
+/** Adds them to `unlinked` of the mail state, in place of the same letters. */
 export const addUnlinked = (s: State, letters: MailRef[]) => {
   const ids = new Set(letters.map((m) => m.id));
   s.unlinked = [...(s.unlinked ?? []).filter((m) => !ids.has(m.id)), ...letters];
@@ -101,7 +101,7 @@ export function readLetter(folder: string, m: MailRef): SavedLetter | null {
 /** A saved letter's sender, recipients and text, for the addresses in them. */
 export const savedText = (folder: string, m: MailRef) => [m.from, ...Object.values(readLetter(folder, m) ?? {})].join('\n');
 
-/** The letters as they are in application.json now (moved to the trash since). */
+/** The letters as they are in the application now (moved to the trash since). */
 export const refreshed = (list: LinkedLetter[], apps: ApplicationRef[]): LinkedLetter[] => {
   const now = new Map(apps.flatMap(({ app }) => (app.mail ?? []).map((letter) => [letter.id, { letter, application: shownSession(app), company: app.company, title: app.title }])));
   return list.map((x) => ({ ...x, ...now.get(x.letter.id) }));

@@ -31,7 +31,7 @@ const MIGRATIONS = [
    CREATE TRIGGER audit_not_changed BEFORE UPDATE ON audit BEGIN SELECT RAISE(ABORT, 'the audit journal is only added to'); END;
    CREATE TRIGGER audit_not_deleted BEFORE DELETE ON audit BEGIN SELECT RAISE(ABORT, 'the audit journal is only added to'); END;
    CREATE TABLE mail_seen (message_id TEXT PRIMARY KEY);
-   CREATE TABLE hirify_item (slug TEXT PRIMARY KEY, body TEXT NOT NULL);
+   CREATE TABLE hirify_item (key TEXT PRIMARY KEY, body TEXT NOT NULL);
    CREATE TABLE doc (key TEXT PRIMARY KEY, body TEXT NOT NULL);
    CREATE TABLE session_cache (dir TEXT PRIMARY KEY, body TEXT NOT NULL);`,
 ];

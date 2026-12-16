@@ -1,8 +1,8 @@
 // The letters about the applications (the ✉ button of the panel): every new letter of every folder of Gmail but the
-// trash is listed, those about an application are saved to its vacancy folder (`mail`, and in application.json), and
+// trash is listed, those about an application are saved to its vacancy folder (`mail`, and in the application), and
 // a refusal or an invitation sets its mark. What is not certain is asked (the user's decision), so the model's word is
 // checked here. An automatic "we got your application" goes to the trash in Gmail once it is saved (the user's
-// decision), no other letter does. In <root>/mail/state.json: what was seen, and the questions with their letters.
+// decision), no other letter does. In the mail state (mail-state.ts, the database): what was seen, and the questions with their letters.
 import { isDeepStrictEqual } from 'node:util';
 import { mentions, sameCompany } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
@@ -98,7 +98,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   let refused = refusedPairs();
   const isIn = (pairs: Set<string>, threadId: string, ref: ApplicationRef) => ref.app.sessionIds.some((id) => pairs.has(pair(threadId, id)));
   const texts = readTexts(apps, d.sessionsDir);
-  // The user's mailbox, from every Gmail link known, kept in state.json (`knownMailbox`).
+  // The user's mailbox, from every Gmail link known, kept in the mail state (`knownMailbox`).
   const links = [...apps.flatMap(({ app }) => [...app.urls, ...(app.mail ?? []).map((m) => m.url)]), ...(state.offers ?? []).map((o) => o.url)];
   const mailbox = knownMailbox(state, links);
   if (mailbox && !state.mailbox) changeState(rootDir, (s) => void (s.mailbox = mailbox));

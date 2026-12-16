@@ -1,5 +1,5 @@
 // What tells which vacancy a letter is about (all the user's decisions). The e-mail addresses of each vacancy, kept in its
-// application.json (`emails`): those in its text are its own, those only in its letters are its company's. The
+// application (`emails`): those in its text are its own, those only in its letters are its company's. The
 // words that only one company has: Cambium Learning writes about a vacancy of Cambium Assessment.
 import fs from 'node:fs';
 import path from 'node:path';

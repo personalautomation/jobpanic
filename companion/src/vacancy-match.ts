@@ -3,6 +3,7 @@ import path from 'node:path';
 import { type Analysed, type Match, matchAnalysed } from '../../shared/match.ts';
 import { tr } from '../../shared/i18n.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
+import { store, write } from './store.ts';
 
 /** vacancy.md of an analysis (and of an application added by hand): its «## Описание» is what the readers split on. */
 export const vacancyMd = (v: { title: string; company: string; url: string; source: string; header: string; description: string }) =>
@@ -38,15 +39,20 @@ interface SavedSession extends Analysed {
 }
 
 // The sessions are on the Windows disk (/mnt/c), about 4 ms per file from WSL: reading them all took
-// 10 ms per session, twice per analysis. meta.json and vacancy.md never change once saved, so they are
-// kept in memory (by path); the folder is listed every time, so new and deleted sessions are seen.
-// A hand edit of these two files is seen after a companion restart.
+// 10 ms per session, twice per analysis, and 5 s at the first search after a start. meta.json and vacancy.md never change
+// once saved, so what is read of them is kept, by path: in memory and in the database (`session_cache`, store.ts: a
+// cache, never the master copy; the first search after a start reads it, not the disk). The folder is listed every time,
+// so new and deleted sessions are seen. A hand edit of these two files is not seen: empty the table (docs/storage.md).
 const cache = new Map<string, SavedSession>();
 
 /** Throws when the session cannot be read (not remembered: it may be read the next time). */
 function savedSession(sessionsDir: string, id: string): SavedSession {
   const dir = path.join(sessionsDir, id);
   let s = cache.get(dir);
+  if (!s) {
+    const row = store().prepare('SELECT body FROM session_cache WHERE dir = ?').get(dir) as { body: string } | undefined;
+    if (row) cache.set(dir, (s = JSON.parse(row.body) as SavedSession));
+  }
   if (!s) {
     const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'));
     const ok = meta.status === 'ok';
@@ -65,6 +71,7 @@ function savedSession(sessionsDir: string, id: string): SavedSession {
       description: ok ? savedDescription(fs.readFileSync(path.join(dir, 'vacancy.md'), 'utf8')) : '',
     };
     cache.set(dir, s);
+    write(() => store().prepare('INSERT OR REPLACE INTO session_cache (dir, body) VALUES (?, ?)').run(dir, JSON.stringify(s)));
   }
   return s;
 }

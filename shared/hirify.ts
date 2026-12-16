@@ -62,7 +62,7 @@ export const mailItem = (o: MailOffer): QueueItem => ({ messageId: 0, at: o.at, 
 /** The letter as the analysis reads it: its thread, with the senders (the address to answer is one of them). */
 export const letterPage = (o: MailOffer): PageCapture => ({ url: o.url, pageTitle: o.subject, title: o.subject, company: '', header: o.subject, description: o.text, source: 'page' });
 
-/** The window's state kept by the companion (`<root>\hirify\decisions.json`): no decision of the vacancy (those are its attributes). */
+/** The window's state kept by the companion (in its database: companion/src/hirify-prepare.ts): no decision of the vacancy (those are its attributes). */
 export interface HirifyDecisions {
   /** The items read in the window ("read" is no attribute of the vacancy), by `itemKey`, until their message is marked read. */
   seen: string[];
@@ -79,7 +79,7 @@ export interface HirifyDecisions {
 export const AHEAD = 10;
 
 /**
- * An item of the queue as the companion prepares it (`<root>\hirify\prepared.json`): only what belongs to the item
+ * An item of the queue as the companion prepares it (a row of its database: companion/src/hirify-prepare.ts): only what belongs to the item
  * before it has an analysis. What belongs to the analysis is in its session: made ahead (`ahead`), when, with which
  * prompt and code (meta.json), when shown to the user (shown.json).
  */

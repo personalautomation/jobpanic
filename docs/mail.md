@@ -3,7 +3,7 @@ Only on a click (the user's decision): on ✉, or on the icon over mail.google.c
 page it has read, before anything is sent (a tab still loading has its old address). Only with the companion. `companion/src/mail.ts` (the check's flow, `checkMail`, `answerMail`; its parts: `mail-state.ts` types, state.json and offers, `mail-read.ts` day searches, threads and Telegram letters, `mail-judge.ts` the model and matching (`hirifyOf`, `weigh`, `choose`, `decide`, `readOldFacts`), `mail-save.ts` saving letters, marks and questions (`settle`), `mail-trash.ts` the trash and the label (`trashReceipts`, `labelWork`, `trashLoose`)), types in `shared/mail.ts`. A check:
 1. Lists every new letter of every folder but the trash (the Gmail connector in Claude shows neither it nor its letters), day by day:
    the search gives at most 50 threads, has no next page and no hours. Never search by words or senders. The first check starts a day
-   before the oldest application; `<root>\mail\state.json` has the date of the last full check (the next one starts a day before
+   before the oldest application; the mail state (the companion's database, docs/storage.md: the letters seen a row each, the rest one document) has the date of the last full check (the next one starts a day before
    it), the letters dealt with (nothing is paid for twice) and the questions with their letters. What failed is tried by the next check.
 2. Letters of `DIGESTS` (lists of new jobs) are dropped by code; of the others Haiku sees only the sender and the subject and leaves out what is
    certainly not about work. Only the rest (and every linked thread) is read. A thread with a letter to the configuration's `workAddress`
@@ -23,7 +23,7 @@ page it has read, before anything is sent (a tab still loading has its old addre
    by the next checks from their saved texts, never Gmail (`readOldFacts`, 30 applications a check). Without the company: a sure model, the position and the time together. The position alone is nothing,
    not even a question. Several applications to the company: the position tells them apart, else the time. Open questions are weighed again by
    each check. A kind counts only when its quote is in the letter. A thread once linked stays linked.
-   Every e-mail address of a vacancy is saved as `emails` in its application.json (the user's decision; `mail-contacts.ts`): those in its text (the folder's
+   Every e-mail address of a vacancy is saved as `emails` in its application (the user's decision; `mail-contacts.ts`): those in its text (the folder's
    vacancy.md and those of its analyses, `source: 'vacancy'`) by each check, those of its letters (from, to, copies, texts; `'letter'`) when they
    are saved; never one the user unlinked (`emailsRemoved`); such an address does not decide alone for any vacancy (the user is asked),
    unless the user linked it to that vacancy by hand. A letter from one, or the user's to one, is about that vacancy, and such a thread is read whatever its subject. (`choose`:)
@@ -33,12 +33,12 @@ page it has read, before anything is sent (a tab still loading has its old addre
      the time), nor when the letters name another application's company; when the model chose another application, that one is weighed or the user asked.
    Not saved: no-reply and the like (`NOBODY`), and services that write for many companies (ATS, schedulers, job sites: `SERVICES`, `isAtsHost`): the
    address of BambooHR would link the letters of all its companies to one; but on myworkday.com the part before the @ is the company. Never the user's own address (from `authuser` in Gmail's links: of every one known, letters, vacancies' addresses, offers, kept as
-   `mailbox` in state.json, `knownMailbox`, `ownOf`; and those in the master resumes, where letters come too, kept as `addresses` by each check, `resumeAddresses`, the user's decision 2026-12-09;
+   `mailbox` in the mail state, `knownMailbox`, `ownOf`; and those in the master resumes, where letters come too, kept as `addresses` by each check, `resumeAddresses`, the user's decision 2026-12-09;
    one saved before is taken out of the vacancies by the next check; one glued to the words around it in a letter, `addressme@gmail.comphone` (letters after the domain), is the user's too; also for the recipients of an application by e-mail, the user's decision 2026-12-07; until it is known the addresses in
    the list are not used) or a no-reply one. Every address is kept and compared in lower case (the user's decision, 2026-12-02; `addressKey`), and compared without the dots before the @: Gmail's list leaves them out. A no of the user is
    stronger. Pending questions are answered by it first. A thread left out before is read once more when an address fits (`revisited`), if it is in the
    days listed; after a new rule (raise `RULES`) all days are listed again.
-4. Certain: the whole thread is saved to `<vacancy folder>\mail\*.md` and listed in `mail` of application.json (`MailRef`: thread, Gmail
+4. Certain: the whole thread is saved to `<vacancy folder>\mail\*.md` and listed in `mail` of the application (`MailRef`: thread, Gmail
    link, date, kind). Not certain: a question (yes / no) in the ✉ view, kept until it is answered or the rules decide it; nothing is written before the answer.
    An uncertain kind of a linked letter is `other` until then. A letter never makes a folder; "sent" it sets only as docs/dashboard.md says.
    The vacancies' chats in Telegram (`companion/src/mail-telegram.ts`, the user's decision 2026-12-16: a recruiter wrote there that the
@@ -58,9 +58,9 @@ page it has read, before anything is sent (a tab still loading has its old addre
    those saved before; and Hirify's refusals of applications that are no vacancy here, see docs/hirify.md), go to the trash in Gmail, once the text is in the folder (the user's decisions; `toTrash`). Never a letter of the user;
    no other letter is ever moved. `trash: 'wanted'` is tried again by each check.
    Every letter about work gets the user's label, `gmailLabel` of the configuration («B Work», docs/config.md) (`labelWork`, before the trash; letter by letter: Gmail refuses `label_thread` for many
-   threads, "The caller does not have permission", never `label_message`; made when missing, its id in `workLabel` of state.json;
+   threads, "The caller does not have permission", never `label_message`; made when missing, its id in `workLabel` of the mail state;
    its sub-labels are the user's, of former employers): each linked or asked about (`settle`), and one the model calls `work` without an application
-   (a recruiter's offer). `toLabel` in state.json is tried again by each check; the letters linked before got it once (`labeledOld`).
+   (a recruiter's offer). `toLabel` in the mail state is tried again by each check; the letters linked before got it once (`labeledOld`).
    The report lists the letters moved to the trash and those labelled (`trashedLetters`, `labeledLetters`), the vacancies marked "sent" by the
    letters (`sentMarked`) and the addresses newly saved to them (`newEmails`): both are set in every write, so they are found by comparing the
    applications before and after the check (`changesSince`; an answer to a question adds its own, `addReported`).
@@ -70,18 +70,18 @@ page it has read, before anything is sent (a tab still loading has its old addre
    step and the time (`LoadingStep`), no share: how long Claude takes is not known. Both use `Progress.tsx`.
 7. Audit (the dashboard's «🔍 Аудит», `#audit`, `entrypoints/dashboard/Audit.tsx`, `/audit`, `companion/src/mail-audit.ts`): every
    call that changes Gmail (`trash_message`, `label_message`, `create_label`, `create_draft`, `send_message`), done or failed, and one the model made with
-   an input nobody asked for (`unasked`: it may have changed Gmail all the same; the user's decision, 2026-12-02), is a line of the shared journal `<root>\audit.jsonl`
-   (`companion/src/audit.ts`: `audit(root, channel, …)`, only appended to; `channel` gmail or telegram (docs/telegram.md); the older Gmail lines stay in
-   `<root>\mail\audit.jsonl`, read first, never written); what was done before it is restored from the trash times in application.json and the last report's labels (↺).
+   an input nobody asked for (`unasked`: it may have changed Gmail all the same; the user's decision, 2026-12-02), is a row of the shared journal, the `audit` table of the companion's database
+   (`companion/src/audit.ts`: `audit(root, channel, …)`; the database refuses to change or delete a row, docs/storage.md; `channel` gmail, telegram (docs/telegram.md)
+   or hirify; the lines of before it, `<root>\audit.jsonl` and the older Gmail ones in `<root>\mail\audit.jsonl`, were read in, the older first); what was done before it is restored from the trash times in the application and the last report's labels (↺).
    Tabs: the changes in Gmail and the sendings in Telegram (with what waits for the next check), the linked letters, the vacancies' addresses, the unlinked letters and the no's.
-8. The report of a check (`MailReport`) says what was done. The last one that did something is kept in `state.json` with the answers given
+8. The report of a check (`MailReport`) says what was done. The last one that did something is kept in the mail state with the answers given
    since, and shown as `previous` when there was nothing to do (or the panel was closed during that check).
 Hirify's bot in Telegram (the user's decision, 2026-12-05): each check also reads its messages that name no vacancy (`hirifyNotices`,
 read or not; the first time since the first application, then from a day before its own last full reading, `telegramUntil`; reading only) as letters of their own threads (`telegramLetter`, ids `tg-<message>`, url
 t.me/hirifyme_bot, links in the text): judged, linked (a refusal's button names hirify.me/applications/<id>: `hirifyOf`), asked about and
 marked as any letter, saved to the folder, but never trashed or labelled in Gmail (`inTelegram`); one linked to nothing is not linked by hand. A message that links to hirify.me/applications/ is such news, never a vacancy of the queue.
-No letter is dealt with twice: `seen`; a check on its way is joined (`once`); a letter in application.json is never saved or marked
-again, even when `state.json` is lost (its text, entry and mark are one write, after its question is saved); the applications are
+No letter is dealt with twice: `seen`; a check on its way is joined (`once`); a letter in the application is never saved or marked
+again, even when the mail state is lost (its text, entry and mark are one write, after its question is saved); the applications are
 read again right before they are changed (a question can be answered during a check); a thread is linked to one vacancy; a no holds for
 that thread and vacancy (`refused`); only `trash: 'wanted'` is moved, so one taken back from the trash stays. A linked or asked-about thread is
 read whole again when it gets a new letter, as context. What failed before it was saved is read (and paid for) again.
@@ -91,11 +91,11 @@ threads, about 7 s, $0.001; the list has no dates: they come from the thread's i
 in the trash). `/mail/link` reads the thread and judges only the kinds, then goes on as a check (`settle`: questions, marks, receipts to the trash); when it cannot be
 read or judged, nothing is saved. A thread of another vacancy is moved without Gmail. `/mail/unlink` takes the whole thread away and is a no for that
 vacancy: with the mark it set (not one clicked since; another letter that says the same sets it again) and the addresses only it had, or they would link
-more letters there. Nothing is deleted: its texts go to `<root>\mail\unlinked`, its entries to `unlinked` in state.json, and linking it again brings them back, also without Gmail.
+more letters there. Nothing is deleted: its texts go to `<root>\mail\unlinked`, its entries to `unlinked` in the mail state, and linking it again brings them back, also without Gmail.
 `companion/src/gmail.ts`: `claude -p` makes exactly the calls it is given. Data come only from the tool results in its output, never from
 its words (without the tool it makes up calls and results); a long result is whole only in `tool_use_result`. One tool per run through
 an agent's `tools`: `--tools` does not limit connectors, and their hundreds of tools also cost $0.4 a call. Reading and the trash are
 never in one run. `--setting-sources user` is needed (without it, or with `--strict-mcp-config`, there are no connectors), with the user's hooks off. A run that starts
 without the connector (it happens now and then, the runs around it have it) is tried once more, but never a draft or a letter sent.
 Checked 2026-12-01 on a week of the real mailbox: 123 letters, 130 s, $0.05; again: 31 s, $0.01. To try changes, run `checkMail` with a copy of
-the `application.json` files and a `gmail` that refuses `trash_message`. /mail/* errors are not in the journal in words (they can quote letters).
+the database (`JOBPANIC_DB`, docs/storage.md) and a `gmail` that refuses `trash_message`. /mail/* errors are not in the journal in words (they can quote letters).

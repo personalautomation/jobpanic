@@ -4,7 +4,11 @@ One SQLite database on the Linux disk, `~/.local/state/jobpanic/jobpanic.db` (`c
 the master copy of what changes. Before it, each was a JSON file on the Windows disk, and `/mnt/c` costs 3-4 ms a file
 from WSL (reading the ~200 vacancy folders' `application.json` took a second a request, and made the Hirify window wait).
 
-- **In the database:** the vacancies' applications (docs/vacancies.md).
+- **In the database:** the vacancies' applications (docs/vacancies.md); the mail check's state (the letters seen a row each,
+  the rest one document) and the audit journal of every change in Gmail, Telegram and Hirify (docs/mail.md); the user's marks of
+  vacancies without a folder (`user-marks.ts`, docs/dashboard.md); the Hirify queue prepared ahead, an item a row, and the window's
+  decisions (docs/hirify.md); and a cache of what is read of the saved analyses' `meta.json` and `vacancy.md` (`session_cache`:
+  never the master copy, it may be emptied; with it the first search after a start takes 60 ms, not 15 s).
 - **Files, as before:** what is written once and then read (the analyses' folders under `sessions\`, a vacancy folder's
   resume, `vacancy.md`, letters' texts and forms), and what is made to be read or edited: the configuration
   (`config\jobpanic.json`, docs/config.md), the problem log (`logs\problems.json`), the settings and secrets in
@@ -29,6 +33,8 @@ How it works:
   Linux disk, copied beside the old one and renamed over it. When the database is missing at the start, it is taken from
   that copy. The worst case is the last minute of changes.
 - **The files of before** are read in at the companion's start, before anything looks for them, and removed:
+  `<root>\mail\state.json`, `<root>\audit.jsonl` and `<root>\mail\audit.jsonl` (the older first), `<root>\user-marks.json`,
+  `<root>\hirify\prepared.json` and `decisions.json` (`importState`, `importAudit`, `importUserMarks`, `importHirify`), and
   `application.json` of every folder of the root (`importApplications`; also a folder moved back from `deleted\`, which a removal
   writes there, its duplicates' folders moved along). One that cannot be read, or would give an analysis or a letter to a
   second vacancy, is left and said in the service's journal.

@@ -72,7 +72,7 @@ describe('an id that is not found', () => {
     expect(findSession(root, '..')).toBeNull();
   });
 
-  it('reads in application.json found at the start (made before the database, a folder moved back), leaves a broken one', () => {
+  it('reads in the application found at the start (made before the database, a folder moved back), leaves a broken one', () => {
     save('sessions');
     fs.writeFileSync(path.join(root, 'desktop.ini'), '');
     for (const name of ['Acme (PM)', 'Beta (PM)']) fs.mkdirSync(path.join(root, name));

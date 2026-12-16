@@ -154,7 +154,7 @@ interface SendResult {
 
 /** Why the application cannot be sent yet (by e-mail or here): it must be accepted ("ready" or later) and have its resume file. */
 export function notSendable(folder: string, app: Application | null): string | undefined {
-  if (!app) return tr('В папке вакансии нет application.json.', 'The vacancy folder has no application.json.');
+  if (!app) return tr('Отклик этой папки не найден.', 'The application of this folder was not found.');
   if (!app.readyAt) return tr('Сначала нажмите «Принять все правки».', 'Press “Accept all changes” first.');
   if (!app.cvFile || !fs.existsSync(path.join(folder, app.cvFile))) return tr('В папке вакансии нет резюме.', 'The vacancy folder has no resume.');
 }
@@ -239,7 +239,7 @@ export async function sendApplication(
         a.telegram = { ...a.telegram, sent: [...(a.telegram?.sent ?? []), sent] };
       });
     } catch (e) {
-      result.failed.push({ to: sent.to, error: `${tr('Не записано в application.json', 'Not written to application.json')}: ${messageOf(e)}` });
+      result.failed.push({ to: sent.to, error: `${tr('Не записано в отклик', 'Not written to the application')}: ${messageOf(e)}` });
     }
   }
   return result;

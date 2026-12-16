@@ -1,4 +1,4 @@
-// The vacancy's main link, shown everywhere its link is: kept in application.json, since its inputs (each analysis's
+// The vacancy's main link, shown everywhere its link is: kept in the application, since its inputs (each analysis's
 // source.json, the forms) are too many files to read for every list. Made again for one folder where they change.
 import fs from 'node:fs';
 import path from 'node:path';

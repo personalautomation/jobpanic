@@ -417,7 +417,7 @@ export const decideMailOffer = (s: Settings, threadId: string) => request<{ deci
 export const telegramChats = (s: Settings) => request<{ chats: TelegramChatLink[] }>(s, '/telegram/chats', {}, getLang(), TELEGRAM_MS);
 /** The position written by hand: the application's title. */
 export const setTitle = (s: Settings, id: string, title: string) => inSession<{ application: Application }>(s, id, 'title', { title });
-/** The user's outcome and interview rounds in application.json: a field given replaces the old, null takes it away. */
+/** The user's outcome and interview rounds in the application: a field given replaces the old, null takes it away. */
 export const setOutcomeIn = (s: Settings, id: string, change: { outcome?: Outcome | null; rounds?: number | null; turn?: Turn | null; meetings?: HandMeeting[] }) =>
   inSession<{ application: Application }>(s, id, 'outcome', change);
 /** One Gmail draft of the application (the resume attached) to the ticked addresses; never sent. */

@@ -204,7 +204,7 @@ export function isCompanySite(pageUrl: string, companyWebsite: string): boolean 
 }
 
 /**
- * The vacancy's main link, kept in application.json (companion/src/main-url.ts): the original posting when it is
+ * The vacancy's main link, kept in the application (companion/src/main-url.ts): the original posting when it is
  * confirmed, else the page the application was sent from, else the first.
  */
 export interface MainUrl {

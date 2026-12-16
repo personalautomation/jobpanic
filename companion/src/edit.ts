@@ -1,7 +1,7 @@
 // The vacancy's data changed by hand on its page (the user's decision, 2026-12-02): its company, title, position, links and
 // text, and what it is linked to: e-mail addresses (as certain as one in its text: letters from them are its letters),
 // Telegram contacts (offered for the application as those of the analysis) and Telegram chats (its correspondence).
-// Only in its folder: application.json and vacancy.md. The folder's name and the resume stay as they are.
+// Only its application and its folder's vacancy.md. The folder's name and the resume stay as they are.
 import fs from 'node:fs';
 import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';

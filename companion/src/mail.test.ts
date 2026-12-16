@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { type Application, readApplication, setMark, updateApplication, writeApplication } from './applications.ts';
 import { type Gmail, readCalls, readSaved, unaskedLines } from './gmail.ts';
 import { answerMail, checkMail, mailProgress } from './mail.ts';
-import { type Judgement, type MailDeps, decideOffer, mailOffers, ownOf, readState, offerOf } from './mail-state.ts';
+import { type Judgement, type MailDeps, changeState, decideOffer, mailOffers, ownOf, readState, offerOf } from './mail-state.ts';
+import { store } from './store.ts';
 import { daySearches, inviteLine } from './mail-read.ts';
 import { readLetter } from './mail-save.ts';
 import { readAudit } from './audit.ts';
@@ -201,8 +202,8 @@ it('writes down every change in Gmail, a failed one too, for the audit page', as
   expect(audit.events.filter((e) => e.restored)).toEqual([]);
   expect(audit.waiting.trash).toEqual([]);
 
-  // Moved before the journal existed: known from application.json.
-  fs.rmSync(path.join(root, 'audit.jsonl'));
+  // Moved before the journal existed: known from the application. (The journal refuses a deletion: its guard taken away here.)
+  store().exec('DROP TRIGGER audit_not_deleted; DELETE FROM audit');
   expect(mailAudit(root).events).toMatchObject([{ action: 'trash', ok: true, restored: true, at: readApplication(folder)!.mail![0]!.trash, vacancy }]);
 });
 
@@ -292,7 +293,7 @@ it('never saves or marks a letter twice when the list of those dealt with is los
   expect((await checkMail(root, deps)).report.linked).toMatchObject([{ marked: true }]);
   setMark(folder, { kind: 'rejected', value: false, at: '2026-12-01T19:00:00.000Z' });
   const before = readApplication(folder);
-  fs.rmSync(path.join(root, 'mail'), { recursive: true });
+  store().exec("DELETE FROM mail_seen; DELETE FROM doc WHERE key = 'mail-state'");
   expect((await checkMail(root, deps)).report.linked).toEqual([]);
   expect(readApplication(folder)).toEqual(before);
   expect(fs.readdirSync(path.join(folder, 'mail'))).toHaveLength(1);
@@ -622,11 +623,10 @@ it('looks at the open questions again: links them, drops them or leaves them', a
   says.stays = { application: 'Perle', sure: false, letters: [{}] };
   expect((await checkMail(root, deps)).questions).toHaveLength(2);
   // One asked by older rules.
-  const file = path.join(root, 'mail', 'state.json');
-  const state = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const old = { ...state.questions[0].letters[0], id: 'old', threadId: 'old', from: 'old@jobs.com', subject: 'Delivery Manager', text: '' };
-  state.questions.push({ id: 'old', application: 's-On The Spot Development-Delivery Manager', linked: false, letters: [old] });
-  fs.writeFileSync(file, JSON.stringify(state));
+  changeState(root, (state) => {
+    const old = { ...state.questions[0]!.letters[0]!, id: 'old', threadId: 'old', from: 'old@jobs.com', subject: 'Delivery Manager', text: '' };
+    state.questions.push({ id: 'old', application: 's-On The Spot Development-Delivery Manager', linked: false, letters: [old] });
+  });
   setMark(perle, { kind: 'applied', value: true, at: anHour('12:01:00') });
   prompts = [];
   const r = await checkMail(root, deps);
@@ -1106,7 +1106,7 @@ it("reads Hirify's bot in Telegram as letters: a refusal naming its application 
 
 it("keeps Telegram's own date: a broken Telegram does not hold Gmail's days back, one the model left out is read again", async () => {
   application('Perle', 'Operations Specialist');
-  const state = () => JSON.parse(fs.readFileSync(path.join(root, 'mail', 'state.json'), 'utf8'));
+  const state = () => readState(root);
   const r = await checkMail(root, { ...deps, telegram: async () => { throw new Error('bridge down'); } });
   expect(r.report.problems).toEqual([expect.stringContaining('bridge down')]);
   expect(state()).toMatchObject({ until: '2026-12-01T18:00:00.000Z' });
@@ -1164,7 +1164,7 @@ describe("the vacancies' chats in Telegram", () => {
     expect((await checkMail(root, d)).questions).toMatchObject([{ id: 'tg-c515-7' }]);
     // A no: kept, to be linked by hand (Gmail's search does not find it).
     await answerMail(root, 'tg-c515-7', false, d);
-    expect(JSON.parse(fs.readFileSync(path.join(root, 'mail', 'state.json'), 'utf8')).unlinked).toMatchObject([{ id: 'tg-c515-7', kind: 'rejected' }]);
+    expect(readState(root).unlinked).toMatchObject([{ id: 'tg-c515-7', kind: 'rejected' }]);
   });
 
   it('a message of a recruiter of several the model chose none for: kept and listed when about work, else left', async () => {
@@ -1177,14 +1177,13 @@ describe("the vacancies' chats in Telegram", () => {
     const r = await checkMail(root, { ...deps, chats: async () => [thread(515, 'KseniyaRio19', [closed, chatter])], ask });
     expect(r.questions).toEqual([]);
     expect(r.report.unlinked).toMatchObject([{ id: 'tg-c515-7' }]);
-    expect(JSON.parse(fs.readFileSync(path.join(root, 'mail', 'state.json'), 'utf8')).unlinked).toMatchObject([{ id: 'tg-c515-7' }]);
+    expect(readState(root).unlinked).toMatchObject([{ id: 'tg-c515-7' }]);
   });
 
   it('a chat taken away from its only vacancy is asked about, never linked again', async () => {
     const folder = application('Acme', 'Project Manager');
     updateApplication(folder, (x) => void (x.telegram = { contacts: ['KseniyaRio19'] }));
-    fs.mkdirSync(path.join(root, 'mail'), { recursive: true });
-    fs.writeFileSync(path.join(root, 'mail', 'state.json'), JSON.stringify({ seen: [], questions: [], refused: ['tg-c515 s-Acme-Project Manager'] }));
+    changeState(root, (s) => void (s.refused = ['tg-c515 s-Acme-Project Manager']));
     const r = await checkMail(root, { ...deps, chats: async () => [thread(515, 'KseniyaRio19', [closed])], ask: judgeChat(1) });
     expect(r.questions).toMatchObject([{ id: 'tg-c515-7', linked: false }]);
     expect(readApplication(folder)!.rejectedAt).toBeUndefined();
@@ -1259,8 +1258,7 @@ it('the addresses of the master resumes are the user\'s: kept, and taken out of 
 });
 
 it('ownOf: the mailbox kept, and the account every link names', () => {
-  fs.mkdirSync(path.join(root, 'mail'), { recursive: true });
-  fs.writeFileSync(path.join(root, 'mail', 'state.json'), JSON.stringify({ seen: [], questions: [], mailbox: 'jane.doe@company.pt' }));
+  changeState(root, (s) => void (s.mailbox = 'jane.doe@company.pt'));
   expect(ownOf(root, ['https://docs.google.com/forms/d/x?authuser=me.other%40gmail.com', 'https://mail.google.com/mail/?authuser=me%40gmail.com#all/x'])).toEqual(['janedoe@company.pt', 'meother@gmail.com', 'me@gmail.com']);
 });
 
