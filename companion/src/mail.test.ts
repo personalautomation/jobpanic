@@ -1167,6 +1167,19 @@ describe("the vacancies' chats in Telegram", () => {
     expect(JSON.parse(fs.readFileSync(path.join(root, 'mail', 'state.json'), 'utf8')).unlinked).toMatchObject([{ id: 'tg-c515-7', kind: 'rejected' }]);
   });
 
+  it('a message of a recruiter of several the model chose none for: kept and listed when about work, else left', async () => {
+    for (const f of [application('Acme', 'Project Manager'), application('Beta', 'Program Manager')]) updateApplication(f, (x) => void (x.telegram = { contacts: ['KseniyaRio19'] }));
+    const chatter = { ...closed, id: 8, text: 'С Новым годом!' };
+    const ask: MailDeps['ask'] = async (system, user): Promise<any> => {
+      if (!user.includes('(Telegram)')) return deps.ask(system, user, {});
+      return { costUsd: 0, result: { threads: [1, 2].map((thread) => ({ thread, application: 0, sure: false, work: thread === 1, offer: false, letters: [] })) } };
+    };
+    const r = await checkMail(root, { ...deps, chats: async () => [thread(515, 'KseniyaRio19', [closed, chatter])], ask });
+    expect(r.questions).toEqual([]);
+    expect(r.report.unlinked).toMatchObject([{ id: 'tg-c515-7' }]);
+    expect(JSON.parse(fs.readFileSync(path.join(root, 'mail', 'state.json'), 'utf8')).unlinked).toMatchObject([{ id: 'tg-c515-7' }]);
+  });
+
   it('a chat taken away from its only vacancy is asked about, never linked again', async () => {
     const folder = application('Acme', 'Project Manager');
     updateApplication(folder, (x) => void (x.telegram = { contacts: ['KseniyaRio19'] }));

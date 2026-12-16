@@ -48,8 +48,8 @@ page it has read, before anything is sent (a tab still loading has its old addre
    made. Each message is a letter (`tg-c<chat id>-<message id>`, its link the chat). A chat of one vacancy is its thread (`tg-c<chat id>`):
    its letters are that vacancy's without a question, the model gives their kind. A chat of several vacancies, one the user took away from
    its vacancy, or one linked to another vacancy than its only one is never linked by itself (the user's decision): each message is its
-   own thread, and the model's choice among them is a question, never weighed again by a check (only the answer decides). A message the
-   model chose no vacancy for, or one the user said no to, is kept in `<root>\mail\unlinked` (`keepUnlinked`), to be found and linked by
+   own thread, and the model's choice among them is a question, never weighed again by a check (only the answer decides). A message about
+   work the model chose no vacancy for (listed as unlinked), one the user said no to, or one whose vacancy was deleted before the answer is kept in `<root>\mail\unlinked` (`keepUnlinked`), to be found and linked by
    hand on a vacancy's page. Never trashed or labelled: Gmail does not have them.
 5. Marks: `rejected` (`rejectedAt`, `rejectedChangedAt`) and `interview`, by the letter's date, so the user's later click wins; a yes always
    applies; the first date stays. History shows the letters and takes a mark back ("✓ Отказ" only then).

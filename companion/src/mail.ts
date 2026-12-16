@@ -120,9 +120,16 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   };
   // Asked about by older rules, or before "sent" was clicked: what they say now. (The model's "sure" is not kept.)
   for (const q of state.questions.filter((q) => !q.linked)) {
-    // A message of a recruiter's chat is never decided by itself: it waits for the answer.
-    if (linkedTo(apps, q.id) || q.id.startsWith(TELEGRAM_CHAT)) continue;
+    if (linkedTo(apps, q.id)) continue;
     const asked = apps.find((a) => a.app.sessionIds.includes(q.application));
+    // A message of a recruiter's chat is never decided by itself: it waits for the answer, or, its vacancy deleted, to be linked by hand.
+    if (q.id.startsWith(TELEGRAM_CHAT)) {
+      if (asked) continue;
+      settle(rootDir, q.id, q.letters.length, null);
+      keepUnlinked(rootDir, q.letters);
+      unlinked.push(briefly({ ...q.letters.at(-1)!, kind: 'other' }));
+      continue;
+    }
     const vacancy = choose(q.letters, asked, false, apps, known);
     if (vacancy && !vacancy.certain) continue;
     linked.push(...settle(rootDir, q.id, q.letters.length, vacancy && { ...vacancy, letters: q.letters }));
@@ -318,7 +325,11 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
         const chosen = owners[j.application - 1];
         const decided = chosen && decide([l], j, owners, known, chosen);
         if (decided) settle(rootDir, l.threadId, 1, { ...decided, certain: false });
-        else keepUnlinked(rootDir, [{ ...l, kind: 'other', sure: true }]); // to be linked by hand: Gmail's search does not find it
+        else if (j.work) {
+          // About work, to be linked by hand (Gmail's search does not find it); chatter is left.
+          keepUnlinked(rootDir, [{ ...l, kind: 'other', sure: true }]);
+          unlinked.push(briefly({ ...l, kind: 'other' }));
+        }
         done([l.id]);
       });
     }
