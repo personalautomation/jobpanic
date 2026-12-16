@@ -8,7 +8,7 @@ import { canonicalUrl } from '../../../shared/urls.ts';
 import { sameCompany } from '../../../shared/company.ts';
 import type { Mark } from '../../../shared/marks.ts';
 import { answerMail, checkMail, mailDeps, mailProgress, mailQuestions } from '../mail.ts';
-import { decideOffer, mailOffers } from '../mail-state.ts';
+import { decideOffer, mailOffers, stateWritable } from '../mail-state.ts';
 import { mailAudit } from '../mail-audit.ts';
 import { type HirifyApplication, isHirifyApplication } from '../../../shared/telegram.ts';
 import { hirifyNotices, readVacancyChats } from '../telegram.ts';
@@ -50,6 +50,7 @@ export function mailRoutes(app: Hono) {
       companyHere: sessions.some((x) => sameCompany(x.company, h.company)),
     }));
     try {
+      stateWritable(); // the check would fail later, its marks made
       // Hirify's marks first: then its letters find the folders they make.
       const marked = hirify.length ? applyMarks(hirifyMarks(hirify, settings), settings).applications : [];
       const r = await checkMail(rootDirOf(settings), { ...mailDeps(settings, sessionsDirOf(settings)), hirify, telegram: hirifyNotices, chats: readVacancyChats, addresses: await resumeAddresses(masterCvDirOf(settings)) });

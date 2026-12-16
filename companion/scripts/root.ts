@@ -8,5 +8,9 @@ if (!folder) {
   process.exit(1);
 }
 setRoot(toLinuxPath(folder));
-backup(); // the copy in Documents too: the timer of a write does not outlive this script
+try {
+  backup(); // the copy in Documents too: the timer of a write does not outlive this script
+} catch (e) {
+  console.error(`the copy in Documents not made (the companion makes it at its next change): ${(e as Error).message}`);
+}
 console.log(`root: ${toLinuxPath(folder)}. Restart the companion: systemctl --user restart jobpanic-companion`);

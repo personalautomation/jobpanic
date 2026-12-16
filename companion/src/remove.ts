@@ -28,10 +28,11 @@ export function removeVacancy(rootDir: string, sessionsDir: string, ids: string[
   // Its duplicates (join.ts) along, first: the same vacancy. When one cannot move, nothing does.
   const folders = ref ? [...duplicatesOf(ref.folder), ref.folder] : [];
   const moved: string[] = [];
+  const made: string[] = [];
   try {
     for (const f of folders) {
       // Its row is there, its folder may not be (deleted by hand): an empty one is made in deleted\, never under its old name.
-      if (!fs.existsSync(f)) fs.mkdirSync(path.join(to, path.basename(f)));
+      if (!fs.existsSync(f)) (fs.mkdirSync(path.join(to, path.basename(f))), made.push(f));
       else (fs.renameSync(f, path.join(to, path.basename(f))), moved.push(f));
     }
   } catch (e) {
@@ -44,10 +45,15 @@ export function removeVacancy(rootDir: string, sessionsDir: string, ids: string[
         return true;
       }
     });
-    if (stuck.length) throw new Error(tr(`Вакансия не удалена, и папки ${stuck.map((f) => path.basename(f)).join(', ')} не удалось вернуть: они в ${to}. Перенесите их обратно вручную.`, `The vacancy was not removed, and the folders ${stuck.map((f) => path.basename(f)).join(', ')} could not be moved back: they are in ${to}. Move them back by hand.`));
-    fs.rmSync(to, { recursive: true, force: true }); // only what was made in it
+    // Only the empty folders made here, and `to` when it is empty: what an earlier try left stuck in it stays.
+    for (const f of [...made.map((m) => path.join(to, path.basename(m))), to])
+      try {
+        fs.rmdirSync(f);
+      } catch {}
     const busy = ['EBUSY', 'EPERM', 'EACCES'].includes((e as NodeJS.ErrnoException).code ?? '');
-    throw new Error(busy ? tr('Папка вакансии занята: закройте её резюме в Word и окно Проводника и попробуйте ещё раз.', 'The vacancy folder is in use: close its resume in Word and its Explorer window, and try again.') : (e as Error).message);
+    const why = busy ? tr('Папка вакансии занята: закройте её резюме в Word и окно Проводника и попробуйте ещё раз.', 'The vacancy folder is in use: close its resume in Word and its Explorer window, and try again.') : (e as Error).message;
+    const names = stuck.map((f) => path.basename(f)).join(', ');
+    throw new Error(stuck.length ? `${why} ${tr(`Папки ${names} не удалось вернуть: они в ${to}, перенесите их обратно вручную.`, `The folders ${names} could not be moved back: they are in ${to}; move them back by hand.`)}` : why);
   }
   // Their rows go along as files, the duplicates' first (they name the other).
   for (const f of folders) fs.writeFileSync(path.join(to, path.basename(f), 'application.json'), JSON.stringify(readApplication(f), null, 2));

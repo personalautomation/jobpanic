@@ -200,12 +200,12 @@ export function readIn(file: string, use: (text: string) => void): boolean {
 // install, before the wizard's root); then a request naming another root is refused, nothing else is: a second companion
 // (tests) needs a database of its own, JOBPANIC_DB. A moved root is set with `npm run root -- <folder>` (scripts/root.ts).
 const ROOT = 'root';
-// One folder however it was written (a trailing separator).
-const rootKey = (rootDir: string) => path.resolve(rootDir);
+// One folder however it was written (a trailing separator; the letters' case on a Windows disk).
+const rootKey = (rootDir: string) => (/^\/mnt\/[a-z]\//i.test(rootDir) ? path.resolve(rootDir).toLowerCase() : path.resolve(rootDir));
 export const setRoot = (rootDir: string) => writeDoc(ROOT, rootKey(rootDir));
 export function ownRoot(rootDir: string): string {
   const mine = readDoc<string>(ROOT);
-  if (mine === rootKey(rootDir)) return rootDir;
+  if (mine && rootKey(mine) === rootKey(rootDir)) return rootDir;
   if (mine && store().prepare('SELECT 1 FROM vacancy LIMIT 1').get())
     throw new Error(tr(
       `База companion относится к папке ${mine}, а запрос — к ${rootDir}. Если вы перенесли папку: cd ~/jobpanic/companion && npm run root -- "${rootDir}"; второму companion нужна своя база (JOBPANIC_DB).`,

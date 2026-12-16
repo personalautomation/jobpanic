@@ -65,6 +65,7 @@ export const checkMail = (rootDir: string, d: MailDeps): Promise<MailCheck<Appli
   once(['mail', rootDir], () => check(rootDir, d).finally(() => running.delete(rootDir)));
 
 async function check(rootDir: string, d: MailDeps): Promise<MailCheck<ApplicationRef>> {
+  stateWritable(); // before any application changes
   const startedAt = new Date().toISOString();
   const progress = (step: MailProgress['step'], share: number, done = 0, total = 0) => void running.set(rootDir, { step, share, done, total, startedAt });
   progress('list', 0);
