@@ -215,7 +215,7 @@ export function HirifyWindow() {
     if (item) markShown(itemKey(item));
   }, [item && itemKey(item)]);
   // Once this one is shown, the next ones prepared by the companion are asked for, so going on shows them at once.
-  const shownDone = item && entries[itemKey(item)]?.state.kind === 'done';
+  const shownDone = item && ['done', 'error'].includes(entries[itemKey(item)]?.state.kind ?? '');
   const nextKeys = shown.slice(at + 1, at + 1 + PRELOAD).map(itemKey);
   useEffect(() => {
     if (!shownDone) return;
@@ -226,8 +226,10 @@ export function HirifyWindow() {
       }
     }).catch(() => {}); // not logged: the item is asked for again when it is shown
   }, [shownDone, nextKeys.join()]);
-  // Anything marked or decided here may change what the next ones say (an earlier application, a duplicate): asked again.
-  useEffect(() => ahead.current.clear(), [decided, live]);
+  // An application marked here may change what the next ones say (an earlier application, a duplicate): asked again.
+  // By content: the window reads the same applications again on every return to it. "Read" and the other decisions
+  // change no answer (going on records "read": clearing on it would leave nothing to show at once).
+  useEffect(() => ahead.current.clear(), [JSON.stringify(live)]);
   useEffect(() => {
     if (!item || started.current.has(itemKey(item))) return;
     started.current.add(itemKey(item));
