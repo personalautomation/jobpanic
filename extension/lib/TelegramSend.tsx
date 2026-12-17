@@ -109,7 +109,10 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
   const drafted = new Set(drafts.flatMap((d) => d.to));
   // A letter cannot be taken back: an address it went to is not ticked again (the companion refuses it too).
   const mailedTo = new Set(drafts.filter((d) => d.sent).flatMap((d) => d.to));
-  const emailPart = emails.length > 0 && (
+  // A letter sent: nothing more is offered by e-mail, only the link to it (the user's decision, 2026-12-17).
+  const mailed = drafts.some((d) => d.sent);
+  const letters = drafts.map((d) => d.url && (!mailed || d.sent) && <div key={d.draftId} className="small"><a href={d.url} target="_blank" rel="noreferrer">{d.sent ? `📨 ${tr('Открыть отправленное письмо', 'Open the letter sent')}` : `✉ ${tr('Открыть черновик', 'Open the draft')}`}</a> · {d.to.join(', ')}</div>);
+  const emailPart = emails.length > 0 && (mailed ? <div className="telegram-send">{letters}</div> : (
     <div className="telegram-send">
       <div className="row">
         <button className="primary" disabled={mail.busy || !mailTicked.size} onClick={() => void draft('draft')} title={tr('Создать в Gmail черновик письма с резюме отмеченным адресам. Отправляете его вы сами.', 'Make a Gmail draft with the resume to the ticked addresses. You send it yourself.')}>
@@ -131,11 +134,11 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
           {mailedTo.has(m.address) ? ` ✓ ${tr('отправлено', 'sent')}` : drafted.has(m.address) && ` ✓ ${tr('черновик есть', 'drafted')}`}
         </label>
       ))}
-      {drafts.map((d) => d.url && <div key={d.draftId} className="small"><a href={d.url} target="_blank" rel="noreferrer">{d.sent ? `📨 ${tr('Открыть отправленное письмо', 'Open the letter sent')}` : `✉ ${tr('Открыть черновик', 'Open the draft')}`}</a> · {d.to.join(', ')}</div>)}
+      {letters}
       <pre className="caption small">{letter}</pre>
       {mail.error && <div className="no small">⚠ {mail.error}</div>}
     </div>
-  );
+  ));
   if (!contacts?.length) return emailPart;
   return (
     <>

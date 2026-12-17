@@ -51,7 +51,7 @@ PDF and changes.md; the new one is built from the same analysis (`cvSessionId`),
 Word is driven via COM from Windows PowerShell (`companion/src/word.ts`, scripts written to
 `%TEMP%\jobpanic`): `open-review.ps1` opens the copy with All Markup, the vertical Revisions pane and
 the Review tab (UI Automation, id `TabReviewWord`; never by keys: Alt+R does nothing with the Russian keyboard) and the English keyboard (both best effort); `accept-all.ps1` = Accept All Changes and Stop Tracking + save + a PDF next to the copy (same name, overwritten on every click, best effort: when it cannot be written (held by a viewer) the accept still succeeds, the panel says «PDF не обновлён» next to the button and the journal has Word's reason; moves to `old\` with the copy)
-(panel button "Принять все правки" under line 10 (q8), next to "📨 Отклик отправлен"; it turns green with ✅ when done; then Explorer opens the folder with the resume selected and its path goes to the clipboard, for the application form). After accepting and saving in Word no "JobPanic" trace is left
+(panel button "Принять все правки" under line 10 (q8), next to "📨 Отклик отправлен"; it turns pale green with ✅ when done, no longer a call to act; then Explorer opens the folder with the resume selected and its path goes to the clipboard, for the application form). After accepting and saving in Word no "JobPanic" trace is left
 in the file (verified: no people.xml, core.xml author/lastModifiedBy stay the user's). Never add a
 customUI part to the copy: Word keeps it on save, and it would be a trace.
 

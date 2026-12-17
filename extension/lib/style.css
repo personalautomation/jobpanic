@@ -162,7 +162,8 @@ footer .tools button { min-width: 0; padding: 2px 8px; }
 .accept-row button { flex: 1 1 0; min-width: 0; font-weight: 600; padding: 4px 8px; }
 .accept-row > span { flex-basis: 100%; }
 .accept-row button.narrow { flex: 0 0 auto; padding: 4px 6px; }
-button.accepted { background: #1a7f37; border-color: #1a7f37; color: #fff; } /* fixed: --yes is too light for white text in dark mode */
+/* Accepted: done, so pale, not a call to act (the user's decision, 2026-12-17). */
+.accept-row button.accepted, button.accepted { background: color-mix(in srgb, var(--yes) 10%, transparent); border-color: color-mix(in srgb, var(--yes) 40%, transparent); color: var(--yes); font-weight: 400; }
 .moved { font-weight: 500; }
 .banner.info { background: var(--card); color: var(--fg); font-weight: 500; border-left: 3px solid var(--accent); }
 .banner.applied { background: var(--warn-bg); color: var(--warn-fg); border-left: 3px solid var(--warn-fg); }
