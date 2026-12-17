@@ -15,6 +15,8 @@ export interface Page {
   url: string;
   sourceOf?: string;
   source?: SourceResult | null;
+  /** Kept apart (a collision of ids): its page is another vacancy's address too, never the original (which is listed). */
+  apart?: boolean;
 }
 
 /**
@@ -27,9 +29,10 @@ export interface Page {
 export function chooseMainUrl(app: Pick<Application, 'urls'>, pages: Page[], forms: { url: string; startedAt: string }[]): MainUrl | undefined {
   // Only an address that names the job: an ATS company's board, where a closed job's link leads, is a list.
   const job = (u: string | undefined): u is string => isLink(u) && namesOneJob(u);
+  const mine = pages.filter((p) => !p.apart);
   const original =
-    pages.find((p) => p.sourceOf && job(p.url) && !pages.some((q) => q.sourceOf === p.id))?.url ??
-    pages.map((p) => (p.source?.status === 'found' ? p.source.url : p.source?.status === 'already_source' ? p.url : '')).find(job) ??
+    mine.find((p) => p.sourceOf && job(p.url) && !pages.some((q) => q.sourceOf === p.id))?.url ??
+    pages.map((p) => (p.source?.status === 'found' ? p.source.url : p.source?.status === 'already_source' && !p.apart ? p.url : '')).find(job) ??
     app.urls.find((u) => job(u) && isAtsHost(u));
   if (original) return { url: original, why: 'original' };
   const own = (url: string) => app.urls.find((u) => isLink(u) && sameLink(u, url));
@@ -62,7 +65,7 @@ export function listOriginal(folder: string, app: Application, url: string, apps
 export function setMainUrl(folder: string, app: Application, sessionsDir: string): boolean {
   const pages = savedSessions(sessionsDir)
     .filter((s) => app.sessionIds.includes(s.id))
-    .map((s) => ({ id: s.id, url: s.address, sourceOf: s.sourceOf, source: readSource(path.join(sessionsDir, s.id)) }));
+    .map((s) => ({ id: s.id, url: s.address, sourceOf: s.sourceOf, source: readSource(path.join(sessionsDir, s.id)), apart: s.apart }));
   const main = chooseMainUrl(app, pages, formsOf(folder));
   if (JSON.stringify(main) === JSON.stringify(app.mainUrl)) return false;
   if (main) app.mainUrl = main;

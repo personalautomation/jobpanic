@@ -68,3 +68,12 @@ it('an analysis kept apart joined by hand to another folder gives it no address'
   expect(app.sessionIds).toContain('B');
   expect(app.urls).not.toContain(URL_);
 });
+
+it("an analysis kept apart that is its own original posting gives its folder no address", () => {
+  const old = save('A', 'Senior Project Manager', 'old');
+  const apart = save('B', 'Data Engineer', 'new', true);
+  setSessionDoc(apart, 'source.json', { status: 'already_source' });
+  const own = ensureApplication({ sessionDir: apart, rootDir, masterCvDir: path.join(rootDir, 'none') });
+  expect(own.app.urls).toEqual([]);
+  expect(applicationOf(old, rootDir)).toBeNull();
+});
