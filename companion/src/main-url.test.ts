@@ -8,7 +8,7 @@ import { chooseMainUrl, listOriginal, setMainUrl } from './main-url.ts';
 import { putText } from './test-texts.ts';
 import { setSessionDoc } from './session-docs.ts';
 
-const LI = 'https://www.linkedin.com/jobs/view/111';
+const LI = 'https://www.linkedin.com/jobs/view/4111111111';
 const HIRIFY = 'https://hirify.me/jobs/pm-acme';
 const OWN = 'https://acme.com/careers/pm';
 const ATS = 'https://jobs.lever.co/acme/1';
@@ -32,6 +32,8 @@ it('not sure: the page of the newest form when it is one of the vacancy\'s, else
   expect(chooseMainUrl(app([LI, HIRIFY]), pages, [form('https://boards.greenhouse.io/embed/job_app?for=x&token=1', '2026-12-01T12')])).toEqual({ url: LI, why: 'first' });
   expect(chooseMainUrl(app([LI, HIRIFY]), pages, [])).toEqual({ url: LI, why: 'first' });
   expect(chooseMainUrl(app(['linkedin:111', HIRIFY]), [], [])).toEqual({ url: HIRIFY, why: 'first' });
+  expect(chooseMainUrl(app(['https://boards.greenhouse.io/acme', HIRIFY]), [], [])).toEqual({ url: HIRIFY, why: 'first' }); // a board after a job
+  expect(chooseMainUrl(app(['https://boards.greenhouse.io/acme']), [], [])).toEqual({ url: 'https://boards.greenhouse.io/acme', why: 'first' }); // nothing else
   expect(chooseMainUrl(app([]), [], [])).toBeUndefined();
 });
 

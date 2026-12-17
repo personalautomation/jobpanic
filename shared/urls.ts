@@ -9,6 +9,9 @@ const TRACKING = new Set([
 ]);
 /** Parameters that name the job itself, always kept: any ...id (positionId, gh_jid), jk, token, currentJob, jobSeqNo, sourceJobKey. */
 const JOB_PARAM = /id$|^(?:jk|token)$|(?:job|vacancy|posting|opening|req|requisition|offer|advert|role)(?:[_-]?(?:no|nr|num|number|code|key|ref|seq[_-]?no))?$/;
+/** Parameters that filter a list (?departmentId=5, ?locationId=3, ?role=engineering): named like a job's, but a list's page
+ * with one stays a list (namesOneJob); the key still keeps them. */
+const FILTER_PARAM = /^(?:location|department|dept|team|office|category|country|city|region|area|function|division|role)(?:[_-]?ids?)?$/;
 /** A guess that this is where the visitor came from, by the name: sl_source, appsource, sourceType, igbTracker (but not resource). */
 const TRACKING_NAME = /(?<!re)source|track(?:er|ing)/;
 /** The same by the whole value: LinkedIn, www.linkedin.com, LinkedIn Job Board (but not "LinkedIn Ads Specialist"). */
@@ -102,7 +105,8 @@ export function canonicalUrl(url: string): string {
     let route = '';
     if (/^#!?\//.test(u.hash)) {
       const qi = u.hash.indexOf('?');
-      const hashPath = qi < 0 ? u.hash : u.hash.slice(0, qi);
+      // A job's form inside the route (#/job/123/apply) is the job's too.
+      const hashPath = (qi < 0 ? u.hash : u.hash.slice(0, qi)).replace(FORM_SUFFIX, '');
       // "#/" keeps its slash: without it, it is not a route.
       route = hashPath.replace(/([^#!/])\/+$/, '$1') + jobParams(hashPath, qi < 0 ? '' : u.hash.slice(qi + 1));
     }
@@ -119,12 +123,14 @@ export function canonicalUrl(url: string): string {
   }
 }
 
-/** The key a rule of the id's place gives (idParam: the path and that parameter; idPath: the path up to that part), else ''. */
+/** The key a rule of the id's place gives (idParam: the path and that parameter; idPath: the path up to that part), else '' (the
+ * parameter or the part is not in this address). */
 export function ruleKey(r: UrlRule, u: URL): string {
   const origin = u.origin.toLowerCase();
   const id = r.kind === 'idParam' ? paramOf(u, r.param) : undefined;
   if (id !== undefined) return `${origin}${pathOf(u).toLowerCase()}?${encodeURIComponent(r.param!.toLowerCase())}=${encodeURIComponent(id)}`;
-  if (r.kind === 'idPath' && r.part) return `${origin}/${pathOf(u).split('/').filter(Boolean).slice(0, r.part).join('/').toLowerCase()}`;
+  const parts = pathOf(u).split('/').filter(Boolean);
+  if (r.kind === 'idPath' && r.part && parts.length >= r.part) return `${origin}/${parts.slice(0, r.part).join('/').toLowerCase()}`;
   return '';
 }
 
@@ -138,7 +144,7 @@ const ATS_HOSTS = [
   'teamtailor.com', 'personio.de', 'personio.com', 'jobvite.com', 'icims.com', 'successfactors.com',
   'successfactors.eu', 'taleo.net', 'breezy.hr', 'applytojob.com', 'pinpointhq.com', 'rippling.com',
   'comeet.com', 'jobs.personio.com', 'join.com', 'homerun.co', 'gem.com', 'dover.com', 'eightfold.ai',
-  'oraclecloud.com', 'avature.net', 'phenompeople.com',
+  'oraclecloud.com', 'avature.net', 'phenompeople.com', 'sapsf.eu', 'sapsf.com',
 ];
 
 /** The form's page after a job's address (…/123/apply, …/application, …/applications/new, …/apply.aspx): the job's. */
@@ -165,7 +171,7 @@ export interface UrlRule {
    * slash; none: every path. */
   path?: string;
   /** The user's 'list' and 'job' rules: the exact path, lowercased, without the form's suffix and the trailing slash ('' the
-   * site's root). */
+   * site's root), with its hash route when it has one that counts (`/vacatures#/overview`: rulePath). */
   pathIs?: string;
   /** The user's 'idParam' and 'idPath' rules: the path's first part, lowercased ('' the site's root). */
   first?: string;
@@ -215,24 +221,44 @@ function builtInRule(u: URL): UrlRule | undefined {
   return URL_RULES.find((r) => (r.host === '*' || h === r.host || h.endsWith('.' + r.host)) && (!r.path || new RegExp(r.path, 'i').test(path)));
 }
 
-const bareHost = (h: string) => h.toLowerCase().replace(/^www\./, '');
-/** The user's rule for this address (docs/config.md): of its host (case and www. ignored), a 'list' or 'job' rule for this very
- * path first, else an 'idParam' or 'idPath' rule for its first part; the newest first within each. A rule of another shape
- * is never read. */
+export const bareHost = (h: string) => h.toLowerCase().replace(/^www\./, '');
+/** The user's rules of a site, the newest first (docs/config.md): its host, case and www. ignored; a rule of another shape is
+ * never read ('list' and 'job' have `pathIs`, 'idParam' `first` and `param`, 'idPath' `first` and `part`). */
+export function userRules(host: string): UrlRule[] {
+  return (config().urlRules ?? []).filter((r) => bareHost(r.host) === bareHost(host)
+    && ((r.kind === 'list' || r.kind === 'job') ? typeof r.pathIs === 'string'
+      : typeof r.first === 'string' && (r.kind === 'idParam' ? !!r.param : r.kind === 'idPath' && !!r.part)));
+}
+
+const ROUTE_PLAIN = new RegExp(`^(?:[a-z]{2}(?:[-_][a-z]{2,4})?|index|default|home|all|list|login|${LIST})${PAGE}$`, 'i');
+/** The hash route (#/job/123) as the path's continuation, without the form's suffix: only when it holds a part beyond a locale,
+ * an index page or a list word (#/en, #/list, #/all leave the page what its path makes it), else ''. */
+export function routeOf(u: URL): string {
+  const r = (/^#!?(\/[^?]*)/.exec(u.hash)?.[1] ?? '').replace(FORM_SUFFIX, '').replace(/\/+$/, '');
+  return r.split('/').filter(Boolean).some((p) => !ROUTE_PLAIN.test(p)) ? r : '';
+}
+/** The path a user's 'list' or 'job' rule is for: the path, with its hash route when it counts (routeOf), lowercased. */
+export const rulePath = (u: URL) => {
+  const route = routeOf(u);
+  return (pathOf(u) + (route ? `#${route}` : '')).toLowerCase();
+};
+
+/** The user's rule for this address (docs/config.md): an 'idParam' or 'idPath' rule for its first part that finds its id here
+ * (its parameter is in the address, the path has that part) first, else a 'list' or 'job' rule for this very path (routeOf
+ * included); an id rule that finds none falls through to them and to the built-in rules. */
 export function ownRule(u: URL): UrlRule | undefined {
-  const rules = (config().urlRules ?? []).filter((r) => bareHost(r.host) === bareHost(u.hostname));
-  const path = pathOf(u).toLowerCase();
-  return rules.find((r) => (r.kind === 'list' || r.kind === 'job') && r.pathIs?.toLowerCase() === path)
-    ?? rules.find((r) => (r.kind === 'idParam' || r.kind === 'idPath') && r.first?.toLowerCase() === firstPart(u));
+  const rules = userRules(u.hostname);
+  return rules.find((r) => (r.kind === 'idParam' || r.kind === 'idPath') && r.first!.toLowerCase() === firstPart(u) && !!ruleKey(r, u))
+    ?? rules.find((r) => (r.kind === 'list' || r.kind === 'job') && r.pathIs!.toLowerCase() === rulePath(u));
 }
 
 /**
  * The address names one vacancy, not a list of them: the whole address without its parameters (and its form's suffix) is the
  * vacancy's id (the user's decision, 2026-12-16: "project-manager is an id"), except where a rule says otherwise: the user's
  * (`urlRules` of the configuration: a list, one vacancy, or the id in a parameter or a path part) first, then a parameter
- * naming the job (/job?jobId=7), then the built-in exceptions (URL_RULES: a site's root, a last part that is a list word
- * whatever other parameters it has, an ATS company's board, Telegram's feeds). A hash route (#/job/123) is read as the path's
- * continuation. What has no key (LinkedIn's feed and searches) names none, nor does a LinkedIn post without its role.
+ * naming the job (/job?jobId=7; a list's filter such as ?departmentId=5 does not), then the built-in exceptions (URL_RULES: a
+ * site's root, a last part that is a list word whatever other parameters it has, an ATS company's board, Telegram's feeds). A
+ * hash route (#/job/123) is read as the path's continuation when it holds more than a locale, an index page or a list word. What has no key (LinkedIn's feed and searches) names none, nor does a LinkedIn post without its role.
  */
 export function namesOneJob(url: string): boolean {
   const key = canonicalUrl(url);
@@ -243,14 +269,15 @@ export function namesOneJob(url: string): boolean {
   if (/linkedin\.com\/(?:posts|feed\/update)\//.test(key)) return key.includes('#role=');
   const u = new URL(url);
   const own = ownRule(u);
-  if (own) return own.kind === 'job' || (own.kind === 'idParam' ? paramOf(u, own.param) !== undefined : own.kind === 'idPath' && pathOf(u).split('/').filter(Boolean).length >= (own.part ?? 1));
-  // The parameters the key kept that name the job: a click id (gclid) ends in "id" too, but is dropped from it.
+  if (own) return own.kind !== 'list';
+  // The parameters the key kept that name the job: a click id (gclid) ends in "id" too, but is dropped from it; a list's filter
+  // (?departmentId=5, ?role=x) does not.
   const kept = [...new URLSearchParams(key.split('?')[1] ?? '').keys()];
-  if (kept.some((k) => JOB_PARAM.test(k))) return true;
+  if (kept.some((k) => JOB_PARAM.test(k) && !FILTER_PARAM.test(k))) return true;
   // A list's page with another parameter (/careers?location=pt) stays a list: a site whose id is in its own parameter gets an
   // idParam rule through «Неверно» (a wrong join is worse than a missed repeat).
-  const route = /^#!?(\/[^?]*)/.exec(u.hash)?.[1];
-  if (route) u.pathname = u.pathname.replace(FORM_SUFFIX, '').replace(/\/+$/, '') + route;
+  const route = routeOf(u);
+  if (route) u.pathname = pathOf(u) + route;
   return !builtInRule(u);
 }
 

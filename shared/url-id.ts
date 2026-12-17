@@ -1,11 +1,10 @@
 // The vacancy's id as the address gives it, shown beside the vacancy with «Неверно» (the user's decision, 2026-12-16): the
-// model, given only this page (its address and its text, CLAUDE.md), says where the id is and whether the default reads it
-// wrong; the rule's scope is the code's (the user's decision, 2026-12-16): this page's exact host, and its very path (a list,
-// one vacancy) or its first path part (where the id is). The user adds the rule to the configuration's `urlRules`
-// (docs/vacancies.md).
+// model, given only this page (its address and its text, CLAUDE.md), says whether it is one vacancy and where its id is; a
+// rule is proposed only when the code decides otherwise (ruleOf). Its scope is the code's (the user's decision, 2026-12-16):
+// this page's host, and its very path with its hash route (a list, one vacancy) or its first path part (where the id is).
+// The user adds the rule to the configuration's `urlRules` (docs/vacancies.md).
 import { type Lang, tr } from './i18n.ts';
-import { config } from './config.ts';
-import { type UrlRule, canonicalUrl, firstPart, hostOf, isLinkedIn, namesOneJob, paramOf, pathOf, ruleKey, sharedAtsHost } from './urls.ts';
+import { type UrlRule, canonicalUrl, firstPart, hostOf, isLinkedIn, namesOneJob, paramOf, pathOf, ruleKey, rulePath, sharedAtsHost, userRules } from './urls.ts';
 
 /** The vacancy's id as shown (its key without the scheme), null when the address is a list's. */
 export function vacancyIdOf(url: string): string | null {
@@ -48,8 +47,8 @@ export const URL_ID_SCHEMA = {
 const SYSTEM = `You read the address of a job page and the page's text, and say how the address identifies the vacancy. The tool that asks keys each vacancy by its address. By default:
 - the whole address without a form's ending (/apply, /application) is the vacancy's id;
 - its query parameters are kept except tracking ones (utm_*, ref, source and the like); once the path's last part starts with a long number or a UUID and an earlier part is a jobs word (jobs, careers, vacancies…), only the parameters naming the job (jobId, gh_jid and the like) are kept;
-- a parameter naming the job (jobId=7, gh_jid, any name ending in "id") makes the address one vacancy;
-- a hash route (#/job/123) is read as the path's continuation;
+- a parameter naming the job (jobId=7, gh_jid, a name ending in "id") makes the address one vacancy, except a list's filter (departmentId, locationId, teamId, role and the like);
+- a hash route (#/job/123) is read as the path's continuation, unless it holds only a locale, an index page or a list word (#/en, #/list);
 - an address is a list of vacancies when it is a site's root (or a locale or an index page alone), when its last path part is a list word (careers, jobs, vacancies, vagas, search…) not after a long number, whatever other parameters it has (/careers?location=pt), when it is a company's board on an applicant tracking system (the company alone, or with a list word, maybe after a locale), or a Telegram feed (web.telegram.org, t.me/<channel>; a post t.me/<channel>/<n> is one vacancy).
 The user said this is wrong here.
 
@@ -62,8 +61,7 @@ Use only the address and the page given.`;
 
 export function urlIdPrompt(url: string, text: string, lang: Lang): { system: string; user: string } {
   const language = lang === 'en' ? 'English' : 'Russian';
-  const host = hostOf(url);
-  const own = (config().urlRules ?? []).filter((r) => r.host === host && (r.pathIs !== undefined || r.first !== undefined));
+  const own = userRules(hostOf(url));
   const rules = own.length
     ? `\nThe user's rules for this site (path: for that very path; first: for the addresses whose path starts with that part):\n${own.map((r) => `- ${JSON.stringify(r.pathIs !== undefined ? { path: r.pathIs, kind: r.kind } : { first: r.first, kind: r.kind, param: r.param, part: r.part })}`).join('\n')}`
     : '';
@@ -85,7 +83,7 @@ export function ruleOf(a: UrlIdAnswer, url: string): UrlRule | null {
   if (!host || ownKeyed(url)) return null;
   const u = new URL(url);
   const one = namesOneJob(url);
-  const here = { host, pathIs: pathOf(u).toLowerCase(), note: a.why };
+  const here = { host, pathIs: rulePath(u), note: a.why };
   const under = { host, first: firstPart(u), note: a.why };
   let r: UrlRule | null = null;
   if (!a.one_vacancy || a.where === 'none') r = one ? { ...here, kind: 'list' } : null;

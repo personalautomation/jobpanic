@@ -5,13 +5,13 @@ import { tr } from '../../shared/i18n.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { usd } from '../../shared/price.ts';
 import { type UrlIdReply, ownKeyed, ruleOf, ruleProblem, ruleText, vacancyIdOf } from '../../shared/url-id.ts';
-import { type UrlRule, hostOf, isLink, ownRule } from '../../shared/urls.ts';
+import { type UrlRule, bareHost, hostOf, isLink, ownRule } from '../../shared/urls.ts';
 import { askUrlId } from './engine-client.ts';
 import { logProblem } from './problems.ts';
 import { saveUserConfig, storedConfig } from './user-config.ts';
 
-/** One rule a scope: the same host, and the same path or first path part. */
-const sameRule = (a: UrlRule, b: UrlRule) => a.host === b.host && a.pathIs === b.pathIs && a.first === b.first;
+/** One rule a scope: the same host (case and www. ignored), and the same path or first path part. */
+const sameRule = (a: UrlRule, b: UrlRule) => bareHost(a.host) === bareHost(b.host) && a.pathIs === b.pathIs && a.first === b.first;
 
 /** The user's rules changed: only on the browser's own copy (before the first sync the one in effect is the built-in
  * configuration, which would replace the user's on the disk). */

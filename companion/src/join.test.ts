@@ -14,7 +14,7 @@ afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 it('"Дубль" of a repeat adds the page to the vacancy\'s addresses once, the main link made again', () => {
   const folder = path.join(root, 'Acme (PM)');
   fs.mkdirSync(folder);
-  const LI = 'https://www.linkedin.com/jobs/view/111';
+  const LI = 'https://www.linkedin.com/jobs/view/4111111111';
   writeApplication(folder, { company: 'Acme', title: 'PM', status: 'prepared', urls: [LI], sessionIds: [] } as unknown as Application);
   const ref = { folder, app: readApplication(folder)! };
   const HIRIFY = 'https://hirify.me/jobs/1360808-senior-engineering-manager';

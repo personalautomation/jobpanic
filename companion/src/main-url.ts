@@ -21,7 +21,7 @@ export interface Page {
  * The confirmed original posting: the page of an analysis opened from an aggregator's (only once the texts matched; not
  * one another original was found from), the original a search confirmed, or a page on an ATS. Else the newest form's page
  * (the application was sent from it), only when it is one of the vacancy's pages (a form's frame or step address is not),
- * else the first page. The original names the job (namesOneJob): never a list's address.
+ * else the first page. The original names the job (namesOneJob): never a list's address; the others prefer one that does.
  * Never an unconfirmed candidate.
  */
 export function chooseMainUrl(app: Pick<Application, 'urls'>, pages: Page[], forms: { url: string; startedAt: string }[]): MainUrl | undefined {
@@ -33,9 +33,11 @@ export function chooseMainUrl(app: Pick<Application, 'urls'>, pages: Page[], for
     app.urls.find((u) => job(u) && isAtsHost(u));
   if (original) return { url: original, why: 'original' };
   const own = (url: string) => app.urls.find((u) => isLink(u) && sameLink(u, url));
-  const applied = [...forms].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).map((f) => own(f.url)).find(isLink);
-  if (applied) return { url: applied, why: 'applied' };
-  const first = app.urls.find(isLink);
+  // An address that names the job before a list's (a closed job's link that led to a board), a list's only when there is no other.
+  const applied = [...forms].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).map((f) => own(f.url)).filter(isLink);
+  const appliedUrl = applied.find(job) ?? applied[0];
+  if (appliedUrl) return { url: appliedUrl, why: 'applied' };
+  const first = app.urls.find(job) ?? app.urls.find(isLink);
   return first ? { url: first, why: 'first' } : undefined;
 }
 

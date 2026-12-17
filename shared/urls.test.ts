@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { matchAnalysed } from './match.ts';
-import { canonicalUrl, isCompanySite, namesOneJob, postJobLink, vacancyKey, withRole, withoutRole } from './urls.ts';
+import { canonicalUrl, isCompanySite, namesOneJob, postJobLink, sharedAtsHost, vacancyKey, withRole, withoutRole } from './urls.ts';
 import { setConfig } from './config.ts';
 import { DEFAULT_CONFIG } from './default-config.ts';
 
@@ -155,20 +155,37 @@ describe('canonicalUrl: parameters', () => {
       'https://t.me/s/pmjobs', 'https://t.me/pmjobs', 'https://acme.com/careers#/'])
       expect(namesOneJob(u)).toBe(false);
   });
-  it("prefers the user's rule for the very path to one for the first part; host case and www. ignored", () => {
+  it("prefers an id rule that finds its id to the very path's rule; one that finds none falls through; host case and www. ignored", () => {
     setConfig({ ...DEFAULT_CONFIG, urlRules: [
-      { host: 'one.com', first: 'careers', kind: 'idParam', param: 'vid' },
-      { host: 'WWW.One.com', pathIs: '/careers', kind: 'job' },
+      { host: 'one.com', first: 'oportunidades', kind: 'idParam', param: 'vaga' },
+      { host: 'WWW.One.com', pathIs: '/oportunidades', kind: 'list' },
+      { host: 'one.com', first: 'jobs', kind: 'idPath', part: 3 },
+      { host: 'one.com', pathIs: '/vacatures#/overview', kind: 'list' },
       { host: 'one.com', pathIs: '/team', kind: 'idParam', param: 'y' }, // of another shape: never read
     ] });
     try {
-      expect(namesOneJob('https://one.com/careers')).toBe(true);
-      expect(namesOneJob('https://one.com/careers/x?vid=7')).toBe(true);
-      expect(namesOneJob('https://one.com/careers/x')).toBe(false);
+      expect(namesOneJob('https://one.com/oportunidades?vaga=5')).toBe(true);
+      expect(canonicalUrl('https://one.com/oportunidades?vaga=5&x=1')).toBe('https://one.com/oportunidades?vaga=5');
+      expect(namesOneJob('https://one.com/oportunidades')).toBe(false); // no id here: the list rule
+      expect(namesOneJob('https://one.com/jobs/12345-senior-pm')).toBe(true); // too short for the id rule: the default
       expect(namesOneJob('https://one.com/team?x=1')).toBe(true); // the default: the whole address
+      // A list rule made with a hash route is for that route only.
+      expect(namesOneJob('https://one.com/vacatures#/overview')).toBe(false);
+      expect(namesOneJob('https://one.com/vacatures#/job/5')).toBe(true);
     } finally {
       setConfig(DEFAULT_CONFIG);
     }
+  });
+  it('reads a hash route only past a locale, an index page or a list word; filters keep a list a list; SAP SuccessFactors boards', () => {
+    for (const u of ['https://acme.com/careers#/en', 'https://acme.com/careers#/list', 'https://acme.com/vacancies#/all', 'https://acme.com/#/',
+      'https://acme.com/careers?departmentId=5', 'https://acme.com/careers?locationId=3', 'https://acme.com/careers?role=engineering',
+      'https://career55.sapsf.eu/careers?company=acme'])
+      expect(namesOneJob(u)).toBe(false);
+    for (const u of ['https://acme.com/careers#/job/123', 'https://career55.sapsf.eu/careers?company=acme&career_job_req_id=123'])
+      expect(namesOneJob(u)).toBe(true);
+    expect(sharedAtsHost('https://career55.sapsf.eu/careers')).toBe(true);
+    // A job's form inside the route is the job.
+    expect(canonicalUrl('https://acme.com/#/job/123/apply')).toBe(canonicalUrl('https://acme.com/#/job/123'));
   });
   it('finds nothing by a list\'s address (vacancyKey)', () => {
     expect(vacancyKey('https://acme.com/careers')).toBe('');
