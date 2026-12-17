@@ -18,12 +18,12 @@ import { once } from '../../shared/once.ts';
 import { rawCost, sumCosts } from '../../shared/price.ts';
 import { type Handoff, type MemoryEntry, processRaw } from '../../shared/handoff.ts';
 import { type Lang, getLang, setLang, tr } from '../../shared/i18n.ts';
-import { type Analysed, type Match, matchAnalysed, repeatByOf, repeatOf, tooShort } from '../../shared/match.ts';
-import { collides, collisionRule, withRule } from '../../shared/collision.ts';
+import { type Analysed, matchAnalysed, repeatByOf, repeatOf, tooShort } from '../../shared/match.ts';
+import { addressOnly, collides, collisionRule, listRule, withCollision } from '../../shared/collision.ts';
 import { RULE_FILES, type Rules, buildPromptFrom, isRules } from '../../shared/prompt.ts';
 import { WEB_SCHEMA, WEB_SYSTEM, type WebAnswer, type WebSearch, type WebVacancy, webPrompt, webSearch } from '../../shared/source.ts';
 import { messageOf, withLog } from '../../shared/problems.ts';
-import { canonicalUrl, hostOf, withRole } from '../../shared/urls.ts';
+import { type UrlRule, canonicalUrl, hostOf, withRole } from '../../shared/urls.ts';
 import { URL_ID_SCHEMA, type UrlIdAnswer, type UrlIdReply, urlIdPrompt } from '../../shared/url-id.ts';
 import { type AnalyzeResponse, type Application, CompanionOffline, type HistoryData, type SavedVacancy, type SessionMeta, answerFormThere, askUrlIdThere, folders, pushSettings, request } from './companion.ts';
 import type { Analyzed, ChatQuestion, ChatReply, ChatState, Dashboard, Checked, EngineRequest, History, KnownStatus, LocalAnswer, Refused, Saved } from './engine-client.ts';
@@ -46,32 +46,44 @@ const companion = <T>(s: Settings, path: string, body?: unknown, lang?: Lang): P
 async function recall(s: Settings, page: PageCapture, since?: string): Promise<LocalAnswer | null> {
   if (tooShort(page)) return null;
   const rows = await store.listVacancies();
-  // A collision of ids (shared/collision.ts): the existing record gets its rule, and the new page is never its repeat.
-  const collision = await collisionOf(rows, page);
-  const hit = repeatOf(matchAnalysed(rows, page), since);
-  const old = hit && rows.find((r) => r.id === hit.sessionId);
-  if (hit && old && collision(hit)) await settleCollision(s, { url: old.address || old.url, text: old.description }, page.url);
-  const match = repeatOf(matchAnalysed(rows, page).filter((m) => !collision(m)), since);
+  // Found by its address alone, its text another: analysed, then the titles tell (a collision of ids, shared/collision.ts).
+  const match = repeatOf(matchAnalysed(rows, page).filter((m) => !addressOnly(m, page.url)), since);
   if (!match) return null;
   const data = await store.getAnswer(match.sessionId);
   const clientId = rows.find((r) => r.id === match.sessionId)?.clientId;
   return data ? { ...data, clientId, cached: true, cachedAt: match.createdAt, cachedBy: repeatByOf(match) } : null;
 }
 
-/** Whether a match is a collision of ids with this page: the titles of those found by their address (few) are read. */
-async function collisionOf(rows: Analysed[], page: PageCapture): Promise<(m: Match) => boolean> {
-  const titles = new Map<string, string>();
-  for (const m of matchAnalysed(rows, page)) if (m.sameUrl) titles.set(m.sessionId, (await store.getAnswer(m.sessionId))?.result.vacancy.title ?? '');
-  return (m) => collides(m, page.title, titles.get(m.sessionId) ?? '');
+/** After the analysis: a saved one found by its address alone whose role (the models' titles) is another one is a collision of
+ * ids; the existing record gets its rule before the new analysis goes to the companion, which joins by the keys. */
+async function afterAnalysis(s: Settings, page: PageCapture, title: string): Promise<void> {
+  const rows = await store.listVacancies();
+  for (const m of matchAnalysed(rows, page).filter((m) => addressOnly(m, page.url))) {
+    const old = rows.find((r) => r.id === m.sessionId);
+    if (old && collides(m, title, (await store.getAnswer(m.sessionId))?.result.vacancy.title ?? '', page.url))
+      return void (await settleCollision(s, { url: old.address || old.url, text: old.description }, page.url));
+  }
 }
 
 /** The rule the model gives the existing record, added to the browser's configuration by itself and sent to the companion
- * before the page goes there (without the API key the companion analyses it). A failure only leaves the page analysed anew. */
+ * before the page goes there (without the API key the companion analyses it). When the model or the companion fails, the
+ * address alone is made a list (listRule); the companion makes it so too, when an analysis it saves still collides (/handoff). */
 async function settleCollision(s: Settings, old: { url: string; text: string }, url: string): Promise<void> {
+  // Before the first sync no rule can be kept (editRules): no paid call; the companion settles it when the page reaches it.
+  const mine = await storedConfig();
+  if (!mine) return;
+  let rule: UrlRule | 'repeat' | null;
   try {
-    const rule = await collisionRule(old, url, (u, text) => askUrlId(s, u, text));
-    if (!rule) return;
-    await editRules((rules) => withRule(rules, rule));
+    rule = await collisionRule(old, url, (u, text) => askUrlId(s, u, text, false));
+  } catch (e) {
+    void logProblem('id collision not settled', e, { site: hostOf(url) });
+    rule = listRule(url);
+  }
+  // 'repeat': the same id, the same vacancy: it joins.
+  const rules = rule && rule !== 'repeat' && withCollision(mine.urlRules ?? [], rule);
+  if (!rules) return;
+  try {
+    await editRules(() => rules);
     await syncConfig(s);
   } catch (e) {
     void logProblem('id collision not settled', e, { site: hostOf(url) });
@@ -131,6 +143,8 @@ async function analyze(s: Settings, page: PageCapture, sourceOf?: string): Promi
     item.durationMs = Date.now() - started;
     item.at = new Date().toISOString();
     const processed = processRaw(item.raw, item.config);
+    // A broken memory must not lose the paid answer.
+    await afterAnalysis(s, page, processed.result.vacancy.title).catch((e) => logProblem('id collision not settled', e, { site: hostOf(page.url) }));
     item.page = { ...page, url: withRole(page.url, processed.result.vacancy) };
     const data = { sessionId: item.clientId, sessionPath: '', model: (item.raw as { model: string }).model, ...processed, report: renderReport(processed) };
     // The answer is shown even when it could not be stored (a full disk).
@@ -314,10 +328,9 @@ async function check(s: Settings, page: PageCapture, since = ''): Promise<Checke
   if (!r) return { offline: true };
   if (r.answer) return { answer: await withSource(r.answer) };
   // Deleted from the log. An analysis still in the queue was never there: it is kept.
-  // Never one the companion took for a collision of ids (another vacancy under the same address): it is not deleted.
+  // Never one found by its address alone (the companion does not answer it as a repeat): it is not deleted.
   const rows = await notQueued(store.listVacancies());
-  const collision = await collisionOf(rows, page);
-  const gone = matchAnalysed(rows, page).filter((m) => m.same && m.createdAt >= since && !collision(m)).map((m) => m.sessionId);
+  const gone = matchAnalysed(rows, page).filter((m) => m.same && m.createdAt >= since && !addressOnly(m, page.url)).map((m) => m.sessionId);
   await store.forget(gone);
   return gone.length ? { missing: true } : { offline: true };
 }
@@ -348,17 +361,19 @@ async function searchWeb(s: Settings, id: string, v: WebVacancy, answerId: strin
 const searchBoards = (s: Settings, company: string, title: string) =>
   boardCandidates(company, title, async (boards, t) => (await companion<{ jobs: { title: string; url: string }[] }>(s, '/source/workday', { boards, title: t }))?.jobs ?? []);
 
-/**
- * Brings the copies up to date: sends the queue, takes the rules and the analyses made elsewhere. False: the
- * companion did not answer.
- */
 /** The user's configuration: the browser's copy goes, the newer of the two comes back (an older companion has no such route). */
 async function syncConfig(s: Settings): Promise<void> {
   const mine = await storedConfig();
   await keepConfig(await companion<unknown>(s, '/config', { settings: folders(s), ...(mine && { config: mine }) }).catch((e) => void logProblem('configuration not synced', e)));
 }
 
+/**
+ * Brings the copies up to date: sends the queue, takes the rules and the analyses made elsewhere. False: the
+ * companion did not answer.
+ */
 async function sync(s: Settings): Promise<boolean> {
+  // The configuration before the queue: a rule added meanwhile (a collision of ids) must be there before an analysis joins a folder.
+  await syncConfig(s);
   await flush();
   return oneAtATime(async () => {
     const rules = await companion<Rules>(s, '/rules', { settings: folders(s) });
@@ -366,7 +381,6 @@ async function sync(s: Settings): Promise<boolean> {
     // Kept by the companion for the work it does by itself (the Hirify queue prepared ahead); an older one has no such route.
     void pushSettings(s).catch((e) => logProblem('settings not sent to the companion', e));
     if (isRules(rules)) await store.putRules(rules);
-    await syncConfig(s);
     if (!(await pullMemory(s))) return false;
     if (!(await fetchHistory(s))) return false;
     if (!(await syncUserData(s))) return false;
@@ -396,8 +410,8 @@ async function pullMemory(s: Settings): Promise<boolean> {
 // ---- «Неверно» beside the vacancy's id (shared/url-id.ts)
 
 /** As the forms: from the browser with the API key, else (the subscription, or the API refuses the browser) through the companion. */
-async function askUrlId(s: Settings, url: string, text: string): Promise<UrlIdReply> {
-  const { system, user } = urlIdPrompt(url, text, getLang());
+async function askUrlId(s: Settings, url: string, text: string, disputed = true): Promise<UrlIdReply> {
+  const { system, user } = urlIdPrompt(url, text, getLang(), disputed);
   if (s.provider === 'api' && s.apiKey)
     try {
       const r = await callApi<UrlIdAnswer>(sender(s), { model: s.model, effort: s.effort, system, user, schema: URL_ID_SCHEMA });

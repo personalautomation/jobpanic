@@ -103,34 +103,46 @@ describe('without the companion', () => {
     expect(apiCalls[0].system[0].text).toContain('<question_rules>');
     expect(apiCalls[0].stream).toBe(true);
     expect(await save(data.clientId)).toEqual({ offline: true });
-    expect((await recall(page('https://a.com/1', words('other')))).sessionId).toBe(data.clientId);
+    expect((await recall(page('https://a.com/1'))).sessionId).toBe(data.clientId);
+    // The same address, another text: analysed, the titles tell (a collision of ids).
+    expect(await recall(page('https://a.com/1', words('other')))).toBeNull();
     expect((await recall(page('https://b.com/9'))).cached).toBe(true);
     expect(await recall(page('https://b.com/9', words('other')))).toBeNull();
     expect(await engine.handle({ op: 'check', page: page('https://a.com/1') })).toEqual({ offline: true });
   });
 
-  it('settles a collision of ids: the old record gets its rule, the new vacancy is no repeat; the same role stays one', async () => {
+  it('settles a collision of ids after the analysis: by the models\' titles; the old record gets its rule, the same role joins', async () => {
     const { DEFAULT_CONFIG } = await import('../../shared/default-config.ts');
     stored.userConfig = { ...DEFAULT_CONFIG, changedAt: '2026-01-01T00:00:00Z' };
     await analyze(page('https://p.com/jobs/123?src=7'));
-    // The same role under the same address, another text: still the repeat, as before; nothing asked.
+    // The same address, another text: no repeat, it is analysed; the same role (the model's title) asks nothing.
+    expect(await recall(page('https://p.com/jobs/123?src=8', words('other')))).toBeNull();
     apiCalls = [];
-    expect((await recall(page('https://p.com/jobs/123?src=8', words('other')))).cached).toBe(true);
-    expect(apiCalls).toEqual([]);
-    // Another role and text: the model reads the OLD record (its address and text), its id is in src.
-    apiReply = () => sse(JSON.stringify({ one_vacancy: true, where: 'param', param: 'src', part: 0, id: '7', why: 'w' }));
-    expect(await recall({ ...page('https://p.com/jobs/123?src=8', words('other')), title: 'Data Engineer' })).toBeNull();
-    expect(apiCalls[0].messages[0].content).toEqual(expect.stringContaining('https://p.com/jobs/123?src=7'));
+    await analyze(page('https://p.com/jobs/123?src=8', words('other')));
+    expect(apiCalls).toHaveLength(1);
+    expect(stored.userConfig.urlRules ?? []).toEqual([]);
+    // Another role by the model's title: the model then reads the OLD record (its address and text), its id is in src.
+    const replies = [
+      sse(JSON.stringify({ ...ANSWER, vacancy: { ...ANSWER.vacancy, title: 'Data Engineer' } })),
+      sse(JSON.stringify({ one_vacancy: true, where: 'param', param: 'src', part: 0, id: '8', why: 'w' })),
+    ];
+    apiReply = () => replies.shift()!;
+    apiCalls = [];
+    await analyze(page('https://p.com/jobs/123?src=9', words('third')));
+    expect(apiCalls[1].messages[0].content).toEqual(expect.stringMatching(/https:\/\/p\.com\/jobs\/123\?src=[78]/)); // an old record's, not the new page's
     expect(stored.userConfig.urlRules[0]).toMatchObject({ host: 'p.com', kind: 'idParam', param: 'src', collision: {} });
-    expect((await recall(page('https://p.com/jobs/123?src=7', words('other')))).cached).toBe(true); // its own address still finds it
   });
 
-  it('analyses the new vacancy anew when no rule tells the two apart', async () => {
+  it('makes the address a list when no rule tells the two apart', async () => {
     const { DEFAULT_CONFIG } = await import('../../shared/default-config.ts');
     stored.userConfig = { ...DEFAULT_CONFIG, changedAt: '2026-01-01T00:00:00Z' };
     await analyze(page('https://q.com/jobs/pm'));
-    apiReply = () => sse(JSON.stringify({ one_vacancy: true, where: 'whole_path', param: '', part: 0, id: 'jobs/pm', why: 'w' }));
-    expect(await recall({ ...page('https://q.com/jobs/pm', words('other')), title: 'Data Engineer' })).toBeNull();
+    const replies = [
+      sse(JSON.stringify({ ...ANSWER, vacancy: { ...ANSWER.vacancy, title: 'Data Engineer' } })),
+      sse(JSON.stringify({ one_vacancy: true, where: 'whole_path', param: '', part: 0, id: 'jobs/pm', why: 'w' })),
+    ];
+    apiReply = () => replies.shift()!;
+    await analyze(page('https://q.com/jobs/pm', words('other')));
     expect(stored.userConfig.urlRules[0]).toMatchObject({ host: 'q.com', pathIs: '/jobs/pm', kind: 'list' }); // the address joins nothing
     expect((await recall(page('https://q.com/jobs/pm'))).cached).toBe(true); // the same text still does
   });
@@ -272,12 +284,12 @@ describe('when the companion is back', () => {
     companion['/rules'] = () => rules;
     companion['/memory'] = ({ known }) => ({ ids: ['S1'], entries: known.includes('S1') ? [] : [entry], more: false });
     await engine.handle({ op: 'sync' });
-    expect((await recall(page('https://old.com/1'))).sessionId).toBe('S1');
+    expect((await recall(page('https://old.com/1', words('old')))).sessionId).toBe('S1');
     companion['/rules'] = () => ({ ...rules, 'questions.md': '' });
     companion['/config'] = (b) => (sent.push(b.config), { broken: true });
     companion['/memory'] = () => ({ ids: [], entries: [], more: false });
     await engine.handle({ op: 'sync' });
-    expect(await recall(page('https://old.com/1'))).toBeNull();
+    expect(await recall(page('https://old.com/1', words('old')))).toBeNull();
     await analyze(page('https://new.com/1'));
     expect(apiCalls[0].system[0].text).toContain('Q2');
     expect(apiCalls[0].system[0].text).toContain('<fit_rules>\nF2\n');
@@ -841,7 +853,7 @@ it.each([1, 2, 3, 4])('keeps what version %i of the memory had', async (version)
     };
     r.onsuccess = () => (r.result.close(), resolve());
   });
-  expect((await recall(page('https://old.com/1'))).sessionId).toBe('S1');
+  expect((await recall(page('https://old.com/1', words('old')))).sessionId).toBe('S1');
   const h = (await engine.handle({ op: 'history', refresh: false })) as any;
   expect(h).toMatchObject({ waiting: version < 2 ? 0 : 1 });
   expect(h.rows).toHaveLength(Math.min(version, 2));

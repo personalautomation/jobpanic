@@ -126,7 +126,7 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
   let ref = opts.found !== undefined ? opts.found : folderFor(s, group, sessionsDir, opts.rootDir, apps);
   // With the vacancy's other analyses and their addresses, unless another folder has them already: each of those
   // pages, also analysed again, must find this folder and its status.
-  const others = group.sessions.filter((x) => x.id !== s.id && !apps.some((a) => a !== ref && (a.app.sessionIds.includes(x.id) || hasAddress(a, canonicalUrl(x.url)))));
+  const others = group.sessions.filter((x) => x.id !== s.id && !apps.some((a) => a !== ref && (a.app.sessionIds.includes(x.id) || hasAddress(a, canonicalUrl(x.address || x.url)))));
   const ids = [s.id, ...others.map((x) => x.id)];
   const addUrls = (urls: string[]) => {
     const had = urls.length;

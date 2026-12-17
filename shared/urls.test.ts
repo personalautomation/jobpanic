@@ -155,7 +155,7 @@ describe('canonicalUrl: parameters', () => {
       'https://t.me/s/pmjobs', 'https://t.me/pmjobs', 'https://acme.com/careers#/'])
       expect(namesOneJob(u)).toBe(false);
   });
-  it("prefers an id rule that finds its id to the very path's rule; one that finds none falls through; host case and www. ignored", () => {
+  it("prefers an id rule that finds its id to the very path's rule; one that finds none makes the page a list; host case and www. ignored", () => {
     setConfig({ ...DEFAULT_CONFIG, urlRules: [
       { host: 'one.com', first: 'oportunidades', kind: 'idParam', param: 'vaga' },
       { host: 'WWW.One.com', pathIs: '/oportunidades', kind: 'list' },
@@ -167,7 +167,8 @@ describe('canonicalUrl: parameters', () => {
       expect(namesOneJob('https://one.com/oportunidades?vaga=5')).toBe(true);
       expect(canonicalUrl('https://one.com/oportunidades?vaga=5&x=1')).toBe('https://one.com/oportunidades?vaga=5');
       expect(namesOneJob('https://one.com/oportunidades')).toBe(false); // no id here: the list rule
-      expect(namesOneJob('https://one.com/jobs/12345-senior-pm')).toBe(true); // too short for the id rule: the default
+      expect(namesOneJob('https://one.com/jobs/12345-senior-pm')).toBe(false); // too short for the id rule: a list (pessimistic)
+      expect(namesOneJob('https://one.com/oportunidades/pm')).toBe(false); // no `vaga`, no path rule: a list
       expect(namesOneJob('https://one.com/team?x=1')).toBe(true); // the default: the whole address
       // A list rule made with a hash route is for that route only.
       expect(namesOneJob('https://one.com/vacatures#/overview')).toBe(false);

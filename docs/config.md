@@ -78,10 +78,10 @@ Fixed groups, the number of items in each is the user's. Each text that the user
   `/vacatures#/overview`, when it has one that counts), the id under the path's first part `first`. The scope is the code's,
   from the page («Неверно» beside the vacancy's id, docs/vacancies.md): the model says only the kind; one rule a scope, the
   newest first, in place of the old; an id rule that finds its id in the address wins over the very path's rule, one that finds
-  none falls through to it and to the built-in rules; the host is compared without case and `www.` (everywhere: the rule in
+  none gives way to the very path's rule, and without one makes the page a list (a wrong join is worse than a missed repeat); the host is compared without case and `www.` (everywhere: the rule in
   effect, the panel's replacing, the model's prompt: `userRules`); a rule of another shape (a `path` pattern, or a kind without
   its scope) is never read; none on a site of many companies.
-  Added by the user, or by itself after a collision of ids (`collision: { costUsd }`, below: docs/vacancies.md); they go
+  Added by the user, or by itself after a collision of ids (`collision: { costUsd }`, never in place of the user's own rule of that scope: docs/vacancies.md); they go
   before the built-in exceptions. A rule that decides a page is named beside its
   id with «✕ убрать», which removes it. Saving the settings page keeps the rules added in the panel meanwhile.
 - **Thresholds** stay in the code (70% open, 50% clause, 2/3 far below, 15 keywords): none is personal.

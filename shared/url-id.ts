@@ -50,8 +50,7 @@ const SYSTEM = `You read the address of a job page and the page's text, and say 
 - a parameter naming the job (jobId=7, gh_jid, a name ending in "id") makes the address one vacancy, except a list's filter (departmentId, locationId, teamId, role and the like);
 - a hash route (#/job/123) is read as the path's continuation, unless it holds only a locale, an index page or a list word (#/en, #/list);
 - an address is a list of vacancies when it is a site's root (or a locale or an index page alone), when its last path part is a list word (careers, jobs, vacancies, vagas, search…) not after a long number, whatever other parameters it has (/careers?location=pt), when it is a company's board on an applicant tracking system (the company alone, or with a list word, maybe after a locale), or a Telegram feed (web.telegram.org, t.me/<channel>; a post t.me/<channel>/<n> is one vacancy).
-The user said this is wrong here.
-
+{{disputed}}
 Answer:
 - one_vacancy: whether the page shows one vacancy (its description), not a list or a search of several.
 - where: where this vacancy's id is in the address: whole_path (the path without parameters), param (a query parameter: give its name in param), path_part (the path up to a part: give that part's number, from 1, in part; the parts after it, like a title, may change), none (a list, or the address holds no id).
@@ -59,14 +58,15 @@ Answer:
 - why: one sentence, in the output language.
 Use only the address and the page given.`;
 
-export function urlIdPrompt(url: string, text: string, lang: Lang): { system: string; user: string } {
+/** `disputed`: the user said «Неверно» (a collision of ids asks without it: nothing was said wrong, shared/collision.ts). */
+export function urlIdPrompt(url: string, text: string, lang: Lang, disputed = true): { system: string; user: string } {
   const language = lang === 'en' ? 'English' : 'Russian';
   const own = userRules(hostOf(url));
   const rules = own.length
     ? `\nThe user's rules for this site (path: for that very path; first: for the addresses whose path starts with that part):\n${own.map((r) => `- ${JSON.stringify(r.pathIs !== undefined ? { path: r.pathIs, kind: r.kind } : { first: r.first, kind: r.kind, param: r.param, part: r.part })}`).join('\n')}`
     : '';
   return {
-    system: `${SYSTEM}${rules}\nOutput language: ${language}.`,
+    system: `${SYSTEM.replace('{{disputed}}', disputed ? 'The user said this is wrong here.\n' : '')}${rules}\nOutput language: ${language}.`,
     // The text is enough to tell one vacancy from a list: its start, not a whole long page.
     user: `<address>${url}</address>\n<page_text>\n${text.slice(0, 20_000)}\n</page_text>`,
   };

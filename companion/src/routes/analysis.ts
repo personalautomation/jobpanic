@@ -7,7 +7,7 @@ import { cvTemplate, type PostProcessed, postProcess, renderReport, appTemplate 
 import { type Application, type ApplicationRef, hasAddress, listApplications, shownSession } from '../applications.ts';
 import { findMatches, findSession, savedSessions, vacancyGroup } from '../vacancy-match.ts';
 import { once } from '../../../shared/once.ts';
-import { canonicalUrl, withRole } from '../../../shared/urls.ts';
+import { type UrlRule, canonicalUrl, withRole } from '../../../shared/urls.ts';
 import { type SentBefore, isNamed, sentTo } from '../../../shared/company.ts';
 import { type ChatContext, type SavedTurn, isSavedTurn, mergeTurns, savedTurn } from '../../../shared/chat.ts';
 import { isHandoff, type MemoryEntry, processRaw } from '../../../shared/handoff.ts';
@@ -22,7 +22,7 @@ import { type ContinueTarget, openClaude } from '../launch.ts';
 import { reviewInstructions, writeReview } from '../feedback.ts';
 import { type LlmSettings, runLlm, runStructured } from '../llm.ts';
 import { URL_ID_SCHEMA, type UrlIdAnswer, urlIdPrompt } from '../../../shared/url-id.ts';
-import { collides, collisionRule, withRule } from '../../../shared/collision.ts';
+import { addressOnly, collides, collisionRule, listRule, withCollision } from '../../../shared/collision.ts';
 import { readRules } from '../prompt.ts';
 import { offerUserConfig, useUserConfig, writeUserConfig } from '../user-config.ts';
 import { markShown, saveSession, saveTimings, sessionDir, sessionInstructions, shownAt } from '../sessions.ts';
@@ -136,27 +136,37 @@ export async function analyzeVacancy(page: PageCapture, settings: Settings, opts
   return r;
 }
 
-/** The matches that are not a collision of ids (another role and text under the same key): never answered as a repeat. */
-function notColliding(sessionsDir: string, page: PageCapture, matches: Match[]): Match[] {
+/** After the analysis: a saved one found by its address alone (`addressOnly`, never a repeat) whose role, by the two models'
+ * titles, is another one is a collision of ids (shared/collision.ts). */
+function collidingWith(sessionsDir: string, page: PageCapture, title: string, matches: Match[]) {
   const all = savedSessions(sessionsDir);
-  return matches.filter((m) => !collides(m, page.title, all.find((x) => x.id === m.sessionId)?.title ?? ''));
+  return matches.map((m) => ({ m, old: all.find((x) => x.id === m.sessionId) })).find(({ m, old }) => old && collides(m, title, old.title, page.url))?.old;
+}
+
+/** A rule added to the configuration by itself (shared/collision.ts), unless the user's own rule has its scope. */
+function addCollisionRule(settings: Settings, rule: UrlRule | null): void {
+  const now = useUserConfig(settings);
+  const rules = rule && withCollision(now.urlRules ?? [], rule);
+  if (rules) writeUserConfig({ ...now, urlRules: rules, changedAt: new Date().toISOString() }, settings);
 }
 
 /** The rule the model gives the existing record, added to the configuration by itself (the browser gets it with its sync).
  * A failure only leaves the new page analysed anew: its kind in the journal (the error may quote the page). */
 async function settleCollision(settings: Settings, old: { url: string; text: string }, url: string): Promise<void> {
+  let rule: UrlRule | 'repeat' | null;
   try {
-    const rule = await collisionRule(old, url, async (u, text) => {
-      const { system, user } = urlIdPrompt(u, text, getLang());
+    rule = await collisionRule(old, url, async (u, text) => {
+      const { system, user } = urlIdPrompt(u, text, getLang(), false);
       const r = await runStructured<UrlIdAnswer>(settings, system, user, URL_ID_SCHEMA);
       return { ...r.result, costUsd: r.costUsd };
     });
-    if (!rule) return;
-    const now = useUserConfig(settings);
-    writeUserConfig({ ...now, urlRules: withRule(now.urlRules ?? [], rule), changedAt: new Date().toISOString() }, settings);
   } catch (e) {
+    // The address alone made a list: it joins nothing.
     console.warn(`id collision not settled: ${(e as Error)?.name ?? 'error'}`);
+    rule = listRule(url);
   }
+  // 'repeat': the same id, the same vacancy: it joins.
+  if (rule !== 'repeat') addCollisionRule(settings, rule);
 }
 
 /** An analysis made ahead for the Hirify queue and shown to the user (outside its window too): shown.json, the first time. */
@@ -180,14 +190,10 @@ async function analyzeOrRepeat(page: PageCapture, settings: Settings, { force, s
     const received = Date.now();
     // Only the sessions (in memory) are searched before the model call; the vacancy folder (read from the
     // slow disk) is needed only to answer a repeat, or after the model's answer.
-    let matches = force ? [] : findMatches(sessionsDir, page);
-    // A collision of ids (shared/collision.ts): the existing record gets its rule, and the new page is never its repeat.
-    const hit = repeatOf(matches, since);
-    const old = hit && savedSessions(sessionsDir).find((x) => x.id === hit.sessionId);
-    if (hit && old && collides(hit, page.title, old.title)) {
-      await settleCollision(settings, { url: old.address || old.url, text: old.description }, page.url);
-      matches = notColliding(sessionsDir, page, findMatches(sessionsDir, page));
-    }
+    const found = force ? [] : findMatches(sessionsDir, page);
+    // Found by its address alone, its text another: analysed, then the titles tell (a collision of ids, shared/collision.ts).
+    const byAddress = found.filter((m) => addressOnly(m, page.url));
+    const matches = found.filter((m) => !addressOnly(m, page.url));
     const matchBeforeMs = Date.now() - received;
     const repeat = repeatOf(matches, since);
     if (repeat) {
@@ -206,6 +212,9 @@ async function analyzeOrRepeat(page: PageCapture, settings: Settings, { force, s
         const out = await runLlm(settings, system, user);
         const answered = Date.now();
         const processed = postProcess(out.result, out.warnings);
+        const old = collidingWith(sessionsDir, page, processed.result.vacancy.title, byAddress);
+        // Before it is saved and joined: the existing record's rule keeps the two apart.
+        if (old) await settleCollision(settings, { url: old.address || old.url, text: old.description }, page.url);
         const report = renderReport(processed);
         const answeredPage = { ...page, url: withRole(page.url, processed.result.vacancy) };
         const saved = saveSession({
@@ -294,8 +303,8 @@ export function analysisRoutes(app: Hono) {
     const { page, settings, since } = await c.req.json<{ page: PageCapture; settings: Settings; since?: string }>();
     const sessionsDir = sessionsDirOf(settings);
     if (!fs.existsSync(sessionsDir)) return noSessions(c);
-    // A collision of ids is no repeat: the browser has settled it (shared/collision.ts), the page is analysed anew.
-    const matches = notColliding(sessionsDir, page, matchAnalysed(savedSessions(sessionsDir).filter((s) => s.ok), page));
+    // Found by its address alone, its text another: no repeat, the page is analysed (shared/collision.ts).
+    const matches = matchAnalysed(savedSessions(sessionsDir).filter((s) => s.ok), page).filter((m) => !addressOnly(m, page.url));
     const repeat = repeatOf(matches, since);
     if (!repeat) return c.json({ missing: true });
     // The browser's copy shown (a repeat in a panel): one made ahead is shown now.
@@ -323,6 +332,10 @@ export function analysisRoutes(app: Hono) {
         } catch (e) {
           error = messageOf(e);
         }
+      // Still a collision of ids (the browser could not keep a rule: before its first sync): the address alone made a list, so
+      // the new analysis joins nothing by it (shared/collision.ts).
+      if (processed && collidingWith(sessionsDir, item.page, processed.result.vacancy.title, findMatches(sessionsDir, item.page)))
+        addCollisionRule(settings, listRule(item.page.url));
       const { page, system, user, rules, effort, durationMs, clientId, raw } = item;
       const saved = saveSession({
         sessionsDir, page, system, user, rules, config: item.config, effort, durationMs, clientId, sourceOf: sessionIdOf(sessionsDir, item.sourceOf), raw, processed, error, provider: 'api',

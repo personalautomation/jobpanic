@@ -247,11 +247,12 @@ export const rulePath = (u: URL) => {
 
 /** The user's rule for this address (docs/config.md): an 'idParam' or 'idPath' rule for its first part that finds its id here
  * (its parameter is in the address, the path has that part) first, else a 'list' or 'job' rule for this very path (routeOf
- * included); an id rule that finds none falls through to them and to the built-in rules. */
+ * included), else an id rule of the first part that finds none: the page is then a list (namesOneJob; a wrong join is worse
+ * than a missed repeat). */
 export function ownRule(u: URL): UrlRule | undefined {
   const rules = userRules(u.hostname);
-  return rules.find((r) => (r.kind === 'idParam' || r.kind === 'idPath') && r.first!.toLowerCase() === firstPart(u) && !!ruleKey(r, u))
-    ?? rules.find((r) => (r.kind === 'list' || r.kind === 'job') && r.pathIs!.toLowerCase() === rulePath(u));
+  const ids = rules.filter((r) => (r.kind === 'idParam' || r.kind === 'idPath') && r.first!.toLowerCase() === firstPart(u));
+  return ids.find((r) => !!ruleKey(r, u)) ?? rules.find((r) => (r.kind === 'list' || r.kind === 'job') && r.pathIs!.toLowerCase() === rulePath(u)) ?? ids[0];
 }
 
 /**
@@ -271,7 +272,8 @@ export function namesOneJob(url: string): boolean {
   if (/linkedin\.com\/(?:posts|feed\/update)\//.test(key)) return key.includes('#role=');
   const u = new URL(url);
   const own = ownRule(u);
-  if (own) return own.kind !== 'list';
+  // An id rule that finds no id here: a list (ownRule).
+  if (own) return own.kind === 'job' || (own.kind !== 'list' && !!ruleKey(own, u));
   // The parameters the key kept that name the job: a click id (gclid) ends in "id" too, but is dropped from it; a list's filter
   // (?departmentId=5, ?role=x) does not.
   const kept = [...new URLSearchParams(key.split('?')[1] ?? '').keys()];
