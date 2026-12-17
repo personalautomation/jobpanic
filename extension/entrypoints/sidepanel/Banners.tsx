@@ -53,7 +53,7 @@ export function PreviousBanner({ d, app, v }: { d: AnalyzeResponse; app: Applica
               ? `📨 ${p.application?.appliedAt === app.appliedAt ? tr('Уже откликались', 'Already applied') : tr('Отклик отправлен', 'Application sent')} ${fmtDate(app.appliedAt)}`
               : `${tr('Эта вакансия уже в работе', 'This vacancy is already in progress')}: ${statusLabel(app.status)}, ${tr('отклик не отмечен', 'application not marked as sent')}`}
           </ApplicationLink>
-          <span> · 📁 <CopyPath path={app.folder} label={tr('Папка', 'Folder')} /></span>
+          {app.folder && <span> · 📁 <CopyPath path={app.folder} label={tr('Папка', 'Folder')} /></span>}
         </div>
       )}
       <RepeatInfo d={d} v={v} />

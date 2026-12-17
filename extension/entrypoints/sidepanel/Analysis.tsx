@@ -185,6 +185,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
           {r.score && (
             <ScoreRing
               key={d.clientId ?? d.sessionId}
+              id={d.clientId ?? d.sessionId}
               score={r.score}
               failed={d.template === 'not_mine' ? [] : failed}
               slot={scoreSlot}
@@ -295,7 +296,7 @@ type ShownPoint = Pick<ScorePoint, 'text'> & Partial<ScorePoint>;
  * and the card (the mouse needs that to get to the card, far from the ring in the Hirify window). A click on the ring, or
  * a press in the card (selecting its text too), keeps it open until ✕.
  */
-function ScoreRing({ score, failed, slot, decided }: { score: Score; failed: QuestionId[]; slot?: HTMLElement | null; decided?: boolean }) {
+function ScoreRing({ id, score, failed, slot, decided }: { id: string; score: Score; failed: QuestionId[]; slot?: HTMLElement | null; decided?: boolean }) {
   const value = clampPct(score.value);
   const r = 18;
   const length = 2 * Math.PI * r;
@@ -323,7 +324,7 @@ function ScoreRing({ score, failed, slot, decided }: { score: Score; failed: Que
     if (!onPage || !has) return;
     const card = { points, calculation: score.calculation ?? [], ms: SCORE_OPEN_MS, close: tr('Закрыть', 'Close') };
     // A page that takes no script: in the panel, as before.
-    void scoreOnPage(TAB_ID!, card).then((ok) => !ok && setShown(true));
+    void scoreOnPage(TAB_ID!, id, card).then((ok) => !ok && setShown(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the analysis is shown (the ring is keyed by it)
   }, []);
   const card = (shown || hover || pinned) && has && (

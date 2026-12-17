@@ -2,6 +2,10 @@
 // beside the panel (the user's decision, 2026-12-17): in the panel it would cover the banners under the vacancy's title.
 // A hover or a click on the ring still opens it in the panel, where it can be disputed (lib/Disputable.tsx).
 import type { ScorePoint } from '../../shared/analysis.ts';
+import { logProblem } from './problems.ts';
+
+/** The analyses whose card was put on a page: once each, not again when the panel comes back from ☰ or after ✕. */
+const put = new Set<string>();
 
 export interface PageCard {
   points: { text: string; tone?: ScorePoint['tone'] }[];
@@ -12,11 +16,14 @@ export interface PageCard {
 }
 
 /** Puts the card onto the tab's page; false when the page takes no script (a Chrome page, the store). */
-export async function scoreOnPage(tabId: number, card: PageCard): Promise<boolean> {
+export async function scoreOnPage(tabId: number, id: string, card: PageCard): Promise<boolean> {
+  if (put.has(id)) return true;
+  put.add(id);
   try {
     await browser.scripting.executeScript({ target: { tabId }, func: showCard, args: [card] });
     return true;
-  } catch {
+  } catch (e) {
+    void logProblem('score card not put on the page', e, { expected: true });
     return false;
   }
 }
@@ -77,4 +84,7 @@ function showCard(card: PageCard) {
   box.onmouseenter = () => clearTimeout(timer);
   box.onmouseleave = () => !pinned && (timer = setTimeout(() => host.remove(), 1000));
   box.onmousedown = () => ((pinned = true), clearTimeout(timer));
+  // Another job on the same page (a list's site moves without a reload): this card is not its.
+  const at = location.href;
+  const moved = setInterval(() => location.href !== at && (host.remove(), clearInterval(moved)), 1000);
 }
