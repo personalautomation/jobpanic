@@ -2,9 +2,11 @@ import { TelegramSend } from '../../lib/TelegramSend.tsx';
 import { VacancyId } from '../../lib/VacancyId.tsx';
 import { useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { likelyAction } from '../../lib/likely.ts';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  type AnalysisResult,
+  type Answer,
   type QuestionId,
   type Score,
   type ScorePoint,
@@ -121,7 +123,6 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
   const r = d.result;
   const failed = failedFilters(r);
   const where = [r.vacancy.company, r.vacancy.location].filter(Boolean).join(' · ');
-  const shown = new Set(visibleQuestions(r));
   // The CV actions sit under line 9 (q8) once the vacancy has its copy of the resume.
   const hasCv = linked && !!app?.cvFile;
   const actions = hasCv ? (
@@ -140,38 +141,21 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
   const current = appTemplate(app, cvTemplate(r));
   const ids = config().templates.map((t) => t.id);
   const otherTemplate = ids.length > 1 ? ids[(ids.indexOf(current) + 1) % ids.length] : undefined;
-  const cfg = config();
-  const templateId = cfg.templateQuestion.id;
-  const notMine = notMineId(cfg);
+  const notMine = notMineId(config());
   const notMineAnswer = notMine ? answerOf(r, notMine) : undefined;
-  const line = (id: QuestionId) =>
-    !shown.has(id) ? null : id === templateId && linked ? (
-      <CvLine
-        key={id}
-        a={answerOf(r, id)!}
-        below={actions}
-        sessionId={d.sessionId}
-        file={cvFile}
-        likely={!app?.cvFile && likelyAction(d, v, app, state.at, archived) === 'apply'}
-        other={app?.status === 'applied' ? undefined : otherTemplate}
-        onReady={setApp}
-      />
-    ) : (
-      <Line
-        key={id}
-        id={id}
-        a={answerOf(r, id)!}
-        far={farLowPay(r, id)}
-        extra={lineMark(r, id) && <b className="maybe" title={justificationText(warningOf(r, id)!)}> · {lineMark(r, id)}</b>}
-      />
-    );
-  const group = (title: string, ids: QuestionId[]) =>
-    ids.some((id) => shown.has(id)) ? (
-      <>
-        <h3>{title}</h3>
-        <ol className="answers">{ids.map(line)}</ol>
-      </>
-    ) : null;
+  const templateLine = linked
+    ? (a: Answer) => (
+        <CvLine
+          a={a}
+          below={actions}
+          sessionId={d.sessionId}
+          file={cvFile}
+          likely={!app?.cvFile && likelyAction(d, v, app, state.at, archived) === 'apply'}
+          other={app?.status === 'applied' ? undefined : otherTemplate}
+          onReady={setApp}
+        />
+      )
+    : undefined;
 
   return (
     // What a disagreement with the model is about (lib/Disputable.tsx).
@@ -245,9 +229,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
       ) : null}
 
       <section>
-        {group(tr('Фильтры', 'Filters'), filterIds())}
-        {group(tr('Сильные стороны', 'Strengths'), strengthIds())}
-        {group(tr('Итог', 'Summary'), [templateId, cfg.redFlags.id, cfg.uniqueFit.id])}
+        <Answers r={r} templateLine={templateLine} />
       </section>
 
       <section>
@@ -289,6 +271,89 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
   );
 }
 
+/**
+ * The answers in their groups, as the side panel shows them (also the vacancy's page): a line each, its justification
+ * under it. `templateLine`: the master resume's line with its actions (the side panel with the companion).
+ */
+export function Answers({ r, templateLine }: { r: AnalysisResult; templateLine?: (a: Answer) => ReactNode }) {
+  const cfg = config();
+  const templateId = cfg.templateQuestion.id;
+  const shown = new Set(visibleQuestions(r));
+  const line = (id: QuestionId) =>
+    !shown.has(id) ? null : id === templateId && templateLine ? (
+      <Fragment key={id}>{templateLine(answerOf(r, id)!)}</Fragment>
+    ) : (
+      <Line
+        key={id}
+        id={id}
+        a={answerOf(r, id)!}
+        far={farLowPay(r, id)}
+        extra={lineMark(r, id) && <b className="maybe" title={justificationText(warningOf(r, id)!)}> · {lineMark(r, id)}</b>}
+      />
+    );
+  const group = (title: string, ids: QuestionId[]) =>
+    ids.some((id) => shown.has(id)) ? (
+      <>
+        <h3>{title}</h3>
+        <ol className="answers">{ids.map(line)}</ol>
+      </>
+    ) : null;
+  return (
+    <>
+      {group(tr('Фильтры', 'Filters'), filterIds())}
+      {group(tr('Сильные стороны', 'Strengths'), strengthIds())}
+      {group(tr('Итог', 'Summary'), [templateId, cfg.redFlags.id, cfg.uniqueFit.id])}
+    </>
+  );
+}
+
+/** The score's points: an older session's sentences have no tone. */
+const pointsOf = (score: Score): ShownPoint[] =>
+  score.points ?? (score.justification ?? '').split(/(?<=[.!?])\s+(?=\p{Lu})/u).filter(Boolean).map((text) => ({ text }));
+
+/** The ring alone: the score's value, a red dot for the filters that failed. */
+function Ring({ value, failed }: { value: number; failed: boolean }) {
+  const r = 18;
+  const length = 2 * Math.PI * r;
+  return (
+    <>
+      {failed && <i className="failed-dot" />}
+      <svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
+        <circle cx="22" cy="22" r={r} className="track" />
+        <circle cx="22" cy="22" r={r} className="bar" strokeDasharray={`${(length * value) / 100} ${length}`} transform="rotate(-90 22 22)" />
+      </svg>
+    </>
+  );
+}
+
+const toneOf = (value: number) => (value >= 60 ? 'yes' : value >= 40 ? 'maybe' : 'no');
+
+/**
+ * The score on the vacancy's page (the user's request, 2026-12-17): the ring and its breakdown always open, in the page,
+ * not a card that pops up; disputable as there.
+ */
+export function ScoreSummary({ score, failed }: { score: Score; failed: boolean }) {
+  const value = clampPct(score.value);
+  const points = pointsOf(score);
+  return (
+    <section className="score-summary">
+      <div className="score-head">
+        <div className={`score-ring bare ${toneOf(value)}`}>
+          <Ring value={value} failed={failed} />
+          <span>{value}</span>
+        </div>
+        <b>{tr('Скоринг', 'Score')}</b>
+        {failed && <span className="no small">{tr('фильтры не пройдены', 'filters failed')}</span>}
+      </div>
+      {(points.length > 0 || !!score.calculation?.length) && (
+        <div className="score-why inline">
+          <ScoreBody score={score} points={points} />
+        </div>
+      )}
+    </section>
+  );
+}
+
 /** How long the score's card stays open when the analysis is shown (the user's decision, 2026-12-10). */
 const SCORE_OPEN_MS = 40_000;
 /** How long the card stays after the mouse left the ring and the card. */
@@ -303,9 +368,7 @@ type ShownPoint = Pick<ScorePoint, 'text'> & Partial<ScorePoint>;
  */
 function ScoreRing({ url, score, failed, slot, decided }: { url: string; score: Score; failed: QuestionId[]; slot?: HTMLElement | null; decided?: boolean }) {
   const value = clampPct(score.value);
-  const r = 18;
-  const length = 2 * Math.PI * r;
-  const tone = value >= 60 ? 'yes' : value >= 40 ? 'maybe' : 'no';
+  const tone = toneOf(value);
   // In the side panel the card opened by itself goes onto the job page, beside the panel (lib/score-on-page.ts): here it
   // would cover the banners under the title. The Hirify window has its own place for it (`slot`).
   const onPage = !slot && !!TAB_ID && !decided;
@@ -322,8 +385,7 @@ function ScoreRing({ url, score, failed, slot, decided }: { url: string; score: 
     if (on) setHover(true);
     else leaving.current = setTimeout(() => (setHover(false), setShown(false)), LEAVE_MS);
   };
-  const points: ShownPoint[] =
-    score.points ?? (score.justification ?? '').split(/(?<=[.!?])\s+(?=\p{Lu})/u).filter(Boolean).map((text) => ({ text }));
+  const points = pointsOf(score);
   const has = points.length > 0 || !!score.calculation?.length;
   useEffect(() => {
     if (!onPage || !has) return;
@@ -348,11 +410,7 @@ function ScoreRing({ url, score, failed, slot, decided }: { url: string; score: 
       onMouseEnter={() => onHover(true)}
       onMouseLeave={() => onHover(false)}
     >
-      {failed.length > 0 && <i className="failed-dot" />}
-      <svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true">
-        <circle cx="22" cy="22" r={r} className="track" />
-        <circle cx="22" cy="22" r={r} className="bar" strokeDasharray={`${(length * value) / 100} ${length}`} transform="rotate(-90 22 22)" />
-      </svg>
+      <Ring value={value} failed={failed.length > 0} />
       {/* On the number, which covers the ring, not on the ring: the card under it in the side panel would show it too. */}
       <span title={has && !pinned ? tr('Нажмите, чтобы закрепить расшифровку', 'Click to keep the breakdown open') : undefined}>{value}</span>
       {card && (slot ? createPortal(card, slot) : card)}
@@ -383,18 +441,23 @@ function ScoreCard({ score, points, onHover, onPin, onClose }: {
       onMouseLeave={() => onHover(false)}
     >
       <button className="linklike close" title={tr('Закрыть', 'Close')} onClick={onClose}>✕</button>
-      <Disputable field="score" value={clampPct(score.value)} hint={tr('Не согласны? Выделите текст и нажмите правую кнопку мыши.', 'Disagree? Select the text and right-click it.')}>
-        {points.map((x, i) => <p key={i} className={x.tone}>{x.text}</p>)}
-        {!!score.calculation?.length && (
-          <>
-            <hr />
-            <ol className="calculation">{score.calculation.map((x, i) => <li key={i}>{x}</li>)}</ol>
-          </>
-        )}
-      </Disputable>
+      <ScoreBody score={score} points={points} />
     </div>
   );
 }
+
+/** The points coloured by their tone, a line, how the value was reached; both may be disputed. */
+const ScoreBody = ({ score, points }: { score: Score; points: ShownPoint[] }) => (
+  <Disputable field="score" value={clampPct(score.value)} hint={tr('Не согласны? Выделите текст и нажмите правую кнопку мыши.', 'Disagree? Select the text and right-click it.')}>
+    {points.map((x, i) => <p key={i} className={x.tone}>{x.text}</p>)}
+    {!!score.calculation?.length && (
+      <>
+        <hr />
+        <ol className="calculation">{score.calculation.map((x, i) => <li key={i}>{x}</li>)}</ol>
+      </>
+    )}
+  </Disputable>
+);
 
 /** The bottom buttons, always in one row: what "Continue in Claude" says goes under it, not between them. */
 function Tools({ d, linked }: { d: AnalyzeResponse; linked: boolean }) {

@@ -314,6 +314,9 @@ export interface SavedAnalysis {
   sourceFound?: boolean;
   /** In the interface language. */
   report: string;
+  /** Its answers, shown as in the side panel (older companions: none, the report then). */
+  result?: AnalyzeResponse['result'];
+  template?: AnalyzeResponse['template'];
   /** Its chat in the browser, as the companion saved it (chat.json); none from the browser's memory. */
   chat?: SavedTurn[];
 }

@@ -102,6 +102,11 @@ h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: v
 .score-why p.good { background: color-mix(in srgb, var(--yes) 26%, transparent); border-color: var(--yes); font-weight: 600; }
 .answers { margin: 0; padding-left: 0; list-style: none; }
 .answers li { padding: 2px 0; }
+/* The vacancy's page: the answers as in the panel, the score's breakdown open over the timeline. */
+.vacancy-page .answers details { margin-top: 0; }
+.score-summary { margin-top: 18px; }
+.score-summary .score-head { display: flex; align-items: center; gap: 10px; }
+.score-why.inline { position: static; width: auto; z-index: auto; box-shadow: none; margin-top: 8px; }
 b.yes { color: var(--yes); }
 b.no { color: var(--no); }
 b.maybe { color: var(--maybe); }

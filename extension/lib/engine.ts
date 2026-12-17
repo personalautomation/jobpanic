@@ -637,7 +637,7 @@ async function vacancy(id: string): Promise<SavedVacancy | null> {
   // Added by hand, without an analysis.
   if (!row || !data) return !application?.folder ? null : { company: application.company, title: application.title, url: application.urls?.[0] ?? '', header: '', description: '', analyses: [], notes, application, statusAt: at };
   const { company, title } = data.result.vacancy;
-  return { company, title, url: row.url, header: '', description: row.description, analyses: [{ id: row.id, clientId: row.clientId, createdAt: row.createdAt, url: row.url, ...(row.apart && { apart: apartAddress(row) }), sourceFound: data.source?.status === 'found', report: renderReport(data) }], notes, application, statusAt: at };
+  return { company, title, url: row.url, header: '', description: row.description, analyses: [{ id: row.id, clientId: row.clientId, createdAt: row.createdAt, url: row.url, ...(row.apart && { apart: apartAddress(row) }), sourceFound: data.source?.status === 'found', report: renderReport(data), result: data.result, template: data.template }], notes, application, statusAt: at };
 }
 
 // ---- Chat

@@ -17,8 +17,12 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
 - The vacancy's page (its layout, the user's decision, 2026-12-17): a header with the title and, to its right, the state; under it the
   main link, the folder's path and the addresses; one row of actions in three groups — the next step (📄 Резюме filled, ↗ Откликнуться,
   📨 Откликнулся, the two switches below), what opens elsewhere as quiet links (📂 Папка, Hirify ↗, Продолжить в Claude, 💬 Чат), and
-  "Итог:" to the right (❌ Отказ, the outcomes, «🔗 Та же, что…»). Below, two columns from 1100 px: the main analysis's report and the
-  vacancy's text on the left, "Ход дела" on the right (sticky, scrolled by itself): the tools 📝 Заметка, ＋ Событие, ✉ Письмо,
+  "Итог:" to the right (❌ Отказ, the outcomes, «🔗 Та же, что…»). 📨 Откликнулся is there while the application's status is not
+  sent; once the user set or took back the mark (`appliedChangedAt`) that status alone decides, not the dashboard's row (which may lag).
+  Below, two columns from 1100 px: the main analysis's answers as in the side panel (the user's request, 2026-12-17: the
+  groups, a line each with its justification under it, disputable; `Answers` in sidepanel/Analysis.tsx; the companion and the browser's
+  memory send its `result`, an older companion the report alone), "Что они ищут", and the vacancy's text on the left; on the right the
+  score (its ring and its breakdown open, not a card that pops up: `ScoreSummary`), then "Ход дела" (sticky, scrolled by itself): the tools 📝 Заметка, ＋ Событие, ✉ Письмо,
   ✎ Данные (one open at a time; a note being typed is kept while another is, the others start anew; Письмо and Данные without a folder are off, their title says why;
   ＋ Событие is there while there is one to add; without the companion ＋ Событие alone, with a line saying why), then the timeline, where the main analysis
   is one line ("показать отчёт"). On a narrower window one column, "Ход дела" first.
@@ -107,7 +111,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   `telegramThreads`: getChatHistory, never a "read" mark; a contact's private chat by searchPublicChat), read on opening; one the mail check saved as a letter (docs/mail.md) is shown only as that letter.
 - A Hirify vacancy analysed ahead in the background and not shown in the Hirify window yet is not on the dashboard: its row says it was made ahead (`ahead`) and not shown (`shownAt`; `readDashboard` in engine.ts, docs/hirify.md).
 - "💬 Разобрать фидбек (N)" right of "✉ Проверить почту" (the user's decisions, 2026-12-10), while disagreements with the model wait: in
-  the panel (the score's card, a question's justification, the q1 banner, "What they look for"; CLAUDE.md, "Rules for the report") the user
+  the panel or on the vacancy's page (the score's card, a question's justification, the q1 banner, "What they look for"; CLAUDE.md, "Rules for the report") the user
   selects text and right-clicks it; a form under it offers the part's three ready answers and a comment. Saved (`shared/feedback.ts`:
   the analysis's id, title, the part and its name, the score of the score's, the text selected, the answer, the comment) it is kept in
   `storage.local` (`lib/feedback.ts`, no companion needed). The button sends them all to `/feedback/review` (`companion/src/feedback.ts`):

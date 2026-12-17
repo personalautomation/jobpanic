@@ -242,7 +242,7 @@ export function vacancyRoutes(app: Hono) {
       company: ref?.app.company ?? analysis?.data.result.vacancy.company ?? '',
       title: ref?.app.title ?? analysis?.data.result.vacancy.title ?? '',
       ...v,
-      analyses: analyses.map(({ createdAt, url, apart, data }) => ({ id: data.sessionId, clientId: data.clientId, createdAt, url, ...(apart && { apart }), sourceFound: data.source?.status === 'found', report: renderReport(data), chat: chatOf(path.join(sessionsDir, data.sessionId)) })), // in the interface language
+      analyses: analyses.map(({ createdAt, url, apart, data }) => ({ id: data.sessionId, clientId: data.clientId, createdAt, url, ...(apart && { apart }), sourceFound: data.source?.status === 'found', report: renderReport(data), result: data.result, template: data.template, chat: chatOf(path.join(sessionsDir, data.sessionId)) })), // in the interface language
       letters,
       notes: notesOf(rootDirOf(s), ref, idsOfVacancy(s, id, ref)),
       questions: ref ? mailQuestions(rootDirOf(s), apps).questions.filter((q) => ref.app.sessionIds.includes(q.application)) : [],

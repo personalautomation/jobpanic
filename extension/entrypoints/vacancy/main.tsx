@@ -24,6 +24,9 @@ import { AddEvent, AsksToggle, EventTools, type NewEvent } from './EventTools.ts
 import { messageOf } from '../../../shared/problems.ts';
 import { useAction } from '../../lib/action.ts';
 import { HirifyOriginal, HirifySite } from '../../lib/HirifyOriginal.tsx';
+import { Answers, ScoreSummary } from '../sidepanel/Analysis.tsx';
+import { Disputable, FeedbackAbout } from '../../lib/Disputable.tsx';
+import { failedFilters } from '../../../shared/analysis.ts';
 import { hirifySlug } from '../../lib/hirify.ts';
 import { mount } from '../../lib/mount.tsx';
 import { logProblem } from '../../lib/problems.ts';
@@ -109,6 +112,8 @@ function Vacancy() {
   const lastOutcome = [state?.userOutcome, a?.outcome].filter((o) => !!o).sort((x, y) => y.at.localeCompare(x.at))[0];
   const outcome = lastOutcome && state !== undefined && (!state || state.resolution === lastOutcome.kind) ? lastOutcome : undefined;
   const events = timeline(a, v.analyses, v.notes, telegram.threads, outcome);
+  // What a disagreement with the model is about (lib/Disputable.tsx), as in the side panel.
+  const about = !main ? null : { id: main.clientId ?? main.id, title: main.result?.vacancy.title ?? v.title, company: (main.result?.vacancy.company ?? v.company) || undefined };
   const keys = [...markLinks(v).filter(namesOneJob), ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap(analysisIds)];
   const save: SaveNote | undefined = here ? async (note) => {
     const { notes, application } = await saveNote(await loadSettings(), ID, note);
@@ -250,6 +255,7 @@ function Vacancy() {
       {v.questions?.map((q) => <section key={`${q.id} ${q.linked}`} className="mail"><Question q={q} onAnswer={(r) => void onLinked(r)} /></section>)}
       <div className="vp-cols">
       <aside className="vp-side">
+      {main?.result?.score && <FeedbackAbout.Provider value={about}><ScoreSummary score={main.result.score} failed={main.template !== 'not_mine' && failedFilters(main.result).length > 0} /></FeedbackAbout.Provider>}
       <h3>{tr('Ход дела', 'What happened')}</h3>
       {tools.length > 0 && (
         <div className="vp-tools">
@@ -357,7 +363,16 @@ function Vacancy() {
         {main && (
           <section className="vp-analysis" id="analysis">
             <h3><AnalysisLink id={main.id} here={here} /> <span className="when">{fmtDate(main.createdAt, 'numeric')}</span></h3>
-            <Report text={main.report} />
+            {/* As in the side panel (the user's request, 2026-12-17); an older companion sends the report alone. */}
+            {main.result ? (
+              <FeedbackAbout.Provider value={about}>
+                <Answers r={main.result} />
+                <h3>{tr('Что они ищут', 'What they look for')}</h3>
+                <Disputable field="looking_for"><div className="text">{main.result.looking_for}</div></Disputable>
+              </FeedbackAbout.Provider>
+            ) : (
+              <Report text={main.report} />
+            )}
           </section>
         )}
         {/* Kept by the companion; changed with «✎ Данные». */}
@@ -458,7 +473,9 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
   }, [key, marksChanged, app?.outcome?.at]);
   const outcomeAction = useAction(ID);
   const turnAction = useAction(ID);
-  const sent = app?.status === 'applied' || !!state?.sent;
+  // The user's own last word on it (a mark set or taken back) is the application's status, as for the companion (sentByProof): the
+  // row may lag behind it (not read again, an old background), and a mark taken back must show the button again.
+  const sent = app?.status === 'applied' || (!app?.appliedChangedAt && !!state?.sent);
   const rejected = !!app?.rejectedAt;
   // Whose move: two switches by hand while sent and open (the user's decisions, 2026-12-07); kept in the folder.
   const waits = { them: state?.turn === 'them' || state?.turn === 'both', me: state?.turn === 'me' || state?.turn === 'both' };
