@@ -50,12 +50,13 @@ function savedSession(meta: SessionMeta, dir: string): SavedSession {
       ok,
       title: meta.title ?? '',
       company: meta.company ?? '',
-      address: meta.url ?? '',
+      // Another role on a saved analysis's address (a collision of ids): its address finds and joins nothing, only its text.
+      address: meta.apart ? '' : meta.url ?? '',
       sourceOf: meta.sourceOf,
       clientId: meta.clientId,
       ...(meta.ahead === true && { ahead: true }),
       ...(typeof meta.prompt === 'string' && { prompt: meta.prompt }),
-      url: canonicalUrl(meta.url),
+      url: meta.apart ? '' : canonicalUrl(meta.url),
       createdAt: meta.createdAt,
       description: ok ? savedDescription(sessionTextOf(dir) ?? '') : '', // no text: compared with nothing
     };

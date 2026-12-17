@@ -150,23 +150,23 @@ function addCollisionRule(settings: Settings, rule: UrlRule | null): void {
   if (rules) writeUserConfig({ ...now, urlRules: rules, changedAt: new Date().toISOString() }, settings);
 }
 
-/** The rule the model gives the existing record, added to the configuration by itself (the browser gets it with its sync).
- * A failure only leaves the new page analysed anew: its kind in the journal (the error may quote the page). */
-async function settleCollision(settings: Settings, old: { url: string; text: string }, url: string): Promise<void> {
-  let rule: UrlRule | 'repeat' | null;
+/** The rule the model gives the existing record, added to the configuration by itself (the browser gets it with its sync),
+ * for the pages to come; what the call cost, added to the new analysis's. A failure makes the address alone a list: its kind
+ * in the journal (the error may quote the page). The new analysis is kept apart whatever happens here (`apart`). */
+async function settleCollision(settings: Settings, old: { url: string; text: string }, url: string): Promise<number | null> {
   try {
-    rule = await collisionRule(old, url, async (u, text) => {
+    const { rule, costUsd } = await collisionRule(old, url, async (u, text) => {
       const { system, user } = urlIdPrompt(u, text, getLang(), false);
       const r = await runStructured<UrlIdAnswer>(settings, system, user, URL_ID_SCHEMA);
       return { ...r.result, costUsd: r.costUsd };
     });
+    addCollisionRule(settings, rule);
+    return costUsd;
   } catch (e) {
-    // The address alone made a list: it joins nothing.
     console.warn(`id collision not settled: ${(e as Error)?.name ?? 'error'}`);
-    rule = listRule(url);
+    addCollisionRule(settings, listRule(url));
+    return null;
   }
-  // 'repeat': the same id, the same vacancy: it joins.
-  if (rule !== 'repeat') addCollisionRule(settings, rule);
 }
 
 /** An analysis made ahead for the Hirify queue and shown to the user (outside its window too): shown.json, the first time. */
@@ -212,15 +212,15 @@ async function analyzeOrRepeat(page: PageCapture, settings: Settings, { force, s
         const out = await runLlm(settings, system, user);
         const answered = Date.now();
         const processed = postProcess(out.result, out.warnings);
+        // Another role on a saved analysis's address: saved apart (its address joins nothing), the existing record's rule added.
         const old = collidingWith(sessionsDir, page, processed.result.vacancy.title, byAddress);
-        // Before it is saved and joined: the existing record's rule keeps the two apart.
-        if (old) await settleCollision(settings, { url: old.address || old.url, text: old.description }, page.url);
+        const ruleCost = old ? await settleCollision(settings, { url: old.address || old.url, text: old.description }, page.url) : null;
         const report = renderReport(processed);
         const answeredPage = { ...page, url: withRole(page.url, processed.result.vacancy) };
         const saved = saveSession({
           sessionsDir, page: answeredPage, system, user, rules, provider: settings.provider, model: out.model, effort: settings.effort,
-          durationMs: answered - started, raw: out.raw, processed, report, sourceOf: sessionIdOf(sessionsDir, sourceOf), costUsd: out.costUsd,
-          ahead, prompt: promptPrint(system), commit: VERSION.commit,
+          durationMs: answered - started, raw: out.raw, processed, report, sourceOf: sessionIdOf(sessionsDir, sourceOf),
+          costUsd: ruleCost && out.costUsd != null ? out.costUsd + ruleCost : out.costUsd, ahead, apart: !!old, prompt: promptPrint(system), commit: VERSION.commit,
         });
         const apps = joinFolder(saved, settings);
         const stored = Date.now();
@@ -332,16 +332,13 @@ export function analysisRoutes(app: Hono) {
         } catch (e) {
           error = messageOf(e);
         }
-      // Still a collision of ids (the browser could not keep a rule: before its first sync): the address alone made a list, so
-      // the new analysis joins nothing by it (shared/collision.ts).
-      if (processed && collidingWith(sessionsDir, item.page, processed.result.vacancy.title, findMatches(sessionsDir, item.page)))
-        addCollisionRule(settings, listRule(item.page.url));
       const { page, system, user, rules, effort, durationMs, clientId, raw } = item;
       const saved = saveSession({
         sessionsDir, page, system, user, rules, config: item.config, effort, durationMs, clientId, sourceOf: sessionIdOf(sessionsDir, item.sourceOf), raw, processed, error, provider: 'api',
         model: (raw as { model?: string } | undefined)?.model ?? item.model,
         report: processed && renderReport(processed),
-        costUsd: rawCost(raw),
+        // Another role on a saved analysis's address, as the browser found it (it settled the rule): kept apart; with that call's cost.
+        costUsd: item.apart?.costUsd ? (rawCost(raw) ?? 0) + item.apart.costUsd : rawCost(raw), apart: !!item.apart,
         at: new Date(Math.min(Date.parse(item.at), started)),
       });
       id = saved.id;

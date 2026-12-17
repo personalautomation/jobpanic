@@ -34,6 +34,8 @@ export interface SessionMeta {
   clientId?: string;
   /** Made ahead for the Hirify queue (hirify-prepare.ts): off the dashboard until shown (shown.json). */
   ahead?: boolean;
+  /** Another role on a saved analysis's address (a collision of ids, shared/collision.ts): its address joins nothing. */
+  apart?: boolean;
   /** The fingerprint of what the model got besides the vacancy (`promptPrint`): another one now means the prompt changed. */
   prompt?: string;
   /** The companion's code it was made with, for the record. */
@@ -63,6 +65,7 @@ interface SessionInput {
   /** The configuration the prompt was built from (a handoff's), else the one in effect: rules-snapshot/config.json. */
   config?: UserConfig;
   ahead?: boolean;
+  apart?: boolean;
   prompt?: string;
   commit?: string;
 }
@@ -117,6 +120,7 @@ export function saveSession(i: SessionInput): { id: string; dir: string } {
     costUsd: i.costUsd ?? undefined,
     clientId: i.clientId,
     ...(i.ahead && { ahead: true }),
+    ...(i.apart && { apart: true }),
     prompt: i.prompt,
     commit: i.commit,
   };

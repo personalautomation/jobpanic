@@ -28,6 +28,9 @@ export interface Handoff {
   /** The API message as received. */
   raw?: unknown;
   error?: string;
+  /** Another role on a saved analysis's address (a collision of ids, shared/collision.ts): kept apart, its address joining
+   * nothing; with what the call about the existing record's id cost (the browser settled its rule). */
+  apart?: { costUsd: number | null };
 }
 
 /** A saved analysis as the extension keeps it: enough to find the repeat and show it. */
@@ -54,7 +57,8 @@ export function isHandoff(v: any): v is Handoff {
     typeof v?.clientId === 'string' && /^[\w-]{8,64}$/.test(v.clientId) && typeof v.at === 'string' && !Number.isNaN(Date.parse(v.at)) &&
     typeof v.page?.url === 'string' && typeof v.page.description === 'string' && typeof v.model === 'string' &&
     typeof v.system === 'string' && typeof v.user === 'string' && (v.raw !== undefined || typeof v.error === 'string') &&
-    (v.sourceOf === undefined || typeof v.sourceOf === 'string') && (v.config === undefined || isConfig(v.config)) &&
+    (v.sourceOf === undefined || typeof v.sourceOf === 'string') &&
+    (v.apart === undefined || (!!v.apart && typeof v.apart === 'object' && (v.apart.costUsd === null || typeof v.apart.costUsd === 'number'))) && (v.config === undefined || isConfig(v.config)) &&
     (v.rules === undefined || (typeof v.rules === 'object' && Object.entries(v.rules).every(([f, t]) => KNOWN_RULE_FILES.includes(f) && typeof t === 'string')))
   );
 }

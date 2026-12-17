@@ -75,8 +75,8 @@ export function urlIdPrompt(url: string, text: string, lang: Lang, disputed = tr
 /** One rule a scope: the same host (case and www. ignored), and the same path or first path part. */
 export const sameScope = (a: UrlRule, b: UrlRule) => bareHost(a.host) === bareHost(b.host) && a.pathIs === b.pathIs && a.first === b.first;
 
-/** The sites whose keys are the code's (LinkedIn's jobs and posts, Gmail's letters): no rule changes them. */
-export const ownKeyed = (url: string) => isLinkedIn(url) || hostOf(url) === 'mail.google.com';
+/** The sites whose keys are the code's (LinkedIn's jobs and posts, Gmail's letters, Hirify's vacancies): no rule changes them. */
+export const ownKeyed = (url: string) => isLinkedIn(url) || hostOf(url) === 'mail.google.com' || hostOf(url) === 'hirify.me';
 
 /** The rule the answer proposes, or null when the code already reads the address so (compared with what it decides now, not
  * the model's word). Its scope: this page's exact host, and its very path (a list, one vacancy) or its first path part (the

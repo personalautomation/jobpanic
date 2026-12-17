@@ -46,7 +46,7 @@ export function mailRoutes(app: Hono) {
     // Each with this companion's analyses of its page (newest last).
     const sessions = Array.isArray(given) && given.length ? savedSessions(sessionsDirOf(settings)).filter((x) => x.ok) : [];
     const hirify = (Array.isArray(given) ? given.filter(isHirifyApplication) : []).map((h) => ({
-      ...h, sessionIds: sessions.filter((x) => !!vacancyKey(h.url) && canonicalUrl(x.url) === vacancyKey(h.url)).map((x) => x.id).sort(),
+      ...h, sessionIds: sessions.filter((x) => !!vacancyKey(h.url) && canonicalUrl(x.address || x.url) === vacancyKey(h.url)).map((x) => x.id).sort(),
       companyHere: sessions.some((x) => sameCompany(x.company, h.company)),
     }));
     try {

@@ -247,12 +247,13 @@ export const rulePath = (u: URL) => {
 
 /** The user's rule for this address (docs/config.md): an 'idParam' or 'idPath' rule for its first part that finds its id here
  * (its parameter is in the address, the path has that part) first, else a 'list' or 'job' rule for this very path (routeOf
- * included), else an id rule of the first part that finds none: the page is then a list (namesOneJob; a wrong join is worse
- * than a missed repeat). */
+ * included), else the user's own id rule of the first part that finds none: the page is then a list (namesOneJob; a wrong
+ * join is worse than a missed repeat). One added by a collision that finds none decides nothing: it was made from one
+ * record, its whole first part is not known to be lists. */
 export function ownRule(u: URL): UrlRule | undefined {
   const rules = userRules(u.hostname);
   const ids = rules.filter((r) => (r.kind === 'idParam' || r.kind === 'idPath') && r.first!.toLowerCase() === firstPart(u));
-  return ids.find((r) => !!ruleKey(r, u)) ?? rules.find((r) => (r.kind === 'list' || r.kind === 'job') && r.pathIs!.toLowerCase() === rulePath(u)) ?? ids[0];
+  return ids.find((r) => !!ruleKey(r, u)) ?? rules.find((r) => (r.kind === 'list' || r.kind === 'job') && r.pathIs!.toLowerCase() === rulePath(u)) ?? ids.find((r) => !r.collision);
 }
 
 /**

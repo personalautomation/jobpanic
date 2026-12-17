@@ -54,44 +54,45 @@ async function recall(s: Settings, page: PageCapture, since?: string): Promise<L
   return data ? { ...data, clientId, cached: true, cachedAt: match.createdAt, cachedBy: repeatByOf(match) } : null;
 }
 
-/** After the analysis: a saved one found by its address alone whose role (the models' titles) is another one is a collision of
- * ids; the existing record gets its rule before the new analysis goes to the companion, which joins by the keys. */
-async function afterAnalysis(s: Settings, page: PageCapture, title: string): Promise<void> {
+/** After the analysis: a saved one found by its address alone whose role (the models' titles) is another one: a collision of
+ * ids (shared/collision.ts). */
+async function collidingWith(page: PageCapture, title: string): Promise<Analysed | undefined> {
   const rows = await store.listVacancies();
   for (const m of matchAnalysed(rows, page).filter((m) => addressOnly(m, page.url))) {
     const old = rows.find((r) => r.id === m.sessionId);
-    if (old && collides(m, title, (await store.getAnswer(m.sessionId))?.result.vacancy.title ?? '', page.url))
-      return void (await settleCollision(s, { url: old.address || old.url, text: old.description }, page.url));
+    if (old && collides(m, title, (await store.getAnswer(m.sessionId))?.result.vacancy.title ?? '', page.url)) return old;
   }
 }
 
-/** The rule the model gives the existing record, added to the browser's configuration by itself and sent to the companion
- * before the page goes there (without the API key the companion analyses it). When the model or the companion fails, the
- * address alone is made a list (listRule); the companion makes it so too, when an analysis it saves still collides (/handoff). */
-async function settleCollision(s: Settings, old: { url: string; text: string }, url: string): Promise<void> {
-  // Before the first sync no rule can be kept (editRules): no paid call; the companion settles it when the page reaches it.
+/** The rule the model gives the existing record, added to the browser's configuration by itself and sent to the companion,
+ * for the pages to come; what the call cost (null: none made). When the model or the companion fails, the address alone is made
+ * a list (listRule). The new analysis is kept apart whatever happens here (`apart`). */
+async function settleCollision(s: Settings, old: { url: string; text: string }, url: string): Promise<number | null> {
+  // Before the first sync no rule can be kept (editRules): no paid call.
   const mine = await storedConfig();
-  if (!mine) return;
-  let rule: UrlRule | 'repeat' | null;
+  if (!mine) return null;
+  let rule: UrlRule | null;
+  let cost: number | null = null;
   try {
-    rule = await collisionRule(old, url, (u, text) => askUrlId(s, u, text, false));
+    ({ rule, costUsd: cost } = await collisionRule(old, url, (u, text) => askUrlId(s, u, text, false)));
   } catch (e) {
     void logProblem('id collision not settled', e, { site: hostOf(url) });
     rule = listRule(url);
   }
-  // 'repeat': the same id, the same vacancy: it joins.
-  const rules = rule && rule !== 'repeat' && withCollision(mine.urlRules ?? [], rule);
-  if (!rules) return;
-  try {
-    await editRules(() => rules);
-    await syncConfig(s);
-  } catch (e) {
-    void logProblem('id collision not settled', e, { site: hostOf(url) });
-  }
+  const rules = rule && withCollision(mine.urlRules ?? [], rule);
+  if (rules)
+    try {
+      await editRules(() => rules);
+      await syncConfig(s);
+    } catch (e) {
+      void logProblem('id collision not settled', e, { site: hostOf(url) });
+    }
+  return cost;
 }
 
-const entryOf = (item: Pick<Handoff, 'page' | 'at' | 'clientId'>, data: MemoryEntry['data']): MemoryEntry => ({
-  id: data.sessionId, clientId: item.clientId, url: canonicalUrl(item.page.url), address: item.page.url, createdAt: item.at, description: item.page.description.trim(), data,
+/** Another role on a saved analysis's address (`apart`): its address finds and joins nothing, only its text. */
+const entryOf = (item: Pick<Handoff, 'page' | 'at' | 'clientId' | 'apart'>, data: MemoryEntry['data']): MemoryEntry => ({
+  id: data.sessionId, clientId: item.clientId, url: item.apart ? '' : canonicalUrl(item.page.url), address: item.apart ? '' : item.page.url, createdAt: item.at, description: item.page.description.trim(), data,
 });
 
 /**
@@ -143,8 +144,9 @@ async function analyze(s: Settings, page: PageCapture, sourceOf?: string): Promi
     item.durationMs = Date.now() - started;
     item.at = new Date().toISOString();
     const processed = processRaw(item.raw, item.config);
-    // A broken memory must not lose the paid answer.
-    await afterAnalysis(s, page, processed.result.vacancy.title).catch((e) => logProblem('id collision not settled', e, { site: hostOf(page.url) }));
+    // Another role on a saved analysis's address: kept apart (a broken memory must not lose the paid answer).
+    const old = await collidingWith(page, processed.result.vacancy.title).catch((e) => void logProblem('id collision not settled', e, { site: hostOf(page.url) }));
+    if (old) item.apart = { costUsd: null };
     item.page = { ...page, url: withRole(page.url, processed.result.vacancy) };
     const data = { sessionId: item.clientId, sessionPath: '', model: (item.raw as { model: string }).model, ...processed, report: renderReport(processed) };
     // The answer is shown even when it could not be stored (a full disk).
@@ -153,6 +155,11 @@ async function analyze(s: Settings, page: PageCapture, sourceOf?: string): Promi
       answer: (item.raw as { content: Block[] }).content,
     };
     const unsaved = await store.addAnalysis(item, entryOf(item, data), context).then(() => undefined, (e) => (void logProblem('analysis not stored', e, { sessionId: item.clientId }), true));
+    // Stored and queued first (the paid answer is kept); then the existing record's rule, before the queue goes, its cost the analysis's.
+    if (old && item.apart) {
+      item.apart.costUsd = await settleCollision(s, { url: old.address || old.url, text: old.description }, page.url);
+      if (!unsaved && item.apart.costUsd !== null) await store.addAnalysis(item).catch((e) => logProblem('analysis not stored', e, { sessionId: item.clientId }));
+    }
     if (!unsaved) prepLater(s); // its form, when its score is high enough
     return { data: { ...data, clientId: item.clientId, cached: false }, unsaved };
   } catch (e) {

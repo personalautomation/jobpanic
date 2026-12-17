@@ -1,8 +1,8 @@
 // A collision of ids (the user's idea, 2026-12-17): a new page has a saved analysis's key, but another text, and after its
 // analysis another role (the two models' titles: the user's decision, the model tells the vacancy's title, not the page's
-// heading). The address then does not tell the two apart: the model is asked about the EXISTING record (its own address and
-// text, nothing else: CLAUDE.md) where its id is, the rule it gives is added to the configuration by itself, and the new
-// analysis is kept apart, never joined by the shared key (docs/vacancies.md).
+// heading). The new analysis is then kept apart: its address joins nothing (`apart` in its meta), whatever becomes of the
+// rule. For the pages to come, the model is asked about the EXISTING record (its own address and text, nothing else:
+// CLAUDE.md) where its id is, and the rule it gives is added to the configuration by itself (docs/vacancies.md).
 import { type Match, SAME_SIMILARITY } from './match.ts';
 import { type UrlIdReply, ownKeyed, ruleOf, ruleProblem, sameScope } from './url-id.ts';
 import { type UrlRule, canonicalUrl, hostOf, ownRule, ruleKey, rulePath, sharedAtsHost } from './urls.ts';
@@ -43,22 +43,19 @@ export function withCollision(rules: UrlRule[], r: UrlRule): UrlRule[] | null {
 }
 
 /**
- * The rule that tells the existing record from the new page: the model's (the id in a parameter or a path part, or a list),
- * when it is valid on the old page and gives the two other keys; 'repeat' when it gives them the same one (the record's id is
- * the shared one: the new analysis is of the same vacancy, it joins); else this very address made a list (listRule). Null:
- * no rule (asked before, or the address keeps job parameters).
+ * The rule that tells the existing record from the pages to come: the model's (the id in a parameter or a path part, or a
+ * list), when it is valid on the old page and gives the two other keys; else this very address made a list (listRule; none
+ * when its key keeps job parameters). With what the call cost (null: no call: a rule made from a collision already decides
+ * the address).
  */
-export async function collisionRule(old: { url: string; text: string }, newUrl: string, ask: (url: string, text: string) => Promise<UrlIdReply>): Promise<UrlRule | 'repeat' | null> {
+export async function collisionRule(old: { url: string; text: string }, newUrl: string, ask: (url: string, text: string) => Promise<UrlIdReply>): Promise<{ rule: UrlRule | null; costUsd: number | null }> {
   // Asked once: a rule made from a collision already decides this address (an older record keeps the key it was saved with).
-  if (!hostOf(newUrl) || ownRule(new URL(newUrl))?.collision) return null;
+  if (!hostOf(newUrl) || ownRule(new URL(newUrl))?.collision) return { rule: null, costUsd: null };
   const a = await ask(old.url, old.text);
   const r = ruleOf(a, old.url);
-  if (r && !ruleProblem(r, a, old.url)) {
-    const [o, n] = [new URL(old.url), new URL(newUrl)];
-    if (r.kind === 'idParam' || r.kind === 'idPath') return ruleKey(r, o) === ruleKey(r, n) ? 'repeat' : { ...r, collision: { costUsd: a.costUsd } };
-    if (r.kind === 'list') return canonicalUrl(newUrl).includes('?') ? null : { ...r, collision: { costUsd: a.costUsd } };
-  }
-  return listRule(newUrl, a.why, a.costUsd);
+  const [o, n] = [new URL(old.url), new URL(newUrl)];
+  const separates = r && !ruleProblem(r, a, old.url) && (r.kind === 'list' ? !canonicalUrl(newUrl).includes('?') : r.kind !== 'job' && ruleKey(r, o) !== ruleKey(r, n));
+  return { rule: r && separates ? { ...r, collision: { costUsd: a.costUsd } } : listRule(newUrl, a.why, a.costUsd), costUsd: a.costUsd };
 }
 
 /** The rules with this one first, in place of the one for its scope. */

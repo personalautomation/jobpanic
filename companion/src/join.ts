@@ -18,7 +18,8 @@ import { savedSessions, vacancyGroup } from './vacancy-match.ts';
  * group (the page's own lookup), or a row shown without a folder could not be joined.
  */
 export function listingFolder(apps: ApplicationRef[], sessionsDir: string, id: string): ApplicationRef | undefined {
-  const url = savedSessions(sessionsDir).find((s) => s.id === id)?.url ?? '';
+  const s = savedSessions(sessionsDir).find((x) => x.id === id);
+  const url = s ? canonicalUrl(s.address || s.url) : ''; // by the rules in effect
   return listing(apps, id) ?? apps.find((a) => hasAddress(a, url));
 }
 

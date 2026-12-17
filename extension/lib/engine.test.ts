@@ -147,6 +147,24 @@ describe('without the companion', () => {
     expect((await recall(page('https://q.com/jobs/pm'))).cached).toBe(true); // the same text still does
   });
 
+  it("keeps two roles apart, never joined by the shared address, also when the user's own rule decides it", async () => {
+    const { DEFAULT_CONFIG } = await import('../../shared/default-config.ts');
+    const mine = { host: 'q.com', pathIs: '/jobs/pm', kind: 'job' as const };
+    stored.userConfig = { ...DEFAULT_CONFIG, urlRules: [mine], changedAt: '2026-01-01T00:00:00Z' };
+    await analyze(page('https://q.com/jobs/pm'));
+    const replies = [
+      sse(JSON.stringify({ ...ANSWER, vacancy: { ...ANSWER.vacancy, title: 'Data Engineer' } })),
+      sse(JSON.stringify({ one_vacancy: true, where: 'whole_path', param: '', part: 0, id: 'jobs/pm', why: 'w' })),
+    ];
+    apiReply = () => replies.shift()!;
+    const { data } = await analyze(page('https://q.com/jobs/pm', words('other')));
+    expect(stored.userConfig.urlRules).toEqual([mine]); // the user's own rule is never replaced
+    const store = await import('./store.ts');
+    const item = (await store.listOutbox()).find((i) => i.clientId === data.clientId)!;
+    expect(item.apart).toBeDefined(); // the companion saves it apart
+    expect((await store.listVacancies()).find((r) => r.clientId === data.clientId)).toMatchObject({ url: '', address: '' });
+  });
+
   it('finds for an original posting only what was made since its tab was opened, however similar the older one is', async () => {
     const text = words('alpha');
     await analyze(page('https://linkedin.com/jobs/view/5', text));
