@@ -356,9 +356,10 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .settings .telegram { margin-top: 28px; border-top: 1px solid var(--line); padding-top: 8px; }
 .settings .telegram input { font: inherit; padding: 6px 8px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--fg); flex: 1; min-width: 0; }
 .settings .telegram .row { margin: 8px 0; gap: 8px; }
-.accept-row .telegram-send { flex-basis: 100%; min-width: 0; }
+.accept-row .telegram-send { flex-basis: 100%; }
+.telegram-send { overflow-wrap: anywhere; }
 .telegram-send label { display: block; margin: 2px 0; }
-.telegram-send .caption { white-space: pre-wrap; overflow-wrap: anywhere; margin: 4px 0; padding: 6px 8px; border-left: 3px solid var(--line); color: var(--muted); font: inherit; }
+.telegram-send .caption { white-space: pre-wrap; margin: 4px 0; padding: 6px 8px; border-left: 3px solid var(--line); color: var(--muted); font: inherit; }
 .dashboard .vacancies .title-edit { flex-wrap: nowrap; gap: 4px; }
 .dashboard .vacancies .title-edit input { flex: 1; min-width: 12em; }
 .vacancies .acts button.danger { background: #fdecea; border-color: #e5534b; color: #b42318; }
