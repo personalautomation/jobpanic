@@ -304,7 +304,8 @@ function Vacancy() {
               e.analysis === main ? (
                 // Its report is with the vacancy's text, its buttons at the top.
                 <div>
-                  <b className="q"><AnalysisLink id={e.analysis.id} here={here} /></b> <a className="small" href="#analysis">{tr('показать отчёт', 'show the report')}</a>
+                  <b className="q"><AnalysisLink id={e.analysis.id} here={here} /></b> {/* Not an anchor: the address, which a tab asking for an outcome reopens, stays without a hash. */}
+                  <button className="linklike small" onClick={() => document.getElementById('analysis')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{tr('показать отчёт', 'show the report')}</button>
                 </div>
               ) : (
                 <details>
