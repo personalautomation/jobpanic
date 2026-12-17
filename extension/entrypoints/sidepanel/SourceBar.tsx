@@ -60,7 +60,7 @@ export function SourceBar({ d, page, link, from }: { d: AnalyzeResponse; page: P
 
   /** In the tab, never in the panel itself; a click with a modifier is the browser's (a new tab, a window). */
   const toTab = (e: React.MouseEvent, url: string) => {
-    if (!TAB_ID || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    if (!TAB_ID || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     void browser.tabs.update(TAB_ID, { url });
   };
