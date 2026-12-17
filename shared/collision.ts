@@ -7,13 +7,14 @@ import { type UrlIdReply, ownKeyed, ruleOf, ruleProblem, sameScope } from './url
 import { type UrlRule, hostOf, ownRule, ruleKey, rulePath, sharedAtsHost } from './urls.ts';
 
 const words = (t: string) => new Set(t.toLowerCase().normalize('NFKC').split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1));
-/** Two titles of one role: most words of the shorter are in the other. An unknown one is not the same (the text decides). */
+/** Two titles of one role: every word of one is in the other ("Project Manager" and "Project Manager IT"; the user's rule,
+ * 2026-12-17). An unknown one is not the same (the text decides). */
 export function sameTitle(a: string, b: string): boolean {
   const x = words(a);
   const y = words(b);
   if (!x.size || !y.size) return false;
   const [small, big] = x.size <= y.size ? [x, y] : [y, x];
-  return [...small].filter((w) => big.has(w)).length / small.size >= 0.6;
+  return [...small].every((w) => big.has(w));
 }
 
 /** A repeat found by its address alone (its text is not the same vacancy's) whose role is another one. */

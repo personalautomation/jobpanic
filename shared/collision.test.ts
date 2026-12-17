@@ -11,6 +11,8 @@ describe('a collision of ids', () => {
   it('is a repeat by its address alone, of another role (an unknown title: the text decides)', () => {
     const byUrl = { sessionId: 's', createdAt: '', similarity: 0.3, sameUrl: true, same: true };
     expect(sameTitle('Senior Project Manager', 'Senior Project Manager (m/f/d) - Remote')).toBe(true);
+    expect(sameTitle('Project Manager', 'Project Manager IT')).toBe(true);
+    expect(sameTitle('Senior Project Manager', 'Project Manager IT')).toBe(false);
     expect(collides(byUrl, 'Data Engineer', 'Senior Project Manager')).toBe(true);
     expect(collides(byUrl, 'Project Manager', 'Project Manager')).toBe(false); // the same role: the rules decide, as before
     expect(collides(byUrl, '', 'Project Manager')).toBe(true);
