@@ -98,7 +98,7 @@ export type EngineRequest =
   /** "↗ Apply" in the Hirify window (id: session id or clientId): its form is prepared whatever its score. */
   | { op: 'prepFor'; id: string }
   /** The form prepared for the page at `url`, or null. */
-  | { op: 'formPrep'; url: string }
+  | { op: 'formPrep'; url: string; analysis?: string }
   /** «Неверно» beside the vacancy's id: the model reads this page's address and text (shared/url-id.ts). */
   | { op: 'urlId'; url: string; text: string };
 
@@ -139,7 +139,8 @@ export const searchBoards = (company: string, title: string) => ask<Candidate[]>
 export const searchWebDirect = (id: string, vacancy: WebVacancy) => ask<WebSearch | Refused>({ op: 'web', id, vacancy });
 export const prepareFormFor = (id: string) => ask<void>({ op: 'prepFor', id }).catch((e) => logProblem('form not prepared', e));
 export const prepareFormsNow = () => ask<void>({ op: 'prepForms' }).catch((e) => logProblem('forms not prepared', e));
-export const formPrepFor = (url: string) => ask<PreparedForm | null>({ op: 'formPrep', url });
+/** `analysis`: the session id or clientId of the analysis shown, when known (its own form only). */
+export const formPrepFor = (url: string, analysis?: string) => ask<PreparedForm | null>({ op: 'formPrep', url, analysis });
 export const askUrlId = (url: string, text: string) => ask<UrlIdReply>({ op: 'urlId', url, text });
 export const saveSource = (id: string, result: SourceResult) =>
   ask<void>({ op: 'source', id, result }).catch((e) => logProblem('source not saved', e));

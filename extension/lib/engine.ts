@@ -68,17 +68,19 @@ async function collidingWith(page: PageCapture, title: string): Promise<Analysed
  * for the pages to come; what the call cost (null: none made). When the model or the companion fails, the address alone is made
  * a list (listRule). The new analysis is kept apart whatever happens here (`apart`). */
 async function settleCollision(s: Settings, old: { url: string; text: string }, url: string): Promise<number | null> {
-  // Before the first sync no rule can be kept (editRules): no paid call.
-  const mine = await storedConfig();
-  if (!mine) return null;
   let rule: UrlRule | null;
   let cost: number | null = null;
+  let mine: Awaited<ReturnType<typeof storedConfig>> = undefined;
   try {
+    // Before the first sync no rule can be kept (editRules): no paid call.
+    mine = await storedConfig();
+    if (!mine) return null;
     ({ rule, costUsd: cost } = await collisionRule(old, url, (u, text) => askUrlId(s, u, text, false)));
   } catch (e) {
     void logProblem('id collision not settled', e, { site: hostOf(url) });
     rule = listRule(url);
   }
+  if (!mine) return cost;
   const rules = rule && withCollision(mine.urlRules ?? [], rule);
   if (rules)
     try {
@@ -165,6 +167,8 @@ async function analyze(s: Settings, page: PageCapture, sourceOf?: string): Promi
       try {
         item.apart.costUsd = await settleCollision(s, { url: old.address || old.url, text: old.description }, page.url);
         if (!unsaved && item.apart.costUsd !== null) await store.addAnalysis(item).catch((e) => logProblem('analysis not stored', e, { sessionId: item.clientId }));
+      } catch (e) {
+        void logProblem('id collision not settled', e, { site: hostOf(page.url) }); // the paid answer stays shown and queued
       } finally {
         settling.delete(item.clientId);
       }
@@ -795,7 +799,7 @@ export async function handle(m: EngineRequest): Promise<unknown> {
       case 'prepForms': return prepNow(s);
       // The analysis may have come from the companion just now (made ahead): memory first, as the timer does.
       case 'prepFor': return wantPrep(m.id).then(() => prepNow(s));
-      case 'formPrep': return store.listPreps().then((all) => prepForUrl(all, m.url) ?? null);
+      case 'formPrep': return store.listPreps().then((all) => prepForUrl(all, m.url, m.analysis) ?? null);
       case 'urlId': return askUrlId(s, m.url, m.text);
       // Stored, then sent in the background: the panel need not wait for the whole queue.
       case 'source': return store.addSearch(m.id, { source: m.result }).then(flushLater);

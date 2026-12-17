@@ -196,10 +196,11 @@ async function analyzeOrRepeat(page: PageCapture, settings: Settings, { force, s
     const received = Date.now();
     // Only the sessions (in memory) are searched before the model call; the vacancy folder (read from the
     // slow disk) is needed only to answer a repeat, or after the model's answer.
-    const found = force ? [] : findMatches(sessionsDir, page);
-    // Found by its address alone, its text another: analysed, then the titles tell (a collision of ids, shared/collision.ts).
+    const found = findMatches(sessionsDir, page);
+    // Found by its address alone, its text another: analysed, then the titles tell (a collision of ids, shared/collision.ts);
+    // also when forced, which only skips the repeat's answer.
     const byAddress = found.filter((m) => addressOnly(m, page.url));
-    const matches = found.filter((m) => !addressOnly(m, page.url));
+    const matches = force ? [] : found.filter((m) => !addressOnly(m, page.url));
     const matchBeforeMs = Date.now() - received;
     const repeat = repeatOf(matches, since);
     if (repeat) {

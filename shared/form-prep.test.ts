@@ -37,6 +37,13 @@ describe('the page of a prepared form', () => {
     expect(prepForUrl(all, 'https://acme.com/jobs/1/apply')?.at).toBe('2026-12-02');
     expect(prepForUrl(all, 'https://acme.com/jobs/2')).toBeUndefined();
   });
+  it('is only the shown analysis\'s when it is known: another vacancy\'s on the same address is never offered', () => {
+    const pm: PreparedForm = { id: 'c-pm', sessionId: 's-pm', at: '2026-12-02', status: 'ready', startUrl: 'https://acme.com/jobs/pm', fields: [] };
+    expect(prepForUrl([pm], 'https://acme.com/jobs/pm', 'c-data')).toBeUndefined();
+    expect(prepForUrl([pm], 'https://acme.com/jobs/pm', 's-pm')).toBe(pm);
+    expect(prepForUrl([pm], 'https://acme.com/jobs/pm', 'c-pm')).toBe(pm);
+    expect(prepForUrl([pm], 'https://acme.com/jobs/pm')).toBe(pm);
+  });
 });
 
 describe('pickOption', () => {

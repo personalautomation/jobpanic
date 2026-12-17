@@ -96,12 +96,15 @@ export function jobKey(url: string): string {
   return namesOneJob(key) ? key : '';
 }
 
-/** The prepared form for the page a tab shows: by the job's or the form's address. */
-export function prepForUrl(preps: PreparedForm[], url: string): PreparedForm | undefined {
+/**
+ * The prepared form for the page a tab shows: by the job's or the form's address, and, when the analysis shown is known (its
+ * session id or clientId), only that analysis's: another vacancy's on the same address is never offered.
+ */
+export function prepForUrl(preps: PreparedForm[], url: string, analysis?: string): PreparedForm | undefined {
   const key = postingKey(url);
   if (!key) return undefined;
   return preps
-    .filter((p) => p.status === 'ready' && [p.startUrl, p.formUrl].some((u) => u && postingKey(u) === key))
+    .filter((p) => p.status === 'ready' && (!analysis || p.id === analysis || p.sessionId === analysis) && [p.startUrl, p.formUrl].some((u) => u && postingKey(u) === key))
     .sort((a, b) => b.at.localeCompare(a.at))[0];
 }
 
