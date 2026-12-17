@@ -19,7 +19,7 @@ export function VacancyId({ url, text }: { url: string; text: string }) {
   const [error, setError] = useState('');
   const [added, setAdded] = useState(false);
   const [, setEdits] = useState(0); // the id is read again after a rule is added or removed
-  // LinkedIn's and Gmail's keys are the code's (a job's id, a post's role, a thread): no rule changes them.
+  // LinkedIn's, Gmail's and Hirify's keys are the code's (a job's id, a post's role, a thread, a slug): no rule changes them.
   if (!isLink(url) || ownKeyed(url)) return null;
   const id = vacancyIdOf(url);
   const own = ownRule(new URL(url));

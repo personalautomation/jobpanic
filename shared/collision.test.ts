@@ -57,6 +57,14 @@ describe('a collision of ids', () => {
     expect((await collisionRule({ url: 'https://acme.com/careers/view?id=5', text: 'x' }, 'https://acme.com/careers/view?id=5', answer({ id: 'careers/view' }))).rule).toBeNull();
     expect(listRule('https://acme.com/careers/pm')).toMatchObject({ host: 'acme.com', pathIs: '/careers/pm', kind: 'list' });
   });
+  it('asks the model once a scope: a collision rule of this host and first part stops a second call', async () => {
+    const first = await collisionRule({ url: 'https://p.com/jobs/123?src=7', text: 'x' }, 'https://p.com/jobs/123?src=8', answer({ where: 'param', param: 'src', id: '7' }));
+    setConfig({ ...DEFAULT_CONFIG, urlRules: withRule([], first.rule as UrlRule) });
+    let asked = 0;
+    const ask = async () => (asked++, await answer({})());
+    expect(await collisionRule({ url: 'https://p.com/jobs/9', text: 'x' }, 'https://p.com/jobs/9', ask)).toEqual({ rule: null, costUsd: null });
+    expect(asked).toBe(0);
+  });
   it("never replaces the user's own rule of that scope", () => {
     const mine: UrlRule = { host: 'q.com', pathIs: '/jobs/pm', kind: 'job' };
     expect(withCollision([mine], listRule('https://q.com/jobs/pm')!)).toBeNull();

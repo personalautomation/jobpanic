@@ -1,5 +1,5 @@
 import path from 'node:path';
-import { type Analysed, type Match, matchAnalysed } from '../../shared/match.ts';
+import { type Analysed, type Match, matchAddress, matchAnalysed } from '../../shared/match.ts';
 import { canonicalUrl, vacancyKey } from '../../shared/urls.ts';
 import { store } from './store.ts';
 import { metaOf, sessionTextOf } from './session-docs.ts';
@@ -50,13 +50,14 @@ function savedSession(meta: SessionMeta, dir: string): SavedSession {
       ok,
       title: meta.title ?? '',
       company: meta.company ?? '',
+      address: meta.url ?? '',
       // Another role on a saved analysis's address (a collision of ids): its address finds and joins nothing, only its text.
-      address: meta.apart ? '' : meta.url ?? '',
+      ...(meta.apart && { apart: true }),
       sourceOf: meta.sourceOf,
       clientId: meta.clientId,
       ...(meta.ahead === true && { ahead: true }),
       ...(typeof meta.prompt === 'string' && { prompt: meta.prompt }),
-      url: meta.apart ? '' : canonicalUrl(meta.url),
+      url: canonicalUrl(meta.url),
       createdAt: meta.createdAt,
       description: ok ? savedDescription(sessionTextOf(dir) ?? '') : '', // no text: compared with nothing
     };
@@ -93,7 +94,7 @@ export function vacancyGroup(sessionsDir: string, ids: string[]): { sessions: Sa
   const keyOf = new Map<string, string>(); // a key costs regular expressions: once an address
   const key = (url: string) => keyOf.get(url) ?? keyOf.set(url, vacancyKey(url)).get(url)!;
   // A list's address joins none; by the rules in effect, from the address as captured.
-  const keysOf = (s: SavedSession) => [s.id, s.sourceOf, (s.address || s.url) && key(s.address || s.url)].filter((k) => !!k) as string[];
+  const keysOf = (s: SavedSession) => [s.id, s.sourceOf, matchAddress(s) && key(matchAddress(s))].filter((k) => !!k) as string[];
   const keys = new Set(ids);
   const sessions: SavedSession[] = [];
   let left = savedSessions(sessionsDir).filter((s) => s.ok);
@@ -106,7 +107,10 @@ export function vacancyGroup(sessionsDir: string, ids: string[]): { sessions: Sa
   return { sessions, ids: [...keys] }; // the addresses among them are no session's id
 }
 
-/** Earlier successful analyses of this vacancy or similar ones, best first. */
-export function findMatches(sessionsDir: string, page: { url: string; description: string }, excludeId?: string): Match[] {
-  return matchAnalysed(savedSessions(sessionsDir).filter((s) => s.ok && s.id !== excludeId), page);
+/** Earlier successful analyses of this vacancy or similar ones, best first. The page of an analysis kept apart (`excludeId`'s,
+ * a collision of ids) matches by its text only. */
+export function findMatches(sessionsDir: string, page: { url: string; description: string; apart?: boolean }, excludeId?: string): Match[] {
+  const all = savedSessions(sessionsDir);
+  const apart = page.apart || !!all.find((s) => s.id === excludeId)?.apart;
+  return matchAnalysed(all.filter((s) => s.ok && s.id !== excludeId), { ...page, apart });
 }

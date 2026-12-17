@@ -10,7 +10,7 @@ import { once } from '../../../shared/once.ts';
 import { type UrlRule, canonicalUrl, withRole } from '../../../shared/urls.ts';
 import { type SentBefore, isNamed, sentTo } from '../../../shared/company.ts';
 import { type ChatContext, type SavedTurn, isSavedTurn, mergeTurns, savedTurn } from '../../../shared/chat.ts';
-import { isHandoff, type MemoryEntry, processRaw } from '../../../shared/handoff.ts';
+import { type Handoff, isHandoff, type MemoryEntry, processRaw } from '../../../shared/handoff.ts';
 import { type Match, type SeenMatch, matchAnalysed, repeatByOf, repeatOf, tooShort } from '../../../shared/match.ts';
 import { rawCost } from '../../../shared/price.ts';
 import { type PageCapture, buildPromptFrom } from '../../../shared/prompt.ts';
@@ -44,7 +44,8 @@ async function previousInfo(id: string, all: Match[], settings: Folders, page: P
   // Only the same vacancy (not merely similar ones); linked pages are the same.
   const sameIds = all.filter((m) => m.same).map((m) => m.sessionId);
   const { ids } = vacancyGroup(sessionsDir, [id, ...sameIds]);
-  const here = canonicalUrl(page.url);
+  // Kept apart (a collision of ids): its address finds no folder.
+  const here = savedSessions(sessionsDir).find((s) => s.id === id)?.apart ? '' : canonicalUrl(page.url);
   ids.push(...apps.filter((a) => hasAddress(a, here)).flatMap((a) => a.app.sessionIds));
   const others = apps.filter((a) => a.folder !== ref?.folder).map((other) => ({ ...other.app, other }));
   const sent = await Promise.all(
@@ -142,6 +143,11 @@ function collidingWith(sessionsDir: string, page: PageCapture, title: string, ma
   const all = savedSessions(sessionsDir);
   return matches.map((m) => ({ m, old: all.find((x) => x.id === m.sessionId) })).find(({ m, old }) => old && collides(m, title, old.title, page.url))?.old;
 }
+
+/** Another role on a saved analysis's address, at /handoff: as the browser found it (it settled the rule), or as this side
+ * finds it among analyses the browser may not know (then no rule: the model is not asked here). Kept apart either way. */
+export const keptApart = (sessionsDir: string, item: Pick<Handoff, 'page' | 'apart'>, title?: string) =>
+  !!item.apart || (!!title && !!collidingWith(sessionsDir, item.page, title, findMatches(sessionsDir, item.page)));
 
 /** A rule added to the configuration by itself (shared/collision.ts), unless the user's own rule has its scope. */
 function addCollisionRule(settings: Settings, rule: UrlRule | null): void {
@@ -288,7 +294,7 @@ export function analysisRoutes(app: Hono) {
     const entries = missing.slice(0, 50).flatMap((s): MemoryEntry[] => {
       try {
         const shown = s.ahead ? shownAt(path.join(sessionsDir, s.id)) : undefined;
-        return [{ id: s.id, clientId: s.clientId, url: s.url, address: s.address, createdAt: s.createdAt, description: s.description, ...(s.ahead && { ahead: true }), ...(shown && { shownAt: shown }), data: savedAnswer(sessionsDir, s.id).data }];
+        return [{ id: s.id, clientId: s.clientId, url: s.url, address: s.address, createdAt: s.createdAt, description: s.description, ...(s.apart && { apart: true }), ...(s.ahead && { ahead: true }), ...(shown && { shownAt: shown }), data: savedAnswer(sessionsDir, s.id).data }];
       } catch {
         return [];
       }
@@ -333,12 +339,14 @@ export function analysisRoutes(app: Hono) {
           error = messageOf(e);
         }
       const { page, system, user, rules, effort, durationMs, clientId, raw } = item;
+      const apart = keptApart(sessionsDir, item, processed?.result.vacancy.title);
+      const cost = rawCost(raw);
       const saved = saveSession({
         sessionsDir, page, system, user, rules, config: item.config, effort, durationMs, clientId, sourceOf: sessionIdOf(sessionsDir, item.sourceOf), raw, processed, error, provider: 'api',
         model: (raw as { model?: string } | undefined)?.model ?? item.model,
         report: processed && renderReport(processed),
-        // Another role on a saved analysis's address, as the browser found it (it settled the rule): kept apart; with that call's cost.
-        costUsd: item.apart?.costUsd ? (rawCost(raw) ?? 0) + item.apart.costUsd : rawCost(raw), apart: !!item.apart,
+        // With the collision call's cost; an unknown cost stays unknown.
+        costUsd: item.apart?.costUsd && cost != null ? cost + item.apart.costUsd : cost, apart,
         at: new Date(Math.min(Date.parse(item.at), started)),
       });
       id = saved.id;

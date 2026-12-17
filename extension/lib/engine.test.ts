@@ -162,7 +162,11 @@ describe('without the companion', () => {
     const store = await import('./store.ts');
     const item = (await store.listOutbox()).find((i) => i.clientId === data.clientId)!;
     expect(item.apart).toBeDefined(); // the companion saves it apart
-    expect((await store.listVacancies()).find((r) => r.clientId === data.clientId)).toMatchObject({ url: '', address: '' });
+    // It keeps its address; only matching ignores it: the old text is still found by it, the new one by its text alone.
+    expect((await store.listVacancies()).find((r) => r.clientId === data.clientId)).toMatchObject({ address: 'https://q.com/jobs/pm', apart: true });
+    expect((await recall(page('https://q.com/jobs/pm'))).sessionId).not.toBe(data.clientId);
+    expect((await recall(page('https://q.com/jobs/pm', words('other')))).sessionId).toBe(data.clientId);
+    expect(await recall(page('https://q.com/jobs/pm', words('fourth')))).toBeNull();
   });
 
   it('finds for an original posting only what was made since its tab was opened, however similar the older one is', async () => {

@@ -4,6 +4,7 @@
 // user's decision, 2026-12-16) the one of the page joined becomes a duplicate of the other (`duplicateOf`, in no list):
 // what is tracked goes to the other (analyses, addresses and letters move; notes, Telegram, marks the other has not; its
 // resume copied when the other has none); its forms and files stay with it. Removing the vacancy moves its duplicates' folders along (remove.ts).
+import { matchAddress } from '../../shared/match.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
@@ -19,14 +20,14 @@ import { savedSessions, vacancyGroup } from './vacancy-match.ts';
  */
 export function listingFolder(apps: ApplicationRef[], sessionsDir: string, id: string): ApplicationRef | undefined {
   const s = savedSessions(sessionsDir).find((x) => x.id === id);
-  const url = s ? canonicalUrl(s.address || s.url) : ''; // by the rules in effect
+  const url = s ? canonicalUrl(matchAddress(s)) : ''; // by the rules in effect
   return listing(apps, id) ?? apps.find((a) => hasAddress(a, url));
 }
 
 /** `loose`: the analysis (any of its group) without a folder; `ref`: the folder of the other vacancy; `apps`: all of them. */
 export function joinVacancy(ref: ApplicationRef, loose: string, sessionsDir: string, apps: ApplicationRef[]): Application {
   const elsewhere = (id: string, url: string) => apps.some((a) => a.folder !== ref.folder && (a.app.sessionIds.includes(id) || hasAddress(a, canonicalUrl(url))));
-  const sessions = vacancyGroup(sessionsDir, [loose]).sessions.filter((s) => !elsewhere(s.id, s.address || s.url)); // by the rules in effect
+  const sessions = vacancyGroup(sessionsDir, [loose]).sessions.filter((s) => !elsewhere(s.id, matchAddress(s))); // by the rules in effect
   if (!sessions.length) throw new Error(tr('Анализы этой вакансии не найдены или уже в другой папке.', 'The analyses of this vacancy were not found, or are in another folder already.'));
   onDisk(ref.folder);
   return updateApplication(ref.folder, (app) => {

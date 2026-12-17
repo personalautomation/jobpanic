@@ -90,10 +90,13 @@ async function settleCollision(s: Settings, old: { url: string; text: string }, 
   return cost;
 }
 
-/** Another role on a saved analysis's address (`apart`): its address finds and joins nothing, only its text. */
+/** Another role on a saved analysis's address (`apart`): its address is kept, but finds and joins nothing (matchAddress). */
 const entryOf = (item: Pick<Handoff, 'page' | 'at' | 'clientId' | 'apart'>, data: MemoryEntry['data']): MemoryEntry => ({
-  id: data.sessionId, clientId: item.clientId, url: item.apart ? '' : canonicalUrl(item.page.url), address: item.apart ? '' : item.page.url, createdAt: item.at, description: item.page.description.trim(), data,
+  id: data.sessionId, clientId: item.clientId, url: canonicalUrl(item.page.url), address: item.page.url, ...(item.apart && { apart: true }), createdAt: item.at, description: item.page.description.trim(), data,
 });
+
+/** Analyses whose collision is being settled: not sent before the rule and its cost are in (flush skips them). */
+const settling = new Set<string>();
 
 /**
  * The key is the user's own and stays in their browser. Without its own log: the SDK prints an event of the
@@ -154,12 +157,17 @@ async function analyze(s: Settings, page: PageCapture, sourceOf?: string): Promi
       system: item.system, user: item.user, model: data.model, effort: item.effort, report: data.report,
       answer: (item.raw as { content: Block[] }).content,
     };
+    // Stored and queued first (the paid answer is kept), held from the queue while the existing record's rule is settled; its
+    // cost the analysis's.
+    if (old) settling.add(item.clientId);
     const unsaved = await store.addAnalysis(item, entryOf(item, data), context).then(() => undefined, (e) => (void logProblem('analysis not stored', e, { sessionId: item.clientId }), true));
-    // Stored and queued first (the paid answer is kept); then the existing record's rule, before the queue goes, its cost the analysis's.
-    if (old && item.apart) {
-      item.apart.costUsd = await settleCollision(s, { url: old.address || old.url, text: old.description }, page.url);
-      if (!unsaved && item.apart.costUsd !== null) await store.addAnalysis(item).catch((e) => logProblem('analysis not stored', e, { sessionId: item.clientId }));
-    }
+    if (old && item.apart)
+      try {
+        item.apart.costUsd = await settleCollision(s, { url: old.address || old.url, text: old.description }, page.url);
+        if (!unsaved && item.apart.costUsd !== null) await store.addAnalysis(item).catch((e) => logProblem('analysis not stored', e, { sessionId: item.clientId }));
+      } finally {
+        settling.delete(item.clientId);
+      }
     if (!unsaved) prepLater(s); // its form, when its score is high enough
     return { data: { ...data, clientId: item.clientId, cached: false }, unsaved };
   } catch (e) {
@@ -287,7 +295,7 @@ const flush = () =>
     let marksGo = true;
     for (const item of items) {
       // The companion can name the session of the aggregator's analysis only when it has it.
-      if (waiting.has(item.sourceOf)) continue;
+      if (waiting.has(item.sourceOf) || settling.has(item.clientId)) continue;
       // Its answer names the applications already sent. Only what was sent: the other marks may follow a sent mark of
       // an analysis still in the queue. After a failure not again: the analyses must not wait for the marks.
       marksGo &&= await sendMarks(s, (m) => m.kind === 'applied' && m.value);
@@ -538,10 +546,10 @@ async function readDashboard(s: Settings, refresh: boolean): Promise<Dashboard> 
   }
   const answerOf = new Map(answers.map((a) => [a.sessionId, a]));
   // One made ahead for the Hirify queue and not shown to the user yet is no vacancy of the dashboard yet (the user's decision, 2026-12-09).
-  const analyses = (rows as MemoryEntry[]).flatMap(({ id, clientId, url, createdAt, ahead, shownAt }) => {
+  const analyses = (rows as MemoryEntry[]).flatMap(({ id, clientId, url, apart, createdAt, ahead, shownAt }) => {
     if (ahead && !shownAt) return [];
     const a = answerOf.get(id);
-    return a ? [{ id, clientId, url, createdAt, result: a.result, template: a.template, sourceUrl: a.source?.status === 'found' ? a.source.url : undefined }] : [];
+    return a ? [{ id, clientId, url, ...(apart && { apart }), createdAt, result: a.result, template: a.template, sourceUrl: a.source?.status === 'found' ? a.source.url : undefined }] : [];
   });
   const costs = (saved?.rows ?? []).map(({ id, clientId, costUsd, applicationCostUsd, application, provider }) => ({ id, clientId, costUsd, applicationCostUsd, application, provider }));
   return { applications, analyses, notes: saved?.notes ?? {}, costs, at: saved?.at ?? '', link, waiting: marks.length };

@@ -57,7 +57,6 @@ export interface ApplicationRef {
 
 /** The folder that lists the analysis. */
 export const listing = (apps: ApplicationRef[], id: string) => apps.find((a) => a.app.sessionIds.includes(id));
-/** The folder has this canonical address (a list's, '', none). */
 /** The folder has this key among its addresses; a list's key (namesOneJob) finds none: it would join every vacancy shown there. */
 export const hasAddress = ({ app }: ApplicationRef, key: string) => !!key && namesOneJob(key) && app.urls.some((u) => canonicalUrl(u) === key);
 

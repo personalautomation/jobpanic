@@ -50,6 +50,8 @@ export interface Analysis {
   id: string;
   clientId?: string;
   url: string;
+  /** Kept apart (a collision of ids): its address groups it with nothing. */
+  apart?: boolean;
   createdAt: string;
   result: AnalysisResult;
   template: Template;
@@ -189,9 +191,9 @@ export function vacancies({ applications, analyses, notes, costs = [], outcomes 
   const groups = new Map<Application, Analysis[]>(applications.map((a) => [a, []]));
   const loose: Analysis[][] = [];
   for (const x of [...analyses].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
-    const url = canon(x.url);
+    const url = x.apart ? '' : canon(x.url);
     const app = applications[Math.min(listing(x.id), listing(x.clientId))] ?? (url ? byUrl.get(url) : undefined);
-    const same = !app && url ? loose.find(([y]) => canon(y!.url) === url && sameCompany(y!.result.vacancy.company, x.result.vacancy.company)) : undefined;
+    const same = !app && url ? loose.find(([y]) => !y!.apart && canon(y!.url) === url && sameCompany(y!.result.vacancy.company, x.result.vacancy.company)) : undefined;
     if (app) groups.get(app)!.push(x);
     else if (same) same.push(x);
     else loose.push([x]);
@@ -199,7 +201,7 @@ export function vacancies({ applications, analyses, notes, costs = [], outcomes 
   // An analysis of an original posting found from another one joins that one's vacancy, also without a folder.
   const origins = (list: Analysis[]) => list.flatMap((y) => (y.sourceUrl && canon(y.sourceUrl) ? [canon(y.sourceUrl)] : []));
   for (const g of [...loose]) {
-    const home = [...groups.values(), ...loose].find((h) => h !== g && g.some((x) => origins(h).includes(canon(x.url))));
+    const home = [...groups.values(), ...loose].find((h) => h !== g && g.some((x) => !x.apart && origins(h).includes(canon(x.url))));
     if (!home) continue;
     home.push(...g);
     home.sort((a, b) => b.createdAt.localeCompare(a.createdAt));

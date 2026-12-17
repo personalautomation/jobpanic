@@ -1,3 +1,4 @@
+import { matchAddress } from '../../shared/match.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { type AnalysisResult, type CvTemplate, cvTemplate, type PostProcessed, answerOf, appTemplate, lineNumber, masterFolder, templateLabel, templateOfFile, templateLine, shortLabel } from '../../shared/analysis.ts';
@@ -71,6 +72,8 @@ interface SessionInfo {
   processed: PostProcessed;
   url: string;
   description: string;
+  /** Kept apart (a collision of ids): its address finds no folder. */
+  apart?: boolean;
 }
 
 function readSession(sessionDir: string): SessionInfo {
@@ -78,18 +81,19 @@ function readSession(sessionDir: string): SessionInfo {
   const meta = metaOf(sessionDir);
   const description = savedDescription(sessionText(sessionDir));
   const id = path.basename(sessionDir);
-  return { id, sourceOf: meta.sourceOf, processed, url: meta.url, description };
+  return { id, sourceOf: meta.sourceOf, processed, url: meta.url, description, apart: meta.apart };
 }
 
 /** The vacancy's analyses, this one too. */
 type Group = ReturnType<typeof vacancyGroup>;
 
 function folderFor(s: SessionInfo, group: Group, sessionsDir: string, rootDir: string, apps: ApplicationRef[]): ApplicationRef | null {
-  const url = canonicalUrl(s.url);
+  // Kept apart (a collision of ids): its address finds no folder, only its text does.
+  const url = s.apart ? '' : s.url;
   const found =
     listing(apps, s.id) ??
-    apps.find((a) => hasAddress(a, url)) ??
-    findApplication(rootDir, { sessionIds: group.ids, url: s.url, description: s.description }, apps);
+    (url ? apps.find((a) => hasAddress(a, canonicalUrl(url))) : undefined) ??
+    findApplication(rootDir, { sessionIds: group.ids, url, description: s.description }, apps);
   if (found) return found;
   // The folder can have another page's text: one of the vacancy's analyses may be a copy of an analysis in it.
   const same = group.sessions.flatMap((x) => findMatches(sessionsDir, x, x.id)).filter((m) => m.same).map((m) => m.sessionId);
@@ -126,7 +130,7 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
   let ref = opts.found !== undefined ? opts.found : folderFor(s, group, sessionsDir, opts.rootDir, apps);
   // With the vacancy's other analyses and their addresses, unless another folder has them already: each of those
   // pages, also analysed again, must find this folder and its status.
-  const others = group.sessions.filter((x) => x.id !== s.id && !apps.some((a) => a !== ref && (a.app.sessionIds.includes(x.id) || hasAddress(a, canonicalUrl(x.address || x.url)))));
+  const others = group.sessions.filter((x) => x.id !== s.id && !apps.some((a) => a !== ref && (a.app.sessionIds.includes(x.id) || hasAddress(a, canonicalUrl(matchAddress(x))))));
   const ids = [s.id, ...others.map((x) => x.id)];
   const addUrls = (urls: string[]) => {
     const had = urls.length;

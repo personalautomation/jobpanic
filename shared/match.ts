@@ -22,6 +22,9 @@ export interface Analysed {
   url: string;
   /** The address as captured (older entries have none): what the model reads when the key collides (shared/collision.ts). */
   address?: string;
+  /** Another role on an older analysis's address (a collision of ids, shared/collision.ts): its address finds and joins
+   * nothing, only its text; it is kept, as a link and for its own folder. */
+  apart?: boolean;
   createdAt: string;
   description: string;
 }
@@ -45,17 +48,20 @@ function savedShingles(s: Analysed): Set<string> {
   return got.set;
 }
 
+/** The address an analysis is found by, by the rules in effect (as captured when known); none for one kept apart. */
+export const matchAddress = (s: Pick<Analysed, 'url' | 'address' | 'apart'>) => (s.apart ? '' : s.address || s.url);
+
 /** Analyses of this vacancy or similar ones, best first. */
-export function matchAnalysed(list: Iterable<Analysed>, page: { url: string; description: string }): Match[] {
-  // A list's address never makes two vacancies one: only its text may.
-  const url = vacancyKey(page.url);
+export function matchAnalysed(list: Iterable<Analysed>, page: { url: string; description: string; apart?: boolean }): Match[] {
+  // A list's address never makes two vacancies one, nor does an analysis kept apart: only the text may.
+  const url = page.apart ? '' : vacancyKey(page.url);
   const wanted = shingles(page.description);
   const out: Match[] = [];
   for (const s of list) {
     // Never answer a repeat with the analysis of a scrap.
     if (s.description.length < MIN_TEXT) continue;
     // By the rules in effect: from its address as captured when known (a rule may use what its saved key dropped).
-    const sameUrl = !!url && canonicalUrl(s.address || s.url) === url;
+    const sameUrl = !!url && !!matchAddress(s) && canonicalUrl(matchAddress(s)) === url;
     const sim = shingleSimilarity(wanted, savedShingles(s));
     if (sameUrl || sim >= SIMILAR_SIMILARITY) {
       out.push({ sessionId: s.id, createdAt: s.createdAt, similarity: sim, sameUrl, same: sameUrl || sim >= SAME_SIMILARITY });

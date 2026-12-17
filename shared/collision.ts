@@ -5,7 +5,7 @@
 // CLAUDE.md) where its id is, and the rule it gives is added to the configuration by itself (docs/vacancies.md).
 import { type Match, SAME_SIMILARITY } from './match.ts';
 import { type UrlIdReply, ownKeyed, ruleOf, ruleProblem, sameScope } from './url-id.ts';
-import { type UrlRule, canonicalUrl, hostOf, ownRule, ruleKey, rulePath, sharedAtsHost } from './urls.ts';
+import { type UrlRule, canonicalUrl, firstPart, hostOf, ruleKey, rulePath, sharedAtsHost, userRules } from './urls.ts';
 
 const words = (t: string) => new Set(t.toLowerCase().normalize('NFKC').split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 1));
 /** Two titles of one role: every word of one is in the other ("Project Manager" and "Project Manager IT"; the user's rule,
@@ -49,8 +49,10 @@ export function withCollision(rules: UrlRule[], r: UrlRule): UrlRule[] | null {
  * the address).
  */
 export async function collisionRule(old: { url: string; text: string }, newUrl: string, ask: (url: string, text: string) => Promise<UrlIdReply>): Promise<{ rule: UrlRule | null; costUsd: number | null }> {
-  // Asked once: a rule made from a collision already decides this address (an older record keeps the key it was saved with).
-  if (!hostOf(newUrl) || ownRule(new URL(newUrl))?.collision) return { rule: null, costUsd: null };
+  // Asked once a scope: a rule made from a collision for this host and first part, or this very path, stops a second call.
+  const n0 = hostOf(newUrl) ? new URL(newUrl) : undefined;
+  if (!n0 || userRules(n0.hostname).some((r) => r.collision && (r.first?.toLowerCase() === firstPart(n0) || r.pathIs?.toLowerCase() === rulePath(n0))))
+    return { rule: null, costUsd: null };
   const a = await ask(old.url, old.text);
   const r = ruleOf(a, old.url);
   const [o, n] = [new URL(old.url), new URL(newUrl)];
