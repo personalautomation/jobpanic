@@ -231,7 +231,7 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .vp-actions .group { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .vp-actions .group:empty { display: none; }
 .vp-actions .group.outcome { margin-left: auto; gap: 4px; }
-.vp-actions .group.outcome button { border-radius: 999px; padding: 2px 10px; font-size: 14px; background: none; }
+.vp-actions .group.outcome button:not(.linklike) { border-radius: 999px; padding: 2px 10px; font-size: 14px; background: none; }
 .vp-actions .group.outcome button.active { background: color-mix(in srgb, var(--accent) 10%, transparent); }
 .vp-actions .group.open button, .vp-actions .group.open button.primary { background: none; border-color: transparent; color: var(--accent); padding: 4px 6px; }
 .vp-actions .group.open button:hover { border-color: var(--line); }
