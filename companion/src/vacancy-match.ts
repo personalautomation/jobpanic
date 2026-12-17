@@ -91,7 +91,8 @@ export function findSession(sessionsDir: string, id: string): string | null {
 export function vacancyGroup(sessionsDir: string, ids: string[]): { sessions: SavedSession[]; ids: string[] } {
   const keyOf = new Map<string, string>(); // a key costs regular expressions: once an address
   const key = (url: string) => keyOf.get(url) ?? keyOf.set(url, vacancyKey(url)).get(url)!;
-  const keysOf = (s: SavedSession) => [s.id, s.sourceOf, s.url && key(s.url)].filter((k) => !!k) as string[]; // a list's address joins none
+  // A list's address joins none; by the rules in effect, from the address as captured.
+  const keysOf = (s: SavedSession) => [s.id, s.sourceOf, (s.address || s.url) && key(s.address || s.url)].filter((k) => !!k) as string[];
   const keys = new Set(ids);
   const sessions: SavedSession[] = [];
   let left = savedSessions(sessionsDir).filter((s) => s.ok);

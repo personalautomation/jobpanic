@@ -109,6 +109,32 @@ describe('without the companion', () => {
     expect(await engine.handle({ op: 'check', page: page('https://a.com/1') })).toEqual({ offline: true });
   });
 
+  it('settles a collision of ids: the old record gets its rule, the new vacancy is no repeat; the same role stays one', async () => {
+    const { DEFAULT_CONFIG } = await import('../../shared/default-config.ts');
+    stored.userConfig = { ...DEFAULT_CONFIG, changedAt: '2026-01-01T00:00:00Z' };
+    await analyze(page('https://p.com/jobs/123?src=7'));
+    // The same role under the same address, another text: still the repeat, as before; nothing asked.
+    apiCalls = [];
+    expect((await recall(page('https://p.com/jobs/123?src=8', words('other')))).cached).toBe(true);
+    expect(apiCalls).toEqual([]);
+    // Another role and text: the model reads the OLD record (its address and text), its id is in src.
+    apiReply = () => sse(JSON.stringify({ one_vacancy: true, where: 'param', param: 'src', part: 0, id: '7', why: 'w' }));
+    expect(await recall({ ...page('https://p.com/jobs/123?src=8', words('other')), title: 'Data Engineer' })).toBeNull();
+    expect(apiCalls[0].messages[0].content).toEqual(expect.stringContaining('https://p.com/jobs/123?src=7'));
+    expect(stored.userConfig.urlRules[0]).toMatchObject({ host: 'p.com', kind: 'idParam', param: 'src', collision: {} });
+    expect((await recall(page('https://p.com/jobs/123?src=7', words('other')))).cached).toBe(true); // its own address still finds it
+  });
+
+  it('analyses the new vacancy anew when no rule tells the two apart', async () => {
+    const { DEFAULT_CONFIG } = await import('../../shared/default-config.ts');
+    stored.userConfig = { ...DEFAULT_CONFIG, changedAt: '2026-01-01T00:00:00Z' };
+    await analyze(page('https://q.com/jobs/pm'));
+    apiReply = () => sse(JSON.stringify({ one_vacancy: true, where: 'whole_path', param: '', part: 0, id: 'jobs/pm', why: 'w' }));
+    expect(await recall({ ...page('https://q.com/jobs/pm', words('other')), title: 'Data Engineer' })).toBeNull();
+    expect(stored.userConfig.urlRules[0]).toMatchObject({ host: 'q.com', pathIs: '/jobs/pm', kind: 'list' }); // the address joins nothing
+    expect((await recall(page('https://q.com/jobs/pm'))).cached).toBe(true); // the same text still does
+  });
+
   it('finds for an original posting only what was made since its tab was opened, however similar the older one is', async () => {
     const text = words('alpha');
     await analyze(page('https://linkedin.com/jobs/view/5', text));

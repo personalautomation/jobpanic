@@ -20,6 +20,8 @@ export interface Analysed {
   clientId?: string;
   /** Canonical, by the rules of the time it was saved. */
   url: string;
+  /** The address as captured (older entries have none): what the model reads when the key collides (shared/collision.ts). */
+  address?: string;
   createdAt: string;
   description: string;
 }
@@ -52,7 +54,8 @@ export function matchAnalysed(list: Iterable<Analysed>, page: { url: string; des
   for (const s of list) {
     // Never answer a repeat with the analysis of a scrap.
     if (s.description.length < MIN_TEXT) continue;
-    const sameUrl = !!url && canonicalUrl(s.url) === url; // saved keys may come from older rules
+    // By the rules in effect: from its address as captured when known (a rule may use what its saved key dropped).
+    const sameUrl = !!url && canonicalUrl(s.address || s.url) === url;
     const sim = shingleSimilarity(wanted, savedShingles(s));
     if (sameUrl || sim >= SIMILAR_SIMILARITY) {
       out.push({ sessionId: s.id, createdAt: s.createdAt, similarity: sim, sameUrl, same: sameUrl || sim >= SAME_SIMILARITY });

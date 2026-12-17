@@ -4,6 +4,8 @@
 import { type UserConfig, isConfig, setConfig } from '../../shared/config.ts';
 import { DEFAULT_CONFIG } from '../../shared/default-config.ts';
 import { localRuleName } from '../../shared/prompt.ts';
+import { tr } from '../../shared/i18n.ts';
+import type { UrlRule } from '../../shared/urls.ts';
 
 const KEY = 'userConfig';
 
@@ -47,4 +49,12 @@ export async function keepConfig(theirs: unknown): Promise<void> {
   if (!isConfig(theirs) || JSON.stringify(theirs) === JSON.stringify(await storedConfig())) return; // the same: no write, no event in every page (a hand edit may keep its date)
   await browser.storage.local.set({ [KEY]: theirs });
   setConfig(theirs);
+}
+
+/** The user's rules changed: only on the browser's own copy (before the first sync the one in effect is the built-in
+ * configuration, which would replace the user's on the disk). */
+export async function editRules(edit: (rules: UrlRule[]) => UrlRule[]): Promise<void> {
+  const c = await storedConfig();
+  if (!c) throw new Error(tr('Настройки ещё не получены от companion: правило можно добавить после первой связи с ним.', 'The settings have not come from the companion yet: a rule can be added once it has answered.'));
+  await saveUserConfig({ ...c, urlRules: edit(c.urlRules ?? []) });
 }

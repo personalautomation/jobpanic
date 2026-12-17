@@ -4,7 +4,7 @@
 // this page's host, and its very path with its hash route (a list, one vacancy) or its first path part (where the id is).
 // The user adds the rule to the configuration's `urlRules` (docs/vacancies.md).
 import { type Lang, tr } from './i18n.ts';
-import { type UrlRule, canonicalUrl, firstPart, hostOf, isLinkedIn, namesOneJob, paramOf, pathOf, ruleKey, rulePath, sharedAtsHost, userRules } from './urls.ts';
+import { type UrlRule, bareHost, canonicalUrl, firstPart, hostOf, isLinkedIn, namesOneJob, paramOf, pathOf, ruleKey, rulePath, sharedAtsHost, userRules } from './urls.ts';
 
 /** The vacancy's id as shown (its key without the scheme), null when the address is a list's. */
 export function vacancyIdOf(url: string): string | null {
@@ -71,6 +71,9 @@ export function urlIdPrompt(url: string, text: string, lang: Lang): { system: st
     user: `<address>${url}</address>\n<page_text>\n${text.slice(0, 20_000)}\n</page_text>`,
   };
 }
+
+/** One rule a scope: the same host (case and www. ignored), and the same path or first path part. */
+export const sameScope = (a: UrlRule, b: UrlRule) => bareHost(a.host) === bareHost(b.host) && a.pathIs === b.pathIs && a.first === b.first;
 
 /** The sites whose keys are the code's (LinkedIn's jobs and posts, Gmail's letters): no rule changes them. */
 export const ownKeyed = (url: string) => isLinkedIn(url) || hostOf(url) === 'mail.google.com';

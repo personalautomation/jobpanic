@@ -21,9 +21,10 @@ import { sentCvDiff } from '../cv-diff.ts';
 import { type ContinueTarget, openClaude } from '../launch.ts';
 import { reviewInstructions, writeReview } from '../feedback.ts';
 import { type LlmSettings, runLlm, runStructured } from '../llm.ts';
-import { URL_ID_SCHEMA, type UrlIdAnswer } from '../../../shared/url-id.ts';
+import { URL_ID_SCHEMA, type UrlIdAnswer, urlIdPrompt } from '../../../shared/url-id.ts';
+import { collides, collisionRule, withRule } from '../../../shared/collision.ts';
 import { readRules } from '../prompt.ts';
-import { offerUserConfig, useUserConfig } from '../user-config.ts';
+import { offerUserConfig, useUserConfig, writeUserConfig } from '../user-config.ts';
 import { markShown, saveSession, saveTimings, sessionDir, sessionInstructions, shownAt } from '../sessions.ts';
 import { promptPrint } from '../prompt-print.ts';
 import { VERSION } from '../version.ts';
@@ -135,6 +136,29 @@ export async function analyzeVacancy(page: PageCapture, settings: Settings, opts
   return r;
 }
 
+/** The matches that are not a collision of ids (another role and text under the same key): never answered as a repeat. */
+function notColliding(sessionsDir: string, page: PageCapture, matches: Match[]): Match[] {
+  const all = savedSessions(sessionsDir);
+  return matches.filter((m) => !collides(m, page.title, all.find((x) => x.id === m.sessionId)?.title ?? ''));
+}
+
+/** The rule the model gives the existing record, added to the configuration by itself (the browser gets it with its sync).
+ * A failure only leaves the new page analysed anew: its kind in the journal (the error may quote the page). */
+async function settleCollision(settings: Settings, old: { url: string; text: string }, url: string): Promise<void> {
+  try {
+    const rule = await collisionRule(old, url, async (u, text) => {
+      const { system, user } = urlIdPrompt(u, text, getLang());
+      const r = await runStructured<UrlIdAnswer>(settings, system, user, URL_ID_SCHEMA);
+      return { ...r.result, costUsd: r.costUsd };
+    });
+    if (!rule) return;
+    const now = useUserConfig(settings);
+    writeUserConfig({ ...now, urlRules: withRule(now.urlRules ?? [], rule), changedAt: new Date().toISOString() }, settings);
+  } catch (e) {
+    console.warn(`id collision not settled: ${(e as Error)?.name ?? 'error'}`);
+  }
+}
+
 /** An analysis made ahead for the Hirify queue and shown to the user (outside its window too): shown.json, the first time. */
 function shownNow(sessionsDir: string, id: string): void {
   if (!savedSessions(sessionsDir).some((s) => s.id === id && s.ahead)) return;
@@ -156,7 +180,14 @@ async function analyzeOrRepeat(page: PageCapture, settings: Settings, { force, s
     const received = Date.now();
     // Only the sessions (in memory) are searched before the model call; the vacancy folder (read from the
     // slow disk) is needed only to answer a repeat, or after the model's answer.
-    const matches = force ? [] : findMatches(sessionsDir, page);
+    let matches = force ? [] : findMatches(sessionsDir, page);
+    // A collision of ids (shared/collision.ts): the existing record gets its rule, and the new page is never its repeat.
+    const hit = repeatOf(matches, since);
+    const old = hit && savedSessions(sessionsDir).find((x) => x.id === hit.sessionId);
+    if (hit && old && collides(hit, page.title, old.title)) {
+      await settleCollision(settings, { url: old.address || old.url, text: old.description }, page.url);
+      matches = notColliding(sessionsDir, page, findMatches(sessionsDir, page));
+    }
     const matchBeforeMs = Date.now() - received;
     const repeat = repeatOf(matches, since);
     if (repeat) {
@@ -248,7 +279,7 @@ export function analysisRoutes(app: Hono) {
     const entries = missing.slice(0, 50).flatMap((s): MemoryEntry[] => {
       try {
         const shown = s.ahead ? shownAt(path.join(sessionsDir, s.id)) : undefined;
-        return [{ id: s.id, clientId: s.clientId, url: s.url, createdAt: s.createdAt, description: s.description, ...(s.ahead && { ahead: true }), ...(shown && { shownAt: shown }), data: savedAnswer(sessionsDir, s.id).data }];
+        return [{ id: s.id, clientId: s.clientId, url: s.url, address: s.address, createdAt: s.createdAt, description: s.description, ...(s.ahead && { ahead: true }), ...(shown && { shownAt: shown }), data: savedAnswer(sessionsDir, s.id).data }];
       } catch {
         return [];
       }
@@ -263,7 +294,8 @@ export function analysisRoutes(app: Hono) {
     const { page, settings, since } = await c.req.json<{ page: PageCapture; settings: Settings; since?: string }>();
     const sessionsDir = sessionsDirOf(settings);
     if (!fs.existsSync(sessionsDir)) return noSessions(c);
-    const matches = matchAnalysed(savedSessions(sessionsDir).filter((s) => s.ok), page);
+    // A collision of ids is no repeat: the browser has settled it (shared/collision.ts), the page is analysed anew.
+    const matches = notColliding(sessionsDir, page, matchAnalysed(savedSessions(sessionsDir).filter((s) => s.ok), page));
     const repeat = repeatOf(matches, since);
     if (!repeat) return c.json({ missing: true });
     // The browser's copy shown (a repeat in a panel): one made ahead is shown now.

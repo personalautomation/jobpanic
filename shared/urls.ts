@@ -183,6 +183,8 @@ export interface UrlRule {
   /** Why, in a few words. */
   note?: string;
   changedAt?: string;
+  /** Added by itself after a collision of ids (shared/collision.ts), with what the model's call cost (null: unknown). */
+  collision?: { costUsd: number | null };
 }
 
 const LOCALE = '(?:/[a-z]{2}(?:[-_][a-z]{2,4})?)?';
