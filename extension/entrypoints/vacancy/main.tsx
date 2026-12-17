@@ -57,6 +57,7 @@ function Vacancy() {
   }, []);
   const [error, setError] = useState('');
   const [problems, setProblems] = useState<string[]>([]);
+  const [tool, setTool] = useState<string | null>(null);
   const [offline, setOffline] = useState(false);
   // Again after a change: what is being typed stays.
   const load = useCallback(() =>
@@ -154,51 +155,71 @@ function Vacancy() {
     await saveMeetings([...(a.meetings ?? []), { id: `m-${Date.now().toString(36)}`, at: when, addedAt: new Date().toISOString() }]);
   };
   const target: Target = { id: ID, keys, folder: !!a?.folder, online: here, saved: a?.outcome };
+  const links = vacancyLinks(a, v.url);
+  // Its state, in the header: the outcome, else where it is now (the user's decision, 2026-12-05); the steps are in the timeline.
+  const status = a ? (
+    <>
+      {!here && <span className="muted small">{tr(`По данным на ${fmtDate(v.statusAt, 'numeric')} и вашим отметкам после этого`, `As of ${fmtDate(v.statusAt, 'numeric')}, with your marks since then`)}:</span>}
+      <span className="statuses">
+        <StateOr v={state}><b className={a.status === 'applied' ? 'yes' : 'neutral'}>📨 {statusLabel(a.status)}</b></StateOr>
+        {state && stepDetail(state) && <span>{stepDetail(state)}</span>}
+        {state && reachedLabel(state) && <span className="muted">{reachedLabel(state)}</span>}
+        {a.manual && <span className="muted">✍ {tr('добавлен вручную', 'added by hand')}</span>}
+      </span>
+    </>
+  ) : (
+    <span className="statuses">
+      <StateOr v={state} />
+      <span className="muted">
+        {here
+          ? tr('Отклика нет: вакансию только анализировали.', 'No application: the vacancy was only analysed.')
+          : tr('Об отклике ничего не известно: companion не дал данных.', 'Nothing is known about an application: the companion gave no data.')}
+      </span>
+    </span>
+  );
+  // The tools over the timeline (the user's decision, 2026-12-17: folded, one open at a time), each with why it is off.
+  const noFolder = tr('Изменить данные вакансии и привязать контакты можно, когда у неё есть папка: «📄 Резюме» или «Отклик отправлен».', 'The vacancy’s data and contacts can be changed once it has a folder: “📄 Resume” or “Application sent”.');
+  const tools: Tool[] = save
+    ? [
+        { key: 'note', label: `📝 ${tr('Заметка', 'Note')}`, body: () => <NewNote save={async (n) => (await save(n), setTool(null))} /> },
+        ...((editable || a?.status !== 'applied')
+          ? [{ key: 'event', label: `＋ ${tr('Событие', 'Event')}`, body: () => <AddEvent sent={a?.status === 'applied'} interview={editable} now={!here} onAdd={addEvent} onClose={() => setTool(null)} /> }]
+          : []),
+        {
+          key: 'letters',
+          label: `✉ ${tr('Письмо', 'Letter')}`,
+          off: a?.folder ? undefined : tr('Привязать письма можно после отметки «Отклик отправлен»: они хранятся у отклика.', 'Letters can be linked once the application is marked as sent: they are kept with the application.'),
+          body: () => <LinkLetters id={ID} ids={[ID, ...a!.sessionIds]} company={v.company} onLinked={onLinked} bare />,
+        },
+        {
+          key: 'edit',
+          label: `✎ ${tr('Данные', 'Data')}`,
+          title: tr('Компания, позиция, ссылки и текст вакансии; её e-mail, Telegram-контакты и чаты', 'The company, position, links and text of the vacancy; its e-mail addresses, Telegram contacts and chats'),
+          off: a?.folder ? undefined : noFolder,
+          body: () => <EditVacancy id={ID} v={v} app={a!} onSaved={async (application) => (storeApplication(application), await load())} />,
+        },
+      ]
+    : // Without the companion: the event alone (a sent mark waits in the queue).
+      a?.status !== 'applied'
+      ? [{ key: 'event', label: `＋ ${tr('Событие', 'Event')}`, body: () => <AddEvent sent={false} interview={false} now onAdd={addEvent} onClose={() => setTool(null)} /> }]
+      : [];
+  const open = tools.find((t) => t.key === tool && !t.off);
   return (
     <main className="vacancy-page">
-      <h1>{v.title}</h1>
-      <div className="muted">{v.company}</div>
-      {/* At the top, as in the Hirify window (the user's decision, 2026-12-03). */}
-      <Marks v={v} state={state} target={target} onChange={(application) => (setV({ ...v, application }), here && void load())} reload={() => void load()} setMarkTo={setMarkTo} />
-      {DECIDE && (
-        <DecisionBar id={ID} ids={vacancyIds} urls={markLinks(v)} company={v.company} online={here} onApp={() => void load()} hold={hold} />
-      )}
-      {DECIDE && hold.free && <div className="banner small">{tr('Ответ есть: эту вкладку можно закрыть.', 'Answered: this tab can be closed.')}</div>}
-      {here && !hold.held && (
-        <JoinVacancy
-          id={ID}
-          ids={vacancyIds}
-          company={v.company}
-          onJoined={async (application) => (storeApplication(application), await load())}
-        />
-      )}
-      {error && (!offline || off) && <ErrorBanner message={error} />}
-      <section className="facts">
-        {a ? (
-          <div>
-            {!here && `${tr(`По данным на ${fmtDate(v.statusAt, 'numeric')} и вашим отметкам после этого`, `As of ${fmtDate(v.statusAt, 'numeric')}, with your marks since then`)}: `}
-            <span className="statuses">
-              {/* Its outcome, else where it is now (the user's decision, 2026-12-05); the steps are in the timeline below. */}
-              <StateOr v={state}><b className={a.status === 'applied' ? 'yes' : 'neutral'}>📨 {statusLabel(a.status)}</b></StateOr>
-              {state && stepDetail(state) && <span>{stepDetail(state)}</span>}
-              {state && reachedLabel(state) && <span className="muted">{reachedLabel(state)}</span>}
-              {a.manual && <span className="muted">✍ {tr('добавлен вручную', 'added by hand')}</span>}
-            </span>
-          </div>
-        ) : (
-          <div>
-            <StateOr v={state} />{' '}
-            {here
-              ? tr('Отклика нет: вакансию только анализировали.', 'No application: the vacancy was only analysed.')
-              : tr('Об отклике ничего не известно: companion не дал данных.', 'Nothing is known about an application: the companion gave no data.')}
-          </div>
-        )}
-        <Links links={vacancyLinks(a, v.url)} why={a?.mainUrl?.why} />
-        {vacancyLinks(a, v.url)[0] && <VacancyId key={vacancyLinks(a, v.url)[0]} url={vacancyLinks(a, v.url)[0]!} text={[v.header, v.description].filter(Boolean).join('\n\n')} />}
-        {a?.folder && <div>{tr('Папка', 'Folder')}: <CopyPath path={a.folder} /></div>}
+      <header className="vp-head">
+        <div className="vp-title">
+          <h1>{v.title}</h1>
+          <div className="muted">{v.company}</div>
+        </div>
+        <div className="vp-state">{status}</div>
+      </header>
+      <section className="vp-meta">
+        <Links links={links} why={a?.mainUrl?.why} />
+        {links[0] && <VacancyId key={links[0]} url={links[0]} text={[v.header, v.description].filter(Boolean).join('\n\n')} />}
+        {a?.folder && <div className="small"><span className="muted">{tr('Папка', 'Folder')}:</span> <CopyPath path={a.folder} /></div>}
         {!!a?.emails?.length && (
-          <div>
-            {tr('Адреса', 'E-mail addresses')}:{' '}
+          <div className="small">
+            <span className="muted">{tr('Адреса', 'E-mail addresses')}:</span>{' '}
             {a.emails.map(({ address }, i) => (
               <span key={address}>
                 {i > 0 && ', '}
@@ -207,31 +228,35 @@ function Vacancy() {
             ))}
           </div>
         )}
-        {main && <AnalysisButtons analysis={main} here={here} />}
       </section>
+      {/* At the top, as in the Hirify window (the user's decision, 2026-12-03); in three groups (2026-12-17). */}
+      <Marks v={v} state={state} target={target} onChange={(application) => (setV({ ...v, application }), here && void load())} reload={() => void load()} setMarkTo={setMarkTo}
+        join={here && !hold.held ? <JoinVacancy id={ID} ids={vacancyIds} company={v.company} short onJoined={async (application) => (storeApplication(application), await load())} /> : null} />
+      {DECIDE && (
+        <DecisionBar id={ID} ids={vacancyIds} urls={markLinks(v)} company={v.company} online={here} onApp={() => void load()} hold={hold} />
+      )}
+      {DECIDE && hold.free && <div className="banner small">{tr('Ответ есть: эту вкладку можно закрыть.', 'Answered: this tab can be closed.')}</div>}
+      {error && (!offline || off) && <ErrorBanner message={error} />}
       {problems.map((p) => <div key={p} className="banner warn small">{p}</div>)}
       {editable && a?.mail?.some((m) => m.meeting?.unsure) && (
         <div className="banner warn small">⚠ {tr('Не всё, что письма говорят о собесах, понятно: проверьте строки с ⚠ в хронологии, поправьте ✎ или ✕ или нажмите «✓ проверено».', 'Not all the letters say of interviews is clear: check the rows with ⚠ in the timeline, correct them with ✎ or ✕, or press “✓ checked”.')}</div>
       )}
       {v.questions?.map((q) => <section key={`${q.id} ${q.linked}`} className="mail"><Question q={q} onAnswer={(r) => void onLinked(r)} /></section>)}
-      {save && a?.folder && (
-        <EditVacancy id={ID} v={v} app={a} onSaved={async (application) => (storeApplication(application), await load())} />
+      <div className="vp-cols">
+      <aside className="vp-side">
+      <h3>{tr('Ход дела', 'What happened')}</h3>
+      {tools.length > 0 && (
+        <div className="vp-tools">
+          {tools.map((t) => (
+            <button key={t.key} className={tool === t.key && !t.off ? 'active' : ''} aria-pressed={tool === t.key && !t.off} disabled={!!t.off} title={t.off ?? t.title} onClick={() => setTool(tool === t.key ? null : t.key)}>
+              {t.label}
+            </button>
+          ))}
+        </div>
       )}
-      {save && !a?.folder && <div className="muted small">{tr('Изменить данные вакансии и привязать контакты можно, когда у неё есть папка: «📄 Резюме» или «Отклик отправлен».', 'The vacancy’s data and contacts can be changed once it has a folder: “📄 Resume” or “Application sent”.')}</div>}
-      {save ? (
-        <section className="tools-block">
-          <NewNote save={save} />
-          {a?.folder ? (
-            <LinkLetters id={ID} ids={[ID, ...a.sessionIds]} company={v.company} onLinked={onLinked} />
-          ) : (
-            <div className="muted small">{tr('Привязать письма можно после отметки «Отклик отправлен»: они хранятся у отклика.', 'Letters can be linked once the application is marked as sent: they are kept with the application.')}</div>
-          )}
-        </section>
-      ) : (
-        <div className="muted small">{tr('Добавлять заметки и привязывать письма можно, когда работает companion.', 'Notes and letters can be added when the companion is running.')}</div>
-      )}
+      {open && <div className="vp-tool">{open.body()}</div>}
+      {!save && <div className="muted small">{tr('Добавлять заметки и привязывать письма можно, когда работает companion.', 'Notes and letters can be added when the companion is running.')}</div>}
       <TelegramState {...telegram} />
-      {(editable || a?.status !== 'applied') && <div className="add-event"><AddEvent sent={a?.status === 'applied'} interview={editable} now={!here} onAdd={addEvent} /></div>}
       <ol className="timeline">
         {events.map((e) => (
           <li key={`${e.kind} ${'letter' in e ? e.letter.id : 'note' in e ? e.note.id : 'turn' in e ? `${e.analysis.id} ${e.turn.at}` : 'analysis' in e ? e.analysis.id : 'message' in e ? `${e.thread.chatId} ${e.message.id}` : 'meeting' in e ? (e.meeting.hand ?? e.meeting.letterIds.join(' ')) : ''}`} className={e.kind}>
@@ -270,15 +295,21 @@ function Vacancy() {
             ) : e.kind === 'note' ? (
               <SavedNote note={e.note} save={save} />
             ) : e.kind === 'analysis' ? (
-              <details open={e.analysis === main}>
-                <summary>
-                  <b className="q"><OpenLink id={e.analysis.id} here={here} what="analysis" title={tr('Открыть папку анализа', 'Open the folder of the analysis')}>🔎 {tr('Анализ', 'Analysis')}</OpenLink></b>
-                </summary>
-                {/* The main one has its buttons at the top. */}
-                {e.analysis !== main && <AnalysisButtons analysis={e.analysis} here={here} />}
-                {/* The report's only markup: **the answer**. */}
-                <div className="text report">{e.analysis.report.split('**').map((t, i) => (i % 2 ? <b key={i}>{t}</b> : t))}</div>
-              </details>
+              e.analysis === main ? (
+                // Its report is with the vacancy's text, its buttons at the top.
+                <div>
+                  <b className="q"><OpenLink id={e.analysis.id} here={here} what="analysis" title={tr('Открыть папку анализа', 'Open the folder of the analysis')}>🔎 {tr('Анализ', 'Analysis')}</OpenLink></b>{' '}
+                  <button className="linklike small" onClick={() => document.getElementById('analysis')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{tr('показать отчёт', 'show the report')}</button>
+                </div>
+              ) : (
+                <details>
+                  <summary>
+                    <b className="q"><OpenLink id={e.analysis.id} here={here} what="analysis" title={tr('Открыть папку анализа', 'Open the folder of the analysis')}>🔎 {tr('Анализ', 'Analysis')}</OpenLink></b>
+                  </summary>
+                  <AnalysisButtons analysis={e.analysis} here={here} />
+                  <Report text={e.analysis.report} />
+                </details>
+              )
             ) : (
               <>
                 <div>
@@ -315,13 +346,29 @@ function Vacancy() {
       </ol>
       {/* Copied but neither ready nor sent: no event to show the changes at. */}
       {v.resume && !events.some((e) => 'resume' in e && e.resume) && <Changes resume={v.resume} here={here && !!a?.cvFile} />}
-      {/* Kept by the companion; changed with «✎ Изменить данные вакансии» above. */}
-      <h3>{tr('Вакансия', 'Vacancy')}</h3>
-      {v.header && <div className="text head">{v.header}</div>}
-      {v.description ? <div className="text">{v.description}</div> : <div className="muted">{tr('Текста вакансии нет.', 'There is no text of the vacancy.')}</div>}
+      </aside>
+      <div className="vp-main">
+        {main && (
+          <section className="vp-analysis" id="analysis">
+            <h3><OpenLink id={main.id} here={here} what="analysis" title={tr('Открыть папку анализа', 'Open the folder of the analysis')}>🔎 {tr('Анализ', 'Analysis')}</OpenLink> <span className="when">{fmtDate(main.createdAt, 'numeric')}</span></h3>
+            <Report text={main.report} />
+          </section>
+        )}
+        {/* Kept by the companion; changed with «✎ Данные и контакты». */}
+        <h3>{tr('Вакансия', 'Vacancy')}</h3>
+        {v.header && <div className="text head">{v.header}</div>}
+        {v.description ? <div className="text">{v.description}</div> : <div className="muted">{tr('Текста вакансии нет.', 'There is no text of the vacancy.')}</div>}
+      </div>
+      </div>
     </main>
   );
 }
+
+/** A tool over the timeline: `off` says why it cannot be used now. */
+type Tool = { key: string; label: string; title?: string; off?: string; body: () => ReactNode };
+
+/** The report's only markup: **the answer**. */
+const Report = ({ text }: { text: string }) => <div className="text report">{text.split('**').map((t, i) => (i % 2 ? <b key={i}>{t}</b> : t))}</div>;
 
 /** Every page of the vacancy (they may be gone), the main one first, larger, with why it is the main one. */
 function Links({ links, why }: { links: string[]; why?: MainUrl['why'] }) {
@@ -379,7 +426,11 @@ const OPEN_OUTCOMES: UserOutcome[] = ['duplicate', 'notMine', 'gone'];
 const SENT_OUTCOMES: UserOutcome[] = ['gone', 'withdrawn', 'offer'];
 
 /** `target.keys`: the vacancy's addresses and analyses, any of which may carry the user's outcome; `state`: its row (lib/dashboard.ts). */
-function Marks({ v, state, target, onChange, reload, setMarkTo }: { v: SavedVacancy; state: Vacancy | null | undefined; target: Target; onChange: (a: Application) => void; reload: () => void; setMarkTo: (kind: Mark['kind'], value: boolean) => Promise<void> }) {
+/**
+ * The buttons at the top, in three groups (the user's decision, 2026-12-17): the next step (filled), what opens elsewhere
+ * (quiet links), and the vacancy's outcome (one at a time, to the right; `join`: «🔗 Та же, что…» among them).
+ */
+function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: SavedVacancy; state: Vacancy | null | undefined; target: Target; onChange: (a: Application) => void; reload: () => void; setMarkTo: (kind: Mark['kind'], value: boolean) => Promise<void>; join: ReactNode }) {
   const app = v.application;
   const { keys, online: here } = target;
   // The folder's at once; the browser's, when newer, once read.
@@ -418,90 +469,102 @@ function Marks({ v, state, target, onChange, reload, setMarkTo }: { v: SavedVaca
   const fromHirify = v.analyses.find((x) => x.url && hirifySlug(x.url));
   const original = fromHirify && !fromHirify.sourceFound && v.analyses.every((x) => x.url && hirifySlug(x.url)) && app?.status !== 'applied';
   return (
-    <div className="row marks">
-      {app?.folder && here && (
-        <MarkButton id={ID} failed="vacancy folder not opened" on={false} label={`📂 ${tr('Папка', 'Folder')}`} title={tr('Открыть папку вакансии с резюме', 'Open the vacancy folder with the resume')} toggle={async () => void (await openFolder(await loadSettings(), ID))} />
-      )}
-      {sent && !state?.resolution && app?.folder && here && (['them', 'me'] as const).map((side) => (
-        <button
-          key={side}
-          className={waits[side] ? 'active' : ''}
-          aria-pressed={waits[side]}
-          disabled={turnAction.busy}
-          title={tr('Включить или выключить вручную: до следующего письма или события. Оба выключены: ждём собеса; оба включены: ждём друг друга', 'Switch it on or off by hand: until the next letter or event. Both off: waiting for the interview; both on: waiting for each other')}
-          onClick={() => flip(side)}
-        >
-          {waits[side] ? '✓ ' : ''}{turnLabel(side)}
-        </button>
-      ))}
-      {state?.turnByHand && here && (
-        <button className="linklike small" disabled={turnAction.busy} title={tr('Снять ручную отметку: решат письма и события', 'Take the hand mark back: the letters and events decide')} onClick={() => void saveTurn(null)}>
-          ↺ {tr('по письмам', 'by the letters')}
-        </button>
-      )}
-      {turnAction.error && <span className="no">⚠ {turnAction.error}</span>}
-      {app && (
-        <MarkButton
-          id={ID}
-          failed="rejected mark not changed"
-          on={rejected}
-          className={rejected ? 'active' : ''}
-          label={`${rejected ? '✓' : '❌'} ${tr('Отказ', 'Rejected')}`}
-          title={rejected ? tr('Снять отметку', 'Take the mark back') : tr('Компания отказала', 'The company said no')}
-          toggle={() => setMarkTo('rejected', !rejected)}
-        />
-      )}
-      {!app?.folder && main && here && outcome !== 'notMine' && outcome !== 'duplicate' && (
-        <MarkButton
-          id={ID}
-          failed="resume not prepared"
-          on={false}
-          label={`📄 ${tr('Резюме', 'Resume')}`}
-          title={tr('Создать папку вакансии, подготовить резюме под неё и открыть в Word', 'Create the vacancy folder, tailor the resume to it and open it in Word')}
-          toggle={async () => {
-            await prepareCv(await loadSettings(), ID);
-            reload();
-          }}
-        />
-      )}
-      {/* The user's decision, 2026-12-17: the sent mark as a button too, until it is set; its date and ✕ in the timeline. */}
-      {!sent && main && (
-        <MarkButton
-          id={ID}
-          failed="sent mark not set"
-          on={false}
-          label={`📨 ${tr('Откликнулся', 'Applied')}`}
-          title={tr('Отклик отправлен: отметить сейчас (другую дату — «＋ Добавить событие»)', 'Application sent: mark it now (another date: “＋ Add an event”)')}
-          toggle={() => setMarkTo('applied', true)}
-        />
-      )}
-      {(sent ? SENT_OUTCOMES : OPEN_OUTCOMES).map((kind) => (
-        <button
-          key={kind}
-          className={outcome === kind ? 'active' : ''}
-          aria-pressed={outcome === kind}
-          title={outcome === kind ? tr('Снять отметку', 'Take the mark back') : OUTCOME[kind].hint()}
-          disabled={outcomeAction.busy}
-          onClick={() =>
-            outcomeAction.run('outcome not changed', async () => {
-              const changed = await saveOutcome(target, kind, outcome !== kind);
-              setOutcome(outcome === kind ? undefined : kind);
-              if (changed) onChange(changed);
-            })
-          }
-        >
-          {outcome === kind ? '✓' : OUTCOME[kind].icon} {OUTCOME[kind].label()}
-        </button>
-      ))}
-      {outcomeAction.error && <span className="no">⚠ {outcomeAction.error}</span>}
-      {hirifyUrl && <HirifySite url={hirifyUrl} />}
-      {original && (
-        <HirifyOriginal
-          d={{ sessionId: fromHirify.id, clientId: fromHirify.clientId, result: { vacancy: { title: app?.title || v.title } } }}
-          page={{ url: fromHirify.url!, pageTitle: v.title, title: v.title, company: v.company, header: v.header, description: v.description, source: 'page' }}
-          inRow
-        />
-      )}
+    <div className="vp-actions">
+      <div className="group next">
+        {!app?.folder && main && here && outcome !== 'notMine' && outcome !== 'duplicate' && (
+          <MarkButton
+            id={ID}
+            failed="resume not prepared"
+            on={false}
+            className={original ? '' : 'primary'}
+            label={`📄 ${tr('Резюме', 'Resume')}`}
+            title={tr('Создать папку вакансии, подготовить резюме под неё и открыть в Word', 'Create the vacancy folder, tailor the resume to it and open it in Word')}
+            toggle={async () => {
+              await prepareCv(await loadSettings(), ID);
+              reload();
+            }}
+          />
+        )}
+        {original && (
+          <HirifyOriginal
+            d={{ sessionId: fromHirify.id, clientId: fromHirify.clientId, result: { vacancy: { title: app?.title || v.title } } }}
+            page={{ url: fromHirify.url!, pageTitle: v.title, title: v.title, company: v.company, header: v.header, description: v.description, source: 'page' }}
+            inRow
+          />
+        )}
+        {/* The user's decision, 2026-12-17: the sent mark as a button too, until it is set; its date and ✕ in the timeline. */}
+        {!sent && main && (
+          <MarkButton
+            id={ID}
+            failed="sent mark not set"
+            on={false}
+            className="next-step"
+            label={`📨 ${tr('Откликнулся', 'Applied')}`}
+            title={tr('Отклик отправлен: отметить сейчас (другую дату — «＋ Событие» над хронологией)', 'Application sent: mark it now (another date: “＋ Event” over the timeline)')}
+            toggle={() => setMarkTo('applied', true)}
+          />
+        )}
+        {sent && !state?.resolution && app?.folder && here && (['them', 'me'] as const).map((side) => (
+          <button
+            key={side}
+            className={waits[side] ? 'active' : ''}
+            aria-pressed={waits[side]}
+            disabled={turnAction.busy}
+            title={tr('Включить или выключить вручную: до следующего письма или события. Оба выключены: ждём собеса; оба включены: ждём друг друга', 'Switch it on or off by hand: until the next letter or event. Both off: waiting for the interview; both on: waiting for each other')}
+            onClick={() => flip(side)}
+          >
+            {waits[side] ? '✓ ' : ''}{turnLabel(side)}
+          </button>
+        ))}
+        {state?.turnByHand && here && (
+          <button className="linklike small" disabled={turnAction.busy} title={tr('Снять ручную отметку: решат письма и события', 'Take the hand mark back: the letters and events decide')} onClick={() => void saveTurn(null)}>
+            ↺ {tr('по письмам', 'by the letters')}
+          </button>
+        )}
+        {turnAction.error && <span className="no">⚠ {turnAction.error}</span>}
+      </div>
+      <div className="group open">
+        {app?.folder && here && (
+          <MarkButton id={ID} failed="vacancy folder not opened" on={false} label={`📂 ${tr('Папка', 'Folder')}`} title={tr('Открыть папку вакансии с резюме', 'Open the vacancy folder with the resume')} toggle={async () => void (await openFolder(await loadSettings(), ID))} />
+        )}
+        {hirifyUrl && <HirifySite url={hirifyUrl} />}
+        {main && here && <ContinueButton id={main.id} />}
+        {main && <ChatButton id={main.clientId ?? main.id} />}
+      </div>
+      <div className="group outcome" role="group" aria-label={tr('Итог', 'Outcome')}>
+        <span className="muted small">{tr('Итог', 'Outcome')}:</span>
+        {app && (
+          <MarkButton
+            id={ID}
+            failed="rejected mark not changed"
+            on={rejected}
+            className={rejected ? 'active' : ''}
+            label={`${rejected ? '✓' : '❌'} ${tr('Отказ', 'Rejected')}`}
+            title={rejected ? tr('Снять отметку', 'Take the mark back') : tr('Компания отказала', 'The company said no')}
+            toggle={() => setMarkTo('rejected', !rejected)}
+          />
+        )}
+        {(sent ? SENT_OUTCOMES : OPEN_OUTCOMES).map((kind) => (
+          <button
+            key={kind}
+            className={outcome === kind ? 'active' : ''}
+            aria-pressed={outcome === kind}
+            title={outcome === kind ? tr('Снять отметку', 'Take the mark back') : OUTCOME[kind].hint()}
+            disabled={outcomeAction.busy}
+            onClick={() =>
+              outcomeAction.run('outcome not changed', async () => {
+                const changed = await saveOutcome(target, kind, outcome !== kind);
+                setOutcome(outcome === kind ? undefined : kind);
+                if (changed) onChange(changed);
+              })
+            }
+          >
+            {outcome === kind ? '✓' : OUTCOME[kind].icon} {OUTCOME[kind].label()}
+          </button>
+        ))}
+        {join}
+        {outcomeAction.error && <span className="no">⚠ {outcomeAction.error}</span>}
+      </div>
     </div>
   );
 }

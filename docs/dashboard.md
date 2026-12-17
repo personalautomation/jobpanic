@@ -14,10 +14,17 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
 - "Дубль" (the user's decision, 2026-12-02: it fits, but an application was sent before, so nothing to do): set in the Hirify window or
   on the vacancy's page (a toggle until it is sent), an outcome kept as the others are (below: the folder, else the browser by the vacancy's canonical addresses and analysis ids; a repeat found by its text has another address); the row is grey with
   the outcome `duplicate`, no todo and no buttons to apply, unless the vacancy was sent after it.
-- The vacancy's page has its buttons at the top (the user's decisions, 2026-12-03, 2026-12-07): 📂, once sent "⏳ Ждём их" and "👉 Ждём меня", two switches
+- The vacancy's page (its layout, the user's decision, 2026-12-17): a header with the title and, to its right, the state; under it the
+  main link, the folder's path and the addresses; one row of actions in three groups — the next step (📄 Резюме filled, ↗ Откликнуться,
+  📨 Откликнулся, the two switches below), what opens elsewhere as quiet links (📂 Папка, Hirify ↗, Продолжить в Claude, 💬 Чат), and
+  "Итог:" to the right (❌ Отказ, the outcomes, «🔗 Та же, что…»). Below, two columns from 1100 px: the main analysis's report and the
+  vacancy's text on the left, "Ход дела" on the right (sticky, scrolled by itself): the tools 📝 Заметка, ＋ Событие, ✉ Письмо,
+  ✎ Данные (one open at a time; one that cannot be used now is off, its title says why), then the timeline, where the main analysis
+  is one line ("показать отчёт"). On a narrower window one column, "Ход дела" first.
+  Its buttons (the user's decisions, 2026-12-03, 2026-12-07): 📂, once sent "⏳ Ждём их" and "👉 Ждём меня", two switches
   (whose move by hand, `turn` in the application: both on = "⇄ Ждём друг друга", both off = "🗓 Ждём собеса"; until a letter or a mark
   after it, "↺ по письмам" takes it back; with the folder and the companion) and the outcomes
-  with "❌ Отказ" among them; until sent "📨 Откликнулся" (the sent mark now, the user's decision, 2026-12-17); otherwise the events are not buttons there but in the timeline: "＋ Добавить событие" (sent at another time, or an
+  with "❌ Отказ" among them; until sent "📨 Откликнулся" (the sent mark now, the user's decision, 2026-12-17); otherwise the events are not buttons there but in the timeline: "＋ Событие" (sent at another time, or an
   interview at any time, ahead too: `meetings` in the application; it counts as an invitation from when it was added, for the
   sending, an answer and reopening an outcome set before it, `handInvitedAt`), ✎ the date (never ahead: a mark is what happened) and ✕ of the marks, the outcome and the interviews
   (of a letter: `/sessions/:id/letters` corrects its `meeting`, and its `asks` by a toggle under it); 📄 Резюме (no folder), Дубль, "Не моё"
@@ -81,7 +88,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   everywhere (page, marks, letters, notes), but is never a session: not priced, not in ☰. An analysed vacancy without
   a folder gets its usual one; a later analysis joins by the address or the text. When there is such an application (address, text, or the same
   company and title) the user is asked: it is this one (then marked as sent, a time the user marked before stays; over a "sent" only the letters set, the form's date counts) or another one.
-- Adding notes, letters and manual applications needs the companion. The page of a vacancy has "❌ Отказ" on top and the other marks in its timeline ("＋ Добавить событие", ✎, ✕).
+- Adding notes, letters and manual applications needs the companion. The page of a vacancy has "❌ Отказ" on top and the other marks in its timeline ("＋ Событие" over it, ✎, ✕), and «📨 Откликнулся» on top until sent.
 - 🗑 in a row (the user's decision, 2026-12-02; `companion/src/remove.ts`, `/vacancy/delete`): the vacancy's folder and every analysis of it
   (the application's `sessionIds` and the row's `ids`) leave the lists, moved, never erased, to `<root>\deleted\<date time> <name>\` (the
   folder first, with its duplicates: when Word holds one, nothing moves (one that cannot be moved back stays in `deleted\`, said)); nothing

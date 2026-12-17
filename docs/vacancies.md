@@ -58,7 +58,7 @@
   a thing, never a path, and only .docx and .md are opened): the folder, the resume ("ready", "sent"; in Word, not for review), `changes.md`,
   the analysis's folder; a subject opens Gmail, an address a search there, a mark the letter it comes from. `changes.md` opens in
   Notepad: Windows has no program for .md. A letter's saved text is shown on the page, never a file. Always last: the vacancy's text
-  (`vacancy_text`; changed with «✎ Изменить данные вакансии»; readable after the ad is gone; a text under 200 characters is replaced by the newest full one from
+  (`vacancy_text`; changed with «✎ Данные» → «✎ Изменить данные вакансии» on its page; readable after the ad is gone; a text under 200 characters is replaced by the newest full one from
   the vacancy's sessions). It works for an analysis without a folder too, and from the browser's memory when the companion is off or fails (one analysis, no texts of letters, resume changes or "Continue in Claude", the status with its date).
   The panel opens it in a window of its own (`ApplicationLink`) from a similar vacancy (with its title, company and status) and from
   each earlier application to the company. Rows without a folder (successful analyses) show "📄 Резюме" / "Resume" instead: the same as the q8 link

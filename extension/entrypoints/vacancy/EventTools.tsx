@@ -49,11 +49,13 @@ export type NewEvent = 'applied' | 'interview';
  * "＋ Add an event": sent (until it is) or an interview (`interview`: it can be kept), at the time given (ahead too, for an
  * interview). `now`: without the companion the mark waits with the time of the click: no time to type.
  */
-export function AddEvent({ sent, interview, now = false, onAdd }: { sent: boolean; interview: boolean; now?: boolean; onAdd: (kind: NewEvent, when: string) => Promise<void> }) {
+export function AddEvent({ sent, interview, now = false, onAdd, onClose }: { sent: boolean; interview: boolean; now?: boolean; onAdd: (kind: NewEvent, when: string) => Promise<void>; onClose?: () => void }) {
   const kinds: NewEvent[] = [...(sent ? [] : ['applied' as const]), ...(interview ? ['interview' as const] : [])];
-  const [open, setOpen] = useState(false);
+  // With `onClose` it opens at once (a tool of the page's toolbar) and closing hands it back.
+  const [open, setOpenOwn] = useState(!!onClose);
+  const setOpen = (o: boolean) => (o || !onClose ? setOpenOwn(o) : onClose());
   const [kind, setKind] = useState<NewEvent>(kinds[0]!);
-  const [value, setValue] = useState('');
+  const [value, setValue] = useState(() => (onClose ? toInput(new Date().toISOString()) : ''));
   const { busy, error, run } = useAction();
   if (!kinds.length) return null;
   if (!open)

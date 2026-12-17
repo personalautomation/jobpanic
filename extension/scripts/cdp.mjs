@@ -37,6 +37,8 @@ if (cmd === 'open') {
   console.log((await r.json()).url);
 } else if (cmd === 'shot') {
   const s = await session(a);
+  // A tab in the background is not painted: its screenshot never comes.
+  await s.send('Page.bringToFront');
   const width = Number(c ?? 1400);
   await s.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
   await new Promise((r) => setTimeout(r, 400));
