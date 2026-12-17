@@ -57,7 +57,12 @@ function Vacancy() {
   }, []);
   const [error, setError] = useState('');
   const [problems, setProblems] = useState<string[]>([]);
-  const [tool, setTool] = useState<string | null>(null);
+  const [tool, setToolOnly] = useState<string | null>(null);
+  const [opened, setOpened] = useState<string[]>([]);
+  const setTool = (key: string | null): void => {
+    setToolOnly(key);
+    if (key) setOpened((o) => (o.includes(key) ? o : [...o, key]));
+  };
   const [offline, setOffline] = useState(false);
   // Again after a change: what is being typed stays.
   const load = useCallback(() =>
@@ -254,7 +259,8 @@ function Vacancy() {
           ))}
         </div>
       )}
-      {open && <div className="vp-tool">{open.body()}</div>}
+      {/* Kept once opened, hidden while another is: what is being typed stays. */}
+      {tools.filter((t) => !t.off && opened.includes(t.key)).map((t) => <div key={t.key} className="vp-tool" hidden={t !== open}>{t.body()}</div>)}
       {!save && <div className="muted small">{tr('Добавлять заметки и привязывать письма можно, когда работает companion.', 'Notes and letters can be added when the companion is running.')}</div>}
       <TelegramState {...telegram} />
       <ol className="timeline">
@@ -354,7 +360,7 @@ function Vacancy() {
             <Report text={main.report} />
           </section>
         )}
-        {/* Kept by the companion; changed with «✎ Данные и контакты». */}
+        {/* Kept by the companion; changed with «✎ Данные». */}
         <h3>{tr('Вакансия', 'Vacancy')}</h3>
         {v.header && <div className="text head">{v.header}</div>}
         {v.description ? <div className="text">{v.description}</div> : <div className="muted">{tr('Текста вакансии нет.', 'There is no text of the vacancy.')}</div>}
@@ -493,7 +499,7 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
           />
         )}
         {/* The user's decision, 2026-12-17: the sent mark as a button too, until it is set; its date and ✕ in the timeline. */}
-        {!sent && main && (
+        {!sent && main && outcome !== 'notMine' && outcome !== 'duplicate' && (
           <MarkButton
             id={ID}
             failed="sent mark not set"

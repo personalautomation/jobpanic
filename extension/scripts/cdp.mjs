@@ -41,12 +41,16 @@ if (cmd === 'open') {
   await s.send('Page.bringToFront');
   const width = Number(c ?? 1400);
   await s.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: false });
-  await new Promise((r) => setTimeout(r, 400));
-  const full = d === 'full';
-  const metrics = full ? await s.send('Page.getLayoutMetrics') : undefined;
-  const clip = full ? { x: 0, y: 0, width, height: Math.ceil(metrics.cssContentSize.height), scale: 1 } : undefined;
-  const { data } = await s.send('Page.captureScreenshot', { format: 'png', ...(clip && { clip, captureBeyondViewport: true }) });
-  await s.send('Emulation.clearDeviceMetricsOverride');
+  let data;
+  try {
+    await new Promise((r) => setTimeout(r, 400));
+    const full = d === 'full';
+    const metrics = full ? await s.send('Page.getLayoutMetrics') : undefined;
+    const clip = full ? { x: 0, y: 0, width, height: Math.ceil(metrics.cssContentSize.height), scale: 1 } : undefined;
+    ({ data } = await s.send('Page.captureScreenshot', { format: 'png', ...(clip && { clip, captureBeyondViewport: true }) }));
+  } finally {
+    await s.send('Emulation.clearDeviceMetricsOverride');
+  }
   (await import('node:fs')).writeFileSync(b, Buffer.from(data, 'base64'));
   console.log(b);
   s.close();

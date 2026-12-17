@@ -19,7 +19,8 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   📨 Откликнулся, the two switches below), what opens elsewhere as quiet links (📂 Папка, Hirify ↗, Продолжить в Claude, 💬 Чат), and
   "Итог:" to the right (❌ Отказ, the outcomes, «🔗 Та же, что…»). Below, two columns from 1100 px: the main analysis's report and the
   vacancy's text on the left, "Ход дела" on the right (sticky, scrolled by itself): the tools 📝 Заметка, ＋ Событие, ✉ Письмо,
-  ✎ Данные (one open at a time; one that cannot be used now is off, its title says why), then the timeline, where the main analysis
+  ✎ Данные (one open at a time, what is typed kept while another is; Письмо and Данные without a folder are off, their title says why;
+  ＋ Событие is there while there is one to add; without the companion ＋ Событие alone, with a line saying why), then the timeline, where the main analysis
   is one line ("показать отчёт"). On a narrower window one column, "Ход дела" first.
   Its buttons (the user's decisions, 2026-12-03, 2026-12-07): 📂, once sent "⏳ Ждём их" and "👉 Ждём меня", two switches
   (whose move by hand, `turn` in the application: both on = "⇄ Ждём друг друга", both off = "🗓 Ждём собеса"; until a letter or a mark
