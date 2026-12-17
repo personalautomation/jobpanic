@@ -14,6 +14,8 @@ import { type OriginalJob, openHirifyOriginal, originalJobDone, toFront, waiting
 export interface OriginalOutcome {
   revealed?: Revealed;
   linked: boolean;
+  /** Linked by Hirify's link, the texts not matching: the page's analysis joins the vacancy all the same. */
+  byLink?: boolean;
   error?: string;
 }
 
@@ -94,8 +96,8 @@ async function revealAndCheck(tabId: number, job: OriginalJob, step: (s: 'reveal
     const text = hirifyOriginalText(s.hirifyKey, job.slug).catch((e) => (void logProblem('Hirify original text not read', e, { sessionId: job.id }), null));
     step('check');
     const source = await openHirifyOriginal(tabId, found.links, job.id, job.title, job.page, text);
-    if (source) saveSource(job.id, source);
-    return { revealed: found, linked: !!source };
+    if (source && source !== 'byLink') saveSource(job.id, source);
+    return { revealed: found, linked: !!source, byLink: source === 'byLink' };
   } catch (e) {
     void logProblem('Hirify original not opened', e, { sessionId: job.id });
     return { linked: false, error: messageOf(e) };

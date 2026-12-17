@@ -90,7 +90,7 @@ export default function App() {
       setLiveMap({});
       setState({ kind: 'done', data, page, link, from, at: new Date().toISOString() });
       const { company, title } = data.result.vacancy;
-      onAnalysis(analyzedUrl.current, { id: data.clientId ?? data.sessionId, company, title });
+      onAnalysis(analyzedUrl.current, { id: data.clientId ?? data.sessionId, company, title }, from?.id);
     };
     // The companion off: the browser's answer is shown so at once, and the companion asked again when it runs, while this run owns the panel.
     const whenUp = async (ask: () => Promise<Checked>, page: PageCapture, local: AnalyzeResponse): Promise<Checked> => {

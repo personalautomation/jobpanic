@@ -39,9 +39,11 @@ describe('the page of a prepared form', () => {
   });
   it('is only the shown analysis\'s when it is known: another vacancy\'s on the same address is never offered', () => {
     const pm: PreparedForm = { id: 'c-pm', sessionId: 's-pm', at: '2026-12-02', status: 'ready', startUrl: 'https://acme.com/jobs/pm', fields: [] };
-    expect(prepForUrl([pm], 'https://acme.com/jobs/pm', 'c-data')).toBeUndefined();
-    expect(prepForUrl([pm], 'https://acme.com/jobs/pm', 's-pm')).toBe(pm);
-    expect(prepForUrl([pm], 'https://acme.com/jobs/pm', 'c-pm')).toBe(pm);
+    expect(prepForUrl([pm], 'https://acme.com/jobs/pm', ['c-data'])).toBeUndefined();
+    expect(prepForUrl([pm], 'https://acme.com/jobs/pm', ['s-pm'])).toBe(pm);
+    expect(prepForUrl([pm], 'https://acme.com/jobs/pm', ['c-pm'])).toBe(pm);
+    // The page of Hirify's link, analysed apart: the form of the analysis the tab was opened for.
+    expect(prepForUrl([pm], 'https://acme.com/jobs/pm', ['c-lever', 's-pm'])).toBe(pm);
     expect(prepForUrl([pm], 'https://acme.com/jobs/pm')).toBe(pm);
   });
 });

@@ -232,9 +232,10 @@ export const originalJobDone = (key: string) => browser.storage.session.remove(k
 /**
  * Leads the tab to the first link, and links the page to the analysis only when its text is confirmed, as any other
  * original posting (the link can lead to a list of jobs). Returns the result to keep, or null when nothing was
- * confirmed. `text`: the employer's own text, when there is one (asked meanwhile).
+ * confirmed; 'byLink' when it is not, but the tab knows the vacancy by Hirify's link (below). `text`: the employer's own
+ * text, when there is one (asked meanwhile).
  */
-export async function openHirifyOriginal(tabId: number, links: string[], id: string, title: string, page: PageCapture, text: Promise<string | null>): Promise<SourceResult | null> {
+export async function openHirifyOriginal(tabId: number, links: string[], id: string, title: string, page: PageCapture, text: Promise<string | null>): Promise<SourceResult | 'byLink' | null> {
   if (!links[0]) return null;
   // Where the first link led (after its redirects), read once when it commits: not later, when the user may have moved on.
   const arrived = new Promise<string>((resolve) => {
@@ -266,9 +267,9 @@ export async function openHirifyOriginal(tabId: number, links: string[], id: str
   // Nothing is saved as the search's result. Never a repeat by `sameText`: it is analysed itself. By the address the first
   // link came to (`arrived`): a link that redirects is known by that one.
   const shown = await arrived;
-  if (shown && siteOf(shown) !== siteOf(page.url) && namesOneJob(shown))
-    await setOpenedFrom(tabId, { id, via: hostOf(page.url), url: shown, at: new Date().toISOString(), page: page.url, byLink: true });
-  return null;
+  if (!shown || siteOf(shown) === siteOf(page.url) || !namesOneJob(shown)) return null;
+  await setOpenedFrom(tabId, { id, via: hostOf(page.url), url: shown, at: new Date().toISOString(), page: page.url, byLink: true });
+  return 'byLink';
 }
 
 /**

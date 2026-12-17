@@ -27,7 +27,7 @@ export function useForms() {
   const prepNow = useRef<PreparedForm | undefined>(undefined);
   const onVacancy = useRef(false);
   // Read by the recorder's messages, never shown.
-  const now = useRef<{ tabUrl: string; analysed: string; owner?: FormOwner; forms: typeof forms }>({ tabUrl: '', analysed: '', forms: [] });
+  const now = useRef<{ tabUrl: string; analysed: string; owner?: FormOwner; openedFor?: string; forms: typeof forms }>({ tabUrl: '', analysed: '', forms: [] });
 
   const save = useCallback((form: SavedForm & { tabUrl: string }) => {
     const { tabUrl, ...saved } = form;
@@ -82,7 +82,7 @@ export function useForms() {
     const since = Date.now();
     const ask = (): Promise<void> | void => {
       if (!watch.current || tabRaw.current !== url) return void asked.current.delete(url);
-      return formPrepFor(url, now.current.owner?.id).then(
+      return formPrepFor(url, now.current.owner && [now.current.owner.id, ...(now.current.openedFor ? [now.current.openedFor] : [])]).then(
         (p) => {
           // Not prepared yet (the analysis was just made, or "Apply" was just pressed: docs/forms.md): asked again every
           // 10 s for 5 minutes while the tab stays here, then with the next change of a form here.
@@ -103,11 +103,11 @@ export function useForms() {
     };
     void ask();
   }, [attachResume]);
-  /** The analysis of this page is shown (`owner`), or begins. */
-  const onAnalysis = useCallback((url: string, owner?: FormOwner) => {
+  /** The analysis of this page is shown (`owner`; `openedFor`: the analysis the tab was opened for, `OpenedFrom`), or begins. */
+  const onAnalysis = useCallback((url: string, owner?: FormOwner, openedFor?: string) => {
     const analysed = canonicalUrl(url);
     // ↻ on the same page: the analysis shown before still counts until the new one comes.
-    if (owner || !analysed || analysed !== now.current.analysed) now.current.owner = owner;
+    if (owner || !analysed || analysed !== now.current.analysed) Object.assign(now.current, { owner, openedFor });
     now.current.analysed = analysed;
     if (owner) now.current.forms.filter((f) => !f.owner && f.tabUrl === analysed).forEach((f) => save({ ...f, owner }));
   }, [save]);

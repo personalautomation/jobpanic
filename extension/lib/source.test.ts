@@ -125,15 +125,16 @@ it('opens the tab with its panel and its job, then leads it to the page Hirify n
     expect(opened).toHaveLength(1);
     expect(captured).toEqual([1]);
     expect(session['openedFrom:1']).toMatchObject({ id: 'S1', via: 'hirify.me', url: final });
-    // The same title is not enough, and a page of Hirify itself is not the original: open, not linked.
-    for (const [text, url] of [[null, final], [words('employer'), 'https://hirify.me/jobs/8-pm']] as const) {
+    // The same title is not enough (no source: the tab knows the vacancy only by the link), and a page of Hirify itself
+    // is not the original: open, not linked.
+    for (const [text, url, r] of [[null, final, 'byLink'], [words('employer'), 'https://hirify.me/jobs/8-pm', null]] as const) {
       final = url;
-      expect(await open(text)).toBeNull();
+      expect(await open(text)).toBe(r);
     }
     // Not confirmed, but Hirify's own link to one vacancy: the tab knows the vacancy (byLink), by where the link led.
     delete session['openedFrom:1'];
     final = 'https://acme.com/jobs/123456';
-    expect(await open(null)).toBeNull();
+    expect(await open(null)).toBe('byLink');
     expect(session['openedFrom:1']).toMatchObject({ id: 'S1', url: final, byLink: true });
     // A list of jobs is not linked.
     delete session['openedFrom:1'];

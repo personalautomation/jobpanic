@@ -196,7 +196,9 @@ export function RevealedInfo({ o }: { o: OriginalOutcome }) {
           {!r.links.length && !r.contacts.length && <div>{tr('Hirify не дал ни ссылки, ни контактов.', 'Hirify gave no link and no contacts.')}</div>}
           {r.links.length > 0 && (
             <div>
-              {o.linked
+              {o.byLink
+                ? tr('Тексты разные, но это ссылка Hirify на одну вакансию: анализ страницы привязан к той же вакансии.', 'The texts differ, but this is Hirify’s link to one vacancy: the page’s analysis is linked to the same vacancy.')
+                : o.linked
                 ? tr('Тексты совпали: анализы связаны.', 'The texts match: the analyses are linked.')
                 : tr('Совпадение текста не подтвердилось: страница разбирается как отдельная вакансия.', 'The text match is not confirmed: the page is analysed as a vacancy of its own.')}
             </div>

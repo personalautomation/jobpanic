@@ -98,13 +98,14 @@ export function jobKey(url: string): string {
 
 /**
  * The prepared form for the page a tab shows: by the job's or the form's address, and, when the analysis shown is known (its
- * session id or clientId), only that analysis's: another vacancy's on the same address is never offered.
+ * session id or clientId, and that of the analysis the tab was opened for: the page of Hirify's link, analysed apart, is
+ * the same vacancy), only those analyses': another vacancy's on the same address is never offered.
  */
-export function prepForUrl(preps: PreparedForm[], url: string, analysis?: string): PreparedForm | undefined {
+export function prepForUrl(preps: PreparedForm[], url: string, analyses: string[] = []): PreparedForm | undefined {
   const key = postingKey(url);
   if (!key) return undefined;
   return preps
-    .filter((p) => p.status === 'ready' && (!analysis || p.id === analysis || p.sessionId === analysis) && [p.startUrl, p.formUrl].some((u) => u && postingKey(u) === key))
+    .filter((p) => p.status === 'ready' && (!analyses.length || analyses.includes(p.id) || (!!p.sessionId && analyses.includes(p.sessionId))) && [p.startUrl, p.formUrl].some((u) => u && postingKey(u) === key))
     .sort((a, b) => b.at.localeCompare(a.at))[0];
 }
 
