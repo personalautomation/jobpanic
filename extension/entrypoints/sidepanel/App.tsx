@@ -88,7 +88,7 @@ export default function App() {
       if (no !== runNo.current) return;
       // A new answer carries the companion's current status; what this panel changed before is stale now.
       setLiveMap({});
-      setState({ kind: 'done', data, page, link, from, at: new Date().toISOString() });
+      setState({ kind: 'done', data, page, link, from, at: new Date().toISOString(), tabUrl: analyzedUrl.current });
       const { company, title } = data.result.vacancy;
       onAnalysis(analyzedUrl.current, { id: data.clientId ?? data.sessionId, company, title }, from?.id);
     };

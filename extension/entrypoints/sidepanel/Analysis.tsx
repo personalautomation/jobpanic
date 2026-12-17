@@ -59,8 +59,11 @@ export type State =
   | { kind: 'loading'; url: string; step: LoadingStep }
   /** reload: only reloading the extension helps. */
   | { kind: 'error'; message: string; reload?: boolean }
-  /** at: when it was shown (an application sent after it was sent from here: lib/likely.ts). */
-  | { kind: 'done'; data: AnalyzeResponse; page: PageCapture; link: Link; from?: OpenedFrom; at: string };
+  /**
+   * at: when it was shown (an application sent after it was sent from here: lib/likely.ts). tabUrl: the tab's address when
+   * it was read, which a LinkedIn feed post's permalink (`page.url`) is not (the score's card on the page goes by it).
+   */
+  | { kind: 'done'; data: AnalyzeResponse; page: PageCapture; link: Link; from?: OpenedFrom; at: string; tabUrl?: string };
 
 /**
  * What the companion said about the answer shown. ok: it has the analysis, so the status and the actions are
@@ -185,7 +188,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
           {r.score && (
             <ScoreRing
               key={d.clientId ?? d.sessionId}
-              url={state.page.url}
+              url={state.tabUrl || state.page.url}
               score={r.score}
               failed={d.template === 'not_mine' ? [] : failed}
               slot={scoreSlot}
