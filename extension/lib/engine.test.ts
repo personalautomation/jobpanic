@@ -934,6 +934,9 @@ describe('forms prepared ahead', () => {
     expect(opened).toEqual(['https://jobs.acme.com/1']);
     expect(apiCalls[1].messages[0].content).toContain('Do you need sponsorship?');
     expect(prep).toMatchObject({ id: data.clientId, status: 'ready' });
+    // The page of Hirify's link analysed apart: another analysis shown gets the form of the one the tab was opened for.
+    expect(await engine.handle({ op: 'formPrep', url: 'https://jobs.acme.com/1/apply', analysis: 'other' })).toBeNull();
+    expect(await engine.handle({ op: 'formPrep', url: 'https://jobs.acme.com/1/apply', analysis: 'other', openedFor: data.clientId })).toMatchObject({ id: data.clientId });
     expect(prep.fields.map((f: any) => [f.answer, f.confidence])).toEqual([['me@example.com', 'sure'], ['No', 'sure'], [null, 'unknown']]);
   }, 20_000);
 });

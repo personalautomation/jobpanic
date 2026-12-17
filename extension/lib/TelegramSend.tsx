@@ -68,7 +68,10 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
   }, [sessionId]);
 
   if (error && !contacts) return <div className="muted small">{tr('Контакты для отклика', 'Contacts for the application')}: {error}</div>;
-  if (!contacts?.length && !emails.length && !drafts.some((d) => d.sent)) return null;
+  // A letter sent: nothing more is offered by e-mail, only the letter (the user's decision, 2026-12-17; the companion
+  // refuses a second letter to an address too).
+  const mailed = drafts.some((d) => d.sent);
+  if (!contacts?.length && !emails.length && !mailed) return null;
   // A confirmed sending wins over an unconfirmed one before it.
   const sentTo = (c: TelegramContact) => {
     const mine = sent.filter((s) => isTo(s, c));
@@ -107,12 +110,8 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
     });
   };
   const drafted = new Set(drafts.flatMap((d) => d.to));
-  // A letter cannot be taken back: an address it went to is not ticked again (the companion refuses it too).
-  const mailedTo = new Set(drafts.filter((d) => d.sent).flatMap((d) => d.to));
-  // A letter sent: nothing more is offered by e-mail, only the link to it (the user's decision, 2026-12-17).
-  const mailed = drafts.some((d) => d.sent);
   // A letter sent is said even when the connector gave no link to it.
-  const letters = drafts.map((d) => (d.url || d.sent) && (!mailed || d.sent) && <div key={d.draftId} className="small">{d.url ? <a href={d.url} target="_blank" rel="noreferrer">{d.sent ? `📨 ${tr('Открыть отправленное письмо', 'Open the letter sent')}` : `✉ ${tr('Открыть черновик', 'Open the draft')}`}</a> : `📨 ${tr('Письмо отправлено', 'Letter sent')}`} · {d.to.join(', ')}</div>);
+  const letters = drafts.filter((d) => (mailed ? d.sent : d.url)).map((d) => <div key={d.draftId} className="small">{d.url ? <a href={d.url} target="_blank" rel="noreferrer">{d.sent ? `📨 ${tr('Открыть отправленное письмо', 'Open the letter sent')}` : `✉ ${tr('Открыть черновик', 'Open the draft')}`}</a> : `📨 ${tr('Письмо отправлено', 'Letter sent')}`} · {d.to.join(', ')}</div>);
   const emailPart = mailed ? <div className="telegram-send">{letters}</div> : emails.length > 0 && (
     <div className="telegram-send">
       <div className="row">
@@ -127,12 +126,12 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
         <label key={m.address} className="small" title={m.quote}>
           <input
             type="checkbox"
-            disabled={mail.busy || mailedTo.has(m.address)}
+            disabled={mail.busy}
             checked={mailTicked.has(m.address)}
             onChange={(e) => setMailTicked((t) => toggled(t, m.address, e.target.checked))}
           />{' '}
           {m.address}
-          {mailedTo.has(m.address) ? ` ✓ ${tr('отправлено', 'sent')}` : drafted.has(m.address) && ` ✓ ${tr('черновик есть', 'drafted')}`}
+          {drafted.has(m.address) && ` ✓ ${tr('черновик есть', 'drafted')}`}
         </label>
       ))}
       {letters}

@@ -82,7 +82,7 @@ export function useForms() {
     const since = Date.now();
     const ask = (): Promise<void> | void => {
       if (!watch.current || tabRaw.current !== url) return void asked.current.delete(url);
-      return formPrepFor(url, now.current.owner && [now.current.owner.id, ...(now.current.openedFor ? [now.current.openedFor] : [])]).then(
+      return formPrepFor(url, now.current.owner?.id, now.current.openedFor).then(
         (p) => {
           // Not prepared yet (the analysis was just made, or "Apply" was just pressed: docs/forms.md): asked again every
           // 10 s for 5 minutes while the tab stays here, then with the next change of a form here.
