@@ -173,6 +173,15 @@ describe('without the companion', () => {
     expect(await recall(page('https://q.com/jobs/pm', words('fourth')))).toBeNull();
   });
 
+  it("answers a repeat found by its text on another vacancy's address with that address apart", async () => {
+    await analyze(page('https://r.com/jobs/open-role'));
+    await analyze(page('https://linkedin.com/jobs/view/77', words('other')));
+    const r = await recall(page('https://r.com/jobs/open-role', words('other')));
+    expect(r.cachedBy.sameUrl).toBe(false);
+    expect(r.apart).toBe('https://r.com/jobs/open-role'); // no outcome, «Дубль» or folder by it
+    expect((await recall(page('https://linkedin.com/jobs/view/77', words('other')))).apart).toBeUndefined();
+  });
+
   it('finds for an original posting only what was made since its tab was opened, however similar the older one is', async () => {
     const text = words('alpha');
     await analyze(page('https://linkedin.com/jobs/view/5', text));

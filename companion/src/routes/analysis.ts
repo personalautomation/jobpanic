@@ -22,7 +22,7 @@ import { type ContinueTarget, openClaude } from '../launch.ts';
 import { reviewInstructions, writeReview } from '../feedback.ts';
 import { type LlmSettings, runLlm, runStructured } from '../llm.ts';
 import { URL_ID_SCHEMA, type UrlIdAnswer, urlIdPrompt } from '../../../shared/url-id.ts';
-import { addressOnly, collides, collisionRule, listRule, withCollision } from '../../../shared/collision.ts';
+import { addressOnly, collides, repeatApart, collisionRule, listRule, withCollision } from '../../../shared/collision.ts';
 import { readRules } from '../prompt.ts';
 import { offerUserConfig, useUserConfig, writeUserConfig } from '../user-config.ts';
 import { markShown, saveSession, saveTimings, sessionDir, sessionInstructions, shownAt } from '../sessions.ts';
@@ -37,16 +37,17 @@ import { metaOf } from '../session-docs.ts';
  * shown as its own is left out of them: another one of this vacancy (or of the address on the screen) stays, at the
  * user's decision, so that a sent application is always shown somewhere.
  */
-async function previousInfo(id: string, all: Match[], settings: Folders, page: PageCapture, company: string, apps = listApplications(rootDirOf(settings))) {
+async function previousInfo(id: string, all: Match[], settings: Folders, page: PageCapture, company: string, apps = listApplications(rootDirOf(settings)), apart?: string) {
   const rootDir = rootDirOf(settings);
   const sessionsDir = sessionsDirOf(settings);
   const ref = shownFolder(path.join(sessionsDir, id), rootDir, apps);
   // Only the same vacancy (not merely similar ones); linked pages are the same.
   const sameIds = all.filter((m) => m.same).map((m) => m.sessionId);
   const { ids } = vacancyGroup(sessionsDir, [id, ...sameIds]);
-  // Kept apart (a collision of ids): its own address finds no folder (another page of it, shown as its repeat, does).
+  // Kept apart (a collision of ids, or a repeat on another vacancy's address): that address finds no folder (another page of
+  // it, shown as its repeat, does).
   const s = savedSessions(sessionsDir).find((x) => x.id === id);
-  const here = s?.apart && sameLink(s.address, page.url) ? '' : canonicalUrl(page.url);
+  const here = (s?.apart && sameLink(s.address, page.url)) || (apart && sameLink(apart, page.url)) ? '' : canonicalUrl(page.url);
   ids.push(...apps.filter((a) => hasAddress(a, here)).flatMap((a) => a.app.sessionIds));
   const others = apps.filter((a) => a.folder !== ref?.folder).map((other) => ({ ...other.app, other }));
   const sent = await Promise.all(
@@ -98,9 +99,12 @@ function cvFileFor(settings: Folders, r: PostProcessed['result'], app: Applicati
 }
 
 /** A saved analysis as the panel shows it: instead of a new model call when the vacancy is the same, and after a handoff. */
-export async function savedResponse(sessionsDir: string, id: string, settings: Folders, page: PageCapture, matches: Match[], apps?: ApplicationRef[]) {
-  const { createdAt, apart, data } = savedAnswer(sessionsDir, id);
-  const previous = await previousInfo(id, matches, settings, page, data.result.vacancy.company, apps);
+/** `shared`: this page is another vacancy's address too (repeatApart). */
+export async function savedResponse(sessionsDir: string, id: string, settings: Folders, page: PageCapture, matches: Match[], apps?: ApplicationRef[], shared?: string) {
+  const saved = savedAnswer(sessionsDir, id);
+  const { createdAt, data } = saved;
+  const apart = saved.apart ?? shared;
+  const previous = await previousInfo(id, matches, settings, page, data.result.vacancy.company, apps, apart);
   const m = matches.find((x) => x.sessionId === id);
   const cachedBy = m && repeatByOf(m);
   return { ...data, cvFile: cvFileFor(settings, data.result, previous.application), cached: true, cachedAt: createdAt, cachedBy, previous, ...(apart && { apart }) };
@@ -206,7 +210,7 @@ async function analyzeOrRepeat(page: PageCapture, settings: Settings, { force, s
     const repeat = repeatOf(matches, since);
     if (repeat) {
       try {
-        return { status: 200, body: await savedResponse(sessionsDir, repeat.sessionId, settings, page, matches) };
+        return { status: 200, body: await savedResponse(sessionsDir, repeat.sessionId, settings, page, matches, undefined, repeatApart(found, repeat, page.url)) };
       } catch {}
     }
 
@@ -312,12 +316,13 @@ export function analysisRoutes(app: Hono) {
     const sessionsDir = sessionsDirOf(settings);
     if (!fs.existsSync(sessionsDir)) return noSessions(c);
     // Found by its address alone, its text another: no repeat, the page is analysed (shared/collision.ts).
-    const matches = matchAnalysed(savedSessions(sessionsDir).filter((s) => s.ok), page).filter((m) => !addressOnly(m, page.url));
+    const found = matchAnalysed(savedSessions(sessionsDir).filter((s) => s.ok), page);
+    const matches = found.filter((m) => !addressOnly(m, page.url));
     const repeat = repeatOf(matches, since);
     if (!repeat) return c.json({ missing: true });
     // The browser's copy shown (a repeat in a panel): one made ahead is shown now.
     shownNow(sessionsDir, repeat.sessionId);
-    return c.json({ answer: await savedResponse(sessionsDir, repeat.sessionId, settings, page, matches) });
+    return c.json({ answer: await savedResponse(sessionsDir, repeat.sessionId, settings, page, matches, undefined, repeatApart(found, repeat, page.url)) });
   });
 
   /** Saves an analysis the extension made by itself. Sent again (the answer was lost), it is saved once. */

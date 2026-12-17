@@ -22,6 +22,11 @@ export function sameTitle(a: string, b: string): boolean {
  * (collides). */
 export const addressOnly = (m: Match, url: string) => m.sameUrl && m.similarity < SAME_SIMILARITY && !ownKeyed(url) && !sharedAtsHost(url);
 
+/** A repeat found by its text on an address that is another analysis's (its text another): that address is another vacancy's
+ * too, so the answer gives it as `apart` (no outcome, «Дубль» or folder by it). Pessimistic: no titles asked. */
+export const repeatApart = (found: Match[], repeat: Match, url: string): string | undefined =>
+  !repeat.sameUrl && found.some((m) => addressOnly(m, url)) ? url : undefined;
+
 /** After the analysis: such a match whose role is another one, by the two models' titles (an unknown one is the same role:
  * the analysis then joins the record, as a repeat would). */
 export const collides = (m: Match, title: string, savedTitle: string, url: string) =>

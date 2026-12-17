@@ -1,7 +1,7 @@
 // The user's most likely next step on an analysis shown, highlighted by a pulse (the user's decision, 2026-12-07):
 // in the panel's outcomes, its q8 resume link, and the Hirify window's row of actions.
 import { failedFilters } from '../../shared/analysis.ts';
-import { namesOneJob } from '../../shared/urls.ts';
+import { namesOneJob, sameLink } from '../../shared/urls.ts';
 import type { AnalyzeResponse, Application } from './companion.ts';
 import type { Vacancy } from './dashboard.ts';
 
@@ -9,7 +9,9 @@ import type { Vacancy } from './dashboard.ts';
 export type Likely = 'duplicate' | 'notMine' | 'gone' | 'apply' | 'next';
 
 /** The page shown (`url`) is another page of the vacancy analysed before (found by its text): "Дубль" links its address there. */
-export const linkedByDuplicate = (d: AnalyzeResponse, url: string): boolean => !!d.cached && d.cachedBy?.sameUrl === false && namesOneJob(url);
+// Not when the page is an address kept apart (another vacancy's too).
+export const linkedByDuplicate = (d: AnalyzeResponse, url: string): boolean =>
+  !!d.cached && d.cachedBy?.sameUrl === false && namesOneJob(url) && !(d.apart && sameLink(d.apart, url));
 
 /**
  * `v`: the vacancy's row in the browser, `app`: its application, `shownAt`: when this panel or window showed the analysis. The user's

@@ -19,7 +19,7 @@ import { rawCost, sumCosts } from '../../shared/price.ts';
 import { type Handoff, type MemoryEntry, processRaw } from '../../shared/handoff.ts';
 import { type Lang, getLang, setLang, tr } from '../../shared/i18n.ts';
 import { type Analysed, matchAnalysed, repeatByOf, repeatOf, tooShort } from '../../shared/match.ts';
-import { addressOnly, collides, collisionRule, listRule, withCollision } from '../../shared/collision.ts';
+import { addressOnly, repeatApart, collides, collisionRule, listRule, withCollision } from '../../shared/collision.ts';
 import { RULE_FILES, type Rules, buildPromptFrom, isRules } from '../../shared/prompt.ts';
 import { WEB_SCHEMA, WEB_SYSTEM, type WebAnswer, type WebSearch, type WebVacancy, webPrompt, webSearch } from '../../shared/source.ts';
 import { messageOf, withLog } from '../../shared/problems.ts';
@@ -47,11 +47,14 @@ async function recall(s: Settings, page: PageCapture, since?: string): Promise<L
   if (tooShort(page)) return null;
   const rows = await store.listVacancies();
   // Found by its address alone, its text another: analysed, then the titles tell (a collision of ids, shared/collision.ts).
-  const match = repeatOf(matchAnalysed(rows, page).filter((m) => !addressOnly(m, page.url)), since);
+  const found = matchAnalysed(rows, page);
+  const match = repeatOf(found.filter((m) => !addressOnly(m, page.url)), since);
   if (!match) return null;
   const data = await store.getAnswer(match.sessionId);
   const row = rows.find((r) => r.id === match.sessionId);
-  return data ? { ...data, clientId: row?.clientId, cached: true, cachedAt: match.createdAt, cachedBy: repeatByOf(match), ...(row?.apart && { apart: row.address || row.url }) } : null;
+  // Its own address kept apart, or this page another vacancy's address too (repeatApart).
+  const apart = (row?.apart ? row.address || row.url : undefined) ?? repeatApart(found, match, page.url);
+  return data ? { ...data, clientId: row?.clientId, cached: true, cachedAt: match.createdAt, cachedBy: repeatByOf(match), ...(apart && { apart }) } : null;
 }
 
 /** After the analysis: a saved one found by its address alone whose role (the models' titles) is another one: a collision of
