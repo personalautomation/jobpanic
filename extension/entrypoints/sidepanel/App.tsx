@@ -330,7 +330,7 @@ export default function App() {
       <FormsLine forms={forms} error={formsError} />
       {view === 'history' ? <History onApplied={onApplication} /> : view === 'mail' ? <Mail key={mailCheck} onChanged={onApplication} /> : (
         <>
-          {revealed && <RevealedInfo o={revealed} />}
+          {revealed && <RevealedInfo o={revealed} linkShown={state.kind === 'done' && !!state.from?.byLink} />}
           {/* The tab is not on Hirify (its waiting page): its vacancy there, without a reveal. */}
           {revealed && state.kind === 'done' && hirifySlug(state.page.url) && <p><HirifySite url={state.page.url} /></p>}
           {state.kind === 'done' && TAB_ID && <PanelHold tabId={TAB_ID} state={state} app={shownApp} setLive={setLive} stateOf={stateOf} />}

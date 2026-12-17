@@ -164,7 +164,12 @@ export function HirifySite({ url }: { url: string }) {
 }
 
 /** In the panel of an original's tab, and on its waiting page: what the reveal gave. */
-export function RevealedInfo({ o }: { o: OriginalOutcome }) {
+/**
+ * What the reveal gave. `linkShown`: the panel's 📍 banner already says the page counts as this vacancy (SourceBar, `byLink`),
+ * so the text match's line is left out, and the whole block once the cost is no news, when it has nothing else (no contact,
+ * no other link): the user's request, 2026-12-17, one banner for one thing.
+ */
+export function RevealedInfo({ o, linkShown }: { o: OriginalOutcome; linkShown?: boolean }) {
   const r = o.revealed;
   // What the reveal cost is news only for a moment (the user's request, 2026-12-03).
   const [costShown, setCostShown] = useState(true);
@@ -172,6 +177,7 @@ export function RevealedInfo({ o }: { o: OriginalOutcome }) {
     const t = setTimeout(() => setCostShown(false), 8000);
     return () => clearTimeout(t);
   }, [o]);
+  if (linkShown && !costShown && !o.error && r && !r.contacts.length && r.links.length === 1) return null;
   return (
     <div className="banner info small">
       <b>Hirify</b>
@@ -194,7 +200,7 @@ export function RevealedInfo({ o }: { o: OriginalOutcome }) {
             </div>
           )}
           {!r.links.length && !r.contacts.length && <div>{tr('Hirify не дал ни ссылки, ни контактов.', 'Hirify gave no link and no contacts.')}</div>}
-          {r.links.length > 0 && (
+          {r.links.length > 0 && !linkShown && (
             <div>
               {o.byLink
                 ? tr('Тексты разные, но ссылка Hirify ведёт на одну вакансию: страница считается этой же вакансией.', 'The texts differ, but Hirify’s link leads to one vacancy: the page counts as this same vacancy.')
