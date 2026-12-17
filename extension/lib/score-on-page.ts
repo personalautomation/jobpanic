@@ -32,7 +32,8 @@ function showCard(card: PageCard): boolean {
     const x = new URL(u);
     return x.origin + x.pathname;
   };
-  if (page(location.href) !== page(card.url)) return false;
+  const mine = page(card.url);
+  if (page(location.href) !== mine) return false;
   // The card before, with its timers (`remove` kept on its host).
   (document.getElementById(ID) as (HTMLElement & { gone?: () => void }) | null)?.gone?.();
   const host = document.createElement('div');
@@ -83,7 +84,7 @@ function showCard(card: PageCard): boolean {
   document.documentElement.append(host);
   // Gone after its time, a second after the mouse left, never once clicked (kept until ✕).
   // Another job on the same page (a list's site moves without a reload): this card is not its.
-  const moved = setInterval(() => page(location.href) !== page(card.url) && remove(), 1000);
+  const moved = setInterval(() => page(location.href) !== mine && remove(), 1000);
   const remove = () => (host.remove(), clearInterval(moved), clearTimeout(timer));
   (host as HTMLElement & { gone?: () => void }).gone = remove;
   let pinned = false;

@@ -33,6 +33,7 @@ import { Progress } from '../../lib/Progress.tsx';
 import { type PageCapture } from '../../lib/extract.ts';
 import { type OpenedFrom } from '../../lib/source.ts';
 import { HirifyOriginal } from '../../lib/HirifyOriginal.tsx';
+import { CopyPath } from '../../lib/ApplicationInfo.tsx';
 import { AppliedButton, AcceptButton, CopyButton, CopyCvPathButton, CvLine, Line } from './Lines.tsx';
 import { OfflineStatus, PreviousBanner, RepeatInfo, SentToCompany } from './Banners.tsx';
 import { SourceBar } from './SourceBar.tsx';
@@ -119,6 +120,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
   const v = stateOf(d.sessionId, d.clientId);
   const r = d.result;
   const failed = failedFilters(r);
+  const where = [r.vacancy.company, r.vacancy.location].filter(Boolean).join(' · ');
   const shown = new Set(visibleQuestions(r));
   // The CV actions sit under line 9 (q8) once the vacancy has its copy of the resume.
   const hasCv = linked && !!app?.cvFile;
@@ -180,8 +182,8 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
         <div className="vacancy">
           <div className="vacancy-text">
             <div className="title">{r.vacancy.title}</div>
-            <div className="muted oneline" title={[r.vacancy.company, r.vacancy.location].filter(Boolean).join(' · ')}>
-              {[r.vacancy.company, r.vacancy.location].filter(Boolean).join(' · ')}
+            <div className="muted oneline" title={where}>
+              {where}
             </div>
           </div>
           {/* Collected to train a filter later (the user's decision, 2026-12-08); older analyses have none. */}
@@ -279,7 +281,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
           )}
           {d.model}
           {/* The path is long: copied on a click, shown on hover. */}
-          {d.sessionPath && <> · <CopyButton className="linklike" text={d.sessionPath} label={`📁 ${tr('лог', 'log')}`} doneLabel={tr('путь скопирован', 'path copied')} title={d.sessionPath} /></>}
+          {d.sessionPath && <> · 📁 <CopyPath path={d.sessionPath} label={tr('лог', 'log')} /></>}
         </p>
       </footer>
     </div>
