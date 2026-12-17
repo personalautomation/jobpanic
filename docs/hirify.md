@@ -37,7 +37,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   as `read`, channel telegram) once every one before it is decided too (`readUpTo`): Telegram keeps one "read up to" per chat.
   One message may name several vacancies (a list of a new company's): each is an item of its own (`vacanciesOf` in telegram.ts),
   decisions are kept by `itemKey` (message:slug), and the message is marked read once all of them are decided. A vacancy decided
-  anywhere else (`isDecided`: sent, an outcome, q1 no; `decidedPages`; a vacancy sent says so in green at the top of the window, «📨 Отклик отправлен» with its date, instead of «✓ решена вне окна»: the user's request, 2026-12-17) is decided in the queue too (`elsewhere`, the user's decision
+  anywhere else (`isDecided`: sent, an outcome, q1 no; `decidedPages`; a vacancy sent says so in green at the top of the window, «📨 Отклик отправлен» with its date, in place of any decision's label («✓ решена вне окна»…) and the message's date: the user's request, 2026-12-17) is decided in the queue too (`elsewhere`, the user's decision
   2026-12-05), when the window opens and when it is shown again. The bot's unread messages without a vacancy are shown whole under
   the window (`skipped`), so that one the code missed is seen.
 - Letters offering a job are vacancies of the same queue (the user's decision, 2026-12-07): the mail check's model says `offer` (a person

@@ -145,7 +145,7 @@ export function CvLine({ a, below, sessionId, file, other, onReady, likely }: {
   return <Line id={config().templateQuestion.id} a={a} extra={link} aside={switchButton} below={below} />;
 }
 
-/** Accept All Changes and Stop Tracking + save; green with a check once accepted (readyAt is set only then). */
+/** Accept All Changes and Stop Tracking + save; pale green with a check once accepted (done, no call to act) (readyAt is set only then). */
 export function AcceptButton({ sessionId, app, onChange }: { sessionId: string; app: Application; onChange: (a: Application) => void }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');

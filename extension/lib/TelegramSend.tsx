@@ -111,7 +111,8 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
   const mailedTo = new Set(drafts.filter((d) => d.sent).flatMap((d) => d.to));
   // A letter sent: nothing more is offered by e-mail, only the link to it (the user's decision, 2026-12-17).
   const mailed = drafts.some((d) => d.sent);
-  const letters = drafts.map((d) => d.url && (!mailed || d.sent) && <div key={d.draftId} className="small"><a href={d.url} target="_blank" rel="noreferrer">{d.sent ? `📨 ${tr('Открыть отправленное письмо', 'Open the letter sent')}` : `✉ ${tr('Открыть черновик', 'Open the draft')}`}</a> · {d.to.join(', ')}</div>);
+  // A letter sent is said even when the connector gave no link to it.
+  const letters = drafts.map((d) => (d.url || d.sent) && (!mailed || d.sent) && <div key={d.draftId} className="small">{d.url ? <a href={d.url} target="_blank" rel="noreferrer">{d.sent ? `📨 ${tr('Открыть отправленное письмо', 'Open the letter sent')}` : `✉ ${tr('Открыть черновик', 'Open the draft')}`}</a> : `📨 ${tr('Письмо отправлено', 'Letter sent')}`} · {d.to.join(', ')}</div>);
   const emailPart = emails.length > 0 && (mailed ? <div className="telegram-send">{letters}</div> : (
     <div className="telegram-send">
       <div className="row">
