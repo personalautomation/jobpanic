@@ -137,8 +137,8 @@ export default function App() {
       }
       if (!tab?.id || !tab.url?.startsWith('http')) throw withDetails(new Error(tr('Откройте страницу вакансии и нажмите на иконку ещё раз.', 'Open a job page and click the icon again.')), { expected: true });
       analyzedUrl.current = tab.url;
+      onAnalysis(tab.url); // first: the form is asked for with this page's analysis, not the one before
       onTabUrl(tab.url);
-      onAnalysis(tab.url);
       setMoved(false);
       const step = (step: LoadingStep) => void (no === runNo.current && setState({ kind: 'loading', url: analyzedUrl.current, step }));
       step('page');
@@ -182,8 +182,8 @@ export default function App() {
           await waitTabComplete(id);
           tab = await browser.tabs.get(id);
           analyzedUrl.current = tab.url!;
-          onTabUrl(tab.url!);
           onAnalysis(tab.url!);
+          onTabUrl(tab.url!);
           setMoved(false);
           await new Promise((r) => setTimeout(r, 2000)); // a moment for its scripts
           [inj] = await browser.scripting.executeScript({ target: { tabId: id }, func: capturePage, args: [true] });

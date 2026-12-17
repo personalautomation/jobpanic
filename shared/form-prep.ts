@@ -106,7 +106,8 @@ export function prepForUrl(preps: PreparedForm[], url: string, analyses: string[
   if (!key) return undefined;
   return preps
     .filter((p) => p.status === 'ready' && (!analyses.length || analyses.includes(p.id) || (!!p.sessionId && analyses.includes(p.sessionId))) && [p.startUrl, p.formUrl].some((u) => u && postingKey(u) === key))
-    .sort((a, b) => b.at.localeCompare(a.at))[0];
+    // The page's own analysis first, the one the tab was opened for only when it has none; then the newest.
+    .sort((a, b) => Number(analyses[0] === b.id || analyses[0] === b.sessionId) - Number(analyses[0] === a.id || analyses[0] === a.sessionId) || b.at.localeCompare(a.at))[0];
 }
 
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();

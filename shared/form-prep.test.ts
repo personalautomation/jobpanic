@@ -44,6 +44,9 @@ describe('the page of a prepared form', () => {
     expect(prepForUrl([pm], 'https://acme.com/jobs/pm', ['c-pm'])).toBe(pm);
     // The page of Hirify's link, analysed apart: the form of the analysis the tab was opened for.
     expect(prepForUrl([pm], 'https://acme.com/jobs/pm', ['c-lever', 's-pm'])).toBe(pm);
+    // The page's own form wins over the newer one of the analysis the tab was opened for.
+    const own = { ...pm, id: 'c-lever', sessionId: undefined, at: '2026-12-01' };
+    expect(prepForUrl([pm, own], 'https://acme.com/jobs/pm', ['c-lever', 's-pm'])).toBe(own);
     expect(prepForUrl([pm], 'https://acme.com/jobs/pm')).toBe(pm);
   });
 });
