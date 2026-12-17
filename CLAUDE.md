@@ -169,6 +169,11 @@ then re-run old vacancies to compare (POST the analysis's text, `cd companion &&
 - `npm test` (root): vitest for `shared/`, `companion/src/*.test.ts` (docx edits, resume comparison, vacancy matching, sessions) and `extension/lib/*.test.ts` (work without the companion, the queues, Workday, the original posting; the API is faked).
 - `cd companion && npm run typecheck`; `systemctl --user restart jobpanic-companion` after code changes
   (not needed for `rules/` edits); `npm run service:logs`.
+- Testing in a browser: the test Chrome (`chrome-debug`, port 9222) loads the Linux build `extension/.output/chrome-mv3`
+  (listed in `~/.config/chrome-debug/extensions`; id `ojeekbhjhjnfpfaocfdcohkfoeeblggo`, pinned in allowed-origins.json).
+  `npx wxt build` (build:win does it too), then `node scripts/cdp.mjs reload|open|shot|eval` from `extension/`: the
+  chrome-devtools MCP refuses extension pages unless started with `--categoryExtensions`. It talks to the real companion:
+  a click there changes the user's real data (marks, outcomes, folders, Gmail).
 - `cd extension && npx tsc --noEmit && npm run build:win` builds into `C:\Users\<user>\Downloads\JobPanic\extension`
   (Chrome loads it unpacked from there). «⟳ Обновить» only where the code changed (the user's decision, 2026-12-08;
   `lib/BuildBadge.tsx`, `lib/version.ts`, `stamp` in `wxt.config.ts`): after the build each page gets the hash of its HTML,
