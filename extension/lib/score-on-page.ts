@@ -2,35 +2,37 @@
 // beside the panel (the user's decision, 2026-12-17): in the panel it would cover the banners under the vacancy's title.
 // A hover or a click on the ring still opens it in the panel, where it can be disputed (lib/Disputable.tsx).
 import type { ScorePoint } from '../../shared/analysis.ts';
-import { logProblem } from './problems.ts';
-
-/** The analyses whose card was put on a page: once each, not again when the panel comes back from ☰ or after ✕. */
-const put = new Set<string>();
+import { logProblem, withDetails } from './problems.ts';
 
 export interface PageCard {
   points: { text: string; tone?: ScorePoint['tone'] }[];
   calculation: string[];
+  /** The page analysed: not shown, or gone, once the tab is at another (origin and path; a query or hash change keeps it). */
+  url: string;
   /** How long it stays, unless the mouse is over it or it was clicked. */
   ms: number;
   close: string;
 }
 
-/** Puts the card onto the tab's page; false when the page takes no script (a Chrome page, the store). */
-export async function scoreOnPage(tabId: number, id: string, card: PageCard): Promise<boolean> {
-  if (put.has(id)) return true;
-  put.add(id);
+/** Puts the card onto the tab's page; false when the page takes no script (a Chrome page, the store) or is another one now. */
+export async function scoreOnPage(tabId: number, card: PageCard): Promise<boolean> {
   try {
-    await browser.scripting.executeScript({ target: { tabId }, func: showCard, args: [card] });
-    return true;
+    const [r] = await browser.scripting.executeScript({ target: { tabId }, func: showCard, args: [card] });
+    return r?.result === true;
   } catch (e) {
-    void logProblem('score card not put on the page', e, { expected: true });
+    void logProblem('score card not put on the page', withDetails(e instanceof Error ? e : new Error(String(e)), { expected: true }));
     return false;
   }
 }
 
 /** Runs inside the job page: self-contained. Its own shadow root, so the page's styles do not reach it. */
-function showCard(card: PageCard) {
+function showCard(card: PageCard): boolean {
   const ID = 'jobpanic-score';
+  const page = (u: string) => {
+    const x = new URL(u);
+    return x.origin + x.pathname;
+  };
+  if (page(location.href) !== page(card.url)) return false;
   document.getElementById(ID)?.remove();
   const host = document.createElement('div');
   host.id = ID;
@@ -59,7 +61,7 @@ function showCard(card: PageCard) {
   const close = document.createElement('button');
   close.textContent = '✕';
   close.title = card.close;
-  close.onclick = () => host.remove();
+  close.onclick = () => remove();
   box.append(close);
   for (const x of card.points) {
     const p = document.createElement('p');
@@ -79,12 +81,13 @@ function showCard(card: PageCard) {
   root.append(style, box);
   document.documentElement.append(host);
   // Gone after its time, a second after the mouse left, never once clicked (kept until ✕).
-  let pinned = false;
-  let timer = setTimeout(() => host.remove(), card.ms);
-  box.onmouseenter = () => clearTimeout(timer);
-  box.onmouseleave = () => !pinned && (timer = setTimeout(() => host.remove(), 1000));
-  box.onmousedown = () => ((pinned = true), clearTimeout(timer));
   // Another job on the same page (a list's site moves without a reload): this card is not its.
-  const at = location.href;
-  const moved = setInterval(() => location.href !== at && (host.remove(), clearInterval(moved)), 1000);
+  const moved = setInterval(() => page(location.href) !== page(card.url) && remove(), 1000);
+  const remove = () => (host.remove(), clearInterval(moved));
+  let pinned = false;
+  let timer = setTimeout(remove, card.ms);
+  box.onmouseenter = () => clearTimeout(timer);
+  box.onmouseleave = () => !pinned && (timer = setTimeout(remove, 1000));
+  box.onmousedown = () => ((pinned = true), clearTimeout(timer));
+  return true;
 }

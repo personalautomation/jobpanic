@@ -62,7 +62,7 @@ export function SourceBar({ d, page, link, from }: { d: AnalyzeResponse; page: P
     return (
       <div className="banner source small">
         {/* Its link: the way back to the posting from its form (`…/apply`), once the Hirify block is gone (RevealedInfo); in the tab, never in the panel itself. */}
-        📍 <a href={from.url} onClick={(e) => TAB_ID && (e.preventDefault(), void browser.tabs.update(TAB_ID, { url: from.url }))}>{tr('Ссылка этой вакансии', 'The link of this vacancy')}</a> {tr(`из ${from.via}; текст на странице другой. Анализ этой страницы привязан к той же вакансии.`, `from ${from.via}; the page's text differs. The analysis of this page is linked to the same vacancy.`)}
+        📍 <a href={from.url} onClick={(e) => TAB_ID && !e.ctrlKey && !e.metaKey && !e.shiftKey && (e.preventDefault(), void browser.tabs.update(TAB_ID, { url: from.url }))}>{tr('Ссылка этой вакансии', 'The link of this vacancy')}</a> {tr(`из ${from.via}; текст на странице другой. Анализ этой страницы привязан к той же вакансии.`, `from ${from.via}; the page's text differs. The analysis of this page is linked to the same vacancy.`)}
       </div>
     );
   if (from)
