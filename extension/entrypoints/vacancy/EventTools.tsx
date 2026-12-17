@@ -46,28 +46,24 @@ export function EventTools({ at, day, past, onSave, onRemove, failed, removeTitl
 export type NewEvent = 'applied' | 'interview';
 
 /**
- * "＋ Add an event": sent (until it is) or an interview (`interview`: it can be kept), at the time given (ahead too, for an
- * interview). `now`: without the companion the mark waits with the time of the click: no time to type.
+ * "＋ Событие", a tool of the vacancy page's toolbar: sent (until it is) or an interview (`interview`: it can be kept), at the
+ * time given (ahead too, for an interview), now at first. `now`: without the companion the mark waits with the time of the
+ * click: no time to type. Done or ✕: `onClose`.
  */
-export function AddEvent({ sent, interview, now = false, onAdd, onClose }: { sent: boolean; interview: boolean; now?: boolean; onAdd: (kind: NewEvent, when: string) => Promise<void>; onClose?: () => void }) {
+export function AddEvent({ sent, interview, now = false, onAdd, onClose }: { sent: boolean; interview: boolean; now?: boolean; onAdd: (kind: NewEvent, when: string) => Promise<void>; onClose: () => void }) {
   const kinds: NewEvent[] = [...(sent ? [] : ['applied' as const]), ...(interview ? ['interview' as const] : [])];
-  // With `onClose` it opens at once (a tool of the page's toolbar) and closing hands it back.
-  const [open, setOpenOwn] = useState(!!onClose);
-  const setOpen = (o: boolean) => (o || !onClose ? setOpenOwn(o) : onClose());
   const [kind, setKind] = useState<NewEvent>(kinds[0]!);
-  const [value, setValue] = useState(() => (onClose ? toInput(new Date().toISOString()) : ''));
+  const [value, setValue] = useState(() => toInput(new Date().toISOString()));
   const { busy, error, run } = useAction();
   if (!kinds.length) return null;
-  if (!open)
-    return <button className="linklike" onClick={() => (setKind(kinds[0]!), setValue(toInput(new Date().toISOString())), setOpen(true))}>＋ {tr('Добавить событие', 'Add an event')}</button>;
   return (
-    <form className="row" onSubmit={(e) => (e.preventDefault(), void run('event not added', async () => (await onAdd(kind, fromInput(value)), setOpen(false))))}>
+    <form className="row" onSubmit={(e) => (e.preventDefault(), void run('event not added', async () => (await onAdd(kind, fromInput(value)), onClose())))}>
       <select value={kind} onChange={(e) => setKind(e.target.value as NewEvent)}>
         {kinds.map((k) => <option key={k} value={k}>{k === 'applied' ? `📨 ${tr('Отклик отправлен', 'Application sent')}` : `🎤 ${tr('Собес', 'Interview')}`}</option>)}
       </select>
       {now ? <span className="muted small">{tr('сейчас: без companion время не задать', 'now: without the companion no time can be set')}</span> : <input type="datetime-local" value={value} required max={kind === 'applied' ? toInput(new Date().toISOString()) : undefined} onChange={(e) => setValue(e.target.value)} />}
       <button type="submit" disabled={busy || !value}>{tr('Добавить', 'Add')}</button>
-      <button type="button" onClick={() => setOpen(false)}>✕</button>
+      <button type="button" onClick={onClose}>✕</button>
       {busy && <span className="spinner-inline" role="status" />}
       {error && <span className="error-text">{error}</span>}
     </form>

@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { tr } from '../../../shared/i18n.ts';
 import type { FoundThread, MailAnswer, MailSearch } from '../../../shared/mail.ts';
 import { ApplicationLink, GmailLink, fmtDate } from '../../lib/ApplicationInfo.tsx';
@@ -10,19 +10,8 @@ import { loadSettings } from '../../lib/settings.ts';
 
 export type OnLinked = (r: MailAnswer<Application>) => Promise<void>;
 
-/** Folded under its summary; `bare` (a tool of the vacancy page's toolbar, opened by its button): only what it holds. */
-function Box({ bare, children }: { bare?: boolean; children: ReactNode }) {
-  if (bare) return <div className="link-letters">{children}</div>;
-  return (
-    <details className="link-letters">
-      <summary><span className="q">✉ {tr('Привязать письмо', 'Link a letter')}</span></summary>
-      {children}
-    </details>
-  );
-}
-
-/** Finds conversations in Gmail and links the chosen ones to this vacancy. `ids`: what the vacancy is known by. */
-export function LinkLetters({ id, ids, company, onLinked, bare }: { id: string; ids: string[]; company: string; onLinked: OnLinked; bare?: boolean }) {
+/** "✉ Письмо", a tool of the vacancy page's toolbar: finds conversations in Gmail and links the chosen ones to this vacancy. `ids`: what the vacancy is known by. */
+export function LinkLetters({ id, ids, company, onLinked }: { id: string; ids: string[]; company: string; onLinked: OnLinked }) {
   const [query, setQuery] = useState(company);
   const [found, setFound] = useState<MailSearch | null>(null);
   const [startedAt, setStartedAt] = useState('');
@@ -38,7 +27,7 @@ export function LinkLetters({ id, ids, company, onLinked, bare }: { id: string; 
       setFound(r);
     });
   return (
-    <Box bare={bare}>
+    <div className="link-letters">
       <form className="search" onSubmit={(e) => (e.preventDefault(), void search())}>
         <input value={query} maxLength={200} aria-label={tr('Что искать в Gmail', 'What to look for in Gmail')} onChange={(e) => setQuery(e.target.value)} />
         <button className="primary" disabled={busy || !query.trim()}>{tr('Найти', 'Find')}</button>
@@ -65,7 +54,7 @@ export function LinkLetters({ id, ids, company, onLinked, bare }: { id: string; 
           }}
         />
       ))}
-    </Box>
+    </div>
   );
 }
 

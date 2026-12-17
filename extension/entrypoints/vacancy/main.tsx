@@ -185,17 +185,20 @@ function Vacancy() {
   );
   // The tools over the timeline (the user's decision, 2026-12-17: folded, one open at a time), each with why it is off.
   const noFolder = tr('Изменить данные вакансии и привязать контакты можно, когда у неё есть папка: «📄 Резюме» или «Отклик отправлен».', 'The vacancy’s data and contacts can be changed once it has a folder: “📄 Resume” or “Application sent”.');
+  // Anew once sent («📨 Откликнулся» while it is open): never the sent mark's kind or time left in it. Without the companion
+  // the event alone (a sent mark waits in the queue).
+  const event: Tool[] = editable || a?.status !== 'applied'
+    ? [{ key: 'event', label: `＋ ${tr('Событие', 'Event')}`, body: () => <AddEvent key={String(a?.status === 'applied')} sent={a?.status === 'applied'} interview={editable} now={!here} onAdd={addEvent} onClose={() => setTool(null)} /> }]
+    : [];
   const tools: Tool[] = save
     ? [
         { key: 'note', label: `📝 ${tr('Заметка', 'Note')}`, body: () => <NewNote save={async (n) => (await save(n), setTool(null))} /> },
-        ...((editable || a?.status !== 'applied')
-          ? [{ key: 'event', label: `＋ ${tr('Событие', 'Event')}`, body: () => <AddEvent key={String(a?.status === 'applied')} sent={a?.status === 'applied'} interview={editable} now={!here} onAdd={addEvent} onClose={() => setTool(null)} /> }]
-          : []),
+        ...event,
         {
           key: 'letters',
           label: `✉ ${tr('Письмо', 'Letter')}`,
           off: a?.folder ? undefined : tr('Привязать письма можно после отметки «Отклик отправлен»: они хранятся у отклика.', 'Letters can be linked once the application is marked as sent: they are kept with the application.'),
-          body: () => <LinkLetters id={ID} ids={[ID, ...a!.sessionIds]} company={v.company} onLinked={onLinked} bare />,
+          body: () => <LinkLetters id={ID} ids={[ID, ...a!.sessionIds]} company={v.company} onLinked={onLinked} />,
         },
         {
           key: 'edit',
@@ -205,10 +208,7 @@ function Vacancy() {
           body: () => <EditVacancy id={ID} v={v} app={a!} onSaved={async (application) => (storeApplication(application), await load())} />,
         },
       ]
-    : // Without the companion: the event alone (a sent mark waits in the queue).
-      a?.status !== 'applied'
-      ? [{ key: 'event', label: `＋ ${tr('Событие', 'Event')}`, body: () => <AddEvent sent={false} interview={false} now onAdd={addEvent} onClose={() => setTool(null)} /> }]
-      : [];
+    : event;
   const open = tools.find((t) => t.key === tool && !t.off);
   return (
     <main className="vacancy-page">
@@ -254,7 +254,7 @@ function Vacancy() {
       {tools.length > 0 && (
         <div className="vp-tools">
           {tools.map((t) => (
-            <button key={t.key} className={tool === t.key && !t.off ? 'active' : ''} aria-pressed={tool === t.key && !t.off} disabled={!!t.off} title={t.off ?? t.title} onClick={() => setTool(tool === t.key ? null : t.key)}>
+            <button key={t.key} className={t === open ? 'active' : ''} aria-pressed={t === open} disabled={!!t.off} title={t.off ?? t.title} onClick={() => setTool(tool === t.key ? null : t.key)}>
               {t.label}
             </button>
           ))}
@@ -304,13 +304,12 @@ function Vacancy() {
               e.analysis === main ? (
                 // Its report is with the vacancy's text, its buttons at the top.
                 <div>
-                  <b className="q"><OpenLink id={e.analysis.id} here={here} what="analysis" title={tr('Открыть папку анализа', 'Open the folder of the analysis')}>🔎 {tr('Анализ', 'Analysis')}</OpenLink></b>{' '}
-                  <button className="linklike small" onClick={() => document.getElementById('analysis')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>{tr('показать отчёт', 'show the report')}</button>
+                  <b className="q"><AnalysisLink id={e.analysis.id} here={here} /></b> <a className="small" href="#analysis">{tr('показать отчёт', 'show the report')}</a>
                 </div>
               ) : (
                 <details>
                   <summary>
-                    <b className="q"><OpenLink id={e.analysis.id} here={here} what="analysis" title={tr('Открыть папку анализа', 'Open the folder of the analysis')}>🔎 {tr('Анализ', 'Analysis')}</OpenLink></b>
+                    <b className="q"><AnalysisLink id={e.analysis.id} here={here} /></b>
                   </summary>
                   <AnalysisButtons analysis={e.analysis} here={here} />
                   <Report text={e.analysis.report} />
@@ -356,7 +355,7 @@ function Vacancy() {
       <div className="vp-main">
         {main && (
           <section className="vp-analysis" id="analysis">
-            <h3><OpenLink id={main.id} here={here} what="analysis" title={tr('Открыть папку анализа', 'Open the folder of the analysis')}>🔎 {tr('Анализ', 'Analysis')}</OpenLink> <span className="when">{fmtDate(main.createdAt, 'numeric')}</span></h3>
+            <h3><AnalysisLink id={main.id} here={here} /> <span className="when">{fmtDate(main.createdAt, 'numeric')}</span></h3>
             <Report text={main.report} />
           </section>
         )}
@@ -369,6 +368,10 @@ function Vacancy() {
     </main>
   );
 }
+
+const AnalysisLink = ({ id, here }: { id: string; here: boolean }) => (
+  <OpenLink id={id} here={here} what="analysis" title={tr('Открыть папку анализа', 'Open the folder of the analysis')}>🔎 {tr('Анализ', 'Analysis')}</OpenLink>
+);
 
 /** A tool over the timeline: `off` says why it cannot be used now. */
 type Tool = { key: string; label: string; title?: string; off?: string; body: () => ReactNode };

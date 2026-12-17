@@ -27,7 +27,7 @@ export function EditVacancy({ id, v, app, onSaved }: { id: string; v: SavedVacan
     return ok;
   };
   return (
-    <section className="tools-block edit-vacancy">
+    <section className="edit-vacancy">
       <Fields v={v} app={app} save={save} busy={action.busy} />
       <List
         label={tr('E-mail вакансии', 'E-mail addresses of the vacancy')}

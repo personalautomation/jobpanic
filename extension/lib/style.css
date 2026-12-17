@@ -189,8 +189,8 @@ button.applied-on { border-color: var(--yes); color: var(--yes); }
 .vacancy-page a { color: var(--accent); }
 .timeline b a, .vacancy-page h3 a { color: inherit; }
 .vacancy-page .text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; line-height: 1.6; margin-top: 12px; max-width: 80ch; }
-.vacancy-page .main-link > a { font-size: 19px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.vacancy-page details, .vacancy-page > h3 { margin-top: 20px; }
+.vacancy-page .main-link > a { font-size: 16px; font-weight: 600; padding: 2px 8px; border-radius: 6px; background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.vacancy-page details { margin-top: 20px; }
 .vacancy-page summary h3 { margin: 0; }
 .vacancy-page .report { font-size: 15px; margin-top: 8px; }
 .vacancy-page .statuses { display: inline-flex; flex-wrap: wrap; gap: 4px 14px; }
@@ -216,7 +216,6 @@ button.linklike { border: none; background: none; padding: 0; font: inherit; col
 textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--fg); }
 
 /* Notes and letters on a vacancy's page. */
-.tools-block { margin: 20px 0; }
 /* The vacancy's page (the user's decision, 2026-12-17): a header with its state, the actions in three groups, then the
    vacancy (analysis and text) on the left and what happened on the right; one column on a narrow window, the timeline first. */
 .vp-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 24px; flex-wrap: wrap; }
@@ -224,7 +223,6 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .vp-head .vp-state { flex: 0 1 auto; padding: 6px 12px; border-radius: 8px; background: var(--card); max-width: 520px; }
 .vp-head .vp-state .statuses { font-size: 15px; }
 .vp-meta { display: flex; flex-direction: column; gap: 2px; margin: 10px 0 0; }
-.vacancy-page .vp-meta .main-link > a { font-size: 16px; }
 .vp-meta .copypath { font-size: 13px; padding: 0 6px; background: none; border-color: transparent; text-align: left; }
 .vp-meta .copypath:hover { border-color: var(--line); }
 .vp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 22px; margin: 14px 0 10px; padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
@@ -248,7 +246,6 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .vp-tools button { font-size: 14px; padding: 3px 10px; }
 .vp-tools button:disabled { opacity: .5; cursor: help; }
 .vp-tool { margin: 8px 0 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
-.vp-tool .tools-block { margin: 0; }
 .vp-side .timeline { margin-top: 14px; }
 .vp-analysis .report { margin-top: 4px; }
 .vp-analysis h3 .when { font-weight: 400; text-transform: none; letter-spacing: 0; }
@@ -365,7 +362,7 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .dashboard .vacancies .title-edit input { flex: 1; min-width: 12em; }
 .vacancies .acts button.danger { background: #fdecea; border-color: #e5534b; color: #b42318; }
 .vacancies .acts button.danger:hover:not(:disabled) { background: #e5534b; color: #fff; }
-.vacancy-page .edit-vacancy { display: flex; flex-direction: column; gap: 10px; }
+.vacancy-page .edit-vacancy { margin: 0; display: flex; flex-direction: column; gap: 10px; }
 .vacancy-page .edit-fields { display: flex; flex-direction: column; gap: 6px; }
 .vacancy-page .edit-fields .field { display: flex; flex-direction: column; gap: 2px; }
 .vacancy-page .edit-fields textarea { width: 100%; font: inherit; }
@@ -428,7 +425,6 @@ a.pulse { display: inline-block; border-radius: 4px; padding: 0 3px; }
 /* The timeline's corrections (entrypoints/vacancy/EventTools.tsx). */
 .event-tools { margin-left: 4px; }
 .event-tools form.inline { display: inline-flex; gap: 4px; margin-left: 6px; }
-.vacancy-page .add-event { margin: 10px 0 4px; }
 
 /* The Hirify window, back from the original's tab with the vacancy sent (lib/hirify-back.ts): a green flash and a tick. */
 .sent-flash { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; pointer-events: none; animation: sent-flash 1.4s ease-out forwards; }
