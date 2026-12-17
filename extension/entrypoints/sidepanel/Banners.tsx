@@ -44,11 +44,18 @@ export function PreviousBanner({ d, app, v }: { d: AnalyzeResponse; app: Applica
   if (!otherSource && !similar.length && !app) return null;
   return (
     <div className={`banner ${app?.status === 'applied' ? 'applied' : 'info'}`}>
-      {app?.status === 'applied' ? (
-        <div>📨 {p.application?.appliedAt === app.appliedAt ? tr('Уже откликались', 'Already applied') : tr('Отклик отправлен', 'Application sent')} {fmtDate(app.appliedAt)}</div>
-      ) : app ? (
-        <div>{tr('Эта вакансия уже в работе', 'This vacancy is already in progress')}: {statusLabel(app.status)}, {tr('отклик не отмечен', 'application not marked as sent')}</div>
-      ) : null}
+      {/* One line (the user's request, 2026-12-17: more at first sight): the status, a link to the vacancy's page with its
+          application, and the folder, its long path in the tooltip and copied on a click. */}
+      {app && (
+        <div>
+          <ApplicationLink id={d.sessionId}>
+            {app.status === 'applied'
+              ? `📨 ${p.application?.appliedAt === app.appliedAt ? tr('Уже откликались', 'Already applied') : tr('Отклик отправлен', 'Application sent')} ${fmtDate(app.appliedAt)}`
+              : `${tr('Эта вакансия уже в работе', 'This vacancy is already in progress')}: ${statusLabel(app.status)}, ${tr('отклик не отмечен', 'application not marked as sent')}`}
+          </ApplicationLink>
+          <span> · 📁 <CopyPath path={app.folder} label={tr('Папка', 'Folder')} /></span>
+        </div>
+      )}
       <RepeatInfo d={d} v={v} />
       {similar.length > 0 && (
         <div className="sub">
@@ -62,8 +69,6 @@ export function PreviousBanner({ d, app, v }: { d: AnalyzeResponse; app: Applica
           ))}
         </div>
       )}
-      {/* One line: the path is long, it is in the tooltip and copied on a click (the user's request, 2026-12-17: more at first sight). */}
-      {app && <div className="sub small">📁 <CopyPath path={app.folder} label={tr('Папка отклика', 'Application folder')} /></div>}
     </div>
   );
 }
