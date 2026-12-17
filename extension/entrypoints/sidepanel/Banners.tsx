@@ -62,7 +62,8 @@ export function PreviousBanner({ d, app, v }: { d: AnalyzeResponse; app: Applica
           ))}
         </div>
       )}
-      {app && <div className="sub small">{tr('Папка', 'Folder')}: <CopyPath path={app.folder} /></div>}
+      {/* One line: the path is long, it is in the tooltip and copied on a click (the user's request, 2026-12-17: more at first sight). */}
+      {app && <div className="sub small">📁 <CopyPath path={app.folder} label={tr('Папка отклика', 'Application folder')} /></div>}
     </div>
   );
 }

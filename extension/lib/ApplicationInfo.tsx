@@ -78,19 +78,19 @@ export function Letters({ mail }: { mail: (Pick<MailRef, 'id' | 'url' | 'date' |
 export const UNSURE_HINT = () => tr('Что письмо говорит о собесе, неясно: проверьте его в хронологии вакансии', 'What the letter says of an interview is not clear: check it in the vacancy’s timeline');
 
 /** A path copied by a click on any part of it. */
-export function CopyPath({ path }: { path: string }) {
+export function CopyPath({ path, label }: { path: string; /** Shown instead of the path, which goes to the tooltip. */ label?: string }) {
   const [done, setDone] = useState(false);
   return (
     <button
       className="copypath"
-      title={tr('Скопировать путь', 'Copy the path')}
+      title={label ? `${tr('Скопировать путь', 'Copy the path')}: ${path}` : tr('Скопировать путь', 'Copy the path')}
       onClick={async () => {
         await navigator.clipboard.writeText(path);
         setDone(true);
         setTimeout(() => setDone(false), 1500);
       }}
     >
-      {path} <span className={done ? 'yes' : undefined}>{done ? `✓ ${tr('Скопировано', 'Copied')}` : '📋'}</span>
+      {label ?? path} <span className={done ? 'yes' : undefined}>{done ? `✓ ${tr('Скопировано', 'Copied')}` : '📋'}</span>
     </button>
   );
 }

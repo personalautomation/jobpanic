@@ -170,6 +170,27 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
     // What a disagreement with the model is about (lib/Disputable.tsx).
     <FeedbackAbout.Provider value={{ id: d.clientId ?? d.sessionId, title: r.vacancy.title, company: r.vacancy.company || undefined }}>
     <div className="result">
+      {/* What it is and how good, first: the banners after it (the user's request, 2026-12-17). */}
+      <section>
+        <div className="vacancy">
+          <div className="vacancy-text">
+            <div className="title">{r.vacancy.title}</div>
+            <div className="muted oneline" title={[r.vacancy.company, r.vacancy.location].filter(Boolean).join(' · ')}>
+              {[r.vacancy.company, r.vacancy.location].filter(Boolean).join(' · ')}
+            </div>
+          </div>
+          {/* Collected to train a filter later (the user's decision, 2026-12-08); older analyses have none. */}
+          {r.score && (
+            <ScoreRing
+              key={d.clientId ?? d.sessionId}
+              score={r.score}
+              failed={d.template === 'not_mine' ? [] : failed}
+              slot={scoreSlot}
+              decided={decided}
+            />
+          )}
+        </div>
+      </section>
       {/* Only for a vacancy already in work when analysed; its status line follows the buttons below. */}
       {linked ? (
         <PreviousBanner d={d} app={d.previous?.application ? app : null} v={v} />
@@ -215,26 +236,6 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
         <div className="banner warn">{failedText(failed)}</div>
       ) : null}
 
-      <section>
-        <div className="vacancy">
-          <div className="vacancy-text">
-            <div className="title">{r.vacancy.title}</div>
-            <div className="muted oneline" title={[r.vacancy.company, r.vacancy.location].filter(Boolean).join(' · ')}>
-              {[r.vacancy.company, r.vacancy.location].filter(Boolean).join(' · ')}
-            </div>
-          </div>
-          {/* Collected to train a filter later (the user's decision, 2026-12-08); older analyses have none. */}
-          {r.score && (
-            <ScoreRing
-              key={d.clientId ?? d.sessionId}
-              score={r.score}
-              failed={d.template === 'not_mine' ? [] : failed}
-              slot={scoreSlot}
-              decided={decided}
-            />
-          )}
-        </div>
-      </section>
 
       <section>
         {group(tr('Фильтры', 'Filters'), filterIds())}
@@ -272,7 +273,8 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
             </>
           )}
           {d.model}
-          {d.sessionPath && ` · ${tr('лог', 'log')}: ${d.sessionPath}`}
+          {/* The path is long: copied on a click, shown on hover. */}
+          {d.sessionPath && <> · <CopyButton className="linklike" text={d.sessionPath} label={`📁 ${tr('лог', 'log')}`} doneLabel={tr('путь скопирован', 'path copied')} title={d.sessionPath} /></>}
         </p>
       </footer>
     </div>
