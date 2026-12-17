@@ -464,6 +464,17 @@ function Marks({ v, state, target, onChange, reload, setMarkTo }: { v: SavedVaca
           }}
         />
       )}
+      {/* The user's decision, 2026-12-17: the sent mark as a button too, until it is set; its date and ✕ in the timeline. */}
+      {!sent && main && (
+        <MarkButton
+          id={ID}
+          failed="sent mark not set"
+          on={false}
+          label={`📨 ${tr('Откликнулся', 'Applied')}`}
+          title={tr('Отклик отправлен: отметить сейчас (другую дату — «＋ Добавить событие»)', 'Application sent: mark it now (another date: “＋ Add an event”)')}
+          toggle={() => setMarkTo('applied', true)}
+        />
+      )}
       {(sent ? SENT_OUTCOMES : OPEN_OUTCOMES).map((kind) => (
         <button
           key={kind}
