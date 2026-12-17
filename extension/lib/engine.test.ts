@@ -167,8 +167,8 @@ describe('without the companion', () => {
     expect((await recall(page('https://q.com/jobs/pm'))).sessionId).not.toBe(data.clientId);
     expect((await recall(page('https://q.com/jobs/pm', words('other')))).sessionId).toBe(data.clientId);
     // The panel is told, its decision bar not keeping marks by that address: the answer and a repeat of it.
-    expect(data.apart).toBe(true);
-    expect((await recall(page('https://q.com/jobs/pm', words('other')))).apart).toBe(true);
+    expect(data.apart).toBe('https://q.com/jobs/pm');
+    expect((await recall(page('https://q.com/jobs/pm', words('other')))).apart).toBe('https://q.com/jobs/pm');
     expect((await recall(page('https://q.com/jobs/pm'))).apart).toBeUndefined();
     expect(await recall(page('https://q.com/jobs/pm', words('fourth')))).toBeNull();
   });

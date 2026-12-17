@@ -3,6 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { applicationOf, ensureApplication } from './cv.ts';
+import { joinVacancy } from './join.ts';
+import { listApplications } from './applications.ts';
 import { keptApart } from './routes/analysis.ts';
 import { savedAnswer } from './routes/common.ts';
 import { setSessionDoc } from './session-docs.ts';
@@ -52,6 +54,17 @@ it('an analysis kept apart keeps its address, finds no old folder, repeat or gro
   // Another analysis on that address finds the old record's folder, never this one's.
   const later = save('C', 'Senior Project Manager', 'later');
   expect(applicationOf(later, rootDir)?.folder).toBe(first.folder);
-  expect(savedAnswer(sessions(), 'B').apart).toBe(true); // /handoff and a repeat tell the browser
-  expect(savedAnswer(sessions(), 'A').apart).toBe(false);
+  expect(savedAnswer(sessions(), 'B').apart).toBe(URL_); // /handoff and a repeat tell the browser its address
+  expect(savedAnswer(sessions(), 'A').apart).toBeUndefined();
+});
+
+it('an analysis kept apart joined by hand to another folder gives it no address', () => {
+  save('A', 'Senior Project Manager', 'old');
+  save('B', 'Data Engineer', 'new', true);
+  const dir = save('D', 'Data Engineer', 'copy');
+  setSessionDoc(dir, 'meta.json', { status: 'ok', createdAt: 'D', url: 'https://linkedin.com/jobs/view/5', company: 'Acme', title: 'Data Engineer' });
+  const f = ensureApplication({ sessionDir: dir, rootDir, masterCvDir: path.join(rootDir, 'none') });
+  const app = joinVacancy(f, 'B', sessions(), listApplications(rootDir));
+  expect(app.sessionIds).toContain('B');
+  expect(app.urls).not.toContain(URL_);
 });

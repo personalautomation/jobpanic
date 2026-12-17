@@ -348,8 +348,9 @@ function PanelHold({ tabId, state, app, setLive, stateOf }: { tabId: number; sta
   const d = state.data;
   const ids = analysisIds(d);
   const site = /^https?:/.test(state.page.url);
-  // Not the page of one kept apart (a collision of ids): it is another vacancy's address too, its outcome would mark that one.
-  const urls = [...(d.apart ? [] : [state.page.url]), ...(app?.urls ?? [])];
+  // Not the address of one kept apart (a collision of ids): another vacancy's too, its outcome would mark that one. Another
+  // page of it, shown as its repeat, is its own.
+  const urls = [...(d.apart && sameLink(d.apart, state.page.url) ? [] : [state.page.url]), ...(app?.urls ?? [])];
   // The model's "not mine at all" (q1 no) needs no answer, also before the browser has its row.
   const hold = useHold({ ids, urls, reopen: decidePage(d.sessionId), tabId, site, active: !notMineAtAll(d.result), known: app?.status === 'applied', changed: app });
   return (

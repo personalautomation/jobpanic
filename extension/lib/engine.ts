@@ -51,7 +51,7 @@ async function recall(s: Settings, page: PageCapture, since?: string): Promise<L
   if (!match) return null;
   const data = await store.getAnswer(match.sessionId);
   const row = rows.find((r) => r.id === match.sessionId);
-  return data ? { ...data, clientId: row?.clientId, cached: true, cachedAt: match.createdAt, cachedBy: repeatByOf(match), ...(row?.apart && { apart: true }) } : null;
+  return data ? { ...data, clientId: row?.clientId, cached: true, cachedAt: match.createdAt, cachedBy: repeatByOf(match), ...(row?.apart && { apart: row.address || row.url }) } : null;
 }
 
 /** After the analysis: a saved one found by its address alone whose role (the models' titles) is another one: a collision of
@@ -173,7 +173,7 @@ async function analyze(s: Settings, page: PageCapture, sourceOf?: string): Promi
         settling.delete(item.clientId);
       }
     if (!unsaved) prepLater(s); // its form, when its score is high enough
-    return { data: { ...data, clientId: item.clientId, cached: false, ...(old && { apart: true }) }, unsaved };
+    return { data: { ...data, clientId: item.clientId, cached: false, ...(old && { apart: item.page.url }) }, unsaved };
   } catch (e) {
     item.durationMs = Date.now() - started;
     item.raw ??= (e as { raw?: unknown }).raw; // paid for, but not readable: for the log and the cost
@@ -635,7 +635,7 @@ async function vacancy(id: string): Promise<SavedVacancy | null> {
   // Added by hand, without an analysis.
   if (!row || !data) return !application?.folder ? null : { company: application.company, title: application.title, url: application.urls?.[0] ?? '', header: '', description: '', analyses: [], notes, application, statusAt: at };
   const { company, title } = data.result.vacancy;
-  return { company, title, url: row.url, header: '', description: row.description, analyses: [{ id: row.id, clientId: row.clientId, createdAt: row.createdAt, url: row.url, ...(row.apart && { apart: true }), sourceFound: data.source?.status === 'found', report: renderReport(data) }], notes, application, statusAt: at };
+  return { company, title, url: row.url, header: '', description: row.description, analyses: [{ id: row.id, clientId: row.clientId, createdAt: row.createdAt, url: row.url, ...(row.apart && { apart: row.address || row.url }), sourceFound: data.source?.status === 'found', report: renderReport(data) }], notes, application, statusAt: at };
 }
 
 // ---- Chat

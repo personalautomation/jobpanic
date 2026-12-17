@@ -7,7 +7,7 @@ import { cvTemplate, type PostProcessed, postProcess, renderReport, appTemplate 
 import { type Application, type ApplicationRef, hasAddress, listApplications, shownSession } from '../applications.ts';
 import { findMatches, findSession, savedSessions, vacancyGroup } from '../vacancy-match.ts';
 import { once } from '../../../shared/once.ts';
-import { type UrlRule, canonicalUrl, withRole } from '../../../shared/urls.ts';
+import { type UrlRule, canonicalUrl, sameLink, withRole } from '../../../shared/urls.ts';
 import { type SentBefore, isNamed, sentTo } from '../../../shared/company.ts';
 import { type ChatContext, type SavedTurn, isSavedTurn, mergeTurns, savedTurn } from '../../../shared/chat.ts';
 import { type Handoff, isHandoff, type MemoryEntry, processRaw } from '../../../shared/handoff.ts';
@@ -44,8 +44,9 @@ async function previousInfo(id: string, all: Match[], settings: Folders, page: P
   // Only the same vacancy (not merely similar ones); linked pages are the same.
   const sameIds = all.filter((m) => m.same).map((m) => m.sessionId);
   const { ids } = vacancyGroup(sessionsDir, [id, ...sameIds]);
-  // Kept apart (a collision of ids): its address finds no folder.
-  const here = savedSessions(sessionsDir).find((s) => s.id === id)?.apart ? '' : canonicalUrl(page.url);
+  // Kept apart (a collision of ids): its own address finds no folder (another page of it, shown as its repeat, does).
+  const s = savedSessions(sessionsDir).find((x) => x.id === id);
+  const here = s?.apart && sameLink(s.address, page.url) ? '' : canonicalUrl(page.url);
   ids.push(...apps.filter((a) => hasAddress(a, here)).flatMap((a) => a.app.sessionIds));
   const others = apps.filter((a) => a.folder !== ref?.folder).map((other) => ({ ...other.app, other }));
   const sent = await Promise.all(
@@ -235,7 +236,7 @@ async function analyzeOrRepeat(page: PageCapture, settings: Settings, { force, s
         const cvFile = cvFileFor(settings, processed.result, previous.application);
         const done = Date.now();
         saveTimings(saved.dir, { matchBeforeMs, modelMs: answered - started, saveMs: stored - answered, matchAfterMs: done - stored, totalMs: done - received });
-        return { status: 200, body: { sessionId: saved.id, sessionPath: toWindowsPath(saved.dir), model: out.model, cvFile, ...processed, report, cached: false, previous, source: null, ...(old && { apart: true }) } };
+        return { status: 200, body: { sessionId: saved.id, sessionPath: toWindowsPath(saved.dir), model: out.model, cvFile, ...processed, report, cached: false, previous, source: null, ...(old && { apart: answeredPage.url }) } };
       } catch (e) {
         const error = messageOf(e);
         // Never `ahead`: a failed one stays in History, its folder there to see why (no window marks it shown).

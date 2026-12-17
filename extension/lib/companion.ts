@@ -42,8 +42,8 @@ export interface AnalyzeResponse extends PostProcessed {
   previous: Previous;
   /** Saved result of the original posting search for this session (null if not searched yet). */
   source: SourceResult | null;
-  /** Another role on a saved analysis's address (a collision of ids): its address finds and marks nothing. */
-  apart?: boolean;
+  /** Another role on a saved analysis's address (a collision of ids): that address, which finds and marks nothing. */
+  apart?: string;
 }
 
 export interface Application extends Markable {
@@ -308,8 +308,8 @@ export interface SavedAnalysis {
   createdAt: string;
   /** The page it was made from (older companions: none). */
   url?: string;
-  /** Kept apart (a collision of ids): its page is not the vacancy's address. */
-  apart?: boolean;
+  /** Kept apart (a collision of ids): its page, which is not the vacancy's address. */
+  apart?: string;
   /** Its original posting was found (`source.json`). */
   sourceFound?: boolean;
   /** In the interface language. */

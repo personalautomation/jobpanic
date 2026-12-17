@@ -33,7 +33,9 @@ export function joinVacancy(ref: ApplicationRef, loose: string, sessionsDir: str
   return updateApplication(ref.folder, (app) => {
     for (const s of sessions) {
       if (!app.sessionIds.includes(s.id)) app.sessionIds.push(s.id);
-      if (s.address && !app.urls.some((u) => sameLink(u, s.address))) app.urls.push(s.address);
+      // Not the address of one kept apart (a collision of ids): another vacancy's too; it may be the main link only.
+      const url = matchAddress(s);
+      if (url && !app.urls.some((u) => sameLink(u, url))) app.urls.push(url);
     }
     setMainUrl(ref.folder, app, sessionsDir);
   });
