@@ -139,7 +139,10 @@ export const searchBoards = (company: string, title: string) => ask<Candidate[]>
 export const searchWebDirect = (id: string, vacancy: WebVacancy) => ask<WebSearch | Refused>({ op: 'web', id, vacancy });
 export const prepareFormFor = (id: string) => ask<void>({ op: 'prepFor', id }).catch((e) => logProblem('form not prepared', e));
 export const prepareFormsNow = () => ask<void>({ op: 'prepForms' }).catch((e) => logProblem('forms not prepared', e));
-/** `analysis`: the session id or clientId of the analysis shown, when known (its own form only). */
+/**
+ * `analysis`: the session id or clientId of the analysis shown, when known (its own form only); `openedFor`: the analysis the
+ * tab was opened for (`OpenedFrom.id`), whose form is taken only when the one shown has none.
+ */
 export const formPrepFor = (url: string, analysis?: string, openedFor?: string) => ask<PreparedForm | null>({ op: 'formPrep', url, analysis, openedFor });
 export const askUrlId = (url: string, text: string) => ask<UrlIdReply>({ op: 'urlId', url, text });
 export const saveSource = (id: string, result: SourceResult) =>

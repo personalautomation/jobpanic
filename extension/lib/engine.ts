@@ -802,6 +802,7 @@ export async function handle(m: EngineRequest): Promise<unknown> {
       case 'prepForms': return prepNow(s);
       // The analysis may have come from the companion just now (made ahead): memory first, as the timer does.
       case 'prepFor': return wantPrep(m.id).then(() => prepNow(s));
+      // The page's own form first: the one of the analysis the tab was opened for only when it has none (docs/forms.md).
       case 'formPrep': return store.listPreps().then((all) => prepForUrl(all, m.url, m.analysis) ?? (m.analysis && m.openedFor ? prepForUrl(all, m.url, m.openedFor) : undefined) ?? null);
       case 'urlId': return askUrlId(s, m.url, m.text);
       // Stored, then sent in the background: the panel need not wait for the whole queue.
