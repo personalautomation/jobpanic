@@ -29,7 +29,7 @@ import { mount } from '../../lib/mount.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { timeline } from '../../lib/timeline.ts';
-import { type MainUrl, hostOf, namesOneJob, vacancyLinks } from '../../../shared/urls.ts';
+import { type MainUrl, canonicalUrl, hostOf, namesOneJob, vacancyLinks } from '../../../shared/urls.ts';
 import { LinkLetters, type OnLinked, Unlink } from './LinkLetters.tsx';
 import { NewNote, type SaveNote, SavedNote } from './Notes.tsx';
 import { EditVacancy } from './EditVacancy.tsx';
@@ -41,6 +41,10 @@ import { TelegramItem, TelegramState, useTelegramThreads } from './TelegramThrea
 const ID = new URLSearchParams(location.search).get('id') ?? '';
 /** Opened again after its tab was closed without an outcome (lib/decision.ts): it asks for one. */
 const DECIDE = new URLSearchParams(location.search).has('decide');
+
+/** The vacancy's links its marks are kept by: not the page of an analysis kept apart (a collision of ids), another vacancy's address too. */
+const markLinks = (v: SavedVacancy) =>
+  vacancyLinks(v.application, v.analyses.some((x) => x.apart && x.url && canonicalUrl(x.url) === canonicalUrl(v.url)) ? '' : v.url);
 
 /** A saved vacancy with its analysis and application (opened by 📂 in History, or in a window from the panel): also when the ad is gone. */
 function Vacancy() {
@@ -81,7 +85,7 @@ function Vacancy() {
   const decisionIds = v ? [ID, ...v.analyses.flatMap(analysisIds)].filter(Boolean) : [];
   // All the vacancy's ids: its analyses' and its application's.
   const vacancyIds = [...decisionIds, ...(v?.application?.sessionIds ?? [])];
-  const hold = useHold({ ids: decisionIds, urls: v ? vacancyLinks(v.application, v.url) : [], reopen: location.href, site: false, active: DECIDE && !!v, known: v?.application?.status === 'applied', changed: v?.application });
+  const hold = useHold({ ids: decisionIds, urls: v ? markLinks(v) : [], reopen: location.href, site: false, active: DECIDE && !!v, known: v?.application?.status === 'applied', changed: v?.application });
   // Its outcome and phase, as the dashboard has them (the browser's copy with the user's marks).
   const stateOf = useVacancyStates(v);
   const state = v ? stateOf(...vacancyIds) : undefined;
@@ -98,7 +102,7 @@ function Vacancy() {
   const lastOutcome = [state?.userOutcome, a?.outcome].filter((o) => !!o).sort((x, y) => y.at.localeCompare(x.at))[0];
   const outcome = lastOutcome && state !== undefined && (!state || state.resolution === lastOutcome.kind) ? lastOutcome : undefined;
   const events = timeline(a, v.analyses, v.notes, telegram.threads, outcome);
-  const keys = [...vacancyLinks(a, v.url).filter(namesOneJob), ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap(analysisIds)];
+  const keys = [...markLinks(v).filter(namesOneJob), ID, ...(a?.sessionIds ?? []), ...v.analyses.flatMap(analysisIds)];
   const save: SaveNote | undefined = here ? async (note) => {
     const { notes, application } = await saveNote(await loadSettings(), ID, note);
     if (application) storeApplication(application);
@@ -157,7 +161,7 @@ function Vacancy() {
       {/* At the top, as in the Hirify window (the user's decision, 2026-12-03). */}
       <Marks v={v} state={state} target={target} onChange={(application) => (setV({ ...v, application }), here && void load())} reload={() => void load()} setMarkTo={setMarkTo} />
       {DECIDE && (
-        <DecisionBar id={ID} ids={vacancyIds} urls={vacancyLinks(a, v.url)} company={v.company} online={here} onApp={() => void load()} hold={hold} />
+        <DecisionBar id={ID} ids={vacancyIds} urls={markLinks(v)} company={v.company} online={here} onApp={() => void load()} hold={hold} />
       )}
       {DECIDE && hold.free && <div className="banner small">{tr('Ответ есть: эту вкладку можно закрыть.', 'Answered: this tab can be closed.')}</div>}
       {here && !hold.held && (

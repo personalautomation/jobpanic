@@ -37,7 +37,8 @@ export function chooseMainUrl(app: Pick<Application, 'urls'>, pages: Page[], for
   const applied = [...forms].sort((a, b) => b.startedAt.localeCompare(a.startedAt)).map((f) => own(f.url)).filter(isLink);
   const appliedUrl = applied.find(job) ?? applied[0];
   if (appliedUrl) return { url: appliedUrl, why: 'applied' };
-  const first = app.urls.find(job) ?? app.urls.find(isLink);
+  // Else its analyses' own pages: one kept apart (a collision of ids) is not among the addresses, which find folders.
+  const first = app.urls.find(job) ?? app.urls.find(isLink) ?? pages.map((p) => p.url).find(isLink);
   return first ? { url: first, why: 'first' } : undefined;
 }
 

@@ -132,9 +132,11 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
   // pages, also analysed again, must find this folder and its status.
   const others = group.sessions.filter((x) => x.id !== s.id && !apps.some((a) => a !== ref && (a.app.sessionIds.includes(x.id) || hasAddress(a, canonicalUrl(matchAddress(x))))));
   const ids = [s.id, ...others.map((x) => x.id)];
+  // Not the address of one kept apart (a collision of ids): it is another vacancy's too, and a folder is found by its addresses;
+  // its own folder gets it only as the main link (chooseMainUrl, from its analyses).
   const addUrls = (urls: string[]) => {
     const had = urls.length;
-    for (const url of [s.url, ...others.map((x) => x.address)]) if (url && !urls.some((u) => sameLink(u, url))) urls.push(url);
+    for (const url of [matchAddress(s), ...others.map(matchAddress)]) if (url && !urls.some((u) => sameLink(u, url))) urls.push(url);
     return urls.length > had;
   };
   // An aggregator can hide the company that the original posting names. Only the original may name it, the last one:

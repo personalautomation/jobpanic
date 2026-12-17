@@ -250,7 +250,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const failed = main ? failedFilters(main.result) : [];
   const talked = mail.some(fromPerson);
   /** What the user's marks in the browser are kept by. */
-  const keys = [...analyses.flatMap((x) => [x.url && vacancyKey(x.url), x.id, x.clientId]), ...(app?.urls ?? []).map(vacancyKey), ...(app?.sessionIds ?? [])];
+  const keys = [...analyses.flatMap((x) => [x.apart ? undefined : x.url && vacancyKey(x.url), x.id, x.clientId]), ...(app?.urls ?? []).map(vacancyKey), ...(app?.sessionIds ?? [])];
   const browserOutcome = outcomeOf(marks, keys);
   const browserRounds = roundsOf(marks, keys);
   const byHand = browserRounds || (app?.interviewRounds ?? 0);

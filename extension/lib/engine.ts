@@ -50,8 +50,8 @@ async function recall(s: Settings, page: PageCapture, since?: string): Promise<L
   const match = repeatOf(matchAnalysed(rows, page).filter((m) => !addressOnly(m, page.url)), since);
   if (!match) return null;
   const data = await store.getAnswer(match.sessionId);
-  const clientId = rows.find((r) => r.id === match.sessionId)?.clientId;
-  return data ? { ...data, clientId, cached: true, cachedAt: match.createdAt, cachedBy: repeatByOf(match) } : null;
+  const row = rows.find((r) => r.id === match.sessionId);
+  return data ? { ...data, clientId: row?.clientId, cached: true, cachedAt: match.createdAt, cachedBy: repeatByOf(match), ...(row?.apart && { apart: true }) } : null;
 }
 
 /** After the analysis: a saved one found by its address alone whose role (the models' titles) is another one: a collision of
@@ -173,7 +173,7 @@ async function analyze(s: Settings, page: PageCapture, sourceOf?: string): Promi
         settling.delete(item.clientId);
       }
     if (!unsaved) prepLater(s); // its form, when its score is high enough
-    return { data: { ...data, clientId: item.clientId, cached: false }, unsaved };
+    return { data: { ...data, clientId: item.clientId, cached: false, ...(old && { apart: true }) }, unsaved };
   } catch (e) {
     item.durationMs = Date.now() - started;
     item.raw ??= (e as { raw?: unknown }).raw; // paid for, but not readable: for the log and the cost
@@ -308,7 +308,8 @@ const flush = () =>
         if (!r) break; // not running: the rest waits too
         if (!r.sessionId) throw new Error('no session id in the answer');
         if (r.answer) answers.set(item.clientId, r.answer);
-        await store.handedOff(item.clientId, r.answer && entryOf(item, pick(r.answer)));
+        // Kept apart by the companion too (it may know an analysis the browser does not).
+        await store.handedOff(item.clientId, r.answer && entryOf({ ...item, apart: item.apart ?? (r.answer.apart ? { costUsd: null } : undefined) }, pick(r.answer)));
         waiting.delete(item.clientId);
       } catch (e) {
         // Stays in the queue; the others must not wait for it.
@@ -634,7 +635,7 @@ async function vacancy(id: string): Promise<SavedVacancy | null> {
   // Added by hand, without an analysis.
   if (!row || !data) return !application?.folder ? null : { company: application.company, title: application.title, url: application.urls?.[0] ?? '', header: '', description: '', analyses: [], notes, application, statusAt: at };
   const { company, title } = data.result.vacancy;
-  return { company, title, url: row.url, header: '', description: row.description, analyses: [{ id: row.id, clientId: row.clientId, createdAt: row.createdAt, url: row.url, sourceFound: data.source?.status === 'found', report: renderReport(data) }], notes, application, statusAt: at };
+  return { company, title, url: row.url, header: '', description: row.description, analyses: [{ id: row.id, clientId: row.clientId, createdAt: row.createdAt, url: row.url, ...(row.apart && { apart: true }), sourceFound: data.source?.status === 'found', report: renderReport(data) }], notes, application, statusAt: at };
 }
 
 // ---- Chat

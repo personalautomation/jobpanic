@@ -72,6 +72,8 @@ export function savedAnswer(sessionsDir: string, id: string) {
   return {
     createdAt: meta.createdAt as string,
     url: meta.url as string,
+    /** Kept apart (a collision of ids). */
+    apart: meta.apart === true,
     data: {
       sessionId: id,
       sessionPath: toWindowsPath(dir),

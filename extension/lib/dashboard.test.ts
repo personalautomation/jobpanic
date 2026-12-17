@@ -168,6 +168,12 @@ it('shows the user\'s outcome, with nothing to do, unless it was sent after it; 
   expect(isDecided(failing('q2'))).toBe(false);
 });
 
+it('keeps no outcome of another vacancy by the address of an analysis kept apart (a collision of ids)', () => {
+  const on = (apart: boolean) => vacancies({ applications: [], analyses: [analysis('s2', 'Acme', { url: 'https://jobs.com/s1', ...(apart && { apart }) })], notes: {}, ...mark('duplicate', '', 'https://jobs.com/s1') } as any, now)[0]!;
+  expect(on(false)).toMatchObject({ resolution: 'duplicate' });
+  expect(on(true)).toMatchObject({ resolution: undefined });
+});
+
 it('keeps one outcome, the newest; an interview after it reopens it, but an offer', () => {
   expect(one({ rejectedAt: at(10) }, mark('withdrawn', at(12)))).toMatchObject({ resolution: 'withdrawn' });
   expect(one({ rejectedAt: at(12) }, mark('gone', at(10)))).toMatchObject({ resolution: 'rejected' });

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { applicationOf, ensureApplication } from './cv.ts';
 import { keptApart } from './routes/analysis.ts';
+import { savedAnswer } from './routes/common.ts';
 import { setSessionDoc } from './session-docs.ts';
 import { putText } from './test-texts.ts';
 import { findMatches, savedSessions, vacancyGroup } from './vacancy-match.ts';
@@ -20,6 +21,7 @@ const save = (id: string, title: string, word: string, apart?: boolean) => {
   const dir = path.join(sessions(), id);
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, 'result.json'), JSON.stringify({ result: { vacancy: { company: 'Acme', title, position: title } } }));
+  fs.writeFileSync(path.join(dir, 'report.md'), '');
   putText(dir, `## Описание\n\n${textOf(word)}`);
   setSessionDoc(dir, 'meta.json', { status: 'ok', createdAt: id, url: URL_, company: 'Acme', title, ...(apart && { apart: true }) });
   return dir;
@@ -44,6 +46,12 @@ it('an analysis kept apart keeps its address, finds no old folder, repeat or gro
   expect(findMatches(sessions(), page('new'), 'B').filter((m) => m.sameUrl)).toEqual([]); // its own page matches by text only
   const own = ensureApplication({ sessionDir: apart, rootDir, masterCvDir: path.join(rootDir, 'none') });
   expect(own.folder).not.toBe(first.folder);
-  expect(own.app).toMatchObject({ sessionIds: ['B'], urls: [URL_] });
+  // Not among its addresses, which find folders: only its main link.
+  expect(own.app).toMatchObject({ sessionIds: ['B'], urls: [] });
   expect(applicationOf(old, rootDir)?.app.sessionIds).toEqual(['A']);
+  // Another analysis on that address finds the old record's folder, never this one's.
+  const later = save('C', 'Senior Project Manager', 'later');
+  expect(applicationOf(later, rootDir)?.folder).toBe(first.folder);
+  expect(savedAnswer(sessions(), 'B').apart).toBe(true); // /handoff and a repeat tell the browser
+  expect(savedAnswer(sessions(), 'A').apart).toBe(false);
 });

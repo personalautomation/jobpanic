@@ -98,11 +98,11 @@ function cvFileFor(settings: Folders, r: PostProcessed['result'], app: Applicati
 
 /** A saved analysis as the panel shows it: instead of a new model call when the vacancy is the same, and after a handoff. */
 export async function savedResponse(sessionsDir: string, id: string, settings: Folders, page: PageCapture, matches: Match[], apps?: ApplicationRef[]) {
-  const { createdAt, data } = savedAnswer(sessionsDir, id);
+  const { createdAt, apart, data } = savedAnswer(sessionsDir, id);
   const previous = await previousInfo(id, matches, settings, page, data.result.vacancy.company, apps);
   const m = matches.find((x) => x.sessionId === id);
   const cachedBy = m && repeatByOf(m);
-  return { ...data, cvFile: cvFileFor(settings, data.result, previous.application), cached: true, cachedAt: createdAt, cachedBy, previous };
+  return { ...data, cvFile: cvFileFor(settings, data.result, previous.application), cached: true, cachedAt: createdAt, cachedBy, previous, ...(apart && { apart }) };
 }
 
 /** Adds a new session to its vacancy folder, if there is one. Returns the applications, unless it failed: then they must be read again. */
@@ -235,7 +235,7 @@ async function analyzeOrRepeat(page: PageCapture, settings: Settings, { force, s
         const cvFile = cvFileFor(settings, processed.result, previous.application);
         const done = Date.now();
         saveTimings(saved.dir, { matchBeforeMs, modelMs: answered - started, saveMs: stored - answered, matchAfterMs: done - stored, totalMs: done - received });
-        return { status: 200, body: { sessionId: saved.id, sessionPath: toWindowsPath(saved.dir), model: out.model, cvFile, ...processed, report, cached: false, previous, source: null } };
+        return { status: 200, body: { sessionId: saved.id, sessionPath: toWindowsPath(saved.dir), model: out.model, cvFile, ...processed, report, cached: false, previous, source: null, ...(old && { apart: true }) } };
       } catch (e) {
         const error = messageOf(e);
         // Never `ahead`: a failed one stays in History, its folder there to see why (no window marks it shown).

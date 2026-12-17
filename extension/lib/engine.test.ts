@@ -166,6 +166,10 @@ describe('without the companion', () => {
     expect((await store.listVacancies()).find((r) => r.clientId === data.clientId)).toMatchObject({ address: 'https://q.com/jobs/pm', apart: true });
     expect((await recall(page('https://q.com/jobs/pm'))).sessionId).not.toBe(data.clientId);
     expect((await recall(page('https://q.com/jobs/pm', words('other')))).sessionId).toBe(data.clientId);
+    // The panel is told, its decision bar not keeping marks by that address: the answer and a repeat of it.
+    expect(data.apart).toBe(true);
+    expect((await recall(page('https://q.com/jobs/pm', words('other')))).apart).toBe(true);
+    expect((await recall(page('https://q.com/jobs/pm'))).apart).toBeUndefined();
     expect(await recall(page('https://q.com/jobs/pm', words('fourth')))).toBeNull();
   });
 
