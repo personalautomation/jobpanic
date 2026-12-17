@@ -236,7 +236,6 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
         <div className="banner warn">{failedText(failed)}</div>
       ) : null}
 
-
       <section>
         {group(tr('Фильтры', 'Filters'), filterIds())}
         {group(tr('Сильные стороны', 'Strengths'), strengthIds())}

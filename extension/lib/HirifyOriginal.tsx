@@ -163,9 +163,8 @@ export function HirifySite({ url }: { url: string }) {
   );
 }
 
-/** In the panel of an original's tab, and on its waiting page: what the reveal gave. */
 /**
- * What the reveal gave. `linkShown`: the panel's 📍 banner already says the page counts as this vacancy (SourceBar, `byLink`),
+ * In the panel of an original's tab, and on its waiting page: what the reveal gave. `linkShown`: the panel's 📍 banner already says the page counts as this vacancy (SourceBar, `byLink`),
  * so the text match's line is left out, and the whole block once the cost is no news, when it has nothing else (no contact,
  * no other link): the user's request, 2026-12-17, one banner for one thing.
  */

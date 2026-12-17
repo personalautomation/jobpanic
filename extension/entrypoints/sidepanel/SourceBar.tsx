@@ -60,7 +60,8 @@ export function SourceBar({ d, page, link, from }: { d: AnalyzeResponse; page: P
   if (from?.byLink)
     return (
       <div className="banner source small">
-        📍 {tr(`Ссылка этой вакансии из ${from.via}; текст на странице другой. Анализ этой страницы привязан к той же вакансии.`, `The link of this vacancy from ${from.via}; the page's text differs. The analysis of this page is linked to the same vacancy.`)}
+        {/* Its link: the way back to the posting from its form (`…/apply`), once the Hirify block is gone (RevealedInfo). */}
+        📍 <a href={from.url}>{tr('Ссылка этой вакансии', 'The link of this vacancy')}</a> {tr(`из ${from.via}; текст на странице другой. Анализ этой страницы привязан к той же вакансии.`, `from ${from.via}; the page's text differs. The analysis of this page is linked to the same vacancy.`)}
       </div>
     );
   if (from)
