@@ -240,7 +240,7 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .vp-actions .group.next button.primary, .vp-actions .hirify-open > button.primary { font-weight: 600; }
 .vp-actions .group.outcome:has(.chat-picker) { flex-basis: 100%; }
 .vp-actions .chat-picker { flex-basis: 100%; }
-.vp-actions .group.outcome .chat-picker button { border-radius: 6px; padding: 2px 8px; background: var(--card); }
+.vp-actions .group.outcome .chat-picker button:not(.linklike) { border-radius: 6px; padding: 2px 8px; background: var(--card); }
 .vp-cols { display: flex; flex-direction: column; gap: 8px; }
 .vp-cols .vp-side { order: -1; }
 .vp-side h3, .vp-main h3 { margin-top: 18px; }

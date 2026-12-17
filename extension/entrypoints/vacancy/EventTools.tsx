@@ -54,9 +54,7 @@ export function AddEvent({ sent, interview, now = false, onAdd, onClose }: { sen
   // With `onClose` it opens at once (a tool of the page's toolbar) and closing hands it back.
   const [open, setOpenOwn] = useState(!!onClose);
   const setOpen = (o: boolean) => (o || !onClose ? setOpenOwn(o) : onClose());
-  const [chosen, setKind] = useState<NewEvent>(kinds[0]!);
-  // The choice may be gone meanwhile (sent by «📨 Откликнулся» while it was open): the first left then.
-  const kind = kinds.includes(chosen) ? chosen : kinds[0]!;
+  const [kind, setKind] = useState<NewEvent>(kinds[0]!);
   const [value, setValue] = useState(() => (onClose ? toInput(new Date().toISOString()) : ''));
   const { busy, error, run } = useAction();
   if (!kinds.length) return null;

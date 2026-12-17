@@ -58,10 +58,11 @@ function Vacancy() {
   const [error, setError] = useState('');
   const [problems, setProblems] = useState<string[]>([]);
   const [tool, setToolOnly] = useState<string | null>(null);
-  const [opened, setOpened] = useState<string[]>([]);
+  // The note, once opened, stays (hidden while another tool is): what is typed is kept. The others start anew at each opening.
+  const [noteKept, setNoteKept] = useState(false);
   const setTool = (key: string | null): void => {
     setToolOnly(key);
-    if (key) setOpened((o) => (o.includes(key) ? o : [...o, key]));
+    if (key === 'note') setNoteKept(true);
   };
   const [offline, setOffline] = useState(false);
   // Again after a change: what is being typed stays.
@@ -188,7 +189,7 @@ function Vacancy() {
     ? [
         { key: 'note', label: `📝 ${tr('Заметка', 'Note')}`, body: () => <NewNote save={async (n) => (await save(n), setTool(null))} /> },
         ...((editable || a?.status !== 'applied')
-          ? [{ key: 'event', label: `＋ ${tr('Событие', 'Event')}`, body: () => <AddEvent sent={a?.status === 'applied'} interview={editable} now={!here} onAdd={addEvent} onClose={() => setTool(null)} /> }]
+          ? [{ key: 'event', label: `＋ ${tr('Событие', 'Event')}`, body: () => <AddEvent key={String(a?.status === 'applied')} sent={a?.status === 'applied'} interview={editable} now={!here} onAdd={addEvent} onClose={() => setTool(null)} /> }]
           : []),
         {
           key: 'letters',
@@ -259,8 +260,7 @@ function Vacancy() {
           ))}
         </div>
       )}
-      {/* Kept once opened, hidden while another is: what is being typed stays. */}
-      {tools.filter((t) => !t.off && opened.includes(t.key)).map((t) => <div key={t.key} className="vp-tool" hidden={t !== open}>{t.body()}</div>)}
+      {tools.filter((t) => t === open || (t.key === 'note' && noteKept)).map((t) => <div key={t.key} className="vp-tool" hidden={t !== open}>{t.body()}</div>)}
       {!save && <div className="muted small">{tr('Добавлять заметки и привязывать письма можно, когда работает companion.', 'Notes and letters can be added when the companion is running.')}</div>}
       <TelegramState {...telegram} />
       <ol className="timeline">
