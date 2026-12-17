@@ -399,6 +399,7 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 /* The date, "Open the original" and the three decisions on one line (what it found wraps under it). */
 .hirify-actions { gap: 6px; justify-content: flex-start; }
 .hirify-actions > span:first-child { margin-right: auto; font-size: 12px; }
+.hirify-actions .hirify-sent { color: var(--yes); font-size: 14px; }
 .hirify-actions button, .hirify-actions .hirify-site { padding: 4px 8px; font-size: 13px; white-space: nowrap; }
 .hirify-actions > span:last-child { white-space: nowrap; }
 .hirify-open > button.primary { font-weight: 600; }

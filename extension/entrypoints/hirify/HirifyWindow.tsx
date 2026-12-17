@@ -425,6 +425,11 @@ export function HirifyWindow() {
     d === 'gone' ? tr('снята с Hirify', 'taken down from Hirify') : d === 'duplicate' ? tr('⧉ дубль: уже подавался', '⧉ duplicate: applied already') : d === 'seen' ? tr('👁 прочитана', '👁 read') :
     d === 'no' ? tr('✕ не моё', '✕ not mine') : d === 'later' ? tr('⏸ позже', '⏸ later') : d === 'revealed' ? tr('↗ раскрыта', '↗ revealed') : tr('✓ решена вне окна', '✓ decided elsewhere');
 
+  // Sent, wherever it was: said at the top, plainly (the user's request, 2026-12-17); a mark still waiting has no date yet.
+  const sentApp = entry?.state.kind === 'done' ? appOf(entry.state, live) : null;
+  const sentAt = sentApp?.appliedAt ?? (shownVacancy?.sent ? '' : undefined);
+  const sentLine = <b className="hirify-sent">📨 {tr('Отклик отправлен', 'Application sent')}{sentAt && ` ${fmtDate(sentAt)}`}</b>;
+
   return (
     <div className="hirify-page">
       {sentFlash && (
@@ -460,10 +465,10 @@ export function HirifyWindow() {
           {/* A choice on a button is said by its highlight; a reveal by the contacts shown beside "Apply". */}
           {decision ? (
             <span>
-              {decision !== chosen && decision !== 'revealed' ? label(decision) : <span className="muted small">{fmtDate(item!.at)}</span>}
+              {sentAt !== undefined ? sentLine : decision !== chosen && decision !== 'revealed' ? label(decision) : <span className="muted small">{fmtDate(item!.at)}</span>}
               {waiting > 0 && !item?.read && <span className="muted small"> · {tr(`в Telegram пометится, когда решите ещё ${waiting}: из этого сообщения бота и более ранних (сообщение помечается целиком)`, `marked read in Telegram once ${waiting} more are decided: of this bot message and earlier ones (a message is marked as a whole)`)}</span>}
             </span>
-          ) : <span className="muted small">{fmtDate(item!.at)}</span>}
+          ) : sentAt !== undefined ? <span>{sentLine}</span> : <span className="muted small">{fmtDate(item!.at)}</span>}
           {item && !item.mail && <HirifySite url={hirifyPage(item.slug)} />}
           {!item?.mail && entry?.state.kind === 'done' && entry.state.data.source?.status !== 'found' && (
             <HirifyOriginal key={entry.state.data.clientId ?? entry.state.data.sessionId} d={entry.state.data} page={entry.state.page} onRevealed={() => void decide('revealed')} onSent={sentHere} inRow inPlace pulse={likely === 'apply'} />
