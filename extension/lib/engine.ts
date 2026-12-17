@@ -18,8 +18,8 @@ import { once } from '../../shared/once.ts';
 import { rawCost, sumCosts } from '../../shared/price.ts';
 import { type Handoff, type MemoryEntry, processRaw } from '../../shared/handoff.ts';
 import { type Lang, getLang, setLang, tr } from '../../shared/i18n.ts';
-import { type Analysed, matchAnalysed, repeatByOf, repeatOf, tooShort } from '../../shared/match.ts';
-import { addressOnly, repeatApart, collides, collisionRule, listRule, withCollision } from '../../shared/collision.ts';
+import { type Analysed, apartAddress, matchAnalysed, repeatByOf, tooShort } from '../../shared/match.ts';
+import { addressOnly, findRepeat, collides, collisionRule, listRule, withCollision } from '../../shared/collision.ts';
 import { RULE_FILES, type Rules, buildPromptFrom, isRules } from '../../shared/prompt.ts';
 import { WEB_SCHEMA, WEB_SYSTEM, type WebAnswer, type WebSearch, type WebVacancy, webPrompt, webSearch } from '../../shared/source.ts';
 import { messageOf, withLog } from '../../shared/problems.ts';
@@ -47,13 +47,12 @@ async function recall(s: Settings, page: PageCapture, since?: string): Promise<L
   if (tooShort(page)) return null;
   const rows = await store.listVacancies();
   // Found by its address alone, its text another: analysed, then the titles tell (a collision of ids, shared/collision.ts).
-  const found = matchAnalysed(rows, page);
-  const match = repeatOf(found.filter((m) => !addressOnly(m, page.url)), since);
+  const { repeat: match, apart: shared } = findRepeat(matchAnalysed(rows, page), page.url, since);
   if (!match) return null;
   const data = await store.getAnswer(match.sessionId);
   const row = rows.find((r) => r.id === match.sessionId);
-  // Its own address kept apart, or this page another vacancy's address too (repeatApart).
-  const apart = (row?.apart ? row.address || row.url : undefined) ?? repeatApart(found, match, page.url);
+  // Its own address kept apart, or this page another vacancy's address too.
+  const apart = (row && apartAddress(row)) ?? shared;
   return data ? { ...data, clientId: row?.clientId, cached: true, cachedAt: match.createdAt, cachedBy: repeatByOf(match), ...(apart && { apart }) } : null;
 }
 
@@ -638,7 +637,7 @@ async function vacancy(id: string): Promise<SavedVacancy | null> {
   // Added by hand, without an analysis.
   if (!row || !data) return !application?.folder ? null : { company: application.company, title: application.title, url: application.urls?.[0] ?? '', header: '', description: '', analyses: [], notes, application, statusAt: at };
   const { company, title } = data.result.vacancy;
-  return { company, title, url: row.url, header: '', description: row.description, analyses: [{ id: row.id, clientId: row.clientId, createdAt: row.createdAt, url: row.url, ...(row.apart && { apart: row.address || row.url }), sourceFound: data.source?.status === 'found', report: renderReport(data) }], notes, application, statusAt: at };
+  return { company, title, url: row.url, header: '', description: row.description, analyses: [{ id: row.id, clientId: row.clientId, createdAt: row.createdAt, url: row.url, ...(row.apart && { apart: apartAddress(row) }), sourceFound: data.source?.status === 'found', report: renderReport(data) }], notes, application, statusAt: at };
 }
 
 // ---- Chat

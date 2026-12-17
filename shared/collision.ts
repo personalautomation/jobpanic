@@ -3,7 +3,7 @@
 // heading). The new analysis is then kept apart: its address joins nothing (`apart` in its meta), whatever becomes of the
 // rule. For the pages to come, the model is asked about the EXISTING record (its own address and text, nothing else:
 // CLAUDE.md) where its id is, and the rule it gives is added to the configuration by itself (docs/vacancies.md).
-import { type Match, SAME_SIMILARITY } from './match.ts';
+import { type Match, SAME_SIMILARITY, repeatOf } from './match.ts';
 import { type UrlIdReply, ownKeyed, ruleOf, ruleProblem, sameScope } from './url-id.ts';
 import { type UrlRule, canonicalUrl, firstPart, hostOf, ruleKey, rulePath, sharedAtsHost, userRules } from './urls.ts';
 
@@ -24,8 +24,16 @@ export const addressOnly = (m: Match, url: string) => m.sameUrl && m.similarity 
 
 /** A repeat found by its text on an address that is another analysis's (its text another): that address is another vacancy's
  * too, so the answer gives it as `apart` (no outcome, «Дубль» or folder by it). Pessimistic: no titles asked. */
-export const repeatApart = (found: Match[], repeat: Match, url: string): string | undefined =>
+const repeatApart = (found: Match[], repeat: Match, url: string): string | undefined =>
   !repeat.sameUrl && found.some((m) => addressOnly(m, url)) ? url : undefined;
+
+/** The repeat to answer with among what matchAnalysed found: never one by its address alone (it is analysed, then the titles
+ * tell); `matches` without those; `apart` this page when it is another vacancy's address too (repeatApart). */
+export function findRepeat(found: Match[], url: string, since?: string) {
+  const matches = found.filter((m) => !addressOnly(m, url));
+  const repeat = repeatOf(matches, since);
+  return { matches, repeat, apart: repeat && repeatApart(found, repeat, url) };
+}
 
 /** After the analysis: such a match whose role is another one, by the two models' titles (an unknown one is the same role:
  * the analysis then joins the record, as a repeat would). */

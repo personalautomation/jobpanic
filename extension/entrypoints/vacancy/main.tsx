@@ -29,7 +29,8 @@ import { mount } from '../../lib/mount.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { timeline } from '../../lib/timeline.ts';
-import { type MainUrl, hostOf, namesOneJob, sameLink, vacancyLinks } from '../../../shared/urls.ts';
+import { type MainUrl, hostOf, namesOneJob, vacancyLinks } from '../../../shared/urls.ts';
+import { ownLinks } from '../../../shared/match.ts';
 import { LinkLetters, type OnLinked, Unlink } from './LinkLetters.tsx';
 import { NewNote, type SaveNote, SavedNote } from './Notes.tsx';
 import { EditVacancy } from './EditVacancy.tsx';
@@ -43,7 +44,7 @@ const ID = new URLSearchParams(location.search).get('id') ?? '';
 const DECIDE = new URLSearchParams(location.search).has('decide');
 
 /** The vacancy's links its marks are kept by: not the page of an analysis kept apart (a collision of ids), another vacancy's address too. */
-const markLinks = (v: SavedVacancy) => vacancyLinks(v.application, v.url).filter((u) => !v.analyses.some((x) => x.apart && sameLink(x.apart, u)));
+const markLinks = (v: SavedVacancy) => v.analyses.reduce((links, x) => ownLinks(links, x.apart), vacancyLinks(v.application, v.url));
 
 /** A saved vacancy with its analysis and application (opened by 📂 in History, or in a window from the panel): also when the ad is gone. */
 function Vacancy() {

@@ -176,7 +176,7 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
   // one that can be prepared is (rows go newest first); none once one of them has its form (status ready).
   const keysOf = (row: Omit<MemoryEntry, 'data'>) => [
     // A list's address is no one job's (jobKey ''): two vacancies analysed there stay two; nor is one kept apart (matchAddress).
-    ...(jobKey(matchAddress(row)) ? [jobKey(matchAddress(row))] : []),
+    ...[jobKey(matchAddress(row))].filter(Boolean),
     ...idsOf(row).flatMap((id) => (groupOf.has(id) ? [`group:${groupOf.get(id)}`] : [])),
   ];
   // A form found holds every analysis of the vacancy back; a failed or formless try only the older ones (below), so a
@@ -199,7 +199,8 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
     const data = await store.getAnswer(row.id);
     if (!data?.result || !wantsPrep({ url: row.url, createdAt: row.createdAt, score: data.result.score?.value, wanted: byUser })) continue;
     // The user's own "Apply" is no passing over.
-    if (!byUser && matchAddress(row) && (passed ??= await passedOver(s))(matchAddress(row))) continue;
+    const address = matchAddress(row);
+    if (!byUser && address && (passed ??= await passedOver(s))(address)) continue;
     if (await deps.decided(row.id)) continue;
     keys.forEach((k) => taken.add(k));
     out.push({ row, data });

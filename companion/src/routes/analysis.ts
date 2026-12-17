@@ -7,11 +7,11 @@ import { cvTemplate, type PostProcessed, postProcess, renderReport, appTemplate 
 import { type Application, type ApplicationRef, hasAddress, listApplications, shownSession } from '../applications.ts';
 import { findMatches, findSession, savedSessions, vacancyGroup } from '../vacancy-match.ts';
 import { once } from '../../../shared/once.ts';
-import { type UrlRule, canonicalUrl, sameLink, withRole } from '../../../shared/urls.ts';
+import { type UrlRule, canonicalUrl, withRole } from '../../../shared/urls.ts';
 import { type SentBefore, isNamed, sentTo } from '../../../shared/company.ts';
 import { type ChatContext, type SavedTurn, isSavedTurn, mergeTurns, savedTurn } from '../../../shared/chat.ts';
 import { type Handoff, isHandoff, type MemoryEntry, processRaw } from '../../../shared/handoff.ts';
-import { type Match, type SeenMatch, matchAnalysed, repeatByOf, repeatOf, tooShort } from '../../../shared/match.ts';
+import { type Match, type SeenMatch, matchAnalysed, ownLinks, repeatByOf, tooShort } from '../../../shared/match.ts';
 import { rawCost } from '../../../shared/price.ts';
 import { type PageCapture, buildPromptFrom } from '../../../shared/prompt.ts';
 import { errorText, messageOf } from '../../../shared/problems.ts';
@@ -22,7 +22,7 @@ import { type ContinueTarget, openClaude } from '../launch.ts';
 import { reviewInstructions, writeReview } from '../feedback.ts';
 import { type LlmSettings, runLlm, runStructured } from '../llm.ts';
 import { URL_ID_SCHEMA, type UrlIdAnswer, urlIdPrompt } from '../../../shared/url-id.ts';
-import { addressOnly, collides, repeatApart, collisionRule, listRule, withCollision } from '../../../shared/collision.ts';
+import { addressOnly, collides, findRepeat, collisionRule, listRule, withCollision } from '../../../shared/collision.ts';
 import { readRules } from '../prompt.ts';
 import { offerUserConfig, useUserConfig, writeUserConfig } from '../user-config.ts';
 import { markShown, saveSession, saveTimings, sessionDir, sessionInstructions, shownAt } from '../sessions.ts';
@@ -46,8 +46,7 @@ async function previousInfo(id: string, all: Match[], settings: Folders, page: P
   const { ids } = vacancyGroup(sessionsDir, [id, ...sameIds]);
   // Kept apart (a collision of ids, or a repeat on another vacancy's address): that address finds no folder (another page of
   // it, shown as its repeat, does).
-  const s = savedSessions(sessionsDir).find((x) => x.id === id);
-  const here = (s?.apart && sameLink(s.address, page.url)) || (apart && sameLink(apart, page.url)) ? '' : canonicalUrl(page.url);
+  const here = ownLinks([page.url], apart).map(canonicalUrl)[0] ?? '';
   ids.push(...apps.filter((a) => hasAddress(a, here)).flatMap((a) => a.app.sessionIds));
   const others = apps.filter((a) => a.folder !== ref?.folder).map((other) => ({ ...other.app, other }));
   const sent = await Promise.all(
@@ -99,12 +98,12 @@ function cvFileFor(settings: Folders, r: PostProcessed['result'], app: Applicati
 }
 
 /** A saved analysis as the panel shows it: instead of a new model call when the vacancy is the same, and after a handoff. */
-/** `shared`: this page is another vacancy's address too (repeatApart). */
-export async function savedResponse(sessionsDir: string, id: string, settings: Folders, page: PageCapture, matches: Match[], apps?: ApplicationRef[], shared?: string) {
+/** `apart`: this page is another vacancy's address too (findRepeat). */
+export async function savedResponse(sessionsDir: string, id: string, settings: Folders, page: PageCapture, matches: Match[], opts: { apps?: ApplicationRef[]; apart?: string } = {}) {
   const saved = savedAnswer(sessionsDir, id);
   const { createdAt, data } = saved;
-  const apart = saved.apart ?? shared;
-  const previous = await previousInfo(id, matches, settings, page, data.result.vacancy.company, apps, apart);
+  const apart = saved.apart ?? opts.apart;
+  const previous = await previousInfo(id, matches, settings, page, data.result.vacancy.company, opts.apps, apart);
   const m = matches.find((x) => x.sessionId === id);
   const cachedBy = m && repeatByOf(m);
   return { ...data, cvFile: cvFileFor(settings, data.result, previous.application), cached: true, cachedAt: createdAt, cachedBy, previous, ...(apart && { apart }) };
@@ -205,12 +204,11 @@ async function analyzeOrRepeat(page: PageCapture, settings: Settings, { force, s
     // Found by its address alone, its text another: analysed, then the titles tell (a collision of ids, shared/collision.ts);
     // also when forced, which only skips the repeat's answer.
     const byAddress = found.filter((m) => addressOnly(m, page.url));
-    const matches = force ? [] : found.filter((m) => !addressOnly(m, page.url));
+    const { matches, repeat, apart } = findRepeat(found, page.url, since);
     const matchBeforeMs = Date.now() - received;
-    const repeat = repeatOf(matches, since);
-    if (repeat) {
+    if (repeat && !force) {
       try {
-        return { status: 200, body: await savedResponse(sessionsDir, repeat.sessionId, settings, page, matches, undefined, repeatApart(found, repeat, page.url)) };
+        return { status: 200, body: await savedResponse(sessionsDir, repeat.sessionId, settings, page, matches, { apart }) };
       } catch {}
     }
 
@@ -236,7 +234,7 @@ async function analyzeOrRepeat(page: PageCapture, settings: Settings, { force, s
         });
         const apps = joinFolder(saved, settings);
         const stored = Date.now();
-        const previous = await previousInfo(saved.id, findMatches(sessionsDir, answeredPage, saved.id), settings, answeredPage, processed.result.vacancy.company, apps);
+        const previous = await previousInfo(saved.id, findMatches(sessionsDir, answeredPage, saved.id), settings, answeredPage, processed.result.vacancy.company, apps, old ? answeredPage.url : undefined);
         const cvFile = cvFileFor(settings, processed.result, previous.application);
         const done = Date.now();
         saveTimings(saved.dir, { matchBeforeMs, modelMs: answered - started, saveMs: stored - answered, matchAfterMs: done - stored, totalMs: done - received });
@@ -316,13 +314,11 @@ export function analysisRoutes(app: Hono) {
     const sessionsDir = sessionsDirOf(settings);
     if (!fs.existsSync(sessionsDir)) return noSessions(c);
     // Found by its address alone, its text another: no repeat, the page is analysed (shared/collision.ts).
-    const found = matchAnalysed(savedSessions(sessionsDir).filter((s) => s.ok), page);
-    const matches = found.filter((m) => !addressOnly(m, page.url));
-    const repeat = repeatOf(matches, since);
+    const { matches, repeat, apart } = findRepeat(matchAnalysed(savedSessions(sessionsDir).filter((s) => s.ok), page), page.url, since);
     if (!repeat) return c.json({ missing: true });
     // The browser's copy shown (a repeat in a panel): one made ahead is shown now.
     shownNow(sessionsDir, repeat.sessionId);
-    return c.json({ answer: await savedResponse(sessionsDir, repeat.sessionId, settings, page, matches, undefined, repeatApart(found, repeat, page.url)) });
+    return c.json({ answer: await savedResponse(sessionsDir, repeat.sessionId, settings, page, matches, { apart }) });
   });
 
   /** Saves an analysis the extension made by itself. Sent again (the answer was lost), it is saved once. */
@@ -361,7 +357,7 @@ export function analysisRoutes(app: Hono) {
       if (ok) apps = joinFolder(saved, settings);
     }
     if (!ok) return c.json({ sessionId: id });
-    const { cachedAt, cachedBy, ...answer } = await savedResponse(sessionsDir, id, settings, item.page, findMatches(sessionsDir, item.page, id), apps);
+    const { cachedAt, cachedBy, ...answer } = await savedResponse(sessionsDir, id, settings, item.page, findMatches(sessionsDir, item.page, id), { apps });
     return c.json({ sessionId: id, answer: { ...answer, cached: false } });
   });
 

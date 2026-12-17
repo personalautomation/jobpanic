@@ -2,7 +2,7 @@
 import { q, tr } from './i18n.ts';
 import type { ApplicationStatus } from './marks.ts';
 import { shingleSimilarity, shingles } from './similarity.ts';
-import { canonicalUrl, leavingLinkedIn, vacancyKey } from './urls.ts';
+import { canonicalUrl, leavingLinkedIn, sameLink, vacancyKey } from './urls.ts';
 
 /** Same vacancy: identical canonical URL or at least this text similarity. */
 export const SAME_SIMILARITY = 0.85;
@@ -50,6 +50,10 @@ function savedShingles(s: Analysed): Set<string> {
 
 /** The address an analysis is found by, by the rules in effect (as captured when known); none for one kept apart. */
 export const matchAddress = (s: Pick<Analysed, 'url' | 'address' | 'apart'>) => (s.apart ? '' : s.address || s.url);
+/** Its inverse: the address of one kept apart, which answers carry as `apart`; none for another. */
+export const apartAddress = (s: Pick<Analysed, 'url' | 'address' | 'apart'>) => (s.apart ? s.address || s.url : undefined);
+/** The links a vacancy's marks are kept and found by: without the address kept apart (another vacancy's too). */
+export const ownLinks = (urls: string[], apart?: string) => (apart ? urls.filter((u) => !sameLink(u, apart)) : urls);
 
 /** Analyses of this vacancy or similar ones, best first. */
 export function matchAnalysed(list: Iterable<Analysed>, page: { url: string; description: string; apart?: boolean }): Match[] {

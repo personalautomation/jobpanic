@@ -20,7 +20,7 @@ import { Mail } from '../../lib/Mail.tsx';
 import { DecisionBar, useHold } from '../../lib/DecisionBar.tsx';
 import { decidePage } from '../../lib/decision.ts';
 import { canonicalUrl, hostOf, isLinkedIn, postJobLink, sameLink } from '../../../shared/urls.ts';
-import { tooShort } from '../../../shared/match.ts';
+import { ownLinks, tooShort } from '../../../shared/match.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { Analysis, type LoadingStep, type Link, type State, type StateOf, appOf } from './Analysis.tsx';
 import { FormsLine, PreparedLine, useForms } from './FormsLine.tsx';
@@ -350,7 +350,7 @@ function PanelHold({ tabId, state, app, setLive, stateOf }: { tabId: number; sta
   const site = /^https?:/.test(state.page.url);
   // Not the address of one kept apart (a collision of ids): another vacancy's too, its outcome would mark that one. Another
   // page of it, shown as its repeat, is its own.
-  const urls = [...(d.apart && sameLink(d.apart, state.page.url) ? [] : [state.page.url]), ...(app?.urls ?? [])];
+  const urls = [...ownLinks([state.page.url], d.apart), ...(app?.urls ?? [])];
   // The model's "not mine at all" (q1 no) needs no answer, also before the browser has its row.
   const hold = useHold({ ids, urls, reopen: decidePage(d.sessionId), tabId, site, active: !notMineAtAll(d.result), known: app?.status === 'applied', changed: app });
   return (

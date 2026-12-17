@@ -6,6 +6,7 @@ import { tr } from '../../../shared/i18n.ts';
 import type { PostProcessed } from '../../../shared/analysis.ts';
 import { type Application, type ApplicationRef, listApplications, listing, readApplication, setMark } from '../applications.ts';
 import { findSession, savedSessions } from '../vacancy-match.ts';
+import { apartAddress } from '../../../shared/match.ts';
 import { type Mark, inOrder } from '../../../shared/marks.ts';
 import { errorText, messageOf } from '../../../shared/problems.ts';
 import { moveForms } from '../forms.ts';
@@ -73,7 +74,7 @@ export function savedAnswer(sessionsDir: string, id: string) {
     createdAt: meta.createdAt as string,
     url: meta.url as string,
     /** Kept apart (a collision of ids): its own address, which marks and finds nothing; else none. */
-    apart: meta.apart === true ? (meta.url as string) : undefined,
+    apart: apartAddress({ url: meta.url as string, apart: meta.apart === true }),
     data: {
       sessionId: id,
       sessionPath: toWindowsPath(dir),
