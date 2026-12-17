@@ -36,6 +36,8 @@ import { HirifyOriginal } from '../../lib/HirifyOriginal.tsx';
 import { AppliedButton, AcceptButton, CopyButton, CopyCvPathButton, CvLine, Line } from './Lines.tsx';
 import { OfflineStatus, PreviousBanner, RepeatInfo, SentToCompany } from './Banners.tsx';
 import { SourceBar } from './SourceBar.tsx';
+import { TAB_ID } from './tab.ts';
+import { scoreOnPage } from '../../lib/score-on-page.ts';
 import { Disputable, FeedbackAbout } from '../../lib/Disputable.tsx';
 
 /** What an analysis is doing. companion: it asks Claude (with a key only when the API refused the browser). */
@@ -298,7 +300,10 @@ function ScoreRing({ score, failed, slot, decided }: { score: Score; failed: Que
   const r = 18;
   const length = 2 * Math.PI * r;
   const tone = value >= 60 ? 'yes' : value >= 40 ? 'maybe' : 'no';
-  const [shown, setShown] = useState(!decided);
+  // In the side panel the card opened by itself goes onto the job page, beside the panel (lib/score-on-page.ts): here it
+  // would cover the banners under the title. The Hirify window has its own place for it (`slot`).
+  const onPage = !slot && !!TAB_ID && !decided;
+  const [shown, setShown] = useState(!decided && !onPage);
   const [hover, setHover] = useState(false);
   const [pinned, setPinned] = useState(false);
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -314,6 +319,13 @@ function ScoreRing({ score, failed, slot, decided }: { score: Score; failed: Que
   const points: ShownPoint[] =
     score.points ?? (score.justification ?? '').split(/(?<=[.!?])\s+(?=\p{Lu})/u).filter(Boolean).map((text) => ({ text }));
   const has = points.length > 0 || !!score.calculation?.length;
+  useEffect(() => {
+    if (!onPage || !has) return;
+    const card = { points, calculation: score.calculation ?? [], ms: SCORE_OPEN_MS, close: tr('Закрыть', 'Close') };
+    // A page that takes no script: in the panel, as before.
+    void scoreOnPage(TAB_ID!, card).then((ok) => !ok && setShown(true));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the analysis is shown (the ring is keyed by it)
+  }, []);
   const card = (shown || hover || pinned) && has && (
     <ScoreCard
       score={score}
