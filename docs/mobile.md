@@ -61,16 +61,16 @@ extension's own pages built as a website.
   «Разбор» (the panel with its buttons, first) and «Вакансия» (the text); each keeps where it was scrolled to, a new
   vacancy starts on «Разбор», both at the top (the user's request, 2026-12-18; `HirifyWindow.tsx`, `web/phone.css`).
   The third, «Отклик» (the user's request, 2026-12-18), is where one applies, so the row has no "↗ Откликнуться" on the
-  phone (`ApplyTab.tsx`). Opening it is that click: made when first opened for the vacancy, it decides it revealed, prepares
-  the form and reveals on Hirify (the first time takes one reveal; an original the search found needs none). Then, at once:
-  the employer's site inside the tab when it lets itself be framed (the companion's `/proxy` says so, `frame`: no
-  X-Frame-Options, no frame-ancestors other than `*`), else a button opening it in the browser; above it its host ↗, «Отклик
-  отправлен» (goes on to the next vacancy, as one sent from the laptop's tab) and the prepared form's answers to copy.
-  Telegram or e-mail contacts: «✈ Отправить» there (once the resume's changes are accepted, else what to do first). Neither
-  link nor contact: the application on Hirify itself (`HirifyApply`). The original's page is not checked or analysed
-  there (the laptop's tab does that). The tab is made only while shown on a vacancy analysed (its reveal is paid); a failed
-  first reveal decides nothing; the form is prepared once the link is known, and its answers are asked for every 10 s for 5
-  minutes. A site whose check failed (or that answered no page) gets the button.
+  phone (`ApplyTab.tsx`). Opening it is that click: made once the tab is shown on a vacancy analysed (the tab chosen
+  belongs to its vacancy, so → to the next one never makes it there), it reveals on Hirify (the first time takes one reveal;
+  an original the search found needs none) and decides the vacancy revealed once that worked (a failed reveal decides
+  nothing; «↻ Ещё раз»). Then, at once: the employer's site inside the tab when it lets itself be framed (the companion's
+  `/proxy` says so, `frame`: no X-Frame-Options, every frame-ancestors `*`; a page that answered no page, or a check that
+  failed, is not known), else a button opening it in the browser; above it its host ↗, «Отклик отправлен» (goes on to the
+  next vacancy, as one sent from the laptop's tab) and the answers of a form the laptop prepared ahead (read from the
+  companion; the phone prepares none). Telegram or e-mail contacts: «✈ Отправить» there (once the resume's changes are
+  accepted, else what to do first). Neither link nor contact: the application on Hirify itself (`HirifyApply`). The
+  original's page is not checked or analysed there (the laptop's tab does that).
   The counter reads «осталось N · i/M» (a narrow screen cuts the end); the score's card, opened by a tap on the ring,
   spans the screen under the tabs on «Разбор» and is hidden on «Вакансия».
 

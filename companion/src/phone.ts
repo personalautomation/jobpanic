@@ -141,16 +141,15 @@ export function phoneRoutes(app: Hono): void {
 
 /**
  * Whether a page lets another site show it in a frame (the phone's tab «Отклик», docs/mobile.md). An answer that is no
- * page (a bot's refusal) says nothing: no. Several policies come joined by ", ".
+ * page (a bot's refusal) says nothing: undefined. Several policies come joined by ", ", each must allow it.
  */
-function framable(status: number, h: Headers): boolean {
-  if (status >= 300 || h.get('x-frame-options')) return false;
-  const ancestors = /frame-ancestors([^;,]*)/i.exec(h.get('content-security-policy') ?? '')?.[1].trim();
-  return !ancestors || ancestors.split(/\s+/).includes('*');
+function framable(status: number, h: Headers): boolean | undefined {
+  if (status >= 300) return undefined;
+  if (h.get('x-frame-options')) return false;
+  const lists = [...(h.get('content-security-policy') ?? '').matchAll(/frame-ancestors([^;,]*)/gi)].map((m) => m[1]!.trim().split(/\s+/));
+  return lists.every((l) => l.includes('*'));
 }
-
 /** A page's text in its own charset (the header's, else its <meta>'s), as a browser's tab reads it. */
-
 function decoded(bytes: ArrayBuffer, type: string | null): string {
   const b = new Uint8Array(bytes, 0, Math.min(3, bytes.byteLength));
   if (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) return new TextDecoder().decode(bytes); // a BOM wins, as in a browser

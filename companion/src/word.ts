@@ -13,7 +13,14 @@ const COMMON = String.raw`
 param([string]$Path, [switch]$ClosedOnly)
 $ErrorActionPreference = 'Stop'
 function Get-Word { try { [Runtime.InteropServices.Marshal]::GetActiveObject('Word.Application') } catch { $null } }
-function Find-Doc($w, $p) { if ($w) { foreach ($x in $w.Documents) { if ($x.FullName -ieq $p) { return $x } } } return $null }
+# A file in a OneDrive folder is named in Word by its address (https://d.docs.live.net/.../folder/file): its folder and name.
+function Same-Doc($x, $p) {
+  if ($x.FullName -ieq $p) { return $true }
+  if ($x.FullName -notmatch '^https?://') { return $false }
+  $tail = '\' + (Split-Path -Leaf (Split-Path $p)) + '\' + (Split-Path -Leaf $p)
+  return ([uri]::UnescapeDataString($x.FullName) -replace '/', '\').EndsWith($tail, [StringComparison]::OrdinalIgnoreCase)
+}
+function Find-Doc($w, $p) { if ($w) { foreach ($x in $w.Documents) { if (Same-Doc $x $p) { return $x } } } return $null }
 `;
 
 const SCRIPTS: Record<string, string> = {

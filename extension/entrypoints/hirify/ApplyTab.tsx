@@ -6,15 +6,14 @@ import { useEffect, useRef, useState } from 'react';
 import { tr } from '../../../shared/i18n.ts';
 import { messageOf } from '../../../shared/problems.ts';
 import type { PageCapture } from '../../../shared/prompt.ts';
-import type { PreparedForm } from '../../../shared/form-prep.ts';
+import { type PreparedForm, prepForUrl } from '../../../shared/form-prep.ts';
 import { telegramUsername } from '../../../shared/telegram.ts';
 import { hostOf } from '../../../shared/urls.ts';
-import { type AnalyzeResponse, type Application } from '../../lib/companion.ts';
-import { formPrepFor, prepareFormFor } from '../../lib/engine-client.ts';
+import { type AnalyzeResponse, type Application, request } from '../../lib/companion.ts';
 import { hirifySlug } from '../../lib/hirify.ts';
 import { HirifyApply } from '../../lib/HirifyOriginal.tsx';
 import { type SavedReveal, onReveal, revealAndSave, savedReveal } from '../../lib/original-job.ts';
-import { logProblem } from '../../lib/problems.ts';
+import { logProblem, withDetails } from '../../lib/problems.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { loadSettings } from '../../lib/settings.ts';
 import { TelegramSend } from '../../lib/TelegramSend.tsx';
@@ -38,6 +37,7 @@ export function ApplyTab({ d, page, app, onRevealed, setLive, onSent }: {
   const [known, setKnown] = useState<SavedReveal | null>();
   const [error, setError] = useState('');
   const asked = useRef(false);
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!slug) return;
     void savedReveal(slug, d.sessionId).then((r) => setKnown(r ?? null), (e) => (void logProblem('Hirify reveal not read back', e), setKnown(null)));
@@ -46,23 +46,27 @@ export function ApplyTab({ d, page, app, onRevealed, setLive, onSent }: {
   useEffect(() => {
     if (!slug || known === undefined || asked.current) return;
     asked.current = true;
-    // "Apply" = the user applies: decided (a failed first reveal decides nothing), and the form prepared whatever the score
-    // (docs/forms.md), once the link to it is known.
-    const applying = () => (onRevealed(), void prepareFormFor(id));
-    if (known || d.source?.status === 'found') return applying();
+    // "Apply" = the user applies: decided (a failed first reveal decides nothing). The phone prepares no form (the laptop's
+    // browser does, docs/forms.md): those prepared ahead are shown.
+    if (known || d.source?.status === 'found') return onRevealed();
     void (async () => {
       try {
         setKnown(await revealAndSave(await loadSettings(), slug, d.sessionId));
-        applying();
+        onRevealed();
       } catch (e) {
         void logProblem('Hirify reveal not made', e, { sessionId: d.sessionId });
         setError(messageOf(e));
       }
     })();
-  }, [known]);
+  }, [known, tries]);
 
   if (!slug) return null;
-  if (error) return <ErrorBanner small message={`${tr('Hirify не раскрыл контакты', 'Hirify did not reveal the contacts')}: ${error}`} />;
+  if (error) return (
+    <>
+      <ErrorBanner small message={`${tr('Hirify не раскрыл контакты', 'Hirify did not reveal the contacts')}: ${error}`} />
+      <button onClick={() => ((asked.current = false), setError(''), setTries((n) => n + 1))}>↻ {tr('Ещё раз', 'Again')}</button>
+    </>
+  );
   const site = (d.source?.status === 'found' && d.source.url) || known?.links[0];
   if (!site && !known) return <p className="muted">{tr('Раскрываю контакты Hirify…', 'Revealing the contacts on Hirify…')}</p>;
   const contacts = known?.contacts ?? [];
@@ -89,20 +93,12 @@ function Site({ url, id, sessionId, app, onApp, onSent }: { url: string; id: str
   const [frame, setFrame] = useState<boolean | ''>();
   const [prep, setPrep] = useState<PreparedForm | null>(null);
   useEffect(() => {
-    void companionFetch(url).then((r) => setFrame(!!r.frame), (e) => (void logProblem('employer site not checked for a frame', e, { site: hostOf(url) }), setFrame('')));
-    // Prepared by the laptop after "Apply" (docs/forms.md): asked again every 10 s for 5 minutes, as the side panel does.
-    let live = true;
-    const since = Date.now();
-    const ask = () => void formPrepFor(url, id).then(
-      (p) => {
-        if (!live) return;
-        if (p?.fields) setPrep(p);
-        else if (Date.now() - since < 5 * 60_000) setTimeout(ask, 10_000);
-      },
-      (e) => logProblem('prepared form not read', e, { site: hostOf(url) }),
-    );
-    ask();
-    return () => void (live = false);
+    // A site down or refusing bots is no problem of ours: logged as expected.
+    void companionFetch(url).then((r) => setFrame(r.frame ?? ''), (e) => (void logProblem('employer site not checked for a frame', withDetails(e as Error, { expected: true }), { site: hostOf(url) }), setFrame('')));
+    // The laptop's forms prepared ahead, as the companion has them now (the phone's copy waits for a full sync).
+    void loadSettings()
+      .then((s) => request<{ preps: PreparedForm[] }>(s, '/form-preps/list', {}))
+      .then((r) => setPrep(prepForUrl(r.preps, url, id) ?? null), (e) => logProblem('prepared form not read', e, { site: hostOf(url) }));
   }, [url]);
   return (
     <>

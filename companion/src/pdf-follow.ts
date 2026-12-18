@@ -14,7 +14,7 @@ import { acceptAll } from './word.ts';
 /** How long a copy stays unchanged before its PDF is made: its editing is over. */
 const QUIET = 3 * 60_000;
 const mtime = (f: string) => (fs.existsSync(f) ? fs.statSync(f).mtimeMs : 0);
-/** The copy's time after the last try: one that Word could not turn into a PDF is tried again only when it changes. */
+/** The last try of a copy: one that failed is tried again when it changes or after AGAIN; one open in Word, likewise. */
 const tried = new Map<string, { at: number; ok: boolean; when: number }>();
 /** A PDF that failed (held by a viewer) is tried again after this. */
 const AGAIN = 10 * 60_000;
@@ -30,9 +30,9 @@ async function follow(): Promise<void> {
     let ok = false;
     try {
       const r = await inFolderOrder(folder, () => acceptAll(docx, true));
-      if (r.open) continue; // open in Word here: once it is closed
       ok = r.pdf;
-      if (ok) console.log(`PDF made again after an edit: ${path.basename(folder)}`);
+      if (r.open) console.log(`PDF waits for Word to close the copy: ${path.basename(folder)}`);
+      else if (ok) console.log(`PDF made again after an edit: ${path.basename(folder)}`);
       else console.error(`PDF not made again after an edit (held open?): ${path.basename(folder)}`);
     } catch (e) {
       console.error(`PDF not made again after an edit: ${messageOf(e)}`);

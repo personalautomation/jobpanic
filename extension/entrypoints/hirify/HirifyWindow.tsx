@@ -404,29 +404,29 @@ export function HirifyWindow() {
   // The phone (docs/mobile.md): the vacancy and the panel do not fit side by side, so they are tabs; each keeps where
   // it was read to; a new vacancy starts on «Разбор», where its buttons are, all at the top (the user's request, 2026-12-18).
   // «Отклик» (the user's request, 2026-12-18) is where one applies (./ApplyTab.tsx): made when first opened, kept after.
-  const [tab, setTab] = useState<Tab>('panel');
+  // The tab chosen belongs to its vacancy: another one shown starts on «Разбор» in the same render (no effect in between).
+  const shownKey = item && itemKey(item);
+  const [tabOf, setTabOf] = useState<{ key?: string; tab: Tab }>({ tab: 'panel' });
+  const tab = tabOf.key === shownKey ? tabOf.tab : 'panel';
   const scrolled = useRef({ panel: 0, vacancy: 0, apply: 0 });
-  const [applying, setApplying] = useState(false);
   const switchTab = (to: Tab) => {
     scrolled.current[tab] = window.scrollY;
-    setTab(to);
+    setTabOf({ key: shownKey, tab: to });
   };
   useLayoutEffect(() => {
     if (ON_PHONE) window.scrollTo(0, scrolled.current[tab]);
   }, [tab]);
-  const shownKey = item && itemKey(item);
   useLayoutEffect(() => {
     scrolled.current = { panel: 0, vacancy: 0, apply: 0 };
-    setTab('panel');
-    setApplying(false);
     if (ON_PHONE) window.scrollTo(0, 0);
   }, [shownKey]);
 
   // «Отклик» is made (its reveal paid) only while it is shown on a vacancy analysed; then kept for switching back.
   const ready = (item && entries[itemKey(item)])?.state.kind === 'done' && !item?.mail;
+  const [applyingKey, setApplyingKey] = useState<string>();
   useEffect(() => {
-    if (tab === 'apply' && ready) setApplying(true);
-  }, [tab, ready]);
+    if (tab === 'apply' && ready) setApplyingKey(shownKey ?? undefined);
+  }, [tab, ready, shownKey]);
   if (error && !items?.length) return <main className="app"><ErrorBanner message={error} /></main>;
   if (!items) return <main className="app"><p className="muted">{tr('Читаю очередь Hirify в Telegram…', 'Reading the Hirify queue in Telegram…')}</p></main>;
   if (!shown.length) return <main className="app"><p>{tr('В очереди Hirify ничего нет: все сообщения бота прочитаны.', 'The Hirify queue is empty: every message of the bot is read.')}</p><SkippedList skipped={skipped} /><LaterList later={later} setLater={setLaterState} /></main>;
@@ -501,7 +501,7 @@ export function HirifyWindow() {
             <p className="muted">{tr('Письмо: откликаются ответом на него.', 'A letter: one applies by answering it.')}</p>
           ) : entry?.state.kind !== 'done' ? (
             <p className="muted">{tr('Отклик — когда вакансия разобрана.', 'Applying comes once the vacancy is analysed.')}</p>
-          ) : applying && (
+          ) : applyingKey === shownKey && (
             <ApplyTab
               key={entry.state.data.clientId ?? entry.state.data.sessionId}
               d={entry.state.data}
