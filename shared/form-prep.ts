@@ -157,8 +157,10 @@ For every field give:
 Rules:
 - Pay: convert the facts' expectation to the currency and period asked (yearly, monthly, daily, hourly; gross unless
   said); the answer is unsure when converted.
-- Optional marketing consents (newsletters, SMS, "follow us", "create an account", "save my details") are "no", sure.
-  A consent required to apply (privacy notice, processing of the data for this application) is "yes", sure.
+- Every reasonable consent is "yes", sure, required or not (the candidate's decision): the privacy notice, processing
+  of the data for this application, keeping it for future openings or a talent pool, being contacted about other roles,
+  sharing it with the company's group or recruiters, a background or reference check, "the information is true".
+  Only marketing is "no", sure: newsletters, promotional e-mails or SMS, "follow us", creating an account.
 - Demographic and equal-opportunity questions: the facts' answer; without one, the option that declines to answer.
 - A free-text motivation or experience question: two to four sentences from the resumes and the vacancy, in the first
   person, no greetings, no dashes; unsure.
