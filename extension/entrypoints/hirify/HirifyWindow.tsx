@@ -410,9 +410,10 @@ export function HirifyWindow() {
   const tab = tabOf.key === shownKey ? tabOf.tab : 'panel';
   const scrolled = useRef({ panel: 0, vacancy: 0, apply: 0 });
   const [applyingKey, setApplyingKey] = useState<string>();
-  const applyState = ON_PHONE && item && !item.mail ? entries[itemKey(item)]?.state : undefined;
+  /** The vacancy shown on the phone, analysed, not a letter: what «Отклик» is for. */
+  const applying = ON_PHONE && !item?.mail && shownState?.kind === 'done' ? shownState : undefined;
   const openedOutside = useRef(new Set<string>());
-  const outside = useSiteOutside(applyState?.kind === 'done' ? applyState.data : undefined, applyState?.kind === 'done' ? applyState.page.url : undefined);
+  const outside = useSiteOutside(applying);
   const switchTab = (to: Tab) => {
     // Once for the vacancy: back on «Отклик» again it is the tab only.
     if (to === 'apply' && outside && shownKey && !openedOutside.current.has(shownKey)) {
@@ -427,15 +428,16 @@ export function HirifyWindow() {
   }, [tab]);
   useLayoutEffect(() => {
     scrolled.current = { panel: 0, vacancy: 0, apply: 0 };
+    // Back to a vacancy shown before: on «Разбор» again.
+    setTabOf({ tab: 'panel' });
     setApplyingKey(undefined);
     if (ON_PHONE) window.scrollTo(0, 0);
   }, [shownKey]);
 
   // «Отклик» is made (its reveal paid) only while it is shown on a vacancy analysed; then kept for switching back.
-  const ready = (item && entries[itemKey(item)])?.state.kind === 'done' && !item?.mail;
   useEffect(() => {
-    if (tab === 'apply' && ready) setApplyingKey(shownKey ?? undefined);
-  }, [tab, ready, shownKey]);
+    if (tab === 'apply' && applying) setApplyingKey(shownKey ?? undefined);
+  }, [tab, !!applying, shownKey]);
   if (error && !items?.length) return <main className="app"><ErrorBanner message={error} /></main>;
   if (!items) return <main className="app"><p className="muted">{tr('Читаю очередь Hirify в Telegram…', 'Reading the Hirify queue in Telegram…')}</p></main>;
   if (!shown.length) return <main className="app"><p>{tr('В очереди Hirify ничего нет: все сообщения бота прочитаны.', 'The Hirify queue is empty: every message of the bot is read.')}</p><SkippedList skipped={skipped} /><LaterList later={later} setLater={setLaterState} /></main>;

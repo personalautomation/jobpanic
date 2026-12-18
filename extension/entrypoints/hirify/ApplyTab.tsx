@@ -25,7 +25,10 @@ import { PreparedLine } from '../sidepanel/FormsLine.tsx';
 const frames = new Map<string, Promise<boolean | undefined>>();
 function frameOf(url: string): Promise<boolean | undefined> {
   if (!frames.has(url)) {
-    frames.set(url, companionFetch(url).then((r) => (r.frame === undefined && frames.delete(url), r.frame), (e) => {
+    frames.set(url, companionFetch(url, {}, true).then((r) => {
+      if (r.frame === undefined) frames.delete(url);
+      return r.frame;
+    }, (e) => {
       // A site down or refusing bots (TypeError, as fetch's) is no problem of ours: logged as expected. Not known: asked again next time.
       void logProblem('employer site not checked for a frame', e instanceof TypeError ? withDetails(e, { expected: true }) : e, { site: hostOf(url) });
       frames.delete(url);
@@ -39,8 +42,10 @@ function frameOf(url: string): Promise<boolean | undefined> {
  * The shown vacancy's site when it is known without a reveal (found by the search, or revealed before) and cannot be
  * framed: the tap on «Отклик» opens it at once (the user's decision, 2026-12-18), being a tap (a browser opens nothing else).
  */
-export function useSiteOutside(d: AnalyzeResponse | undefined, pageUrl: string | undefined): string | undefined {
+export function useSiteOutside(shown: { data: AnalyzeResponse; page: PageCapture } | undefined): string | undefined {
   const [outside, setOutside] = useState<string>();
+  const d = shown?.data;
+  const pageUrl = shown?.page.url;
   useEffect(() => {
     setOutside(undefined);
     const slug = pageUrl ? hirifySlug(pageUrl) : undefined;
@@ -135,14 +140,14 @@ export function ApplyTab({ d, page, app, onRevealed, setLive, onSent }: {
 
 /** The employer's page: in a frame when it lets one, else a button to open it; above it the form's answers and the sent mark. */
 function Site({ url, id, sessionId, app, onApp, onSent }: { url: string; id: string; sessionId: string; app: Application | null; onApp: (a: Application | null) => void; onSent: (a: Application | null) => void }) {
-  /** Shown inside; false: the site forbids it, '' not known (the check failed): the button, nothing said. */
-  const [frame, setFrame] = useState<boolean | ''>();
-  const [prep, setPrep] = useState<PreparedForm | null>(null);
+  /** Shown inside; false: the site forbids it, null not known (the check failed): the button, nothing said. */
+  const [frame, setFrame] = useState<boolean | null>();
+  const [prep, setPrep] = useState<PreparedForm>();
   // On the site alone: the analysis's id changing (the companion took it over) must not reload a form being filled in.
   useEffect(() => {
     let live = true;
     setFrame(undefined);
-    void frameOf(url).then((f) => live && setFrame(f ?? ''));
+    void frameOf(url).then((f) => live && setFrame(f ?? null));
     return () => void (live = false);
   }, [url]);
   useEffect(() => {
@@ -150,7 +155,7 @@ function Site({ url, id, sessionId, app, onApp, onSent }: { url: string; id: str
     // The laptop's forms prepared ahead, as the companion has them now (the phone's copy waits for a full sync); one the
     // laptop is still making comes within 5 minutes, asked every 20 s.
     let timer: ReturnType<typeof setTimeout> | undefined;
-    setPrep(null);
+    setPrep(undefined);
     const since = Date.now();
     const ask = () => void loadSettings()
       .then((s) => request<{ preps: PreparedForm[] }>(s, '/form-preps/list', {}))
@@ -169,8 +174,8 @@ function Site({ url, id, sessionId, app, onApp, onSent }: { url: string; id: str
         <a href={url} target="_blank" rel="noopener">{hostOf(url)} ↗</a>
         <AppliedButton sessionId={sessionId} app={app} stay onChange={(a) => (a?.status === 'applied' ? onSent(a) : onApp(a))} />
       </div>
-      <PreparedLine prep={prep ?? undefined} />
-      {(frame === false || frame === '') && (
+      <PreparedLine prep={prep} />
+      {frame !== undefined && !frame && (
         <p className="banner info small">
           {frame === false && tr('Сайт не даёт показать себя внутри приложения.', 'The site does not let itself be shown inside the app.')}{' '}
           <a className="button primary" href={url} target="_blank" rel="noopener">{tr('Открыть сайт работодателя', 'Open the employer’s site')} ↗</a>

@@ -13,11 +13,12 @@ import { acceptAll } from './word.ts';
 
 /** How long a copy stays unchanged before its PDF is made: its editing is over. */
 const QUIET = 3 * 60_000;
-const mtime = (f: string) => (fs.existsSync(f) ? fs.statSync(f).mtimeMs : 0);
-/** The last try of a copy: one that failed is tried again when it changes or after AGAIN; one open in Word, every 2 minutes. */
-const tried = new Map<string, { at: number; ok: boolean; when: number; open?: boolean }>();
-/** A PDF that failed (held by a viewer) is tried again after this. */
+/** A PDF that failed (held by a viewer) is tried again after this; a copy open in Word, after OPEN. */
 const AGAIN = 10 * 60_000;
+const OPEN = 2 * 60_000;
+const mtime = (f: string) => fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs ?? 0;
+/** The last try of a copy: its time then, and until when it is not tried again while unchanged (Infinity: done). */
+const tried = new Map<string, { at: number; until: number; open?: boolean }>();
 
 async function follow(): Promise<void> {
   for (const { folder, app } of listApplications(rootDirOf(savedSettings() ?? {}))) {
@@ -26,22 +27,17 @@ async function follow(): Promise<void> {
     const at = mtime(docx);
     const last = tried.get(docx);
     if (at <= mtime(docx.replace(/\.docx$/i, '.pdf')) + 2000 || Date.now() - at < QUIET) continue;
-    if (last?.at === at && (last.ok || Date.now() - last.when < (last.open ? 2 * 60_000 : AGAIN))) continue;
-    let ok = false;
-    let open = false;
-    try {
-      const r = await inFolderOrder(folder, () => acceptAll(docx, true));
-      ok = r.pdf;
-      open = !!r.open;
-      if (r.open) {
-        if (!last?.open) console.log(`PDF waits for Word to close the copy: ${path.basename(folder)}`);
-      }
-      else if (ok) console.log(`PDF made again after an edit: ${path.basename(folder)}`);
-      else console.error(`PDF not made again after an edit (held open?): ${path.basename(folder)}`);
-    } catch (e) {
+    if (last?.at === at && Date.now() < last.until) continue;
+    const name = path.basename(folder);
+    const r = await inFolderOrder(folder, () => acceptAll(docx, true)).catch((e) => {
       console.error(`PDF not made again after an edit: ${messageOf(e)}`);
-    }
-    tried.set(docx, { at: mtime(docx), ok, when: Date.now(), open });
+      return { pdf: false, open: false };
+    });
+    if (r.open) {
+      if (!last?.open) console.log(`PDF waits for Word to close the copy: ${name}`);
+    } else if (r.pdf) console.log(`PDF made again after an edit: ${name}`);
+    else console.error(`PDF not made again after an edit (held open?): ${name}`);
+    tried.set(docx, { at: mtime(docx), until: r.pdf ? Infinity : Date.now() + (r.open ? OPEN : AGAIN), open: r.open });
   }
 }
 

@@ -20,6 +20,8 @@ function Same-Doc($x, $p) {
   $tail = '\' + (Split-Path -Leaf (Split-Path $p)) + '\' + (Split-Path -Leaf $p)
   return ([uri]::UnescapeDataString($x.FullName) -replace '/', '\').EndsWith($tail, [StringComparison]::OrdinalIgnoreCase)
 }
+# A Word started unseen (by these scripts) with no document left is closed.
+function Quit-Unseen($w) { if (-not $w.Visible -and $w.Documents.Count -eq 0) { $w.Quit() } }
 function Find-Doc($w, $p) { if ($w) { foreach ($x in $w.Documents) { if (Same-Doc $x $p) { return $x } } } return $null }
 `;
 
@@ -109,7 +111,7 @@ $d = Find-Doc $w $Path
 if (-not $d) { 'closed 0'; exit }
 if (-not $d.Saved) { $d.Save() }
 $d.Close()
-if (-not $w.Visible -and $w.Documents.Count -eq 0) { $w.Quit() }
+Quit-Unseen $w
 'closed 1'
 `,
   // Same as Review > Accept > Accept All Changes and Stop Tracking, then save, and a PDF of it next to it
@@ -132,7 +134,7 @@ if ($d.TrackRevisions) { $d.TrackRevisions = $false }
 if (-not $d.Saved) { $d.Save() }
 try { $d.ExportAsFixedFormat([IO.Path]::ChangeExtension($Path, '.pdf'), 17) } catch { "no pdf: $($_.Exception.Message -replace '\s+', ' ')" }
 # A Word started here, unseen, is closed with the document (src/pdf-follow.ts runs this unasked).
-if ($opened) { $d.Close(); if (-not $w.Visible -and $w.Documents.Count -eq 0) { $w.Quit() } } else { try { $d.ActiveWindow.View.SplitSpecial = 0 } catch {} }
+if ($opened) { $d.Close(); Quit-Unseen $w } else { try { $d.ActiveWindow.View.SplitSpecial = 0 } catch {} }
 "accepted $n"
 `,
 };

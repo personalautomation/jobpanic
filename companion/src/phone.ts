@@ -86,7 +86,8 @@ export function phoneRoutes(app: Hono): void {
    * page to analyse. Only for the phone: the extension fetches them itself. https only; the answer as text.
    */
   app.post('/proxy', phoneOnly, async (c) => {
-    const b = await c.req.json<{ url: string; method?: string; headers?: Record<string, string>; body?: string }>();
+    // `frameOnly`: only whether the page may be framed (its body is not read).
+    const b = await c.req.json<{ url: string; method?: string; headers?: Record<string, string>; body?: string; frameOnly?: boolean }>();
     let url = URL.parse(b.url);
     const refused = () => c.json({ failed: tr('адрес не https или в своей сети', 'an address not https or in the local network') });
     if (!url) return refused();
@@ -114,7 +115,8 @@ export function phoneRoutes(app: Hono): void {
           }
           continue;
         }
-        return c.json({ status: r.status, url: url.href, contentType: r.headers.get('content-type') ?? '', frame: framable(r.status, r.headers), body: decoded(await r.arrayBuffer(), r.headers.get('content-type')) });
+        if (b.frameOnly) return void r.body?.cancel(), c.json({ status: r.status, url: url.href, contentType: '', frame: framable(r.status, r.headers), body: '' });
+        return c.json({ status: r.status, url: url.href, contentType: r.headers.get('content-type') ?? '', body: decoded(await r.arrayBuffer(), r.headers.get('content-type')) });
       }
     } catch (e) {
       return c.json({ failed: (e as Error).name === 'TimeoutError' ? tr('сайт не ответил за 20 с', 'the site did not answer in 20 s') : tr('нет связи с сайтом', 'no connection to the site') });
