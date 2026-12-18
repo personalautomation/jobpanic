@@ -61,8 +61,8 @@ export function HirifyOriginal({ d, page, onRevealed, onSent, inRow, inPlace, pu
   }, [inPlace, slug]);
   if (!slug || !apiKey) return null;
 
-  // Chrome opens the panel only within about 5 s of the click (tried 2026-12-18: 3 s yes, 6 s no).
-  const GESTURE_MS = 4500;
+  // Chrome opens the panel only within about 5 s of the click (tried 2026-12-18: 3 s yes, 6 s no); the tab is made after.
+  const GESTURE_MS = 3500;
   const open = () => run('Hirify original tab not opened', async () => {
     const v = d.result.vacancy;
     if (inPlace && !known) {

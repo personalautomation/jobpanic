@@ -153,11 +153,14 @@ export async function prepareInTab(tabId: number, start: string, id: string, dep
   const data = row && (await store.getAnswer(row.id));
   if (!row || !data?.result) return;
   const stable = store.stableId(row);
-  if (prepForUrl((await store.listPreps()).filter((p) => p.id === stable), start)) return;
+  const mine = (await store.listPreps()).filter((p) => p.id === stable);
+  if (prepForUrl(mine, start)) return;
   if ((await browser.tabs.get(tabId)).status !== 'complete') await waitForLoad(tabId, LOAD_MS);
   const form = await findForm(tabId);
   const base = { id: stable, ...(row.id !== row.clientId && { sessionId: row.id }), at: new Date().toISOString() };
-  await store.putPrep(await answered(row, data, deps, base, form, { startUrl: start, formUrl: form.url || start }));
+  const p = await answered(row, data, deps, base, form, { startUrl: start, formUrl: form.url || start });
+  // One an analysis: a form found replaces its form of another page (the user applies here now), no form found does not.
+  if (p.status === 'ready' || !mine.some((x) => x.status === 'ready')) await store.putPrep(p);
 }
 
 /**
