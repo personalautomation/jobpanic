@@ -11,7 +11,7 @@ import { type Application, CompanionOffline, analysisIds, type SavedAnalysis, ty
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
 import { useCompanionBack } from '../../lib/companion-back.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
-import { history, prepareCv, rememberedVacancy, setMark, storeApplication } from '../../lib/engine-client.ts';
+import { history, prepareCv, prepareFormIn, rememberedVacancy, setMark, storeApplication } from '../../lib/engine-client.ts';
 import type { Turn, Vacancy } from '../../lib/dashboard.ts';
 import { type Meeting, meetingEnd } from '../../lib/meetings.ts';
 import { OUTCOME, meetingLabel, meetingTime, reachedLabel, resolutionLabel, stepDetail, turnLabel } from '../../lib/stage.ts';
@@ -33,7 +33,7 @@ import { mount } from '../../lib/mount.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { timeline } from '../../lib/timeline.ts';
-import { type MainUrl, hostOf, namesOneJob, vacancyLinks } from '../../../shared/urls.ts';
+import { type MainUrl, hostOf, namesOneJob, sameLink, vacancyLinks } from '../../../shared/urls.ts';
 import { ownLinks } from '../../../shared/match.ts';
 import { LinkLetters, type OnLinked, Unlink } from './LinkLetters.tsx';
 import { NewNote, type SaveNote, SavedNote } from './Notes.tsx';
@@ -43,6 +43,7 @@ import { JoinVacancy } from '../../lib/JoinVacancy.tsx';
 import { DecisionBar, useHold, useMarksTick } from '../../lib/DecisionBar.tsx';
 import { TelegramItem, TelegramState, useTelegramThreads } from './TelegramThreads.tsx';
 import { ON_PHONE } from '../../lib/platform.ts';
+import { openApplyTab } from '../../lib/source.ts';
 
 const ID = new URLSearchParams(location.search).get('id') ?? '';
 /** Opened again after its tab was closed without an outcome (lib/decision.ts): it asks for one. */
@@ -498,7 +499,7 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
   const fromHirify = v.analyses.find((x) => x.url && hirifySlug(x.url));
   const original = fromHirify && !fromHirify.sourceFound && v.analyses.every((x) => x.url && hirifySlug(x.url)) && app?.status !== 'applied';
   // The page to apply on, once known (the user's decision, 2026-12-18): its first link that is not Hirify's (the main one first), opened
-  // in a new tab, where a form prepared ahead (docs/forms.md) is filled in; the click prepares none (the user, 2026-12-18). No reveal is spent. Not once it ended without applying.
+  // in a new tab with its panel, where its form is read and filled in (lib/form-prep.ts prepareInTab). No reveal is spent. Not once it ended without applying.
   const applyAt = !original && !sent && !(outcome && OPEN_OUTCOMES.includes(outcome)) ? vacancyLinks(app, v.url).find((u) => !hirifySlug(u)) : undefined;
   return (
     <div className="vp-actions">
@@ -527,7 +528,13 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
         {applyAt && (
           <button
             title={tr(`Открыть страницу подачи (${hostOf(applyAt)}) в новой вкладке`, `Open the page to apply on (${hostOf(applyAt)}) in a new tab`)}
-            onClick={() => window.open(applyAt, '_blank', 'noopener')}
+            onClick={() => {
+              if (ON_PHONE) return void window.open(applyAt, '_blank', 'noopener');
+              // Its form is read in that tab and answered for this analysis (the page's own, else the vacancy's first).
+              const by = v.analyses.find((x) => x.url && !x.apart && sameLink(x.url, applyAt)) ?? main;
+              if (!by?.url) return void window.open(applyAt, '_blank', 'noopener');
+              void openApplyTab(applyAt, by.id, by.url).then((tabId) => prepareFormIn(tabId, by.id), (e) => logProblem('apply tab not opened', e, { sessionId: ID }));
+            }}
           >
             ↗ {tr('Откликнуться', 'Apply')}
           </button>

@@ -9,7 +9,7 @@ import { config } from '../../shared/config.ts';
 import { boardCandidates } from './boards.ts';
 import { type ModelFormReply, PREP_DAYS, type PreparedForm, formSchema, prepForUrl } from '../../shared/form-prep.ts';
 import { ON_PHONE } from './platform.ts';
-import { type PrepDeps, prepareForms, wantPrep } from './form-prep.ts';
+import { type PrepDeps, prepareForms, prepareInTab, wantPrep } from './form-prep.ts';
 import { type SentBefore, isNamed, sentTo } from '../../shared/company.ts';
 import { callApi, chatParams, checkRefusal } from '../../shared/api.ts';
 import { type Block, type Chat, type ChatContext, type ChatTurn, chatIntro, chatMessages, hasThinking, savedTurn } from '../../shared/chat.ts';
@@ -818,6 +818,7 @@ export async function handle(m: EngineRequest): Promise<unknown> {
       case 'prepForms': return prepNow(s);
       // The analysis may have come from the companion just now (made ahead): memory first, as the timer does.
       case 'prepFor': return wantPrep(m.id).then(() => prepNow(s));
+      case 'prepIn': return keepAwake(() => prepareInTab(m.tabId, m.id, prepDeps(s))).then(() => undefined, (err) => logProblem('form not prepared in its tab', err instanceof CompanionOffline ? withDetails(err, { expected: true }) : err, { sessionId: m.id }));
       // The page's own form first: the one of the analysis the tab was opened for only when it has none (docs/forms.md).
       case 'formPrep': return store.listPreps().then((all) => prepForUrl(all, m.url, m.analysis) ?? (m.analysis && m.openedFor ? prepForUrl(all, m.url, m.openedFor) : undefined) ?? null);
       case 'urlId': return askUrlId(s, m.url, m.text);

@@ -2,7 +2,7 @@
 // score above the threshold, not sent and without an outcome, it finds the employer's form, reads its fields in a
 // minimized window of its own, and has the model answer them. One at a time; each analysis once (a failure is kept, not
 // tried again by itself). Nothing is typed into the page here, and nothing is ever sent to the employer.
-import { type FormReply, type PreparedForm, formPrompt, jobKey, mayPrep, readFormAnswers, wantsPrep } from '../../shared/form-prep.ts';
+import { type FormReply, type PreparedForm, formPrompt, jobKey, mayPrep, prepForUrl, readFormAnswers, wantsPrep } from '../../shared/form-prep.ts';
 import { config } from '../../shared/config.ts';
 import { matchAddress } from '../../shared/match.ts';
 import { getLang } from '../../shared/i18n.ts';
@@ -124,9 +124,14 @@ async function prepare(s: Settings, row: Omit<MemoryEntry, 'data'>, data: Memory
   } finally {
     await tab.close();
   }
-  const where = { startUrl: start, formUrl: form.url || start, ...(reveal && { reveal }) };
-  if (!form.fields.length) return { ...base, ...where, status: 'noform' };
+  return answered(row, data, deps, base, form, { startUrl: start, formUrl: form.url || start, ...(reveal && { reveal }) });
+}
 
+type Where = { startUrl: string; formUrl: string; reveal?: PreparedForm['reveal'] };
+
+/** The model's answers to the form's fields; `noform` without fields. */
+async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'], deps: PrepDeps, base: Pick<PreparedForm, 'id' | 'sessionId' | 'at'>, form: { fields: PrepScan['fields'] }, where: Where): Promise<PreparedForm> {
+  if (!form.fields.length) return { ...base, ...where, status: 'noform' };
   const c = config();
   const rules = await store.getRules().catch(() => undefined);
   const v = data.result.vacancy;
@@ -139,6 +144,25 @@ async function prepare(s: Settings, row: Omit<MemoryEntry, 'data'>, data: Memory
   // The model names the resume's file field ('' none, or one that is not a file field).
   const resumeKey = fields.some((f) => f.type === 'file' && f.key === resume_field) ? resume_field : '';
   return { ...base, ...where, status: 'ready', fields: readFormAnswers(fields, answers), resumeKey, costUsd };
+}
+
+/**
+ * «↗ Откликнуться» of the vacancy's page (the user's decision, 2026-12-18): the form is read in the tab the user opened,
+ * no window of its own, no reveal, whatever the score; its answers kept for analysis `id`, the one the tab was opened for
+ * (`OpenedFrom`), so its panel fills them in. Nothing when that analysis already has a form for this page, or the browser
+ * does not have it.
+ */
+export async function prepareInTab(tabId: number, id: string, deps: PrepDeps): Promise<void> {
+  const row = ((await store.listVacancies()) as Omit<MemoryEntry, 'data'>[]).find((r) => r.id === id || r.clientId === id);
+  const data = row && (await store.getAnswer(row.id));
+  if (!row || !data?.result) return;
+  const start = (await browser.tabs.get(tabId)).url || '';
+  const stable = store.stableId(row);
+  if (prepForUrl((await store.listPreps()).filter((p) => p.id === stable), start)) return;
+  await waitForLoad(tabId, LOAD_MS);
+  const form = await findForm(tabId);
+  const base = { id: stable, ...(row.id !== row.clientId && { sessionId: row.id }), at: new Date().toISOString() };
+  await store.putPrep(await answered(row, data, deps, base, form, { startUrl: start, formUrl: form.url || start }));
 }
 
 /**
