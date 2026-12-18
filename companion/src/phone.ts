@@ -25,7 +25,7 @@ type Header = (name: string) => string | undefined;
  * lead there, to the companion itself). A public name that resolves to such an address is not looked for.
  */
 function outside(url: URL): boolean {
-  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  const host = url.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
   if (url.protocol !== 'https:' || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.ts.net')) return false;
   if (net.isIPv4(host)) return !/^(0|10|127|169\.254|172\.(1[6-9]|2\d|3[01])|192\.168|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\./.test(host);
   if (net.isIPv6(host)) return !/^(::1?$|f[cd]|fe80|::ffff:)/.test(host);
@@ -84,16 +84,25 @@ export function phoneRoutes(app: Hono): void {
     if (!url || !outside(url)) return refused();
     let method = b.method ?? 'GET';
     let body = b.body;
+    const headers: Record<string, string> = { 'user-agent': UA, 'accept-language': 'en-US,en;q=0.9', ...b.headers };
     const signal = AbortSignal.timeout(20_000);
     try {
       // Redirects one by one: each address is checked before it is asked (fetch's own would ask first).
       for (let hops = 0; ; hops++) {
-        const r = await fetch(url, { method, headers: { 'user-agent': UA, 'accept-language': 'en-US,en;q=0.9', ...b.headers }, body, redirect: 'manual', signal });
+        const r = await fetch(url, { method, headers, body, redirect: 'manual', signal });
         const to = r.headers.get('location');
-        if (r.status >= 300 && r.status < 400 && to && hops < 10) {
+        if (r.status >= 300 && r.status < 400 && to) {
+          void r.body?.cancel();
+          if (hops >= 10) return c.json({ failed: tr('слишком много переадресаций', 'too many redirects') });
+          const from = url.origin;
           url = URL.parse(to, url);
           if (!url || !outside(url)) return refused();
-          if (r.status <= 303 && method !== 'GET' && method !== 'HEAD') ((method = 'GET'), (body = undefined));
+          // As a browser: the key (Hirify's) never goes to another site; a POST turned GET loses its body.
+          if (url.origin !== from) for (const h of Object.keys(headers)) if (/^(authorization|cookie|proxy-authorization)$/i.test(h)) delete headers[h];
+          if (r.status <= 303 && method !== 'GET' && method !== 'HEAD') {
+            ((method = 'GET'), (body = undefined));
+            for (const h of Object.keys(headers)) if (/^content-type$/i.test(h)) delete headers[h];
+          }
           continue;
         }
         return c.json({ status: r.status, url: url.href, contentType: r.headers.get('content-type') ?? '', body: decoded(await r.arrayBuffer(), r.headers.get('content-type')) });
@@ -123,8 +132,10 @@ export function phoneRoutes(app: Hono): void {
 
 /** A page's text in its own charset (the header's, else its <meta>'s), as a browser's tab reads it. */
 function decoded(bytes: ArrayBuffer, type: string | null): string {
-  const head = new TextDecoder('latin1').decode(bytes.slice(0, 2048));
-  const charset = /charset=["']?([\w-]+)/i.exec(type ?? '')?.[1] ?? /<meta[^>]+charset=["']?([\w-]+)/i.exec(head)?.[1] ?? 'utf-8';
+  const b = new Uint8Array(bytes, 0, Math.min(3, bytes.byteLength));
+  if (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) return new TextDecoder().decode(bytes); // a BOM wins, as in a browser
+  const meta = /html/i.test(type ?? '') ? /<meta[^>]+charset=["']?([\w-]+)/i.exec(new TextDecoder('latin1').decode(bytes.slice(0, 2048)))?.[1] : undefined;
+  const charset = /charset=["']?([\w-]+)/i.exec(type ?? '')?.[1] ?? meta ?? 'utf-8';
   try {
     return new TextDecoder(charset).decode(bytes);
   } catch {

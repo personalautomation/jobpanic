@@ -74,7 +74,8 @@ async function load(url: string, text = ''): Promise<Page> {
 
 const vacancy: Tab = { id: VACANCY_TAB, url: '' };
 const others = new Map<number, Tab>();
-let next = VACANCY_TAB + 1;
+// Never one an earlier page of this phone tab gave (`openedFrom:<id>` stays in its sessionStorage), as Chrome's.
+let next = Date.now();
 
 function tabOf(id: number): Tab | undefined {
   if (id !== VACANCY_TAB) return others.get(id);

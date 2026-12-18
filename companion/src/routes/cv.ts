@@ -74,8 +74,8 @@ export function cvRoutes(app: Hono) {
     const docx = ref?.app.cvFile ? path.join(ref.folder, ref.app.cvFile) : '';
     const file = s.kind === 'pdf' ? docx.replace(/\.docx$/i, '.pdf') : docx;
     // A PDF only as /cv/pdf gives it: made after the copy's last change (a failed export leaves an older one).
-    const stale = s.kind === 'pdf' && (!ref?.app.readyAt || (fs.existsSync(file) && fs.statSync(file).mtimeMs < fs.statSync(docx).mtimeMs));
-    if (!docx || !fs.existsSync(docx) || !fs.existsSync(file) || stale) return c.json({ error: tr('Файла резюме нет: для PDF нажмите «Принять все правки».', 'There is no resume file: for the PDF press “Accept all changes”.') }, 404);
+    const stale = () => s.kind === 'pdf' && (!ref?.app.readyAt || fs.statSync(file).mtimeMs < fs.statSync(docx).mtimeMs);
+    if (!docx || !fs.existsSync(docx) || !fs.existsSync(file) || stale()) return c.json({ error: tr('Файла резюме нет: для PDF нажмите «Принять все правки».', 'There is no resume file: for the PDF press “Accept all changes”.') }, 404);
     const type = s.kind === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
     return c.body(fs.readFileSync(file), 200, { 'content-type': type, 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(file))}` });
   });
