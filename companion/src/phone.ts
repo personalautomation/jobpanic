@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import type { Context, Hono } from 'hono';
+import { tr } from '../../shared/i18n.ts';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { REPO_ROOT } from './config.ts';
 import { savedSettings } from './saved-settings.ts';
@@ -80,9 +81,11 @@ export function phoneRoutes(app: Hono): void {
         redirect: 'follow',
         signal: AbortSignal.timeout(20_000),
       });
+      // A redirect to a plain http address (the laptop's own network too) is not followed through.
+      if (!r.url.startsWith('https:')) return c.json({ failed: tr('страница уводит на адрес не https', 'the page leads to an address that is not https') });
       return c.json({ status: r.status, url: r.url, contentType: r.headers.get('content-type') ?? '', body: await r.text() });
     } catch (e) {
-      return c.json({ failed: (e as Error).name === 'TimeoutError' ? 'timeout' : 'no connection' });
+      return c.json({ failed: (e as Error).name === 'TimeoutError' ? tr('сайт не ответил за 20 с', 'the site did not answer in 20 s') : tr('нет связи с сайтом', 'no connection to the site') });
     }
   });
 

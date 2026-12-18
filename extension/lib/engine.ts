@@ -407,7 +407,7 @@ async function sync(s: Settings): Promise<boolean> {
     if (!(await pullMemory(s))) return false;
     if (!(await fetchHistory(s))) return false;
     if (!(await syncUserData(s))) return false;
-    await syncPreps(s);
+    await syncPreps(s).catch((e) => logProblem('prepared forms not synced', e));
     // For chats without the companion: the prompt and Claude's answer of every saved analysis.
     const have = new Set(await store.listContextIds());
     const missing = (await store.listVacancies()).filter((v) => v.id !== v.clientId && !have.has(store.stableId(v)));

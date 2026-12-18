@@ -26,6 +26,11 @@ export function patchFetch(): void {
     if (direct(url)) return nativeFetch(input, init);
     const r = await companionFetch(url.href, init);
     const empty = [101, 204, 205, 304].includes(r.status);
-    return new Response(empty ? null : r.body, { status: r.status, headers: { 'content-type': r.contentType } });
+    // A site's own codes (LinkedIn's 999) are no HTTP status a Response takes.
+    const status = r.status >= 200 && r.status <= 599 ? r.status : 502;
+    const res = new Response(empty ? null : r.body, { status, headers: { 'content-type': r.contentType } });
+    // Where it came to (lib/hirify.ts follows a short link by them).
+    Object.defineProperties(res, { url: { value: r.url }, redirected: { value: r.url !== url.href } });
+    return res;
   };
 }

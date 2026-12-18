@@ -26,23 +26,29 @@ extension's own pages built as a website.
     another app may be stopped, the companion finishes them. The chat streams in the page (its turns are kept anyway);
   - the settings are the companion's copy (`/settings/saved`, keys included) over the phone's own, the companion's address
     the page's;
-  - a page of the app opens in place (the phone's Back returns), another address in a new tab;
+  - tabs (`web/tabs.ts`): tab 1 is the panel's vacancy; a tab opened in the background (the original posting's candidates,
+    Hirify's other links) is a page the companion fetched, in a hidden frame; Chrome's "complete" and webNavigation's
+    "committed" come when it is there. A page of the app opens in place (the phone's Back returns; writes on their way are
+    waited for), the waiting page of a Hirify original as the panel on it; another address in front is a new browser tab;
   - cross-origin fetches the browser cannot make (Hirify API, ATS job lists, the vacancy's page) go through the companion's
-    `/proxy` (https only, the phone only; `web/proxy.ts`); the Anthropic API is called directly;
-  - side panel, windows, form scripts: nothing; webNavigation, webRequest, alarms: undefined (the code checks them).
+    `/proxy` (https only, a redirect to http not followed through; the phone only; `web/proxy.ts`); the Anthropic API is
+    called directly;
+  - side panel, windows, form scripts: nothing; webRequest, alarms: undefined (the code checks them); the forms' recorder
+    and the forms prepared ahead do nothing when `ON_PHONE`.
 - An installed PWA (`web/static/manifest.webmanifest`, a service worker that keeps nothing) with a share target.
 
 ## Analysing a vacancy
 - "Share" in LinkedIn, Chrome, Telegram… → `share.html` (the link, else the first link in the text) → the panel,
-  `sidepanel.html?tabId=1&url=…&text=…`. Opened without them (🔎 «Разобрать вакансию» on the dashboard): a field for a
-  link or a text.
+  `sidepanel.html?tabId=1&url=…&text=…`. A vacancy is known by its address, so a text needs its link: shared without one,
+  or opened by itself (🔎 «Разобрать вакансию» on the dashboard), the page asks for the link, the text optional.
 - The panel's "tab" is the vacancy (`web/vacancy-tab.ts`): the companion fetches the page, scripts and frames dropped, it
   is laid out in a hidden sandboxed frame (no script of it runs), and the extension's own `capturePage` (found by its
   name: the build is not minified) reads it with the frame's document and the page's address in place of its globals.
   The text shared, when long enough to be the vacancy (300+ characters without links), is put into the frame and
   selected: the capture takes it as a selection. LinkedIn without a login: `.show-more-less-html__markup` (lib/extract.ts);
   it often answers 429, then the panel says to share the selected text.
-- Then everything as in the side panel: a repeat at once, the analysis by the companion, marks, the resume, letters.
+- Then everything as in the side panel: a repeat at once, the analysis by the companion, the original posting looked for
+  (its candidates in background tabs, above), a Hirify original revealed and checked, marks, the resume, letters.
   The score's card opens only when asked (no job page beside it; it would cover the answers).
 
 ## What the phone does otherwise

@@ -37,10 +37,12 @@ export function watchForms(
   onAfter: OnAfter = () => {},
   onFilled: OnFilled = () => {},
 ): FormsWatch {
+  // The phone has no job page to watch: its forms are answers to copy (docs/mobile.md).
+  if (ON_PHONE) return Object.assign(() => {}, { fill: () => {}, attach: () => {} });
   // A new build's panel before the extension is reloaded: Chrome still has the old manifest, without this permission.
   // An error thrown here would take the whole panel away, with its "Update" button.
   if (!browser.webNavigation) {
-    if (!ON_PHONE) onError(new OldBackground()); // the phone has no tabs to watch: its forms are answers to copy
+    onError(new OldBackground());
     return Object.assign(() => {}, { fill: () => {}, attach: () => {} });
   }
   let plan: PreparedField[] | undefined;

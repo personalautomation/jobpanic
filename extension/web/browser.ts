@@ -2,14 +2,14 @@
 // `import { browser } from` this file into every module that uses it, as WXT does with its own). Only what the pages use:
 // - storage: IndexedDB (kv.ts), its changes to the other pages of the app over a BroadcastChannel;
 // - the background: there is none, the engine (lib/engine.ts) runs in the page that asks;
-// - tabs: the one "tab" is the vacancy shared (vacancy-tab.ts); an address opened is a new browser tab, a page of the
-//   app is opened in place (the phone's Back returns);
-// - what the phone has no use for (the side panel, forms recorded in a tab, windows) does nothing, and webNavigation,
-//   webRequest and alarms are undefined, which the extension's code already checks for an old manifest.
+// - tabs (tabs.ts): tab 1 is the vacancy shared, the panel's; one opened in the background is a page in a hidden frame;
+//   an address opened in front is a new browser tab, a page of the app is opened in place (the phone's Back returns);
+// - what the phone has no use for (the side panel, forms recorded in a tab, windows) does nothing; webRequest and alarms
+//   are undefined, which the extension's code checks for an old manifest (forms.ts checks ON_PHONE too).
 import './phone.css';
 import { getAll, getMany, write } from './kv.ts';
 import { patchFetch } from './proxy.ts';
-import { VACANCY_TAB, navigate, runInVacancy, vacancyUrl } from './vacancy-tab.ts';
+import { VACANCY_TAB, close, navigate, openInBackground, runIn, tabInfo } from './tabs.ts';
 
 type Listener<A extends unknown[]> = (...a: A) => unknown;
 function event<A extends unknown[]>() {
@@ -49,6 +49,14 @@ const ready: Promise<void> = (async () => {
   } catch {} // the companion off: the settings kept here
 })();
 
+/** Writes on their way: a page of the app opened in place waits for them (it would cut them off). */
+const writing = new Set<Promise<unknown>>();
+const tracked = <T>(p: Promise<T>): Promise<T> => {
+  writing.add(p);
+  void p.finally(() => writing.delete(p)).catch(() => {});
+  return p;
+};
+
 function area(name: 'local' | 'session') {
   return {
     async get(keys?: string | string[] | Record<string, unknown> | null) {
@@ -58,35 +66,37 @@ function area(name: 'local' | 'session') {
       if (Array.isArray(keys)) return getMany(name, keys);
       return { ...keys, ...(await getMany(name, Object.keys(keys))) };
     },
-    async set(items: Record<string, unknown>) {
-      await ready;
-      const old = await write(name, items);
-      const changes = Object.fromEntries(Object.entries(items).map(([k, v]) => [k, { oldValue: old[k], newValue: v }]));
-      changed(name, changes);
-      channel.postMessage({ storage: name, changes });
-    },
-    async remove(keys: string | string[]) {
-      await ready;
-      const list = typeof keys === 'string' ? [keys] : keys;
-      const old = await write(name, Object.fromEntries(list.map((k) => [k, undefined])));
-      const changes = Object.fromEntries(list.filter((k) => old[k] !== undefined).map((k) => [k, { oldValue: old[k] }]));
-      changed(name, changes);
-      channel.postMessage({ storage: name, changes });
-    },
+    set: (items: Record<string, unknown>) => tracked(setItems(items)),
+    remove: (keys: string | string[]) => tracked(removeItems(keys)),
     async clear() {
-      await this.remove(Object.keys(await getAll(name)));
+      await removeItems(Object.keys(await getAll(name)));
     },
     onChanged: areaChanged[name],
   };
+  async function setItems(items: Record<string, unknown>) {
+    await ready;
+    const old = await write(name, items);
+    const changes = Object.fromEntries(Object.entries(items).map(([k, v]) => [k, { oldValue: old[k], newValue: v }]));
+    changed(name, changes);
+    channel.postMessage({ storage: name, changes });
+  }
+  async function removeItems(keys: string | string[]) {
+    await ready;
+    const list = typeof keys === 'string' ? [keys] : keys;
+    const old = await write(name, Object.fromEntries(list.map((k) => [k, undefined])));
+    const changes = Object.fromEntries(list.filter((k) => old[k] !== undefined).map((k) => [k, { oldValue: old[k] }]));
+    changed(name, changes);
+    channel.postMessage({ storage: name, changes });
+  }
 }
 
 /** A page of the app (dashboard.html, vacancy.html…), at /app/. */
-const getURL = (p: string) => `/app${p.startsWith('/') ? '' : '/'}${p}`;
+const getURL = (p: string) => `${location.origin}/app${p.startsWith('/') ? '' : '/'}${p}`;
 const ownPage = (url: string) => new URL(url, location.href).origin === location.origin;
 
-/** A connection inside the page: what one end posts, the other's listeners get. */
-function portPair(name: string) {
-  const make = () => ({ name, onMessage: event<[any]>(), onDisconnect: event<[]>(), other: undefined as any, postMessage(m: unknown) { queueMicrotask(() => this.other.onMessage.fire(m)); }, disconnect() { this.other.onDisconnect.fire(); } });
+/** A connection inside the page: what one end posts, the other's listeners get once `open` (the engine is loaded). */
+function portPair(name: string, open: Promise<unknown>) {
+  const make = () => ({ name, onMessage: event<[any]>(), onDisconnect: event<[]>(), other: undefined as any, postMessage(m: unknown) { void open.then(() => this.other.onMessage.fire(m)); }, disconnect() { void open.then(() => this.other.onDisconnect.fire()); } });
   const a = make();
   const b = make();
   a.other = b;
@@ -94,8 +104,15 @@ function portPair(name: string) {
   return [a, b] as const;
 }
 
-const vacancyTab = () => ({ id: VACANCY_TAB, url: vacancyUrl(), status: 'complete', title: '', windowId: 1, active: true, index: 0 });
-const tabUpdated = event<[number, Record<string, unknown>, ReturnType<typeof vacancyTab>]>();
+const tabUpdated = event<[number, Record<string, unknown>, ReturnType<typeof tabInfo>]>();
+const committed = event<[{ tabId: number; frameId: number; url: string }]>();
+/** A tab's page came: as Chrome says it, its address committed and the tab complete. */
+const loaded = (tabId: number, url: string) => {
+  committed.fire({ tabId, frameId: 0, url });
+  tabUpdated.fire(tabId, { status: 'complete', url }, tabInfo(tabId));
+};
+/** The waiting page of a Hirify original (lib/source.ts openOriginalTab) is a tab with a panel: here the panel on it. */
+const panelOn = (url: string) => (/\/app\/waiting\.html\?/.test(url) ? `${getURL('/sidepanel.html')}?${new URLSearchParams({ tabId: String(VACANCY_TAB), url })}` : url);
 
 export const browser: any = {
   web: true,
@@ -119,8 +136,9 @@ export const browser: any = {
     },
     onMessage: messages,
     connect({ name }: { name: string }) {
-      const [page, engine] = portPair(name);
-      if (name === 'chat') void ready.then(() => import('../lib/engine.ts')).then(({ serveChat }) => serveChat(engine));
+      const serving = ready.then(() => import('../lib/engine.ts'));
+      const [page, engine] = portPair(name, serving);
+      if (name === 'chat') void serving.then(({ serveChat }) => serveChat(engine));
       return page;
     },
     onConnect: event(),
@@ -131,28 +149,34 @@ export const browser: any = {
     getPlatformInfo: async () => ({ os: 'android' }),
   },
   tabs: {
-    async create({ url }: { url: string }) {
-      if (ownPage(url)) location.href = url;
-      else window.open(url, '_blank', 'noopener');
-      return { id: 2, url };
+    async create({ url, active }: { url: string; active?: boolean }) {
+      if (ownPage(url)) {
+        await Promise.allSettled([...writing]);
+        location.href = panelOn(url);
+        return { id: 0, url, windowId: 1 };
+      }
+      if (active === false) return tabInfo(openInBackground(url, loaded));
+      window.open(url, '_blank', 'noopener');
+      return { id: -1, url, windowId: 1 };
     },
     async get(id: number) {
-      if (id === VACANCY_TAB) return vacancyTab();
-      throw new Error(`No tab with id: ${id}.`);
+      const tab = tabInfo(id);
+      if (!tab) throw new Error(`No tab with id: ${id}.`);
+      return tab;
     },
     async query() {
-      return [vacancyTab()];
+      return [tabInfo(VACANCY_TAB)];
     },
     async getCurrent() {
       return { id: 0, url: location.href, windowId: 1 };
     },
     async update(id: number, { url }: { url?: string; active?: boolean }) {
-      if (id !== VACANCY_TAB || !url) return vacancyTab();
-      navigate(url);
-      queueMicrotask(() => tabUpdated.fire(VACANCY_TAB, { status: 'complete', url }, vacancyTab()));
-      return vacancyTab();
+      if (url) navigate(id, url, loaded);
+      return tabInfo(id);
     },
-    async remove() {},
+    async remove(id: number) {
+      close(id);
+    },
     connect() {
       throw new Error('no tabs on the phone');
     },
@@ -161,10 +185,10 @@ export const browser: any = {
   },
   scripting: {
     async executeScript({ target, func, args }: { target: { tabId: number }; func?: (...a: any[]) => unknown; args?: unknown[] }) {
-      if (target.tabId !== VACANCY_TAB || !func) return [];
-      return [{ result: await runInVacancy(func, args), frameId: 0 }];
+      return func ? [{ result: await runIn(target.tabId, func, args), frameId: 0 }] : [];
     },
   },
+  webNavigation: { onCommitted: committed, onDOMContentLoaded: event() },
   sidePanel: { setOptions: async () => {}, open: async () => {} },
   windows: { update: async () => {}, create: async () => ({ id: 2, tabs: [{ id: 2 }] }), remove: async () => {} },
 };

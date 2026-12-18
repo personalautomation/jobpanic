@@ -47,7 +47,11 @@ function Form({ about, field, value, className, hint, children }: Props & { abou
   const [onPhone, setOnPhone] = useState('');
   useEffect(() => {
     if (!ON_PHONE) return;
-    const on = () => setOnPhone(selected());
+    // The last text selected stays: a tap on the button may take the selection away before the click.
+    const on = () => {
+      const text = selected();
+      if (text) setOnPhone(text);
+    };
     document.addEventListener('selectionchange', on);
     return () => document.removeEventListener('selectionchange', on);
   }, []);
@@ -99,7 +103,7 @@ function Form({ about, field, value, className, hint, children }: Props & { abou
         </div>
       ) : (
         <>
-          {onPhone && !saved && <button className="small" onClick={() => (setQuote(onPhone), setSaved(''))}>✍ {tr('Не согласен', 'I disagree')}</button>}
+          {onPhone && <button className="small" onClick={() => (setQuote(onPhone), setOnPhone(''), setSaved(''))}>✍ {tr('Не согласен', 'I disagree')}</button>}
           {(saved || hint) && <div className="muted small hint">{saved || (ON_PHONE ? tr('Не согласны? Выделите текст долгим нажатием.', 'Disagree? Select the text with a long press.') : hint)}</div>}
         </>
       )}
