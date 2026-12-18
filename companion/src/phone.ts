@@ -142,6 +142,8 @@ export function phoneRoutes(app: Hono): void {
 /**
  * Whether a page lets another site show it in a frame (the phone's tab «Отклик», docs/mobile.md). An answer that is no
  * page (a bot's refusal) says nothing: undefined. Several policies come joined by ", ", each must allow it.
+ * Kept simple on purpose (the user's decision, 2026-12-18): its rarer cases are not chased, the host link above the frame
+ * opens the site anyway.
  */
 function framable(status: number, h: Headers): boolean | undefined {
   if (status >= 300) return undefined;

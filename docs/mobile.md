@@ -77,6 +77,7 @@ extension's own pages built as a website.
   decision, 2026-12-18: a browser opens a site only on a tap). The frame is sandboxed without top navigation (dialogs, forms, windows of its own allowed): the framed
   site cannot move the app's page. The check is the companion's request, not the phone's: a site may answer the two
   differently (a bot check), so a blank frame can happen; the host ↗ above it opens the site anyway.
+  The check stays simple (the user's decision, 2026-12-18): its rarer cases are not chased, the host ↗ is the way out.
   The counter reads «осталось N · i/M» (a narrow screen cuts the end); the score's card, opened by a tap on the ring,
   spans the screen under the tabs on «Разбор» and is hidden on «Вакансия».
 
