@@ -70,7 +70,11 @@ extension's own pages built as a website.
   next vacancy, as one sent from the laptop's tab) and the answers of a form the laptop prepared ahead (read from the
   companion; the phone prepares none). Telegram or e-mail contacts: «✈ Отправить» there (once the resume's changes are
   accepted, else what to do first). Neither link nor contact: the application on Hirify itself (`HirifyApply`). The
-  original's page is not checked or analysed there (the laptop's tab does that).
+  original's page is not checked or analysed there (the laptop's tab does that). A site known before the tap (found by the
+  search, or revealed before) and not framable is opened in the browser by the tap itself (`useSiteOutside`; the user's
+  decision, 2026-12-18: a browser opens a site only on a tap). The frame is sandboxed without top navigation: the framed
+  site cannot move the app's page. The check is the companion's request, not the phone's: a site may answer the two
+  differently (a bot check), so a blank frame can happen; the host ↗ above it opens the site anyway.
   The counter reads «осталось N · i/M» (a narrow screen cuts the end); the score's card, opened by a tap on the ring,
   spans the screen under the tabs on «Разбор» and is hidden on «Вакансия».
 

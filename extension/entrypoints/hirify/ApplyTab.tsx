@@ -21,6 +21,39 @@ import { companionFetch } from '../../web/proxy.ts';
 import { AppliedButton } from '../sidepanel/Lines.tsx';
 import { PreparedLine } from '../sidepanel/FormsLine.tsx';
 
+/** Whether a site lets itself be framed (undefined: not known), asked once a page's life. */
+const frames = new Map<string, Promise<boolean | undefined>>();
+function frameOf(url: string): Promise<boolean | undefined> {
+  if (!frames.has(url)) {
+    frames.set(url, companionFetch(url).then((r) => r.frame, (e) => {
+      // A site down or refusing bots (TypeError, as fetch's) is no problem of ours: logged as expected.
+      void logProblem('employer site not checked for a frame', e instanceof TypeError ? withDetails(e, { expected: true }) : e, { site: hostOf(url) });
+      return undefined;
+    }));
+  }
+  return frames.get(url)!;
+}
+
+/**
+ * The shown vacancy's site when it is known without a reveal (found by the search, or revealed before) and cannot be
+ * framed: the tap on «Отклик» opens it at once (the user's decision, 2026-12-18), being a tap (a browser opens nothing else).
+ */
+export function useSiteOutside(d: AnalyzeResponse | undefined, pageUrl: string | undefined): string | undefined {
+  const [outside, setOutside] = useState<string>();
+  useEffect(() => {
+    setOutside(undefined);
+    const slug = pageUrl ? hirifySlug(pageUrl) : undefined;
+    if (!d || !slug) return;
+    let live = true;
+    void (async () => {
+      const url = (d.source?.status === 'found' && d.source.url) || (await savedReveal(slug, d.sessionId).catch(() => undefined))?.links[0];
+      if (url && (await frameOf(url)) === false && live) setOutside(url);
+    })();
+    return () => void (live = false);
+  }, [d?.sessionId, pageUrl]);
+  return outside;
+}
+
 /** Made when the tab is first opened for the vacancy: the reveal then. */
 export function ApplyTab({ d, page, app, onRevealed, setLive, onSent }: {
   d: AnalyzeResponse;
@@ -97,8 +130,7 @@ function Site({ url, id, sessionId, app, onApp, onSent }: { url: string; id: str
   const [frame, setFrame] = useState<boolean | ''>();
   const [prep, setPrep] = useState<PreparedForm | null>(null);
   useEffect(() => {
-    // A site down or refusing bots (TypeError, as fetch's) is no problem of ours: logged as expected.
-    void companionFetch(url).then((r) => setFrame(r.frame ?? ''), (e) => (void logProblem('employer site not checked for a frame', e instanceof TypeError ? withDetails(e, { expected: true }) : e, { site: hostOf(url) }), setFrame('')));
+    void frameOf(url).then((f) => setFrame(f ?? ''));
     // The laptop's forms prepared ahead, as the companion has them now (the phone's copy waits for a full sync); one the
     // laptop is still making comes within 5 minutes, asked every 20 s.
     let live = true;
@@ -127,7 +159,8 @@ function Site({ url, id, sessionId, app, onApp, onSent }: { url: string; id: str
           <a className="button primary" href={url} target="_blank" rel="noopener">{tr('Открыть сайт работодателя', 'Open the employer’s site')} ↗</a>
         </p>
       )}
-      {frame && <iframe className="hirify-frame" src={url} title={hostOf(url)} />}
+      {/* Another site in our page: it may not take our page away (no top navigation); its own windows open as usual. */}
+      {frame && <iframe className="hirify-frame" src={url} title={hostOf(url)} sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" />}
     </>
   );
 }
