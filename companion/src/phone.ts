@@ -2,6 +2,7 @@
 // reached through `tailscale serve` (https://<node>.ts.net:7878 -> 127.0.0.1:7878). Tailscale names the user who calls
 // in Tailscale-User-Login; the first login is pinned in PHONE_FILE (as the extension's id), any other is refused.
 import fs from 'node:fs';
+import dns from 'node:dns/promises';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -20,16 +21,26 @@ export const WEB_DIR = path.join(REPO_ROOT, 'extension', '.output', 'web');
 
 type Header = (name: string) => string | undefined;
 
+/** The laptop and its networks (home, tailnet): never asked by /proxy. An IPv4 in ::ffff: is checked as IPv4 by Node. */
+const LOCAL = new net.BlockList();
+for (const [a, bits] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.168.0.0', 16], ['224.0.0.0', 3]] as const)
+  LOCAL.addSubnet(a, bits, 'ipv4');
+for (const [a, bits] of [['::', 96], ['64:ff9b::', 96], ['fc00::', 7], ['fe80::', 10], ['fec0::', 10], ['ff00::', 8]] as const)
+  LOCAL.addSubnet(a, bits, 'ipv6');
+
 /**
- * An address /proxy may fetch: https, and not the laptop or its network by name or number (a site's redirect could
- * lead there, to the companion itself). A public name that resolves to such an address is not looked for.
+ * An address /proxy may fetch: https, and every address its name has outside the laptop and its networks (a site's
+ * redirect could lead there, to the companion itself). By the address, not the name: no spelling of it gets past.
+ * A name that resolves anew to another address between this and the fetch is not looked for.
  */
-function outside(url: URL): boolean {
-  const host = url.hostname.replace(/^\[|\]$/g, '').replace(/\.$/, '').toLowerCase();
-  if (url.protocol !== 'https:' || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.ts.net')) return false;
-  if (net.isIPv4(host)) return !/^(0|10|127|169\.254|172\.(1[6-9]|2\d|3[01])|192\.168|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\./.test(host);
-  if (net.isIPv6(host)) return !/^(::1?$|f[cd]|fe80|::ffff:)/.test(host);
-  return true;
+async function outside(url: URL): Promise<boolean> {
+  if (url.protocol !== 'https:') return false;
+  try {
+    const all = await dns.lookup(url.hostname.replace(/^\[|\]$/g, ''), { all: true });
+    return all.length > 0 && all.every(({ address, family }) => !LOCAL.check(address, family === 6 ? 'ipv6' : 'ipv4'));
+  } catch {
+    return false; // no such name
+  }
 }
 
 /** Came through `tailscale serve`: it adds these to every request. A request made here directly has none. */
@@ -81,7 +92,7 @@ export function phoneRoutes(app: Hono): void {
     const b = await c.req.json<{ url: string; method?: string; headers?: Record<string, string>; body?: string }>();
     let url = URL.parse(b.url);
     const refused = () => c.json({ failed: tr('адрес не https или в своей сети', 'an address not https or in the local network') });
-    if (!url || !outside(url)) return refused();
+    if (!url || !(await outside(url))) return refused();
     let method = b.method ?? 'GET';
     let body = b.body;
     const headers: Record<string, string> = { 'user-agent': UA, 'accept-language': 'en-US,en;q=0.9', ...b.headers };
@@ -96,7 +107,7 @@ export function phoneRoutes(app: Hono): void {
           if (hops >= 10) return c.json({ failed: tr('слишком много переадресаций', 'too many redirects') });
           const from = url.origin;
           url = URL.parse(to, url);
-          if (!url || !outside(url)) return refused();
+          if (!url || !(await outside(url))) return refused();
           // As a browser: the key (Hirify's) never goes to another site; a POST turned GET loses its body.
           if (url.origin !== from) for (const h of Object.keys(headers)) if (/^(authorization|cookie|proxy-authorization)$/i.test(h)) delete headers[h];
           if (r.status <= 303 && method !== 'GET' && method !== 'HEAD') {
@@ -134,7 +145,7 @@ export function phoneRoutes(app: Hono): void {
 function decoded(bytes: ArrayBuffer, type: string | null): string {
   const b = new Uint8Array(bytes, 0, Math.min(3, bytes.byteLength));
   if (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) return new TextDecoder().decode(bytes); // a BOM wins, as in a browser
-  const meta = /html/i.test(type ?? '') ? /<meta[^>]+charset=["']?([\w-]+)/i.exec(new TextDecoder('latin1').decode(bytes.slice(0, 2048)))?.[1] : undefined;
+  const meta = !type || /html/i.test(type) ? /<meta[^>]+charset=["']?([\w-]+)/i.exec(new TextDecoder('latin1').decode(bytes.slice(0, 2048)))?.[1] : undefined;
   const charset = /charset=["']?([\w-]+)/i.exec(type ?? '')?.[1] ?? meta ?? 'utf-8';
   try {
     return new TextDecoder(charset).decode(bytes);

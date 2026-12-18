@@ -72,7 +72,7 @@ export function cvRoutes(app: Hono) {
     const id = sessionIdOf(sessionsDir, c.req.param('id'));
     const ref = id ? applicationOf(sessionDir(sessionsDir, id), rootDirOf(s)) : undefined;
     const docx = ref?.app.cvFile ? path.join(ref.folder, ref.app.cvFile) : '';
-    const file = s.kind === 'pdf' ? docx.replace(/\.docx$/i, '.pdf') : docx;
+    const file = s.kind === 'pdf' && /\.docx$/i.test(docx) ? docx.replace(/\.docx$/i, '.pdf') : s.kind === 'pdf' ? '' : docx;
     // A PDF only as /cv/pdf gives it: made after the copy's last change (a failed export leaves an older one).
     const stale = () => s.kind === 'pdf' && (!ref?.app.readyAt || fs.statSync(file).mtimeMs < fs.statSync(docx).mtimeMs);
     if (!docx || !fs.existsSync(docx) || !fs.existsSync(file) || stale()) return c.json({ error: tr('Файла резюме нет: для PDF нажмите «Принять все правки».', 'There is no resume file: for the PDF press “Accept all changes”.') }, 404);

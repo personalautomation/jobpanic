@@ -35,8 +35,8 @@ extension's own pages built as a website.
     too; another address in front is a new browser tab; a link in the panel that moves the job tab on the laptop opens as
     a link;
   - cross-origin fetches the browser cannot make (Hirify API, ATS job lists, the vacancy's page) go through the companion's
-    `/proxy` (the phone only; `web/proxy.ts`): https only, never the laptop or its network by name or number, each
-    redirect checked before it is followed; the page decoded in its charset. The Anthropic API is called directly;
+    `/proxy` (the phone only; `web/proxy.ts`): https only, never an address of the laptop or its networks (the name
+    resolved, its addresses checked: `outside`), each redirect checked before it is followed; the page decoded in its charset. The Anthropic API is called directly;
   - side panel, windows, form scripts: nothing; webRequest, alarms: undefined (the code checks them); the forms' recorder
     and the forms prepared ahead do nothing when `ON_PHONE`.
 - An installed PWA (`web/static/manifest.webmanifest`, a service worker that keeps nothing) with a share target.
