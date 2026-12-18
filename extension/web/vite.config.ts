@@ -61,7 +61,7 @@ export default defineConfig({
   build: {
     outDir: path.resolve(root, '.output/web'),
     emptyOutDir: true,
-    minify: false, // as the extension's: stacks with names; capturePage is found by its name (web/vacancy-tab.ts)
+    minify: false, // as the extension's: stacks with names; capturePage is found by its name (web/tabs.ts)
     rollupOptions: {
       input: {
         ...Object.fromEntries(PAGES.map((p) => [p, path.resolve(root, `entrypoints/${p}/index.html`)])),

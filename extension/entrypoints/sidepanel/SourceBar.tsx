@@ -13,6 +13,7 @@ import { hostOf } from '../../../shared/urls.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import type { Link } from './Analysis.tsx';
 import { messageOf } from '../../../shared/problems.ts';
+import { ON_PHONE } from '../../lib/platform.ts';
 
 /** Searched for, or being searched for now. */
 export const searchedSources = new Set<string>();
@@ -60,7 +61,8 @@ export function SourceBar({ d, page, link, from }: { d: AnalyzeResponse; page: P
 
   /** In the tab, never in the panel itself; a click with a modifier is the browser's (a new tab, a window). */
   const toTab = (e: React.MouseEvent, url: string) => {
-    if (!TAB_ID || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    // The phone's tab is a hidden page (docs/mobile.md): the link opens as a link.
+    if (!TAB_ID || ON_PHONE || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
     void browser.tabs.update(TAB_ID, { url });
   };

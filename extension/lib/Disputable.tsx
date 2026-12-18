@@ -47,10 +47,12 @@ function Form({ about, field, value, className, hint, children }: Props & { abou
   const [onPhone, setOnPhone] = useState('');
   useEffect(() => {
     if (!ON_PHONE) return;
-    // The last text selected stays: a tap on the button may take the selection away before the click.
+    // The last text selected here stays: a tap on the button may take the selection away before the click; one made
+    // elsewhere takes the button away.
     const on = () => {
       const text = selected();
       if (text) setOnPhone(text);
+      else if (document.getSelection()?.toString().trim()) setOnPhone('');
     };
     document.addEventListener('selectionchange', on);
     return () => document.removeEventListener('selectionchange', on);

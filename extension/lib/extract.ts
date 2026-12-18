@@ -102,7 +102,7 @@ export function capturePage(withHtml = false): PageCapture {
     // text sits next to it (LinkedIn changes its markup). From that heading, climb until the block holds
     // more than the heading itself, but not the whole page.
     // The last two: the page LinkedIn shows without a login (the phone's, fetched by the companion: docs/mobile.md).
-    const known = ['#job-details', '.jobs-description__content', '.jobs-description-content__text', '.jobs-box__html-content', '.show-more-less-html__markup', '.description__text']
+    const known = ['#job-details', '.jobs-description__content', '.jobs-description-content__text', '.jobs-box__html-content', '.show-more-less-html__markup']
       .flatMap((s) => [...doc.querySelectorAll(s)]);
     const heading = [...doc.querySelectorAll('h1, h2, h3, strong, span')].find((h) => /^(about the job|о вакансии)$/i.test(text(h)));
     let up: Element | null | undefined = heading;

@@ -2,6 +2,7 @@
 // reached through `tailscale serve` (https://<node>.ts.net:7878 -> 127.0.0.1:7878). Tailscale names the user who calls
 // in Tailscale-User-Login; the first login is pinned in PHONE_FILE (as the extension's id), any other is refused.
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import type { Context, Hono } from 'hono';
@@ -18,6 +19,18 @@ const PHONE_FILE = path.join(os.homedir(), '.config', 'jobpanic', 'phone.json');
 export const WEB_DIR = path.join(REPO_ROOT, 'extension', '.output', 'web');
 
 type Header = (name: string) => string | undefined;
+
+/**
+ * An address /proxy may fetch: https, and not the laptop or its network by name or number (a site's redirect could
+ * lead there, to the companion itself). A public name that resolves to such an address is not looked for.
+ */
+function outside(url: URL): boolean {
+  const host = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+  if (url.protocol !== 'https:' || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.ts.net')) return false;
+  if (net.isIPv4(host)) return !/^(0|10|127|169\.254|172\.(1[6-9]|2\d|3[01])|192\.168|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7]))\./.test(host);
+  if (net.isIPv6(host)) return !/^(::1?$|f[cd]|fe80|::ffff:)/.test(host);
+  return true;
+}
 
 /** Came through `tailscale serve`: it adds these to every request. A request made here directly has none. */
 export const viaTailnet = (h: Header) => !!(h('tailscale-user-login') || h('x-forwarded-for') || h('x-forwarded-host'));
@@ -64,26 +77,27 @@ export function phoneRoutes(app: Hono): void {
    * page to analyse. Only for the phone: the extension fetches them itself. https only; the answer as text.
    */
   app.post('/proxy', async (c) => {
-    if (!onlyPhone(c)) return c.json({ error: 'only for the phone' }, 403);
+    if (!onlyPhone(c)) return c.json({ error: tr('только для телефона', 'only for the phone') }, 403);
     const b = await c.req.json<{ url: string; method?: string; headers?: Record<string, string>; body?: string }>();
-    let url: URL;
+    let url = URL.parse(b.url);
+    const refused = () => c.json({ failed: tr('адрес не https или в своей сети', 'an address not https or in the local network') });
+    if (!url || !outside(url)) return refused();
+    let method = b.method ?? 'GET';
+    let body = b.body;
+    const signal = AbortSignal.timeout(20_000);
     try {
-      url = new URL(b.url);
-    } catch {
-      return c.json({ error: 'bad url' }, 400);
-    }
-    if (url.protocol !== 'https:') return c.json({ error: 'https only' }, 400);
-    try {
-      const r = await fetch(url, {
-        method: b.method ?? 'GET',
-        headers: { 'user-agent': UA, 'accept-language': 'en-US,en;q=0.9', ...b.headers },
-        body: b.body,
-        redirect: 'follow',
-        signal: AbortSignal.timeout(20_000),
-      });
-      // A redirect to a plain http address (the laptop's own network too) is not followed through.
-      if (!r.url.startsWith('https:')) return c.json({ failed: tr('страница уводит на адрес не https', 'the page leads to an address that is not https') });
-      return c.json({ status: r.status, url: r.url, contentType: r.headers.get('content-type') ?? '', body: await r.text() });
+      // Redirects one by one: each address is checked before it is asked (fetch's own would ask first).
+      for (let hops = 0; ; hops++) {
+        const r = await fetch(url, { method, headers: { 'user-agent': UA, 'accept-language': 'en-US,en;q=0.9', ...b.headers }, body, redirect: 'manual', signal });
+        const to = r.headers.get('location');
+        if (r.status >= 300 && r.status < 400 && to && hops < 10) {
+          url = URL.parse(to, url);
+          if (!url || !outside(url)) return refused();
+          if (r.status <= 303 && method !== 'GET' && method !== 'HEAD') ((method = 'GET'), (body = undefined));
+          continue;
+        }
+        return c.json({ status: r.status, url: url.href, contentType: r.headers.get('content-type') ?? '', body: decoded(await r.arrayBuffer(), r.headers.get('content-type')) });
+      }
     } catch (e) {
       return c.json({ failed: (e as Error).name === 'TimeoutError' ? tr('сайт не ответил за 20 с', 'the site did not answer in 20 s') : tr('нет связи с сайтом', 'no connection to the site') });
     }
@@ -95,7 +109,7 @@ export function phoneRoutes(app: Hono): void {
    */
   app.post('/form-preps', async (c) => {
     const { preps } = await c.req.json<{ preps: PreparedForm[] }>();
-    if (!Array.isArray(preps)) return c.json({ error: 'bad preps' }, 400);
+    if (!Array.isArray(preps)) return c.json({ error: tr('нет списка форм', 'no list of forms') }, 400);
     const since = Date.now() - 30 * 86_400_000;
     const all = { ...readDoc<Record<string, PreparedForm>>(PREPS), ...Object.fromEntries(preps.filter((p) => p?.id && p.status === 'ready').map((p) => [p.id, p])) };
     writeDoc(PREPS, Object.fromEntries(Object.entries(all).filter(([, p]) => Date.parse(p.at) > since)));
@@ -104,5 +118,16 @@ export function phoneRoutes(app: Hono): void {
   app.post('/form-preps/list', (c) => c.json({ preps: Object.values(readDoc<Record<string, PreparedForm>>(PREPS) ?? {}) }));
 
   /** The extension's settings the companion keeps (keys included), for the phone's first start. */
-  app.get('/settings/saved', (c) => (onlyPhone(c) ? c.json(savedSettings() ?? {}) : c.json({ error: 'only for the phone' }, 403)));
+  app.get('/settings/saved', (c) => (onlyPhone(c) ? c.json(savedSettings() ?? {}) : c.json({ error: tr('только для телефона', 'only for the phone') }, 403)));
+}
+
+/** A page's text in its own charset (the header's, else its <meta>'s), as a browser's tab reads it. */
+function decoded(bytes: ArrayBuffer, type: string | null): string {
+  const head = new TextDecoder('latin1').decode(bytes.slice(0, 2048));
+  const charset = /charset=["']?([\w-]+)/i.exec(type ?? '')?.[1] ?? /<meta[^>]+charset=["']?([\w-]+)/i.exec(head)?.[1] ?? 'utf-8';
+  try {
+    return new TextDecoder(charset).decode(bytes);
+  } catch {
+    return new TextDecoder().decode(bytes); // a charset not known
+  }
 }

@@ -19,7 +19,8 @@ extension's own pages built as a website.
   the start). The same code: `web/vite.config.ts` puts `import { browser } from 'web/browser.ts'` into every module that
   uses `browser.*` (as WXT does), and defines `ON_PHONE` (`lib/platform.ts`) true; it is false in the extension.
 - `web/browser.ts`, the extension's API as the pages use it:
-  - storage (local, session): IndexedDB (`web/kv.ts`); its changes go to the app's other pages over a BroadcastChannel;
+  - storage: local in IndexedDB (`web/kv.ts`), its changes to the app's other pages over a BroadcastChannel; session in
+    the phone tab's sessionStorage (as Chrome's, gone with the tab);
   - no background: the engine (`lib/engine.ts`) runs in the page that asks; at a page's start what the background does
     at its own (the log of problems sent, a sync);
   - the paid calls (`analyze`, `web`) are left to the companion, as when the API refuses the browser: a page left for
@@ -28,11 +29,14 @@ extension's own pages built as a website.
     the page's;
   - tabs (`web/tabs.ts`): tab 1 is the panel's vacancy; a tab opened in the background (the original posting's candidates,
     Hirify's other links) is a page the companion fetched, in a hidden frame; Chrome's "complete" and webNavigation's
-    "committed" come when it is there. A page of the app opens in place (the phone's Back returns; writes on their way are
-    waited for), the waiting page of a Hirify original as the panel on it; another address in front is a new browser tab;
+    "committed" come when it is there; brought to the front (the original posting found) it is opened in place as the
+    panel on its address, with what it was opened from. A page of the app opens in place (the phone's Back returns; writes on their way are
+    waited for), the waiting page of a Hirify original as the panel on it, a window of its own (an earlier application)
+    too; another address in front is a new browser tab; a link in the panel that moves the job tab on the laptop opens as
+    a link;
   - cross-origin fetches the browser cannot make (Hirify API, ATS job lists, the vacancy's page) go through the companion's
-    `/proxy` (https only, a redirect to http not followed through; the phone only; `web/proxy.ts`); the Anthropic API is
-    called directly;
+    `/proxy` (the phone only; `web/proxy.ts`): https only, never the laptop or its network by name or number, each
+    redirect checked before it is followed; the page decoded in its charset. The Anthropic API is called directly;
   - side panel, windows, form scripts: nothing; webRequest, alarms: undefined (the code checks them); the forms' recorder
     and the forms prepared ahead do nothing when `ON_PHONE`.
 - An installed PWA (`web/static/manifest.webmanifest`, a service worker that keeps nothing) with a share target.
@@ -41,8 +45,9 @@ extension's own pages built as a website.
 - "Share" in LinkedIn, Chrome, Telegram… → `share.html` (the link, else the first link in the text) → the panel,
   `sidepanel.html?tabId=1&url=…&text=…`. A vacancy is known by its address, so a text needs its link: shared without one,
   or opened by itself (🔎 «Разобрать вакансию» on the dashboard), the page asks for the link, the text optional.
-- The panel's "tab" is the vacancy (`web/vacancy-tab.ts`): the companion fetches the page, scripts and frames dropped, it
-  is laid out in a hidden sandboxed frame (no script of it runs), and the extension's own `capturePage` (found by its
+- The panel's "tab" is the vacancy (`web/tabs.ts`): the companion fetches the page, scripts, links and frames dropped,
+  it is laid out in a hidden sandboxed frame (no script of it runs; its CSP loads nothing, so the phone asks the site
+  nothing), and the extension's own `capturePage` (found by its
   name: the build is not minified) reads it with the frame's document and the page's address in place of its globals.
   The text shared, when long enough to be the vacancy (300+ characters without links), is put into the frame and
   selected: the capture takes it as a selection. LinkedIn without a login: `.show-more-less-html__markup` (lib/extract.ts);

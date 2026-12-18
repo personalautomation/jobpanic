@@ -40,7 +40,12 @@ async function load(url: string, text = ''): Promise<Page> {
       }
   const parsed = new DOMParser().parseFromString(html || '<html><head></head><body></body></html>', 'text/html');
   // Nothing of the page runs: no scripts, no handlers (the frame is sandboxed too), no redirect.
-  parsed.querySelectorAll('script, iframe, object, embed, meta[http-equiv]').forEach((el) => el.remove());
+  parsed.querySelectorAll('script, link, iframe, object, embed, meta[http-equiv]').forEach((el) => el.remove());
+  // Nor does it load anything (its styles, images, pixels): the companion fetched the page, the phone asks the site nothing.
+  const csp = parsed.createElement('meta');
+  csp.httpEquiv = 'Content-Security-Policy';
+  csp.content = "default-src 'none'; style-src 'unsafe-inline'";
+  parsed.head.prepend(csp);
   const base = parsed.createElement('base');
   base.href = finalUrl;
   parsed.head.prepend(base);

@@ -7,7 +7,7 @@
 // - what the phone has no use for (the side panel, forms recorded in a tab, windows) does nothing; webRequest and alarms
 //   are undefined, which the extension's code checks for an old manifest (forms.ts checks ON_PHONE too).
 import './phone.css';
-import { getAll, getMany, write } from './kv.ts';
+import * as kv from './kv.ts';
 import { patchFetch } from './proxy.ts';
 import { VACANCY_TAB, close, navigate, openInBackground, runIn, tabInfo } from './tabs.ts';
 
@@ -44,8 +44,8 @@ const ready: Promise<void> = (async () => {
   try {
     const r = await fetch('/settings/saved');
     const saved = r.ok ? ((await r.json()) as Record<string, unknown>) : {};
-    const own = ((await getMany('local', ['settings'])).settings ?? {}) as Record<string, unknown>;
-    await write('local', { settings: { ...own, ...saved, companionUrl: location.origin } });
+    const own = ((await kv.getMany('local', ['settings'])).settings ?? {}) as Record<string, unknown>;
+    await kv.write('local', { settings: { ...own, ...saved, companionUrl: location.origin } });
   } catch {} // the companion off: the settings kept here
 })();
 
@@ -57,7 +57,22 @@ const tracked = <T>(p: Promise<T>): Promise<T> => {
   return p;
 };
 
+/**
+ * Chrome keeps `storage.session` until it is closed, by tab: here the page's sessionStorage, kept while the phone's tab
+ * is (its pages opened in place share it), never seen by another tab.
+ */
+const sessionKv: Pick<typeof kv, 'getAll' | 'getMany' | 'write'> = {
+  getAll: async () => Object.fromEntries(Object.keys(sessionStorage).map((k) => [k, JSON.parse(sessionStorage.getItem(k)!)])),
+  getMany: async (_a, keys) => Object.fromEntries(keys.flatMap((k) => (sessionStorage.getItem(k) === null ? [] : [[k, JSON.parse(sessionStorage.getItem(k)!)]]))),
+  async write(_a, items) {
+    const old = await sessionKv.getMany('session', Object.keys(items));
+    for (const [k, v] of Object.entries(items)) v === undefined ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, JSON.stringify(v));
+    return old;
+  },
+};
+
 function area(name: 'local' | 'session') {
+  const { getAll, getMany, write } = name === 'local' ? kv : sessionKv;
   return {
     async get(keys?: string | string[] | Record<string, unknown> | null) {
       await ready;
@@ -78,7 +93,7 @@ function area(name: 'local' | 'session') {
     const old = await write(name, items);
     const changes = Object.fromEntries(Object.entries(items).map(([k, v]) => [k, { oldValue: old[k], newValue: v }]));
     changed(name, changes);
-    channel.postMessage({ storage: name, changes });
+    if (name === 'local') channel.postMessage({ storage: name, changes });
   }
   async function removeItems(keys: string | string[]) {
     await ready;
@@ -86,7 +101,7 @@ function area(name: 'local' | 'session') {
     const old = await write(name, Object.fromEntries(list.map((k) => [k, undefined])));
     const changes = Object.fromEntries(list.filter((k) => old[k] !== undefined).map((k) => [k, { oldValue: old[k] }]));
     changed(name, changes);
-    channel.postMessage({ storage: name, changes });
+    if (name === 'local') channel.postMessage({ storage: name, changes });
   }
 }
 
@@ -111,8 +126,23 @@ const loaded = (tabId: number, url: string) => {
   committed.fire({ tabId, frameId: 0, url });
   tabUpdated.fire(tabId, { status: 'complete', url }, tabInfo(tabId));
 };
+/** The panel on an address: the phone's tab with a panel (tabs.ts, tab 1). */
+const panelFor = (url: string) => `${getURL('/sidepanel.html')}?${new URLSearchParams({ tabId: String(VACANCY_TAB), url })}`;
 /** The waiting page of a Hirify original (lib/source.ts openOriginalTab) is a tab with a panel: here the panel on it. */
-const panelOn = (url: string) => (/\/app\/waiting\.html\?/.test(url) ? `${getURL('/sidepanel.html')}?${new URLSearchParams({ tabId: String(VACANCY_TAB), url })}` : url);
+const panelOn = (url: string) => (/\/app\/waiting\.html\?/.test(url) ? panelFor(url) : url);
+
+/**
+ * A tab opened in the background and then brought to the front with its panel (the original posting found, lib/source.ts
+ * openSourceTab): the phone shows the panel on it in place, as tab 1, with what the tab was opened from.
+ */
+async function toFront(id: number): Promise<void> {
+  const tab = tabInfo(id);
+  if (!tab) return;
+  await Promise.allSettled([...writing]);
+  const from = sessionStorage.getItem(`openedFrom:${id}`);
+  if (from !== null) sessionStorage.setItem(`openedFrom:${VACANCY_TAB}`, from);
+  location.href = panelFor(tab.url);
+}
 
 export const browser: any = {
   web: true,
@@ -170,8 +200,9 @@ export const browser: any = {
     async getCurrent() {
       return { id: 0, url: location.href, windowId: 1 };
     },
-    async update(id: number, { url }: { url?: string; active?: boolean }) {
+    async update(id: number, { url, active }: { url?: string; active?: boolean }) {
       if (url) navigate(id, url, loaded);
+      else if (active && id !== VACANCY_TAB) await toFront(id);
       return tabInfo(id);
     },
     async remove(id: number) {
@@ -190,7 +221,8 @@ export const browser: any = {
   },
   webNavigation: { onCommitted: committed, onDOMContentLoaded: event() },
   sidePanel: { setOptions: async () => {}, open: async () => {} },
-  windows: { update: async () => {}, create: async () => ({ id: 2, tabs: [{ id: 2 }] }), remove: async () => {} },
+  // A window of its own (lib/ApplicationInfo.tsx) is the page itself on the phone.
+  windows: { update: async () => {}, create: ({ url }: { url: string }) => browser.tabs.create({ url }), remove: async () => {} },
 };
 
 // What the background does at its start: errors into the log of problems, its entries sent, the memory synced.
