@@ -35,7 +35,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   (of a letter: `/sessions/:id/letters` corrects its `meeting`, and its `asks` by a toggle under it); 📄 Резюме (no folder), Дубль, "Не моё"
   (kept like Дубль, the outcome `notMine`: no todo, unless sent after it; "Не моё" of the Hirify window sets it too) and, with a Hirify link,
   the yellow "Hirify ↗" (its page there); "↗ Откликнуться" (Open the original) with the analysis made from Hirify's page (each analysis
-  carries its `url` and `sourceFound`), only while no other page of the vacancy was analysed and no original was found.
+  carries its `url` and `sourceFound`), only while no other page of the vacancy was analysed and no original was found; once the page to apply on is known (its first link not Hirify's, the main one first), "↗ Откликнуться" opens it in a new tab with no reveal and prepares its form (the user's decision, 2026-12-18), until sent or an outcome without applying (Не моё, Дубль, Снята, Не работает).
 - An outcome for every vacancy analysed (the user's decisions, 2026-12-04; `lib/decision.ts`, `lib/DecisionBar.tsx`): sent, "Не моё",
   "Дубль", "Снята" (the outcome `gone`; set after the sending it holds), "Не работает" (`broken`: the page's way to apply, its button or form, does not work; the user, 2026-12-18; as "Не моё", undone by a sending after it), "🔗 Дубликат: та же вакансия, что…"
   (`lib/JoinVacancy.tsx`, `/sessions/:id/join`, `companion/src/join.ts`: the one without a folder joins the other's folder, its

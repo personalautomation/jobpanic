@@ -11,7 +11,7 @@ import { type Application, CompanionOffline, analysisIds, type SavedAnalysis, ty
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
 import { useCompanionBack } from '../../lib/companion-back.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
-import { history, prepareCv, rememberedVacancy, setMark, storeApplication } from '../../lib/engine-client.ts';
+import { history, prepareCv, prepareFormFor, rememberedVacancy, setMark, storeApplication } from '../../lib/engine-client.ts';
 import type { Turn, Vacancy } from '../../lib/dashboard.ts';
 import { type Meeting, meetingEnd } from '../../lib/meetings.ts';
 import { OUTCOME, meetingLabel, meetingTime, reachedLabel, resolutionLabel, stepDetail, turnLabel } from '../../lib/stage.ts';
@@ -33,7 +33,7 @@ import { mount } from '../../lib/mount.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { timeline } from '../../lib/timeline.ts';
-import { type MainUrl, hostOf, namesOneJob, vacancyLinks } from '../../../shared/urls.ts';
+import { type MainUrl, hostOf, namesOneJob, sameLink, vacancyLinks } from '../../../shared/urls.ts';
 import { ownLinks } from '../../../shared/match.ts';
 import { LinkLetters, type OnLinked, Unlink } from './LinkLetters.tsx';
 import { NewNote, type SaveNote, SavedNote } from './Notes.tsx';
@@ -497,6 +497,9 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
   // original was not found: then the original is known, and a reveal would be spent for nothing.
   const fromHirify = v.analyses.find((x) => x.url && hirifySlug(x.url));
   const original = fromHirify && !fromHirify.sourceFound && v.analyses.every((x) => x.url && hirifySlug(x.url)) && app?.status !== 'applied';
+  // The page to apply on, once known (the user's decision, 2026-12-18): its first link that is not Hirify's (the main one first), opened
+  // in a new tab, where its form prepared ahead is filled in. No reveal is spent. Not once it ended without applying.
+  const applyAt = !original && !sent && !(outcome && OPEN_OUTCOMES.includes(outcome)) ? vacancyLinks(app, v.url).find((u) => !hirifySlug(u)) : undefined;
   return (
     <div className="vp-actions">
       <div className="group next">
@@ -520,6 +523,17 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
             page={{ url: fromHirify.url!, pageTitle: v.title, title: v.title, company: v.company, header: v.header, description: v.description, source: 'page' }}
             inRow
           />
+        )}
+        {applyAt && (
+          <button
+            title={tr(`Открыть страницу подачи (${hostOf(applyAt)}) в новой вкладке`, `Open the page to apply on (${hostOf(applyAt)}) in a new tab`)}
+            onClick={() => {
+              window.open(applyAt, '_blank', 'noopener');
+              void prepareFormFor((v.analyses.find((x) => x.url && sameLink(x.url, applyAt)) ?? main)?.id ?? ID);
+            }}
+          >
+            ↗ {tr('Откликнуться', 'Apply')}
+          </button>
         )}
         {/* The user's decision, 2026-12-17: the sent mark as a button too, until it is set; its date and ✕ in the timeline. */}
         {!sent && main && outcome !== 'notMine' && outcome !== 'duplicate' && (
