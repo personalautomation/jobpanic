@@ -21,6 +21,7 @@ export const resolutionLabel = (r: Resolution): string =>
     offer: `🎉 ${tr('оффер', 'offer')}`,
     withdrawn: `↩ ${tr('отказался сам', 'withdrew')}`,
     gone: `🪦 ${tr('снята', 'taken down')}`,
+    broken: `🔧 ${tr('не работает', 'does not work')}`,
     duplicate: `⧉ ${tr('дубль: уже подавался', 'duplicate: applied before')}`,
     notMine: `✕ ${tr('не моё', 'not mine')}`,
   })[r];
@@ -73,6 +74,8 @@ export const OUTCOME: Record<UserOutcome, { icon: string; label: () => string; h
   notMine: { icon: '✕', label: () => tr('Не моё', 'Not mine'), hint: () => tr('Не подходит: на дашборде без дел по ней', 'Not a fit: nothing to do about it on the dashboard') },
   // Also once sent: the posting may be closed while the answer is awaited.
   gone: { icon: '🪦', label: () => tr('Снята', 'Taken down'), hint: () => tr('Вакансия закрыта: на дашборде без дел по ней', 'The vacancy is closed: nothing to do about it on the dashboard') },
+  // The page's way to apply (its button, its form) does not work (the user, 2026-12-18): nothing more can be done.
+  broken: { icon: '🔧', label: () => tr('Не работает', 'Does not work'), hint: () => tr('Откликнуться нельзя: кнопка или форма отклика не работает; на дашборде без дел по ней', 'Cannot apply: the apply button or form does not work; nothing to do about it on the dashboard') },
   offer: { icon: '🎉', label: () => tr('Оффер', 'Offer'), hint: () => tr('Предложили работу: конец воронки', 'A job offer: the end of the funnel') },
   withdrawn: { icon: '↩', label: () => tr('Отказался сам', 'Withdrew'), hint: () => tr('Вы сами сняли кандидатуру', 'You withdrew yourself') },
 };

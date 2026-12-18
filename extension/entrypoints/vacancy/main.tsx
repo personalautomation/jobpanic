@@ -449,7 +449,7 @@ const eventLabel = (kind: 'interview' | 'rejected' | 'applied' | 'ready' | 'fold
       : mailKindLabel(kind);
 
 /** The same marks as in the panel and in History: a click sets one or takes it back. */
-const OPEN_OUTCOMES: UserOutcome[] = ['duplicate', 'notMine', 'gone'];
+const OPEN_OUTCOMES: UserOutcome[] = ['duplicate', 'notMine', 'gone', 'broken'];
 const SENT_OUTCOMES: UserOutcome[] = ['gone', 'withdrawn', 'offer'];
 
 /** `target.keys`: the vacancy's addresses and analyses, any of which may carry the user's outcome; `state`: its row (lib/dashboard.ts). */

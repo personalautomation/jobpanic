@@ -142,7 +142,7 @@ export function DecisionBar({ id, ids, urls, company, online, canSend = true, on
         {canSend && <button disabled={busy} title={tr('Отклик отправлен', 'Application sent')} onClick={run('sent mark not set', async () => (onApp(await setMark(id, 'applied', true, !online || (await history(false)).waiting > 0)), void backAfterSent()))}>
           📨 {tr('Отправлен', 'Sent')}
         </button>}
-        {(['notMine', 'duplicate', 'gone'] as const).map((kind) => {
+        {(['notMine', 'duplicate', 'gone', 'broken'] as const).map((kind) => {
           // The link needs the companion; without it the outcome alone, as the plain button sets it.
           const link = kind === 'duplicate' && repeat && online;
           return (

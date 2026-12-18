@@ -37,7 +37,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   the yellow "Hirify ↗" (its page there); "↗ Откликнуться" (Open the original) with the analysis made from Hirify's page (each analysis
   carries its `url` and `sourceFound`), only while no other page of the vacancy was analysed and no original was found.
 - An outcome for every vacancy analysed (the user's decisions, 2026-12-04; `lib/decision.ts`, `lib/DecisionBar.tsx`): sent, "Не моё",
-  "Дубль", "Снята" (the outcome `gone`; set after the sending it holds), "🔗 Дубликат: та же вакансия, что…"
+  "Дубль", "Снята" (the outcome `gone`; set after the sending it holds), "Не работает" (`broken`: the page's way to apply, its button or form, does not work; the user, 2026-12-18; as "Не моё", undone by a sending after it), "🔗 Дубликат: та же вакансия, что…"
   (`lib/JoinVacancy.tsx`, `/sessions/:id/join`, `companion/src/join.ts`: the one without a folder joins the other's folder, its
   analyses and addresses, the folder found as the dashboard groups (`listingFolder`); of two folders (the user's decision, 2026-12-16) this
   page's becomes a duplicate of the other's (`duplicateOf`, `joinFolders`: in no list from then on): what is tracked goes to the other
@@ -51,7 +51,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   vacancy while it has no decision there (a view is none). The vacancy's page always has all the outcomes but "Позже".
 - A vacancy has a `Phase` (how far it got: fits/unfit, draft, sent, talk, interview with its `rounds`) and at most one `Resolution`
   (how it ended; none = in progress; the user's decision, 2026-12-05): rejected (the company: letter or mark), and the user's own,
-  with their time, one per vacancy (a new one replaces the old): notMine, duplicate, gone, offer, withdrawn (the last two once sent,
+  with their time, one per vacancy (a new one replaces the old): notMine, duplicate, gone, broken, offer, withdrawn (the last two once sent,
   on the vacancy's page). Interview rounds are counted (the user, 2026-12-07): the interviews of its timeline that took place (`lib/meetings.ts`: a letter says so,
   or its time passed; a last day does not count), at least one with the mark, at least the `interviewRounds` set by hand before. Both are kept in the folder's
   application (`outcome`, `interviewRounds`; `/sessions/:id/outcome`) when there is a folder and the companion answers

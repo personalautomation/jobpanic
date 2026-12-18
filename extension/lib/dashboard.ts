@@ -437,11 +437,11 @@ export function funnel(list: Vacancy[]): FunnelStep[] {
 
 /**
  * The newest outcome, if it is still in effect: an interview after it takes it back (not an offer), and so does a sending after an
- * outcome that is no answer to one ("Not mine", "Duplicate", "Taken down": the user applied after all).
+ * outcome that is no answer to one ("Not mine", "Duplicate", "Taken down", "Does not work": the user applied after all).
  */
 function resolve(last: { kind: Resolution; at: string } | undefined, sentAt?: string, interviewAt?: string): Resolution | undefined {
   if (!last) return undefined;
   if (last.kind !== 'offer' && interviewAt && interviewAt > last.at) return undefined;
-  if ((last.kind === 'notMine' || last.kind === 'duplicate' || last.kind === 'gone') && sentAt && sentAt > last.at) return undefined;
+  if ((last.kind === 'notMine' || last.kind === 'duplicate' || last.kind === 'gone' || last.kind === 'broken') && sentAt && sentAt > last.at) return undefined;
   return last.kind;
 }

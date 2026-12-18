@@ -8,7 +8,7 @@ import { type Focus, QUIET_DAYS, type Phase, type Resolution, type Turn, type To
 /** The chips of the open ones (the user's decision, 2026-12-07): whose move it is; the phase only of those only analysed. How far each got is the funnel's. */
 export const TURNS: Turn[] = ['me', 'both', 'meeting', 'them'];
 export const PHASES: Phase[] = ['fits', 'unfit'];
-export const RESOLUTIONS: Resolution[] = ['offer', 'rejected', 'withdrawn', 'gone', 'duplicate', 'notMine'];
+export const RESOLUTIONS: Resolution[] = ['offer', 'rejected', 'withdrawn', 'gone', 'broken', 'duplicate', 'notMine'];
 export const TODOS: Todo[] = ['meeting', 'reply', 'draft', 'mine', 'quiet', 'fits'];
 
 export const todoText = (t: Todo): { label: string; hint: string } =>

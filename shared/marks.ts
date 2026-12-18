@@ -16,7 +16,7 @@ export interface Mark {
 }
 
 /** The user's own outcomes of a vacancy (the user's decisions, 2026-12-05): one at a time, a new one replaces the old. */
-const USER_OUTCOMES = ['duplicate', 'notMine', 'gone', 'offer', 'withdrawn'] as const;
+const USER_OUTCOMES = ['duplicate', 'notMine', 'gone', 'broken', 'offer', 'withdrawn'] as const;
 export type UserOutcome = (typeof USER_OUTCOMES)[number];
 export interface Outcome {
   kind: UserOutcome;

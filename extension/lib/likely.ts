@@ -7,7 +7,7 @@ import type { AnalyzeResponse, Application } from './companion.ts';
 import type { Vacancy } from './dashboard.ts';
 
 /** `next`: sent, nothing to do on it: the Hirify window's "Следующая" (the user, 2026-12-09); the panel has no button for it. */
-export type Likely = 'duplicate' | 'notMine' | 'gone' | 'apply' | 'next';
+export type Likely = 'duplicate' | 'notMine' | 'gone' | 'broken' | 'apply' | 'next';
 
 /** The page shown (`url`) is another page of the vacancy analysed before (found by its text): "Дубль" links its address there. */
 // Not when the page is an address kept apart (another vacancy's too).
@@ -16,13 +16,13 @@ export const linkedByDuplicate = (d: AnalyzeResponse, url: string): boolean =>
 
 /**
  * `v`: the vacancy's row in the browser, `app`: its application, `shownAt`: when this panel or window showed the analysis. The user's
- * own outcome first (notMine, duplicate, gone: shown again, likely the same), then sent before or a repeat from another page ("Дубль";
+ * own outcome first (notMine, duplicate, gone, broken: shown again, likely the same), then sent before or a repeat from another page ("Дубль";
  * but not sent since it was shown, nor this very page sent: `next`, nor a repeat of a vacancy in work: a folder, not sent; a repeat of
  * this very page never applied to is as a fresh analysis), a failed filter ("Не моё"), else applying. `archived`: Hirify says the vacancy is in its archive: "Снята" before the
  * rest, unless it was sent (its process may go on). Null: nothing to suggest.
  */
 export function likelyAction(d: AnalyzeResponse, v: Vacancy | null | undefined, app: Application | null, shownAt = '', archived = false): Likely | null {
-  if (v?.resolution) return v.resolution === 'notMine' || v.resolution === 'duplicate' || v.resolution === 'gone' ? v.resolution : null;
+  if (v?.resolution) return v.resolution === 'notMine' || v.resolution === 'duplicate' || v.resolution === 'gone' || v.resolution === 'broken' ? v.resolution : null;
   const sent = v?.sent || app?.status === 'applied';
   // Sent since it was shown (e.g. from the original opened from the Hirify window, then back to it; the time of the click or
   // of the waiting mark), or this very page was applied to (a repeat by its address): no duplicate, nothing to do (the user,
