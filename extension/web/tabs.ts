@@ -1,8 +1,8 @@
-// The phone's tabs (docs/mobile.md). The panel (sidepanel.html?tabId=1&url=…&text=…) analyses the page a link was shared
-// from: "tab" 1, its address kept in the panel's own. The search for the original posting and Hirify's links open more
+// The phone's tabs (docs/mobile.md). The panel (sidepanel.html?tabId=…&url=…&text=…) analyses the page in its tab,
+// VACANCY_TAB: 1 for a link shared, its address kept in the panel's own. The search for the original posting and Hirify's links open more
 // tabs in the background (ids never reused, as Chrome's), as the extension does. Each is a page the companion fetched (/proxy: the browser cannot,
 // no CORS), laid out in a hidden frame where nothing of it runs, read by the extension's own capturePage. The text shared
-// with the link, when it is a vacancy's text (a selection in Chrome), is put in tab 1's frame and selected: the capture
+// with the link, when it is a vacancy's text (a selection in Chrome), is put in that tab's frame and selected: the capture
 // takes it, as a selection on the laptop.
 import { tr } from '../../shared/i18n.ts';
 import { companionFetch } from './proxy.ts';

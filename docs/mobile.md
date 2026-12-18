@@ -27,7 +27,7 @@ extension's own pages built as a website.
     another app may be stopped, the companion finishes them. The chat streams in the page (its turns are kept anyway);
   - the settings are the companion's copy (`/settings/saved`, keys included) over the phone's own, the companion's address
     the page's;
-  - tabs (`web/tabs.ts`): tab 1 is the panel's vacancy; a tab opened in the background (the original posting's candidates,
+  - tabs (`web/tabs.ts`): the panel's tab (`VACANCY_TAB`, 1 for a link shared) is its vacancy; a tab opened in the background (the original posting's candidates,
     Hirify's other links) is a page the companion fetched, in a hidden frame; Chrome's "complete" and webNavigation's
     "committed" come when it is there; brought to the front (the original posting found) it is opened in place as the
     panel on its address, under the tab's own id (what it was opened from is found by it, as in Chrome). A page of the app opens in place (the phone's Back returns; writes on their way are
