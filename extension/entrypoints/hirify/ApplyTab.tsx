@@ -118,9 +118,10 @@ export function ApplyTab({ d, page, app, onRevealed, setLive, onSent }: {
               {contacts.map((c, n) => {
                 const tg = telegramUsername(c);
                 const web = /^https?:\/\//.test(c);
-                const mail = !web && /^[^\s@/:]+@[^\s@/:]+$/.test(c);
-                const href = tg ? `https://t.me/${tg}` : web ? c : mail ? `mailto:${c}` : undefined;
-                const link = href && (mail ? <a href={href}>{c}</a> : <a href={href} target="_blank" rel="noopener">{tg ? `✈ @${tg}` : c}</a>);
+                const address = c.replace(/^mailto:/i, '');
+                const mail = !web && /^[^\s@/:]+@[^\s@/:]+$/.test(address);
+                const href = tg ? `https://t.me/${tg}` : web ? c : mail ? `mailto:${address}` : undefined;
+                const link = href && (mail ? <a href={href}>{address}</a> : <a href={href} target="_blank" rel="noopener">{tg ? `✈ @${tg}` : c}</a>);
                 return <span key={n}>{n > 0 && ', '}{link || c}</span>;
               })}:{' '}
               {tr('отправка резюме откроется здесь, когда его правки приняты: «Разбор», пункт 10, затем «Принять все правки».', 'sending the resume opens here once its changes are accepted: «Analysis», line 10, then “Accept all changes”.')}
@@ -137,10 +138,15 @@ function Site({ url, id, sessionId, app, onApp, onSent }: { url: string; id: str
   /** Shown inside; false: the site forbids it, '' not known (the check failed): the button, nothing said. */
   const [frame, setFrame] = useState<boolean | ''>();
   const [prep, setPrep] = useState<PreparedForm | null>(null);
+  // On the site alone: the analysis's id changing (the companion took it over) must not reload a form being filled in.
   useEffect(() => {
     let live = true;
     setFrame(undefined);
     void frameOf(url).then((f) => live && setFrame(f ?? ''));
+    return () => void (live = false);
+  }, [url]);
+  useEffect(() => {
+    let live = true;
     // The laptop's forms prepared ahead, as the companion has them now (the phone's copy waits for a full sync); one the
     // laptop is still making comes within 5 minutes, asked every 20 s.
     let timer: ReturnType<typeof setTimeout> | undefined;
