@@ -41,7 +41,7 @@ from the configuration's `applicationFacts` (drafted once from the recorded answ
 application forms"), the rest are answered by the model from the facts, the profile, the resumes and the vacancy.
 - Which: an analysis scoring more than 50 (`PREP_MIN_SCORE`, the user's "more than half"), made in the last 3 days
   (`PREP_DAYS`: no paid run over the history), or, whatever its score and age, one the user applies to (the user's decision,
-  2026-12-15; not checked against the Hirify window's `passed`): «↗ Откликнуться» in the Hirify window or on the vacancy's page (there for the analysis of the page opened, else one not of Hirify's, whose form is made on the original it found, never a reveal; `prepFor` →
+  2026-12-15; not checked against the Hirify window's `passed`): «↗ Откликнуться» in the Hirify window or on the vacancy's page (there for the analysis of the page opened, else one not of Hirify's that found its original, whose form is made there, never a reveal nor one kept apart; `prepFor` →
   `wantPrep`, `prepWanted` in storage.local) or «Принять все правки», wherever pressed, in the last 3 days (`readyAt` in the
   browser's copy of the applications, `accepted` of `applications` in PrepDeps); one form a vacancy: its analyses
   are one by their application, any application, accepted or not (its `sessionIds`; the user's decision, 2026-12-15), or by their page (`jobKey`: `postingKey` when the posting's address names one job, `namesOneJob`), and only the newest that can be prepared is, none once

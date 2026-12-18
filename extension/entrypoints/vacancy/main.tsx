@@ -529,9 +529,10 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
             title={tr(`Открыть страницу подачи (${hostOf(applyAt)}) в новой вкладке`, `Open the page to apply on (${hostOf(applyAt)}) in a new tab`)}
             onClick={() => {
               window.open(applyAt, '_blank', 'noopener');
-              // The analysis of this very page, else one not of Hirify's (its form is made on the original it found, `pageOf` in
-              // lib/form-prep.ts); never Hirify's, which would spend a reveal.
-              const own = v.analyses.find((x) => x.url && sameLink(x.url, applyAt)) ?? v.analyses.find((x) => x.url && !hirifySlug(x.url));
+              // The analysis of this very page, else one not of Hirify's that found its original (its form is made there, `pageOf`
+              // in lib/form-prep.ts); never Hirify's, which would spend a reveal, nor one kept apart (another role).
+              const mine = v.analyses.filter((x) => x.url && !x.apart);
+              const own = mine.find((x) => sameLink(x.url!, applyAt)) ?? mine.find((x) => x.sourceFound && !hirifySlug(x.url!));
               if (own) void prepareFormFor(own.id);
             }}
           >

@@ -148,7 +148,7 @@ For every field give:
   person types into a form (a number alone where a number is asked: no currency signs unless the question shows them).
   A date in the format the field shows (its hint or placeholder), else YYYY-MM-DD.
 - confidence: sure (the facts or the resumes say it, or it follows without doubt: the name, the e-mail, a consent
-  needed to apply, "have you worked here before" for a company the resumes do not name), unsure (inferred: a
+  (see Rules), "have you worked here before" for a company the resumes do not name), unsure (inferred: a
   judgement about the candidate's experience, a number converted to another currency or period, a choice between
   close options, a free-text answer written from the resumes) or unknown (nothing in the inputs says it: leave answer
   empty). Never invent facts: a year, a number, a name, a link or an experience that the inputs do not give is unknown.
@@ -159,8 +159,10 @@ Rules:
   said); the answer is unsure when converted.
 - Every reasonable consent is "yes", sure, required or not (the candidate's decision): the privacy notice, processing
   of the data for this application, keeping it for future openings or a talent pool, being contacted about other roles,
-  sharing it with the company's group or recruiters, a background or reference check, "the information is true".
-  Only marketing is "no", sure: newsletters, promotional e-mails or SMS, "follow us", creating an account.
+  sharing it with the company's group or recruiters, a background or reference check, "the information is true",
+  creating a candidate account. A consent needed to send the application is always "yes". Only optional marketing is
+  "no", sure: newsletters, promotional e-mails or SMS, "follow us". A checkbox that states a fact about the candidate
+  (right to work, sponsorship, relocation, travel, notice, past employment) is no consent: answer it from the facts.
 - Demographic and equal-opportunity questions: the facts' answer; without one, the option that declines to answer.
 - A free-text motivation or experience question: two to four sentences from the resumes and the vacancy, in the first
   person, no greetings, no dashes; unsure.
