@@ -10,7 +10,7 @@ import { messageOf } from '../../shared/problems.ts';
 const SCRIPT_DIR = path.join(WIN_HOME, 'AppData', 'Local', 'Temp', 'jobpanic');
 
 const COMMON = String.raw`
-param([string]$Path)
+param([string]$Path, [switch]$ClosedOnly)
 $ErrorActionPreference = 'Stop'
 function Get-Word { try { [Runtime.InteropServices.Marshal]::GetActiveObject('Word.Application') } catch { $null } }
 function Find-Doc($w, $p) { if ($w) { foreach ($x in $w.Documents) { if ($x.FullName -ieq $p) { return $x } } } return $null }
@@ -111,6 +111,8 @@ if (-not $w.Visible -and $w.Documents.Count -eq 0) { $w.Quit() }
   'accept-all.ps1': COMMON + String.raw`
 $w = Get-Word
 $d = Find-Doc $w $Path
+# Open in Word here: its copy in memory may be older than the file (src/pdf-follow.ts leaves it for later).
+if ($d -and $ClosedOnly) { "open"; return }
 $opened = $false
 if (-not $d) {
   if (-not $w) { $w = New-Object -ComObject Word.Application; $w.Visible = $false }
@@ -139,10 +141,10 @@ function ensureScript(name: string): void {
   if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== content) fs.writeFileSync(file, content);
 }
 
-function runScript(name: string, file: string, timeoutMs?: number): Promise<string> {
+function runScript(name: string, file: string, timeoutMs?: number, flags: string[] = []): Promise<string> {
   const who = name.includes('folder') ? tr('Проводник', 'Explorer') : name === 'open-file.ps1' ? 'Windows' : 'Word';
   ensureScript(name);
-  return runPowerShell(['-ExecutionPolicy', 'Bypass', '-File', toWindowsPath(path.join(SCRIPT_DIR, name)), '-Path', toWindowsPath(file)], who, timeoutMs);
+  return runPowerShell(['-ExecutionPolicy', 'Bypass', '-File', toWindowsPath(path.join(SCRIPT_DIR, name)), '-Path', toWindowsPath(file), ...flags], who, timeoutMs);
 }
 
 /** Runs Windows PowerShell and waits: resolves with its output, rejects with "<who>: <error>". */
@@ -239,10 +241,12 @@ export async function closeDocument(file: string): Promise<void> {
 
 /**
  * Accepts all tracked changes, stops tracking, saves and exports a PDF next to it; works whether or not the file is open in Word.
- * `pdf` false: the PDF was not written (an older one may be left under its name).
+ * `pdf` false: the PDF was not written (an older one may be left under its name). `closedOnly`: nothing is done to a
+ * copy open in Word (`open`).
  */
-export async function acceptAll(file: string): Promise<{ accepted: number; pdf: boolean }> {
-  const out = await runScript('accept-all.ps1', file);
+export async function acceptAll(file: string, closedOnly = false): Promise<{ accepted: number; pdf: boolean; open?: boolean }> {
+  const out = await runScript('accept-all.ps1', file, undefined, closedOnly ? ['-ClosedOnly'] : []);
+  if (/^open\s*$/m.test(out)) return { accepted: 0, pdf: false, open: true };
   const noPdf = out.match(/no pdf: ?(.*)/);
   if (noPdf) console.error(`PDF не сохранён (${path.basename(file)}): ${noPdf[1]}`);
   return { accepted: Number(out.match(/accepted (\d+)/)?.[1] ?? 0), pdf: !noPdf };

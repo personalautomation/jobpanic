@@ -68,7 +68,13 @@ extension's own pages built as a website.
   отправлен» (goes on to the next vacancy, as one sent from the laptop's tab) and the prepared form's answers to copy.
   Telegram or e-mail contacts: «✈ Отправить» there (once the resume's changes are accepted, else what to do first). Neither
   link nor contact: the application on Hirify itself (`HirifyApply`). The original's page is not checked or analysed
-  there (the laptop's tab does that).
+  there (the laptop's tab does that). The tab is made only while shown on a vacancy analysed (its reveal is paid); a failed
+  first reveal decides nothing; the form is prepared once the link is known, and its answers are asked for every 10 s for 5
+  minutes. A site whose check failed (or that answered no page) gets the button.
+  The counter reads «осталось N · i/M» (a narrow screen cuts the end); the score's card, opened by a tap on the ring,
+  spans the screen under the tabs on «Разбор» and is hidden on «Вакансия».
+
+## What the phone does otherwise
 - Resume: the q8 link builds the copy on the laptop (no Word opens). When the root folder is in the user's personal
   OneDrive (synced by it on the laptop; the user's decision, 2026-12-18: optional, each user's own OneDrive), the line
   offers «📝 Открыть в Word» (in a new tab: the Hirify window would ask "Leave site?"): `ms-word:ofe|u|https://d.docs.live.net/<cid>/<path>` (`cvWordLink` of the application,

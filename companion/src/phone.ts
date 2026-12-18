@@ -114,7 +114,7 @@ export function phoneRoutes(app: Hono): void {
           }
           continue;
         }
-        return c.json({ status: r.status, url: url.href, contentType: r.headers.get('content-type') ?? '', frame: framable(r.headers), body: decoded(await r.arrayBuffer(), r.headers.get('content-type')) });
+        return c.json({ status: r.status, url: url.href, contentType: r.headers.get('content-type') ?? '', frame: framable(r.status, r.headers), body: decoded(await r.arrayBuffer(), r.headers.get('content-type')) });
       }
     } catch (e) {
       return c.json({ failed: (e as Error).name === 'TimeoutError' ? tr('сайт не ответил за 20 с', 'the site did not answer in 20 s') : tr('нет связи с сайтом', 'no connection to the site') });
@@ -139,13 +139,17 @@ export function phoneRoutes(app: Hono): void {
   app.get('/settings/saved', phoneOnly, (c) => c.json(savedSettings() ?? {}));
 }
 
-/** A page's text in its own charset (the header's, else its <meta>'s), as a browser's tab reads it. */
-/** Whether a page lets another site show it in a frame (the phone's tab «Отклик», docs/mobile.md). */
-function framable(h: Headers): boolean {
-  if (h.get('x-frame-options')) return false;
-  const ancestors = /frame-ancestors([^;]*)/i.exec(h.get('content-security-policy') ?? '')?.[1].trim();
+/**
+ * Whether a page lets another site show it in a frame (the phone's tab «Отклик», docs/mobile.md). An answer that is no
+ * page (a bot's refusal) says nothing: no. Several policies come joined by ", ".
+ */
+function framable(status: number, h: Headers): boolean {
+  if (status >= 300 || h.get('x-frame-options')) return false;
+  const ancestors = /frame-ancestors([^;,]*)/i.exec(h.get('content-security-policy') ?? '')?.[1].trim();
   return !ancestors || ancestors.split(/\s+/).includes('*');
 }
+
+/** A page's text in its own charset (the header's, else its <meta>'s), as a browser's tab reads it. */
 
 function decoded(bytes: ArrayBuffer, type: string | null): string {
   const b = new Uint8Array(bytes, 0, Math.min(3, bytes.byteLength));

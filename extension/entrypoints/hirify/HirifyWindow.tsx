@@ -408,7 +408,6 @@ export function HirifyWindow() {
   const scrolled = useRef({ panel: 0, vacancy: 0, apply: 0 });
   const [applying, setApplying] = useState(false);
   const switchTab = (to: Tab) => {
-    if (to === 'apply') setApplying(true);
     scrolled.current[tab] = window.scrollY;
     setTab(to);
   };
@@ -423,6 +422,11 @@ export function HirifyWindow() {
     if (ON_PHONE) window.scrollTo(0, 0);
   }, [shownKey]);
 
+  // «Отклик» is made (its reveal paid) only while it is shown on a vacancy analysed; then kept for switching back.
+  const ready = (item && entries[itemKey(item)])?.state.kind === 'done' && !item?.mail;
+  useEffect(() => {
+    if (tab === 'apply' && ready) setApplying(true);
+  }, [tab, ready]);
   if (error && !items?.length) return <main className="app"><ErrorBanner message={error} /></main>;
   if (!items) return <main className="app"><p className="muted">{tr('Читаю очередь Hirify в Telegram…', 'Reading the Hirify queue in Telegram…')}</p></main>;
   if (!shown.length) return <main className="app"><p>{tr('В очереди Hirify ничего нет: все сообщения бота прочитаны.', 'The Hirify queue is empty: every message of the bot is read.')}</p><SkippedList skipped={skipped} /><LaterList later={later} setLater={setLaterState} /></main>;

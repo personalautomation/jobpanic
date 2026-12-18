@@ -15,22 +15,29 @@ import { acceptAll } from './word.ts';
 const QUIET = 3 * 60_000;
 const mtime = (f: string) => (fs.existsSync(f) ? fs.statSync(f).mtimeMs : 0);
 /** The copy's time after the last try: one that Word could not turn into a PDF is tried again only when it changes. */
-const tried = new Map<string, number>();
+const tried = new Map<string, { at: number; ok: boolean; when: number }>();
+/** A PDF that failed (held by a viewer) is tried again after this. */
+const AGAIN = 10 * 60_000;
 
 async function follow(): Promise<void> {
   for (const { folder, app } of listApplications(rootDirOf(savedSettings() ?? {}))) {
     if (!app.readyAt || app.status === 'applied' || !/\.docx$/i.test(app.cvFile ?? '')) continue;
     const docx = path.join(folder, app.cvFile);
     const at = mtime(docx);
-    if (at <= mtime(docx.replace(/\.docx$/i, '.pdf')) + 2000 || tried.get(docx) === at || Date.now() - at < QUIET) continue;
+    const last = tried.get(docx);
+    if (at <= mtime(docx.replace(/\.docx$/i, '.pdf')) + 2000 || Date.now() - at < QUIET) continue;
+    if (last?.at === at && (last.ok || Date.now() - last.when < AGAIN)) continue;
+    let ok = false;
     try {
-      const { pdf } = await inFolderOrder(folder, () => acceptAll(docx));
-      if (pdf) console.log(`PDF made again after an edit: ${path.basename(folder)}`);
+      const r = await inFolderOrder(folder, () => acceptAll(docx, true));
+      if (r.open) continue; // open in Word here: once it is closed
+      ok = r.pdf;
+      if (ok) console.log(`PDF made again after an edit: ${path.basename(folder)}`);
       else console.error(`PDF not made again after an edit (held open?): ${path.basename(folder)}`);
     } catch (e) {
       console.error(`PDF not made again after an edit: ${messageOf(e)}`);
     }
-    tried.set(docx, mtime(docx));
+    tried.set(docx, { at: mtime(docx), ok, when: Date.now() });
   }
 }
 

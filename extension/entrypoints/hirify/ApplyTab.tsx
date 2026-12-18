@@ -15,6 +15,7 @@ import { hirifySlug } from '../../lib/hirify.ts';
 import { HirifyApply } from '../../lib/HirifyOriginal.tsx';
 import { type SavedReveal, onReveal, revealAndSave, savedReveal } from '../../lib/original-job.ts';
 import { logProblem } from '../../lib/problems.ts';
+import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { loadSettings } from '../../lib/settings.ts';
 import { TelegramSend } from '../../lib/TelegramSend.tsx';
 import { companionFetch } from '../../web/proxy.ts';
@@ -45,13 +46,14 @@ export function ApplyTab({ d, page, app, onRevealed, setLive, onSent }: {
   useEffect(() => {
     if (!slug || known === undefined || asked.current) return;
     asked.current = true;
-    // "Apply" = the user applies: decided, and the form prepared whatever the score (docs/forms.md).
-    onRevealed();
-    void prepareFormFor(id);
-    if (known || d.source?.status === 'found') return;
+    // "Apply" = the user applies: decided (a failed first reveal decides nothing), and the form prepared whatever the score
+    // (docs/forms.md), once the link to it is known.
+    const applying = () => (onRevealed(), void prepareFormFor(id));
+    if (known || d.source?.status === 'found') return applying();
     void (async () => {
       try {
         setKnown(await revealAndSave(await loadSettings(), slug, d.sessionId));
+        applying();
       } catch (e) {
         void logProblem('Hirify reveal not made', e, { sessionId: d.sessionId });
         setError(messageOf(e));
@@ -60,7 +62,7 @@ export function ApplyTab({ d, page, app, onRevealed, setLive, onSent }: {
   }, [known]);
 
   if (!slug) return null;
-  if (error) return <p className="banner error small">{tr('Hirify не раскрыл контакты', 'Hirify did not reveal the contacts')}: {error}</p>;
+  if (error) return <ErrorBanner small message={`${tr('Hirify не раскрыл контакты', 'Hirify did not reveal the contacts')}: ${error}`} />;
   const site = (d.source?.status === 'found' && d.source.url) || known?.links[0];
   if (!site && !known) return <p className="muted">{tr('Раскрываю контакты Hirify…', 'Revealing the contacts on Hirify…')}</p>;
   const contacts = known?.contacts ?? [];
@@ -83,11 +85,24 @@ export function ApplyTab({ d, page, app, onRevealed, setLive, onSent }: {
 
 /** The employer's page: in a frame when it lets one, else a button to open it; above it the form's answers and the sent mark. */
 function Site({ url, id, sessionId, app, onApp, onSent }: { url: string; id: string; sessionId: string; app: Application | null; onApp: (a: Application | null) => void; onSent: (a: Application | null) => void }) {
-  const [frame, setFrame] = useState<boolean>();
+  /** Shown inside; false: the site forbids it, '' not known (the check failed): the button, nothing said. */
+  const [frame, setFrame] = useState<boolean | ''>();
   const [prep, setPrep] = useState<PreparedForm | null>(null);
   useEffect(() => {
-    void companionFetch(url).then((r) => setFrame(!!r.frame), () => setFrame(false));
-    void formPrepFor(url, id).then(setPrep, (e) => logProblem('prepared form not read', e, { site: hostOf(url) }));
+    void companionFetch(url).then((r) => setFrame(!!r.frame), (e) => (void logProblem('employer site not checked for a frame', e, { site: hostOf(url) }), setFrame('')));
+    // Prepared by the laptop after "Apply" (docs/forms.md): asked again every 10 s for 5 minutes, as the side panel does.
+    let live = true;
+    const since = Date.now();
+    const ask = () => void formPrepFor(url, id).then(
+      (p) => {
+        if (!live) return;
+        if (p?.fields) setPrep(p);
+        else if (Date.now() - since < 5 * 60_000) setTimeout(ask, 10_000);
+      },
+      (e) => logProblem('prepared form not read', e, { site: hostOf(url) }),
+    );
+    ask();
+    return () => void (live = false);
   }, [url]);
   return (
     <>
@@ -96,9 +111,9 @@ function Site({ url, id, sessionId, app, onApp, onSent }: { url: string; id: str
         <AppliedButton sessionId={sessionId} app={app} stay onChange={(a) => (a?.status === 'applied' ? onSent(a) : onApp(a))} />
       </div>
       <PreparedLine prep={prep ?? undefined} />
-      {frame === false && (
+      {(frame === false || frame === '') && (
         <p className="banner info small">
-          {tr('Сайт не даёт показать себя внутри приложения.', 'The site does not let itself be shown inside the app.')}{' '}
+          {frame === false && tr('Сайт не даёт показать себя внутри приложения.', 'The site does not let itself be shown inside the app.')}{' '}
           <a className="button primary" href={url} target="_blank" rel="noopener">{tr('Открыть сайт работодателя', 'Open the employer’s site')} ↗</a>
         </p>
       )}
