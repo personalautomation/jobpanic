@@ -31,16 +31,13 @@ for (const [a, bits] of [['::', 96], ['64:ff9b::', 96], ['fc00::', 7], ['fe80::'
 /**
  * An address /proxy may fetch: https, and every address its name has outside the laptop and its networks (a site's
  * redirect could lead there, to the companion itself). By the address, not the name: no spelling of it gets past.
- * A name that resolves anew to another address between this and the fetch is not looked for.
+ * A name that resolves anew to another address between this and the fetch is not looked for. A name not found throws:
+ * no connection to the site.
  */
 async function outside(url: URL): Promise<boolean> {
   if (url.protocol !== 'https:') return false;
-  try {
-    const all = await dns.lookup(url.hostname.replace(/^\[|\]$/g, ''), { all: true });
-    return all.length > 0 && all.every(({ address, family }) => !LOCAL.check(address, family === 6 ? 'ipv6' : 'ipv4'));
-  } catch {
-    return false; // no such name
-  }
+  const all = await dns.lookup(url.hostname.replace(/^\[|\]$/g, ''), { all: true });
+  return all.length > 0 && all.every(({ address, family }) => !LOCAL.check(address, family === 6 ? 'ipv6' : 'ipv4'));
 }
 
 /** Came through `tailscale serve`: it adds these to every request. A request made here directly has none. */
@@ -92,12 +89,13 @@ export function phoneRoutes(app: Hono): void {
     const b = await c.req.json<{ url: string; method?: string; headers?: Record<string, string>; body?: string }>();
     let url = URL.parse(b.url);
     const refused = () => c.json({ failed: tr('адрес не https или в своей сети', 'an address not https or in the local network') });
-    if (!url || !(await outside(url))) return refused();
+    if (!url) return refused();
     let method = b.method ?? 'GET';
     let body = b.body;
     const headers: Record<string, string> = { 'user-agent': UA, 'accept-language': 'en-US,en;q=0.9', ...b.headers };
     const signal = AbortSignal.timeout(20_000);
     try {
+      if (!(await outside(url))) return refused();
       // Redirects one by one: each address is checked before it is asked (fetch's own would ask first).
       for (let hops = 0; ; hops++) {
         const r = await fetch(url, { method, headers, body, redirect: 'manual', signal });
