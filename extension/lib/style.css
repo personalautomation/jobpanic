@@ -336,8 +336,8 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .dashboard table.vacancies td.state { width: 22%; }
 .dashboard table.vacancies tbody tr { cursor: pointer; }
 .dashboard table.vacancies tbody tr:hover { background: var(--card); }
-.dashboard table.vacancies :is(tr.unfit, tr.rejected, tr.duplicate, tr.notMine, tr.gone, tr.withdrawn) { opacity: .75; }
-.dashboard table.vacancies :is(tr.duplicate, tr.notMine, tr.gone) { color: var(--muted); }
+.dashboard table.vacancies :is(tr.unfit, tr.rejected, tr.duplicate, tr.notMine, tr.gone, tr.broken, tr.withdrawn) { opacity: .75; }
+.dashboard table.vacancies :is(tr.duplicate, tr.notMine, tr.gone, tr.broken) { color: var(--muted); }
 .dashboard table.vacancies .todo { color: var(--warn-fg); font-weight: 600; }
 .vacancies .acts { justify-content: flex-start; gap: 4px; }
 .vacancies .acts button { font-size: 14px; padding: 1px 6px; }

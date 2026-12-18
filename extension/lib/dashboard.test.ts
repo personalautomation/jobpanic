@@ -147,7 +147,7 @@ const mark = (kind: string, at = '', ...keys: string[]) => ({ outcomes: Object.f
 
 it('shows the user\'s outcome, with nothing to do, unless it was sent after it; each outcome counts as decided', () => {
   const loose = (marks: object) => vacancies({ applications: [], analyses: [analysis('s1')], notes: {}, ...marks }, now)[0]!;
-  for (const kind of ['duplicate', 'notMine', 'gone']) {
+  for (const kind of ['duplicate', 'notMine', 'gone', 'broken']) {
     expect(loose(mark(kind))).toMatchObject({ phase: 'fits', resolution: kind, todo: undefined });
     expect(isDecided(loose(mark(kind)))).toBe(true);
     expect(one({ status: 'ready', appliedAt: undefined }, mark(kind))).toMatchObject({ phase: 'draft', resolution: kind, todo: undefined });
