@@ -118,10 +118,12 @@ if (-not $d) {
 }
 $n = $d.Revisions.Count
 $d.Revisions.AcceptAll()
-$d.TrackRevisions = $false
-$d.Save()
+if ($d.TrackRevisions) { $d.TrackRevisions = $false }
+# Saved only when changed: the copy may be edited elsewhere meanwhile (Word on the phone, through OneDrive).
+if (-not $d.Saved) { $d.Save() }
 try { $d.ExportAsFixedFormat([IO.Path]::ChangeExtension($Path, '.pdf'), 17) } catch { "no pdf: $($_.Exception.Message -replace '\s+', ' ')" }
-if ($opened) { $d.Close() } else { try { $d.ActiveWindow.View.SplitSpecial = 0 } catch {} }
+# A Word started here, unseen, is closed with the document (src/pdf-follow.ts runs this unasked).
+if ($opened) { $d.Close(); if (-not $w.Visible -and $w.Documents.Count -eq 0) { $w.Quit() } } else { try { $d.ActiveWindow.View.SplitSpecial = 0 } catch {} }
 "accepted $n"
 `,
 };

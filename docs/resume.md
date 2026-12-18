@@ -55,8 +55,9 @@ the Review tab (UI Automation, id `TabReviewWord`; never by keys: Alt+R does not
 in the file (verified: no people.xml, core.xml author/lastModifiedBy stay the user's).
 The PDF follows the copy (the user's decision, 2026-12-18; `companion/src/pdf-follow.ts`): a copy accepted and edited after it
 (Word on the phone through OneDrive, docs/mobile.md, or Word here) is newer than its PDF, and once a minute the companion runs
-`accept-all.ps1` on it again; not after "Отклик отправлен" (that PDF is the one sent); a copy Word could not turn into a PDF is
-tried again only when it changes. Never add a
+`accept-all.ps1` on it again once it has been left alone for 3 minutes (Word on the phone saves as it goes; two writers of one
+OneDrive file make a conflict; the script saves the copy only when it changed it, and closes a Word it started unseen); not
+after "Отклик отправлен" (that PDF is the one sent); a copy Word could not turn into a PDF is tried again only when it changes. Never add a
 customUI part to the copy: Word keeps it on save, and it would be a trace.
 
 Retrospective: the rules were checked against the user's real applications on 2026-12-08 (107 applications: the proposed
