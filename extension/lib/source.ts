@@ -209,8 +209,9 @@ export async function openOriginalTab(job: OriginalJob): Promise<void> {
 
 /** The tab's own panel, opened: Chrome lets it open only within about 5 s of the user's click (tried 2026-12-18). */
 function withPanel(tabId: number, failed: string): void {
-  void browser.sidePanel.setOptions({ tabId, path: `sidepanel.html?tabId=${tabId}`, enabled: true });
-  void browser.sidePanel.open({ tabId }).catch((e) => logProblem(failed, withDetails(e as Error, { expected: true })));
+  const logged = (e: unknown) => logProblem(failed, withDetails(e as Error, { expected: true }));
+  void browser.sidePanel.setOptions({ tabId, path: `sidepanel.html?tabId=${tabId}`, enabled: true }).catch(logged);
+  void browser.sidePanel.open({ tabId }).catch(logged);
 }
 
 /** The page an original's tab shows until its panel leads it to the link. */
