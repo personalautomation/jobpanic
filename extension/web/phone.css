@@ -16,13 +16,16 @@ button, button.chip { min-height: 36px; }
 .hirify-page.show-panel > .hirify-vacancy, .hirify-page.show-vacancy > aside { display: none; }
 .hirify-page.phone .hirify-vacancy { padding: 12px 14px 60px; }
 .hirify-page.phone .hirify-vacancy, .hirify-page.phone aside { overflow-wrap: anywhere; }
-.phone-tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; padding: 6px 10px; background: var(--bg); border-bottom: 1px solid var(--line); }
-.phone-tabs button { flex: 1; font-weight: 600; }
+.hirify-page.phone { --tabs: 52px; }
+.phone-tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; height: var(--tabs); box-sizing: border-box; padding: 6px 10px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.phone-tabs button { flex: 1; font-weight: 600; min-height: 0; }
 .phone-tabs button[aria-pressed='true'] { background: var(--accent, #2563eb); color: #fff; border-color: transparent; }
 .hirify-page.phone .hirify-nav:first-child { flex-wrap: nowrap; }
 .hirify-page.phone .hirify-nav:first-child > button { min-width: 48px; }
 .hirify-page.phone .hirify-nav:first-child > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Hirify's own page in a frame: the screen's height under the tabs; the score's card under them too. */
 .hirify-page.phone .hirify-vacancy:has(.hirify-frame) { padding: 0; }
-.hirify-page.phone .hirify-frame { display: block; width: 100%; height: calc(100dvh - 50px); border: 0; }
-.hirify-page.phone .score-slot { top: 56px; }
+.hirify-page.phone .hirify-frame { display: block; width: 100%; height: calc(100dvh - var(--tabs)); border: 0; }
+.hirify-page.phone .score-slot { top: calc(var(--tabs) + 6px); }
+.hirify-page.phone .score-slot > .score-why { max-height: calc(100dvh - var(--tabs) - 18px); }
+.hirify-page.show-vacancy .score-slot { display: none; }

@@ -485,7 +485,10 @@ export function HirifyWindow() {
       <aside className="app">
         <div className="row hirify-nav">
           <button disabled={at === 0} aria-label={tr('Предыдущая', 'Previous')} onClick={() => go(Math.min(at, shown.length - 1) - 1)}>←{!ON_PHONE && ` ${tr('Предыдущая', 'Previous')}`}</button>
-          <span className="muted">{tr(`${shown.indexOf(item!) + 1} из ${shown.length} · не разобрано: ${left}`, `${shown.indexOf(item!) + 1} of ${shown.length} · left: ${left}`)}</span>
+          <span className="muted">{ON_PHONE
+            // Short: what is left first, so that a narrow screen cuts the rest.
+            ? tr(`осталось ${left} · ${shown.indexOf(item!) + 1}/${shown.length}`, `left ${left} · ${shown.indexOf(item!) + 1}/${shown.length}`)
+            : tr(`${shown.indexOf(item!) + 1} из ${shown.length} · не разобрано: ${left}`, `${shown.indexOf(item!) + 1} of ${shown.length} · left: ${left}`)}</span>
           <button className={likely === 'next' && at < shown.length - 1 ? 'pulse' : undefined} disabled={at >= shown.length - 1} aria-label={tr('Следующая', 'Next')} onClick={() => go(Math.min(at, shown.length - 1) + 1)}>{!ON_PHONE && `${tr('Следующая', 'Next')} `}→</button>
         </div>
         <div className="row hirify-nav hirify-actions">
