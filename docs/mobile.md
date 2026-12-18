@@ -57,9 +57,14 @@ extension's own pages built as a website.
 - Then everything as in the side panel: a repeat at once, the analysis by the companion, the original posting looked for
   (its candidates in background tabs, above), a Hirify original revealed and checked, marks, the resume, letters.
   The score's card opens only when asked (no job page beside it; it would cover the answers).
-- The Hirify queue's window: the vacancy and the panel do not fit side by side, so on the phone they are two tabs,
+- The Hirify queue's window: the vacancy and the panel do not fit side by side, so on the phone they are tabs,
   «Разбор» (the panel with its buttons, first) and «Вакансия» (the text); each keeps where it was scrolled to, a new
   vacancy starts on «Разбор», both at the top (the user's request, 2026-12-18; `HirifyWindow.tsx`, `web/phone.css`).
+  The third, «Отклик» (the user's request, 2026-12-18), is what "↗ Откликнуться" opens on the laptop, so the row has no
+  such button on the phone: the original's panel in a frame. Opened, a link revealed before is opened by itself (else the
+  button to reveal is there, with the contacts it gives); `openOriginalTab` asks the shim for a tab, and the window takes
+  the panel's address instead (`OWN_PAGE`, cancelled: `web/browser.ts`). An original the search found is its own panel there.
+  Marked sent in it, nothing closes (the laptop's way back, lib/hirify-back.ts, is for a tab of its own).
   The counter reads «осталось N · i/M» (a narrow screen cuts the end); the score's card, opened by a tap on the ring,
   spans the screen under the tabs on «Разбор» and is hidden on «Вакансия».
 

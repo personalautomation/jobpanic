@@ -4,6 +4,7 @@
 // side panel only right after a click, before the reveal says whether there is a link); when Hirify gives only contacts,
 // the tab closes itself and the window, which reads the saved reveal, shows them, to apply to here.
 
+import { ON_PHONE } from './platform.ts';
 import { useEffect, useRef, useState } from 'react';
 import { templateLine } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
@@ -23,7 +24,7 @@ import { openOriginalTab } from './source.ts';
  * On a vacancy's page on Hirify, with its API key: the page to apply on, instead of "Show contacts" there. It takes
  * one reveal of the day's allowance, so only on a click; a second click on the same vacancy is free.
  */
-export function HirifyOriginal({ d, page, onRevealed, onSent, inRow, inPlace, pulse }: {
+export function HirifyOriginal({ d, page, onRevealed, onSent, inRow, inPlace, pulse, auto }: {
   /** The analysis of Hirify's page: its ids and the position. */
   d: Pick<AnalyzeResponse, 'clientId' | 'sessionId'> & { result: { vacancy: { title: string; position?: string } } };
   page: PageCapture;
@@ -36,6 +37,8 @@ export function HirifyOriginal({ d, page, onRevealed, onSent, inRow, inPlace, pu
   inPlace?: boolean;
   /** The likely next step (lib/likely.ts): the button pulses. */
   pulse?: boolean;
+  /** The phone's tab «Отклик» (docs/mobile.md): a link revealed before is opened by itself, there. */
+  auto?: boolean;
 }) {
   const id = d.clientId ?? d.sessionId;
   const slug = hirifySlug(page.url);
@@ -57,18 +60,22 @@ export function HirifyOriginal({ d, page, onRevealed, onSent, inRow, inPlace, pu
     // Revealed by the tab opened from here: decided in the window now, not on the click (a failed first reveal decides nothing).
     return onReveal(slug, (r) => (setKnown(r), revealed.current?.()));
   }, [inPlace, slug]);
-  if (!slug || !apiKey) return null;
-
   // No await before openOriginalTab: it must run inside the click's user gesture.
   const open = () => run('Hirify original tab not opened', async () => {
     const v = d.result.vacancy;
-    await openOriginalTab({ slug, id, title: v.position || v.title, page, ...(inPlace && here && { back: here.windowId, backTab: here.id }) });
+    await openOriginalTab({ slug: slug!, id, title: v.position || v.title, page, ...(inPlace && here && !ON_PHONE && { back: here.windowId, backTab: here.id }) });
     setOpened(true);
     // "Apply" = the user applies: the form is prepared whatever the score (docs/forms.md).
     if (inPlace || inRow) void prepareFormFor(id);
     // Revealed before: decided on the click, since the same reveal saved again fires no onReveal (and it was revealed).
     if (!inPlace || known) onRevealed?.();
   });
+
+  const link = known?.links.length;
+  useEffect(() => {
+    if (auto && link && slug && apiKey && !opened && !busy) open();
+  }, [auto, link, apiKey]);
+  if (!slug || !apiKey) return null;
 
   // The Hirify window, revealed: no "Contacts" any more, but how to apply (the user's request, 2026-12-08): "Apply" opens
   // the link's tab (as the second click did), a Telegram contact is applied to here, from this analysis.

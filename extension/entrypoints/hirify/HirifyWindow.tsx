@@ -36,7 +36,7 @@ import { Analysis, type State, appOf } from '../sidepanel/Analysis.tsx';
 import { onSentBack } from '../../lib/hirify-back.ts';
 import { savedReveal } from '../../lib/original-job.ts';
 import { postingKey } from '../../../shared/form-prep.ts';
-import { ON_PHONE } from '../../lib/platform.ts';
+import { ON_PHONE, OWN_PAGE, phonePanel } from '../../lib/platform.ts';
 
 /**
  * When the item was first shown in this window, kept in storage.session: a reload of the window (⟳, the window reopened) keeps
@@ -67,6 +67,9 @@ interface Entry {
   archived?: boolean;
   state: State;
 }
+
+/** The phone's tabs (docs/mobile.md). */
+type Tab = 'panel' | 'vacancy' | 'apply';
 
 export function HirifyWindow() {
   useLang();
@@ -397,11 +400,23 @@ export function HirifyWindow() {
     setAt(n);
   };
 
-  // The phone (docs/mobile.md): the vacancy and the panel do not fit side by side, so they are two tabs; each keeps where
-  // it was read to; a new vacancy starts on «Разбор», where its buttons are, both at the top (the user's request, 2026-12-18).
-  const [tab, setTab] = useState<'panel' | 'vacancy'>('panel');
-  const scrolled = useRef({ panel: 0, vacancy: 0 });
-  const switchTab = (to: 'panel' | 'vacancy') => {
+  // The phone (docs/mobile.md): the vacancy and the panel do not fit side by side, so they are tabs; each keeps where
+  // it was read to; a new vacancy starts on «Разбор», where its buttons are, all at the top (the user's request, 2026-12-18).
+  // «Отклик» (the user's request, 2026-12-18) is what "↗ Откликнуться" opens on the laptop: the original's panel, here.
+  const [tab, setTab] = useState<Tab>('panel');
+  const scrolled = useRef({ panel: 0, vacancy: 0, apply: 0 });
+  /** The original's panel shown in «Отклик» (web/browser.ts gives its address instead of opening it). */
+  const [applyPage, setApplyPage] = useState('');
+  useEffect(() => {
+    if (!ON_PHONE) return;
+    const show = (e: Event) => {
+      e.preventDefault();
+      setApplyPage((e as CustomEvent<string>).detail);
+    };
+    window.addEventListener(OWN_PAGE, show);
+    return () => window.removeEventListener(OWN_PAGE, show);
+  }, []);
+  const switchTab = (to: Tab) => {
     scrolled.current[tab] = window.scrollY;
     setTab(to);
   };
@@ -410,8 +425,9 @@ export function HirifyWindow() {
   }, [tab]);
   const shownKey = item && itemKey(item);
   useLayoutEffect(() => {
-    scrolled.current = { panel: 0, vacancy: 0 };
+    scrolled.current = { panel: 0, vacancy: 0, apply: 0 };
     setTab('panel');
+    setApplyPage('');
     if (ON_PHONE) window.scrollTo(0, 0);
   }, [shownKey]);
 
@@ -457,6 +473,7 @@ export function HirifyWindow() {
         <nav className="phone-tabs">
           <button aria-pressed={tab === 'panel'} onClick={() => switchTab('panel')}>{tr('Разбор', 'Analysis')}</button>
           <button aria-pressed={tab === 'vacancy'} onClick={() => switchTab('vacancy')}>{tr('Вакансия', 'Vacancy')}</button>
+          <button aria-pressed={tab === 'apply'} className={likely === 'apply' && tab !== 'apply' ? 'pulse' : undefined} onClick={() => switchTab('apply')}>{tr('Отклик', 'Apply')}</button>
         </nav>
       )}
       {sentFlash && (
@@ -482,6 +499,23 @@ export function HirifyWindow() {
           </>
         )}
       </article>
+      {ON_PHONE && (
+        <section className="hirify-apply app">
+          {item?.mail ? (
+            <p className="muted">{tr('Письмо: откликаются ответом на него.', 'A letter: one applies by answering it.')}</p>
+          ) : entry?.state.kind !== 'done' ? (
+            <p className="muted">{tr('Отклик — когда вакансия разобрана.', 'Applying comes once the vacancy is analysed.')}</p>
+          ) : entry.state.data.source?.status === 'found' && entry.state.data.source.url ? (
+            // The original found by the search: its panel, on its address.
+            <iframe className="hirify-frame" src={phonePanel(entry.state.data.source.url, 2)} title={tr('Отклик', 'Apply')} />
+          ) : (
+            <>
+              {!applyPage && <HirifyOriginal key={entry.state.data.clientId ?? entry.state.data.sessionId} d={entry.state.data} page={entry.state.page} onRevealed={() => void decide('revealed')} onSent={sentHere} inRow inPlace auto={tab === 'apply'} />}
+              {applyPage && <iframe className="hirify-frame" src={applyPage} title={tr('Отклик', 'Apply')} />}
+            </>
+          )}
+        </section>
+      )}
       <aside className="app">
         <div className="row hirify-nav">
           <button disabled={at === 0} aria-label={tr('Предыдущая', 'Previous')} onClick={() => go(Math.min(at, shown.length - 1) - 1)}>←{!ON_PHONE && ` ${tr('Предыдущая', 'Previous')}`}</button>
@@ -500,7 +534,7 @@ export function HirifyWindow() {
             </span>
           ) : <span>{stamp}</span>}
           {item && !item.mail && <HirifySite url={hirifyPage(item.slug)} />}
-          {!item?.mail && entry?.state.kind === 'done' && entry.state.data.source?.status !== 'found' && (
+          {!ON_PHONE && !item?.mail && entry?.state.kind === 'done' && entry.state.data.source?.status !== 'found' && (
             <HirifyOriginal key={entry.state.data.clientId ?? entry.state.data.sessionId} d={entry.state.data} page={entry.state.page} onRevealed={() => void decide('revealed')} onSent={sentHere} inRow inPlace pulse={likely === 'apply'} />
           )}
           <span>

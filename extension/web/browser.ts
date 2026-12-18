@@ -6,6 +6,7 @@
 //   an address opened in front is a new browser tab, a page of the app is opened in place (the phone's Back returns);
 // - what the phone has no use for (the side panel, forms recorded in a tab, windows) does nothing; webRequest and alarms
 //   are undefined, which the extension's code checks for an old manifest (forms.ts checks ON_PHONE too).
+import { OWN_PAGE } from '../lib/platform.ts';
 import './phone.css';
 import * as kv from './kv.ts';
 import { patchFetch } from './proxy.ts';
@@ -185,6 +186,8 @@ export const browser: any = {
   tabs: {
     async create({ url, active }: { url: string; active?: boolean }) {
       if (ownPage(url)) {
+        // The page may show it itself (the Hirify window's tab «Отклик», docs/mobile.md): it cancels the event.
+        if (!window.dispatchEvent(new CustomEvent(OWN_PAGE, { detail: panelOn(url), cancelable: true }))) return { id: 0, url, windowId: 1 };
         await leaveFor(panelOn(url));
         return { id: 0, url, windowId: 1 };
       }
