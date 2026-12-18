@@ -530,7 +530,7 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
             title={tr(`Открыть страницу подачи (${hostOf(applyAt)}) в новой вкладке`, `Open the page to apply on (${hostOf(applyAt)}) in a new tab`)}
             onClick={() => {
               if (ON_PHONE) return void window.open(applyAt, '_blank', 'noopener');
-              // Its form is read in that tab and answered for this analysis (the page's own, else the vacancy's first).
+              // Its form is read in that tab and answered for this analysis (the page's own, else the first with an address not kept apart).
               const by = v.analyses.find((x) => x.url && !x.apart && sameLink(x.url, applyAt)) ?? v.analyses.find((x) => x.url && !x.apart);
               if (!by?.url) return void window.open(applyAt, '_blank', 'noopener');
               void openApplyTab(applyAt, by.id, by.url).then((tabId) => prepareFormIn(tabId, applyAt, by.id), (e) => logProblem('apply tab not opened', e, { sessionId: ID }));

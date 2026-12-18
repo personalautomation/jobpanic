@@ -145,7 +145,7 @@ async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'
  * «↗ Откликнуться» of the vacancy's page (the user's decision, 2026-12-18): the form is read in the tab the user opened,
  * no window of its own, no reveal, whatever the score; its answers kept for analysis `id`, the one the tab was opened for
  * (`OpenedFrom`), so its panel fills them in. Nothing when that analysis already has a form for this page, or the browser
- * does not have it.
+ * does not have it; kept only when a form is found.
  */
 export async function prepareInTab(tabId: number, start: string, id: string, deps: PrepDeps): Promise<void> {
   if (!/^https?:/.test(start) || isLinkedIn(start)) return; // as ahead: LinkedIn fights scraping
@@ -153,14 +153,14 @@ export async function prepareInTab(tabId: number, start: string, id: string, dep
   const data = row && (await store.getAnswer(row.id));
   if (!row || !data?.result) return;
   const stable = store.stableId(row);
-  const mine = (await store.listPreps()).filter((p) => p.id === stable);
-  if (prepForUrl(mine, start)) return;
+  if (prepForUrl((await store.listPreps()).filter((p) => p.id === stable), start)) return;
   if ((await browser.tabs.get(tabId)).status !== 'complete') await waitForLoad(tabId, LOAD_MS);
   const form = await findForm(tabId);
   const base = { id: stable, ...(row.id !== row.clientId && { sessionId: row.id }), at: new Date().toISOString() };
   const p = await answered(row, data, deps, base, form, { startUrl: start, formUrl: form.url || start });
-  // One an analysis: a form found replaces its form of another page (the user applies here now), no form found does not.
-  if (p.status === 'ready' || !mine.some((x) => x.status === 'ready')) await store.putPrep(p);
+  // Only a form found, which replaces the analysis's form of another page (the user applies here now): none found
+  // keeps that one, and leaves the analysis to the background's preparing ahead.
+  if (p.status === 'ready') await store.putPrep(p);
 }
 
 /**
