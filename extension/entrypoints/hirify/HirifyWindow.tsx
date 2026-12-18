@@ -465,7 +465,7 @@ export function HirifyWindow() {
           <div className="sent-words">{tr('Отклик отправлен', 'Application sent')}</div>
         </div>
       )}
-      {/* The score's card goes here: over the vacancy's top right corner (the user's decision, 2026-12-10). */}
+      {/* The score's card goes here: over the vacancy's top right corner (the user's decision, 2026-12-10); on the phone under the tabs (docs/mobile.md). */}
       <div ref={setScoreSlot} className="score-slot" />
       <article className="hirify-vacancy">
         {item?.mail ? (

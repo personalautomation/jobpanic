@@ -58,6 +58,8 @@ extension's own pages built as a website.
 - The Hirify queue's window: the vacancy and the panel do not fit side by side, so on the phone they are two tabs,
   «Разбор» (the panel with its buttons, first) and «Вакансия» (the text); each keeps where it was scrolled to, a new
   vacancy starts on «Разбор», both at the top (the user's request, 2026-12-18; `HirifyWindow.tsx`, `web/phone.css`).
+  The counter reads «осталось N · i/M» (a narrow screen cuts the end); the score's card, opened by a tap on the ring,
+  spans the screen under the tabs on «Разбор» and is hidden on «Вакансия».
 
 ## What the phone does otherwise
 - Resume: the q8 link builds the copy on the laptop (no Word opens) and offers «Правки и файл →», the vacancy's page,
