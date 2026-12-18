@@ -409,6 +409,7 @@ export function HirifyWindow() {
   const [tabOf, setTabOf] = useState<{ key?: string; tab: Tab }>({ tab: 'panel' });
   const tab = tabOf.key === shownKey ? tabOf.tab : 'panel';
   const scrolled = useRef({ panel: 0, vacancy: 0, apply: 0 });
+  const [applyingKey, setApplyingKey] = useState<string>();
   const switchTab = (to: Tab) => {
     scrolled.current[tab] = window.scrollY;
     setTabOf({ key: shownKey, tab: to });
@@ -418,12 +419,12 @@ export function HirifyWindow() {
   }, [tab]);
   useLayoutEffect(() => {
     scrolled.current = { panel: 0, vacancy: 0, apply: 0 };
+    setApplyingKey(undefined);
     if (ON_PHONE) window.scrollTo(0, 0);
   }, [shownKey]);
 
   // «Отклик» is made (its reveal paid) only while it is shown on a vacancy analysed; then kept for switching back.
   const ready = (item && entries[itemKey(item)])?.state.kind === 'done' && !item?.mail;
-  const [applyingKey, setApplyingKey] = useState<string>();
   useEffect(() => {
     if (tab === 'apply' && ready) setApplyingKey(shownKey ?? undefined);
   }, [tab, ready, shownKey]);

@@ -77,7 +77,11 @@ export function ApplyTab({ d, page, app, onRevealed, setLive, onSent }: {
         app?.readyAt
           ? <TelegramSend sessionId={d.sessionId} onChange={(a) => (a.status === 'applied' ? onSent(a) : onApp(a))} />
           : <p className="banner info small">
-              {contacts.map((c) => telegramUsername(c) ? `✈ @${telegramUsername(c)}` : c).join(', ')}:{' '}
+              {contacts.map((c, n) => {
+                const tg = telegramUsername(c);
+                const href = tg ? `https://t.me/${tg}` : /^\S+@\S+$/.test(c) ? `mailto:${c}` : undefined;
+                return <span key={c}>{n > 0 && ', '}{href ? <a href={href} target="_blank" rel="noopener">{tg ? `✈ @${tg}` : c}</a> : c}</span>;
+              })}:{' '}
               {tr('отправка резюме откроется здесь, когда его правки приняты: «Разбор», пункт 10, затем «Принять все правки».', 'sending the resume opens here once its changes are accepted: «Analysis», line 10, then “Accept all changes”.')}
             </p>
       )}
@@ -93,12 +97,22 @@ function Site({ url, id, sessionId, app, onApp, onSent }: { url: string; id: str
   const [frame, setFrame] = useState<boolean | ''>();
   const [prep, setPrep] = useState<PreparedForm | null>(null);
   useEffect(() => {
-    // A site down or refusing bots is no problem of ours: logged as expected.
-    void companionFetch(url).then((r) => setFrame(r.frame ?? ''), (e) => (void logProblem('employer site not checked for a frame', withDetails(e as Error, { expected: true }), { site: hostOf(url) }), setFrame('')));
-    // The laptop's forms prepared ahead, as the companion has them now (the phone's copy waits for a full sync).
-    void loadSettings()
+    // A site down or refusing bots (TypeError, as fetch's) is no problem of ours: logged as expected.
+    void companionFetch(url).then((r) => setFrame(r.frame ?? ''), (e) => (void logProblem('employer site not checked for a frame', e instanceof TypeError ? withDetails(e, { expected: true }) : e, { site: hostOf(url) }), setFrame('')));
+    // The laptop's forms prepared ahead, as the companion has them now (the phone's copy waits for a full sync); one the
+    // laptop is still making comes within 5 minutes, asked every 20 s.
+    let live = true;
+    const since = Date.now();
+    const ask = () => void loadSettings()
       .then((s) => request<{ preps: PreparedForm[] }>(s, '/form-preps/list', {}))
-      .then((r) => setPrep(prepForUrl(r.preps, url, id) ?? null), (e) => logProblem('prepared form not read', e, { site: hostOf(url) }));
+      .then((r) => {
+        if (!live) return;
+        const p = prepForUrl(r.preps, url, id) ?? prepForUrl(r.preps, url, sessionId);
+        if (p) setPrep(p);
+        else if (Date.now() - since < 5 * 60_000) setTimeout(ask, 20_000);
+      }, (e) => logProblem('prepared form not read', e, { site: hostOf(url) }));
+    ask();
+    return () => void (live = false);
   }, [url]);
   return (
     <>

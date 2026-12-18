@@ -57,7 +57,7 @@ The PDF follows the copy (the user's decision, 2026-12-18; `companion/src/pdf-fo
 (Word on the phone through OneDrive, docs/mobile.md, or Word here) is newer than its PDF, and once a minute the companion runs
 `accept-all.ps1` on it again once it has been left alone for 3 minutes (Word on the phone saves as it goes; two writers of one
 OneDrive file make a conflict; the script saves the copy only when it changed it, and closes a Word it started unseen; a copy
-open in Word here waits until it is closed, Word's copy in memory may be older); a PDF Word could not write is tried again after 10 minutes; not
+open in Word here waits until it is closed (asked every 2 minutes), Word's copy in memory may be older); a PDF Word could not write is tried again after 10 minutes; not
 after "Отклик отправлен" (that PDF is the one sent). Never add a
 customUI part to the copy: Word keeps it on save, and it would be a trace.
 

@@ -15,7 +15,7 @@ export async function companionFetch(url: string, init: RequestInit = {}): Promi
   });
   const d = (await r.json()) as Proxied | { failed: string } | { error: string };
   if ('failed' in d) throw new TypeError(d.failed); // as fetch's own "Failed to fetch"
-  if ('error' in d) throw new TypeError(d.error);
+  if ('error' in d) throw new Error(d.error); // the companion's own: no site's
   return d;
 }
 
