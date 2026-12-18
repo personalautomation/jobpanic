@@ -60,7 +60,7 @@ application forms"), the rest are answered by the model from the facts, the prof
   its `hirify.json` only with `auto` once the window shows it: the user's reveal decides the vacancy in the queue, this
   one does not; the window shows it as revealed all the same: contacts at once, "Apply" one click; docs/hirify.md), and its first link not on LinkedIn is the page; only
   contacts = `contacts`. Otherwise the original posting found, else the analysis's own page. It is opened in a tab in the back of the current
-  window (`openHidden`; not a minimized window of its own: that took the focus on Windows, the user's decision, 2026-12-18), its frames read with `form-scan.ts`
+  window (`openInBack`; not a minimized window of its own: that took the focus on Windows, the user's decision, 2026-12-18), its frames read with `form-scan.ts`
   (`entrypoints/form-prep.ts`, `lib/form-apply.ts`): 3 or more fields are a form; otherwise its "Apply" button is
   followed (a link opened, a button pressed, but never one in a form, one that may send by itself — "Submit", "Откликнуться" — or a mailto:/tel: link), at most twice. No form = `noform` (a login, Workday's account).
 - The answers: one call (the analysis's model, effort low; from the browser with an API key, else the companion's

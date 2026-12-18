@@ -203,9 +203,14 @@ export async function openOriginalTab(job: OriginalJob): Promise<void> {
   void browser.storage.session.set({ [key]: { ...job, page: { ...job.page, html: undefined } } });
   const tab = await browser.tabs.create({ url: `${waitingPage()}?job=${encodeURIComponent(key)}`, active: true });
   // No await before open() but the tab's: it must run inside the click's user gesture.
-  void browser.sidePanel.setOptions({ tabId: tab.id!, path: `sidepanel.html?tabId=${tab.id}`, enabled: true });
-  void browser.sidePanel.open({ tabId: tab.id! }).catch((e) => logProblem('original tab panel not opened', withDetails(e as Error, { expected: true })));
+  withPanel(tab.id!, 'original tab panel not opened');
   await toFront(tab);
+}
+
+/** The tab's own panel, opened: Chrome lets it open only within about 5 s of the user's click (tried 2026-12-18). */
+function withPanel(tabId: number, failed: string): void {
+  void browser.sidePanel.setOptions({ tabId, path: `sidepanel.html?tabId=${tabId}`, enabled: true });
+  void browser.sidePanel.open({ tabId }).catch((e) => logProblem(failed, withDetails(e as Error, { expected: true })));
 }
 
 /** The page an original's tab shows until its panel leads it to the link. */
@@ -324,8 +329,7 @@ export async function openApplyTab(url: string, id: string, page: string): Promi
   const tab = await browser.tabs.create({ url, active: true });
   // Known before the panel starts: it reads it first.
   await setOpenedFrom(tab.id!, { id, via: hostOf(page), url, at: new Date().toISOString(), sameText: true, page });
-  void browser.sidePanel.setOptions({ tabId: tab.id!, path: `sidepanel.html?tabId=${tab.id}`, enabled: true });
-  void browser.sidePanel.open({ tabId: tab.id! }).catch((e) => logProblem('apply tab panel not opened', withDetails(e as Error, { expected: true })));
+  withPanel(tab.id!, 'apply tab panel not opened');
   return tab.id!;
 }
 

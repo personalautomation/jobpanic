@@ -48,14 +48,14 @@ export function HirifyOriginal({ d, page, onRevealed, onSent, inRow, inPlace, pu
   // Revealed before (in this window or a tab): what it gave, with no Hirify call.
   const [known, setKnown] = useState<SavedReveal>();
   // This window's tab, known before the click.
-  const [here, setHere] = useState<{ windowId: number; id?: number }>();
+  const [here, setHere] = useState<number>();
   const revealed = useRef(onRevealed);
   revealed.current = onRevealed;
   useEffect(() => void loadSettings().then((s) => setApiKey(s.hirifyKey)), []);
   useEffect(() => {
     if (!inPlace || !slug) return;
     void savedReveal(slug, d.sessionId).then(setKnown).catch((e) => logProblem('Hirify reveal not read back', e));
-    void browser.tabs.getCurrent().then((t) => t && setHere(t)).catch((e) => logProblem('Hirify window tab not read', e));
+    void browser.tabs.getCurrent().then((t) => setHere(t?.id)).catch((e) => logProblem('Hirify window tab not read', e));
     // Revealed by the tab opened from here: decided in the window now, not on the click (a failed first reveal decides nothing).
     return onReveal(slug, (r) => (setKnown(r), revealed.current?.()));
   }, [inPlace, slug]);
@@ -72,7 +72,7 @@ export function HirifyOriginal({ d, page, onRevealed, onSent, inRow, inPlace, pu
       if (!found.links.length) return;
       if (Date.now() - clicked > GESTURE_MS) return setLate(true);
     }
-    await openOriginalTab({ slug, id, title: v.position || v.title, page, ...(inPlace && here && { backTab: here.id }) });
+    await openOriginalTab({ slug, id, title: v.position || v.title, page, ...(inPlace && here !== undefined && { backTab: here }) });
     setOpened(true);
     // "Apply" = the user applies: the form is prepared whatever the score (docs/forms.md).
     if (inPlace || inRow) void prepareFormFor(id);
@@ -84,6 +84,8 @@ export function HirifyOriginal({ d, page, onRevealed, onSent, inRow, inPlace, pu
   // the link's tab (as the second click did), a Telegram contact is applied to here, from this analysis.
   if (inPlace && known) {
     const telegram = known.contacts.flatMap((c) => telegramUsername(c) ?? []);
+    const note = error || (opened && known.links.length ? tr('Открыта в новой вкладке: её панель сверяет текст и разбирает вакансию.', 'Opened in a new tab: its panel checks the text and analyses the vacancy.')
+      : late ? tr('Ссылка раскрыта: нажмите «↗ Откликнуться» ещё раз.', 'Revealed: press “↗ Apply” again.') : '');
     const others = known.contacts.filter((c) => !telegramUsername(c));
     return (
       <span className="hirify-open">
@@ -100,7 +102,7 @@ export function HirifyOriginal({ d, page, onRevealed, onSent, inRow, inPlace, pu
         )}
         {others.length > 0 && <span className="hirify-found small">{others.join(', ')}</span>}
         {!known.links.length && !known.contacts.length && <HirifyApply id={id} slug={slug} title={d.result.vacancy.position || d.result.vacancy.title} onSent={onSent} />}
-        {((opened && known.links.length > 0) || error || late) && <span className="hirify-found small">{error || (opened ? tr('Открыта в новой вкладке: её панель сверяет текст и разбирает вакансию.', 'Opened in a new tab: its panel checks the text and analyses the vacancy.') : tr('Ссылка раскрыта: нажмите «↗ Откликнуться» ещё раз.', 'Revealed: press “↗ Apply” again.'))}</span>}
+        {note && <span className="hirify-found small">{note}</span>}
       </span>
     );
   }

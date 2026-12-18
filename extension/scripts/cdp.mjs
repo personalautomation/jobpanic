@@ -19,8 +19,10 @@ async function tab(part) {
   return t;
 }
 
-async function session(part) {
-  const ws = new WebSocket((await tab(part)).webSocketDebuggerUrl);
+const session = async (part) => connect((await tab(part)).webSocketDebuggerUrl);
+
+async function connect(url) {
+  const ws = new WebSocket(url);
   await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = no)));
   let n = 0;
   const waiting = new Map();
@@ -61,14 +63,9 @@ if (cmd === 'open') {
   console.log(JSON.stringify(r.result.value ?? r.exceptionDetails ?? r.result, null, 2));
   s.close();
 } else if (cmd === 'load') {
-  const ws = new WebSocket((await (await fetch(`${base}/json/version`)).json()).webSocketDebuggerUrl);
-  await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = no)));
-  const dir = new URL('../.output/chrome-mv3', import.meta.url).pathname;
-  ws.send(JSON.stringify({ id: 1, method: 'Extensions.loadUnpacked', params: { path: dir } }));
-  const r = await new Promise((ok) => (ws.onmessage = (m) => ok(JSON.parse(m.data))));
-  ws.close();
-  if (r.error) throw new Error(r.error.message);
-  console.log(r.result.id);
+  const s = await connect((await (await fetch(`${base}/json/version`)).json()).webSocketDebuggerUrl);
+  console.log((await s.send('Extensions.loadUnpacked', { path: new URL('../.output/chrome-mv3', import.meta.url).pathname })).id);
+  s.close();
 } else if (cmd === 'reload') {
   const s = await session(a);
   await s.send('Page.reload');

@@ -42,10 +42,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * A tab in the back of the current window (the user's decision, 2026-12-18): a window of its own, even minimized, took
  * the focus from what the user was typing on Windows.
  */
-async function openHidden(url: string): Promise<{ tabId: number; close: () => Promise<void> }> {
-  const t = await browser.tabs.create({ url, active: false });
-  return { tabId: t.id!, close: () => browser.tabs.remove(t.id!).catch(() => {}) };
-}
+const openInBack = (url: string) => browser.tabs.create({ url, active: false });
 
 interface FrameScan extends PrepScan {
   frameId: number;
@@ -96,9 +93,13 @@ function pageOf(row: { url: string }, data: MemoryEntry['data']): string {
   return src?.url && (src.status === 'found' || src.status === 'already_source') ? src.url : row.url;
 }
 
+/** A prepared form's key: the analysis's stable id, its session id too when that is another. */
+const baseOf = (row: Omit<MemoryEntry, 'data'>) => ({ id: store.stableId(row), ...(row.id !== row.clientId && { sessionId: row.id }), at: new Date().toISOString() });
+/** A page whose form may be read: not LinkedIn, which fights scraping. */
+const scrapable = (url: string) => /^https?:/.test(url) && !isLinkedIn(url);
+
 async function prepare(s: Settings, row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'], deps: PrepDeps): Promise<PreparedForm> {
-  const id = store.stableId(row);
-  const base = { id, ...(row.id !== row.clientId && { sessionId: row.id }), at: new Date().toISOString() };
+  const base = baseOf(row);
   const slug = hirifySlug(row.url);
   let reveal: PreparedForm['reveal'];
   let start: string;
@@ -109,24 +110,23 @@ async function prepare(s: Settings, row: Omit<MemoryEntry, 'data'>, data: Memory
     if (!link) return { ...base, status: reveal.links.length ? 'skipped' : 'contacts', reveal };
     start = link;
   } else start = pageOf(row, data);
-  if (!/^https?:/.test(start) || isLinkedIn(start)) return { ...base, status: 'skipped', reveal };
+  if (!scrapable(start)) return { ...base, status: 'skipped', reveal };
 
-  const tab = await openHidden(start);
+  const tab = await openInBack(start);
   let form: Awaited<ReturnType<typeof findForm>>;
   try {
-    await waitForLoad(tab.tabId, LOAD_MS);
-    form = await findForm(tab.tabId);
+    await waitForLoad(tab.id!, LOAD_MS);
+    form = await findForm(tab.id!);
   } finally {
-    await tab.close();
+    await browser.tabs.remove(tab.id!).catch(() => {});
   }
-  return answered(row, data, deps, base, form, { startUrl: start, formUrl: form.url || start, ...(reveal && { reveal }) });
+  return answered(row, data, deps, form, start, reveal);
 }
 
-type Where = { startUrl: string; formUrl: string; reveal?: PreparedForm['reveal'] };
-
-/** The model's answers to the form's fields; `noform` without fields. */
-async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'], deps: PrepDeps, base: Pick<PreparedForm, 'id' | 'sessionId' | 'at'>, form: { fields: PrepScan['fields'] }, where: Where): Promise<PreparedForm> {
-  if (!form.fields.length) return { ...base, ...where, status: 'noform' };
+/** The model's answers to the form found from `start`; `noform` without fields. */
+async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'], deps: PrepDeps, form: Awaited<ReturnType<typeof findForm>>, start: string, reveal?: PreparedForm['reveal']): Promise<PreparedForm> {
+  const where = { ...baseOf(row), startUrl: start, formUrl: form.url || start, ...(reveal && { reveal }) };
+  if (!form.fields.length) return { ...where, status: 'noform' };
   const c = config();
   const rules = await store.getRules().catch(() => undefined);
   const v = data.result.vacancy;
@@ -138,7 +138,7 @@ async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'
   const { answers, resume_field, costUsd } = await deps.answer(system, user);
   // The model names the resume's file field ('' none, or one that is not a file field).
   const resumeKey = fields.some((f) => f.type === 'file' && f.key === resume_field) ? resume_field : '';
-  return { ...base, ...where, status: 'ready', fields: readFormAnswers(fields, answers), resumeKey, costUsd };
+  return { ...where, status: 'ready', fields: readFormAnswers(fields, answers), resumeKey, costUsd };
 }
 
 /**
@@ -148,16 +148,14 @@ async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'
  * does not have it; kept only when a form is found.
  */
 export async function prepareInTab(tabId: number, start: string, id: string, deps: PrepDeps): Promise<void> {
-  if (!/^https?:/.test(start) || isLinkedIn(start)) return; // as ahead: LinkedIn fights scraping
-  const row = ((await store.listVacancies()) as Omit<MemoryEntry, 'data'>[]).find((r) => r.id === id || r.clientId === id);
+  if (!scrapable(start)) return;
+  const row = (await store.findRow(id)) as Omit<MemoryEntry, 'data'> | undefined;
   const data = row && (await store.getAnswer(row.id));
   if (!row || !data?.result) return;
-  const stable = store.stableId(row);
-  if (prepForUrl((await store.listPreps()).filter((p) => p.id === stable), start)) return;
+  if (prepForUrl((await store.listPreps()).filter((p) => p.id === store.stableId(row)), start)) return;
   if ((await browser.tabs.get(tabId)).status !== 'complete') await waitForLoad(tabId, LOAD_MS);
   const form = await findForm(tabId);
-  const base = { id: stable, ...(row.id !== row.clientId && { sessionId: row.id }), at: new Date().toISOString() };
-  const p = await answered(row, data, deps, base, form, { startUrl: start, formUrl: form.url || start });
+  const p = await answered(row, data, deps, form, start);
   // Only a form found, which replaces the analysis's form of another page (the user applies here now): none found
   // keeps that one, and leaves the analysis to the background's preparing ahead.
   if (p.status === 'ready') await store.putPrep(p);
