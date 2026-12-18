@@ -32,7 +32,7 @@ export function HirifyOriginal({ d, page, onRevealed, onSent, inRow, inPlace, pu
   onSent?: (app: Application | null) => void;
   /** In the Hirify queue's row of actions (the user's decision, 2026-12-02): the button highlighted, what it says under the row. */
   inRow?: boolean;
-  /** The Hirify window only: what the reveal gave is shown here, and contacts alone close the tab (`back`). */
+  /** The Hirify window only: it reveals itself, what the reveal gave is shown here, and a tab opens only for a link. */
   inPlace?: boolean;
   /** The likely next step (lib/likely.ts): the button pulses. */
   pulse?: boolean;
@@ -41,11 +41,13 @@ export function HirifyOriginal({ d, page, onRevealed, onSent, inRow, inPlace, pu
   const slug = hirifySlug(page.url);
   const [apiKey, setApiKey] = useState('');
   const [opened, setOpened] = useState(false);
+  // Revealed with a link too late to open its tab in the same click: one more click.
+  const [late, setLate] = useState(false);
   // Logged once, by run; Hirify's own words stay out of the log (withLog in hirify.ts).
   const { busy, error, run } = useAction(id);
   // Revealed before (in this window or a tab): what it gave, with no Hirify call.
   const [known, setKnown] = useState<SavedReveal>();
-  // This window's tab, known before the click: no await may come before openOriginalTab.
+  // This window's tab, known before the click.
   const [here, setHere] = useState<{ windowId: number; id?: number }>();
   const revealed = useRef(onRevealed);
   revealed.current = onRevealed;
@@ -67,7 +69,8 @@ export function HirifyOriginal({ d, page, onRevealed, onSent, inRow, inPlace, pu
       // The window reveals; what it gave is shown by `onReveal` above, which decides the vacancy.
       const clicked = Date.now();
       const found = await revealAndSave(await loadSettings(), slug, id);
-      if (!found.links.length || Date.now() - clicked > GESTURE_MS) return;
+      if (!found.links.length) return;
+      if (Date.now() - clicked > GESTURE_MS) return setLate(true);
     }
     await openOriginalTab({ slug, id, title: v.position || v.title, page, ...(inPlace && here && { backTab: here.id }) });
     setOpened(true);
@@ -97,7 +100,7 @@ export function HirifyOriginal({ d, page, onRevealed, onSent, inRow, inPlace, pu
         )}
         {others.length > 0 && <span className="hirify-found small">{others.join(', ')}</span>}
         {!known.links.length && !known.contacts.length && <HirifyApply id={id} slug={slug} title={d.result.vacancy.position || d.result.vacancy.title} onSent={onSent} />}
-        {((opened && known.links.length > 0) || error) && <span className="hirify-found small">{error || tr('Открыта в новой вкладке: её панель сверяет текст и разбирает вакансию.', 'Opened in a new tab: its panel checks the text and analyses the vacancy.')}</span>}
+        {((opened && known.links.length > 0) || error || late) && <span className="hirify-found small">{error || (opened ? tr('Открыта в новой вкладке: её панель сверяет текст и разбирает вакансию.', 'Opened in a new tab: its panel checks the text and analyses the vacancy.') : tr('Ссылка раскрыта: нажмите «↗ Откликнуться» ещё раз.', 'Revealed: press “↗ Apply” again.'))}</span>}
       </span>
     );
   }

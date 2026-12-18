@@ -318,13 +318,14 @@ const setOpenedFrom = (tabId: number, from: OpenedFrom) => browser.storage.sessi
 /**
  * «↗ Откликнуться» of the vacancy's page (the user's decision, 2026-12-18): the page to apply on in a new tab in front, with
  * its panel, linked to analysis `id` (`page`: its address) as one of the same text, so the panel shows it, not a new
- * analysis, and fills in the form prepared there. Called in the click: nothing awaited before the panel opens.
+ * analysis, and fills in the form prepared there. Called in the click: Chrome opens the panel within about 5 s of it.
  */
 export async function openApplyTab(url: string, id: string, page: string): Promise<number> {
   const tab = await browser.tabs.create({ url, active: true });
+  // Known before the panel starts: it reads it first.
+  await setOpenedFrom(tab.id!, { id, via: hostOf(page), url, at: new Date().toISOString(), sameText: true, page });
   void browser.sidePanel.setOptions({ tabId: tab.id!, path: `sidepanel.html?tabId=${tab.id}`, enabled: true });
   void browser.sidePanel.open({ tabId: tab.id! }).catch((e) => logProblem('apply tab panel not opened', withDetails(e as Error, { expected: true })));
-  await setOpenedFrom(tab.id!, { id, via: hostOf(page), url, at: new Date().toISOString(), sameText: true, page });
   return tab.id!;
 }
 
