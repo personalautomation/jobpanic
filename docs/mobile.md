@@ -54,6 +54,9 @@ extension's own pages built as a website.
   it often answers 429, then the panel says to share the selected text.
 - Then everything as in the side panel: a repeat at once, the analysis by the companion, the original posting looked for
   (its candidates in background tabs, above), a Hirify original revealed and checked, marks, the resume, letters.
+- The Hirify queue's window: the vacancy and the panel do not fit side by side, so on the phone they are two tabs,
+  «Разбор» (the panel with its buttons, first) and «Вакансия» (the text); each keeps where it was scrolled to, a new
+  vacancy starts both at the top (the user's request, 2026-12-18; `HirifyWindow.tsx`, `web/phone.css`).
   The score's card opens only when asked (no job page beside it; it would cover the answers).
 
 ## What the phone does otherwise

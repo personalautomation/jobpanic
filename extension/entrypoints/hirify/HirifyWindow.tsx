@@ -7,7 +7,7 @@
 // Letters offering a job, found by the mail check, are vacancies of the queue too (the user's decision, 2026-12-07): the
 // letter on the left, analysed as any vacancy; decided, it leaves the companion's list. The reply (short: yes, interested,
 // answers to its questions, the resume) is made as any application by e-mail, after "Accept all changes" (mail-draft.ts).
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { AnalysisResult } from '../../../shared/analysis.ts';
 import { locale, tr } from '../../../shared/i18n.ts';
 import type { HirifySkipped } from '../../../shared/telegram.ts';
@@ -36,6 +36,7 @@ import { Analysis, type State, appOf } from '../sidepanel/Analysis.tsx';
 import { onSentBack } from '../../lib/hirify-back.ts';
 import { savedReveal } from '../../lib/original-job.ts';
 import { postingKey } from '../../../shared/form-prep.ts';
+import { ON_PHONE } from '../../lib/platform.ts';
 
 /**
  * When the item was first shown in this window, kept in storage.session: a reload of the window (⟳, the window reopened) keeps
@@ -396,6 +397,23 @@ export function HirifyWindow() {
     setAt(n);
   };
 
+  // The phone (docs/mobile.md): the vacancy and the panel do not fit side by side, so they are two tabs; each keeps where
+  // it was read to, a new vacancy starts both at the top (the user's request, 2026-12-18).
+  const [tab, setTab] = useState<'panel' | 'vacancy'>('panel');
+  const scrolled = useRef({ panel: 0, vacancy: 0 });
+  const switchTab = (to: 'panel' | 'vacancy') => {
+    scrolled.current[tab] = window.scrollY;
+    setTab(to);
+  };
+  useLayoutEffect(() => {
+    if (ON_PHONE) window.scrollTo(0, scrolled.current[tab]);
+  }, [tab]);
+  const shownKey = item && itemKey(item);
+  useLayoutEffect(() => {
+    scrolled.current = { panel: 0, vacancy: 0 };
+    if (ON_PHONE) window.scrollTo(0, 0);
+  }, [shownKey]);
+
   if (error && !items?.length) return <main className="app"><ErrorBanner message={error} /></main>;
   if (!items) return <main className="app"><p className="muted">{tr('Читаю очередь Hirify в Telegram…', 'Reading the Hirify queue in Telegram…')}</p></main>;
   if (!shown.length) return <main className="app"><p>{tr('В очереди Hirify ничего нет: все сообщения бота прочитаны.', 'The Hirify queue is empty: every message of the bot is read.')}</p><SkippedList skipped={skipped} /><LaterList later={later} setLater={setLaterState} /></main>;
@@ -433,7 +451,13 @@ export function HirifyWindow() {
     : <span className="muted small">{fmtDate(item!.at)}</span>;
 
   return (
-    <div className="hirify-page">
+    <div className={`hirify-page${ON_PHONE ? ` phone show-${tab}` : ''}`}>
+      {ON_PHONE && (
+        <nav className="phone-tabs">
+          <button aria-pressed={tab === 'panel'} onClick={() => switchTab('panel')}>{tr('Разбор', 'Analysis')}</button>
+          <button aria-pressed={tab === 'vacancy'} onClick={() => switchTab('vacancy')}>{tr('Вакансия', 'Vacancy')}</button>
+        </nav>
+      )}
       {sentFlash && (
         <div className="sent-flash" role="status">
           <div className="sent-tick">✓</div>
@@ -459,9 +483,9 @@ export function HirifyWindow() {
       </article>
       <aside className="app">
         <div className="row hirify-nav">
-          <button disabled={at === 0} onClick={() => go(Math.min(at, shown.length - 1) - 1)}>← {tr('Предыдущая', 'Previous')}</button>
+          <button disabled={at === 0} onClick={() => go(Math.min(at, shown.length - 1) - 1)}>←{!ON_PHONE && ` ${tr('Предыдущая', 'Previous')}`}</button>
           <span className="muted">{tr(`${shown.indexOf(item!) + 1} из ${shown.length} · не разобрано: ${left}`, `${shown.indexOf(item!) + 1} of ${shown.length} · left: ${left}`)}</span>
-          <button className={likely === 'next' && at < shown.length - 1 ? 'pulse' : undefined} disabled={at >= shown.length - 1} onClick={() => go(Math.min(at, shown.length - 1) + 1)}>{tr('Следующая', 'Next')} →</button>
+          <button className={likely === 'next' && at < shown.length - 1 ? 'pulse' : undefined} disabled={at >= shown.length - 1} onClick={() => go(Math.min(at, shown.length - 1) + 1)}>{!ON_PHONE && `${tr('Следующая', 'Next')} `}→</button>
         </div>
         <div className="row hirify-nav hirify-actions">
           {/* A choice on a button is said by its highlight; a reveal by the contacts shown beside "Apply". */}

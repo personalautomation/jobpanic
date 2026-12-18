@@ -6,5 +6,18 @@ html, body { overflow-x: clip; }
 table td, table th { overflow-wrap: normal; word-break: normal; hyphens: auto; }
 .charts > *, .card:has(> table) { overflow-x: auto; }
 /* Fingers, not a mouse. */
-button, .chip { min-height: 36px; }
+button, button.chip { min-height: 36px; }
 .share-page textarea { font-size: 16px; }
+
+/* The Hirify window: the vacancy and the panel as two tabs (HirifyWindow.tsx), each the screen's width. */
+.hirify-page.phone { display: block; height: auto; }
+.hirify-page.phone > * { overflow: visible; min-width: 0; }
+.hirify-page.phone > aside { border-left: 0; }
+.hirify-page.show-panel > .hirify-vacancy, .hirify-page.show-vacancy > aside { display: none; }
+.hirify-page.phone .hirify-vacancy { padding: 12px 14px 60px; }
+.hirify-page.phone .hirify-vacancy, .hirify-page.phone aside { overflow-wrap: anywhere; }
+.phone-tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; padding: 6px 10px; background: var(--bg); border-bottom: 1px solid var(--line); }
+.phone-tabs button { flex: 1; font-weight: 600; }
+.phone-tabs button[aria-pressed='true'] { background: var(--accent, #2563eb); color: #fff; border-color: transparent; }
+.hirify-page.phone .hirify-nav:first-child { flex-wrap: nowrap; }
+.hirify-page.phone .hirify-nav:first-child > button { min-width: 48px; }
