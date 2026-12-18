@@ -8,7 +8,7 @@ import { type Revealed, hirifyOriginalText, revealHirify } from './hirify.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { logProblem } from './problems.ts';
 import { type Settings, loadSettings } from './settings.ts';
-import { type OriginalJob, openHirifyOriginal, originalJobDone, toFront, waitingJobKey } from './source.ts';
+import { type OriginalJob, openHirifyOriginal, originalJobDone, waitingJobKey } from './source.ts';
 
 /** What the reveal gave and whether the page was linked to the analysis; or why it failed. */
 export interface OriginalOutcome {
@@ -21,17 +21,11 @@ export interface OriginalOutcome {
 
 export async function runOriginalJob(tabId: number, key: string, job: OriginalJob, step: (s: 'reveal' | 'check') => void): Promise<OriginalOutcome> {
   const outcome = await revealAndCheck(tabId, job, step);
-  // From the Hirify window, only contacts: nothing to do in this tab, the window shows them (it reads the saved reveal).
-  const close = job.back !== undefined && !outcome.error && !outcome.revealed?.links.length;
   // For the waiting page: without a link the tab stays on it, and must not seem to wait for ever.
   // With the job: without a link the panel analyses Hirify's page here, also on its later runs (`doneOriginalJob`).
-  if (!close) await browser.storage.session.set({ [outcomeKey(key)]: outcome.revealed?.links.length ? outcome : { ...outcome, job } }).catch(() => {});
+  await browser.storage.session.set({ [outcomeKey(key)]: outcome.revealed?.links.length ? outcome : { ...outcome, job } }).catch(() => {});
   await originalJobDone(key);
-  if (!close && job.backTab !== undefined) await keepBack(tabId, { tabId: job.backTab, slug: job.slug });
-  if (close) {
-    await toFront({ windowId: job.back });
-    await browser.tabs.remove(tabId).catch((e) => logProblem('Hirify contacts tab not closed', e));
-  }
+  if (job.backTab !== undefined) await keepBack(tabId, { tabId: job.backTab, slug: job.slug });
   return outcome;
 }
 

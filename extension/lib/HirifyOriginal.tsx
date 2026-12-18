@@ -1,8 +1,8 @@
 // "↗ Open the original" of a Hirify vacancy: in the side panel on its page, and in the Hirify queue's row of actions.
-// The click only opens the tab with its panel; that panel reveals, follows the link and checks it (`runOriginalJob`).
-// From the Hirify window it is one click too (the user's decision, 2026-12-08): the tab is opened at once (Chrome opens its
-// side panel only right after a click, before the reveal says whether there is a link); when Hirify gives only contacts,
-// the tab closes itself and the window, which reads the saved reveal, shows them, to apply to here.
+// The click opens the tab with its panel; that panel reveals, follows the link and checks it (`runOriginalJob`).
+// In the Hirify window the window reveals first, with no tab (the user's decision, 2026-12-18: a tab that opened and closed
+// took the focus): a tab only for a link, opened in the same click while Chrome still lets it open the panel (about 5 s
+// after the click, tried 2026-12-18), else by one more click; contacts and Hirify's own application stay in the window.
 
 import { useEffect, useRef, useState } from 'react';
 import { templateLine } from '../../shared/analysis.ts';
@@ -12,7 +12,7 @@ import { telegramUsername } from '../../shared/telegram.ts';
 import { hostOf } from '../../shared/urls.ts';
 import { type AnalyzeResponse, type Application, hirifyApply, hirifyCover } from './companion.ts';
 import { hirifySlug } from './hirify.ts';
-import { type OriginalOutcome, type SavedReveal, onReveal, savedReveal } from './original-job.ts';
+import { type OriginalOutcome, type SavedReveal, onReveal, revealAndSave, savedReveal } from './original-job.ts';
 import { useAction } from './action.ts';
 import { loadSettings } from './settings.ts';
 import { logProblem } from './problems.ts';
@@ -59,10 +59,17 @@ export function HirifyOriginal({ d, page, onRevealed, onSent, inRow, inPlace, pu
   }, [inPlace, slug]);
   if (!slug || !apiKey) return null;
 
-  // No await before openOriginalTab: it must run inside the click's user gesture.
+  // Chrome opens the panel only within about 5 s of the click (tried 2026-12-18: 3 s yes, 6 s no).
+  const GESTURE_MS = 4500;
   const open = () => run('Hirify original tab not opened', async () => {
     const v = d.result.vacancy;
-    await openOriginalTab({ slug, id, title: v.position || v.title, page, ...(inPlace && here && { back: here.windowId, backTab: here.id }) });
+    if (inPlace && !known) {
+      // The window reveals; what it gave is shown by `onReveal` above, which decides the vacancy.
+      const clicked = Date.now();
+      const found = await revealAndSave(await loadSettings(), slug, id);
+      if (!found.links.length || Date.now() - clicked > GESTURE_MS) return;
+    }
+    await openOriginalTab({ slug, id, title: v.position || v.title, page, ...(inPlace && here && { backTab: here.id }) });
     setOpened(true);
     // "Apply" = the user applies: the form is prepared whatever the score (docs/forms.md).
     if (inPlace || inRow) void prepareFormFor(id);
@@ -107,7 +114,7 @@ export function HirifyOriginal({ d, page, onRevealed, onSent, inRow, inPlace, pu
       {(opened || error) && (
         <div className={inRow ? 'hirify-found small' : 'sub'}>
           {error || (inPlace
-            ? tr('Раскрываю в новой вкладке: сайт останется там, а если только контакты, вкладка закроется и они появятся здесь.', 'Revealing in a new tab: a site stays there; if there are only contacts, the tab closes and they appear here.')
+            ? tr('Сайт открыт в новой вкладке: её панель сверяет текст и разбирает вакансию.', 'The site is open in a new tab: its panel checks the text and analyses the vacancy.')
             : tr('Открыт в новой вкладке: её панель раскрывает ссылку, сверяет текст и разбирает оригинал.', 'Opened in a new tab: its panel reveals the link, checks the text and analyses the original.'))}
         </div>
       )}
