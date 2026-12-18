@@ -26,8 +26,9 @@ const frames = new Map<string, Promise<boolean | undefined>>();
 function frameOf(url: string): Promise<boolean | undefined> {
   if (!frames.has(url)) {
     frames.set(url, companionFetch(url).then((r) => r.frame, (e) => {
-      // A site down or refusing bots (TypeError, as fetch's) is no problem of ours: logged as expected.
+      // A site down or refusing bots (TypeError, as fetch's) is no problem of ours: logged as expected. Asked again next time.
       void logProblem('employer site not checked for a frame', e instanceof TypeError ? withDetails(e, { expected: true }) : e, { site: hostOf(url) });
+      frames.delete(url);
       return undefined;
     }));
   }
@@ -45,12 +46,16 @@ export function useSiteOutside(d: AnalyzeResponse | undefined, pageUrl: string |
     const slug = pageUrl ? hirifySlug(pageUrl) : undefined;
     if (!d || !slug) return;
     let live = true;
-    void (async () => {
-      const url = (d.source?.status === 'found' && d.source.url) || (await savedReveal(slug, d.sessionId).catch(() => undefined))?.links[0];
+    const check = async (url: string | undefined) => {
       if (url && (await frameOf(url)) === false && live) setOutside(url);
-    })();
-    return () => void (live = false);
-  }, [d?.sessionId, pageUrl]);
+    };
+    const found = d.source?.status === 'found' ? d.source.url : undefined;
+    if (found) void check(found);
+    else void savedReveal(slug, d.sessionId).then((r) => check(r?.links[0]), (e) => logProblem('Hirify reveal not read back', e));
+    // Revealed meanwhile (the first tap on «Отклик»): the next tap opens it.
+    const off = found ? undefined : onReveal(slug, (r) => void check(r.links[0]));
+    return () => ((live = false), off?.());
+  }, [d?.sessionId, d?.source?.url, pageUrl]);
   return outside;
 }
 
@@ -112,8 +117,10 @@ export function ApplyTab({ d, page, app, onRevealed, setLive, onSent }: {
           : <p className="banner info small">
               {contacts.map((c, n) => {
                 const tg = telegramUsername(c);
-                const href = tg ? `https://t.me/${tg}` : /^\S+@\S+$/.test(c) ? `mailto:${c}` : undefined;
-                return <span key={c}>{n > 0 && ', '}{href ? <a href={href} target="_blank" rel="noopener">{tg ? `✈ @${tg}` : c}</a> : c}</span>;
+                const mail = /^[^\s@]+@[^\s@]+$/.test(c);
+                const href = tg ? `https://t.me/${tg}` : mail ? `mailto:${c}` : /^https?:\/\//.test(c) ? c : undefined;
+                const link = href && (mail ? <a href={href}>{c}</a> : <a href={href} target="_blank" rel="noopener">{tg ? `✈ @${tg}` : c}</a>);
+                return <span key={n}>{n > 0 && ', '}{link || c}</span>;
               })}:{' '}
               {tr('отправка резюме откроется здесь, когда его правки приняты: «Разбор», пункт 10, затем «Принять все правки».', 'sending the resume opens here once its changes are accepted: «Analysis», line 10, then “Accept all changes”.')}
             </p>
@@ -134,6 +141,8 @@ function Site({ url, id, sessionId, app, onApp, onSent }: { url: string; id: str
     // The laptop's forms prepared ahead, as the companion has them now (the phone's copy waits for a full sync); one the
     // laptop is still making comes within 5 minutes, asked every 20 s.
     let live = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    setPrep(null);
     const since = Date.now();
     const ask = () => void loadSettings()
       .then((s) => request<{ preps: PreparedForm[] }>(s, '/form-preps/list', {}))
@@ -141,10 +150,10 @@ function Site({ url, id, sessionId, app, onApp, onSent }: { url: string; id: str
         if (!live) return;
         const p = prepForUrl(r.preps, url, id) ?? prepForUrl(r.preps, url, sessionId);
         if (p) setPrep(p);
-        else if (Date.now() - since < 5 * 60_000) setTimeout(ask, 20_000);
-      }, (e) => logProblem('prepared form not read', e, { site: hostOf(url) }));
+        else if (Date.now() - since < 5 * 60_000) timer = setTimeout(ask, 20_000);
+      }, (e) => void (live && logProblem('prepared form not read', e, { site: hostOf(url) })));
     ask();
-    return () => void (live = false);
+    return () => ((live = false), clearTimeout(timer));
   }, [url]);
   return (
     <>
@@ -160,7 +169,7 @@ function Site({ url, id, sessionId, app, onApp, onSent }: { url: string; id: str
         </p>
       )}
       {/* Another site in our page: it may not take our page away (no top navigation); its own windows open as usual. */}
-      {frame && <iframe className="hirify-frame" src={url} title={hostOf(url)} sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-downloads" />}
+      {frame && <iframe className="hirify-frame" src={url} title={hostOf(url)} sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads allow-storage-access-by-user-activation" />}
     </>
   );
 }

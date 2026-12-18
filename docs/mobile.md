@@ -65,14 +65,16 @@ extension's own pages built as a website.
   belongs to its vacancy, so → to the next one never makes it there), it reveals on Hirify (the first time takes one reveal;
   an original the search found needs none) and decides the vacancy revealed once that worked (a failed reveal decides
   nothing; «↻ Ещё раз»). Then, at once: the employer's site inside the tab when it lets itself be framed (the companion's
-  `/proxy` says so, `frame`: no X-Frame-Options, every frame-ancestors `*`; a page that answered no page, or a check that
-  failed, is not known), else a button opening it in the browser; above it its host ↗, «Отклик отправлен» (goes on to the
+  `/proxy` says so, `frame`: every frame-ancestors with `*` or `https:`, else no X-Frame-Options DENY/SAMEORIGIN; a page that
+  answered no page, or a check that failed, is not known and asked again next time), else a button opening it in the browser; above it its host ↗, «Отклик отправлен» (goes on to the
   next vacancy, as one sent from the laptop's tab) and the answers of a form the laptop prepared ahead (read from the
-  companion; the phone prepares none). Telegram or e-mail contacts: «✈ Отправить» there (once the resume's changes are
-  accepted, else what to do first). Neither link nor contact: the application on Hirify itself (`HirifyApply`). The
-  original's page is not checked or analysed there (the laptop's tab does that). A site known before the tap (found by the
-  search, or revealed before) and not framable is opened in the browser by the tap itself (`useSiteOutside`; the user's
-  decision, 2026-12-18: a browser opens a site only on a tap). The frame is sandboxed without top navigation: the framed
+  companion by either id of the analysis, every 20 s for 5 minutes until there; the phone prepares none). Telegram or e-mail
+  contacts: «✈ Отправить» there (once the resume's changes are accepted; before, the contacts as t.me / mailto links and
+  what to do first). Neither link nor contact: the application on Hirify itself (`HirifyApply`). The
+  original's page is not checked or analysed there (the laptop's tab does that); only whether it can be framed. A site known
+  before the tap (found by the search, revealed before or by the last tap) and not framable is opened in the browser by the
+  tap itself, once for the vacancy (`useSiteOutside`; the user's
+  decision, 2026-12-18: a browser opens a site only on a tap). The frame is sandboxed without top navigation (dialogs, forms, windows of its own allowed): the framed
   site cannot move the app's page. The check is the companion's request, not the phone's: a site may answer the two
   differently (a bot check), so a blank frame can happen; the host ↗ above it opens the site anyway.
   The counter reads «осталось N · i/M» (a narrow screen cuts the end); the score's card, opened by a tap on the ring,

@@ -33,7 +33,9 @@ async function follow(): Promise<void> {
       const r = await inFolderOrder(folder, () => acceptAll(docx, true));
       ok = r.pdf;
       open = !!r.open;
-      if (r.open) console.log(`PDF waits for Word to close the copy: ${path.basename(folder)}`);
+      if (r.open) {
+        if (!last?.open) console.log(`PDF waits for Word to close the copy: ${path.basename(folder)}`);
+      }
       else if (ok) console.log(`PDF made again after an edit: ${path.basename(folder)}`);
       else console.error(`PDF not made again after an edit (held open?): ${path.basename(folder)}`);
     } catch (e) {

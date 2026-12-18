@@ -146,8 +146,9 @@ export function phoneRoutes(app: Hono): void {
 function framable(status: number, h: Headers): boolean | undefined {
   if (status >= 300) return undefined;
   // frame-ancestors, when there is one, wins over X-Frame-Options (as in a browser).
+  // Our app is another https site: `*` or `https:` lets it in. An X-Frame-Options a browser does not know is ignored.
   const lists = [...(h.get('content-security-policy') ?? '').matchAll(/frame-ancestors([^;,]*)/gi)].map((m) => m[1]!.trim().split(/\s+/));
-  return lists.length ? lists.every((l) => l.includes('*')) : !h.get('x-frame-options');
+  return lists.length ? lists.every((l) => l.includes('*') || l.includes('https:')) : !/^\s*(deny|sameorigin)\s*$/i.test(h.get('x-frame-options') ?? '');
 }
 /** A page's text in its own charset (the header's, else its <meta>'s), as a browser's tab reads it. */
 function decoded(bytes: ArrayBuffer, type: string | null): string {
