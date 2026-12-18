@@ -173,7 +173,7 @@ then re-run old vacancies to compare (POST the analysis's text, `cd companion &&
   (not needed for `rules/` edits); `npm run service:logs`.
 - Testing in a browser: the test Chrome (`chrome-debug`, port 9222) loads the Linux build `extension/.output/chrome-mv3`
   (listed in `~/.config/chrome-debug/extensions`; id `khbiflcjmbkdflllnfkcompiepmgipbo` from the manifest's `key` (docs/config.md), pinned in allowed-origins.json).
-  `npx wxt build` (build:win does it too), then `node scripts/cdp.mjs reload|open|shot|eval` from `extension/`: the
+  `npx wxt build` (build:win does it too), then `node scripts/cdp.mjs load` (Chrome drops the extension when the build replaces its folder) and `reload|open|shot|eval` from `extension/`: the
   chrome-devtools MCP refuses extension pages unless started with `--categoryExtensions`. It talks to the real companion:
   a click there changes the user's real data (marks, outcomes, folders, Gmail).
 - The phone (docs/mobile.md): `cd extension && npm run build:web` (build:win does it too); open `https://<node>.ts.net:7878/` on the phone. A user-facing

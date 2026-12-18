@@ -5,6 +5,7 @@
 //   node scripts/cdp.mjs shot <part of the tab's URL> <file.png> [width] [full]   a screenshot (full = whole page)
 //   node scripts/cdp.mjs eval <part of the tab's URL> '<js expression>'          its value as JSON
 //   node scripts/cdp.mjs reload <part of the tab's URL>
+//   node scripts/cdp.mjs load      the build (re)loaded: Chrome drops the extension when `wxt build` replaces its folder
 // The extension's id comes from the manifest's key (wxt.config.ts), whatever its folder (.output/chrome-mv3, see ~/.config/chrome-debug/extensions).
 const PORT = process.env.CHROME_DEBUG_PORT ?? '9222';
 const EXT = 'chrome-extension://khbiflcjmbkdflllnfkcompiepmgipbo/';
@@ -59,11 +60,20 @@ if (cmd === 'open') {
   const r = await s.send('Runtime.evaluate', { expression: b, awaitPromise: true, returnByValue: true });
   console.log(JSON.stringify(r.result.value ?? r.exceptionDetails ?? r.result, null, 2));
   s.close();
+} else if (cmd === 'load') {
+  const ws = new WebSocket((await (await fetch(`${base}/json/version`)).json()).webSocketDebuggerUrl);
+  await new Promise((ok, no) => ((ws.onopen = ok), (ws.onerror = no)));
+  const dir = new URL('../.output/chrome-mv3', import.meta.url).pathname;
+  ws.send(JSON.stringify({ id: 1, method: 'Extensions.loadUnpacked', params: { path: dir } }));
+  const r = await new Promise((ok) => (ws.onmessage = (m) => ok(JSON.parse(m.data))));
+  ws.close();
+  if (r.error) throw new Error(r.error.message);
+  console.log(r.result.id);
 } else if (cmd === 'reload') {
   const s = await session(a);
   await s.send('Page.reload');
   s.close();
 } else {
-  console.error('open | shot | eval | reload: see the top of the file');
+  console.error('open | shot | eval | reload | load: see the top of the file');
   process.exit(1);
 }
