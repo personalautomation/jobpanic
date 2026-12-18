@@ -398,7 +398,7 @@ export function HirifyWindow() {
   };
 
   // The phone (docs/mobile.md): the vacancy and the panel do not fit side by side, so they are two tabs; each keeps where
-  // it was read to, a new vacancy starts both at the top (the user's request, 2026-12-18).
+  // it was read to; a new vacancy starts on «Разбор», where its buttons are, both at the top (the user's request, 2026-12-18).
   const [tab, setTab] = useState<'panel' | 'vacancy'>('panel');
   const scrolled = useRef({ panel: 0, vacancy: 0 });
   const switchTab = (to: 'panel' | 'vacancy') => {
@@ -411,6 +411,7 @@ export function HirifyWindow() {
   const shownKey = item && itemKey(item);
   useLayoutEffect(() => {
     scrolled.current = { panel: 0, vacancy: 0 };
+    setTab('panel');
     if (ON_PHONE) window.scrollTo(0, 0);
   }, [shownKey]);
 
@@ -483,9 +484,9 @@ export function HirifyWindow() {
       </article>
       <aside className="app">
         <div className="row hirify-nav">
-          <button disabled={at === 0} onClick={() => go(Math.min(at, shown.length - 1) - 1)}>←{!ON_PHONE && ` ${tr('Предыдущая', 'Previous')}`}</button>
+          <button disabled={at === 0} aria-label={tr('Предыдущая', 'Previous')} onClick={() => go(Math.min(at, shown.length - 1) - 1)}>←{!ON_PHONE && ` ${tr('Предыдущая', 'Previous')}`}</button>
           <span className="muted">{tr(`${shown.indexOf(item!) + 1} из ${shown.length} · не разобрано: ${left}`, `${shown.indexOf(item!) + 1} of ${shown.length} · left: ${left}`)}</span>
-          <button className={likely === 'next' && at < shown.length - 1 ? 'pulse' : undefined} disabled={at >= shown.length - 1} onClick={() => go(Math.min(at, shown.length - 1) + 1)}>{!ON_PHONE && `${tr('Следующая', 'Next')} `}→</button>
+          <button className={likely === 'next' && at < shown.length - 1 ? 'pulse' : undefined} disabled={at >= shown.length - 1} aria-label={tr('Следующая', 'Next')} onClick={() => go(Math.min(at, shown.length - 1) + 1)}>{!ON_PHONE && `${tr('Следующая', 'Next')} `}→</button>
         </div>
         <div className="row hirify-nav hirify-actions">
           {/* A choice on a button is said by its highlight; a reveal by the contacts shown beside "Apply". */}
