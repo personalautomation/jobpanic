@@ -54,6 +54,8 @@ app.onError((e, c) => c.json({ error: messageOf(e) }, 500));
 // Only our extension (and local tools without an Origin header, e.g. curl) may call the companion.
 // The first chrome-extension:// origin that calls is pinned in ORIGINS_FILE; any other extension is
 // refused afterwards. JOBPANIC_EXTENSION_IDS (comma-separated) pins explicitly. Delete the file to re-pin.
+// The id our manifest's key gives (docs/config.md) is always ours: an install pinned under its folder's id goes on after it.
+const OUR_ORIGIN = 'chrome-extension://khbiflcjmbkdflllnfkcompiepmgipbo';
 const ORIGINS_FILE = path.join(os.homedir(), '.config', 'jobpanic', 'allowed-origins.json');
 function allowedOrigins(): Set<string> {
   const env = (process.env.JOBPANIC_EXTENSION_IDS ?? '').split(',').map((x) => x.trim()).filter(Boolean);
@@ -67,6 +69,7 @@ function allowedOrigins(): Set<string> {
 function originAllowed(origin: string | undefined): boolean {
   if (!origin) return true;
   if (!origin.startsWith('chrome-extension://')) return false;
+  if (origin === OUR_ORIGIN) return true;
   const pinned = allowedOrigins();
   if (pinned.has(origin)) return true;
   if (pinned.size) return false;

@@ -20,14 +20,15 @@ export default defineBackground(() => {
   disableGlobally();
 
   const sync = () => handle({ op: 'sync' }).catch((e) => logProblem('memory not synced', e));
-  browser.runtime.onInstalled.addListener(sync);
+  // An install syncs after the move's data is back (below), not with the defaults before it.
+  browser.runtime.onInstalled.addListener(({ reason }) => void (reason !== 'install' && sync()));
   // The first install: the setup wizard (docs/config.md, phase 3).
   // A move of the extension (lib/transfer.ts) brings everything back instead.
   browser.runtime.onInstalled.addListener(({ reason }) => {
     if (reason !== 'install') return;
     void restoreAfterMove()
       .catch((e) => (logProblem('browser data not restored', e), false))
-      .then((back) => (back ? sync() : browser.tabs.create({ url: browser.runtime.getURL('/options.html#wizard') })))
+      .then((back) => Promise.all([sync(), !back && browser.tabs.create({ url: browser.runtime.getURL('/options.html#wizard') })]))
       .catch((e) => logProblem('setup wizard not opened', e));
   });
   browser.runtime.onStartup.addListener(sync);

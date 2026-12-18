@@ -48,7 +48,7 @@ not shown to the user. Only about this vacancy: the context gets nothing from ou
 ## Features: each in its own document (read it before changing that part, and keep it in step)
 The details of each part, with the user's decisions, are in `docs/`. Before changing a part, read its document; a change
 that makes it say other than the code does updates it in the same commit, as this file. Reviews read the documents of the parts the change touches.
-- `docs/config.md` — The user's configuration (for other users): its shape, where it lives, the phases (settings screens, wizard, install options, wiki). Code: shared/config.ts, default-config.ts, companion/src/user-config.ts, extension/lib/user-config.ts.
+- `docs/config.md` — The user's configuration (for other users): its shape, where it lives, the phases (settings screens, wizard, install options, wiki). Code: shared/config.ts, default-config.ts, companion/src/user-config.ts, extension/lib/user-config.ts; moving the extension: extension/lib/transfer.ts, companion/src/transfer.ts.
 - `docs/storage.md` — Where the companion keeps its data: the SQLite database (what is in it, what stays in files), its copy in Documents, the analyses synced at each start. Code: companion/src/store.ts, vitest.setup.ts, companion/scripts/export.ts.
 - `docs/vacancies.md` — Same vacancy, repeats, vacancy folders, the main link, status, History (☰). Code: shared/urls.ts, shared/match.ts, companion/src/applications.ts, main-url.ts, cost.ts, extension History.
 - `docs/hirify.md` — Hirify: the API, the original, the queue window, letters offering a job, applications sent there. Code: extension/lib/hirify*.ts, HirifyOriginal.tsx, original-job.ts, entrypoints/hirify, shared/hirify.ts, companion/src/telegram.ts (queue), hirify-prepare.ts, hirify-vacancy.ts and prompt-print.ts (the queue prepared ahead), saved-settings.ts.
@@ -58,7 +58,7 @@ that makes it say other than the code does updates it in the same commit, as thi
 - `docs/forms.md` — Recorded application forms; forms prepared ahead (score > 50) and filled in. Code: extension/lib/forms.ts, form-recorder.ts, form-scan.ts, form-prep.ts, form-apply.ts, form-fill.ts, entrypoints/form-prep.ts, shared/forms.ts, shared/form-prep.ts.
 - `docs/mail.md` — Letters in Gmail: the check, matching letters to vacancies, marks, trash and labels, the audit, linking by hand. Code: companion/src/mail*.ts, gmail.ts, audit.ts, shared/mail*.ts, entrypoints/dashboard/Audit.tsx.
 - `docs/resume.md` — Resume tailoring in Word (tracked changes, templates, accept all). Code: companion/src/cv.ts, docx-xml.ts, word.ts, rules/cv-tailoring.json.
-- `docs/mobile.md` — The phone: the extension's pages built as a website (`extension/web/`, `ON_PHONE`), served by the companion at `/app/` through `tailscale serve`, the share target, what the phone does instead of Word, forms and Claude for Windows. Code: extension/web/*, lib/platform.ts, companion/src/phone.ts.
+- `docs/mobile.md` — The phone: the extension's pages built as a website (`extension/web/`, `ON_PHONE`), served by the companion at `/app/` through `tailscale serve`, the share target, what the phone does instead of Word, forms and Claude for Windows. Code: extension/web/*, lib/platform.ts, lib/CvUpload.tsx, companion/src/phone.ts, onedrive.ts.
 - `docs/telegram.md` — Telegram: the bridge, login, sending the resume, the e-mail draft and sending. Code: companion/tg-bridge, companion/src/telegram*.ts, mail-draft.ts, extension/lib/TelegramSend.tsx.
 
 ## Interface language: two versions, always (Russian and English)
@@ -121,7 +121,7 @@ Resume, Word, Explorer, Gmail, the chat in Claude, the subscription and Workday 
 When changing the stores in `lib/store.ts`, raise the IndexedDB version and keep the old data (tested).
 
 ## Problem log (read it first when the user reports an error)
-`C:\Users\<user>\Downloads\JobPanic\logs\problems.json` (`/mnt/c/Users/<user>/Downloads/JobPanic/logs/`): every problem of
+`<root>\logs\problems.json` (root: `C:\Users\<user>\Downloads\JobPanic` by default, the user's `C:\Users\<user>\OneDrive\JobPanic`; from WSL `/mnt/c/Users/<user>/OneDrive/JobPanic/logs/`): every problem of
 the extension with its build, place, action, error, HTTP status, session id, stack and count, plus the companion's
 commit and start time (also in `/health`: a forgotten restart shows). `extension/lib/problems.ts`: every page writes to
 `storage.local` by itself (the background may be the broken part; Web Locks keep two pages apart), the background sends
@@ -151,7 +151,7 @@ Only our extension may call the companion: the first `chrome-extension://` origi
 Through Tailscale (the phone, docs/mobile.md) only the pinned login (`~/.config/jobpanic/phone.json`) from the app's address.
 
 ## Session logs (use them to improve the prompts)
-`C:\Users\<user>\Downloads\JobPanic\sessions\<date_time>_<company>_<title>\` (from WSL: `/mnt/c/Users/<user>/Downloads/JobPanic/sessions/`), one folder per analysis: `prompt-system.md`,
+`<root>\sessions\<date_time>_<company>_<title>\` (the user's: `/mnt/c/Users/<user>/OneDrive/JobPanic/sessions/`), one folder per analysis: `prompt-system.md`,
 `prompt-user.md`, `page.html` (the page as captured, scripts dropped — look here first when the text came out wrong), `response.json`, `result.json`, `report.md`, `timings.json` (every step of the request in the companion), `rules-snapshot/` (with `config.json`, the configuration then),
 `feedback.md` (written during follow-up chats: what was wrong and which rule changed), `CLAUDE.md`
 (instructions for the follow-up chat). The vacancy's text is `prompt-user.md` (as sent to the model) and, as captured, in the
@@ -161,8 +161,8 @@ The analysis's state is in the database too (`session_doc`, `npm run export`'s `
 (`source.json`, `source-web.json`), Hirify's reveal (`hirify.json`). Follow-up chats run in Claude for Windows (the `claude://code/new?folder=C:\...` link; it ignores
 `\\wsl.localhost` folders; no `q=` prompt, since a prompt makes Desktop ask "Trust this workspace?" every time:
 the folder's `CLAUDE.md`, rewritten from the template on each click, says what to read first and where earlier chats are;
-opened through PowerShell `Process.Start`, not explorer.exe). Their transcripts: `/mnt/c/Users/<user>/.claude/projects/C--Users-<user>-Downloads-JobPanic-sessions-<folder name with non-alphanumerics as ->/*.jsonl`
-(terminal follow-ups: `~/.claude/projects/-mnt-c-Users-<user>-Downloads-JobPanic-sessions-.../*.jsonl`).
+opened through PowerShell `Process.Start`, not explorer.exe). Their transcripts: `/mnt/c/Users/<user>/.claude/projects/C--Users-<user>-OneDrive-JobPanic-sessions-<folder name (before 2026-12-18: -Downloads-) with non-alphanumerics as ->/*.jsonl`
+(terminal follow-ups: `~/.claude/projects/-mnt-c-Users-<user>-OneDrive-JobPanic-sessions-... (before: -Downloads-)/*.jsonl`).
 When improving prompts, read `feedback.md` and `chat.md` (the chat in the browser) files and those transcripts first, change the configuration (a question's `rule`, `profile`, `fit`, `score`; set its `changedAt` to now) or the generic `rules/*.md`,
 then re-run old vacancies to compare (POST the analysis's text, `cd companion && npm run export -- text <session id>`, to `/analyze` with
 `"force": true` — without it a repeat vacancy is answered from the earlier session, unchanged).
@@ -178,8 +178,9 @@ then re-run old vacancies to compare (POST the analysis's text, `cd companion &&
   a click there changes the user's real data (marks, outcomes, folders, Gmail).
 - The phone (docs/mobile.md): `cd extension && npm run build:web` (build:win does it too); open `https://<node>.ts.net:7878/` on the phone. A user-facing
   string of the extension shows there too; a laptop-only action is hidden with `ON_PHONE`.
-- `cd extension && npx tsc --noEmit && npm run build:win` builds into `C:\Users\<user>\Downloads\JobPanic\extension`
-  (Chrome loads it unpacked from there). «⟳ Обновить» only where the code changed (the user's decision, 2026-12-08;
+- `cd extension && npx tsc --noEmit && npm run build:win` builds into `<root>\extension`, the root folder set in the settings
+  (`C:\Users\<user>\Downloads\JobPanic` by default; the user's is `OneDrive\JobPanic`; Chrome loads it unpacked from there: a
+  new root means loading it from the new folder, docs/config.md). «⟳ Обновить» only where the code changed (the user's decision, 2026-12-08;
   `lib/BuildBadge.tsx`, `lib/version.ts`, `stamp` in `wxt.config.ts`): after the build each page gets the hash of its HTML,
   which names the code it loads by content hash (shared logic and the data model included; form-recorder.js is injected
   from the disk anew, so it needs no reload), the background the hash of

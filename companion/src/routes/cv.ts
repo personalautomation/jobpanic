@@ -46,8 +46,8 @@ export function cvRoutes(app: Hono) {
   app.post('/sessions/:id/cv/upload', jsonOr400(async (c) => {
     const s = await bodyOf<Folders & { data?: string }>(c);
     const bytes = Buffer.from(typeof s.data === 'string' ? s.data : '', 'base64');
-    // A .docx is a zip ("PK"): a photo or a PDF picked by mistake must not take the copy's place.
-    if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw new Error(tr('Это не файл .docx.', 'This is not a .docx file.'));
+    // A .docx is a zip ("PK") naming word/document.xml: a photo, a PDF or a spreadsheet picked by mistake must not take the copy's place.
+    if (bytes[0] !== 0x50 || bytes[1] !== 0x4b || !bytes.includes('word/document.xml')) throw new Error(tr('Это не файл .docx.', 'This is not a .docx file.'));
     const { folder, file } = locateCv({ sessionDir: sessionDir(sessionsDirOf(s), c.req.param('id')!), rootDir: rootDirOf(s) });
     const app = await inFolderOrder(folder, () => replaceCv(folder, file, bytes));
     return { ok: true, application: withWindowsFolder(folder, app) };

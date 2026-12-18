@@ -145,8 +145,8 @@ const asking = new Set<unknown>();
  */
 async function leaveFor(url: string): Promise<void> {
   await Promise.allSettled([...writing]);
-  if (asking.size) window.open(url, '_blank');
-  else location.href = url;
+  // A window the phone refused (the tap's activation spent on the writes): in place, asking after all.
+  if (!asking.size || !window.open(url, '_blank')) location.href = url;
 }
 
 export const browser: any = {

@@ -6,7 +6,7 @@ set -euo pipefail
 root="$(node -e "
 const fs = require('fs'), os = require('os');
 let set = '';
-try { set = JSON.parse(fs.readFileSync(os.homedir() + '/.config/jobpanic/settings.json', 'utf8')).rootDir || ''; } catch {}
+try { set = (JSON.parse(fs.readFileSync(os.homedir() + '/.config/jobpanic/settings.json', 'utf8')).rootDir || '').trim(); } catch {}
 import('../companion/src/config.ts').then((m) => console.log(set ? m.toLinuxPath(set) : m.DEFAULT_ROOT_DIR));
 ")"
 rm -rf "$root/extension"

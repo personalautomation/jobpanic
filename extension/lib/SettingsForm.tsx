@@ -1,4 +1,5 @@
 import { logProblem } from './problems.ts';
+import { messageOf } from '../../shared/problems.ts';
 import { saveForMove } from './transfer.ts';
 import { ON_PHONE } from './platform.ts';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -558,7 +559,7 @@ function MoveExtension() {
       setMsg(tr(`✓ сохранено записей: ${n}. Теперь перенесите папку и загрузите расширение оттуда: оно возьмёт их само.`, `✓ ${n} records saved. Now move the folder and load the extension from there: it takes them by itself.`));
     } catch (e) {
       void logProblem('browser data not saved for a move', e);
-      setMsg(tr('Не сохранено: companion выключен?', 'Not saved: is the companion off?'));
+      setMsg(tr(`Не сохранено: ${messageOf(e)}`, `Not saved: ${messageOf(e)}`));
     }
   };
   return (
