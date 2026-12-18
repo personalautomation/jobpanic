@@ -1,0 +1,108 @@
+// The phone's tab «Отклик» in the Hirify window (docs/mobile.md; the user's request, 2026-12-18): opened, it is where one
+// applies, with no more buttons on the way: the employer's site (inside, when the site lets itself be framed), the
+// Telegram and e-mail sending, or the application on Hirify itself. Opening it is the laptop's "↗ Откликнуться": the
+// first time it takes one Hirify reveal.
+import { useEffect, useRef, useState } from 'react';
+import { tr } from '../../../shared/i18n.ts';
+import { messageOf } from '../../../shared/problems.ts';
+import type { PageCapture } from '../../../shared/prompt.ts';
+import type { PreparedForm } from '../../../shared/form-prep.ts';
+import { telegramUsername } from '../../../shared/telegram.ts';
+import { hostOf } from '../../../shared/urls.ts';
+import { type AnalyzeResponse, type Application } from '../../lib/companion.ts';
+import { formPrepFor, prepareFormFor } from '../../lib/engine-client.ts';
+import { hirifySlug } from '../../lib/hirify.ts';
+import { HirifyApply } from '../../lib/HirifyOriginal.tsx';
+import { type SavedReveal, onReveal, revealAndSave, savedReveal } from '../../lib/original-job.ts';
+import { logProblem } from '../../lib/problems.ts';
+import { loadSettings } from '../../lib/settings.ts';
+import { TelegramSend } from '../../lib/TelegramSend.tsx';
+import { companionFetch } from '../../web/proxy.ts';
+import { AppliedButton } from '../sidepanel/Lines.tsx';
+import { PreparedLine } from '../sidepanel/FormsLine.tsx';
+
+/** Made when the tab is first opened for the vacancy: the reveal then. */
+export function ApplyTab({ d, page, app, onRevealed, setLive, onSent }: {
+  d: AnalyzeResponse;
+  page: PageCapture;
+  app: Application | null;
+  onRevealed: () => void;
+  setLive: (sessionId: string, a: Application | null) => void;
+  /** Marked sent here: the window goes on to the next vacancy. */
+  onSent: (a: Application | null) => void;
+}) {
+  const id = d.clientId ?? d.sessionId;
+  const onApp = (a: Application | null) => setLive(d.sessionId, a);
+  const slug = hirifySlug(page.url);
+  const [known, setKnown] = useState<SavedReveal | null>();
+  const [error, setError] = useState('');
+  const asked = useRef(false);
+  useEffect(() => {
+    if (!slug) return;
+    void savedReveal(slug, d.sessionId).then((r) => setKnown(r ?? null), (e) => (void logProblem('Hirify reveal not read back', e), setKnown(null)));
+    return onReveal(slug, setKnown);
+  }, [slug]);
+  useEffect(() => {
+    if (!slug || known === undefined || asked.current) return;
+    asked.current = true;
+    // "Apply" = the user applies: decided, and the form prepared whatever the score (docs/forms.md).
+    onRevealed();
+    void prepareFormFor(id);
+    if (known || d.source?.status === 'found') return;
+    void (async () => {
+      try {
+        setKnown(await revealAndSave(await loadSettings(), slug, d.sessionId));
+      } catch (e) {
+        void logProblem('Hirify reveal not made', e, { sessionId: d.sessionId });
+        setError(messageOf(e));
+      }
+    })();
+  }, [known]);
+
+  if (!slug) return null;
+  if (error) return <p className="banner error small">{tr('Hirify не раскрыл контакты', 'Hirify did not reveal the contacts')}: {error}</p>;
+  const site = (d.source?.status === 'found' && d.source.url) || known?.links[0];
+  if (!site && !known) return <p className="muted">{tr('Раскрываю контакты Hirify…', 'Revealing the contacts on Hirify…')}</p>;
+  const contacts = known?.contacts ?? [];
+  const title = d.result.vacancy.position || d.result.vacancy.title;
+  return (
+    <>
+      {contacts.length > 0 && (
+        app?.readyAt
+          ? <TelegramSend sessionId={d.sessionId} onChange={(a) => (a.status === 'applied' ? onSent(a) : onApp(a))} />
+          : <p className="banner info small">
+              {contacts.map((c) => telegramUsername(c) ? `✈ @${telegramUsername(c)}` : c).join(', ')}:{' '}
+              {tr('отправка резюме откроется здесь, когда его правки приняты: «Разбор», пункт 10, затем «Принять все правки».', 'sending the resume opens here once its changes are accepted: «Analysis», line 10, then “Accept all changes”.')}
+            </p>
+      )}
+      {site ? <Site url={site} id={id} sessionId={d.sessionId} app={app} onApp={onApp} onSent={onSent} />
+        : !contacts.length && <HirifyApply id={id} slug={slug} title={title} onSent={onSent} />}
+    </>
+  );
+}
+
+/** The employer's page: in a frame when it lets one, else a button to open it; above it the form's answers and the sent mark. */
+function Site({ url, id, sessionId, app, onApp, onSent }: { url: string; id: string; sessionId: string; app: Application | null; onApp: (a: Application | null) => void; onSent: (a: Application | null) => void }) {
+  const [frame, setFrame] = useState<boolean>();
+  const [prep, setPrep] = useState<PreparedForm | null>(null);
+  useEffect(() => {
+    void companionFetch(url).then((r) => setFrame(!!r.frame), () => setFrame(false));
+    void formPrepFor(url, id).then(setPrep, (e) => logProblem('prepared form not read', e, { site: hostOf(url) }));
+  }, [url]);
+  return (
+    <>
+      <div className="row apply-bar">
+        <a href={url} target="_blank" rel="noopener">{hostOf(url)} ↗</a>
+        <AppliedButton sessionId={sessionId} app={app} stay onChange={(a) => (a?.status === 'applied' ? onSent(a) : onApp(a))} />
+      </div>
+      <PreparedLine prep={prep ?? undefined} />
+      {frame === false && (
+        <p className="banner info small">
+          {tr('Сайт не даёт показать себя внутри приложения.', 'The site does not let itself be shown inside the app.')}{' '}
+          <a className="button primary" href={url} target="_blank" rel="noopener">{tr('Открыть сайт работодателя', 'Open the employer’s site')} ↗</a>
+        </p>
+      )}
+      {frame && <iframe className="hirify-frame" src={url} title={hostOf(url)} />}
+    </>
+  );
+}

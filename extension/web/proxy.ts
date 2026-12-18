@@ -2,7 +2,8 @@
 // goes through the companion's /proxy (companion/src/phone.ts). The Anthropic API answers a browser itself.
 const nativeFetch = globalThis.fetch.bind(globalThis);
 
-interface Proxied { status: number; url: string; contentType: string; body: string }
+/** `frame`: the page lets another site frame it. */
+interface Proxied { status: number; url: string; contentType: string; frame?: boolean; body: string }
 
 export async function companionFetch(url: string, init: RequestInit = {}): Promise<Proxied> {
   const headers = Object.fromEntries(new Headers(init.headers).entries());

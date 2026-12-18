@@ -114,7 +114,7 @@ export function phoneRoutes(app: Hono): void {
           }
           continue;
         }
-        return c.json({ status: r.status, url: url.href, contentType: r.headers.get('content-type') ?? '', body: decoded(await r.arrayBuffer(), r.headers.get('content-type')) });
+        return c.json({ status: r.status, url: url.href, contentType: r.headers.get('content-type') ?? '', frame: framable(r.headers), body: decoded(await r.arrayBuffer(), r.headers.get('content-type')) });
       }
     } catch (e) {
       return c.json({ failed: (e as Error).name === 'TimeoutError' ? tr('сайт не ответил за 20 с', 'the site did not answer in 20 s') : tr('нет связи с сайтом', 'no connection to the site') });
@@ -140,6 +140,13 @@ export function phoneRoutes(app: Hono): void {
 }
 
 /** A page's text in its own charset (the header's, else its <meta>'s), as a browser's tab reads it. */
+/** Whether a page lets another site show it in a frame (the phone's tab «Отклик», docs/mobile.md). */
+function framable(h: Headers): boolean {
+  if (h.get('x-frame-options')) return false;
+  const ancestors = /frame-ancestors([^;]*)/i.exec(h.get('content-security-policy') ?? '')?.[1].trim();
+  return !ancestors || ancestors.split(/\s+/).includes('*');
+}
+
 function decoded(bytes: ArrayBuffer, type: string | null): string {
   const b = new Uint8Array(bytes, 0, Math.min(3, bytes.byteLength));
   if (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf) return new TextDecoder().decode(bytes); // a BOM wins, as in a browser

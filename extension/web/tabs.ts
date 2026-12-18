@@ -6,7 +6,6 @@
 // takes it, as a selection on the laptop.
 import { tr } from '../../shared/i18n.ts';
 import { companionFetch } from './proxy.ts';
-import { phonePanel } from '../lib/platform.ts';
 
 /** The panel's tab: 1 for a link shared, a background tab's own id when it was brought to the front (browser.ts). */
 export const VACANCY_TAB = Number(new URLSearchParams(location.search).get('tabId')) || 1;
@@ -19,7 +18,11 @@ const params = () => new URLSearchParams(location.search);
 export const ownPage = (url: string) => new URL(url, location.href).origin === location.origin;
 
 /** The panel on an address, as the phone's tab with a panel. */
-export const panelFor = (url: string, { tabId = VACANCY_TAB, text = '' } = {}) => phonePanel(url, tabId, text);
+export function panelFor(url: string, { tabId = VACANCY_TAB, text = '' } = {}): string {
+  const p = new URLSearchParams({ tabId: String(tabId), url });
+  if (text) p.set('text', text);
+  return `${location.origin}/app/sidepanel.html?${p}`;
+}
 /** Tab 1's address: the link shared, or where the panel led it since. */
 const vacancyUrl = () => params().get('url') ?? '';
 const sharedText = () => params().get('text') ?? '';

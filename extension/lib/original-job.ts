@@ -50,7 +50,7 @@ export async function doneOriginalJob(tab: { url?: string; pendingUrl?: string }
  * Hirify's reveal; a Telegram contact it gives is linked to the vacancy by itself (the user's decision); without the
  * companion it is not, and the same reveal again is free.
  */
-async function revealAndSave(s: Settings, slug: string, id: string | undefined): Promise<Revealed> {
+export async function revealAndSave(s: Settings, slug: string, id: string | undefined): Promise<Revealed> {
   const found = await revealHirify(s.hirifyKey, slug);
   // Kept with the analysis by the companion (its master copy), and in the browser: the Hirify window knows it is revealed
   // when it shows it again (no Hirify call: not every one is free), and follows it (onReveal).

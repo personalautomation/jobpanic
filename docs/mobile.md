@@ -60,15 +60,15 @@ extension's own pages built as a website.
 - The Hirify queue's window: the vacancy and the panel do not fit side by side, so on the phone they are tabs,
   «Разбор» (the panel with its buttons, first) and «Вакансия» (the text); each keeps where it was scrolled to, a new
   vacancy starts on «Разбор», both at the top (the user's request, 2026-12-18; `HirifyWindow.tsx`, `web/phone.css`).
-  The third, «Отклик» (the user's request, 2026-12-18), is what "↗ Откликнуться" opens on the laptop, so the row has no
-  such button on the phone: the original's panel in a frame. Opened, a link revealed before is opened by itself (else the
-  button to reveal is there, with the contacts it gives); `openOriginalTab` asks the shim for a tab, and the window takes
-  the panel's address instead (`OWN_PAGE`, cancelled: `web/browser.ts`). An original the search found is its own panel there.
-  Marked sent in it, nothing closes (the laptop's way back, lib/hirify-back.ts, is for a tab of its own).
-  The counter reads «осталось N · i/M» (a narrow screen cuts the end); the score's card, opened by a tap on the ring,
-  spans the screen under the tabs on «Разбор» and is hidden on «Вакансия».
-
-## What the phone does otherwise
+  The third, «Отклик» (the user's request, 2026-12-18), is where one applies, so the row has no "↗ Откликнуться" on the
+  phone (`ApplyTab.tsx`). Opening it is that click: made when first opened for the vacancy, it decides it revealed, prepares
+  the form and reveals on Hirify (the first time takes one reveal; an original the search found needs none). Then, at once:
+  the employer's site inside the tab when it lets itself be framed (the companion's `/proxy` says so, `frame`: no
+  X-Frame-Options, no frame-ancestors other than `*`), else a button opening it in the browser; above it its host ↗, «Отклик
+  отправлен» (goes on to the next vacancy, as one sent from the laptop's tab) and the prepared form's answers to copy.
+  Telegram or e-mail contacts: «✈ Отправить» there (once the resume's changes are accepted, else what to do first). Neither
+  link nor contact: the application on Hirify itself (`HirifyApply`). The original's page is not checked or analysed
+  there (the laptop's tab does that).
 - Resume: the q8 link builds the copy on the laptop (no Word opens). When the root folder is in the user's personal
   OneDrive (synced by it on the laptop; the user's decision, 2026-12-18: optional, each user's own OneDrive), the line
   offers «📝 Открыть в Word» (in a new tab: the Hirify window would ask "Leave site?"): `ms-word:ofe|u|https://d.docs.live.net/<cid>/<path>` (`cvWordLink` of the application,

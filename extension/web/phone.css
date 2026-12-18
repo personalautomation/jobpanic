@@ -16,9 +16,12 @@ button, button.chip { min-height: 36px; }
 .hirify-page.show-panel > .hirify-vacancy, .hirify-page.show-vacancy > aside,
 .hirify-page.show-apply > .hirify-vacancy, .hirify-page.show-apply > aside,
 .hirify-page:not(.show-apply) > .hirify-apply { display: none; }
-.hirify-page.phone .hirify-apply { padding: 12px 14px; }
-.hirify-page.phone .hirify-apply:has(.hirify-frame) { padding: 0; }
-.hirify-page.phone .hirify-apply .hirify-frame { display: block; width: 100%; border: 0; }
+/* «Отклик» (ApplyTab.tsx): its bar and answers on top, the employer's site in the rest of the screen. */
+.hirify-page.phone .hirify-apply { display: flex; flex-direction: column; gap: 8px; padding: 8px 10px; box-sizing: border-box; min-height: calc(100dvh - var(--tabs)); }
+.hirify-page.phone .hirify-apply:has(.hirify-frame) { height: calc(100dvh - var(--tabs)); padding-bottom: 0; }
+.hirify-page.phone .hirify-apply .apply-bar { justify-content: space-between; align-items: center; flex-wrap: nowrap; gap: 8px; }
+.hirify-page.phone .hirify-apply .apply-bar > a { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hirify-page.phone .hirify-apply .hirify-frame { flex: 1; height: auto; min-height: 0; margin: 0 -10px; width: calc(100% + 20px); }
 .hirify-page.phone .hirify-vacancy { padding: 12px 14px 60px; }
 .hirify-page.phone .hirify-vacancy, .hirify-page.phone aside { overflow-wrap: anywhere; }
 .phone-tabs { position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; height: var(--tabs); box-sizing: border-box; padding: 6px 10px; background: var(--bg); border-bottom: 1px solid var(--line); }
