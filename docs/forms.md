@@ -41,7 +41,7 @@ from the configuration's `applicationFacts` (drafted once from the recorded answ
 application forms"), the rest are answered by the model from the facts, the profile, the resumes and the vacancy.
 - Which: an analysis scoring more than 50 (`PREP_MIN_SCORE`, the user's "more than half"), made in the last 3 days
   (`PREP_DAYS`: no paid run over the history), or, whatever its score and age, one the user applies to (the user's decision,
-  2026-12-15; not checked against the Hirify window's `passed`): «↗ Откликнуться» in the Hirify window or on the vacancy's page (there for the analysis of the page opened, else one not of Hirify's that found its original, whose form is made there, never a reveal nor one kept apart; `prepFor` →
+  2026-12-15; not checked against the Hirify window's `passed`): «↗ Откликнуться» in the Hirify window (not the vacancy's page's: it only opens the page, the user's decision, 2026-12-18; `prepFor` →
   `wantPrep`, `prepWanted` in storage.local) or «Принять все правки», wherever pressed, in the last 3 days (`readyAt` in the
   browser's copy of the applications, `accepted` of `applications` in PrepDeps); one form a vacancy: its analyses
   are one by their application, any application, accepted or not (its `sessionIds`; the user's decision, 2026-12-15), or by their page (`jobKey`: `postingKey` when the posting's address names one job, `namesOneJob`), and only the newest that can be prepared is, none once
@@ -59,7 +59,7 @@ application forms"), the rest are answered by the model from the facts, the prof
   (`entrypoints/form-prep.ts`, `lib/form-apply.ts`): 3 or more fields are a form; otherwise its "Apply" button is
   followed (a link opened, a button pressed, but never one in a form, one that may send by itself — "Submit", "Откликнуться" — or a mailto:/tel: link), at most twice. No form = `noform` (a login, Workday's account).
 - The answers: one call (the analysis's model, effort low; from the browser with an API key, else the companion's
-  `/forms/answer`), the rules generic in `FORM_SYSTEM` (every reasonable consent yes, required or not, only marketing no: the user's decision, 2026-12-18), at most 80 fields, files never answered by the model (the resume is attached
+  `/forms/answer`), the rules generic in `FORM_SYSTEM` (every reasonable consent yes, required or not, a candidate account and a consent needed to send too, only optional marketing no: the user's decision, 2026-12-18; a checkbox stating a fact, as right to work or relocation, is answered from the facts), at most 80 fields, files never answered by the model (the resume is attached
   by the panel once approved, below; the model names the file field that takes it, `resume_field` → `resumeKey`, the user's decision, 2026-12-15; in the panel's list that field's «приложите файл сами» (`AttachCv`, with the companion; a form prepared before, without `resumeKey`: the field named resume or CV, else the first file field that is not a letter's) copies the path of
   the vacancy folder's resume on a click, its PDF once the changes are accepted, else the .docx copy, with «Принять все
   правки» and «Отклик отправлен» under it in one row; without a copy the click makes it as the template line's link does (the folder, Word), the user's
