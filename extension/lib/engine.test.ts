@@ -913,11 +913,12 @@ describe('forms prepared ahead', () => {
     ],
   };
 
-  it('opens the vacancy of a high score in a window of its own, answers its form, and keeps it in the browser', async () => {
+  it('opens the vacancy of a high score in a tab in the back, answers its form, and keeps it in the browser', async () => {
     const opened: string[] = [];
     Object.assign((globalThis as any).browser, {
-      windows: { create: async ({ url }: { url: string }) => (opened.push(url), { id: 1, tabs: [{ id: 7 }] }), remove: async () => {} },
       tabs: {
+        create: async ({ url, active }: { url: string; active: boolean }) => (opened.push(`${url} ${active}`), { id: 7 }),
+        remove: async () => {},
         get: async () => ({ id: 7, url: 'https://jobs.acme.com/1' }),
         update: async () => ({}),
         onUpdated: { addListener: (l: any) => l(7, { status: 'complete' }, { url: 'https://jobs.acme.com/1' }), removeListener: () => {} },
@@ -931,7 +932,7 @@ describe('forms prepared ahead', () => {
       await new Promise((r) => setTimeout(r, 100));
       prep = await engine.handle({ op: 'formPrep', url: 'https://jobs.acme.com/1/apply' });
     }
-    expect(opened).toEqual(['https://jobs.acme.com/1']);
+    expect(opened).toEqual(['https://jobs.acme.com/1 false']);
     expect(apiCalls[1].messages[0].content).toContain('Do you need sponsorship?');
     expect(prep).toMatchObject({ id: data.clientId, status: 'ready' });
     // The page of Hirify's link analysed apart: another analysis shown gets the form of the one the tab was opened for.

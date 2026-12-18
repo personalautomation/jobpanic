@@ -1,6 +1,6 @@
 // The background's side of the forms prepared ahead (shared/form-prep.ts, docs/forms.md): for each recent analysis with a
 // score above the threshold, not sent and without an outcome, it finds the employer's form, reads its fields in a
-// minimized window of its own, and has the model answer them. One at a time; each analysis once (a failure is kept, not
+// tab in the back, and has the model answer them. One at a time; each analysis once (a failure is kept, not
 // tried again by itself). Nothing is typed into the page here, and nothing is ever sent to the employer.
 import { type FormReply, type PreparedForm, formPrompt, jobKey, mayPrep, prepForUrl, readFormAnswers, wantsPrep } from '../../shared/form-prep.ts';
 import { config } from '../../shared/config.ts';
@@ -38,18 +38,13 @@ const LOAD_MS = 25_000;
 const SETTLE_MS = 3000;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** A window of its own, minimized: no tab appears in the user's window. A tab in the back when Chrome refuses it. */
+/**
+ * A tab in the back of the current window (the user's decision, 2026-12-18): a window of its own, even minimized, took
+ * the focus from what the user was typing on Windows.
+ */
 async function openHidden(url: string): Promise<{ tabId: number; close: () => Promise<void> }> {
-  try {
-    const w = await browser.windows.create({ url, focused: false, state: 'minimized' });
-    const tabId = w?.tabs?.[0]?.id;
-    const windowId = w?.id;
-    if (windowId === undefined || tabId === undefined) throw new Error('no tab in the window');
-    return { tabId, close: () => browser.windows.remove(windowId).catch(() => {}) };
-  } catch {
-    const t = await browser.tabs.create({ url, active: false });
-    return { tabId: t.id!, close: () => browser.tabs.remove(t.id!).catch(() => {}) };
-  }
+  const t = await browser.tabs.create({ url, active: false });
+  return { tabId: t.id!, close: () => browser.tabs.remove(t.id!).catch(() => {}) };
 }
 
 interface FrameScan extends PrepScan {
