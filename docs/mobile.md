@@ -68,7 +68,7 @@ extension's own pages built as a website.
   OneDrive (synced by it on the laptop; the user's decision, 2026-12-18: optional, each user's own OneDrive), the line
   offers «📝 Открыть в Word» (in a new tab: the Hirify window would ask "Leave site?"): `ms-word:ofe|u|https://d.docs.live.net/<cid>/<path>` (`cvWordLink` of the application,
   companion/src/onedrive.ts, the account read from Windows' registry), Word on the phone edits the copy itself and OneDrive
-  brings it back when the document is closed (tested 2026-12-18; a .docx made by hand opened read-only, Word's own did not).
+  brings it back when the document is closed (a copy already accepted gets its PDF made again by itself, docs/resume.md) (tested 2026-12-18; a .docx made by hand opened read-only, Word's own did not).
   Otherwise the copy is there the line offers «⬇ .docx»
   (to Word on the phone, `/sessions/:id/cv/file`) and «⬆ Загрузить исправленный» (below); either way «Правки ↗», the vacancy's page in a tab of its own (the Hirify window
   holds an undecided vacancy: leaving it asks "Leave site?"), with the changes and ⬇ .docx / ⬇ PDF.

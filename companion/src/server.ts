@@ -9,6 +9,7 @@ import { LANG_HEADER, isLang } from '../../shared/i18n.ts';
 import { inLang } from './lang.ts';
 import { VERSION } from './version.ts';
 import { startPreparing } from './hirify-prepare.ts';
+import { followPdfs } from './pdf-follow.ts';
 import { savedSettings } from './saved-settings.ts';
 import { allFolders, findApplication, listApplications } from './applications.ts';
 import { backupOnExit, ownRoot } from './store.ts';
@@ -147,6 +148,7 @@ serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, (i) => {
       startProblem('analyses not forgotten at the start', 'the sessions folder is not the database\'s: no analysis forgotten (npm run root, if it was moved)');
   }
   startPreparing(); // the Hirify queue prepared ahead
+  followPdfs(); // the PDF of a copy edited after it was accepted
   // Folders renamed or deleted by hand (the user's decision, 2026-12-16): said, never made again. Their names (a vacancy's)
   // only in the service's journal, not in the problem log. And an install of before the database (docs/storage.md): said.
   try {

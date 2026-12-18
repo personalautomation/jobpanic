@@ -57,7 +57,7 @@ that makes it say other than the code does updates it in the same commit, as thi
 - `docs/original-posting.md` — Search for the original posting (ATS, boards, web search). Code: extension/lib/source.ts, boards.ts, original-job.ts.
 - `docs/forms.md` — Recorded application forms; forms prepared ahead (score > 50) and filled in. Code: extension/lib/forms.ts, form-recorder.ts, form-scan.ts, form-prep.ts, form-apply.ts, form-fill.ts, entrypoints/form-prep.ts, shared/forms.ts, shared/form-prep.ts.
 - `docs/mail.md` — Letters in Gmail: the check, matching letters to vacancies, marks, trash and labels, the audit, linking by hand. Code: companion/src/mail*.ts, gmail.ts, audit.ts, shared/mail*.ts, entrypoints/dashboard/Audit.tsx.
-- `docs/resume.md` — Resume tailoring in Word (tracked changes, templates, accept all). Code: companion/src/cv.ts, docx-xml.ts, word.ts, rules/cv-tailoring.json.
+- `docs/resume.md` — Resume tailoring in Word (tracked changes, templates, accept all). Code: companion/src/cv.ts, docx-xml.ts, word.ts, pdf-follow.ts, rules/cv-tailoring.json.
 - `docs/mobile.md` — The phone: the extension's pages built as a website (`extension/web/`, `ON_PHONE`), served by the companion at `/app/` through `tailscale serve`, the share target, what the phone does instead of Word, forms and Claude for Windows. Code: extension/web/*, lib/platform.ts, lib/CvUpload.tsx, companion/src/phone.ts, onedrive.ts.
 - `docs/telegram.md` — Telegram: the bridge, login, sending the resume, the e-mail draft and sending. Code: companion/tg-bridge, companion/src/telegram*.ts, mail-draft.ts, extension/lib/TelegramSend.tsx.
 

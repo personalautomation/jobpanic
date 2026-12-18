@@ -1,0 +1,35 @@
+// The PDF follows the copy (the user's decision, 2026-12-18): a copy accepted ("Accept all changes", `readyAt`) and edited
+// after it, in Word on the phone through OneDrive (docs/mobile.md) or in Word here, is newer than its PDF; once a minute
+// the companion runs "Accept all changes" on it again (Word here: it saves the copy, then writes the PDF), so what goes out
+// is what was edited. Not after the application went out: that PDF is the one sent.
+import fs from 'node:fs';
+import path from 'node:path';
+import { messageOf } from '../../shared/problems.ts';
+import { listApplications } from './applications.ts';
+import { inFolderOrder, rootDirOf } from './routes/common.ts';
+import { savedSettings } from './saved-settings.ts';
+import { acceptAll } from './word.ts';
+
+const mtime = (f: string) => (fs.existsSync(f) ? fs.statSync(f).mtimeMs : 0);
+/** The copy's time tried last: one that Word could not turn into a PDF is not tried again every minute. */
+const tried = new Map<string, number>();
+
+async function follow(): Promise<void> {
+  for (const { folder, app } of listApplications(rootDirOf(savedSettings() ?? {}))) {
+    if (!app.readyAt || app.status === 'applied' || !/\.docx$/i.test(app.cvFile ?? '')) continue;
+    const docx = path.join(folder, app.cvFile);
+    const at = mtime(docx);
+    if (at <= mtime(docx.replace(/\.docx$/i, '.pdf')) + 2000 || tried.get(docx) === at) continue;
+    tried.set(docx, at);
+    try {
+      await inFolderOrder(folder, () => acceptAll(docx));
+      console.log(`PDF made again after an edit: ${path.basename(folder)}`);
+    } catch (e) {
+      console.error(`PDF not made again after an edit: ${messageOf(e)}`);
+    }
+  }
+}
+
+export function followPdfs(): void {
+  setInterval(() => void follow().catch((e) => console.error(`PDF follow: ${messageOf(e)}`)), 60_000).unref();
+}
