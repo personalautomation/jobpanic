@@ -23,6 +23,9 @@ On your own computer only:
   (🔍 Audit), your marks of vacancies without a folder, the Hirify queue's state, each analysis's state (its details, the original posting found, what Hirify revealed) and the template a resume copy was made from; and a copy of it in your Windows Documents folder
   (`Documents\JobPanic\jobpanic.db`; when OneDrive backs Documents up, it is in your OneDrive too).
 
+- on your phone, only when you use JobPanic there (docs/mobile.md): the app's browser storage (IndexedDB), the same
+  copies as the extension's, your settings and keys among them (taken from the companion on this computer).
+
 You can delete any of it at any time: remove the extension, the folder, `~/.local/state/jobpanic` and `Documents\JobPanic`.
 
 ## What leaves your computer
@@ -55,6 +58,12 @@ To services you set up yourself:
   computer and sent nowhere, except what the mail check reads as letters (to Claude, above): the bot's messages that name
   no vacancy, and the messages written to you in the chats linked to your vacancies.
 
+- **Tailscale**, only when you open JobPanic on your phone (docs/mobile.md): the phone reaches the companion on this
+  computer through your own Tailscale network (`tailscale serve`), encrypted end to end between your devices, never
+  open to the internet; the companion answers only your own Tailscale login. Tailscale's coordination server sees which
+  of your devices connect, not what they send. The pages a vacancy's link leads to, the Hirify API and the job lists are
+  then fetched by the companion on this computer for the phone, as the extension fetches them.
+
 On by default, to find a vacancy's original posting (the setting "Look for the original posting" turns it off):
 
 - **Job sites and applicant tracking systems** (Greenhouse, Lever, Ashby, Workday and others): their public job lists
@@ -69,8 +78,9 @@ For a vacancy whose analysis scores above 50 (not on LinkedIn), its application 
 - **The employer's page** is opened in a minimized window of its own, as if you had opened it; its form's questions are
   read (its "Apply" button may be pressed to get to the form). Nothing is typed into it and nothing is sent there.
 - **Claude** gets the form's questions with your "Answers for application forms", your profile and resumes and the
-  vacancy, and answers them. The answers are kept in the browser on your computer, and put into the form only when
-  you open it with the panel; the form is never sent by JobPanic.
+  vacancy, and answers them. The answers are kept in the browser on your computer and in the companion's database
+  (for the phone, which shows them to copy), and put into the form only when you open it with the panel; the form is
+  never sent by JobPanic.
 
 ## Permissions
 

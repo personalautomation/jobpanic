@@ -58,6 +58,7 @@ that makes it say other than the code does updates it in the same commit, as thi
 - `docs/forms.md` — Recorded application forms; forms prepared ahead (score > 50) and filled in. Code: extension/lib/forms.ts, form-recorder.ts, form-scan.ts, form-prep.ts, form-apply.ts, form-fill.ts, entrypoints/form-prep.ts, shared/forms.ts, shared/form-prep.ts.
 - `docs/mail.md` — Letters in Gmail: the check, matching letters to vacancies, marks, trash and labels, the audit, linking by hand. Code: companion/src/mail*.ts, gmail.ts, audit.ts, shared/mail*.ts, entrypoints/dashboard/Audit.tsx.
 - `docs/resume.md` — Resume tailoring in Word (tracked changes, templates, accept all). Code: companion/src/cv.ts, docx-xml.ts, word.ts, rules/cv-tailoring.json.
+- `docs/mobile.md` — The phone: the extension's pages built as a website (`extension/web/`, `ON_PHONE`), served by the companion at `/app/` through `tailscale serve`, the share target, what the phone does instead of Word, forms and Claude for Windows. Code: extension/web/*, lib/platform.ts, companion/src/phone.ts.
 - `docs/telegram.md` — Telegram: the bridge, login, sending the resume, the e-mail draft and sending. Code: companion/tg-bridge, companion/src/telegram*.ts, mail-draft.ts, extension/lib/TelegramSend.tsx.
 
 ## Interface language: two versions, always (Russian and English)
@@ -147,6 +148,7 @@ settings too: its default is the user's real folder; and `JOBPANIC_DB` (its own 
 Only our extension may call the companion: the first `chrome-extension://` origin is pinned in
 `~/.config/jobpanic/allowed-origins.json` (or set `JOBPANIC_EXTENSION_IDS`); requests without an Origin
 (curl, local tools) are allowed, web pages and other extensions get 403. Delete the file to re-pin.
+Through Tailscale (the phone, docs/mobile.md) only the pinned login (`~/.config/jobpanic/phone.json`) from the app's address.
 
 ## Session logs (use them to improve the prompts)
 `C:\Users\<user>\Downloads\JobPanic\sessions\<date_time>_<company>_<title>\` (from WSL: `/mnt/c/Users/<user>/Downloads/JobPanic/sessions/`), one folder per analysis: `prompt-system.md`,
@@ -174,6 +176,8 @@ then re-run old vacancies to compare (POST the analysis's text, `cd companion &&
   `npx wxt build` (build:win does it too), then `node scripts/cdp.mjs reload|open|shot|eval` from `extension/`: the
   chrome-devtools MCP refuses extension pages unless started with `--categoryExtensions`. It talks to the real companion:
   a click there changes the user's real data (marks, outcomes, folders, Gmail).
+- The phone (docs/mobile.md): `cd extension && npm run build:web` (build:win does it too); open `https://<node>.ts.net:7878/` on the phone. A user-facing
+  string of the extension shows there too; a laptop-only action is hidden with `ON_PHONE`.
 - `cd extension && npx tsc --noEmit && npm run build:win` builds into `C:\Users\<user>\Downloads\JobPanic\extension`
   (Chrome loads it unpacked from there). «⟳ Обновить» only where the code changed (the user's decision, 2026-12-08;
   `lib/BuildBadge.tsx`, `lib/version.ts`, `stamp` in `wxt.config.ts`): after the build each page gets the hash of its HTML,

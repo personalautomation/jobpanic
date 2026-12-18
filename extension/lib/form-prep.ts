@@ -19,6 +19,7 @@ import { logProblem } from './problems.ts';
 import type { Settings } from './settings.ts';
 import { waitForLoad } from './source.ts';
 import * as store from './store.ts';
+import { ON_PHONE } from './platform.ts';
 
 export interface PrepDeps {
   /** The vacancy was sent or given an outcome: nothing to prepare. */
@@ -213,6 +214,7 @@ let again = false;
 
 /** Prepares what there is to prepare, one at a time; called again while it works, it looks once more at the end. */
 export function prepareForms(s: Settings, deps: PrepDeps): Promise<void> {
+  if (ON_PHONE) return Promise.resolve(); // no tabs to open there: the laptop's come through the companion (engine.ts syncPreps)
   if (running) {
     again = true;
     return running;

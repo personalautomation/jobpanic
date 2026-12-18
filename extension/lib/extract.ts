@@ -101,7 +101,8 @@ export function capturePage(withHtml = false): PageCapture {
     // The description block: one of the known ones can be just the "About the job" heading while the
     // text sits next to it (LinkedIn changes its markup). From that heading, climb until the block holds
     // more than the heading itself, but not the whole page.
-    const known = ['#job-details', '.jobs-description__content', '.jobs-description-content__text', '.jobs-box__html-content']
+    // The last two: the page LinkedIn shows without a login (the phone's, fetched by the companion: docs/mobile.md).
+    const known = ['#job-details', '.jobs-description__content', '.jobs-description-content__text', '.jobs-box__html-content', '.show-more-less-html__markup', '.description__text']
       .flatMap((s) => [...doc.querySelectorAll(s)]);
     const heading = [...doc.querySelectorAll('h1, h2, h3, strong, span')].find((h) => /^(about the job|о вакансии)$/i.test(text(h)));
     let up: Element | null | undefined = heading;
@@ -115,9 +116,10 @@ export function capturePage(withHtml = false): PageCapture {
       '.jobs-unified-top-card',
       '.job-details-jobs-unified-top-card__primary-description-container',
       '.jobs-details__main-content > div:first-child',
+      '.top-card-layout__entity-info',
     ]);
-    const title = text(first(['.job-details-jobs-unified-top-card__job-title', '.jobs-unified-top-card__job-title', 'h1']));
-    const company = text(first(['.job-details-jobs-unified-top-card__company-name', '.jobs-unified-top-card__company-name']));
+    const title = text(first(['.job-details-jobs-unified-top-card__job-title', '.jobs-unified-top-card__job-title', '.top-card-layout__title', 'h1']));
+    const company = text(first(['.job-details-jobs-unified-top-card__company-name', '.jobs-unified-top-card__company-name', '.topcard__org-name-link']));
     if (selection) return { ...base, title, company, header: text(top), description: selection, source: 'selection' };
     if (desc) return { ...base, title, company, header: text(top), description: text(desc), source: 'linkedin' };
   }

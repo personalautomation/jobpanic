@@ -29,6 +29,7 @@ import { History } from './History.tsx';
 import { searchedSources, unfinishedSources } from './SourceBar.tsx';
 import { TAB_ID, panelTab, waitTabComplete } from './tab.ts';
 import { messageOf } from '../../../shared/problems.ts';
+import { ON_PHONE } from '../../lib/platform.ts';
 
 /** The companion's copy of an analysis just made: the answer of its saving (a repeat of itself only when another flush sent it). */
 const savedAnswer = (clientId: string, page: PageCapture, since?: string): Promise<Checked> =>
@@ -151,7 +152,7 @@ export default function App() {
       const id0 = tab.id;
       const read = async () => (await browser.scripting.executeScript({ target: { tabId: id0 }, func: capturePage }))[0]?.result;
       let seen = await read();
-      for (let t = 0, same = 0; seen && seen.source !== 'selection' && !isLinkedIn(seen.url) && !isGmail(seen.url) && t < 30; t++) {
+      for (let t = 0, same = 0; !ON_PHONE && seen && seen.source !== 'selection' && !isLinkedIn(seen.url) && !isGmail(seen.url) && t < 30; t++) {
         await new Promise((r) => setTimeout(r, 500));
         if (no !== runNo.current) return;
         const before = seen.description.length;

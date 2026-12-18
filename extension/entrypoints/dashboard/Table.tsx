@@ -14,6 +14,7 @@ import { loadSettings } from '../../lib/settings.ts';
 import { reachedLabel, stepDetail } from '../../lib/stage.ts';
 import { StateBadge } from '../../lib/vacancy-state.tsx';
 import { focusLabel, lastLabel, todoText } from './common.ts';
+import { ON_PHONE } from '../../lib/platform.ts';
 
 /** The cost of the vacancy, as History counts it. */
 function Cost({ v }: { v: Vacancy }) {
@@ -51,7 +52,7 @@ function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolea
   return (
     <div className="row acts">
       {/* The folder first: the user's decision. */}
-      {v.folder && online && (
+      {v.folder && online && !ON_PHONE && (
         <MarkButton id={v.id} failed="vacancy folder not opened" on={false} label="📂" title={tr('Открыть папку вакансии с резюме', 'Open the vacancy folder with the resume')} toggle={async () => void (await openFolder(await loadSettings(), v.id))} />
       )}
       {kinds.map((kind) => (

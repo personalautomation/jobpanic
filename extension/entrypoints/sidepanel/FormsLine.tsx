@@ -10,6 +10,8 @@ import { type Confidence, type PreparedForm, prepCounts, prepForUrl, prepSite, r
 import { canonicalUrl, hostOf } from '../../../shared/urls.ts';
 import { TAB_ID } from './tab.ts';
 import { messageOf } from '../../../shared/problems.ts';
+import { ON_PHONE } from '../../lib/platform.ts';
+import { CopyButton } from './Lines.tsx';
 
 /**
  * Records the forms filled in on this panel's tab, and saves each under the analysis shown when it was begun. Without
@@ -161,13 +163,20 @@ export function PreparedLine({ prep, filled, attach }: { prep?: PreparedForm; fi
         <span className="q">
           ✍ {filled
             ? tr(`Форма заполнена: ✓ ${filled.sure} уверен, ? ${filled.unsure} проверьте, ✗ ${filled.unknown} не знаю`, `Form filled in: ✓ ${filled.sure} sure, ? ${filled.unsure} to check, ✗ ${filled.unknown} not known`)
-            : tr(`Ответы на форму готовы (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Откройте форму — заполню.`, `The form’s answers are ready (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Open the form and I fill it in.`)}
+            : ON_PHONE
+              ? tr(`Ответы на форму готовы (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Откройте форму и вставьте их.`, `The form’s answers are ready (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Open the form and paste them.`)
+              : tr(`Ответы на форму готовы (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Откройте форму — заполню.`, `The form’s answers are ready (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Open the form and I fill it in.`)}
         </span>
       </summary>
       <div className="sub">
+        {/* The phone fills in nothing (no extension there): each answer is copied and pasted (docs/mobile.md). */}
+        {ON_PHONE && (prep.formUrl || prep.startUrl) && (
+          <p><a href={prep.formUrl || prep.startUrl} target="_blank" rel="noopener">{tr('Открыть форму', 'Open the form')} ↗</a></p>
+        )}
         {prep.fields.map((f) => (
           <div key={f.key} title={f.why}>
             {MARKS[f.confidence]} {f.question || '?'}: <b>{f.answer === null ? '—' : answerText(f.answer)}</b>{' '}
+            {ON_PHONE && f.answer !== null && answerText(f.answer) && <CopyButton className="small" text={answerText(f.answer)} label="📋" doneLabel="✓" />}{' '}
             {f.key === resumeField && attach ? attach(f.why) : <span className="muted">{f.why}</span>}
           </div>
         ))}

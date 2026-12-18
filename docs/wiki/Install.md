@@ -46,6 +46,14 @@ The companion lets only this extension in: the first extension that calls it is 
 
 Planned. macOS and Linux will not get the companion (the resume needs Word).
 
+## 4. On the phone (Android, with the companion)
+The extension's pages on your phone, through your own [Tailscale](https://tailscale.com) network (the computer stays on, the companion runs):
+1. Install Tailscale on the computer (in WSL) and on the phone, signed in to the same account; turn on HTTPS certificates in Tailscale's admin console (DNS → HTTPS).
+2. In WSL: `cd ~/jobpanic/extension && npm run build:web`, then `tailscale serve --bg --https=7878 http://127.0.0.1:7878`.
+3. On the phone, open `https://<computer>.<tailnet>.ts.net:7878/` in Chrome, then ⋮ → "Add to Home screen". The first login that opens it is the only one let in (`~/.config/jobpanic/phone.json`).
+4. A vacancy: "Share" in LinkedIn or Chrome → JobPanic. When LinkedIn does not give the page, select the vacancy's text and share it.
+On the phone Word and Explorer do not open: the resume's changes and files (.docx, PDF) are on the vacancy's page, a form's prepared answers are copied one by one. Details: `docs/mobile.md`.
+
 ## Updates
 
 Download the new zip and replace the folder's content (or `git pull` and build again); the panel then shows

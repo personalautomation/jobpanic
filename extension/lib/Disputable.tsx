@@ -1,9 +1,10 @@
-import { createContext, useContext, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { type Feedback, type FeedbackField, feedbackLabel, feedbackPresets } from '../../shared/feedback.ts';
 import { q, tr } from '../../shared/i18n.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { addFeedback } from './feedback.ts';
 import { logProblem } from './problems.ts';
+import { ON_PHONE } from './platform.ts';
 
 /** The analysis the feedback is about; the panel's `Analysis` provides it. Without it the text is shown as is. */
 export const FeedbackAbout = createContext<Pick<Feedback, 'id' | 'title' | 'company'> | null>(null);
@@ -37,10 +38,21 @@ function Form({ about, field, value, className, hint, children }: Props & { abou
   const [preset, setPreset] = useState('');
   const [comment, setComment] = useState('');
   const [saved, setSaved] = useState('');
-  const onContext = (e: React.MouseEvent) => {
+  const selected = () => {
     const sel = window.getSelection();
     const inside = (n: Node | null | undefined) => !!n && !!ref.current?.contains(n);
-    const text = inside(sel?.anchorNode) && inside(sel?.focusNode) ? sel!.toString().trim() : '';
+    return inside(sel?.anchorNode) && inside(sel?.focusNode) ? sel!.toString().trim() : '';
+  };
+  // The phone has no right click (a long press selects): a text selected in it gets a button under it.
+  const [onPhone, setOnPhone] = useState('');
+  useEffect(() => {
+    if (!ON_PHONE) return;
+    const on = () => setOnPhone(selected());
+    document.addEventListener('selectionchange', on);
+    return () => document.removeEventListener('selectionchange', on);
+  }, []);
+  const onContext = (e: React.MouseEvent) => {
+    const text = selected();
     if (!text) return;
     e.preventDefault();
     // The answer and the comment stay: a selection set right does not mean typing them again.
@@ -86,7 +98,10 @@ function Form({ about, field, value, className, hint, children }: Props & { abou
           </div>
         </div>
       ) : (
-        (saved || hint) && <div className="muted small hint">{saved || hint}</div>
+        <>
+          {onPhone && !saved && <button className="small" onClick={() => (setQuote(onPhone), setSaved(''))}>✍ {tr('Не согласен', 'I disagree')}</button>}
+          {(saved || hint) && <div className="muted small hint">{saved || (ON_PHONE ? tr('Не согласны? Выделите текст долгим нажатием.', 'Disagree? Select the text with a long press.') : hint)}</div>}
+        </>
       )}
     </>
   );

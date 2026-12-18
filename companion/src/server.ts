@@ -28,6 +28,7 @@ import { sourceRoutes } from './routes/source.ts';
 import { vacancyRoutes } from './routes/vacancy.ts';
 import { hirifyRoutes } from './routes/hirify.ts';
 import { formsRoutes } from './routes/forms.ts';
+import { phoneAllowed, phoneRoutes, viaTailnet } from './phone.ts';
 
 const app = new Hono();
 
@@ -73,9 +74,11 @@ function originAllowed(origin: string | undefined): boolean {
   console.log(`Pinned extension origin ${origin} in ${ORIGINS_FILE}`);
   return true;
 }
-app.use('*', cors({ origin: (o) => (originAllowed(o) ? o : null) }));
+app.use('*', cors({ origin: (o) => (o.startsWith('chrome-extension://') && originAllowed(o) ? o : null) }));
 app.use('*', async (c, next) => {
-  if (!originAllowed(c.req.header('origin'))) return c.json({ error: 'forbidden origin' }, 403);
+  const h = (n: string) => c.req.header(n);
+  // Through Tailscale (the phone, src/phone.ts): only the pinned user, from the app's own address.
+  if (viaTailnet(h) ? !phoneAllowed(h) : !originAllowed(h('origin'))) return c.json({ error: 'forbidden origin' }, 403);
   await next();
 });
 // Messages, the report and the model's justifications in the extension's interface language (default Russian).
@@ -122,6 +125,7 @@ sourceRoutes(app);
 vacancyRoutes(app);
 hirifyRoutes(app);
 formsRoutes(app);
+phoneRoutes(app);
 
 /** A problem found at the start, one entry a day (not one a restart); never a vacancy's name. */
 function startProblem(what: string, error: string): void {

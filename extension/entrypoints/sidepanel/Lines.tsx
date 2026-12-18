@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { ON_PHONE } from '../../lib/platform.ts';
+import { vacancyPage } from '../../lib/ApplicationInfo.tsx';
 import {
   type Answer,
   type CvTemplate,
@@ -95,6 +97,8 @@ export function CvLine({ a, below, sessionId, file, other, onReady, likely }: {
 }) {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
+  // On the phone Word does not open: the changes and the files are on the vacancy's page (docs/mobile.md).
+  const [made, setMade] = useState(false);
   const prepare = async (e: React.MouseEvent, template?: CvTemplate) => {
     // Both are in the line's <summary>: a click must not open it.
     e.preventDefault();
@@ -106,6 +110,7 @@ export function CvLine({ a, below, sessionId, file, other, onReady, likely }: {
       const r = await prepareCv(await loadSettings(), sessionId, template);
       // Only what the user must know: e.g. the job titles were left as they are (unusual position).
       setMsg(r.note ?? '');
+      setMade(true);
       onReady(r.application);
     } catch (err) {
       void logProblem('resume not prepared', err, { sessionId });
@@ -120,12 +125,20 @@ export function CvLine({ a, below, sessionId, file, other, onReady, likely }: {
       <a
         href="#"
         className={likely ? 'cvlink pulse' : 'cvlink'}
-        title={tr('Создать папку вакансии, скопировать туда мастер-резюме и открыть в Word', 'Create the vacancy folder, copy the master resume there and open it in Word')}
+        title={ON_PHONE
+          ? tr('Создать папку вакансии и подготовить в ней резюме (на ноутбуке)', 'Create the vacancy folder and prepare the resume in it (on the laptop)')
+          : tr('Создать папку вакансии, скопировать туда мастер-резюме и открыть в Word', 'Create the vacancy folder, copy the master resume there and open it in Word')}
         onClick={(e) => prepare(e)}
       >
         {file || tr('резюме', 'resume')} ✎
       </a>
       {msg && <span className="muted small"> {msg}</span>}
+      {ON_PHONE && made && (
+        <>
+          {' '}
+          <a href={vacancyPage(sessionId)} onClick={(e) => e.stopPropagation()}>{tr('Правки и файл →', 'Changes and file →')}</a>
+        </>
+      )}
     </>
   );
   const switchButton = other && (

@@ -42,6 +42,7 @@ import { SourceBar } from './SourceBar.tsx';
 import { TAB_ID } from './tab.ts';
 import { scoreOnPage } from '../../lib/score-on-page.ts';
 import { Disputable, FeedbackAbout } from '../../lib/Disputable.tsx';
+import { ON_PHONE } from '../../lib/platform.ts';
 
 /** What an analysis is doing. companion: it asks Claude (with a key only when the API refused the browser). */
 export type LoadingStep = 'page' | 'follow' | 'repeat' | 'claude' | 'companion' | 'reveal' | 'check';
@@ -128,7 +129,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
   const actions = hasCv ? (
     <div className="accept-row">
       <AcceptButton sessionId={d.sessionId} app={app!} onChange={setApp} />
-      {app!.readyAt && <CopyCvPathButton app={app!} />}
+      {app!.readyAt && !ON_PHONE && <CopyCvPathButton app={app!} />}
       <AppliedButton sessionId={d.sessionId} app={app} onChange={setApp} />
       {/* The companion knows every contact (also those Hirify gave); it shows nothing when there is none. */}
       {app!.readyAt && <TelegramSend sessionId={d.sessionId} onChange={setApp} />}
@@ -371,8 +372,9 @@ function ScoreRing({ url, score, failed, slot, decided }: { url: string; score: 
   const tone = toneOf(value);
   // In the side panel the card opened by itself goes onto the job page, beside the panel (lib/score-on-page.ts): here it
   // would cover the banners under the title. The Hirify window has its own place for it (`slot`).
-  const onPage = !slot && !!TAB_ID && !decided;
-  const [shown, setShown] = useState(!decided && !onPage);
+  const onPage = !slot && !!TAB_ID && !decided && !ON_PHONE;
+  // The phone has no job page beside the panel: the card, which would cover the answers, opens only when asked.
+  const [shown, setShown] = useState(!decided && !onPage && !ON_PHONE);
   const [hover, setHover] = useState(false);
   const [pinned, setPinned] = useState(false);
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);

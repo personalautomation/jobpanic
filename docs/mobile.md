@@ -1,0 +1,58 @@
+# JobPanic on the phone (the user's decisions, 2026-12-17/18)
+
+The whole extension on the user's Android phone, as far as a phone allows. The laptop is on, the companion runs and
+Tailscale is on (the user's word): the phone always works through the companion. Plan: `~/.claude/plans/jobpanic-mobile.md`.
+Variants weighed (2026-12-18): a separate mobile UI (two interfaces to keep), the laptop's Chrome driven from the phone
+(may be added later for LinkedIn only), a cloud server (no: no servers), a Telegram bot (no: no Bot API). Chosen: the
+extension's own pages built as a website.
+
+## Access
+- `tailscale serve --bg --https=7878 http://127.0.0.1:7878` (once; it persists): `https://<node>.ts.net:7878`, the
+  tailnet only (the node's root `/` is another service's). The companion still listens on 127.0.0.1.
+- A request through serve carries `Tailscale-User-Login` (`viaTailnet` in `companion/src/phone.ts`): it passes only with
+  the pinned login (`~/.config/jobpanic/phone.json`, the first one; delete it to re-pin) and from the app's own address.
+  A request made on the laptop is checked as before (`allowed-origins.json`).
+- `fromPhone(c)`: nothing is opened on the laptop's screen for the phone (Word on the q8 click, Explorer on accept).
+
+## The app (`extension/web/`, `npm run build:web` into `.output/web`; `build:win` makes it too)
+- The pages of `entrypoints/` built by Vite with `base: /app/`, served by the companion at `/app/` (`dashboard.html` is
+  the start). The same code: `web/vite.config.ts` puts `import { browser } from 'web/browser.ts'` into every module that
+  uses `browser.*` (as WXT does), and defines `ON_PHONE` (`lib/platform.ts`) true; it is false in the extension.
+- `web/browser.ts`, the extension's API as the pages use it:
+  - storage (local, session): IndexedDB (`web/kv.ts`); its changes go to the app's other pages over a BroadcastChannel;
+  - no background: the engine (`lib/engine.ts`) runs in the page that asks; at a page's start what the background does
+    at its own (the log of problems sent, a sync);
+  - the paid calls (`analyze`, `web`) are left to the companion, as when the API refuses the browser: a page left for
+    another app may be stopped, the companion finishes them. The chat streams in the page (its turns are kept anyway);
+  - the settings are the companion's copy (`/settings/saved`, keys included) over the phone's own, the companion's address
+    the page's;
+  - a page of the app opens in place (the phone's Back returns), another address in a new tab;
+  - cross-origin fetches the browser cannot make (Hirify API, ATS job lists, the vacancy's page) go through the companion's
+    `/proxy` (https only, the phone only; `web/proxy.ts`); the Anthropic API is called directly;
+  - side panel, windows, form scripts: nothing; webNavigation, webRequest, alarms: undefined (the code checks them).
+- An installed PWA (`web/static/manifest.webmanifest`, a service worker that keeps nothing) with a share target.
+
+## Analysing a vacancy
+- "Share" in LinkedIn, Chrome, Telegram… → `share.html` (the link, else the first link in the text) → the panel,
+  `sidepanel.html?tabId=1&url=…&text=…`. Opened without them (🔎 «Разобрать вакансию» on the dashboard): a field for a
+  link or a text.
+- The panel's "tab" is the vacancy (`web/vacancy-tab.ts`): the companion fetches the page, scripts and frames dropped, it
+  is laid out in a hidden sandboxed frame (no script of it runs), and the extension's own `capturePage` (found by its
+  name: the build is not minified) reads it with the frame's document and the page's address in place of its globals.
+  The text shared, when long enough to be the vacancy (300+ characters without links), is put into the frame and
+  selected: the capture takes it as a selection. LinkedIn without a login: `.show-more-less-html__markup` (lib/extract.ts);
+  it often answers 429, then the panel says to share the selected text.
+- Then everything as in the side panel: a repeat at once, the analysis by the companion, marks, the resume, letters.
+  The score's card opens only when asked (no job page beside it; it would cover the answers).
+
+## What the phone does otherwise
+- Resume: the q8 link builds the copy on the laptop (no Word opens) and offers «Правки и файл →», the vacancy's page,
+  with the changes and ⬇ .docx / ⬇ PDF (`/sessions/:id/cv/file`). «Принять все правки» runs Word on the laptop as before.
+- Forms: no recording or filling. The forms prepared ahead by the laptop's browser come through the companion (docs/forms.md)
+  and are shown with 📋 at each answer and «Открыть форму ↗».
+- Disputing a text: a long press selects it, «✍ Не согласен» under it opens the form.
+- Not on the phone: «Продолжить в Claude», «Разобрать фидбек», the folder (📂), opening files on the laptop, the path to copy.
+
+## Updates
+`npm run build:web` (or `build:win`) is enough: the pages are read anew (no-cache), their scripts are named by content.
+No «⟳ Обновить» there (`build.json` names no page). The companion is restarted only for its own changes.

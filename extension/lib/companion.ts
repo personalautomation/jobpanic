@@ -294,6 +294,24 @@ export const addManual = (s: Settings, application: ManualApplication, choice?: 
 export const saveNote = (s: Settings, id: string, note: Pick<Note, 'id' | 'text'>) =>
   inSession<{ notes: Note[]; application: Application | null }>(s, id, 'notes', { note });
 
+/** The resume's copy (docx) or its PDF, saved by the browser: on the phone, where Word and Explorer are not (docs/mobile.md). */
+export async function downloadCv(s: Settings, id: string, kind: 'docx' | 'pdf'): Promise<void> {
+  const path = `/sessions/${encodeURIComponent(id)}/cv/file`;
+  const r = await fetch(urlOf(s, path), {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', [LANG_HEADER]: getLang() },
+    body: JSON.stringify({ ...folders(s), kind }),
+  }).catch(() => null);
+  if (!r) throw new CompanionOffline(tr('Нет связи с companion.', 'No connection to the companion.'));
+  if (!r.ok) throw companionError(path, r.status, await r.json().catch(() => null));
+  const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/.exec(r.headers.get('content-disposition') ?? '')?.[1] ?? `resume.${kind}`);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(await r.blob());
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+}
+
 export const openFolder = (s: Settings, id: string) =>
   inSession<{ ok: true }>(s, id, 'open-folder');
 

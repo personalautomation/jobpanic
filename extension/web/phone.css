@@ -1,0 +1,10 @@
+/* The phone's own (docs/mobile.md): the extension's styles are for a laptop's window and the side panel. */
+html, body { overflow-x: clip; }
+/* A hint is never wider than the screen. */
+.tip { max-width: calc(100vw - 32px); white-space: normal; }
+/* A narrow table scrolls rather than breaking its words letter by letter. */
+table td, table th { overflow-wrap: normal; word-break: normal; hyphens: auto; }
+.charts > *, .card:has(> table) { overflow-x: auto; }
+/* Fingers, not a mouse. */
+button, .chip { min-height: 36px; }
+.share-page textarea { font-size: 16px; }

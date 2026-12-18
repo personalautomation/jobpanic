@@ -16,6 +16,7 @@ import { loadSettings } from '../../lib/settings.ts';
 import { AppliedButton } from './Lines.tsx';
 import { messageOf } from '../../../shared/problems.ts';
 import { useAction } from '../../lib/action.ts';
+import { ON_PHONE } from '../../lib/platform.ts';
 
 /** Cost of preparing the application: all analyses of the vacancy and their searches (this one alone if no folder); none when unknown. */
 function CostLabel({ s }: { s: SessionMeta }) {
@@ -72,7 +73,7 @@ function OpenSentButton({ id }: { id: string }) {
       toggle={async () => {
         // The tab first, Explorer over it; neither one's failure stops the other.
         const tab = browser.tabs.create({ url: vacancyPage(id) });
-        const folder = loadSettings().then((s) => openFolder(s, id));
+        const folder = ON_PHONE ? undefined : loadSettings().then((s) => openFolder(s, id)); // Explorer: the laptop's
         const failed = (await Promise.allSettled([tab, folder])).find((r) => r.status === 'rejected');
         if (failed) throw failed.reason;
       }}

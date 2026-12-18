@@ -8,6 +8,7 @@ import { getLang } from '../../shared/i18n.ts';
 import { FORMS_PORT, type PanelMessage, type RecorderMessage } from './form-recorder.ts';
 import { watchTraffic } from './form-traffic.ts';
 import { logProblem } from './problems.ts';
+import { ON_PHONE } from './platform.ts';
 
 /** A page no extension can read, or one that is gone by now. */
 const NO_PAGE = /cannot access|cannot be scripted|no tab with|no frame with|frame with id|no document|document .*(?:removed|not)|was (?:removed|closed)|error page/i;
@@ -39,7 +40,7 @@ export function watchForms(
   // A new build's panel before the extension is reloaded: Chrome still has the old manifest, without this permission.
   // An error thrown here would take the whole panel away, with its "Update" button.
   if (!browser.webNavigation) {
-    onError(new OldBackground());
+    if (!ON_PHONE) onError(new OldBackground()); // the phone has no tabs to watch: its forms are answers to copy
     return Object.assign(() => {}, { fill: () => {}, attach: () => {} });
   }
   let plan: PreparedField[] | undefined;

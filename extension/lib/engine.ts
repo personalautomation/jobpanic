@@ -7,7 +7,8 @@ import { type ModelResult, renderReport, resultSchema } from '../../shared/analy
 import { builtInRule, editRules, keepConfig, loadUserConfig, storedConfig } from './user-config.ts';
 import { config } from '../../shared/config.ts';
 import { boardCandidates } from './boards.ts';
-import { type ModelFormReply, PREP_DAYS, formSchema, prepForUrl } from '../../shared/form-prep.ts';
+import { type ModelFormReply, PREP_DAYS, type PreparedForm, formSchema, prepForUrl } from '../../shared/form-prep.ts';
+import { ON_PHONE } from './platform.ts';
 import { type PrepDeps, prepareForms, wantPrep } from './form-prep.ts';
 import { type SentBefore, isNamed, sentTo } from '../../shared/company.ts';
 import { callApi, chatParams, checkRefusal } from '../../shared/api.ts';
@@ -406,12 +407,27 @@ async function sync(s: Settings): Promise<boolean> {
     if (!(await pullMemory(s))) return false;
     if (!(await fetchHistory(s))) return false;
     if (!(await syncUserData(s))) return false;
+    await syncPreps(s);
     // For chats without the companion: the prompt and Claude's answer of every saved analysis.
     const have = new Set(await store.listContextIds());
     const missing = (await store.listVacancies()).filter((v) => v.id !== v.clientId && !have.has(store.stableId(v)));
     for (let i = 0; i < missing.length; i += 25) if (!(await fetchContexts(s, missing.slice(i, i + 25)))) return false;
     return true;
   }).finally(() => prepLater(s));
+}
+
+/**
+ * The forms prepared ahead (docs/forms.md) are made by the laptop's browser; its ready ones go to the companion, and the
+ * phone, which cannot prepare them, takes them from there to show their answers to copy (docs/mobile.md).
+ */
+async function syncPreps(s: Settings): Promise<void> {
+  if (ON_PHONE) {
+    const r = await companion<{ preps: PreparedForm[] }>(s, '/form-preps/list', {});
+    for (const p of r?.preps ?? []) await store.putPrep(p);
+    return;
+  }
+  const ready = (await store.listPreps()).filter((p) => p.status === 'ready');
+  if (ready.length) await companion(s, '/form-preps', { preps: ready });
 }
 
 /** The analyses made elsewhere (the Hirify queue prepared ahead, another browser), and those deleted from the log. */

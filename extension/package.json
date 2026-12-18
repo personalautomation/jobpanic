@@ -13,7 +13,8 @@
     "zip:firefox": "wxt zip -b firefox",
     "compile": "tsc --noEmit",
     "postinstall": "wxt prepare",
-    "build:win": "wxt build && bash scripts/copy-win.sh"
+    "build:win": "wxt build && vite build -c web/vite.config.ts && bash scripts/copy-win.sh",
+    "build:web": "vite build -c web/vite.config.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.19.0",

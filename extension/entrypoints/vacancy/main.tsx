@@ -6,7 +6,7 @@ import { asksOf, mailboxOf, writerOf } from '../../../shared/mail-address.ts';
 import type { Mark } from '../../../shared/marks.ts';
 import type { OpenTarget } from '../../../shared/open.ts';
 import { CopyPath, GmailLink, Letters, ResumeChanges, UNSURE_HINT, fmtDate, statusLabel } from '../../lib/ApplicationInfo.tsx';
-import { type Application, CompanionOffline, analysisIds, type SavedAnalysis, type SavedVacancy, markNow, setLetterFacts, setOutcomeIn, openFolder, openThing, saveNote, savedVacancy } from '../../lib/companion.ts';
+import { type Application, CompanionOffline, analysisIds, type SavedAnalysis, type SavedVacancy, markNow, setLetterFacts, setOutcomeIn, openFolder, openThing, saveNote, downloadCv, savedVacancy } from '../../lib/companion.ts';
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
 import { useCompanionBack } from '../../lib/companion-back.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
@@ -41,6 +41,7 @@ import { VacancyId } from '../../lib/VacancyId.tsx';
 import { JoinVacancy } from '../../lib/JoinVacancy.tsx';
 import { DecisionBar, useHold, useMarksTick } from '../../lib/DecisionBar.tsx';
 import { TelegramItem, TelegramState, useTelegramThreads } from './TelegramThreads.tsx';
+import { ON_PHONE } from '../../lib/platform.ts';
 
 const ID = new URLSearchParams(location.search).get('id') ?? '';
 /** Opened again after its tab was closed without an outcome (lib/decision.ts): it asks for one. */
@@ -350,14 +351,14 @@ function Vacancy() {
                     }} />
                   )}
                 </div>
-                {'resume' in e && e.resume && v.resume && <Changes resume={v.resume} here={here && !!a?.cvFile} />}
+                {'resume' in e && e.resume && v.resume && <Changes resume={v.resume} here={here && !!a?.cvFile} ready={!!a?.readyAt} />}
               </>
             )}
           </li>
         ))}
       </ol>
       {/* Copied but neither ready nor sent: no event to show the changes at. */}
-      {v.resume && !events.some((e) => 'resume' in e && e.resume) && <Changes resume={v.resume} here={here && !!a?.cvFile} />}
+      {v.resume && !events.some((e) => 'resume' in e && e.resume) && <Changes resume={v.resume} here={here && !!a?.cvFile} ready={!!a?.readyAt} />}
       </aside>
       <div className="vp-main">
         {main && (
@@ -551,7 +552,7 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
         {turnAction.error && <span className="no">⚠ {turnAction.error}</span>}
       </div>
       <div className="group open">
-        {app?.folder && here && (
+        {app?.folder && here && !ON_PHONE && (
           <MarkButton id={ID} failed="vacancy folder not opened" on={false} label={`📂 ${tr('Папка', 'Folder')}`} title={tr('Открыть папку вакансии с резюме', 'Open the vacancy folder with the resume')} toggle={async () => void (await openFolder(await loadSettings(), ID))} />
         )}
         {hirifyUrl && <HirifySite url={hirifyUrl} />}
@@ -607,7 +608,7 @@ function showLetter(id: string) {
 /** Opens it on the computer; only text when the companion cannot (`here`). `id`: the vacancy's, or the analysis's. */
 function OpenLink({ id, here, what, title, children }: OpenTarget & { id: string; here: boolean; title: string; children: ReactNode }) {
   const { busy, error, run } = useAction(id);
-  if (!here) return <>{children}</>;
+  if (!here || ON_PHONE) return <>{children}</>; // Explorer, Word, Notepad: the laptop's
   return (
     <>
       <a
@@ -628,10 +629,24 @@ function OpenLink({ id, here, what, title, children }: OpenTarget & { id: string
   );
 }
 
-function Changes({ resume, here }: { resume: NonNullable<SavedVacancy['resume']>; here: boolean }) {
+/** On the phone: the resume's files to download, as Word and Explorer give them on the laptop (docs/mobile.md). */
+function CvFiles({ ready }: { ready: boolean }) {
+  const { busy, error, run } = useAction(ID);
+  const get = (kind: 'docx' | 'pdf') => void run(`resume not downloaded: ${kind}`, async () => downloadCv(await loadSettings(), ID, kind));
+  return (
+    <div className="row small">
+      <button disabled={busy} onClick={() => get('docx')}>⬇ {tr('Резюме', 'Resume')} .docx</button>
+      {ready && <button disabled={busy} onClick={() => get('pdf')}>⬇ PDF</button>}
+      {error && <span className="muted"> {error}</span>}
+    </div>
+  );
+}
+
+function Changes({ resume, here, ready }: { resume: NonNullable<SavedVacancy['resume']>; here: boolean; ready: boolean }) {
   return (
     <>
       <ResumeChanges resume={resume} />
+      {here && ON_PHONE && <CvFiles ready={ready} />}
       {here && (
         <div className="small">
           <OpenLink id={ID} here={here} what="changes" title={tr('Открыть файл changes.md', 'Open the file changes.md')}>{tr('Что и почему изменено в резюме', 'What was changed in the resume and why')}</OpenLink>

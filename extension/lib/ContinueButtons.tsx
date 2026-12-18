@@ -5,6 +5,7 @@ import { continueSession } from './companion.ts';
 import { logProblem } from './problems.ts';
 import { loadSettings } from './settings.ts';
 import { messageOf } from '../../shared/problems.ts';
+import { ON_PHONE } from './platform.ts';
 
 /** The chat about the analysis in a new tab, through the API (no companion needed). */
 export function ChatButton({ id, label }: { id: string; label?: string }) {
@@ -24,6 +25,7 @@ export const openedIn = (how: string) =>
 
 /** Its message is shown next to it, or by the parent (`onMessage`). */
 export function ContinueButton({ id, onMessage }: { id: string; onMessage?: (msg: string) => void }) {
+  if (ON_PHONE) return null; // Claude for Windows opens on the laptop; the phone has the chat
   const [msg, setOwn] = useState('');
   const setMsg = onMessage ?? setOwn;
   return (

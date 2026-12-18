@@ -10,6 +10,7 @@ import { toWindowsPath } from '../config.ts';
 import { applicationOf, ensureApplication, locateCv, prepareCv } from '../cv.ts';
 import { acceptAll, openForReview, openInExplorer, showInFolder } from '../word.ts';
 import { sessionDir } from '../sessions.ts';
+import { fromPhone } from '../phone.ts';
 import { type Folders, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, takeForms, inFolderOrder, folderOfSession, jsonOr400, withWindowsFolder, bodyOf, sessionIdOf } from './common.ts';
 
 export function cvRoutes(app: Hono) {
@@ -26,7 +27,8 @@ export function cvRoutes(app: Hono) {
     const r = await inFolderOrder(folder, () => prepareCv(opts));
     // Word opens as its own queued job: the answer does not wait for Word (up to 90 s with a dialog),
     // and a close queued later by "Отклик отправлен" still comes after the open.
-    if (r.open) void inFolderOrder(folder, () => openForReview(r.file));
+    // From the phone (docs/mobile.md) nothing opens on the laptop's screen: the changes are read on the vacancy's page.
+    if (r.open && !fromPhone(c)) void inFolderOrder(folder, () => openForReview(r.file));
     return { ok: true, created: r.created, file: toWindowsPath(r.file), note: r.note, application: withWindowsFolder(r.folder, r.app) };
   }));
 
@@ -42,7 +44,7 @@ export function cvRoutes(app: Hono) {
       const { accepted, pdf } = await acceptAll(file);
       const app = setReady(folder);
       // Every click opens it: the click is how the user asks for the file to drag into the form.
-      return { accepted, pdf, app, shown: await showInFolder(file), file };
+      return { accepted, pdf, app, shown: fromPhone(c) || (await showInFolder(file)), file };
     });
     return { ok: true, accepted, pdf, shown, file: toWindowsPath(file), application: withWindowsFolder(folder, app) };
   }));
@@ -62,6 +64,18 @@ export function cvRoutes(app: Hono) {
     if (!docx || !fs.existsSync(file) || (fs.existsSync(docx) && fs.statSync(file).mtimeMs < fs.statSync(docx).mtimeMs)) return { ok: true, file: null };
     return { ok: true, file: { name: path.basename(file), data: fs.readFileSync(file).toString('base64') } };
   }));
+
+  /** The resume's copy (docx) or, once accepted, its PDF, for the phone to download (docs/mobile.md). */
+  app.post('/sessions/:id/cv/file', async (c) => {
+    const s = await bodyOf<Folders & { kind?: 'docx' | 'pdf' }>(c);
+    const sessionsDir = sessionsDirOf(s);
+    const ref = applicationOf(sessionDir(sessionsDir, sessionIdOf(sessionsDir, c.req.param('id'))!), rootDirOf(s));
+    const docx = ref?.app.cvFile ? path.join(ref.folder, ref.app.cvFile) : '';
+    const file = s.kind === 'pdf' ? docx.replace(/\.docx$/i, '.pdf') : docx;
+    if (!file || !fs.existsSync(file)) return c.json({ error: tr('Файла резюме нет.', 'There is no resume file.') }, 404);
+    const type = s.kind === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    return c.body(fs.readFileSync(file), 200, { 'content-type': type, 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(file))}` });
+  });
 
   /** Opens the vacancy folder in Explorer, with the resume selected when it is there. */
   app.post('/sessions/:id/open-folder', jsonOr400(async (c) => {
