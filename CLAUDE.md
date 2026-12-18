@@ -145,9 +145,9 @@ minified, so stacks have function names. In tests against a separate companion s
 settings too: its default is the user's real folder; and `JOBPANIC_DB` (its own database: docs/storage.md).
 
 ## Companion access
-Only our extension may call the companion: the first `chrome-extension://` origin is pinned in
-`~/.config/jobpanic/allowed-origins.json` (or set `JOBPANIC_EXTENSION_IDS`); requests without an Origin
-(curl, local tools) are allowed, web pages and other extensions get 403. Delete the file to re-pin.
+Only our extension may call the companion: the id of the manifest's `key` (`khbiflcjmbkdflllnfkcompiepmgipbo`, docs/config.md)
+and the ids listed in `~/.config/jobpanic/allowed-origins.json` (or only those of `JOBPANIC_EXTENSION_IDS`); requests without an
+Origin (curl, local tools) are allowed, web pages and other extensions get 403.
 Through Tailscale (the phone, docs/mobile.md) only the pinned login (`~/.config/jobpanic/phone.json`) from the app's address.
 
 ## Session logs (use them to improve the prompts)

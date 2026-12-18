@@ -51,32 +51,21 @@ app.use('*', async (c, next) => {
 // One that nobody caught. Hono's own handler would print its text, which can quote the request.
 app.onError((e, c) => c.json({ error: messageOf(e) }, 500));
 
-// Only our extension (and local tools without an Origin header, e.g. curl) may call the companion.
-// The first chrome-extension:// origin that calls is pinned in ORIGINS_FILE; any other extension is
-// refused afterwards. JOBPANIC_EXTENSION_IDS (comma-separated) pins explicitly. Delete the file to re-pin.
-// The id our manifest's key gives (docs/config.md) is always ours: an install pinned under its folder's id goes on after it.
-const OUR_ORIGIN = 'chrome-extension://khbiflcjmbkdflllnfkcompiepmgipbo';
+// Only our extension (and local tools without an Origin header, e.g. curl) may call the companion: the id our manifest's
+// key gives (docs/config.md), and the ids in ORIGINS_FILE (another build, such as an older one under its folder's id);
+// JOBPANIC_EXTENSION_IDS (comma-separated) instead of both. Any other extension and every web page is refused.
 const ORIGINS_FILE = path.join(os.homedir(), '.config', 'jobpanic', 'allowed-origins.json');
-function allowedOrigins(): Set<string> {
-  const env = (process.env.JOBPANIC_EXTENSION_IDS ?? '').split(',').map((x) => x.trim()).filter(Boolean);
-  if (env.length) return new Set(env.map((id) => `chrome-extension://${id}`));
-  try {
-    return new Set(JSON.parse(fs.readFileSync(ORIGINS_FILE, 'utf8')) as string[]);
-  } catch {
-    return new Set();
-  }
-}
+const OUR_ORIGIN = 'chrome-extension://khbiflcjmbkdflllnfkcompiepmgipbo';
 function originAllowed(origin: string | undefined): boolean {
   if (!origin) return true;
-  if (!origin.startsWith('chrome-extension://')) return false;
+  const env = (process.env.JOBPANIC_EXTENSION_IDS ?? '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (env.length) return env.some((id) => origin === `chrome-extension://${id}`);
   if (origin === OUR_ORIGIN) return true;
-  const pinned = allowedOrigins();
-  if (pinned.has(origin)) return true;
-  if (pinned.size) return false;
-  fs.mkdirSync(path.dirname(ORIGINS_FILE), { recursive: true });
-  fs.writeFileSync(ORIGINS_FILE, JSON.stringify([origin], null, 2) + '\n');
-  console.log(`Pinned extension origin ${origin} in ${ORIGINS_FILE}`);
-  return true;
+  try {
+    return (JSON.parse(fs.readFileSync(ORIGINS_FILE, 'utf8')) as string[]).includes(origin);
+  } catch {
+    return false;
+  }
 }
 app.use('*', cors({ origin: (o) => (o.startsWith('chrome-extension://') && originAllowed(o) ? o : null) }));
 app.use('*', async (c, next) => {

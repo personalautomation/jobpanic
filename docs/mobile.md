@@ -32,7 +32,7 @@ extension's own pages built as a website.
     "committed" come when it is there; brought to the front (the original posting found) it is opened in place as the
     panel on its address, under the tab's own id (what it was opened from is found by it, as in Chrome). A page of the app opens in place (the phone's Back returns; writes on their way are
     waited for; a page that would ask "Leave site?", as the Hirify window holding an undecided vacancy, opens it in a
-    tab of its own instead, its sessionStorage going along), the waiting page of a Hirify original as the panel on it, a window of its own (an earlier application)
+    tab of its own instead, its sessionStorage going along; one the phone refuses, the tap's activation spent, in place, asking), the waiting page of a Hirify original as the panel on it, a window of its own (an earlier application)
     too; another address in front is a new browser tab; a link in the panel that moves the job tab on the laptop opens as
     a link;
   - cross-origin fetches the browser cannot make (Hirify API, ATS job lists, the vacancy's page) go through the companion's

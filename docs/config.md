@@ -17,7 +17,7 @@ has a `key` (id `khbiflcjmbkdflllnfkcompiepmgipbo`, whatever the folder). Moving
 installing it again) is another extension with empty storage: «Сохранить данные для переноса» (settings, by the folders)
 leaves everything of `storage.local` and IndexedDB with the companion (`~/.config/jobpanic/browser-backup.json`, 600, never in
 the synced root), and the new one takes it back at its install and deletes the file (`lib/transfer.ts`; no wizard then).
-The companion always lets that id in (`OUR_ORIGIN` in server.ts), besides the one pinned. `scripts/copy-win.sh` copies the
+The companion always lets that id in (`OUR_ORIGIN` in server.ts), besides those in `allowed-origins.json`. `scripts/copy-win.sh` copies the
 build into the root folder set in the settings: a new root means loading the extension from its `extension` folder.
 
 What stays in `rules/*.md`: how to answer (format of a justification, quotes, the score, red flags and unique fit,

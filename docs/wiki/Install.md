@@ -39,8 +39,8 @@ Without the companion the resume, Word, Gmail and Telegram buttons stay unavaila
 7. Telegram (optional) needs its bridge built once: `companion/tg-bridge/build.sh` (apt packages and 20–40 minutes, see
    [docs/telegram.md](https://github.com/personalautomation/jobpanic/blob/main/docs/telegram.md)); then log in on the settings' Access tab.
 
-The companion lets only this extension in: the first extension that calls it is remembered
-(`~/.config/jobpanic/allowed-origins.json`; delete the file to pin another one).
+The companion lets only this extension in (its id is fixed by the manifest; another build's id can be added to
+`~/.config/jobpanic/allowed-origins.json`).
 
 ## 3. Companion on Windows without WSL
 
