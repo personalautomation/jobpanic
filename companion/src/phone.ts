@@ -6,7 +6,7 @@ import dns from 'node:dns/promises';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
-import type { Context, Hono } from 'hono';
+import type { Context, Hono, MiddlewareHandler } from 'hono';
 import { tr } from '../../shared/i18n.ts';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { REPO_ROOT } from './config.ts';
@@ -17,7 +17,7 @@ import type { PreparedForm } from '../../shared/form-prep.ts';
 const PREPS = 'form-preps';
 const PHONE_FILE = path.join(os.homedir(), '.config', 'jobpanic', 'phone.json');
 /** The web build (cd extension && npm run build:web). */
-export const WEB_DIR = path.join(REPO_ROOT, 'extension', '.output', 'web');
+const WEB_DIR = path.join(REPO_ROOT, 'extension', '.output', 'web');
 
 type Header = (name: string) => string | undefined;
 
@@ -67,12 +67,13 @@ export function phoneAllowed(h: Header): boolean {
 
 /** The request came from the phone: nothing is opened on the laptop's screen for it (Word, Explorer). */
 export const fromPhone = (c: Context) => viaTailnet((n) => c.req.header(n));
-const onlyPhone = fromPhone;
+/** A route the laptop's extension has no use for. */
+const phoneOnly: MiddlewareHandler = async (c, next) => (fromPhone(c) ? next() : c.json({ error: tr('только для телефона', 'only for the phone') }, 403));
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 
 export function phoneRoutes(app: Hono): void {
-  app.get('/', (c) => (onlyPhone(c) ? c.redirect('/app/dashboard.html') : c.notFound()));
+  app.get('/', (c) => (fromPhone(c) ? c.redirect('/app/dashboard.html') : c.notFound()));
   // The pages are read anew each time (an update shows at once); their scripts are named by their content.
   app.use('/app/*', async (c, next) => {
     await next();
@@ -84,8 +85,7 @@ export function phoneRoutes(app: Hono): void {
    * What a page cannot fetch from another site in a browser (no CORS there): the Hirify API, the ATS boards, a vacancy's
    * page to analyse. Only for the phone: the extension fetches them itself. https only; the answer as text.
    */
-  app.post('/proxy', async (c) => {
-    if (!onlyPhone(c)) return c.json({ error: tr('только для телефона', 'only for the phone') }, 403);
+  app.post('/proxy', phoneOnly, async (c) => {
     const b = await c.req.json<{ url: string; method?: string; headers?: Record<string, string>; body?: string }>();
     let url = URL.parse(b.url);
     const refused = () => c.json({ failed: tr('адрес не https или в своей сети', 'an address not https or in the local network') });
@@ -136,7 +136,7 @@ export function phoneRoutes(app: Hono): void {
   app.post('/form-preps/list', (c) => c.json({ preps: Object.values(readDoc<Record<string, PreparedForm>>(PREPS) ?? {}) }));
 
   /** The extension's settings the companion keeps (keys included), for the phone's first start. */
-  app.get('/settings/saved', (c) => (onlyPhone(c) ? c.json(savedSettings() ?? {}) : c.json({ error: tr('только для телефона', 'only for the phone') }, 403)));
+  app.get('/settings/saved', phoneOnly, (c) => c.json(savedSettings() ?? {}));
 }
 
 /** A page's text in its own charset (the header's, else its <meta>'s), as a browser's tab reads it. */

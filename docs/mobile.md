@@ -30,7 +30,7 @@ extension's own pages built as a website.
   - tabs (`web/tabs.ts`): tab 1 is the panel's vacancy; a tab opened in the background (the original posting's candidates,
     Hirify's other links) is a page the companion fetched, in a hidden frame; Chrome's "complete" and webNavigation's
     "committed" come when it is there; brought to the front (the original posting found) it is opened in place as the
-    panel on its address, with what it was opened from. A page of the app opens in place (the phone's Back returns; writes on their way are
+    panel on its address, under the tab's own id (what it was opened from is found by it, as in Chrome). A page of the app opens in place (the phone's Back returns; writes on their way are
     waited for), the waiting page of a Hirify original as the panel on it, a window of its own (an earlier application)
     too; another address in front is a new browser tab; a link in the panel that moves the job tab on the laptop opens as
     a link;

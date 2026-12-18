@@ -9,7 +9,7 @@
 import './phone.css';
 import * as kv from './kv.ts';
 import { patchFetch } from './proxy.ts';
-import { VACANCY_TAB, close, navigate, openInBackground, runIn, tabInfo } from './tabs.ts';
+import { VACANCY_TAB, close, navigate, openInBackground, ownPage, panelFor, runIn, tabInfo } from './tabs.ts';
 
 type Listener<A extends unknown[]> = (...a: A) => unknown;
 function event<A extends unknown[]>() {
@@ -42,9 +42,9 @@ channel.onmessage = (e) => {
 const ready: Promise<void> = (async () => {
   patchFetch();
   try {
-    const r = await fetch('/settings/saved');
+    const [r, kept] = await Promise.all([fetch('/settings/saved'), kv.getMany('local', ['settings'])]);
     const saved = r.ok ? ((await r.json()) as Record<string, unknown>) : {};
-    const own = ((await kv.getMany('local', ['settings'])).settings ?? {}) as Record<string, unknown>;
+    const own = (kept.settings ?? {}) as Record<string, unknown>;
     await kv.write('local', { settings: { ...own, ...saved, companionUrl: location.origin } });
   } catch {} // the companion off: the settings kept here
 })();
@@ -92,14 +92,16 @@ function area(name: 'local' | 'session') {
     await ready;
     const old = await write(name, items);
     const changes = Object.fromEntries(Object.entries(items).map(([k, v]) => [k, { oldValue: old[k], newValue: v }]));
-    changed(name, changes);
-    if (name === 'local') channel.postMessage({ storage: name, changes });
+    notify(changes);
   }
   async function removeItems(keys: string | string[]) {
     await ready;
     const list = typeof keys === 'string' ? [keys] : keys;
     const old = await write(name, Object.fromEntries(list.map((k) => [k, undefined])));
     const changes = Object.fromEntries(list.filter((k) => old[k] !== undefined).map((k) => [k, { oldValue: old[k] }]));
+    notify(changes);
+  }
+  function notify(changes: Record<string, Change>) {
     changed(name, changes);
     if (name === 'local') channel.postMessage({ storage: name, changes });
   }
@@ -107,7 +109,6 @@ function area(name: 'local' | 'session') {
 
 /** A page of the app (dashboard.html, vacancy.html…), at /app/. */
 const getURL = (p: string) => `${location.origin}/app${p.startsWith('/') ? '' : '/'}${p}`;
-const ownPage = (url: string) => new URL(url, location.href).origin === location.origin;
 
 /** A connection inside the page: what one end posts, the other's listeners get once `open` (the engine is loaded). */
 function portPair(name: string, open: Promise<unknown>) {
@@ -126,26 +127,16 @@ const loaded = (tabId: number, url: string) => {
   committed.fire({ tabId, frameId: 0, url });
   tabUpdated.fire(tabId, { status: 'complete', url }, tabInfo(tabId));
 };
-/** The panel on an address: the phone's tab with a panel (tabs.ts, tab 1). */
-const panelFor = (url: string) => `${getURL('/sidepanel.html')}?${new URLSearchParams({ tabId: String(VACANCY_TAB), url })}`;
 /** The waiting page of a Hirify original (lib/source.ts openOriginalTab) is a tab with a panel: here the panel on it. */
-const panelOn = (url: string) => (/\/app\/waiting\.html\?/.test(url) ? panelFor(url) : url);
+const panelOn = (url: string) => (url.startsWith(getURL('/waiting.html')) ? panelFor(url) : url);
 
-/**
- * A tab opened in the background and then brought to the front with its panel (the original posting found, lib/source.ts
- * openSourceTab): the phone shows the panel on it in place, as tab 1, with what the tab was opened from.
- */
-async function toFront(id: number): Promise<void> {
-  const tab = tabInfo(id);
-  if (!tab) return;
+/** Another page of the app in place, once the writes on their way are done. */
+async function leaveFor(url: string): Promise<void> {
   await Promise.allSettled([...writing]);
-  const from = sessionStorage.getItem(`openedFrom:${id}`);
-  if (from !== null) sessionStorage.setItem(`openedFrom:${VACANCY_TAB}`, from);
-  location.href = panelFor(tab.url);
+  location.href = url;
 }
 
 export const browser: any = {
-  web: true,
   storage: { local: area('local'), session: area('session'), onChanged: storageChanged },
   runtime: {
     id: 'web',
@@ -181,8 +172,7 @@ export const browser: any = {
   tabs: {
     async create({ url, active }: { url: string; active?: boolean }) {
       if (ownPage(url)) {
-        await Promise.allSettled([...writing]);
-        location.href = panelOn(url);
+        await leaveFor(panelOn(url));
         return { id: 0, url, windowId: 1 };
       }
       if (active === false) return tabInfo(openInBackground(url, loaded));
@@ -202,7 +192,9 @@ export const browser: any = {
     },
     async update(id: number, { url, active }: { url?: string; active?: boolean }) {
       if (url) navigate(id, url, loaded);
-      else if (active && id !== VACANCY_TAB) await toFront(id);
+      // Brought to the front with its panel (the original posting found, lib/source.ts openSourceTab): the panel on it in
+      // place, under the tab's own id, so that what it was opened from (`openedFrom:<id>`) is found as in Chrome.
+      else if (active && id !== VACANCY_TAB && tabInfo(id)) await leaveFor(panelFor(tabInfo(id)!.url, { tabId: id }));
       return tabInfo(id);
     },
     async remove(id: number) {

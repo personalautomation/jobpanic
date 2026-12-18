@@ -7,18 +7,28 @@
 import { tr } from '../../shared/i18n.ts';
 import { companionFetch } from './proxy.ts';
 
-export const VACANCY_TAB = 1;
+/** The panel's tab: 1 for a link shared, a background tab's own id when it was brought to the front (browser.ts). */
+export const VACANCY_TAB = Number(new URLSearchParams(location.search).get('tabId')) || 1;
 
 interface Page { doc: Document; url: string; failed?: string; el: HTMLIFrameElement }
 interface Tab { id: number; url: string; page?: Promise<Page> }
 
 const params = () => new URLSearchParams(location.search);
+/** A page of the app (dashboard.html, waiting.html…), not a site's. */
+export const ownPage = (url: string) => new URL(url, location.href).origin === location.origin;
+
+/** The panel on an address, as the phone's tab with a panel. */
+export function panelFor(url: string, { tabId = VACANCY_TAB, text = '' } = {}): string {
+  const p = new URLSearchParams({ tabId: String(tabId), url });
+  if (text) p.set('text', text);
+  return `${location.origin}/app/sidepanel.html?${p}`;
+}
 /** Tab 1's address: the link shared, or where the panel led it since. */
-export const vacancyUrl = () => params().get('url') ?? '';
+const vacancyUrl = () => params().get('url') ?? '';
 const sharedText = () => params().get('text') ?? '';
 
 /** The text shared, without its links, when it is long enough to be the vacancy itself (not "Check out this job"). */
-export function selectionOf(text: string): string {
+function selectionOf(text: string): string {
   const plain = text.replace(/https?:\/\/\S+/g, '').trim();
   return plain.length >= 300 ? plain : '';
 }
@@ -28,7 +38,7 @@ async function load(url: string, text = ''): Promise<Page> {
   let finalUrl = url;
   let failed: string | undefined;
   // A page of the app (the waiting page of a Hirify original) is no vacancy: nothing to fetch.
-  if (new URL(url, location.href).origin !== location.origin)
+  if (!ownPage(url))
     if (!/^https:\/\//.test(url)) failed = tr('адрес не https', 'not an https address');
     else
       try {

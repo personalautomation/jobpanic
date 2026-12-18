@@ -4,19 +4,14 @@
 import { useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
 import { mount } from '../lib/mount.tsx';
+import { panelFor } from './tabs.ts';
 
 const firstLink = (s: string) => /https?:\/\/[^\s<>"]+/.exec(s)?.[0]?.replace(/[).,;]+$/, '') ?? '';
-
-function panelFor(url: string, text: string): string {
-  const p = new URLSearchParams({ tabId: '1', url });
-  if (text) p.set('text', text);
-  return `/app/sidepanel.html?${p}`;
-}
 
 const p = new URLSearchParams(location.search);
 const sharedText = [p.get('title'), p.get('text')].filter(Boolean).join('\n');
 const sharedLink = p.get('url') || firstLink(sharedText);
-if (sharedLink) location.replace(panelFor(sharedLink, sharedText));
+if (sharedLink) location.replace(panelFor(sharedLink, { text: sharedText }));
 else mount(<Share text={sharedText} />);
 
 function Share({ text: given }: { text: string }) {
@@ -41,7 +36,7 @@ function Share({ text: given }: { text: string }) {
         <textarea rows={8} style={{ width: '100%' }} value={text} onChange={(e) => setText(e.target.value)} />
       </label>
       <p>
-        <button className="primary" disabled={!url} onClick={() => location.assign(panelFor(url, text))}>{tr('Разобрать', 'Analyse')}</button>{' '}
+        <button className="primary" disabled={!url} onClick={() => location.assign(panelFor(url, { text }))}>{tr('Разобрать', 'Analyse')}</button>{' '}
         <a href="/app/dashboard.html">{tr('Все вакансии', 'All vacancies')}</a>
       </p>
     </main>

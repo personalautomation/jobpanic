@@ -13,6 +13,16 @@ import { sessionDir } from '../sessions.ts';
 import { fromPhone } from '../phone.ts';
 import { type Folders, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, takeForms, inFolderOrder, folderOfSession, jsonOr400, withWindowsFolder, bodyOf, sessionIdOf } from './common.ts';
 
+/**
+ * The resume's PDF the user approved ("Accept all changes", `readyAt`), or '': only one made after the copy's last change
+ * (a failed export leaves an older one under the name).
+ */
+function approvedPdf(ref: ReturnType<typeof applicationOf> | undefined): string {
+  const docx = ref?.app.readyAt && ref.app.cvFile ? path.join(ref.folder, ref.app.cvFile) : '';
+  const pdf = /\.docx$/i.test(docx) ? docx.replace(/\.docx$/i, '.pdf') : '';
+  return pdf && fs.existsSync(pdf) && !(fs.existsSync(docx) && fs.statSync(pdf).mtimeMs < fs.statSync(docx).mtimeMs) ? pdf : '';
+}
+
 export function cvRoutes(app: Hono) {
   app.post('/sessions/:id/cv', jsonOr400(async (c) => {
     const s = await bodyOf<Folders & { template?: CvTemplate }>(c);
@@ -57,11 +67,8 @@ export function cvRoutes(app: Hono) {
     const s = await bodyOf<Folders>(c);
     // Found as the accept finds it: by the vacancy's other analyses too; a prep made before the session names its clientId.
     const sessionsDir = sessionsDirOf(s);
-    const ref = applicationOf(sessionDir(sessionsDir, sessionIdOf(sessionsDir, c.req.param('id'))!), rootDirOf(s));
-    const docx = ref?.app.readyAt && ref.app.cvFile ? path.join(ref.folder, ref.app.cvFile) : '';
-    const file = docx.replace(/\.docx$/i, '.pdf');
-    // Only a PDF made after the copy's last change: a failed export leaves an older one under the name.
-    if (!docx || !fs.existsSync(file) || (fs.existsSync(docx) && fs.statSync(file).mtimeMs < fs.statSync(docx).mtimeMs)) return { ok: true, file: null };
+    const file = approvedPdf(applicationOf(sessionDir(sessionsDir, sessionIdOf(sessionsDir, c.req.param('id'))!), rootDirOf(s)));
+    if (!file) return { ok: true, file: null };
     return { ok: true, file: { name: path.basename(file), data: fs.readFileSync(file).toString('base64') } };
   }));
 
@@ -72,10 +79,8 @@ export function cvRoutes(app: Hono) {
     const id = sessionIdOf(sessionsDir, c.req.param('id'));
     const ref = id ? applicationOf(sessionDir(sessionsDir, id), rootDirOf(s)) : undefined;
     const docx = ref?.app.cvFile ? path.join(ref.folder, ref.app.cvFile) : '';
-    const file = s.kind !== 'pdf' ? docx : /\.docx$/i.test(docx) ? docx.replace(/\.docx$/i, '.pdf') : '';
-    // A PDF only as /cv/pdf gives it: made after the copy's last change (a failed export leaves an older one).
-    const stale = () => s.kind === 'pdf' && (!ref?.app.readyAt || fs.statSync(file).mtimeMs < fs.statSync(docx).mtimeMs);
-    if (!docx || !fs.existsSync(docx) || !fs.existsSync(file) || stale()) return c.json({ error: tr('Файла резюме нет: для PDF нажмите «Принять все правки».', 'There is no resume file: for the PDF press “Accept all changes”.') }, 404);
+    const file = !docx || !fs.existsSync(docx) ? '' : s.kind === 'pdf' ? approvedPdf(ref) : docx;
+    if (!file) return c.json({ error: tr('Файла резюме нет: для PDF нажмите «Принять все правки».', 'There is no resume file: for the PDF press “Accept all changes”.') }, 404);
     const type = s.kind === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
     return c.body(fs.readFileSync(file), 200, { 'content-type': type, 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(file))}` });
   });
