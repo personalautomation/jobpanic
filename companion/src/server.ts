@@ -16,7 +16,7 @@ import { findMatches } from './vacancy-match.ts';
 import { syncSessions } from './session-docs.ts';
 import { type Problem, errorStack, errorText, isProblem, mergeProblems, messageOf } from '../../shared/problems.ts';
 import { refreshMainUrl } from './main-url.ts';
-import { DEFAULT_SESSIONS_DIR, PORT, toWindowsPath } from './config.ts';
+import { PORT, toWindowsPath } from './config.ts';
 import { type Folders, rootPathOf, sessionsDirOf, takeForms } from './routes/common.ts';
 import { analysisRoutes } from './routes/analysis.ts';
 import { useUserConfig } from './user-config.ts';
@@ -28,6 +28,7 @@ import { sourceRoutes } from './routes/source.ts';
 import { vacancyRoutes } from './routes/vacancy.ts';
 import { hirifyRoutes } from './routes/hirify.ts';
 import { formsRoutes } from './routes/forms.ts';
+import { transferRoutes } from './transfer.ts';
 import { phoneAllowed, phoneRoutes, viaTailnet } from './phone.ts';
 
 const app = new Hono();
@@ -94,7 +95,7 @@ app.use('*', async (c, next) => {
 
 
 app.get('/health', (c) =>
-  c.json({ ok: true, version: VERSION, sessionsDir: toWindowsPath(DEFAULT_SESSIONS_DIR) }),
+  c.json({ ok: true, version: VERSION, sessionsDir: toWindowsPath(sessionsDirOf(savedSettings() ?? {})) }),
 );
 
 /** Into <root>/logs/problems.json for Claude to read: the extension's, and the companion's own at the start. */
@@ -126,6 +127,7 @@ vacancyRoutes(app);
 hirifyRoutes(app);
 formsRoutes(app);
 phoneRoutes(app);
+transferRoutes(app);
 
 /** A problem found at the start, one entry a day (not one a restart); never a vacancy's name. */
 function startProblem(what: string, error: string): void {
@@ -146,7 +148,7 @@ const mine = (() => {
 backupOnExit();
 
 serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, (i) => {
-  console.log(`JobPanic companion on http://localhost:${i.port}, sessions: ${DEFAULT_SESSIONS_DIR}`);
+  console.log(`JobPanic companion on http://localhost:${i.port}, sessions: ${sessionsDirOf(settings)}`);
   // Analyses whose folder was deleted by hand are forgotten (one listing of the sessions folder), with the port open.
   if (mine) {
     if (syncSessions(sessionsDirOf(settings)).other)

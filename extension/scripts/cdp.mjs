@@ -5,9 +5,9 @@
 //   node scripts/cdp.mjs shot <part of the tab's URL> <file.png> [width] [full]   a screenshot (full = whole page)
 //   node scripts/cdp.mjs eval <part of the tab's URL> '<js expression>'          its value as JSON
 //   node scripts/cdp.mjs reload <part of the tab's URL>
-// The extension's id is that of its folder: .output/chrome-mv3 (see ~/.config/chrome-debug/extensions).
+// The extension's id comes from the manifest's key (wxt.config.ts), whatever its folder (.output/chrome-mv3, see ~/.config/chrome-debug/extensions).
 const PORT = process.env.CHROME_DEBUG_PORT ?? '9222';
-const EXT = 'chrome-extension://ojeekbhjhjnfpfaocfdcohkfoeeblggo/';
+const EXT = 'chrome-extension://khbiflcjmbkdflllnfkcompiepmgipbo/';
 const [cmd, a, b, c, d] = process.argv.slice(2);
 const base = `http://127.0.0.1:${PORT}`;
 

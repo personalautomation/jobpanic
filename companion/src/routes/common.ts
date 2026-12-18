@@ -1,4 +1,5 @@
 /** Helpers of more than one group of routes. */
+import { wordLink } from '../onedrive.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { Context } from 'hono';
@@ -193,7 +194,11 @@ const brief = <T,>(p: Promise<T>, ms: number, error: string) => {
 export const fromTelegram = <T,>(p: Promise<T>, ms = 60_000) => brief(p, ms, tr('Telegram отвечает слишком долго.', 'Telegram answers too slowly.'));
 
 /** An application as the extension gets it: with its folder as Windows shows it. */
-export const withWindowsFolder = (folder: string, app: Application) => ({ ...app, folder: toWindowsPath(folder) });
+/** The application as the extension gets it: its folder as Windows names it, and the copy's link for Word on the phone (onedrive.ts). */
+export const withWindowsFolder = (folder: string, app: Application) => {
+  const cvWordLink = app.cvFile ? wordLink(path.join(folder, app.cvFile)) : undefined;
+  return { ...app, folder: toWindowsPath(folder), ...(cvWordLink && { cvWordLink }) };
+};
 export const withWindowsFolders = (refs: ApplicationRef[]) => refs.map(({ folder, app }) => withWindowsFolder(folder, app));
 
 const noFolder = () => new Error(tr('У этой вакансии ещё нет папки отклика.', 'This vacancy has no application folder yet.'));

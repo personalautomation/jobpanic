@@ -130,10 +130,23 @@ const loaded = (tabId: number, url: string) => {
 /** The waiting page of a Hirify original (lib/source.ts openOriginalTab) is a tab with a panel: here the panel on it. */
 const panelOn = (url: string) => (url.startsWith(getURL('/waiting.html')) ? panelFor(url) : url);
 
-/** Another page of the app in place, once the writes on their way are done. */
+/** What asks "Leave site?" now (lib/DecisionBar.tsx holds an undecided vacancy so). */
+const asking = new Set<unknown>();
+{
+  const add = window.addEventListener.bind(window);
+  const remove = window.removeEventListener.bind(window);
+  window.addEventListener = ((type: string, f: unknown, o?: unknown) => (type === 'beforeunload' && asking.add(f), add(type, f as never, o as never))) as typeof add;
+  window.removeEventListener = ((type: string, f: unknown, o?: unknown) => (type === 'beforeunload' && asking.delete(f), remove(type, f as never, o as never))) as typeof remove;
+}
+
+/**
+ * Another page of the app, once the writes on their way are done: in place (the phone's Back returns), or, when this
+ * page would ask "Leave site?", in a tab of its own, as the laptop opens it (`storage.session`, sessionStorage, goes along).
+ */
 async function leaveFor(url: string): Promise<void> {
   await Promise.allSettled([...writing]);
-  location.href = url;
+  if (asking.size) window.open(url, '_blank');
+  else location.href = url;
 }
 
 export const browser: any = {

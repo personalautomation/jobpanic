@@ -54,6 +54,8 @@ export interface Application extends Markable {
   /** The position for the resume (the title is as in the vacancy). */
   position?: string;
   cvFile: string;
+  /** Opens the copy for editing in Word on the phone: only when the root folder is in the personal OneDrive (docs/mobile.md). */
+  cvWordLink?: string;
   /** The master the copy was made from, by its path in masterCV ("Director/CV_X.docx"; older: a bare name). */
   masterFile?: string;
   sessionIds: string[];
@@ -254,6 +256,10 @@ export async function health(s: Settings): Promise<Health | null> {
     return null;
   }
 }
+
+/** The copy edited in Word on the phone, back in the vacancy's folder (docs/mobile.md); `data` the file in base64. */
+export const uploadCv = (s: Settings, id: string, data: string) =>
+  inSession<{ application: Application }>(s, id, 'cv/upload', { data }, 60_000);
 
 export const acceptCv = (s: Settings, id: string) =>
   inSession<{ accepted: number; pdf: boolean; shown: boolean; file: string; application: Application }>(s, id, 'cv/accept');

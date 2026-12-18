@@ -151,6 +151,8 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
           below={actions}
           sessionId={d.sessionId}
           file={cvFile}
+          made={hasCv}
+          wordLink={app?.cvWordLink}
           likely={!app?.cvFile && likelyAction(d, v, app, state.at, archived) === 'apply'}
           other={app?.status === 'applied' ? undefined : otherTemplate}
           onReady={setApp}

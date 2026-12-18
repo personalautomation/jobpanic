@@ -1,4 +1,6 @@
 import { logProblem } from './problems.ts';
+import { saveForMove } from './transfer.ts';
+import { ON_PHONE } from './platform.ts';
 import { type ReactNode, useEffect, useState } from 'react';
 import { type Lang, setLang, tr } from '../../shared/i18n.ts';
 import { type UserConfig, configProblems, isConfig } from '../../shared/config.ts';
@@ -443,6 +445,7 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
         <Field label={tr('Папка логов сессий', 'Session log folder')} help={tr('Логи каждого анализа: по ним улучшаются правила.', 'The log of each analysis: the rules are improved from them.')}>
           <input value={s.sessionsDir} onChange={(e) => set('sessionsDir', e.target.value)} placeholder={tr('по умолчанию: <корневая папка подач>\\sessions', 'default: <applications root folder>\\sessions')} />
         </Field>
+        {!ON_PHONE && <MoveExtension />}
       </>
     ),
   };
@@ -542,5 +545,29 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
       {/* Its own buttons act at once, outside the form's Save. */}
       {tab === 'access' && <TelegramSettings />}
     </div>
+  );
+}
+
+/** Before the extension's folder moves (Chrome then sees another extension): its data waits with the companion (lib/transfer.ts). */
+function MoveExtension() {
+  const [msg, setMsg] = useState('');
+  const save = async () => {
+    setMsg('…');
+    try {
+      const n = await saveForMove();
+      setMsg(tr(`✓ сохранено записей: ${n}. Теперь перенесите папку и загрузите расширение оттуда: оно возьмёт их само.`, `✓ ${n} records saved. Now move the folder and load the extension from there: it takes them by itself.`));
+    } catch (e) {
+      void logProblem('browser data not saved for a move', e);
+      setMsg(tr('Не сохранено: companion выключен?', 'Not saved: is the companion off?'));
+    }
+  };
+  return (
+    <Field
+      label={tr('Перенос расширения', 'Moving the extension')}
+      help={tr('Перед тем как перенести папку расширения в другое место или поставить его заново: Chrome увидит другое расширение, с пустой памятью. Кнопка оставляет у companion всё, что расширение хранит (настройки и ключи, копию истории, очереди, отзывы); новое при установке возьмёт это само, и копия удалится.', 'Before moving the extension’s folder elsewhere or installing it again: Chrome will see another extension, with empty storage. The button leaves everything the extension keeps with the companion (settings and keys, the history’s copy, queues, feedback); the new one takes it at its install, and the copy is deleted.')}
+    >
+      <button onClick={() => void save()}>{tr('Сохранить данные для переноса', 'Save the data for a move')}</button>
+      {msg && <span className="muted small"> {msg}</span>}
+    </Field>
   );
 }

@@ -5,7 +5,7 @@
   "id": "/app/",
   "start_url": "/app/dashboard.html",
   "scope": "/app/",
-  "display": "standalone",
+  "display": "fullscreen",
   "background_color": "#ffffff",
   "theme_color": "#1f2937",
   "icons": [

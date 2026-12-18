@@ -7,7 +7,7 @@ import { tr } from '../../../shared/i18n.ts';
 import type { CvTemplate } from '../../../shared/analysis.ts';
 import { listApplications, readApplication, setReady } from '../applications.ts';
 import { toWindowsPath } from '../config.ts';
-import { applicationOf, ensureApplication, locateCv, prepareCv } from '../cv.ts';
+import { applicationOf, ensureApplication, locateCv, prepareCv, replaceCv } from '../cv.ts';
 import { acceptAll, openForReview, openInExplorer, showInFolder } from '../word.ts';
 import { sessionDir } from '../sessions.ts';
 import { fromPhone } from '../phone.ts';
@@ -40,6 +40,17 @@ export function cvRoutes(app: Hono) {
     // From the phone (docs/mobile.md) nothing opens on the laptop's screen: the changes are read on the vacancy's page.
     if (r.open && !fromPhone(c)) void inFolderOrder(folder, () => openForReview(r.file));
     return { ok: true, created: r.created, file: toWindowsPath(r.file), note: r.note, application: withWindowsFolder(r.folder, r.app) };
+  }));
+
+  /** The copy edited in Word on the phone, back in its place (docs/mobile.md): the one it replaces goes to old\. */
+  app.post('/sessions/:id/cv/upload', jsonOr400(async (c) => {
+    const s = await bodyOf<Folders & { data?: string }>(c);
+    const bytes = Buffer.from(typeof s.data === 'string' ? s.data : '', 'base64');
+    // A .docx is a zip ("PK"): a photo or a PDF picked by mistake must not take the copy's place.
+    if (bytes.length < 4 || bytes[0] !== 0x50 || bytes[1] !== 0x4b) throw new Error(tr('Это не файл .docx.', 'This is not a .docx file.'));
+    const { folder, file } = locateCv({ sessionDir: sessionDir(sessionsDirOf(s), c.req.param('id')!), rootDir: rootDirOf(s) });
+    const app = await inFolderOrder(folder, () => replaceCv(folder, file, bytes));
+    return { ok: true, application: withWindowsFolder(folder, app) };
   }));
 
   app.post('/sessions/:id/cv/accept', jsonOr400(async (c) => {

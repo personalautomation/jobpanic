@@ -21,6 +21,7 @@ import {
   readApplication,
   setMasterLines,
   setVacancyText,
+  updateApplication,
   vacancyText,
   writeApplication,
 } from './applications.ts';
@@ -309,7 +310,7 @@ export async function prepareCv(opts: {
  * built from. The copy goes first (closed in Word before): if Word still holds it, nothing has moved. The
  * others are rewritten anyway (the PDF on the next accept), so a failure to move them is not one.
  */
-async function archiveOld(folder: string, copy: string, withVacancy: boolean, sessionId?: string): Promise<void> {
+async function archiveOld(folder: string, copy: string, withVacancy: boolean, sessionId?: string, withChanges = true): Promise<void> {
   await closeDocument(copy);
   const old = path.join(folder, 'old');
   fs.mkdirSync(old, { recursive: true });
@@ -326,7 +327,7 @@ async function archiveOld(folder: string, copy: string, withVacancy: boolean, se
     throw new Error(tr(`Не удалось убрать старую копию ${path.basename(copy)} в old\\: её держит Word (например, открыт диалог). Закройте документ и нажмите ещё раз.`, `Could not move the old copy ${path.basename(copy)} to old\\: Word holds it (a dialog may be open). Close the document and press again.`));
   }
   const pdf = path.basename(copy).replace(/\.docx$/i, '.pdf');
-  for (const f of [pdf, 'changes.md'])
+  for (const f of withChanges ? [pdf, 'changes.md'] : [pdf])
     try {
       if (fs.existsSync(path.join(folder, f))) move(path.join(folder, f));
     } catch {}
@@ -335,6 +336,19 @@ async function archiveOld(folder: string, copy: string, withVacancy: boolean, se
   try {
     if (text) fs.writeFileSync(path.join(old, `vacancy ${tag}.md`), text);
   } catch {}
+}
+
+/**
+ * The copy edited elsewhere (Word on the phone, docs/mobile.md) put in place of this one: this one and its PDF go to old\,
+ * changes.md stays (what the tool changed and why still holds); not accepted until "Accept all changes" again.
+ */
+export async function replaceCv(folder: string, copy: string, bytes: Buffer): Promise<Application> {
+  await archiveOld(folder, copy, false, undefined, false);
+  fs.writeFileSync(copy, bytes);
+  return updateApplication(folder, (app) => {
+    delete app.readyAt;
+    if (app.status === 'ready') app.status = 'prepared';
+  });
 }
 
 /** Path of the tailored copy for a session (without creating anything). */

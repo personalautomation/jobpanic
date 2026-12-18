@@ -23,6 +23,11 @@ On your own computer only:
   (🔍 Audit), your marks of vacancies without a folder, the Hirify queue's state, each analysis's state (its details, the original posting found, what Hirify revealed) and the template a resume copy was made from; and a copy of it in your Windows Documents folder
   (`Documents\JobPanic\jobpanic.db`; when OneDrive backs Documents up, it is in your OneDrive too).
 
+- when you put the applications folder into your own OneDrive (optional, for editing the resume in Word on your phone):
+  OneDrive syncs it to your Microsoft account, as it does any folder of yours. JobPanic sends nothing there itself; it
+  only reads, on this computer, where your OneDrive folder is, to give Word the file's address;
+- in WSL, only while you move the extension to another folder: everything it keeps in the browser, your keys among them
+  (`~/.config/jobpanic/browser-backup.json`, readable only by your user), deleted when the moved extension has taken it;
 - on your phone, only when you use JobPanic there (docs/mobile.md): the app's browser storage (IndexedDB), the same
   copies as the extension's, your settings and keys among them (taken from the companion on this computer).
 

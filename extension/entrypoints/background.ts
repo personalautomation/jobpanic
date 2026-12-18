@@ -1,4 +1,5 @@
 import { decided, getHold, guardPage, releaseTab } from '../lib/decision.ts';
+import { restoreAfterMove } from '../lib/transfer.ts';
 import { isEmptyTab } from '../lib/empty-tab.ts';
 import type { Dashboard } from '../lib/engine-client.ts';
 import { aboutRequest, handle, serveChat } from '../lib/engine.ts';
@@ -21,8 +22,13 @@ export default defineBackground(() => {
   const sync = () => handle({ op: 'sync' }).catch((e) => logProblem('memory not synced', e));
   browser.runtime.onInstalled.addListener(sync);
   // The first install: the setup wizard (docs/config.md, phase 3).
+  // A move of the extension (lib/transfer.ts) brings everything back instead.
   browser.runtime.onInstalled.addListener(({ reason }) => {
-    if (reason === 'install') void browser.tabs.create({ url: browser.runtime.getURL('/options.html#wizard') }).catch((e) => logProblem('setup wizard not opened', e));
+    if (reason !== 'install') return;
+    void restoreAfterMove()
+      .catch((e) => (logProblem('browser data not restored', e), false))
+      .then((back) => (back ? sync() : browser.tabs.create({ url: browser.runtime.getURL('/options.html#wizard') })))
+      .catch((e) => logProblem('setup wizard not opened', e));
   });
   browser.runtime.onStartup.addListener(sync);
   // The forms prepared ahead (lib/form-prep.ts): the analyses the companion made ahead come in by themselves. An old

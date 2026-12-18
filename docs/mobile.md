@@ -31,7 +31,8 @@ extension's own pages built as a website.
     Hirify's other links) is a page the companion fetched, in a hidden frame; Chrome's "complete" and webNavigation's
     "committed" come when it is there; brought to the front (the original posting found) it is opened in place as the
     panel on its address, under the tab's own id (what it was opened from is found by it, as in Chrome). A page of the app opens in place (the phone's Back returns; writes on their way are
-    waited for), the waiting page of a Hirify original as the panel on it, a window of its own (an earlier application)
+    waited for; a page that would ask "Leave site?", as the Hirify window holding an undecided vacancy, opens it in a
+    tab of its own instead, its sessionStorage going along), the waiting page of a Hirify original as the panel on it, a window of its own (an earlier application)
     too; another address in front is a new browser tab; a link in the panel that moves the job tab on the laptop opens as
     a link;
   - cross-origin fetches the browser cannot make (Hirify API, ATS job lists, the vacancy's page) go through the companion's
@@ -39,7 +40,8 @@ extension's own pages built as a website.
     resolved, its addresses checked: `outside`), each redirect checked before it is followed; the page decoded in its charset. The Anthropic API is called directly;
   - side panel, windows, form scripts: nothing; webRequest, alarms: undefined (the code checks them); the forms' recorder
     and the forms prepared ahead do nothing when `ON_PHONE`.
-- An installed PWA (`web/static/manifest.webmanifest`, a service worker that keeps nothing) with a share target.
+- An installed PWA (`web/static/manifest.webmanifest`, a service worker that keeps nothing) with a share target, full
+  screen without the status bar (`display: fullscreen`, the user's request, 2026-12-18).
 
 ## Analysing a vacancy
 - "Share" in LinkedIn, Chrome, Telegram… → `share.html` (the link, else the first link in the text) → the panel,
@@ -62,8 +64,17 @@ extension's own pages built as a website.
   spans the screen under the tabs on «Разбор» and is hidden on «Вакансия».
 
 ## What the phone does otherwise
-- Resume: the q8 link builds the copy on the laptop (no Word opens) and offers «Правки и файл →», the vacancy's page,
-  with the changes and ⬇ .docx / ⬇ PDF (`/sessions/:id/cv/file`). «Принять все правки» runs Word on the laptop as before.
+- Resume: the q8 link builds the copy on the laptop (no Word opens). When the root folder is in the user's personal
+  OneDrive (synced by it on the laptop; the user's decision, 2026-12-18: optional, each user's own OneDrive), the line
+  offers «📝 Открыть в Word» (in a new tab: the Hirify window would ask "Leave site?"): `ms-word:ofe|u|https://d.docs.live.net/<cid>/<path>` (`cvWordLink` of the application,
+  companion/src/onedrive.ts, the account read from Windows' registry), Word on the phone edits the copy itself and OneDrive
+  brings it back when the document is closed (tested 2026-12-18; a .docx made by hand opened read-only, Word's own did not).
+  Otherwise the copy is there the line offers «⬇ .docx»
+  (to Word on the phone, `/sessions/:id/cv/file`) and «⬆ Загрузить исправленный» (below); either way «Правки ↗», the vacancy's page in a tab of its own (the Hirify window
+  holds an undecided vacancy: leaving it asks "Leave site?"), with the changes and ⬇ .docx / ⬇ PDF.
+  «⬆ Загрузить исправленный» (there and on the vacancy's page, `lib/CvUpload.tsx`, without OneDrive) sends the copy edited in Word on the
+  phone back (`/sessions/:id/cv/upload`, a .docx only): the one it replaces and its PDF go to old\, changes.md stays, and
+  the copy is not accepted until «Принять все правки» again (the PDF is made then; the user's request, 2026-12-18). «Принять все правки» runs Word on the laptop as before.
 - Forms: no recording or filling. The forms prepared ahead by the laptop's browser come through the companion (docs/forms.md)
   and are shown with 📋 at each answer and «Открыть форму ↗».
 - Disputing a text: a long press selects it, «✍ Не согласен» under it opens the form.

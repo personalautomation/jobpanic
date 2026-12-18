@@ -19,11 +19,12 @@ import {
 import { tr } from '../../../shared/i18n.ts';
 import { config, filterOf, say } from '../../../shared/config.ts';
 import { Disputable } from '../../lib/Disputable.tsx';
-import { type Application } from '../../lib/companion.ts';
+import { type Application, downloadCv } from '../../lib/companion.ts';
 import { fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { acceptCv, prepareCv, prepareFormsNow, setMark } from '../../lib/engine-client.ts';
 import { MarkButton } from '../../lib/MarkButton.tsx';
+import { CvUpload } from '../../lib/CvUpload.tsx';
 import { backAfterSent } from '../../lib/hirify-back.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { messageOf } from '../../../shared/problems.ts';
@@ -85,20 +86,36 @@ export function Line({ id, a, extra, aside, below, far }: {
  * opens it in Word for review. Then "accept all" finalizes it: no tracked changes left, tracking off, saved.
  * The small red ⇄ before the answer does the same from the other template (`other`; none once the application is sent).
  */
-export function CvLine({ a, below, sessionId, file, other, onReady, likely }: {
+export function CvLine({ a, below, sessionId, file, made: madeBefore, wordLink, other, onReady, likely }: {
   a: Answer;
   /** Applying is the likely next step (lib/likely.ts): the link pulses. */
   likely?: boolean;
   below: React.ReactNode;
   sessionId: string;
   file: string;
+  /** The vacancy's copy of the resume is there already. */
+  made?: boolean;
+  /** The copy is in OneDrive: Word on the phone edits it there (docs/mobile.md). */
+  wordLink?: string;
   other?: CvTemplate;
   onReady: (a: Application) => void;
 }) {
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  // On the phone Word does not open: the changes and the files are on the vacancy's page (docs/mobile.md).
-  const [made, setMade] = useState(false);
+  // On the phone: Word on the phone edits the copy in OneDrive when it is there, else it is downloaded and sent back; the
+  // changes are on the vacancy's page, in a tab of its own (this page may hold the vacancy: "Leave site?"; docs/mobile.md).
+  const [madeNow, setMade] = useState(false);
+  const made = madeBefore || madeNow;
+  const download = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    try {
+      await downloadCv(await loadSettings(), sessionId, 'docx');
+    } catch (err) {
+      void logProblem('resume not downloaded: docx', err, { sessionId });
+      setMsg(messageOf(err));
+    }
+  };
   const prepare = async (e: React.MouseEvent, template?: CvTemplate) => {
     // Both are in the line's <summary>: a click must not open it.
     e.preventDefault();
@@ -136,7 +153,15 @@ export function CvLine({ a, below, sessionId, file, other, onReady, likely }: {
       {ON_PHONE && made && (
         <>
           {' '}
-          <a href={vacancyPage(sessionId)} onClick={(e) => e.stopPropagation()}>{tr('Правки и файл →', 'Changes and file →')}</a>
+          {wordLink ? (
+            <a href={wordLink} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()}>📝 {tr('Открыть в Word', 'Open in Word')}</a>
+          ) : (
+            <>
+              <a href="#" onClick={download}>⬇ .docx</a>{' '}
+              <CvUpload id={sessionId} onDone={onReady} />
+            </>
+          )}{' '}
+          <a href={vacancyPage(sessionId)} target="_blank" rel="noopener" onClick={(e) => e.stopPropagation()}>{tr('Правки ↗', 'Changes ↗')}</a>
         </>
       )}
     </>

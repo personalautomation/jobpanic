@@ -86,6 +86,28 @@ async function tx<T>(mode: IDBTransactionMode, work: (s: Stores) => IDBRequest<T
   });
 }
 
+/** Every store as [key, value] pairs, for moving the extension (lib/transfer.ts). */
+export async function dumpStores(): Promise<Record<string, [IDBValidKey, unknown][]>> {
+  const out: Record<string, [IDBValidKey, unknown][]> = {};
+  await tx('readonly', (s) => {
+    for (const n of NAMES) {
+      then(s[n].getAllKeys(), (keys) => then(s[n].getAll(), (values) => (out[n] = keys.map((k, i) => [k, values[i]]))));
+    }
+  });
+  return out;
+}
+
+/** Puts back what `dumpStores` gave, over what is here (a new install: little or nothing). */
+export const restoreStores = (dump: Record<string, [IDBValidKey, unknown][]>) =>
+  tx('readwrite', (s) => {
+    for (const n of NAMES) {
+      for (const [k, v] of dump[n] ?? []) {
+        if (s[n].keyPath === null) s[n].put(v, k);
+        else s[n].put(v);
+      }
+    }
+  });
+
 /** Goes on with the request's result, in the same transaction. */
 function then<T>(request: IDBRequest<T>, next: (result: T) => unknown): void {
   request.onsuccess = () => next(request.result);

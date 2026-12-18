@@ -39,6 +39,9 @@ export default defineConfig({
   },
   manifest: {
     name: 'JobPanic',
+    // The extension's id, whatever folder it is loaded from (khbiflcjmbkdflllnfkcompiepmgipbo): without it the id is the
+    // folder's, and a moved folder is another extension with empty storage (lib/transfer.ts moves the data once).
+    key: 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqAJ6I1MiP0AxYoS3rkt2aKrLY/SrKKouMtC7go4X0EvzmkLcGluAR35988wE97LYnGQnSrpAcLAPI96EB2lXdiun5IeHuy1ruoWd/LVDJKSJgAw2XTjKGDf5ONDQfGqBCsgEbL/fQImqdEd3CPyQuG1bK1MLCkyeeM95a0rJdQKWkqUmohfbNQgEzfUpqlOlYHe1oI2rcgsVcc3QNAAn3EyKu1UZM3/sVcwnc0aydz4HxG0EQJjej3/2wQqdtS/jKA5OvHR96W+1RpzhmTZKYIAUXQxJ0x2FxLoNLsC2DTV6D2MdadDqobmoBPWhY70w1DBv2VirkvXmR1p3W6/9/QIDAQAB',
     // The repository: install options, the wiki, the quick start ("Website" in chrome://extensions).
     homepage_url: 'https://github.com/personalautomation/jobpanic',
     // Chrome allows 132 characters. Not translated (see CLAUDE.md).

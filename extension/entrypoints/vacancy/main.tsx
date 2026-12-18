@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { CvUpload } from '../../lib/CvUpload.tsx';
 import type { SavedTurn } from '../../../shared/chat.ts';
 import { tr } from '../../../shared/i18n.ts';
 import { type MailRef, type SavedLetter, fromHirifyBot, gmailUrl, inTelegram, mailKindLabel } from '../../../shared/mail.ts';
@@ -351,14 +352,14 @@ function Vacancy() {
                     }} />
                   )}
                 </div>
-                {'resume' in e && e.resume && v.resume && <Changes resume={v.resume} here={here && !!a?.cvFile} ready={!!a?.readyAt} />}
+                {'resume' in e && e.resume && v.resume && <Changes resume={v.resume} here={here && !!a?.cvFile} ready={!!a?.readyAt} wordLink={a?.cvWordLink} />}
               </>
             )}
           </li>
         ))}
       </ol>
       {/* Copied but neither ready nor sent: no event to show the changes at. */}
-      {v.resume && !events.some((e) => 'resume' in e && e.resume) && <Changes resume={v.resume} here={here && !!a?.cvFile} ready={!!a?.readyAt} />}
+      {v.resume && !events.some((e) => 'resume' in e && e.resume) && <Changes resume={v.resume} here={here && !!a?.cvFile} ready={!!a?.readyAt} wordLink={a?.cvWordLink} />}
       </aside>
       <div className="vp-main">
         {main && (
@@ -630,23 +631,29 @@ function OpenLink({ id, here, what, title, children }: OpenTarget & { id: string
 }
 
 /** On the phone: the resume's files to download, as Word and Explorer give them on the laptop (docs/mobile.md). */
-function CvFiles({ ready }: { ready: boolean }) {
+function CvFiles({ ready, wordLink }: { ready: boolean; wordLink?: string }) {
   const { busy, error, run } = useAction(ID);
   const get = (kind: 'docx' | 'pdf') => void run(`resume not downloaded: ${kind}`, async () => downloadCv(await loadSettings(), ID, kind));
   return (
     <div className="row small">
       <button disabled={busy} onClick={() => get('docx')}>⬇ {tr('Резюме', 'Resume')} .docx</button>
       {ready && <button disabled={busy} onClick={() => get('pdf')}>⬇ PDF</button>}
+      {wordLink ? (
+        <a href={wordLink} target="_blank" rel="noopener">📝 {tr('Открыть в Word', 'Open in Word')}</a>
+      ) : (
+        // The page reads the vacancy again: the copy is not accepted any more.
+        <CvUpload id={ID} onDone={() => location.reload()} />
+      )}
       {error && <span className="muted"> {error}</span>}
     </div>
   );
 }
 
-function Changes({ resume, here, ready }: { resume: NonNullable<SavedVacancy['resume']>; here: boolean; ready: boolean }) {
+function Changes({ resume, here, ready, wordLink }: { resume: NonNullable<SavedVacancy['resume']>; here: boolean; ready: boolean; wordLink?: string }) {
   return (
     <>
       <ResumeChanges resume={resume} />
-      {here && ON_PHONE && <CvFiles ready={ready} />}
+      {here && ON_PHONE && <CvFiles ready={ready} wordLink={wordLink} />}
       {here && (
         <div className="small">
           <OpenLink id={ID} here={here} what="changes" title={tr('Открыть файл changes.md', 'Open the file changes.md')}>{tr('Что и почему изменено в резюме', 'What was changed in the resume and why')}</OpenLink>

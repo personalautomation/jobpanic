@@ -12,6 +12,14 @@ sync; the companion writes it when it is newer (`changedAt`; on a tie the disk's
 when it changed, on every request; the extension gets the one in effect with `POST /config` on every sync. A handoff
 carries the configuration its prompt was built from: its answer is read by those questions. Export and import of the file on the settings page.
 
+Moving the extension (the user's decision, 2026-12-18): Chrome knows an unpacked extension by its folder, so the manifest
+has a `key` (id `khbiflcjmbkdflllnfkcompiepmgipbo`, whatever the folder). Moving an extension installed before it (or
+installing it again) is another extension with empty storage: «Сохранить данные для переноса» (settings, by the folders)
+leaves everything of `storage.local` and IndexedDB with the companion (`~/.config/jobpanic/browser-backup.json`, 600, never in
+the synced root), and the new one takes it back at its install and deletes the file (`lib/transfer.ts`; no wizard then).
+The new id must be in `~/.config/jobpanic/allowed-origins.json`. `scripts/copy-win.sh` copies the build into the root
+folder set in the settings.
+
 What stays in `rules/*.md`: how to answer (format of a justification, quotes, the score, red flags and unique fit,
 step A–E): generic, the same for everybody. What leaves `rules/`: everything about this one candidate (profile, what roles
 are "mine", the text of each question). `rules/*.local.*` stay for those who edit prompts by hand.
