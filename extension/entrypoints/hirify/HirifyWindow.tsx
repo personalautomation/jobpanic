@@ -411,12 +411,12 @@ export function HirifyWindow() {
   const scrolled = useRef({ panel: 0, vacancy: 0, apply: 0 });
   const [applyingKey, setApplyingKey] = useState<string>();
   const applyState = ON_PHONE && item && !item.mail ? entries[itemKey(item)]?.state : undefined;
-  const openedOutside = useRef<string | null | undefined>(undefined);
+  const openedOutside = useRef(new Set<string>());
   const outside = useSiteOutside(applyState?.kind === 'done' ? applyState.data : undefined, applyState?.kind === 'done' ? applyState.page.url : undefined);
   const switchTab = (to: Tab) => {
     // Once for the vacancy: back on «Отклик» again it is the tab only.
-    if (to === 'apply' && outside && openedOutside.current !== shownKey) {
-      openedOutside.current = shownKey;
+    if (to === 'apply' && outside && shownKey && !openedOutside.current.has(shownKey)) {
+      openedOutside.current.add(shownKey);
       window.open(outside, '_blank', 'noopener');
     }
     scrolled.current[tab] = window.scrollY;

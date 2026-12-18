@@ -25,8 +25,8 @@ import { PreparedLine } from '../sidepanel/FormsLine.tsx';
 const frames = new Map<string, Promise<boolean | undefined>>();
 function frameOf(url: string): Promise<boolean | undefined> {
   if (!frames.has(url)) {
-    frames.set(url, companionFetch(url).then((r) => r.frame, (e) => {
-      // A site down or refusing bots (TypeError, as fetch's) is no problem of ours: logged as expected. Asked again next time.
+    frames.set(url, companionFetch(url).then((r) => (r.frame === undefined && frames.delete(url), r.frame), (e) => {
+      // A site down or refusing bots (TypeError, as fetch's) is no problem of ours: logged as expected. Not known: asked again next time.
       void logProblem('employer site not checked for a frame', e instanceof TypeError ? withDetails(e, { expected: true }) : e, { site: hostOf(url) });
       frames.delete(url);
       return undefined;
@@ -117,8 +117,9 @@ export function ApplyTab({ d, page, app, onRevealed, setLive, onSent }: {
           : <p className="banner info small">
               {contacts.map((c, n) => {
                 const tg = telegramUsername(c);
-                const mail = /^[^\s@]+@[^\s@]+$/.test(c);
-                const href = tg ? `https://t.me/${tg}` : mail ? `mailto:${c}` : /^https?:\/\//.test(c) ? c : undefined;
+                const web = /^https?:\/\//.test(c);
+                const mail = !web && /^[^\s@/:]+@[^\s@/:]+$/.test(c);
+                const href = tg ? `https://t.me/${tg}` : web ? c : mail ? `mailto:${c}` : undefined;
                 const link = href && (mail ? <a href={href}>{c}</a> : <a href={href} target="_blank" rel="noopener">{tg ? `✈ @${tg}` : c}</a>);
                 return <span key={n}>{n > 0 && ', '}{link || c}</span>;
               })}:{' '}
@@ -137,10 +138,11 @@ function Site({ url, id, sessionId, app, onApp, onSent }: { url: string; id: str
   const [frame, setFrame] = useState<boolean | ''>();
   const [prep, setPrep] = useState<PreparedForm | null>(null);
   useEffect(() => {
-    void frameOf(url).then((f) => setFrame(f ?? ''));
+    let live = true;
+    setFrame(undefined);
+    void frameOf(url).then((f) => live && setFrame(f ?? ''));
     // The laptop's forms prepared ahead, as the companion has them now (the phone's copy waits for a full sync); one the
     // laptop is still making comes within 5 minutes, asked every 20 s.
-    let live = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     setPrep(null);
     const since = Date.now();
@@ -154,7 +156,7 @@ function Site({ url, id, sessionId, app, onApp, onSent }: { url: string; id: str
       }, (e) => void (live && logProblem('prepared form not read', e, { site: hostOf(url) })));
     ask();
     return () => ((live = false), clearTimeout(timer));
-  }, [url]);
+  }, [url, id, sessionId]);
   return (
     <>
       <div className="row apply-bar">
