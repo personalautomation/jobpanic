@@ -334,6 +334,21 @@ export async function openApplyTab(url: string, id: string, page: string): Promi
   return tab.id!;
 }
 
+/**
+ * «💻 Заполнить на компьютере» of the phone (docs/mobile.md): as `openApplyTab`, but with no click Chrome opens no side
+ * panel, so the panel runs in a tab of its own behind the form (`phone`: it tells the companion how far it got). Called
+ * by the page Chrome was given on the command line (`sidepanel.html?fill=…`), which becomes that panel.
+ */
+export async function openFillTab(url: string, id: string, page: string): Promise<void> {
+  const tab = await browser.tabs.create({ url, active: true });
+  await setOpenedFrom(tab.id!, { id, via: hostOf(page), url, at: new Date().toISOString(), sameText: true, page });
+  // A click on the icon there opens its own panel too: it fills nothing twice (only empty fields are filled).
+  await browser.sidePanel.setOptions({ tabId: tab.id!, path: `sidepanel.html?tabId=${tab.id}`, enabled: true });
+  // The panel reads the tab's address at once: it has none while the page is only asked for.
+  for (const until = Date.now() + 15_000; Date.now() < until && (await browser.tabs.get(tab.id!)).status !== 'complete'; ) await new Promise((r) => setTimeout(r, 300));
+  location.replace(`sidepanel.html?${new URLSearchParams({ tabId: String(tab.id), phone: id })}`);
+}
+
 /** Opens the original posting in a new tab with its own panel, which analyses it. */
 export async function openSourceTab(url: string, id: string, similarity: number | undefined, fromUrl: string): Promise<void> {
   const tab = await browser.tabs.create({ url, active: false });

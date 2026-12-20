@@ -17,7 +17,7 @@ import { findMatches } from './vacancy-match.ts';
 import { syncSessions } from './session-docs.ts';
 import { type Problem, errorStack, errorText, isProblem, mergeProblems, messageOf } from '../../shared/problems.ts';
 import { refreshMainUrl } from './main-url.ts';
-import { PORT, toWindowsPath } from './config.ts';
+import { EXTENSION_ORIGIN, PORT, toWindowsPath } from './config.ts';
 import { type Folders, rootPathOf, sessionsDirOf, takeForms } from './routes/common.ts';
 import { analysisRoutes } from './routes/analysis.ts';
 import { useUserConfig } from './user-config.ts';
@@ -56,12 +56,11 @@ app.onError((e, c) => c.json({ error: messageOf(e) }, 500));
 // key gives (docs/config.md), and the ids in ORIGINS_FILE (another build, such as an older one under its folder's id);
 // JOBPANIC_EXTENSION_IDS (comma-separated) instead of both. Any other extension and every web page is refused.
 const ORIGINS_FILE = path.join(os.homedir(), '.config', 'jobpanic', 'allowed-origins.json');
-const OUR_ORIGIN = 'chrome-extension://khbiflcjmbkdflllnfkcompiepmgipbo';
 function originAllowed(origin: string | undefined): boolean {
   if (!origin) return true;
   const env = (process.env.JOBPANIC_EXTENSION_IDS ?? '').split(',').map((x) => x.trim()).filter(Boolean);
   if (env.length) return env.some((id) => origin === `chrome-extension://${id}`);
-  if (origin === OUR_ORIGIN) return true;
+  if (origin === EXTENSION_ORIGIN) return true;
   try {
     return (JSON.parse(fs.readFileSync(ORIGINS_FILE, 'utf8')) as string[]).includes(origin);
   } catch {

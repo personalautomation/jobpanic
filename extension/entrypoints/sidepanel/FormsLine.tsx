@@ -3,15 +3,24 @@ import { type FormField, type FormOwner, type SavedForm, answerText, isEmpty } f
 import { tr } from '../../../shared/i18n.ts';
 import { logProblem } from '../../lib/problems.ts';
 import { formPrepFor, saveForm } from '../../lib/engine-client.ts';
-import { CompanionOffline, resumePdf } from '../../lib/companion.ts';
+import { CompanionOffline, type LaptopFill, fillOnLaptop, laptopFill, reportLaptopFill, resumePdf } from '../../lib/companion.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { type FormsWatch, watchForms } from '../../lib/forms.ts';
 import { type Confidence, type PreparedForm, prepCounts, prepForUrl, prepSite, resumeFieldOf } from '../../../shared/form-prep.ts';
 import { canonicalUrl, hostOf } from '../../../shared/urls.ts';
-import { TAB_ID } from './tab.ts';
+import { PHONE_FILL, TAB_ID } from './tab.ts';
 import { messageOf } from '../../../shared/problems.ts';
 import { ON_PHONE } from '../../lib/platform.ts';
 import { CopyButton } from './Lines.tsx';
+
+/** Tells the phone, through the companion, how far the form it asked for got (`PHONE_FILL`). */
+function toPhone(state: LaptopFill): void {
+  const id = PHONE_FILL;
+  if (!id) return;
+  loadSettings()
+    .then((s) => reportLaptopFill(s, id, state))
+    .catch((e) => void (!(e instanceof CompanionOffline) && logProblem('phone not told of the form', e)));
+}
 
 /**
  * Records the forms filled in on this panel's tab, and saves each under the analysis shown when it was begun. Without
@@ -62,7 +71,11 @@ export function useForms() {
     loadSettings()
       .then((s) => resumePdf(s, p.sessionId ?? p.id))
       .then(
-        (r) => r.file && here(p) && watch.current?.attach({ key, ...r.file }),
+        (r) => {
+          if (!r.file || !here(p)) return;
+          watch.current?.attach({ key, ...r.file });
+          toPhone({ resume: true });
+        },
         (e) => void (!(e instanceof CompanionOffline) && logProblem('resume not attached to the form', e, { site: prepSite(p) })),
       );
   }, []);
@@ -134,8 +147,12 @@ export function useForms() {
         const known = now.current.forms.find((f) => f.record.id === id);
         if (known && (Object.keys(after).length || network.length)) save({ ...known, after, network });
       },
-      setFilled,
+      (counts) => {
+        setFilled(counts);
+        toPhone({ filled: counts });
+      },
     ));
+    toPhone({ opened: true });
     // The tab's address may have come before the recorders.
     void browser.tabs.get(TAB_ID).then((t) => t.url && onTabUrl(t.url)).catch(() => {});
     return () => {
@@ -171,7 +188,10 @@ export function PreparedLine({ prep, filled, attach }: { prep?: PreparedForm; fi
       <div className="sub">
         {/* The phone fills in nothing (no extension there): each answer is copied and pasted (docs/mobile.md). */}
         {ON_PHONE && (prep.formUrl || prep.startUrl) && (
-          <p><a href={prep.formUrl || prep.startUrl} target="_blank" rel="noopener">{tr('Открыть форму', 'Open the form')} ↗</a></p>
+          <p>
+            <a href={prep.formUrl || prep.startUrl} target="_blank" rel="noopener">{tr('Открыть форму', 'Open the form')} ↗</a>{' '}
+            <FillOnLaptop id={prep.sessionId ?? prep.id} url={(prep.formUrl || prep.startUrl)!} />
+          </p>
         )}
         {prep.fields.map((f) => (
           <div key={f.key} title={f.why}>
@@ -182,6 +202,65 @@ export function PreparedLine({ prep, filled, attach }: { prep?: PreparedForm; fi
         ))}
       </div>
     </details>
+  );
+}
+
+/** How long the phone follows a form the laptop fills in: its page loads, the panel finds the answers, the resume comes. */
+const FOLLOW_MS = 3 * 60_000;
+
+/**
+ * The phone's other way (docs/mobile.md, the user's decision, 2026-12-20): the laptop's Chrome opens the form and fills
+ * it in, the resume attached; the phone shows how far it got. Sending stays the user's, on the laptop.
+ */
+function FillOnLaptop({ id, url }: { id: string; url: string }) {
+  const [state, setState] = useState<LaptopFill & { asked?: boolean; error?: string; gone?: boolean }>({});
+  useEffect(() => {
+    if (!state.asked) return;
+    let live = true;
+    const since = Date.now();
+    let timer: ReturnType<typeof setTimeout>;
+    const ask = () => void loadSettings()
+      .then((s) => laptopFill(s, id))
+      .then((r) => live && setState((was) => ({ ...was, ...r })), () => {})
+      .finally(() => {
+        if (!live) return;
+        if (Date.now() - since < FOLLOW_MS) timer = setTimeout(ask, 3000);
+        else setState((was) => ({ ...was, gone: true }));
+      });
+    ask();
+    return () => ((live = false), clearTimeout(timer));
+  }, [id, state.asked]);
+  const start = () => {
+    setState({ asked: true });
+    loadSettings()
+      .then((s) => fillOnLaptop(s, id, url))
+      .catch((e) => {
+        if (!(e instanceof CompanionOffline)) void logProblem('form not opened on the laptop', e, { sessionId: id });
+        setState({ error: messageOf(e) });
+      });
+  };
+  if (state.error) return <span className="error">{state.error} <button className="small" onClick={start}>↻</button></span>;
+  if (!state.asked)
+    return (
+      <button className="small" onClick={start} title={tr('Ноутбук откроет форму в Chrome, заполнит её и приложит резюме. Отправите вы сами, на ноутбуке.', 'The laptop opens the form in Chrome, fills it in and attaches the resume. You send it yourself, on the laptop.')}>
+        💻 {tr('Заполнить на компьютере', 'Fill in on the laptop')}
+      </button>
+    );
+  const f = state.filled;
+  return (
+    <span className="muted">
+      💻{' '}
+      {f
+        ? tr(`На ноутбуке заполнено: ✓ ${f.sure}, ? ${f.unsure}, ✗ ${f.unknown}`, `Filled in on the laptop: ✓ ${f.sure}, ? ${f.unsure}, ✗ ${f.unknown}`) +
+          (state.resume ? tr(', резюме приложено', ', the resume attached') : '') +
+          tr('. Проверьте и отправьте там.', '. Check it and send it there.')
+        : state.opened
+          ? tr('Форма открыта на ноутбуке, заполняю…', 'The form is open on the laptop, filling it in…')
+          : state.gone
+            ? tr('Ноутбук не ответил: посмотрите, открылся ли Chrome.', 'The laptop did not answer: see whether Chrome opened.')
+            : tr('Открываю на ноутбуке…', 'Opening it on the laptop…')}
+      {state.gone && <> <button className="small" onClick={start}>↻</button></>}
+    </span>
   );
 }
 

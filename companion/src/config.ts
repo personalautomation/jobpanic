@@ -3,6 +3,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { localRuleName } from '../../shared/prompt.ts';
 
+/** Our extension's origin, by the id its manifest's key gives (docs/config.md). */
+export const EXTENSION_ORIGIN = 'chrome-extension://khbiflcjmbkdflllnfkcompiepmgipbo';
 export const REPO_ROOT = path.resolve(import.meta.dirname, '..', '..');
 export const RULES_DIR = path.join(REPO_ROOT, 'rules');
 /** A rule file, or its own copy when there is one: rules/profile.local.md wins over rules/profile.md. The .local files are

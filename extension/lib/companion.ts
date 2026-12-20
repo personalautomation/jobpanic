@@ -512,3 +512,16 @@ export const telegramSend = (s: Settings, id: string, to: string[]) =>
 /** The disagreements with the model sent for review: the companion writes them into a folder of their own and opens Claude there. */
 export const reviewFeedback = (s: Settings, items: Feedback[]) =>
   request<{ how: string; folder: string }>(s, '/feedback/review', { ...folders(s), items, target: s.continueTarget });
+
+/** A form the phone asked the laptop to fill in (companion/src/phone.ts `LaptopFill`). */
+export interface LaptopFill {
+  at?: string;
+  opened?: boolean;
+  filled?: Record<'sure' | 'unsure' | 'unknown', number>;
+  resume?: boolean;
+}
+/** «💻 Заполнить на компьютере» (docs/mobile.md): the laptop's Chrome opens the form at `url` for the analysis `id`. */
+export const fillOnLaptop = (s: Settings, id: string, url: string) => inSession<{ ok: true }>(s, id, 'fill-on-laptop', { url }, 40_000);
+export const laptopFill = (s: Settings, id: string) => request<LaptopFill>(s, '/fill-on-laptop/status', { id }, getLang(), 10_000, false);
+/** The laptop's panel tells how far it got. */
+export const reportLaptopFill = (s: Settings, id: string, state: LaptopFill) => request<{ ok: true }>(s, '/fill-on-laptop/state', { id, ...state }, getLang(), 10_000, false);

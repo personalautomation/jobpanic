@@ -9,7 +9,12 @@ import path from 'node:path';
 import type { Context, Hono, MiddlewareHandler } from 'hono';
 import { tr } from '../../shared/i18n.ts';
 import { serveStatic } from '@hono/node-server/serve-static';
-import { REPO_ROOT } from './config.ts';
+import { EXTENSION_ORIGIN, REPO_ROOT } from './config.ts';
+import { metaOf } from './session-docs.ts';
+import { sessionDir } from './sessions.ts';
+import { type Folders, sessionIdOf, sessionsDirOf } from './routes/common.ts';
+import { runPowerShell } from './word.ts';
+import type { Confidence } from '../../shared/form-prep.ts';
 import { savedSettings } from './saved-settings.ts';
 import { readDoc, writeDoc } from './store.ts';
 import type { PreparedForm } from '../../shared/form-prep.ts';
@@ -69,6 +74,16 @@ export function phoneAllowed(h: Header): boolean {
 export const fromPhone = (c: Context) => viaTailnet((n) => c.req.header(n));
 /** A route the laptop's extension has no use for. */
 const phoneOnly: MiddlewareHandler = async (c, next) => (fromPhone(c) ? next() : c.json({ error: tr('только для телефона', 'only for the phone') }, 403));
+
+/** A form the phone asked the laptop to fill in, as its panel there tells: opened, what it filled, the resume attached. */
+export interface LaptopFill {
+  at?: string;
+  opened?: boolean;
+  filled?: Record<Confidence, number>;
+  resume?: boolean;
+}
+/** By the id the phone asked with; until the companion restarts: only the last minutes matter. */
+const fills = new Map<string, LaptopFill>();
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 
@@ -136,6 +151,34 @@ export function phoneRoutes(app: Hono): void {
     return c.json({ ok: true });
   });
   app.post('/form-preps/list', (c) => c.json({ preps: Object.values(readDoc<Record<string, PreparedForm>>(PREPS) ?? {}) }));
+
+  /**
+   * «💻 Заполнить на компьютере» (docs/mobile.md, the user's decision, 2026-12-20): the laptop's Chrome opens the form of
+   * the analysis `id` (its prepared form's own id) at `url`, its panel in a tab beside it fills it in and says here how
+   * far (`/fill-on-laptop/state`); the phone asks `/fill-on-laptop/status`. Nothing is sent: the user sends it on the laptop.
+   * Chrome is given the extension's page as a command-line address; it opens it in the browser running, or starts one.
+   */
+  app.post('/sessions/:id/fill-on-laptop', phoneOnly, async (c) => {
+    const b = await c.req.json<Folders & { url?: string }>();
+    const id = c.req.param('id');
+    const url = URL.parse(b.url ?? '');
+    if (!url || !/^https?:$/.test(url.protocol)) return c.json({ error: tr('нет адреса формы', 'no address of the form') }, 400);
+    const sessionsDir = sessionsDirOf(b);
+    const page = metaOf(sessionDir(sessionsDir, sessionIdOf(sessionsDir, id)!)).url;
+    const q = new URLSearchParams({ fill: url.href, id, page });
+    // In single quotes for PowerShell: a quote in the address doubled.
+    const target = `${EXTENSION_ORIGIN}/sidepanel.html?${q}`.replace(/'/g, "''");
+    fills.set(id, { at: new Date().toISOString() });
+    await runPowerShell(['-Command', `Start-Process chrome -ArgumentList '${target}'`], 'Chrome', 30_000);
+    return c.json({ ok: true });
+  });
+  app.post('/fill-on-laptop/state', async (c) => {
+    const { id, ...state } = await c.req.json<{ id: string } & LaptopFill>();
+    const was = fills.get(id);
+    if (was) fills.set(id, { ...was, ...state });
+    return c.json({ ok: true });
+  });
+  app.post('/fill-on-laptop/status', phoneOnly, async (c) => c.json(fills.get((await c.req.json<{ id: string }>()).id) ?? {}));
 
   /** The extension's settings the companion keeps (keys included), for the phone's first start. */
   app.get('/settings/saved', phoneOnly, (c) => c.json(savedSettings() ?? {}));

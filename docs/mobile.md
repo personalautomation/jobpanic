@@ -98,8 +98,16 @@ extension's own pages built as a website.
   «⬆ Загрузить исправленный» (there and on the vacancy's page, `lib/CvUpload.tsx`, without OneDrive) sends the copy edited in Word on the
   phone back (`/sessions/:id/cv/upload`, a .docx only): the one it replaces and its PDF go to old\, changes.md stays, and
   the copy is not accepted until «Принять все правки» again (the PDF is made then; the user's request, 2026-12-18). «Принять все правки» runs Word on the laptop as before.
-- Forms: no recording or filling. The forms prepared ahead by the laptop's browser come through the companion (docs/forms.md)
-  and are shown with 📋 at each answer and «Открыть форму ↗».
+- Forms: no recording or filling on the phone. The forms prepared ahead by the laptop's browser come through the companion (docs/forms.md)
+  and are shown with 📋 at each answer and «Открыть форму ↗», and beside it «💻 Заполнить на компьютере» (the user's
+  decision, 2026-12-20: an option, the copying stays): `/sessions/:id/fill-on-laptop` (companion/src/phone.ts) gives
+  the laptop's Chrome, through PowerShell's `Start-Process chrome`, the address `sidepanel.html?fill=<form>&id=&page=<the
+  analysis's>`; that page opens the form in a tab in front (`openFillTab`, lib/source.ts, linked to the analysis as
+  «↗ Откликнуться» does) and becomes its panel in a tab of its own behind it (`?tabId=…&phone=<id>`: Chrome opens a side
+  panel only on a click), which fills the form in and attaches the resume as always, and tells the companion
+  (`/fill-on-laptop/state`: opened, the counts, the resume; kept in memory). The phone asks `/fill-on-laptop/status` every
+  3 s for 3 minutes and shows it. Nothing is sent: the user sends it on the laptop (the user's decision, 2026-12-20: a
+  «Отправить» from the phone maybe later). The answers are the laptop's browser's own (its IndexedDB), as the phone's list.
 - Disputing a text: a long press selects it, «✍ Не согласен» under it opens the form.
 - Not on the phone: «Продолжить в Claude», «Разобрать фидбек», the folder (📂), opening files on the laptop, the path to copy.
 
