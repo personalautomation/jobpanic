@@ -21,6 +21,7 @@ import kotlin.concurrent.thread
  */
 class LaunchActivity : Activity() {
     private lateinit var box: LinearLayout
+    private var asking = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -34,6 +35,8 @@ class LaunchActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        // Back from another app while the address is typed: it stays.
+        if (asking) return
         if (Laptop.url(this).isEmpty()) askAddress() else check()
     }
 
@@ -47,8 +50,12 @@ class LaunchActivity : Activity() {
 
     private fun askAddress() {
         val input = EditText(this).apply { hint = "https://…ts.net:7878"; setText(Laptop.url(this@LaunchActivity)); isSingleLine = true }
+        asking = true
         show(text(getString(R.string.address)), input, button(getString(R.string.save)) {
-            Laptop.setUrl(this, input.text.toString())
+            val url = input.text.toString().trim()
+            if (!Regex("^https://[^/\\s]+$").matches(url.trimEnd('/'))) return@button input.setError("https://…ts.net:7878")
+            Laptop.setUrl(this, url)
+            asking = false
             check()
         })
     }

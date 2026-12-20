@@ -104,7 +104,8 @@ The phone's own app (optional, `android/`, docs/android.md), installed by you fr
 - *Accessibility* (a service you turn on yourself in the phone's settings): it shows ✍ over Chrome; only when you tap it
   does it read the page in front and fill in the form there with the answers prepared on your computer. A long press
   sends what the page shows (its texts, the values in its fields among them) to the companion on your computer, kept
-  in its temp folder to improve the filling. It reads no other app and sends nothing anywhere else; it never sends a form.
+  in its temp folder to improve the filling. Of other apps it sees only which one is in front (to show ✍ over Chrome
+  alone), never their content; it sends nothing anywhere else and never sends a form.
 - *Network*: only to your companion, through your Tailscale network; whether a VPN is on, to say that Tailscale is off.
 
 ## Contact

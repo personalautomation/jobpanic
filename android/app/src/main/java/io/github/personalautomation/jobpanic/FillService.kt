@@ -64,6 +64,7 @@ class FillService : AccessibilityService() {
                     params.y = startY + (e.rawY - downY).toInt()
                     wm.updateViewLayout(view, params)
                 }
+                MotionEvent.ACTION_CANCEL -> main.removeCallbacks(long)
                 MotionEvent.ACTION_UP -> {
                     val tap = !moved && e.eventTime - e.downTime < 700
                     main.removeCallbacks(long)
@@ -131,17 +132,20 @@ class FillService : AccessibilityService() {
     private fun hostOf(url: String?) = url?.substringAfter("://")?.substringBefore('/')?.removePrefix("www.")?.lowercase() ?: ""
 
     /**
-     * The prepared form of this page: the one «Открыть форму ↗» opened (in the last 6 hours) when it is of this
-     * host, else the only vacancy with a form on this host. Several and none of them opened from the app: not guessed.
+     * The prepared form of this page, pessimistic (docs/android.md): of the vacancies with a form on this host, only one
+     * whose questions are mostly on the page (`covers`: a shared ATS host, Lever's, Greenhouse's, serves many companies);
+     * the one «Открыть форму ↗» opened in the last 6 hours first, else the only one. Otherwise none: the user is asked.
      */
-    private fun prepOf(preps: JSONArray, host: String): JSONObject? {
+    private fun prepOf(preps: JSONArray, host: String, items: List<Item>): JSONObject? {
         val all = (0 until preps.length()).map { preps.getJSONObject(it) }.filter { it.optString("status") == "ready" && it.has("fields") }
-        val onHost = all.filter { p -> host.isEmpty() || listOf(p.optString("formUrl"), p.optString("startUrl")).any { hostOf(it) == host } }
+        val fit = all.filter { p ->
+            (host.isEmpty() || listOf(p.optString("formUrl"), p.optString("startUrl")).any { hostOf(it) == host }) && covers(items, fieldsOf(p))
+        }
         val prefs = Laptop.prefs(this)
         val opened = prefs.getString("prep", null)?.takeIf { System.currentTimeMillis() - prefs.getLong("prepAt", 0) < 6 * 3600_000 }
-        onHost.firstOrNull { it.optString("id") == opened || it.optString("sessionId") == opened }?.let { return it }
-        val ids = onHost.map { it.optString("sessionId").ifEmpty { it.optString("id") } }.distinct()
-        return if (ids.size == 1 && host.isNotEmpty()) onHost.maxByOrNull { it.optString("at") } else null
+        fit.firstOrNull { it.optString("id") == opened || it.optString("sessionId") == opened }?.let { return it }
+        val ids = fit.map { it.optString("sessionId").ifEmpty { it.optString("id") } }.distinct()
+        return if (ids.size == 1) fit.maxByOrNull { it.optString("at") } else null
     }
 
     private fun fieldsOf(prep: JSONObject): List<Field> {
@@ -170,10 +174,11 @@ class FillService : AccessibilityService() {
                     return@thread say(getString(R.string.no_connection, e.message ?: e.javaClass.simpleName))
                 }
                 if (code != 200) return@thread say(getString(R.string.no_connection, "HTTP $code"))
-                val prep = prepOf(JSONObject(body).getJSONArray("preps"), host(root)) ?: return@thread say(getString(R.string.which_form))
                 val found = mutableListOf<Pair<Item, AccessibilityNodeInfo>>()
                 nodes(web, found)
-                val plan = plan(found.map { it.first }, fieldsOf(prep))
+                val items = found.map { it.first }
+                val prep = prepOf(JSONObject(body).getJSONArray("preps"), host(root), items) ?: return@thread say(getString(R.string.which_form))
+                val plan = plan(items, fieldsOf(prep))
                 if (plan.done == 0 && plan.actions.isEmpty()) return@thread say(getString(R.string.nothing_found))
                 for (a in plan.actions) {
                     val node = found[a.index].second
@@ -191,6 +196,9 @@ class FillService : AccessibilityService() {
                 }
                 val left = if (plan.yourself.isEmpty()) "" else " " + getString(R.string.yourself, plan.yourself.joinToString("; ") { it.take(50) })
                 say(getString(R.string.filled, plan.done, plan.total) + left)
+            } catch (e: Exception) {
+                // An exception left in a thread ends the process, the service with it.
+                say(getString(R.string.failed, e.message ?: e.javaClass.simpleName))
             } finally {
                 busy = false
             }
@@ -201,13 +209,13 @@ class FillService : AccessibilityService() {
     private fun dump() {
         val (root, web) = page() ?: return
         thread {
-            val found = mutableListOf<Pair<Item, AccessibilityNodeInfo>>()
-            nodes(web, found)
-            val items = JSONArray(found.map { (i, _) ->
-                JSONObject().put("cls", i.cls).put("text", i.text).put("hint", i.hint).put("editable", i.editable)
-                    .put("checkable", i.checkable).put("checked", i.checked).put("clickable", i.clickable).put("showingHint", i.showingHint)
-            })
             try {
+                val found = mutableListOf<Pair<Item, AccessibilityNodeInfo>>()
+                nodes(web, found)
+                val items = JSONArray(found.map { (i, _) ->
+                    JSONObject().put("cls", i.cls).put("text", i.text).put("hint", i.hint).put("editable", i.editable)
+                        .put("checkable", i.checkable).put("checked", i.checked).put("clickable", i.clickable).put("showingHint", i.showingHint)
+                })
                 Laptop.call(this, "/android/dump", JSONObject().put("host", host(root)).put("items", items).toString())
                 say(getString(R.string.dumped))
             } catch (e: Exception) {

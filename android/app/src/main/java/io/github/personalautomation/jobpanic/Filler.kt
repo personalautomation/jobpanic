@@ -70,6 +70,14 @@ private fun wanted(f: Field): List<String> = when (val a = f.answer) {
 
 private fun empty(i: Item) = i.showingHint || i.text.isBlank()
 
+/** Most of the form's answered questions are on the page: the form is this page's (not another company's on the same ATS host). */
+fun covers(items: List<Item>, fields: List<Field>): Boolean {
+    val asked = fields.filter { it.answer != null && it.question.isNotBlank() }
+    if (asked.isEmpty()) return false
+    val on = asked.count { f -> norm(f.question).let { q -> items.any { isQuestion(it, q) } } }
+    return on * 10 >= asked.size * 6
+}
+
 /**
  * The actions for the fields, in the page's order: each question found after the one before, its input or options
  * between it and the next question found. A field already filled is left as it is. Lists that open (select,
@@ -92,14 +100,16 @@ fun plan(items: List<Item>, fields: List<Field>): Plan {
     for ((n, f) in asked.withIndex()) {
         val at = anchors[n]
         val end = anchors.drop(n + 1).firstOrNull { it >= 0 } ?: items.size
-        val answered = f.answer != null && f.answer != false && wanted(f).let { it.isNotEmpty() || f.answer == true }
+        val answered = if (f.type in TEXT_TYPES) wanted(f).isNotEmpty() else f.answer != null && f.answer != false && (wanted(f).isNotEmpty() || f.answer == true)
         if (at < 0 || !answered || f.type !in TEXT_TYPES + CHOICE_TYPES) {
             if (f.required || answered) yourself += f.question
             continue
         }
         val range = (if (items[at].editable) at else at + 1) until end
         if (f.type in TEXT_TYPES) {
-            val input = range.firstOrNull { items[it].editable }
+            // Right after its question (a hint between them at most): a question missed on the page must not lend
+            // its input to the one before.
+            val input = range.take(3).firstOrNull { items[it].editable }
             when {
                 input == null -> yourself += f.question
                 !empty(items[input]) -> done++

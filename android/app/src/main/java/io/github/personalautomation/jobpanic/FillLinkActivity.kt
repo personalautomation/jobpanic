@@ -16,7 +16,7 @@ class FillLinkActivity : Activity() {
         val data = intent.data
         val id = data?.getQueryParameter("id")
         val url = data?.getQueryParameter("url")
-        if (id != null && url != null && url.startsWith("https://")) {
+        if (id != null && url != null && (url.startsWith("https://") || url.startsWith("http://"))) {
             Laptop.prefs(this).edit().putString("prep", id).putString("prepUrl", url).putLong("prepAt", System.currentTimeMillis()).apply()
             val view = Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             try {

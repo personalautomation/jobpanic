@@ -58,5 +58,25 @@ class FillerTest {
     }
 
     @Test
+    fun aMissedQuestionLendsNoInputToTheOneBefore() {
+        // "Country" is a list (no input); "Why us?" is worded otherwise on the page: its textarea is not Country's.
+        val items = listOf(label("Country"), Item("android.widget.Spinner", "Select...", clickable = true), label("Why"), label("do you want to join?"), input())
+        val p = plan(items, listOf(Field("Country", "text", "Portugal"), Field("Why us?", "textarea", "Because")))
+        assertEquals(emptyList<Action>(), p.actions)
+    }
+
+    @Test
+    fun aTextFieldAnsweredWithABooleanIsLeftAsItIs() = assertEquals(emptyList<Action>(), plan(listOf(label("Q"), input()), listOf(Field("Q", "text", true))).actions)
+
+    @Test
+    fun aFormIsThePagesOnlyWhenMostOfItsQuestionsAreThere() {
+        val mine = listOf(Field("Name", "text", "x"), Field("Email", "email", "y"), Field("Why Paymentology?", "textarea", "z"))
+        val other = listOf(Field("Name", "text", "x"), Field("Why Acme?", "textarea", "z"), Field("Acme salary?", "text", "z"))
+        val items = listOf(label("Name"), input(), label("Email"), input(), label("Why Paymentology?"), input())
+        assertEquals(true, covers(items, mine))
+        assertEquals(false, covers(items, other))
+    }
+
+    @Test
     fun normalizesAsTheExtension() = assertEquals("cafe s pay", norm("Café's  PAY!"))
 }

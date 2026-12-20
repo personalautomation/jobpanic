@@ -167,7 +167,7 @@ export function phoneRoutes(app: Hono): void {
     const url = URL.parse(b.url ?? '');
     if (!url || !/^https?:$/.test(url.protocol)) return c.json({ error: tr('нет адреса формы', 'no address of the form') }, 400);
     const sessionsDir = sessionsDirOf(b);
-    const page = metaOf(sessionDir(sessionsDir, sessionIdOf(sessionsDir, id)!)).url;
+    const page = metaOf(sessionDir(sessionsDir, sessionIdOf(sessionsDir, id)!)).url || url.href;
     const q = new URLSearchParams({ fill: url.href, id, page });
     // In single quotes for PowerShell: a quote in the address doubled.
     const target = `${EXTENSION_ORIGIN}/sidepanel.html?${q}`.replace(/'/g, "''");

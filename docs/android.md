@@ -11,12 +11,15 @@ without it, as before.
   502 from `tailscale serve` → the companion off. Reached: the web app installed from the companion opened as it is
   (Chrome hands it its address). While the form filling is off, it says so first, with the accessibility settings.
 - **✍ over Chrome** (`FillService`, an accessibility service the user turns on): a tap fills the form on the page in
-  with the answers the laptop's browser prepared (docs/forms.md, `/form-preps/list`): which vacancy, by the one
-  «Открыть форму ↗» opened in the last 6 hours (`FillLinkActivity`, below) when it is of the page's host (the address
-  bar shows only the host), else the only vacancy with a form on that host; otherwise it asks to open the form from
-  JobPanic (pessimistic, as the matching of letters). The page is what Chrome shows to accessibility, in document order;
+  with the answers the laptop's browser prepared (docs/forms.md, `/form-preps/list`): which vacancy, pessimistic, as
+  the matching of letters: of the vacancies with a form on the page's host (the address bar shows only the host, and a
+  shared ATS host serves many companies) only those whose answered questions are mostly (60%) on the page (`covers`);
+  of them the one «Открыть форму ↗» opened in the last 6 hours (`FillLinkActivity`, below), else the only one;
+  otherwise it asks to open the form from JobPanic. The page is what Chrome shows to accessibility, in document order;
   `Filler.kt` (`plan`, tested on the JVM) finds each question's text after the one before, then its input (text set
-  when empty) or its options (clicked, by `pickOption`'s rules) before the next question found. Lists that open
+  when empty; only right after its question, so a question missed on the page lends its input to none) or its
+  options (clicked, by `pickOption`'s rules) before the next question found. An error is said, never a crash (the
+  service would stop with it). Lists that open
   (select, combobox), files (the resume) and questions not found are the user's: the toast names them. Nothing that
   sends is pressed. A long press sends the page's nodes to the companion (`/android/dump`, the temp folder's
   `jobpanic-android-dump.json`, the last only): read it when a field was missed.

@@ -224,8 +224,10 @@ const FOLLOW_MS = 3 * 60_000;
  */
 function FillOnLaptop({ id, url }: { id: string; url: string }) {
   const [state, setState] = useState<LaptopFill & { asked?: boolean; error?: string; gone?: boolean }>({});
+  // Each tap's own run: followed only once the companion has started it (and forgotten the run before).
+  const [run, setRun] = useState(0);
   useEffect(() => {
-    if (!state.asked) return;
+    if (!run) return;
     let live = true;
     const since = Date.now();
     let timer: ReturnType<typeof setTimeout>;
@@ -239,12 +241,12 @@ function FillOnLaptop({ id, url }: { id: string; url: string }) {
       });
     ask();
     return () => ((live = false), clearTimeout(timer));
-  }, [id, state.asked]);
+  }, [id, run]);
   const start = () => {
     setState({ asked: true });
     loadSettings()
       .then((s) => fillOnLaptop(s, id, url))
-      .catch((e) => {
+      .then(() => setRun((n) => n + 1), (e) => {
         if (!(e instanceof CompanionOffline)) void logProblem('form not opened on the laptop', e, { sessionId: id });
         setState({ error: messageOf(e) });
       });

@@ -52,7 +52,9 @@ The extension's pages on your phone, through your own [Tailscale](https://tailsc
 2. In WSL: `cd ~/jobpanic/extension && npm run build:web`, then `tailscale serve --bg --https=7878 http://127.0.0.1:7878`.
 3. On the phone, open `https://<computer>.<tailnet>.ts.net:7878/` in Chrome, then ⋮ → "Add to Home screen". The first login that opens it is the only one let in (`~/.config/jobpanic/phone.json`).
 4. A vacancy: "Share" in LinkedIn or Chrome → JobPanic. When LinkedIn does not give the page, select the vacancy's text and share it.
-On the phone Word and Explorer do not open: the resume's changes and files (.docx, PDF) are on the vacancy's page, a form's prepared answers are copied one by one. Details: `docs/mobile.md`.
+On the phone Word and Explorer do not open: the resume's changes and files (.docx, PDF) are on the vacancy's page. A form's prepared answers can be copied one by one, or «💻 Fill in on the laptop» opens the form in Chrome on the computer, filled in, to send there. Details: `docs/mobile.md`.
+
+Optional, the phone's own app (fills the forms in Chrome on the phone, and says when Tailscale is off): build it on the computer with `android/build.sh` (it needs the JDK 17 and the Android SDK: `docs/android.md`), then on the phone open `https://<computer>.<tailnet>.ts.net:7878/app/jobpanic.apk`, allow Chrome to install it, on Android 13+ allow its restricted settings (App info → ⋮), and turn on Accessibility → "JobPanic: fill in forms". Open a form with «Open the form ↗» and tap ✍.
 
 ## Updates
 

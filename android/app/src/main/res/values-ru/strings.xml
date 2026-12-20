@@ -15,7 +15,7 @@
     <string name="open_app">Открыть JobPanic</string>
     <string name="no_chrome">Chrome не установлен.</string>
     <string name="which_form">Не знаю, какой вакансии эта форма: откройте её кнопкой «Открыть форму ↗» в JobPanic.</string>
-    <string name="no_answers">Для этой формы ответы ещё не готовы.</string>
+    <string name="failed">✍ не сработала: %1$s</string>
     <string name="no_connection">Нет связи с ноутбуком: %1$s</string>
     <string name="filled">✍ Заполнено: %1$d из %2$d.</string>
     <string name="yourself">Сами: %1$s</string>
