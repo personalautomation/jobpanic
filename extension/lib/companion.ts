@@ -13,6 +13,7 @@ import type { OpenTarget } from '../../shared/open.ts';
 import type { RepeatBy, SeenMatch } from '../../shared/match.ts';
 import { withLog } from '../../shared/problems.ts';
 import { logProblem, withDetails } from './problems.ts';
+import { ON_PHONE } from './platform.ts';
 import type { PageCapture } from './extract.ts';
 import type { Settings } from './settings.ts';
 import type { SourceResult, WebSearch, WebVacancy } from '../../shared/source.ts';
@@ -151,11 +152,29 @@ const urlOf = (s: Settings, path: string) => s.companionUrl.replace(/\/$/, '') +
 /** How long a page waits for a companion that is off before it says so: Ubuntu may be only starting. */
 export const WAIT_MS = 30_000;
 
+/**
+ * On the phone, why the laptop did not answer (docs/mobile.md): without Tailscale the tailnet's name is not found, and
+ * that fails at once; a laptop asleep or off is silent; a companion that is off, `tailscale serve` answers with 502.
+ */
+type PhoneCause = 'tailscale' | 'laptop' | 'companion';
+let phoneCause: PhoneCause = 'laptop';
+const FAST_MS = 2500;
+const failedAfter = (start: number): PhoneCause => (phoneCause = Date.now() - start < FAST_MS ? 'tailscale' : 'laptop');
+
 /** Asks /health every second until it answers (true: whatever the answer), at most `ms` and while `go` says so. */
 export async function companionUp(s: Settings, ms = WAIT_MS, go = () => true): Promise<boolean> {
   const until = Date.now() + ms;
   while (go()) {
-    if (await fetch(urlOf(s, '/health'), { signal: AbortSignal.timeout(5000) }).then(() => true, () => false)) return true;
+    const start = Date.now();
+    const up = await fetch(urlOf(s, '/health'), { signal: AbortSignal.timeout(5000) }).then(
+      (r) => {
+        if (!(ON_PHONE && r.status === 502)) return true;
+        phoneCause = 'companion';
+        return false;
+      },
+      () => (failedAfter(start), false),
+    );
+    if (up) return true;
     if (Date.now() + 1000 > until) return false;
     await new Promise((r) => setTimeout(r, 1000));
   }
@@ -173,10 +192,12 @@ const inPage = () => typeof document !== 'undefined';
 export async function request<T>(s: Settings, path: string, body?: unknown, lang: Lang = getLang(), timeoutMs?: number, wait = inPage()): Promise<T> {
   const offline = () =>
     new CompanionOffline(
-      tr(
-        `Нет связи с companion на ${s.companionUrl}. Запустите его в WSL: cd ~/jobpanic/companion && npm start`,
-        `No connection to the companion at ${s.companionUrl}. Start it in WSL: cd ~/jobpanic/companion && npm start`,
-      ),
+      ON_PHONE
+        ? phoneOffline()
+        : tr(
+            `Нет связи с companion на ${s.companionUrl}. Запустите его в WSL: cd ~/jobpanic/companion && npm start`,
+            `No connection to the companion at ${s.companionUrl}. Start it in WSL: cd ~/jobpanic/companion && npm start`,
+          ),
     );
   const noAnswer = async (e: unknown) => {
     await logNoAnswer(path, e);
@@ -184,6 +205,7 @@ export async function request<T>(s: Settings, path: string, body?: unknown, lang
   };
   if (wait && !(await companionUp(s))) throw offline();
   let res: Response;
+  const start = Date.now();
   try {
     res = await fetch(urlOf(s, path), {
       method: body ? 'POST' : 'GET',
@@ -193,7 +215,13 @@ export async function request<T>(s: Settings, path: string, body?: unknown, lang
       signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
     });
   } catch (e) {
-    throw (e as Error).name === 'TimeoutError' ? await noAnswer(e) : offline();
+    if ((e as Error).name === 'TimeoutError') throw await noAnswer(e);
+    failedAfter(start);
+    throw offline();
+  }
+  if (ON_PHONE && res.status === 502) {
+    phoneCause = 'companion';
+    throw offline();
   }
   let failure: unknown;
   const data = await res.json().catch((e) => ((failure = e), null));
@@ -201,6 +229,23 @@ export async function request<T>(s: Settings, path: string, body?: unknown, lang
   if (!data) throw await noAnswer(failure);
   return data;
 }
+
+/** The phone's "no connection", by its cause (the same words as web/static/sw.js, when the page itself does not load). */
+const phoneOffline = (): string =>
+  ({
+    tailscale: tr(
+      'Нет связи с компьютером: похоже, на телефоне выключен Tailscale (или нет интернета). Включите Tailscale и обновите страницу.',
+      'No connection to the laptop: Tailscale seems to be off on the phone (or there is no internet). Turn Tailscale on and reload the page.',
+    ),
+    laptop: tr(
+      'Компьютер не отвечает через Tailscale: он спит, выключен или без интернета.',
+      'The laptop does not answer through Tailscale: it is asleep, off or without internet.',
+    ),
+    companion: tr(
+      'Компьютер на связи, но companion не запущен. В WSL: systemctl --user restart jobpanic-companion',
+      'The laptop is there, but the companion is not running. In WSL: systemctl --user restart jobpanic-companion',
+    ),
+  })[phoneCause];
 
 /** Only the fields the companion needs to find its folders; not the API key. */
 export const folders = (s: Settings) => ({

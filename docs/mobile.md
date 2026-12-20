@@ -40,6 +40,11 @@ extension's own pages built as a website.
     resolved, its addresses checked: `outside`), each redirect checked before it is followed; the page decoded in its charset. The Anthropic API is called directly;
   - side panel, windows, form scripts: nothing; webRequest, alarms: undefined (the code checks them); the forms' recorder
     and the forms prepared ahead do nothing when `ON_PHONE`.
+- No connection says why (the user's request, 2026-12-20): without Tailscale on the phone the tailnet's name is not found
+  and the request fails at once (under 2.5 s); a laptop asleep or off is silent; a companion that is off, `tailscale serve`
+  answers with 502. A page of the app says it in its "no connection" (`phoneOffline` in `lib/companion.ts`); a page that
+  does not load at all, the service worker answers with a page of its own (both languages, the phone's first: the setting
+  cannot be read there) in place of the phone's "cannot connect to the site".
 - An installed PWA (`web/static/manifest.webmanifest`, a service worker that keeps nothing) with a share target, full
   screen without the status bar (`display: fullscreen`, the user's request, 2026-12-18).
 
