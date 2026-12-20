@@ -98,7 +98,7 @@ extension's own pages built as a website.
   «⬆ Загрузить исправленный» (there and on the vacancy's page, `lib/CvUpload.tsx`, without OneDrive) sends the copy edited in Word on the
   phone back (`/sessions/:id/cv/upload`, a .docx only): the one it replaces and its PDF go to old\, changes.md stays, and
   the copy is not accepted until «Принять все правки» again (the PDF is made then; the user's request, 2026-12-18). «Принять все правки» runs Word on the laptop as before.
-- Forms: no recording or filling on the phone. The forms prepared ahead by the laptop's browser come through the companion (docs/forms.md)
+- Forms: no recording or filling in the web app (the phone's own app fills them in Chrome: docs/android.md). The forms prepared ahead by the laptop's browser come through the companion (docs/forms.md)
   and are shown with 📋 at each answer and «Открыть форму ↗», and beside it «💻 Заполнить на компьютере» (the user's
   decision, 2026-12-20: an option, the copying stays): `/sessions/:id/fill-on-laptop` (companion/src/phone.ts) gives
   the laptop's Chrome, through PowerShell's `Start-Process chrome`, the address `sidepanel.html?fill=<form>&id=&page=<the

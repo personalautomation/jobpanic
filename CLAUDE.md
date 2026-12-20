@@ -32,6 +32,7 @@ not shown to the user. Only about this vacancy: the context gets nothing from ou
   service `jobpanic-companion`. Builds the prompt, calls Claude (`claude -p` on the subscription or the
   Anthropic API), saves the session, opens follow-up chats (`src/launch.ts`). `src/server.ts` is the app's setup (middleware,
   `/health`, `/problems`, start); the routes are in `src/routes/*.ts` by group, their shared helpers in `src/routes/common.ts`.
+- `android/` the phone's own app (Kotlin; docs/android.md), built by `android/build.sh`.
 - `shared/` what the companion and the extension must do the same way: `config.ts` (the user's configuration: profile,
   questions, master resumes, Gmail label, answers for forms; `default-config.ts` the first one), `analysis.ts` (JSON schema, question wording,
   post-processing, report format), `company.ts` (same company), `prompt.ts`, `api.ts` (the API request and reading its answer; each side sends it with
@@ -59,6 +60,7 @@ that makes it say other than the code does updates it in the same commit, as thi
 - `docs/mail.md` — Letters in Gmail: the check, matching letters to vacancies, marks, trash and labels, the audit, linking by hand. Code: companion/src/mail*.ts, gmail.ts, audit.ts, shared/mail*.ts, entrypoints/dashboard/Audit.tsx.
 - `docs/resume.md` — Resume tailoring in Word (tracked changes, templates, accept all). Code: companion/src/cv.ts, docx-xml.ts, word.ts, pdf-follow.ts, rules/cv-tailoring.json.
 - `docs/mobile.md` — The phone: the extension's pages built as a website (`extension/web/`, `ON_PHONE`), served by the companion at `/app/` through `tailscale serve`, the share target, what the phone does instead of Word, forms and Claude for Windows. Code: extension/web/*, lib/platform.ts, lib/CvUpload.tsx, companion/src/phone.ts, onedrive.ts.
+- `docs/android.md` — The phone's own app: the icon checking Tailscale and the laptop, ✍ filling forms in Chrome through accessibility, the form link through it; the WebView planned. Code: android/ (build.sh), companion/src/phone.ts (`/app/jobpanic.apk`, `/android/dump`), FormsLine.tsx `formLink`.
 - `docs/telegram.md` — Telegram: the bridge, login, sending the resume, the e-mail draft and sending. Code: companion/tg-bridge, companion/src/telegram*.ts, mail-draft.ts, extension/lib/TelegramSend.tsx.
 
 ## Interface language: two versions, always (Russian and English)

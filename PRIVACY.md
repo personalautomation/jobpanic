@@ -100,6 +100,13 @@ For a vacancy whose analysis scores above 50 (not on LinkedIn), its application 
 - *Side panel, storage, unlimited storage*: to show the analysis and keep its copy in your browser.
 - *Alarms*: every 10 minutes the background looks for new analyses whose form is to be prepared (above).
 
+The phone's own app (optional, `android/`, docs/android.md), installed by you from your companion:
+- *Accessibility* (a service you turn on yourself in the phone's settings): it shows ✍ over Chrome; only when you tap it
+  does it read the page in front and fill in the form there with the answers prepared on your computer. A long press
+  sends what the page shows (its texts, the values in its fields among them) to the companion on your computer, kept
+  in its temp folder to improve the filling. It reads no other app and sends nothing anywhere else; it never sends a form.
+- *Network*: only to your companion, through your Tailscale network; whether a VPN is on, to say that Tailscale is off.
+
 ## Contact
 
 Questions: open an issue in the project's GitHub repository.

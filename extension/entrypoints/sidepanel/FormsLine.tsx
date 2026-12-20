@@ -189,7 +189,7 @@ export function PreparedLine({ prep, filled, attach }: { prep?: PreparedForm; fi
         {/* The phone fills in nothing (no extension there): each answer is copied and pasted (docs/mobile.md). */}
         {ON_PHONE && (prep.formUrl || prep.startUrl) && (
           <p>
-            <a href={prep.formUrl || prep.startUrl} target="_blank" rel="noopener">{tr('Открыть форму', 'Open the form')} ↗</a>{' '}
+            <a href={formLink(prep.sessionId ?? prep.id, (prep.formUrl || prep.startUrl)!)} target="_blank" rel="noopener">{tr('Открыть форму', 'Open the form')} ↗</a>{' '}
             <FillOnLaptop id={prep.sessionId ?? prep.id} url={(prep.formUrl || prep.startUrl)!} />
           </p>
         )}
@@ -203,6 +203,16 @@ export function PreparedLine({ prep, filled, attach }: { prep?: PreparedForm; fi
       </div>
     </details>
   );
+}
+
+/**
+ * On Android, the form through the phone's own app when it is installed (android/, docs/android.md): it keeps which
+ * vacancy this is for its ✍ and opens the form in Chrome. Without the app Chrome opens the form itself (the fallback).
+ */
+function formLink(id: string, url: string): string {
+  if (!/Android/.test(navigator.userAgent)) return url;
+  const q = new URLSearchParams({ id, url });
+  return `intent://fill?${q}#Intent;scheme=jobpanic;package=io.github.personalautomation.jobpanic;S.browser_fallback_url=${encodeURIComponent(url)};end`;
 }
 
 /** How long the phone follows a form the laptop fills in: its page loads, the panel finds the answers, the resume comes. */

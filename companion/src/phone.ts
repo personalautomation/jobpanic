@@ -24,6 +24,9 @@ const PHONE_FILE = path.join(os.homedir(), '.config', 'jobpanic', 'phone.json');
 /** The web build (cd extension && npm run build:web). */
 const WEB_DIR = path.join(REPO_ROOT, 'extension', '.output', 'web');
 
+const APK = path.join(REPO_ROOT, 'android', 'app', 'build', 'outputs', 'apk', 'release', 'app-release.apk');
+const DUMP = path.join(os.tmpdir(), 'jobpanic-android-dump.json');
+
 type Header = (name: string) => string | undefined;
 
 /** The laptop and its networks (home, tailnet): never asked by /proxy. An IPv4 in ::ffff: is checked as IPv4 by Node. */
@@ -179,6 +182,21 @@ export function phoneRoutes(app: Hono): void {
     return c.json({ ok: true });
   });
   app.post('/fill-on-laptop/status', phoneOnly, async (c) => c.json(fills.get((await c.req.json<{ id: string }>()).id) ?? {}));
+
+  /** The phone's own app (android/, docs/android.md), as android/build.sh made it: downloaded and installed by hand. */
+  app.get('/app/jobpanic.apk', phoneOnly, (c) => {
+    if (!fs.existsSync(APK)) return c.json({ error: tr('приложение не собрано: android/build.sh', 'the app is not built: android/build.sh') }, 404);
+    return c.body(fs.readFileSync(APK), 200, { 'content-type': 'application/vnd.android.package-archive', 'content-disposition': 'attachment; filename="jobpanic.apk"' });
+  });
+  /**
+   * A long press on the app's ✍: the nodes Chrome showed it on a form, to see why a field was missed. Only the last one,
+   * in the temp folder: it holds the page's texts (what the user typed in too), never sent anywhere else.
+   */
+  app.post('/android/dump', phoneOnly, async (c) => {
+    fs.writeFileSync(DUMP, JSON.stringify({ at: new Date().toISOString(), ...(await c.req.json()) }, null, 1));
+    console.log(`The phone's form page saved in ${DUMP}`);
+    return c.json({ ok: true });
+  });
 
   /** The extension's settings the companion keeps (keys included), for the phone's first start. */
   app.get('/settings/saved', phoneOnly, (c) => c.json(savedSettings() ?? {}));

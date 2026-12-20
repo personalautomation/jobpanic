@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="service_name">JobPanic: заполнение форм</string>
+    <string name="service_description">Показывает ✍ поверх Chrome. Нажатие заполняет форму отклика ответами, которые ноутбук подготовил для вакансии. Ничего не отправляется: форму отправляете вы. Долгое нажатие отправляет то, что видно на странице, в ваш companion, чтобы улучшить заполнение.</string>
+    <string name="checking">Проверяю связь с ноутбуком…</string>
+    <string name="no_vpn">На телефоне выключен Tailscale (VPN не включён). Включите его и нажмите «Ещё раз».</string>
+    <string name="laptop_silent">Компьютер не отвечает через Tailscale: он спит, выключен или без интернета.</string>
+    <string name="companion_off">Компьютер на связи, но companion не запущен. В WSL: systemctl --user restart jobpanic-companion</string>
+    <string name="open_tailscale">Открыть Tailscale</string>
+    <string name="try_again">Ещё раз</string>
+    <string name="address">Адрес companion (https://&lt;ноутбук&gt;.ts.net:7878)</string>
+    <string name="save">Сохранить</string>
+    <string name="service_off">Заполнение форм выключено: включите «JobPanic: заполнение форм» в специальных возможностях.</string>
+    <string name="service_settings">Специальные возможности</string>
+    <string name="open_app">Открыть JobPanic</string>
+    <string name="no_chrome">Chrome не установлен.</string>
+    <string name="which_form">Не знаю, какой вакансии эта форма: откройте её кнопкой «Открыть форму ↗» в JobPanic.</string>
+    <string name="no_answers">Для этой формы ответы ещё не готовы.</string>
+    <string name="no_connection">Нет связи с ноутбуком: %1$s</string>
+    <string name="filled">✍ Заполнено: %1$d из %2$d.</string>
+    <string name="yourself">Сами: %1$s</string>
+    <string name="nothing_found">Поля формы не нашлись: прокрутите к форме и нажмите ✍ ещё раз.</string>
+    <string name="dumped">Страница отправлена в companion.</string>
+</resources>

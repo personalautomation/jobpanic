@@ -6,3 +6,9 @@ data/
 
 # The user's own rules (rules/profile.local.md wins over the example rules/profile.md)
 rules/*.local.*
+
+# Android (docs/android.md): the build, the SDK's path
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties

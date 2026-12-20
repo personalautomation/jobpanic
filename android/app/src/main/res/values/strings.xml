@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">JobPanic</string>
+    <string name="service_name">JobPanic: fill in forms</string>
+    <string name="service_description">Shows ✍ over Chrome. A tap fills the application form in with the answers the laptop prepared for the vacancy. Nothing is sent: you send the form yourself. A long press sends what the page shows to your companion, to improve the filling.</string>
+    <string name="checking">Checking the connection to the laptop…</string>
+    <string name="no_vpn">Tailscale is off on the phone (no VPN is on). Turn it on and tap “Try again”.</string>
+    <string name="laptop_silent">The laptop does not answer through Tailscale: it is asleep, off or without internet.</string>
+    <string name="companion_off">The laptop is there, but the companion is not running. In WSL: systemctl --user restart jobpanic-companion</string>
+    <string name="open_tailscale">Open Tailscale</string>
+    <string name="try_again">Try again</string>
+    <string name="address">The companion\'s address (https://&lt;laptop&gt;.ts.net:7878)</string>
+    <string name="save">Save</string>
+    <string name="service_off">Filling in forms is off: turn on “JobPanic: fill in forms” in Accessibility.</string>
+    <string name="service_settings">Accessibility settings</string>
+    <string name="open_app">Open JobPanic</string>
+    <string name="no_chrome">Chrome is not installed.</string>
+    <string name="which_form">Which vacancy this form is, is not known: open it with “Open the form ↗” in JobPanic.</string>
+    <string name="no_answers">No answers prepared for this form yet.</string>
+    <string name="no_connection">No connection to the laptop: %1$s</string>
+    <string name="filled">✍ Filled in: %1$d of %2$d.</string>
+    <string name="yourself">Yourself: %1$s</string>
+    <string name="nothing_found">No field of the form was found: scroll to the form and tap ✍ again.</string>
+    <string name="dumped">The page was sent to the companion.</string>
+</resources>
