@@ -14,6 +14,11 @@ describe('rawCost', () => {
     };
     expect(rawCost(raw)).toBeCloseTo(4 + 5 + 0.2 + 20 + 0.03, 6);
   });
+  it('prices the 5.6 models as themselves, not as the 5 their names start with', () => {
+    const usage = { input_tokens: 1_000_000, cache_read_input_tokens: 1_000_000, output_tokens: 1_000_000 };
+    expect(rawCost({ model: 'claude-opus-5-6', usage })).toBeCloseTo(4 + 0.2 + 20, 6);
+    expect(rawCost({ model: 'claude-sonnet-5-6', usage })).toBeCloseTo(2 + 0.1 + 10, 6);
+  });
   it('sums iterations, each at its own model (a fallback)', () => {
     const raw = {
       model: 'claude-sonnet-5-5',

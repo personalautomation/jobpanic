@@ -15,8 +15,8 @@ import { Field, Flag, MailEditor, ProfileEditor, ResumesEditor } from './ConfigE
 
 const models = (): [id: string, label: string][] => [
   ['claude-haiku-5-5', `Haiku 5.5 — $0.10 / $0.50 ${tr('за 1M токенов', 'per 1M tokens')}`],
-  ['claude-sonnet-5-5', 'Sonnet 5.5 — $2 / $10'],
-  ['claude-opus-5-5', 'Opus 5.5 — $4 / $20'],
+  ['claude-sonnet-5-6', 'Sonnet 5.6 — $2 / $10'],
+  ['claude-opus-5-6', 'Opus 5.6 — $4 / $20'],
   ['claude-fable-5-2', 'Fable 5.2 — $8 / $40'],
 ];
 
@@ -421,7 +421,7 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
     ),
     models: (
       <>
-        <Field label={tr('Модель для анализа вакансии', 'Model for the vacancy analysis')} help={tr('По умолчанию Sonnet 5.5. Opus 5.5 точнее и вдвое дороже.', 'Default Sonnet 5.5. Opus 5.5 is more accurate and twice the price.')}>
+        <Field label={tr('Модель для анализа вакансии', 'Model for the vacancy analysis')} help={tr('По умолчанию Sonnet 5.6. Opus 5.6 точнее и вдвое дороже.', 'Default Sonnet 5.6. Opus 5.6 is more accurate and twice the price.')}>
           <ModelSelect value={s.model} onChange={(v) => set('model', v)} />
         </Field>
         <Field label={tr('Глубина размышлений (effort)', 'Thinking depth (effort)')} help={tr('Выше — точнее, дольше и дороже. Обычно хватает medium.', 'Higher is more accurate, slower and dearer. Medium is usually enough.')}>

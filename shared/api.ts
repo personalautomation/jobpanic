@@ -54,6 +54,8 @@ export function readAnswer<T>(msg: any): T {
   const content: { type: string; text: string }[] = msg?.content ?? [];
   checkRefusal(msg);
   if (msg.stop_reason === 'max_tokens') throw new Error(tr('Ответ обрезан по лимиту токенов.', 'The answer was cut off at the token limit.'));
+  if (msg.stop_reason === 'schema_enforcement_failed')
+    throw withLog(new Error(tr('Модель не смогла ответить в нужном формате. Попробуйте ещё раз.', 'The model could not answer in the required format. Try again.')), 'the answer did not match the schema');
   // The answer is the text after the last tool block; with web tools it can come in several text
   // blocks (citations split it), so join them rather than taking only the last one.
   const lastTool = content.findLastIndex((b) => b.type !== 'text');
@@ -87,6 +89,7 @@ const webTools = (model: string) => {
 export async function callApi<T>(send: (params: any) => Promise<any>, c: ApiCall): Promise<{ result: T; raw: any; costUsd: number | null }> {
   const messages: unknown[] = [{ role: 'user', content: c.user }];
   let cost: number | null = 0;
+  let resent = false;
   // Server tools may pause a long turn (pause_turn): send the partial answer back to let it continue.
   for (let round = 0; round < 4; round++) {
     const msg = await send({
@@ -98,6 +101,11 @@ export async function callApi<T>(send: (params: any) => Promise<any>, c: ApiCall
     cost = sumCosts([cost, rawCost(msg)]);
     if (msg.stop_reason === 'pause_turn') {
       messages.push({ role: 'assistant', content: msg.content });
+      continue;
+    }
+    // The 5.6 models can end so (billed, the JSON cut short): the same request again can succeed, once.
+    if (msg.stop_reason === 'schema_enforcement_failed' && !resent) {
+      resent = true;
       continue;
     }
     try {

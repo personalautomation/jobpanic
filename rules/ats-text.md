@@ -21,14 +21,7 @@ what the company is looking for. Start with exactly: The company is looking for 
 Goal: when an AI screens the resume, it shows the maximum match to the position. Be concise and do
 not sound like AI writing: no em dashes or en dashes, no buzzword chains, no rhetorical flourishes.
 
-Output rules for step B:
-Return only plain text.
-Do not include citations.
-Do not include sources.
-Do not include links or URLs.
-Do not reference LinkedIn, websites, articles, or external materials.
-No markdown, no bullets, no headings, no quotation marks, no brackets.
-No abstracts.
+Plain text only: no links, markdown, quotation marks or brackets.
 
 # Step C: language and contacts (internal, used to send the application)
 

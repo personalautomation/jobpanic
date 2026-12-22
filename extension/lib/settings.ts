@@ -33,7 +33,7 @@ export const DEFAULT_SETTINGS: Settings = {
   provider: 'subscription',
   apiKey: '',
   hirifyKey: '',
-  model: 'claude-sonnet-5-5',
+  model: 'claude-sonnet-5-6',
   effort: 'medium',
   companionUrl: 'http://localhost:7878',
   continueTarget: 'desktop',

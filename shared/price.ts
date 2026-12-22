@@ -4,7 +4,7 @@
  * vacancy mixes API and claude -p analyses, or a failed source search (no source-web.json) counting as $0, are
  * left as they are.
  * API: from the usage in the response and the
- * list prices below ($ per 1M tokens; Anthropic first-party, 2026-11). claude -p (subscription): its own
+ * list prices below ($ per 1M tokens; Anthropic first-party, 2026-12). claude -p (subscription): its own
  * total_cost_usd, the API-equivalent estimate (the subscription itself is not charged per call).
  */
 interface Price {
@@ -23,6 +23,7 @@ const PRICES: [string, Price][] = [
   ['claude-fable-5-1', { input: 10, output: 50 }],
   ['claude-mythos-5-1', { input: 10, output: 50 }],
   ['claude-fable-5', { input: 10, output: 50 }],
+  ['claude-opus-5-6', { input: 4, output: 20, cacheRead: 0.2 }],
   ['claude-opus-5-5', { input: 4, output: 20, cacheRead: 0.2 }],
   ['claude-opus-5', { input: 5, output: 25 }],
   // Opus 4.0 (claude-opus-4-2025…) and 4.1 list at $15/$75; 4.5 and later at $5/$25.
@@ -30,6 +31,7 @@ const PRICES: [string, Price][] = [
   ['claude-opus-4-1', { input: 15, output: 75 }],
   ['claude-opus-4-2025', { input: 15, output: 75 }],
   ['claude-opus-4', { input: 5, output: 25 }],
+  ['claude-sonnet-5-6', { input: 2, output: 10, cacheRead: 0.1 }],
   ['claude-sonnet-5-5', { input: 2, output: 10, cacheRead: 0.1 }],
   ['claude-sonnet-5', { input: 2, output: 10 }],
   ['claude-sonnet-4', { input: 3, output: 15 }],
