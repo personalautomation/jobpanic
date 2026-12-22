@@ -244,9 +244,9 @@ export function CopyButton({ text, label, doneLabel, title, className }: { text:
   );
 }
 
-/** Narrow 📋 between the two: the accepted resume's path to the clipboard again (accept put it there once). */
+/** Narrow 📋 between the two: the accepted resume's path (its PDF) to the clipboard again (accept put it there once). */
 export const CopyCvPathButton = ({ app }: { app: Application }) => (
-  <CopyButton className="narrow" text={`${app.folder}\\${app.cvFile}`} label="📋" doneLabel="✓" title={tr('Скопировать путь к итоговому резюме', 'Copy the path to the final resume')} />
+  <CopyButton className="narrow" text={cvPath(app)} label="📋" doneLabel="✓" title={tr('Скопировать путь к итоговому резюме', 'Copy the path to the final resume')} />
 );
 
 /** The resume to attach: its PDF once the changes are accepted (made then), else the copy in Word. */

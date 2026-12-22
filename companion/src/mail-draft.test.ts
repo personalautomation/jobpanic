@@ -45,6 +45,16 @@ it('lists only the addresses to apply to written whole in the vacancy text, each
   ]);
 });
 
+it('takes an address written against robots, only when the text has it', () => {
+  const text = 'Reply with your resume (PDF or Word) to jobs.2026 (at) jollytech.com with subject “X”, or cv[at]acme[dot]com. Work at acme.com.';
+  const found = (v: string) => emailContacts(processed([email(v)]), text).map((c) => c.address);
+  expect(found('jobs.2026 (at) jollytech.com')).toEqual(['jobs.2026@jollytech.com']);
+  expect(found('jobs.2026@jollytech.com')).toEqual(['jobs.2026@jollytech.com']);
+  expect(found('cv[at]acme[dot]com')).toEqual(['cv@acme.com']);
+  expect(found('work@acme.com')).toEqual([]);
+  expect(found('2026 (at) jollytech.com')).toEqual([]);
+});
+
 it('writes the letter in the vacancy’s language, the title a link in the HTML', () => {
   const l = draftLetter(processed([], 'ru'), 'https://acme.com/jobs/1?a=1&b=2');
   expect(l.subject).toBe('Отклик на вакансию Project Manager (Fintech)');

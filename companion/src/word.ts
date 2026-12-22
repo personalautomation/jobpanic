@@ -132,7 +132,11 @@ $d.Revisions.AcceptAll()
 if ($d.TrackRevisions) { $d.TrackRevisions = $false }
 # Saved only when changed: the copy may be edited elsewhere meanwhile (Word on the phone, through OneDrive).
 if (-not $d.Saved) { $d.Save() }
-try { $d.ExportAsFixedFormat([IO.Path]::ChangeExtension($Path, '.pdf'), 17) } catch { "no pdf: $($_.Exception.Message -replace '\s+', ' ')" }
+# Held for a moment (OneDrive, an upload): tried a few times.
+for ($i = 1; $i -le 5; $i++) {
+  try { $d.ExportAsFixedFormat([IO.Path]::ChangeExtension($Path, '.pdf'), 17); break }
+  catch { if ($i -eq 5) { "no pdf: $($_.Exception.Message -replace '\s+', ' ')" } else { Start-Sleep -Seconds 2 } }
+}
 # A Word started here, unseen, is closed with the document (src/pdf-follow.ts runs this unasked).
 if ($opened) { $d.Close(); Quit-Unseen $w } else { try { $d.ActiveWindow.View.SplitSpecial = 0 } catch {} }
 "accepted $n"

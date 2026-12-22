@@ -22,8 +22,8 @@ const SNAPSHOT_WAIT_MS = 3000;
 /** What followed a press in a form: the page, when it changed, and the tab's requests so far. */
 export type OnAfter = (recordId: string, after: FormAfter, network: FormRequest[]) => void;
 
-/** What the frames filled in from the prepared form, all of them together. */
-export type OnFilled = (counts: Record<Confidence, number>) => void;
+/** What the frames filled in from the prepared form, all of them together; `resume`: the name of the resume put into its field. */
+export type OnFilled = (counts: Record<Confidence, number>, resume?: string) => void;
 
 /** Stops the recorders; `fill` gives every frame (and every one that comes later) the answers prepared for the form. */
 export type FormsWatch = (() => void) & { fill: (fields: PreparedField[]) => void; attach: (file: ResumeFile | undefined) => void };
@@ -48,7 +48,7 @@ export function watchForms(
   let plan: PreparedField[] | undefined;
   let resume: ResumeFile | undefined;
   /** Of each document, what it filled in. */
-  const filled = new Map<string, Record<Confidence, number>>();
+  const filled = new Map<string, { counts: Record<Confidence, number>; resume?: string }>();
   const send = (port: Port, m: PanelMessage) => {
     try {
       port.postMessage(m);
@@ -128,10 +128,10 @@ export function watchForms(
         if (m.pressed) afterPress(m.record.id, m.pressed, frameId);
       } else if ('snapshot' in m) snapshots.get(m.snapshot)?.(m.html);
       else if ('filled' in m) {
-        filled.set(documentId, m.filled);
+        filled.set(documentId, { counts: m.filled, resume: m.resume });
         const all = { sure: 0, unsure: 0, unknown: 0 };
-        for (const c of filled.values()) for (const k of Object.keys(all) as Confidence[]) all[k] += c[k];
-        onFilled(all);
+        for (const { counts } of filled.values()) for (const k of Object.keys(all) as Confidence[]) all[k] += counts[k];
+        onFilled(all, [...filled.values()].find((f) => f.resume)?.resume);
       } else void logProblem('form recorder', Object.assign(withLog(new Error(), m.failed), { stack: m.stack }));
     });
   }

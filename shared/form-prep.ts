@@ -144,15 +144,16 @@ question, section, hint, required, options).
 For every field give:
 - answer: the value to put in, as the field takes it. A choice field (select, radio, combobox with options, buttons):
   exactly one of its options, copied as it is written. checkbox: "yes" or "no". checkboxes: leave answer empty and
-  list the chosen options in choices, copied as written. Text: in the language of the question, short and plain, as a
-  person types into a form (a number alone where a number is asked: no currency signs unless the question shows them).
+  list the chosen options in choices, copied as written. Text: in the language of the vacancy and the form's questions
+  (an English vacancy: English), never in the output language, which is only for why; short and plain, as a person
+  types into a form (a number alone where a number is asked: no currency signs unless the question shows them).
   A date in the format the field shows (its hint or placeholder), else YYYY-MM-DD.
 - confidence: sure (the facts or the resumes say it, or it follows without doubt: the name, the e-mail, a consent
   (see Rules), "have you worked here before" for a company the resumes do not name), unsure (inferred: a
   judgement about the candidate's experience, a number converted to another currency or period, a choice between
   close options, a free-text answer written from the resumes) or unknown (nothing in the inputs says it: leave answer
   empty). Never invent facts: a year, a number, a name, a link or an experience that the inputs do not give is unknown.
-- why: in the output language, a few words: where the answer comes from or why it is not known.
+- why: in the output language (the only thing written in it), a few words: where the answer comes from or why it is not known.
 
 Rules:
 - Pay: convert the facts' expectation to the currency and period asked (yearly, monthly, daily, hourly; gross unless
@@ -228,7 +229,7 @@ export function formPrompt(c: {
   const fields = askedFields(c.fields).map(({ key, type, question, section, hint, required, options }) => ({
     key, type, question, ...(section && { section }), ...(hint && { hint }), required, ...(options?.length && { options: options.slice(0, 120) }),
   }));
-  const system = `${FORM_SYSTEM}\n\nThe output language (for why): ${LANG_NAME[c.lang]}.`;
+  const system = `${FORM_SYSTEM}\n\nThe output language (for why only, never for an answer): ${LANG_NAME[c.lang]}.`;
   const user = [
     `<application_facts>\n${c.facts.trim() || '(none given)'}\n</application_facts>`,
     `<candidate_profile>\n${c.profile.trim()}\n</candidate_profile>`,
@@ -241,9 +242,11 @@ export function formPrompt(c: {
 
 /**
  * The model's answers on the fields: a choice must be one of the options (else not known), a checkbox yes or no; a
- * file and every field it did not answer are not known.
+ * file and every field it did not answer are not known, nor is a text in Russian for a vacancy (`vacancyText`) and a
+ * question without a Cyrillic letter: the model took the language of `why` for it (Fusion Consulting, 2026-12-22).
  */
-export function readFormAnswers(fields: Omit<PreparedField, 'answer' | 'confidence' | 'why'>[], answers: ModelFormAnswer[]): PreparedField[] {
+export function readFormAnswers(fields: Omit<PreparedField, 'answer' | 'confidence' | 'why'>[], answers: ModelFormAnswer[], vacancyText: string): PreparedField[] {
+  const cyrillic = /\p{Script=Cyrillic}/u;
   const byKey = new Map(answers.map((a) => [a.key, a]));
   return fields.map((f): PreparedField => {
     const unknown = (why: string): PreparedField => ({ ...f, answer: null, confidence: 'unknown', why });
@@ -268,6 +271,7 @@ export function readFormAnswers(fields: Omit<PreparedField, 'answer' | 'confiden
       const o = pickOption(options, a.answer);
       return o ? { ...f, answer: o, confidence, why: a.why } : unknown(`${a.why} (${tr('нет такого варианта', 'no such option')}: ${a.answer})`);
     }
+    if (cyrillic.test(a.answer) && !cyrillic.test(vacancyText + f.question)) return unknown(tr('ответ был на русском, а вакансия нет: напишите сами', 'the answer was in Russian, the vacancy is not: write it yourself'));
     return { ...f, answer: a.answer.trim(), confidence, why: a.why };
   });
 }

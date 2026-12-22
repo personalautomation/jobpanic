@@ -127,7 +127,12 @@ async function runGmail(name: GmailTool, inputs: Input[]): Promise<ReturnType<ty
     ],
     `Call ${tool} once for each line below, with exactly that JSON as its input. Then answer: done.\n${inputs.map((i) => JSON.stringify(i)).join('\n')}`,
     300_000,
-    { MAX_MCP_OUTPUT_TOKENS: '200000' }, // a longer result is cut
+    {
+      MAX_MCP_OUTPUT_TOKENS: '200000', // a longer result is cut
+      // The first turn waits for the connectors: without it a run now and then starts while Gmail is still connecting, without its tool.
+      MCP_CONNECTION_NONBLOCKING: '0',
+      MCP_CONNECT_TIMEOUT_MS: '30000',
+    },
   );
   const run = readCalls(out, tool, inputs);
   if (download) {

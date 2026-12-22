@@ -64,8 +64,10 @@ export function cvRoutes(app: Hono) {
       if (file !== seen) throw new Error(tr('Копия резюме пересобрана: проверьте её в Word и нажмите ещё раз.', 'The resume copy was rebuilt: check it in Word and press again.'));
       const { accepted, pdf } = await acceptAll(file);
       const app = setReady(folder);
-      // Every click opens it: the click is how the user asks for the file to drag into the form.
-      return { accepted, pdf, app, shown: fromPhone(c) || (await showInFolder(file)), file };
+      // Every click opens it: the click is how the user asks for the file to drag into the form. The PDF, not the copy: that one is
+      // open in Word, and Chrome's file dialog refuses it ("This file is in use").
+      const toAttach = pdf ? file.replace(/\.docx$/i, '.pdf') : file;
+      return { accepted, pdf, app, shown: fromPhone(c) || (await showInFolder(toAttach)), file: toAttach };
     });
     return { ok: true, accepted, pdf, shown, file: toWindowsPath(file), application: withWindowsFolder(folder, app) };
   }));

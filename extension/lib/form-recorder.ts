@@ -18,7 +18,7 @@ export type RecorderMessage =
   | { snapshot: string; html: string }
   | { failed: string; stack?: string }
   /** What this frame filled in from the prepared form so far, by how sure each answer is. */
-  | { filled: Record<Confidence, number> };
+  | { filled: Record<Confidence, number>; resume?: string };
 /** The panel asks for the page as it is now, or gives the answers prepared for the form (shared/form-prep.ts). */
 export type PanelMessage = { snapshot: string } | { fill: PreparedField[]; lang: Lang } | { attach: ResumeFile | null };
 
@@ -196,7 +196,7 @@ export function recordForms(): void {
     }
     if (!did) return; // nothing new: no reading again (it would call this again)
     if (document.activeElement !== focused) (document.activeElement as HTMLElement | null)?.blur?.();
-    post({ filled: { ...counts } });
+    post({ filled: { ...counts }, ...(attached && { resume: resume?.name }) });
     read(); // what was put in, with `filled`
   }
 

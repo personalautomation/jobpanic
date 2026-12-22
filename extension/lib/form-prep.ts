@@ -138,7 +138,7 @@ async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'
   const { answers, resume_field, costUsd } = await deps.answer(system, user);
   // The model names the resume's file field ('' none, or one that is not a file field).
   const resumeKey = fields.some((f) => f.type === 'file' && f.key === resume_field) ? resume_field : '';
-  return { ...where, status: 'ready', fields: readFormAnswers(fields, answers), resumeKey, costUsd };
+  return { ...where, status: 'ready', fields: readFormAnswers(fields, answers, row.description), resumeKey, costUsd };
 }
 
 /**

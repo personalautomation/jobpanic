@@ -2,7 +2,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { type FormField, type FormOwner, type SavedForm, answerText, isEmpty } from '../../../shared/forms.ts';
 import { tr } from '../../../shared/i18n.ts';
 import { logProblem } from '../../lib/problems.ts';
-import { formPrepFor, saveForm } from '../../lib/engine-client.ts';
+import { formPrepFor, onAccepted, saveForm } from '../../lib/engine-client.ts';
 import { CompanionOffline, type LaptopFill, fillOnLaptop, laptopFill, reportLaptopFill, resumePdf } from '../../lib/companion.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { type FormsWatch, watchForms } from '../../lib/forms.ts';
@@ -12,6 +12,9 @@ import { PHONE_FILL, TAB_ID } from './tab.ts';
 import { messageOf } from '../../../shared/problems.ts';
 import { ON_PHONE } from '../../lib/platform.ts';
 import { CopyButton } from './Lines.tsx';
+
+/** After an accept, when the resume's PDF is asked for again while there is none yet (Word still writes it, the file is held), in seconds. */
+const RESUME_AGAIN_S = [3, 5, 10, 20, 30, 60, 60];
 
 /** Tells the phone, through the companion, how far the form it asked for got (`PHONE_FILL`). */
 function toPhone(state: LaptopFill): void {
@@ -32,6 +35,8 @@ export function useForms() {
   // The form prepared ahead for this tab's vacancy (the first one found), and what the page took of it.
   const [prep, setPrep] = useState<PreparedForm>();
   const [filled, setFilled] = useState<Record<Confidence, number>>();
+  const [resume, setResume] = useState<string>();
+  const resumeRun = useRef(0);
   const watch = useRef<FormsWatch | undefined>(undefined);
   const asked = useRef(new Set<string>());
   const tabRaw = useRef('');
@@ -61,24 +66,35 @@ export function useForms() {
   /**
    * The resume into its field, once the user has accepted its changes (the user's decision, 2026-12-15: approved, so
    * attached): the PDF of the prepared form's own analysis (never the panel's other vacancy), sent when the tab comes
-   * to that vacancy's page and when App sees an accept.
+   * to that vacancy's page and after an accept on any page (`accepted`: then asked again while there is none).
    */
-  const attachResume = useCallback(() => {
+  const attachResume = useCallback((accepted = false) => {
+    const run = ++resumeRun.current; // a later call takes over the tries of this one
     const p = prepNow.current;
     const key = p && resumeFieldOf(p);
     if (!p || !key || !here(p)) return;
     // The companion resolves a clientId (a prep made before it had the analysis); one starting is waited for.
-    loadSettings()
-      .then((s) => resumePdf(s, p.sessionId ?? p.id))
-      .then(
-        (r) => {
-          if (!r.file || !here(p)) return;
-          watch.current?.attach({ key, ...r.file });
-          toPhone({ resume: true });
-        },
-        (e) => void (!(e instanceof CompanionOffline) && logProblem('resume not attached to the form', e, { site: prepSite(p) })),
-      );
+    const ask = (n: number): void => {
+      const again = () => {
+        const s = accepted ? RESUME_AGAIN_S[n] : undefined;
+        if (s) setTimeout(() => run === resumeRun.current && watch.current && here(p) && ask(n + 1), s * 1000);
+        return !!s;
+      };
+      loadSettings()
+        .then((s) => resumePdf(s, p.sessionId ?? p.id))
+        .then(
+          (r) => {
+            if (run !== resumeRun.current || !here(p)) return;
+            if (!r.file) return void again();
+            watch.current?.attach({ key, ...r.file });
+            toPhone({ resume: true });
+          },
+          (e) => void (!again() && !(e instanceof CompanionOffline) && logProblem('resume not attached to the form', e, { site: prepSite(p) })),
+        );
+    };
+    ask(0);
   }, []);
+  useEffect(() => (TAB_ID ? onAccepted(() => attachResume(true)) : undefined), [attachResume]);
 
   /** The tab is at this address: its form, when one was prepared for it (once a panel). */
   const onTabUrl = useCallback((url: string) => {
@@ -147,8 +163,9 @@ export function useForms() {
         const known = now.current.forms.find((f) => f.record.id === id);
         if (known && (Object.keys(after).length || network.length)) save({ ...known, after, network });
       },
-      (counts) => {
+      (counts, name) => {
         setFilled(counts);
+        setResume(name);
         toPhone({ filled: counts });
       },
     ));
@@ -161,7 +178,7 @@ export function useForms() {
     };
   }, [save, onTabUrl]);
 
-  return { forms, error, onTabUrl, onAnalysis, prep, filled, attachResume };
+  return { forms, error, onTabUrl, onAnalysis, prep, filled, resume };
 }
 
 const MARKS: Record<Confidence, string> = { sure: '✓', unsure: '?', unknown: '✗' };
@@ -170,7 +187,7 @@ const MARKS: Record<Confidence, string> = { sure: '✓', unsure: '?', unknown: '
  * The form prepared ahead for this vacancy (shared/form-prep.ts): filled in on the page, each field marked by how sure
  * the answer is; the list of the answers, with why, to check them.
  */
-export function PreparedLine({ prep, filled, attach }: { prep?: PreparedForm; filled?: Record<Confidence, number>; attach?: (why: string) => ReactNode }) {
+export function PreparedLine({ prep, filled, resume, attach }: { prep?: PreparedForm; filled?: Record<Confidence, number>; resume?: string; attach?: (why: string) => ReactNode }) {
   if (!prep?.fields) return null;
   const all = prepCounts(prep.fields);
   const resumeField = resumeFieldOf(prep);
@@ -183,6 +200,8 @@ export function PreparedLine({ prep, filled, attach }: { prep?: PreparedForm; fi
             : ON_PHONE
               ? tr(`Ответы на форму готовы (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Откройте форму и вставьте их.`, `The form’s answers are ready (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Open the form and paste them.`)
               : tr(`Ответы на форму готовы (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Откройте форму — заполню.`, `The form’s answers are ready (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Open the form and I fill it in.`)}
+          {/* Said here: some sites hide the file field, so the page itself does not show the file (applytojob.com, 2026-12-22). */}
+          {resume && <><br />📎 {tr(`Резюме вложено в форму: ${resume}`, `The resume is in the form: ${resume}`)}</>}
         </span>
       </summary>
       <div className="sub">

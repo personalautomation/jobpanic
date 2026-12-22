@@ -173,7 +173,17 @@ export async function prepareCv(...args: Parameters<typeof companion.prepareCv>)
 export async function acceptCv(...args: Parameters<typeof companion.acceptCv>) {
   const r = await companion.acceptCv(...args);
   await storeApplication(r.application);
+  await browser.storage.local.set({ [ACCEPTED]: Date.now() }).catch((e) => logProblem('accept not told to the panels', e));
   return r;
+}
+
+/** When a resume's changes were last accepted, on any page: the panels with a form ask for its PDF (docs/forms.md). */
+const ACCEPTED = 'resumeAccepted';
+/** Calls `on` after each accept, wherever pressed; returns the unsubscribe. */
+export function onAccepted(on: () => void): () => void {
+  const listener = (changes: Record<string, unknown>, area: string) => void (area === 'local' && ACCEPTED in changes && on());
+  browser.storage.onChanged.addListener(listener);
+  return () => browser.storage.onChanged.removeListener(listener);
 }
 
 /**

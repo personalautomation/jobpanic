@@ -62,12 +62,7 @@ export default function App() {
   // A later run owns the panel: what an earlier one still waits for from the companion must not replace it.
   const runNo = useRef(0);
   const analyzedUrl = useRef('');
-  const { forms, error: formsError, onTabUrl, onAnalysis, prep, filled, attachResume } = useForms();
-  // «Принять все правки», wherever pressed: the resume is approved, so it goes into the form shown (docs/forms.md).
-  const ready = shownApp?.readyAt;
-  useEffect(() => {
-    if (ready) attachResume();
-  }, [ready, attachResume]);
+  const { forms, error: formsError, onTabUrl, onAnalysis, prep, filled, resume } = useForms();
 
   const showMail = useCallback(() => {
     setMailCheck((n) => n + 1);
@@ -326,6 +321,7 @@ export default function App() {
       <PreparedLine
         prep={prep}
         filled={filled}
+        resume={resume}
         attach={state.kind === 'done' && state.link === 'ok' ? (why) => <AttachCv text={why} sessionId={state.data.sessionId} app={shownApp} onChange={(a) => setLive(state.data.sessionId, a)} /> : undefined}
       />
       <FormsLine forms={forms} error={formsError} />

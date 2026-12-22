@@ -68,7 +68,7 @@ application forms"), the rest are answered by the model from the facts, the prof
   by the panel once approved, below; the model names the file field that takes it, `resume_field` → `resumeKey`, the user's decision, 2026-12-15; in the panel's list that field's «приложите файл сами» (`AttachCv`, with the companion; a form prepared before, without `resumeKey`: the field named resume or CV, else the first file field that is not a letter's) copies the path of
   the vacancy folder's resume on a click, its PDF once the changes are accepted, else the .docx copy, with «Принять все
   правки» and «Отклик отправлен» under it in one row; without a copy the click makes it as the template line's link does (the folder, Word), the user's
-  decision, 2026-12-15). Each answer has `confidence`: sure, unsure or unknown, and `why` in the interface language; a choice must be
+  decision, 2026-12-15). Each answer has `confidence`: sure, unsure or unknown, and `why` in the interface language; a text is in the vacancy's language (one in Russian for a vacancy and a question without Cyrillic is taken as unknown, `readFormAnswers`); a choice must be
   one of the field's options (`pickOption`), or it is unknown. Kept in the browser; the ready ones also go to the companion with each sync (`syncPreps` in engine.ts, `/form-preps` in companion/src/phone.ts), for the phone, which shows their answers with 📋 to copy and «Открыть форму ↗» (docs/mobile.md; it prepares none itself).
 - Filling: when the panel is open on a page whose address is the job's or its form's (`prepForUrl`, `postingKey`: `/apply`,
   `/application` cut off; when the panel shows an analysis, only that analysis's form, by its session id or clientId, or that of the analysis the tab was opened for (`OpenedFrom.id`: the page of Hirify's link whose text differs is analysed apart but is the same vacancy, its form prepared for the Hirify analysis; the user's request, 2026-12-17): another vacancy's on the same address is never offered; not prepared yet: asked again every 10 s for 5 minutes, then with a change of a form), the first prepared form found is given to every frame's recorder (`watchForms(...).fill`),
@@ -79,12 +79,12 @@ application forms"), the rest are answered by the model from the facts, the prof
   title says why. A field the user changes loses its mark; the marks go when the panel closes. No button of the form is
   ever pressed. The panel shows "✍" with the counts and every prepared answer with its why.
   The resume (the user's decision, 2026-12-15: approved by the user, so attached): once its changes are accepted
-  (`readyAt`, «Принять все правки» wherever pressed; also while the form is open), the panel gets its PDF from the
+  (`readyAt`, «Принять все правки» wherever pressed: each accept tells every open panel, `onAccepted`; also while the form is open; while there is no PDF yet or the file is held, asked again for about 3 minutes, `RESUME_AGAIN_S`), the panel gets its PDF from the
   companion (`/sessions/:id/cv/pdf`, by the prepared form's own analysis, never another vacancy's shown in the panel; its folder found as the accept finds it: only that PDF and
   only when it is newer than the .docx copy, since a failed export leaves an older one; none before or without a
   folder) and the recorder puts it into the resume's file field (`resumeFieldOf`, by its own key only: a question such
   as "Attach" may be the letter's too; `attachFile`: a DataTransfer and the change event, as a file dropped; the
-  record has its name as the field's answer), marked green; a field with a file already is left. Only while the tab is on that vacancy's page or
+  record has its name as the field's answer), marked green, and the panel's ✍ line says «📎 Резюме вложено» (applytojob.com hides its file field, so the page does not show it); a field with a file already is left. Only while the tab is on that vacancy's page or
   form (`prepForUrl`): when it leaves, the pages drop it and take the file they put in out of its field (a one-page
   board shows the next vacancy in the same page), and it is sent again when the tab comes back (fetched only on such a
   change, not on each change of the form); a form at an address not tied to the vacancy gets none

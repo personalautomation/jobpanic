@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { PostProcessed } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
-import { addressKey } from '../../shared/mail-address.ts';
+import { addressKey, unmasked } from '../../shared/mail-address.ts';
 import type { AuditEntry, MailOffer } from '../../shared/mail.ts';
 import type { EmailContact, EmailDraft } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
@@ -39,9 +39,10 @@ export function emailContacts(processed: PostProcessed, vacancyText: string, lin
   const seen = new Set<string>(removed.map(addressKey));
   const isSeen = (a: string) => seen.has(addressKey(a));
   const see = (a: string) => seen.add(addressKey(a));
+  const text = unmasked(vacancyText);
   const found = (processed.result.contacts ?? []).flatMap((c) => {
-    const address = c.kind === 'email' && c.purpose === 'apply' ? c.value.trim().replace(/^mailto:/i, '').toLowerCase() : '';
-    if (!ADDRESS.test(address) || isSeen(address) || !inText(vacancyText, address)) return [];
+    const address = c.kind === 'email' && c.purpose === 'apply' ? unmasked(c.value).trim().replace(/^mailto:/i, '').toLowerCase() : '';
+    if (!ADDRESS.test(address) || isSeen(address) || !inText(text, address)) return [];
     see(address);
     return [{ address, quote: c.quote }];
   });
