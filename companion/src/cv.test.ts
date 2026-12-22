@@ -315,7 +315,7 @@ describe('switching the resume template', () => {
     const dir = save('1');
     const { folder } = await prepare(dir);
     expect(read(folder, 'changes.md')).toContain('шаблон PM, по ответу в пункте 10');
-    setReady(folder);
+    setReady(folder, true);
     const { created, app } = await prepare(dir, 'pmo');
     expect([created, app.cvFile, app.masterFile, app.status, app.readyAt]).toEqual([true, 'CV_X.docx', 'Director/CV_X.docx', 'prepared', undefined]);
     expect(fs.readdirSync(path.join(folder, 'old')).sort()).toEqual(['CV_X 1.docx', 'changes 1.md']);

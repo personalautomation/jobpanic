@@ -49,6 +49,11 @@ export function watchForms(
   let resume: ResumeFile | undefined;
   /** Of each document, what it filled in. */
   const filled = new Map<string, { counts: Record<Confidence, number>; resume?: string }>();
+  const tellFilled = () => {
+    const all = { sure: 0, unsure: 0, unknown: 0 };
+    for (const { counts } of filled.values()) for (const k of Object.keys(all) as Confidence[]) all[k] += counts[k];
+    onFilled(all, [...filled.values()].find((f) => f.resume)?.resume);
+  };
   const send = (port: Port, m: PanelMessage) => {
     try {
       port.postMessage(m);
@@ -120,6 +125,12 @@ export function watchForms(
       void browser.runtime.lastError; // read, or Chrome reports a page left at once as an error
       if (ports.get(documentId) === port) ports.delete(documentId);
       if (frames.get(frameId) === port) frames.delete(frameId);
+      // The page is gone, and the file in it: no longer "the resume is in the form".
+      const was = filled.get(documentId);
+      if (was?.resume) {
+        filled.set(documentId, { counts: was.counts });
+        tellFilled();
+      }
     });
     give(port);
     port.onMessage.addListener((m: RecorderMessage) => {
@@ -129,9 +140,7 @@ export function watchForms(
       } else if ('snapshot' in m) snapshots.get(m.snapshot)?.(m.html);
       else if ('filled' in m) {
         filled.set(documentId, { counts: m.filled, resume: m.resume });
-        const all = { sure: 0, unsure: 0, unknown: 0 };
-        for (const { counts } of filled.values()) for (const k of Object.keys(all) as Confidence[]) all[k] += counts[k];
-        onFilled(all, [...filled.values()].find((f) => f.resume)?.resume);
+        tellFilled();
       } else void logProblem('form recorder', Object.assign(withLog(new Error(), m.failed), { stack: m.stack }));
     });
   }

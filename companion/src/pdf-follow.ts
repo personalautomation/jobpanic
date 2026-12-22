@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { messageOf } from '../../shared/problems.ts';
-import { listApplications } from './applications.ts';
+import { listApplications, updateApplication } from './applications.ts';
 import { inFolderOrder, rootDirOf } from './routes/common.ts';
 import { savedSettings } from './saved-settings.ts';
 import { acceptAll } from './word.ts';
@@ -35,8 +35,10 @@ async function follow(): Promise<void> {
     });
     if (r.open) {
       if (!last?.open) console.log(`PDF waits for Word to close the copy: ${name}`);
-    } else if (r.pdf) console.log(`PDF made again after an edit: ${name}`);
-    else console.error(`PDF not made again after an edit (held open?): ${name}`);
+    } else if (r.pdf) {
+      if (app.noPdf) updateApplication(folder, (a) => void delete a.noPdf);
+      console.log(`PDF made again after an edit: ${name}`);
+    } else console.error(`PDF not made again after an edit (held open?): ${name}`);
     tried.set(docx, { at: mtime(docx), until: r.pdf ? Infinity : Date.now() + (r.open ? OPEN : AGAIN), open: r.open });
   }
 }

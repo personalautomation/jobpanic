@@ -13,7 +13,7 @@ import { messageOf } from '../../../shared/problems.ts';
 import { ON_PHONE } from '../../lib/platform.ts';
 import { CopyButton } from './Lines.tsx';
 
-/** After an accept, when the resume's PDF is asked for again while there is none yet (Word still writes it, the file is held), in seconds. */
+/** After an accept, when the resume's PDF is asked for again while there is none yet (held, the companion tries again: `PDF_AGAIN_S`), in seconds. */
 const RESUME_AGAIN_S = [3, 5, 10, 20, 30, 60, 60];
 
 /** Tells the phone, through the companion, how far the form it asked for got (`PHONE_FILL`). */
@@ -178,7 +178,7 @@ export function useForms() {
     };
   }, [save, onTabUrl]);
 
-  return { forms, error, onTabUrl, onAnalysis, prep, filled, resume };
+  return { forms, error, onTabUrl, onAnalysis, prep, filled, resume, attachResume };
 }
 
 const MARKS: Record<Confidence, string> = { sure: '✓', unsure: '?', unknown: '✗' };

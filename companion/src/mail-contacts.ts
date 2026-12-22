@@ -5,7 +5,7 @@ import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { firstWord, mentions } from '../../shared/company.ts';
 import type { VacancyEmail } from '../../shared/mail.ts';
-import { NOBODY, addressKey, addressesIn, emailsIn } from '../../shared/mail-address.ts';
+import { NOBODY, addressKey, addressesIn, emailsIn, unmasked } from '../../shared/mail-address.ts';
 import { isAtsHost } from '../../shared/urls.ts';
 import { type ApplicationRef, updateApplication, vacancyText } from './applications.ts';
 import { parseVacancyMd } from './vacancy-match.ts';
@@ -39,7 +39,7 @@ const isOwn = (key: string, o: string) => {
 /** The list with the addresses of the text; one in the vacancy stays its own. `own`: the user's, never in the list. */
 export function addEmails(list: VacancyEmail[], text: string, source: VacancyEmail['source'], own: string[]): VacancyEmail[] {
   const all = new Map(list.map((e) => [addressKey(e.address), e]));
-  for (const address of emailsIn(text)) {
+  for (const address of emailsIn(source === 'vacancy' ? unmasked(text) : text)) {
     const known = all.get(addressKey(address));
     if (!known || (source === 'vacancy' && known.source === 'letter')) all.set(addressKey(address), { address: address.toLowerCase(), source });
   }

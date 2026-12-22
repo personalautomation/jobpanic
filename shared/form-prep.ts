@@ -144,8 +144,8 @@ question, section, hint, required, options).
 For every field give:
 - answer: the value to put in, as the field takes it. A choice field (select, radio, combobox with options, buttons):
   exactly one of its options, copied as it is written. checkbox: "yes" or "no". checkboxes: leave answer empty and
-  list the chosen options in choices, copied as written. Text: in the language of the vacancy and the form's questions
-  (an English vacancy: English), never in the output language, which is only for why; short and plain, as a person
+  list the chosen options in choices, copied as written. Text: in the vacancy's language (given in <vacancy>),
+  whatever language the form's labels are in, never in the output language, which is only for why; short and plain, as a person
   types into a form (a number alone where a number is asked: no currency signs unless the question shows them).
   A date in the format the field shows (its hint or placeholder), else YYYY-MM-DD.
 - confidence: sure (the facts or the resumes say it, or it follows without doubt: the name, the e-mail, a consent
@@ -222,7 +222,7 @@ export function formPrompt(c: {
   facts: string;
   profile: string;
   resumes?: string;
-  vacancy: { company: string; title: string; text: string; url: string };
+  vacancy: { company: string; title: string; text: string; url: string; language?: string };
   fields: Omit<PreparedField, 'answer' | 'confidence' | 'why'>[];
   lang: 'ru' | 'en';
 }): { system: string; user: string } {
@@ -234,7 +234,7 @@ export function formPrompt(c: {
     `<application_facts>\n${c.facts.trim() || '(none given)'}\n</application_facts>`,
     `<candidate_profile>\n${c.profile.trim()}\n</candidate_profile>`,
     ...(c.resumes?.trim() ? [`<candidate_resumes>\n${c.resumes.trim()}\n</candidate_resumes>`] : []),
-    `<vacancy>\nCompany: ${c.vacancy.company}\nTitle: ${c.vacancy.title}\nAddress: ${c.vacancy.url}\n\n${c.vacancy.text.slice(0, 20_000)}\n</vacancy>`,
+    `<vacancy>\nCompany: ${c.vacancy.company}\nTitle: ${c.vacancy.title}\nAddress: ${c.vacancy.url}${c.vacancy.language ? `\nLanguage: ${c.vacancy.language}` : ''}\n\n${c.vacancy.text.slice(0, 20_000)}\n</vacancy>`,
     `<form_fields>\n${JSON.stringify(fields, null, 1)}\n</form_fields>`,
   ].join('\n\n');
   return { system, user };
@@ -242,11 +242,11 @@ export function formPrompt(c: {
 
 /**
  * The model's answers on the fields: a choice must be one of the options (else not known), a checkbox yes or no; a
- * file and every field it did not answer are not known, nor is a text in Russian for a vacancy (`vacancyText`) and a
- * question without a Cyrillic letter: the model took the language of `why` for it (Fusion Consulting, 2026-12-22).
+ * file and every field it did not answer are not known, nor is a Cyrillic text for a vacancy in a language
+ * (`language`, ISO 639-1) not written so: the model took the language of `why` for it (Fusion Consulting, 2026-12-22).
  */
-export function readFormAnswers(fields: Omit<PreparedField, 'answer' | 'confidence' | 'why'>[], answers: ModelFormAnswer[], vacancyText: string): PreparedField[] {
-  const cyrillic = /\p{Script=Cyrillic}/u;
+export function readFormAnswers(fields: Omit<PreparedField, 'answer' | 'confidence' | 'why'>[], answers: ModelFormAnswer[], language = ''): PreparedField[] {
+  const noCyrillic = !!language && !/^(?:ru|uk|be|bg|sr|mk|kk)/i.test(language);
   const byKey = new Map(answers.map((a) => [a.key, a]));
   return fields.map((f): PreparedField => {
     const unknown = (why: string): PreparedField => ({ ...f, answer: null, confidence: 'unknown', why });
@@ -271,7 +271,7 @@ export function readFormAnswers(fields: Omit<PreparedField, 'answer' | 'confiden
       const o = pickOption(options, a.answer);
       return o ? { ...f, answer: o, confidence, why: a.why } : unknown(`${a.why} (${tr('нет такого варианта', 'no such option')}: ${a.answer})`);
     }
-    if (cyrillic.test(a.answer) && !cyrillic.test(vacancyText + f.question)) return unknown(tr('ответ был на русском, а вакансия нет: напишите сами', 'the answer was in Russian, the vacancy is not: write it yourself'));
+    if (noCyrillic && /\p{Script=Cyrillic}/u.test(a.answer)) return unknown(tr('ответ был на русском, а вакансия нет: напишите сами', 'the answer was in Russian, the vacancy is not: write it yourself'));
     return { ...f, answer: a.answer.trim(), confidence, why: a.why };
   });
 }

@@ -375,6 +375,7 @@ export function recordForms(): void {
       if ('snapshot' in m) post({ snapshot: m.snapshot, html: pageMarkup() });
       else if ('attach' in m) {
         // null: the tab left the vacancy (a one-page board shows another one here): no resume for what comes next.
+        const before = resume;
         resume = m.attach ?? undefined;
         if (!resume) {
           // A one-page board keeps the input for the next vacancy: what was put in goes too.
@@ -393,6 +394,9 @@ export function recordForms(): void {
           }
           return;
         }
+        // Accepted again after an edit: the new PDF in place of the one put in here (never of a file the user chose).
+        const input = attached?.els[0] as HTMLInputElement | undefined;
+        if (attached && before && before.data !== resume.data && input?.isConnected && input.files?.[0]?.name === before.name) attachFile(attached, resume, picked);
         // Its field was marked red before the resume came: tried again.
         if (redFiles.delete(resume.key)) {
           tried.delete(resume.key);

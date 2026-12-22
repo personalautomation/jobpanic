@@ -4,8 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { Hono } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
+import { messageOf } from '../../../shared/problems.ts';
 import type { CvTemplate } from '../../../shared/analysis.ts';
-import { listApplications, readApplication, setReady } from '../applications.ts';
+import { listApplications, readApplication, setReady, updateApplication } from '../applications.ts';
 import { toWindowsPath } from '../config.ts';
 import { applicationOf, ensureApplication, locateCv, prepareCv, replaceCv } from '../cv.ts';
 import { acceptAll, openForReview, openInExplorer, showInFolder } from '../word.ts';
@@ -21,6 +22,19 @@ function approvedPdf(ref: ReturnType<typeof applicationOf> | undefined): string 
   const docx = ref?.app.readyAt && ref.app.cvFile ? path.join(ref.folder, ref.app.cvFile) : '';
   const pdf = /\.docx$/i.test(docx) ? docx.replace(/\.docx$/i, '.pdf') : '';
   return pdf && fs.existsSync(pdf) && !(fs.existsSync(docx) && fs.statSync(pdf).mtimeMs < fs.statSync(docx).mtimeMs) ? pdf : '';
+}
+
+/** After an accept that wrote no PDF (held by a viewer): tried again, in seconds after the try before; the panel asks for it meanwhile (`RESUME_AGAIN_S`). */
+const PDF_AGAIN_S = [15, 30, 60];
+function pdfAgain(folder: string, file: string, readyAt: string, n = 0): void {
+  if (n === PDF_AGAIN_S.length) return;
+  setTimeout(() => void inFolderOrder(folder, async () => {
+    // Accepted again, rebuilt or sent meanwhile: not this accept's any more.
+    const app = readApplication(folder);
+    if (app?.readyAt !== readyAt || app.status === 'applied') return;
+    if ((await acceptAll(file)).pdf) updateApplication(folder, (a) => void delete a.noPdf);
+    else pdfAgain(folder, file, readyAt, n + 1);
+  }).catch((e) => console.error(`PDF not made again after the accept: ${messageOf(e)}`)), PDF_AGAIN_S[n]! * 1000).unref();
 }
 
 export function cvRoutes(app: Hono) {
@@ -63,7 +77,8 @@ export function cvRoutes(app: Hono) {
       const { file } = where();
       if (file !== seen) throw new Error(tr('Копия резюме пересобрана: проверьте её в Word и нажмите ещё раз.', 'The resume copy was rebuilt: check it in Word and press again.'));
       const { accepted, pdf } = await acceptAll(file);
-      const app = setReady(folder);
+      const app = setReady(folder, pdf);
+      if (!pdf) pdfAgain(folder, file, app.readyAt!);
       // Every click opens it: the click is how the user asks for the file to drag into the form. The PDF, not the copy: that one is
       // open in Word, and Chrome's file dialog refuses it ("This file is in use").
       const toAttach = pdf ? file.replace(/\.docx$/i, '.pdf') : file;

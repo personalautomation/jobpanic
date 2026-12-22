@@ -93,6 +93,8 @@ export const isUserMarks = (x: unknown): x is UserMarks => {
 export interface Markable {
   status: ApplicationStatus;
   readyAt?: string;
+  /** The accept wrote no PDF (held by a viewer): an older one may be left under its name. */
+  noPdf?: boolean;
   appliedAt?: string;
   /** "Sent" was set by proof (sentByProof), not clicked: 'letter' by a letter, 'mark' by a refusal or an interview; `appliedAt` is the earliest one's date. */
   appliedBy?: 'letter' | 'mark';

@@ -256,8 +256,9 @@ export const setMark = (folder: string, m: Pick<Mark, 'kind' | 'value' | 'at'>, 
   });
 
 /** "Принять все правки" is done. */
-export const setReady = (folder: string) =>
+export const setReady = (folder: string, pdf: boolean) =>
   updateApplication(folder, (app) => {
     app.readyAt = new Date().toISOString();
+    app.noPdf = !pdf || undefined;
     if (app.status !== 'applied') app.status = 'ready';
   });

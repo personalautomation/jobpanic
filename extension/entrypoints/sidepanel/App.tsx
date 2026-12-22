@@ -62,7 +62,12 @@ export default function App() {
   // A later run owns the panel: what an earlier one still waits for from the companion must not replace it.
   const runNo = useRef(0);
   const analyzedUrl = useRef('');
-  const { forms, error: formsError, onTabUrl, onAnalysis, prep, filled, resume } = useForms();
+  const { forms, error: formsError, onTabUrl, onAnalysis, prep, filled, resume, attachResume } = useForms();
+  // An accept this browser did not make (on the phone): seen when the application is read again.
+  const ready = shownApp?.readyAt;
+  useEffect(() => {
+    if (ready) attachResume(true);
+  }, [ready, attachResume]);
 
   const showMail = useCallback(() => {
     setMailCheck((n) => n + 1);

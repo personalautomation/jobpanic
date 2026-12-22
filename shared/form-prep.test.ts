@@ -61,7 +61,7 @@ describe('readFormAnswers', () => {
   const f = (key: string, type: string, options?: string[]) => ({ key, section: '', question: key, type, required: true, ...(options && { options }) });
   const a = (key: string, answer: string, confidence: 'sure' | 'unsure' | 'unknown' = 'sure', choices: string[] = []) => ({ key, answer, choices, confidence, why: 'w' });
   it('keeps a choice only when it is one of the options', () => {
-    const [ok, bad] = readFormAnswers([f('Sponsorship', 'radio', ['Yes', 'No']), f('Country', 'select', ['Portugal'])], [a('Sponsorship', 'no'), a('Country', 'Spain')], '');
+    const [ok, bad] = readFormAnswers([f('Sponsorship', 'radio', ['Yes', 'No']), f('Country', 'select', ['Portugal'])], [a('Sponsorship', 'no'), a('Country', 'Spain')]);
     expect(ok).toMatchObject({ answer: 'No', confidence: 'sure' });
     expect(bad).toMatchObject({ answer: null, confidence: 'unknown' });
   });
@@ -69,23 +69,22 @@ describe('readFormAnswers', () => {
     const out = readFormAnswers(
       [f('Tools', 'checkboxes', ['Jira', 'Asana', 'Trello']), f('Privacy', 'checkbox'), f('Name', 'text'), f('CV', 'file'), f('Why', 'textarea'), f('Notice', 'text')],
       [a('Tools', '', 'unsure', ['jira', 'Trello']), a('Privacy', 'yes'), a('Name', 'Ilia'), a('CV', 'x'), a('Notice', '', 'unknown')],
-      '',
     );
     expect(out.map((x) => [x.answer, x.confidence])).toEqual([
       [['Jira', 'Trello'], 'unsure'], [true, 'sure'], ['Ilia', 'sure'], [null, 'unknown'], [null, 'unknown'], [null, 'unknown'],
     ]);
   });
   it('takes no Russian text for a vacancy in another language', () => {
-    const read = (question: string, vacancy: string) => readFormAnswers([f(question, 'textarea')], [a(question, 'Меня интересует эта роль')], vacancy)[0]!.answer;
-    expect(read('Message', 'We are looking for a PM')).toBeNull();
-    expect(read('Message', 'Ищем менеджера')).toBe('Меня интересует эта роль');
-    expect(read('Сообщение', '')).toBe('Меня интересует эта роль');
+    const read = (language?: string) => readFormAnswers([f('Сообщение', 'textarea')], [a('Сообщение', 'Меня интересует эта роль')], language)[0]!.answer;
+    expect(read('en')).toBeNull();
+    expect(read('ru')).toBe('Меня интересует эта роль');
+    expect(read()).toBe('Меня интересует эта роль');
   });
 });
 
 describe('preparedFor', () => {
   it('finds a field by its key, else by its question and type', () => {
-    const prepared = readFormAnswers([{ key: 'Apply | Email | email', section: 'Apply', question: 'Email', type: 'email', required: true }], [{ key: 'Apply | Email | email', answer: 'a@b.c', choices: [], confidence: 'sure', why: '' }], '');
+    const prepared = readFormAnswers([{ key: 'Apply | Email | email', section: 'Apply', question: 'Email', type: 'email', required: true }], [{ key: 'Apply | Email | email', answer: 'a@b.c', choices: [], confidence: 'sure', why: '' }]);
     expect(preparedFor(prepared, { key: 'Apply | Email | email', question: 'Email', type: 'email' })?.answer).toBe('a@b.c');
     expect(preparedFor(prepared, { key: 'Personal | Email | email', question: 'E-mail', type: 'email' })).toBeUndefined();
     expect(preparedFor(prepared, { key: 'Personal | Email | email', question: 'email', type: 'email' })?.answer).toBe('a@b.c');
