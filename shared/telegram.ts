@@ -63,6 +63,8 @@ export interface TelegramChatLink {
 export interface EmailContact {
   address: string;
   quote: string;
+  /** The subject the vacancy asks the letter to this address to have. */
+  subject?: string;
 }
 
 /** A Gmail draft of the application, or the letter itself sent at once (`sent`; `draftId` is then the message's id): in the application (`emailDrafts`). */

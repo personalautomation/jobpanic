@@ -45,7 +45,8 @@ export function emailContacts(processed: PostProcessed, vacancyText: string, lin
     const address = c.kind === 'email' && c.purpose === 'apply' ? unmasked(c.value).trim().replace(/^mailto:/i, '').toLowerCase() : '';
     if (!ADDRESS.test(address) || isSeen(address) || !inText(text, address)) return [];
     see(address);
-    return [{ address, quote: c.quote }];
+    const subject = c.subject?.replace(/\s+/g, ' ').trim();
+    return [{ address, quote: c.quote, ...(subject && { subject }) }];
   });
   // Linked by hand on the vacancy's page: the user's choice, for the application.
   const byHand = linked.map((a) => a.toLowerCase()).filter((a) => !isSeen(a) && see(a)).map((address) => ({ address, quote: tr('привязан вручную', 'linked by hand') }));
@@ -75,14 +76,17 @@ export function replyLetter(processed: PostProcessed, offer: MailOffer): { subje
   return { subject: /^re:/i.test(offer.subject) ? offer.subject : `Re: ${offer.subject}`, body, htmlBody: toHtml(escape(body)) };
 }
 
-/** Subject (the one the vacancy asks for, else ours), plain body and HTML body in the vacancy's language; in the HTML the title links to the vacancy. */
-export function draftLetter(processed: PostProcessed, url: string, given = ''): { subject: string; body: string; htmlBody: string } {
+/**
+ * Subject (the one the vacancy asks for at the addresses offered, `emails`, when it is one for all; else ours: not by the
+ * addresses ticked, so that what the panel shows is what goes), plain body and HTML body in the vacancy's language; in the HTML the title links to the vacancy.
+ */
+export function draftLetter(processed: PostProcessed, url: string, given = '', emails: EmailContact[] = []): { subject: string; body: string; htmlBody: string } {
   const t = templateFor('email-message.json', processed, { subject: 'Application: {position}', body: 'Hello,\n\nI see you are looking for a {position}.\nPlease find my resume attached.' });
   const title = titleOf(processed, given);
   const link = url ? `<a href="${escape(url)}">${escape(title)}</a>` : escape(title);
-  const asked = (processed.result.contacts ?? []).find((c) => c.kind === 'email' && c.purpose === 'apply' && c.subject?.trim())?.subject;
+  const asked = [...new Set(emails.flatMap((e) => e.subject ?? []))];
   return {
-    subject: asked?.replace(/\s+/g, ' ').trim() || t.subject.replace('{position}', () => title),
+    subject: asked.length === 1 ? asked[0]! : t.subject.replace('{position}', () => title),
     body: t.body.replace('{position}', () => (url ? `${title} (${url})` : title)),
     htmlBody: toHtml(escape(t.body).replace('{position}', () => link)),
   };
@@ -107,7 +111,8 @@ export async function makeDraft(ref: ApplicationRef, processed: PostProcessed, t
   const why = notSendable(ref.folder, app);
   if (why || !app?.cvFile) return refuse(why ?? '');
   const file = path.join(ref.folder, app.cvFile);
-  const known = new Set(vacancyEmails(processed, vacancyFileText(ref.folder), app, offer).map((c) => c.address));
+  const emails = vacancyEmails(processed, vacancyFileText(ref.folder), app, offer);
+  const known = new Set(emails.map((c) => c.address));
   const strangers = wanted.filter((a) => !known.has(a));
   if (!wanted.length || strangers.length) return refuse(tr(`Этих адресов нет среди адресов вакансии для отклика: ${strangers.join(', ')}`, `These addresses are not among the vacancy's addresses to apply to: ${strangers.join(', ')}`));
   // A letter cannot be taken back: one address gets it once (no draft to it either, the panel offers none).
@@ -120,7 +125,7 @@ export async function makeDraft(ref: ApplicationRef, processed: PostProcessed, t
     return refuse(messageOf(e));
   }
 
-  const letter = offer ? replyLetter(processed, offer) : draftLetter(processed, vacancyLink(app), app.title);
+  const letter = offer ? replyLetter(processed, offer) : draftLetter(processed, vacancyLink(app), app.title, emails);
   // Claude Code puts the file in by this reference when the call runs: its bytes never pass through the model. It attaches
   // only a file it may read, within its working folder (one on /mnt/c is refused, 2026-12-04): a copy there, for the call.
   const bytes = fs.readFileSync(file); // after `before`: what Word saved
