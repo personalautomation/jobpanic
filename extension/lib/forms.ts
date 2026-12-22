@@ -128,7 +128,7 @@ export function watchForms(
       // The page is gone, and the file in it: no longer "the resume is in the form".
       const was = filled.get(documentId);
       if (was?.resume) {
-        filled.set(documentId, { counts: was.counts });
+        was.resume = undefined;
         tellFilled();
       }
     });

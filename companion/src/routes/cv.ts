@@ -2,6 +2,7 @@
 import { config } from '../../../shared/config.ts';
 import fs from 'node:fs';
 import path from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import type { Hono } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
 import { messageOf } from '../../../shared/problems.ts';
@@ -26,15 +27,19 @@ function approvedPdf(ref: ReturnType<typeof applicationOf> | undefined): string 
 
 /** After an accept that wrote no PDF (held by a viewer): tried again, in seconds after the try before; the panel asks for it meanwhile (`RESUME_AGAIN_S`). */
 const PDF_AGAIN_S = [15, 30, 60];
-function pdfAgain(folder: string, file: string, readyAt: string, n = 0): void {
-  if (n === PDF_AGAIN_S.length) return;
-  setTimeout(() => void inFolderOrder(folder, async () => {
-    // Accepted again, rebuilt or sent meanwhile: not this accept's any more.
-    const app = readApplication(folder);
-    if (app?.readyAt !== readyAt || app.status === 'applied') return;
-    if ((await acceptAll(file, 'Unedited')).pdf) updateApplication(folder, (a) => void delete a.noPdf);
-    else pdfAgain(folder, file, readyAt, n + 1);
-  }).catch((e) => console.error(`PDF not made again after the accept: ${messageOf(e)}`)), PDF_AGAIN_S[n]! * 1000).unref();
+async function pdfAgain(folder: string, file: string, readyAt: string): Promise<void> {
+  for (const s of PDF_AGAIN_S) {
+    await sleep(s * 1000, undefined, { ref: false });
+    const done = await inFolderOrder(folder, async () => {
+      // Accepted again, rebuilt or sent meanwhile: not this accept's any more.
+      const app = readApplication(folder);
+      if (app?.readyAt !== readyAt || app.status === 'applied') return true;
+      const { pdf } = await acceptAll(file, 'Unedited');
+      if (pdf) updateApplication(folder, (a) => void delete a.noPdf);
+      return pdf;
+    });
+    if (done) return;
+  }
 }
 
 export function cvRoutes(app: Hono) {
@@ -78,7 +83,8 @@ export function cvRoutes(app: Hono) {
       if (file !== seen) throw new Error(tr('Копия резюме пересобрана: проверьте её в Word и нажмите ещё раз.', 'The resume copy was rebuilt: check it in Word and press again.'));
       const { accepted, pdf } = await acceptAll(file);
       const app = setReady(folder, pdf);
-      if (!pdf) pdfAgain(folder, file, app.readyAt!);
+      // Not awaited: it waits for this folder's queue, held by this job.
+      if (!pdf) void pdfAgain(folder, file, app.readyAt!).catch((e) => console.error(`PDF not made again after the accept: ${messageOf(e)}`));
       // Every click opens it: the click is how the user asks for the file to drag into the form. The PDF, not the copy: that one is
       // open in Word, and Chrome's file dialog refuses it ("This file is in use").
       const toAttach = pdf ? file.replace(/\.docx$/i, '.pdf') : file;

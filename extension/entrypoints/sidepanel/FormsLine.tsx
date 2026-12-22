@@ -74,24 +74,22 @@ export function useForms() {
     const key = p && resumeFieldOf(p);
     if (!p || !key || !here(p)) return;
     // The companion resolves a clientId (a prep made before it had the analysis); one starting is waited for.
-    const ask = (n: number): void => {
-      const again = () => {
-        const s = accepted ? RESUME_AGAIN_S[n] : undefined;
-        if (s) setTimeout(() => run === resumeRun.current && watch.current && here(p) && ask(n + 1), s * 1000);
-        return !!s;
-      };
-      loadSettings()
-        .then((s) => resumePdf(s, p.sessionId ?? p.id))
-        .then(
-          (r) => {
-            if (run !== resumeRun.current || !here(p)) return;
-            if (!r.file) return void again();
-            watch.current?.attach({ key, ...r.file });
-          },
-          (e) => void (!again() && !(e instanceof CompanionOffline) && logProblem('resume not attached to the form', e, { site: prepSite(p) })),
-        );
-    };
-    ask(0);
+    const waits = accepted ? RESUME_AGAIN_S : [];
+    const stale = () => run !== resumeRun.current || !watch.current || !here(p);
+    void (async () => {
+      for (let n = 0; ; n++) {
+        try {
+          const { file } = await resumePdf(await loadSettings(), p.sessionId ?? p.id);
+          if (stale()) return;
+          if (file) return watch.current?.attach({ key, ...file });
+          if (n === waits.length) return;
+        } catch (e) {
+          if (n === waits.length) return void (!(e instanceof CompanionOffline) && logProblem('resume not attached to the form', e, { site: prepSite(p) }));
+        }
+        await new Promise((r) => setTimeout(r, waits[n]! * 1000));
+        if (stale()) return;
+      }
+    })();
   }, []);
   useEffect(() => (TAB_ID ? onAccepted(() => attachResume(true)) : undefined), [attachResume]);
 

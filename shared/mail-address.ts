@@ -4,7 +4,7 @@ export const emailsIn = (text: string): string[] => [...new Set(text.toLowerCase
 
 /** Addresses written against spam robots as they are: "jobs (at) acme.com", "jobs[at]acme[dot]com" (only in brackets: a bare "at" is a word). */
 export const unmasked = (text: string): string =>
-  text.replace(/\s*[[({<]\s*(?:at|@|arroba|собака)\s*[\])}>]\s*/giu, '@').replace(/\s*[[({<]\s*(?:dot|\.|ponto|точка)\s*[\])}>]\s*/giu, '.');
+  text.replace(/(?<!\s)\s*[[({<]\s*(?:at|@|arroba|собака)\s*[\])}>]\s*/giu, '@').replace(/(?<!\s)\s*[[({<]\s*(?:dot|\.|ponto|точка)\s*[\])}>]\s*/giu, '.');
 
 /**
  * To compare addresses: in lower case (every address is, the user's decision), without the dots before the @. Gmail's list

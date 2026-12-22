@@ -192,9 +192,12 @@ export function recordForms(): void {
     }
     if (!did) return; // nothing new: no reading again (it would call this again)
     if (document.activeElement !== focused) (document.activeElement as HTMLElement | null)?.blur?.();
-    post({ filled: { ...counts }, ...(attached && { resume: resume?.name }) });
+    tellFilled();
     read(); // what was put in, with `filled`
   }
+
+  /** What was filled in so far, and the resume while it is in its field. */
+  const tellFilled = () => post({ filled: { ...counts }, ...(attached && { resume: resume?.name }) });
 
   function putResume(f: Found, file: ResumeFile) {
     attachFile(f, file, picked);
@@ -394,7 +397,7 @@ export function recordForms(): void {
             tried.delete(field.key);
             counts.sure--;
             attached = undefined;
-            post({ filled: { ...counts } });
+            tellFilled();
           }
           return;
         }
@@ -411,14 +414,17 @@ export function recordForms(): void {
           const named = (k: string) => k.replace(/ #\d+$/, '');
           const alone = (plan ?? []).filter((p) => p.type === 'file' && named(p.key) === named(key)).length < 2;
           const f = attached?.els[0]?.isConnected ? attached : alone ? scan(picked).find((x) => x.field.type === 'file' && x.field.key === key) : undefined;
-          const was = attached;
-          if (f) putResume(f, resume);
-          else {
+          if (f) {
+            putResume(f, resume);
+            tellFilled();
+          } else {
             if (alone) tried.delete(key); // not here now (another step): put in when it is back
-            if (attached) counts.sure--;
-            attached = undefined; // the panel no longer says it is in the form
+            if (attached) {
+              counts.sure--;
+              attached = undefined; // the panel no longer says it is in the form
+              tellFilled();
+            }
           }
-          if (f || was) post({ filled: { ...counts }, ...(f && { resume: resume.name }) });
         }
         if (plan) void fill().catch(failed);
       } else if (!plan) {
