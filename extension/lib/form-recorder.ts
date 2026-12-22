@@ -405,15 +405,20 @@ export function recordForms(): void {
           counts.unknown--;
         } else if (before && before.data !== data) {
           // Accepted again after an edit: the new PDF always goes in, whatever the field has now (the user's decision,
-          // 2026-12-22): many sites empty it once they took the file, so what they have cannot be seen. The key can
-          // change with the file's name in the label: then the input used before.
-          const f = scan(picked).find((x) => x.field.type === 'file' && x.field.key === key) ?? (attached?.els[0]?.isConnected ? attached : undefined);
+          // 2026-12-22): many sites empty it once they took the file, so what they have cannot be seen. Into the input used
+          // before, else the field of its key; not by the key when the form has more file fields of that name: with the
+          // resume's gone, the letter's has its key.
+          const named = (k: string) => k.replace(/ #\d+$/, '');
+          const alone = (plan ?? []).filter((p) => p.type === 'file' && named(p.key) === named(key)).length < 2;
+          const f = attached?.els[0]?.isConnected ? attached : alone ? scan(picked).find((x) => x.field.type === 'file' && x.field.key === key) : undefined;
+          const was = attached;
           if (f) putResume(f, resume);
-          else if (attached) {
-            attached = undefined; // no field for it here now: the panel no longer says it is in the form
-            counts.sure--;
+          else {
+            if (alone) tried.delete(key); // not here now (another step): put in when it is back
+            if (attached) counts.sure--;
+            attached = undefined; // the panel no longer says it is in the form
           }
-          post({ filled: { ...counts }, ...(attached && { resume: resume.name }) });
+          if (f || was) post({ filled: { ...counts }, ...(f && { resume: resume.name }) });
         }
         if (plan) void fill().catch(failed);
       } else if (!plan) {
