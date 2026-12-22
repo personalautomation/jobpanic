@@ -32,7 +32,7 @@ function pdfAgain(folder: string, file: string, readyAt: string, n = 0): void {
     // Accepted again, rebuilt or sent meanwhile: not this accept's any more.
     const app = readApplication(folder);
     if (app?.readyAt !== readyAt || app.status === 'applied') return;
-    if ((await acceptAll(file)).pdf) updateApplication(folder, (a) => void delete a.noPdf);
+    if ((await acceptAll(file, 'Unedited')).pdf) updateApplication(folder, (a) => void delete a.noPdf);
     else pdfAgain(folder, file, readyAt, n + 1);
   }).catch((e) => console.error(`PDF not made again after the accept: ${messageOf(e)}`)), PDF_AGAIN_S[n]! * 1000).unref();
 }

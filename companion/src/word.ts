@@ -10,7 +10,7 @@ import { messageOf } from '../../shared/problems.ts';
 const SCRIPT_DIR = path.join(WIN_HOME, 'AppData', 'Local', 'Temp', 'jobpanic');
 
 const COMMON = String.raw`
-param([string]$Path, [switch]$ClosedOnly)
+param([string]$Path, [switch]$ClosedOnly, [switch]$Unedited)
 $ErrorActionPreference = 'Stop'
 function Get-Word { try { [Runtime.InteropServices.Marshal]::GetActiveObject('Word.Application') } catch { $null } }
 # A file in a OneDrive folder is named in Word by its address (https://d.docs.live.net/.../folder/file): its folder and name.
@@ -122,6 +122,8 @@ $w = Get-Word
 $d = Find-Doc $w $Path
 # Open in Word here: its copy in memory may be older than the file (src/pdf-follow.ts leaves it for later).
 if ($d -and $ClosedOnly) { "open"; return }
+# Edited again since the accept: only a click accepts that (src/routes/cv.ts pdfAgain runs this unasked).
+if ($d -and $Unedited -and (-not $d.Saved -or $d.Revisions.Count)) { "no pdf: edited since the accept"; return }
 $opened = $false
 if (-not $d) {
   if (-not $w) { $w = New-Object -ComObject Word.Application; $w.Visible = $false }
@@ -254,11 +256,11 @@ export async function closeDocument(file: string): Promise<void> {
 
 /**
  * Accepts all tracked changes, stops tracking, saves and exports a PDF next to it; works whether or not the file is open in Word.
- * `pdf` false: the PDF was not written (an older one may be left under its name). `closedOnly`: nothing is done to a
- * copy open in Word (`open`).
+ * `pdf` false: the PDF was not written (an older one may be left under its name). `only`, for a run nobody
+ * clicked: 'ClosedOnly', nothing is done to a copy open in Word (`open`); 'Unedited', nor to one open with edits since the accept.
  */
-export async function acceptAll(file: string, closedOnly = false): Promise<{ accepted: number; pdf: boolean; open?: boolean }> {
-  const out = await runScript('accept-all.ps1', file, undefined, closedOnly ? ['-ClosedOnly'] : []);
+export async function acceptAll(file: string, only?: 'ClosedOnly' | 'Unedited'): Promise<{ accepted: number; pdf: boolean; open?: boolean }> {
+  const out = await runScript('accept-all.ps1', file, undefined, only ? [`-${only}`] : []);
   if (/^open\s*$/m.test(out)) return { accepted: 0, pdf: false, open: true };
   const noPdf = out.match(/no pdf: ?(.*)/);
   if (noPdf) console.error(`PDF не сохранён (${path.basename(file)}): ${noPdf[1]}`);

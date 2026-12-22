@@ -3,7 +3,6 @@
 // (`sessionIds`): everything finds a folder by those (its page, marks, letters, notes).
 import path from 'node:path';
 import { sameCompany } from '../../shared/company.ts';
-import { emailsIn } from '../../shared/mail-address.ts';
 import type { ManualAdded, ManualApplication, ManualChoice } from '../../shared/manual.ts';
 import { applyClick } from '../../shared/marks.ts';
 import { type Application, type ApplicationRef, applicationFolderName, findApplication, makeFolder, listApplications, setVacancyText, updateApplication, writeApplication } from './applications.ts';
@@ -51,7 +50,7 @@ export function addManual(o: { rootDir: string; sessionsDir: string; masterCvDir
     // Also over a "sent" only proof set (sentByProof): the user says so now, and their date is the time of
     // sending (a letter's date never is). One the user marked before keeps its time.
     if (a.status !== 'applied' || a.appliedBy) applyClick(a, { kind: 'applied', value: true, at });
-    const emails = addEmails(a.emails ?? [], emailsIn(m.emails).join(' '), 'vacancy', []);
+    const emails = addEmails(a.emails ?? [], m.emails, 'vacancy', []);
     if (emails.length) a.emails = emails;
     if (m.note.trim() && !a.notes?.some((n) => n.id === m.id)) a.notes = [...(a.notes ?? []), { id: m.id, at: new Date().toISOString(), text: m.note.trim() }];
   };

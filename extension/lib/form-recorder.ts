@@ -168,11 +168,7 @@ export function recordForms(): void {
           if (hasAnswer(f.field.answer)) continue; // the site's own, a parsed resume, or the user's
           // By its own key only: a question alone ("Attach") may be the letter's field too.
           if (f.field.type === 'file' && resume?.key === p.key && f.field.key === p.key) {
-            attachFile(f, resume, picked);
-            attached = f;
-            filled.set(f.field.key, [resume.name]);
-            markField(f, 'sure', tr('резюме, правки в котором вы приняли', 'the resume whose changes you accepted'));
-            counts.sure++;
+            putResume(f, resume);
             continue;
           }
           if (p.answer === null) {
@@ -198,6 +194,14 @@ export function recordForms(): void {
     if (document.activeElement !== focused) (document.activeElement as HTMLElement | null)?.blur?.();
     post({ filled: { ...counts }, ...(attached && { resume: resume?.name }) });
     read(); // what was put in, with `filled`
+  }
+
+  function putResume(f: Found, file: ResumeFile) {
+    attachFile(f, file, picked);
+    if (!attached) counts.sure++;
+    attached = f;
+    filled.set(f.field.key, [file.name]);
+    markField(f, 'sure', tr('резюме, правки в котором вы приняли', 'the resume whose changes you accepted'));
   }
 
   /** A press in a form begun: the panel reads the page after it, with the tab's requests. */
@@ -394,13 +398,22 @@ export function recordForms(): void {
           }
           return;
         }
-        // Accepted again after an edit: the new PDF in place of the one put in here (never of a file the user chose).
-        const input = attached?.els[0] as HTMLInputElement | undefined;
-        if (attached && before && before.data !== resume.data && input?.isConnected && input.files?.[0]?.name === before.name) attachFile(attached, resume, picked);
-        // Its field was marked red before the resume came: tried again.
-        if (redFiles.delete(resume.key)) {
-          tried.delete(resume.key);
+        const { key, data } = resume;
+        if (redFiles.delete(key)) {
+          // Its field was marked red before the resume came: tried again.
+          tried.delete(key);
           counts.unknown--;
+        } else if (before && before.data !== data) {
+          // Accepted again after an edit: the new PDF always goes in, whatever the field has now (the user's decision,
+          // 2026-12-22): many sites empty it once they took the file, so what they have cannot be seen. The key can
+          // change with the file's name in the label: then the input used before.
+          const f = scan(picked).find((x) => x.field.type === 'file' && x.field.key === key) ?? (attached?.els[0]?.isConnected ? attached : undefined);
+          if (f) putResume(f, resume);
+          else if (attached) {
+            attached = undefined; // no field for it here now: the panel no longer says it is in the form
+            counts.sure--;
+          }
+          post({ filled: { ...counts }, ...(attached && { resume: resume.name }) });
         }
         if (plan) void fill().catch(failed);
       } else if (!plan) {

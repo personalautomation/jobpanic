@@ -29,7 +29,7 @@ async function follow(): Promise<void> {
     if (at <= mtime(docx.replace(/\.docx$/i, '.pdf')) + 2000 || Date.now() - at < QUIET) continue;
     if (last?.at === at && Date.now() < last.until) continue;
     const name = path.basename(folder);
-    const r = await inFolderOrder(folder, () => acceptAll(docx, true)).catch((e) => {
+    const r = await inFolderOrder(folder, () => acceptAll(docx, 'ClosedOnly')).catch((e) => {
       console.error(`PDF not made again after an edit: ${messageOf(e)}`);
       return { pdf: false, open: false };
     });

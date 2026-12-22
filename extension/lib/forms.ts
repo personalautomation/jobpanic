@@ -181,7 +181,7 @@ export function watchForms(
       plan = fields;
       ports.forEach(give);
     },
-    /** The approved resume, after the plan (each frame attaches it once); undefined: the tab left its vacancy's form. */
+    /** The approved resume, after the plan (each frame attaches it once, and again when a later accept made another PDF); undefined: the tab left its vacancy's form. */
     attach: (file: ResumeFile | undefined) => {
       resume = file;
       ports.forEach((port) => send(port, { attach: file ?? null }));

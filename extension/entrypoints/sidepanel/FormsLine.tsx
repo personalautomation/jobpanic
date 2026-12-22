@@ -87,7 +87,6 @@ export function useForms() {
             if (run !== resumeRun.current || !here(p)) return;
             if (!r.file) return void again();
             watch.current?.attach({ key, ...r.file });
-            toPhone({ resume: true });
           },
           (e) => void (!again() && !(e instanceof CompanionOffline) && logProblem('resume not attached to the form', e, { site: prepSite(p) })),
         );
@@ -166,7 +165,7 @@ export function useForms() {
       (counts, name) => {
         setFilled(counts);
         setResume(name);
-        toPhone({ filled: counts });
+        toPhone({ filled: counts, resume: !!name });
       },
     ));
     toPhone({ opened: true });
