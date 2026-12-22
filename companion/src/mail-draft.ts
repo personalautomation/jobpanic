@@ -45,8 +45,7 @@ export function emailContacts(processed: PostProcessed, vacancyText: string, lin
     const address = c.kind === 'email' && c.purpose === 'apply' ? unmasked(c.value).trim().replace(/^mailto:/i, '').toLowerCase() : '';
     if (!ADDRESS.test(address) || isSeen(address) || !inText(text, address)) return [];
     see(address);
-    const subject = c.subject?.replace(/\s+/g, ' ').trim();
-    return [{ address, quote: c.quote, ...(subject && { subject }) }];
+    return [{ address, quote: c.quote, subject: c.subject?.replace(/\s+/g, ' ').trim() || undefined }];
   });
   // Linked by hand on the vacancy's page: the user's choice, for the application.
   const byHand = linked.map((a) => a.toLowerCase()).filter((a) => !isSeen(a) && see(a)).map((address) => ({ address, quote: tr('привязан вручную', 'linked by hand') }));
@@ -77,8 +76,9 @@ export function replyLetter(processed: PostProcessed, offer: MailOffer): { subje
 }
 
 /**
- * Subject (the one the vacancy asks for at the addresses offered, `emails`, when they have exactly one between them; else ours: not by the
- * addresses ticked, so that what the panel shows is what goes), plain body and HTML body in the vacancy's language; in the HTML the title links to the vacancy.
+ * Subject, plain body and HTML body in the vacancy's language; in the HTML the title links to the vacancy. The subject is the
+ * one the vacancy asks for, when the addresses offered (`emails`, not only those ticked: the panel shows what goes) have exactly
+ * one between them; else ours.
  */
 export function draftLetter(processed: PostProcessed, url: string, given: string, emails: EmailContact[]): { subject: string; body: string; htmlBody: string } {
   const t = templateFor('email-message.json', processed, { subject: 'Application: {position}', body: 'Hello,\n\nI see you are looking for a {position}.\nPlease find my resume attached.' });
