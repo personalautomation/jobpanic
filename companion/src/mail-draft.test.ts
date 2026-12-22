@@ -56,16 +56,16 @@ it('takes an address written against robots, only when the text has it', () => {
 });
 
 it('writes the letter in the vacancy’s language, the title a link in the HTML', () => {
-  const l = draftLetter(processed([], 'ru'), 'https://acme.com/jobs/1?a=1&b=2');
+  const l = draftLetter(processed([], 'ru'), 'https://acme.com/jobs/1?a=1&b=2', '', []);
   expect(l.subject).toBe('Отклик на вакансию Project Manager (Fintech)');
   expect(l.body).toContain('ищете Project Manager (Fintech) (https://acme.com/jobs/1?a=1&b=2).');
   expect(l.htmlBody).toContain('<a href="https://acme.com/jobs/1?a=1&amp;b=2">Project Manager (Fintech)</a>');
-  expect(draftLetter(processed([], 'de'), '').subject).toBe('Application: Project Manager (Fintech)');
+  expect(draftLetter(processed([], 'de'), '', '', []).subject).toBe('Application: Project Manager (Fintech)');
 });
 
 it('has the subject the vacancy asks for, of the addresses offered, when it is one', () => {
-  const p = processed([{ ...email('pt@acme.com'), subject: ' PT-101\n' }, { ...email('es@acme.com'), subject: 'ES-202' }, email('hr@acme.com')], 'en');
-  const subject = (removed: string[]) => draftLetter(p, '', '', emailContacts(p, 'pt@acme.com es@acme.com hr@acme.com', [], removed)).subject;
+  const p = processed([{ ...email('pt@acme.com'), subject: ' PT-101\n' }, { ...email('es@acme.com'), subject: 'ES-202' }, email('hr@acme.com'), { ...email('press@acme.com', 'other'), subject: 'Press' }], 'en');
+  const subject = (removed: string[]) => draftLetter(p, '', '', emailContacts(p, 'pt@acme.com es@acme.com hr@acme.com press@acme.com', [], removed)).subject;
   expect(subject(['es@acme.com'])).toBe('PT-101');
   expect(subject(['pt@acme.com'])).toBe('ES-202');
   expect(subject([])).toBe('Application: Project Manager (Fintech)');
@@ -156,5 +156,5 @@ it('answers a letter offering the job in its thread: yes, the short answers, the
   putText(folder, `${vacancyText(folder)}\nOn Monday me@gmail.com wrote:\n`);
   await expect(makeDraft({ folder, app: readApplication(folder)! }, processed([email('jobs@acme.com'), email('me@gmail.com')], 'en'), ['me@gmail.com'], gmail, { offer })).rejects.toThrow(/me@gmail\.com/);
   expect(replyLetter(p, offer).body).toBe('Hello,\n\nYes, I am interested.\n\nPlease find my resume attached.');
-  expect(draftLetter(p, '', 'PM').subject).toMatch(/^Application/);
+  expect(draftLetter(p, '', 'PM', []).subject).toMatch(/^Application/);
 });

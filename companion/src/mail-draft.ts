@@ -77,10 +77,10 @@ export function replyLetter(processed: PostProcessed, offer: MailOffer): { subje
 }
 
 /**
- * Subject (the one the vacancy asks for at the addresses offered, `emails`, when it is one for all; else ours: not by the
+ * Subject (the one the vacancy asks for at the addresses offered, `emails`, when they have exactly one between them; else ours: not by the
  * addresses ticked, so that what the panel shows is what goes), plain body and HTML body in the vacancy's language; in the HTML the title links to the vacancy.
  */
-export function draftLetter(processed: PostProcessed, url: string, given = '', emails: EmailContact[] = []): { subject: string; body: string; htmlBody: string } {
+export function draftLetter(processed: PostProcessed, url: string, given: string, emails: EmailContact[]): { subject: string; body: string; htmlBody: string } {
   const t = templateFor('email-message.json', processed, { subject: 'Application: {position}', body: 'Hello,\n\nI see you are looking for a {position}.\nPlease find my resume attached.' });
   const title = titleOf(processed, given);
   const link = url ? `<a href="${escape(url)}">${escape(title)}</a>` : escape(title);
