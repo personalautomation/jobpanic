@@ -36,6 +36,10 @@ not in the text. For each say its purpose:
 - other: given for something else: questions about the company, privacy and data requests, support,
   press, accessibility, a general info@ address, a Telegram channel or chat of the company's news.
 When unsure, other. Quote the sentence that names it.
+subject: for an e-mail address to apply to, the subject line the vacancy asks the letter to have ("with subject
+JOL-ENM-RO-121526", "put the job title and your name in the subject"): exactly as it asks, without the quotes around it,
+its placeholders filled in (the position's title, the candidate's name). Empty when the vacancy asks for no subject, and
+for every other contact.
 A letter written to the candidate (the text starts with "From:"): the address it came from is apply.
 
 # Step D: the reply to a letter (internal, used to answer it)

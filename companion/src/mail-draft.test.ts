@@ -63,6 +63,13 @@ it('writes the letter in the vacancy’s language, the title a link in the HTML'
   expect(draftLetter(processed([], 'de'), '').subject).toBe('Application: Project Manager (Fintech)');
 });
 
+it('has the subject the vacancy asks for, only from an address to apply to', () => {
+  const subject = (purpose: 'apply' | 'other', asked: string) => draftLetter(processed([{ ...email('jobs@acme.com', purpose), subject: asked }], 'en'), '').subject;
+  expect(subject('apply', ' JOL-ENM-RO-121526\n')).toBe('JOL-ENM-RO-121526');
+  expect(subject('other', 'Press')).toBe('Application: Project Manager (Fintech)');
+  expect(subject('apply', '')).toBe('Application: Project Manager (Fintech)');
+});
+
 it('makes one draft with the resume by reference, records it and audits it; a draft is not sent', async () => {
   const { gmail, calls } = fake();
   const p = processed([email('jobs@acme.com'), email('press@acme.com')]);

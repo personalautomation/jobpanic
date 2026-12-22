@@ -1,7 +1,8 @@
 // The application by e-mail: a Gmail draft, or (the user's decision, 2026-12-04: the text is shown, so the user can judge
 // it) the letter sent at once. One to the vacancy's e-mail addresses the user ticked, with the resume attached and the
 // user's Gmail signature, on the same "Send" button as Telegram (after "Принять все правки"). The text is made here from
-// rules/email-message.json: nothing of the model's or the page's own words goes into it but the title and the link.
+// rules/email-message.json: nothing of the model's or the page's own words goes into it but the title, the link and the subject the
+// vacancy asks for (`contacts[].subject`), all shown in the panel before it goes.
 // Made, failed or refused, it is a line of the audit (channel gmail, draft or send). A draft marks nothing (the letter the
 // user sends is found by the next mail check); a letter sent marks the application sent, as Telegram's does.
 // A vacancy that is a letter offering a job (the queue of the Hirify window, the user's decision 2026-12-07) is answered in
@@ -74,13 +75,14 @@ export function replyLetter(processed: PostProcessed, offer: MailOffer): { subje
   return { subject: /^re:/i.test(offer.subject) ? offer.subject : `Re: ${offer.subject}`, body, htmlBody: toHtml(escape(body)) };
 }
 
-/** Subject, plain body and HTML body in the vacancy's language; in the HTML the title links to the vacancy. */
+/** Subject (the one the vacancy asks for, else ours), plain body and HTML body in the vacancy's language; in the HTML the title links to the vacancy. */
 export function draftLetter(processed: PostProcessed, url: string, given = ''): { subject: string; body: string; htmlBody: string } {
   const t = templateFor('email-message.json', processed, { subject: 'Application: {position}', body: 'Hello,\n\nI see you are looking for a {position}.\nPlease find my resume attached.' });
   const title = titleOf(processed, given);
   const link = url ? `<a href="${escape(url)}">${escape(title)}</a>` : escape(title);
+  const asked = (processed.result.contacts ?? []).find((c) => c.kind === 'email' && c.purpose === 'apply' && c.subject?.trim())?.subject;
   return {
-    subject: t.subject.replace('{position}', () => title),
+    subject: asked?.replace(/\s+/g, ' ').trim() || t.subject.replace('{position}', () => title),
     body: t.body.replace('{position}', () => (url ? `${title} (${url})` : title)),
     htmlBody: toHtml(escape(t.body).replace('{position}', () => link)),
   };

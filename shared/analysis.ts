@@ -23,6 +23,8 @@ export interface VacancyContact {
   value: string;
   purpose: 'apply' | 'other';
   quote: string;
+  /** The subject the vacancy asks the application's e-mail to have, else ''; older sessions have none. */
+  subject?: string;
 }
 
 export interface AnalysisResult {
@@ -338,8 +340,9 @@ const RESULT_SCHEMA_BASE = {
           value: { type: 'string', description: 'Exactly as written in the vacancy text' },
           purpose: { type: 'string', enum: ['apply', 'other'] },
           quote: { type: 'string', description: 'The sentence of the vacancy text that names it' },
+          subject: { type: 'string', description: 'The subject line the vacancy asks for in the e-mail to this address; empty when it asks for none' },
         },
-        required: ['kind', 'value', 'purpose', 'quote'],
+        required: ['kind', 'value', 'purpose', 'quote', 'subject'],
         additionalProperties: false,
       },
     },
