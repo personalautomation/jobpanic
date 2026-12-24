@@ -51,7 +51,7 @@ application forms"), the rest are answered by the model from the facts, the prof
   itself; one whose answer needs the companion while it is off is not stored, so tried again. `shared/form-prep.ts` (`wantsPrep`), `extension/lib/form-prep.ts` (`prepareForms`).
 - «↗ Откликнуться» of the vacancy's page (the user's decisions, 2026-12-18): the page to apply on opens in a new tab in front with its
   panel, linked to an analysis (the page's own, else the vacancy's first with an address, never one kept apart) as one of the same text
-  (`openApplyTab`, `OpenedFrom.sameText`: the panel shows it, no new analysis), and the form is read in that very tab, no window of its own,
+  (`openApplyTab`, `OpenedFrom.sameText`: the panel shows it, no new analysis, unless its text is a short one of Hirify: docs/vacancies.md), and the form is read in that very tab, no window of its own,
   no reveal, whatever the score (`prepIn` → `prepareInTab`, for the address clicked), its answers kept for that analysis and filled in by the
   panel. Nothing on LinkedIn, nor when it has a form for that page already; only a form found is kept, replacing its form of another page.
 - When: after an analysis made in the browser, after each sync, when the Hirify window moves to a vacancy (the analyses the
