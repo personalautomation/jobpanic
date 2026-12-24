@@ -1,7 +1,7 @@
 // The score's card, opened by itself when an analysis is shown in the side panel, goes onto the job page, at its right edge
 // beside the panel (the user's decision, 2026-12-17): in the panel it would cover the banners under the vacancy's title.
 // Text selected in it and right-clicked opens the card in the panel with the form of a disagreement on that text
-// (`disputeScore`; the form itself is only there: lib/Disputable.tsx).
+// (`onScoreDisputed`; the form itself is only there: lib/Disputable.tsx).
 import type { ScorePoint } from '../../shared/analysis.ts';
 import { logProblem, withDetails } from './problems.ts';
 
@@ -16,7 +16,7 @@ export interface PageCard {
   /** The analysis, told back with the text disputed. */
   id: string;
   hint: string;
-  /** Instead of the hint when the panel does not answer (closed). */
+  /** Instead of the hint when the panel does not answer (closed, or at its history or mail). */
   noPanel: string;
 }
 
@@ -81,7 +81,7 @@ function showCard(card: PageCard): boolean {
     .good { background: color-mix(in srgb, ${yes} 26%, transparent); border-color: ${yes}; font-weight: 600; }
     hr { border: none; border-top: 1px solid ${line}; margin: 10px 0 8px; }
     ol { margin: 0; padding: 0; list-style: none; font-size: 13px; } li + li { margin-top: 2px; }
-    .hint { margin-top: 8px; color: ${muted}; font-size: 12.5px; }
+    .hint { user-select: none; margin-top: 8px; color: ${muted}; font-size: 12.5px; }
     button { float: right; margin: -4px -4px 0 8px; border: none; background: none; color: ${muted}; font-size: 16px; cursor: pointer; }`;
   const box = document.createElement('div');
   box.className = 'card';

@@ -424,13 +424,13 @@ export interface PostProcessed {
 }
 
 /**
- * The cap 25 is for a pay far below the minimum with a strength found; the model at times takes any strength for it (six
+ * The cap 25 is for a pay far below the minimum with a strength found; the model at times takes any strength for it (seven
  * analyses by 2026-12-24: "= 70", "cap 25: AI matches", "= 25"). With no such pay, no failed filter and no blocker among the
  * points it is dropped, and the value is what the steps before it come to. Only as the last step before the total.
  */
 export function withoutUnfoundedCap(r: AnalysisResult): AnalysisResult {
   const steps = r.score?.calculation ?? [];
-  if (r.score?.value !== 25 || !/^\W*(cap|limit|ограничение|потолок)\W*25(?!\d)/i.test(steps.at(-2) ?? '')) return r;
+  if (r.score?.value !== 25 || !/^\W*(cap|limit|кап|ограничение|потолок|предел)\W*25(?!\d)/i.test(steps.at(-2) ?? '')) return r;
   if (failedFilters(r).length || filterIds().some((id) => farLowPay(r, id)) || r.score.points?.some((p) => p.tone === 'blocker')) return r;
   const before = steps.slice(0, -2);
   const total = (s = '') => /^\s*=\s*(\d+)\s*$/.exec(s)?.[1];

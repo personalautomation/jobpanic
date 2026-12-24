@@ -396,7 +396,7 @@ function ScoreRing({ id, url, score, failed, slot, decided }: { id: string; url:
     if (!onPage || !has) return;
     const card = {
       points, calculation: score.calculation ?? [], url, ms: SCORE_OPEN_MS, close: tr('Закрыть', 'Close'),
-      id, hint: disputeHint(), noPanel: tr('Откройте панель JobPanic: форма фидбека появится в ней.', 'Open the JobPanic panel: the feedback form is shown there.'),
+      id, hint: disputeHint(), noPanel: tr('Откройте в панели JobPanic анализ этой вакансии: форма фидбека появится там.', 'Open this vacancy\'s analysis in the JobPanic panel: the feedback form is shown there.'),
     };
     // A page that takes no script, or the tab is at another one now: in the panel, as before.
     void scoreOnPage(TAB_ID!, card).then((ok) => !ok && setShown(true));
