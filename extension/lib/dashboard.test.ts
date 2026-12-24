@@ -222,7 +222,11 @@ it('says whose move it is by what the letters ask, and keeps an interview ahead 
   const receipt = { ...letter('received', 18, 'no-reply@ats.com'), asks: false };
   expect(one({ mail: [link, receipt] })).toMatchObject({ turn: 'me', todo: 'reply' });
   expect(one({ mail: [link, { ...receipt, kind: 'other' }] })).toMatchObject({ turn: 'me', todo: 'reply' }); // a voluntary survey
+  expect(one({ mail: [link, { ...receipt, kind: 'other', from: 'acme@myworkday.com' }] }).turn).toBe('me');
   expect(one({ mail: [link, { ...letter('other', 18), asks: false }] }).turn).toBe('them');
+  // A recruiter in Telegram is a person; a robot's cancellation of the interview is news.
+  expect(one({ mail: [link, { ...receipt, kind: 'other', id: 'tg-c1-2', from: 'Ann @ann (Telegram)' }] }).turn).toBe('them');
+  expect(one({ mail: [link, { ...receipt, kind: 'other', meeting: { at: at(22), cancelled: true } }] }).turn).toBe('them');
   // The step done, "them" set by hand: the receipt after it changes nothing, also when it is what marks it as sent.
   expect(one({ mail: [{ ...link, kind: 'other' }, { ...receipt, date: at(19) }], appliedAt: at(19), appliedBy: 'letter', turn: { kind: 'them', at: at(18) } }).turn).toBe('them');
   expect(one({ mail: [link, { ...receipt, date: at(19) }], turn: { kind: 'them', at: at(18) } }).turn).toBe('them');

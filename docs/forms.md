@@ -45,7 +45,7 @@ application forms"), the rest are answered by the model from the facts, the prof
   `wantPrep`, `prepWanted` in storage.local) or «Принять все правки», wherever pressed (`readyAt` in the
   browser's copy of the applications, `accepted` of `applications` in PrepDeps); one form a vacancy: its analyses
   are one by their application, any application, accepted or not (its `sessionIds`; the user's decision, 2026-12-15), or by their page (`jobKey`: `postingKey` when the posting's address names one job, `namesOneJob`), and only the newest that can be prepared is, none once
-  one of them has its form (ready: a failed or formless try lets a newer analysis try again, never an older one; a skipped one holds none back); neither sent nor with an outcome, nor "Later", nor left in the Hirify window
+  one of them has its form (ready: a failed or formless try lets a newer analysis try again, never an older one; a skipped one holds none back); neither sent nor with an outcome (its other analyses of the same page neither, unless the user applies again with one not in that application; else ✍), nor "Later", nor left in the Hirify window
   (`passed` in the companion's Hirify decisions, kept for good, the browser's copy `hirifyPassed`: `passedOver`), not LinkedIn (it fights scraping), not a letter. Each once
   (`preps` in IndexedDB, by the analysis's stable id): ready, contacts, noform, skipped or failed, never tried again by
   itself; one whose answer needs the companion while it is off is not stored, so tried again. `shared/form-prep.ts` (`wantsPrep`), `extension/lib/form-prep.ts` (`prepareForms`).

@@ -3,7 +3,7 @@
 import { type AnalysisResult, type QuestionId, type Template, answerOf, appTemplate, failedFilters, strengthIds } from '../../shared/analysis.ts';
 import { notMineId } from '../../shared/config.ts';
 import { sameCompany } from '../../shared/company.ts';
-import type { MailKind, MailRef } from '../../shared/mail.ts';
+import { type MailKind, type MailRef, inTelegram } from '../../shared/mail.ts';
 import { meetingEnd, meetingsOf, nextMeeting, tookPlace } from './meetings.ts';
 import { sumCosts } from '../../shared/price.ts';
 import { hasWords } from '../../shared/similarity.ts';
@@ -279,7 +279,9 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   ];
   // An automatic letter that asks for nothing, a receipt or another (a voluntary survey: their decision, 2026-12-24), settles nothing: "Complete the application", its receipt 19 s later; nor does a later one,
   // however late: the user clears it by hand (the letter's toggle, "Ждём их" or a note; their decision, 2026-12-24).
-  const lastLetter = mail.filter((m) => asksOf(m) || !(m.kind === 'received' || (m.kind === 'other' && writerOf(m) === 'nobody'))).at(-1);
+  // A recruiter's message in Telegram has no address, and a robot's word of an interview (cancelled, moved) is news.
+  const robot = (m: MailRef) => m.kind === 'other' && writerOf(m) === 'nobody' && !inTelegram(m.id) && !m.meeting;
+  const lastLetter = mail.filter((m) => asksOf(m) || !(m.kind === 'received' || robot(m))).at(-1);
   // A person wrote or an interview, even if "sent" is not known: the company's move too (the user's decision, 2026-12-08:
   // what goes on has whose move it is, so it is never "Not decided"; any other letter is on a draft, the user's move).
   const open = (sent || phase === 'talk' || phase === 'interview') && !resolution;

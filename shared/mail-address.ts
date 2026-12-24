@@ -38,7 +38,8 @@ const decoded = (s: string) => {
 export function writerOf({ from, url }: { from: string; url: string }): 'me' | 'person' | 'nobody' {
   const own = ownAddresses([url]);
   if (addressesIn(from).some((a) => own.includes(a))) return 'me';
-  return emailsIn(from).some((a) => !NOBODY.test(a)) ? 'person' : 'nobody';
+  // Workday writes from the company's name (acme@myworkday.com): a contact of the company, but no person.
+  return emailsIn(from).some((a) => !NOBODY.test(a) && !a.endsWith('@myworkday.com')) ? 'person' : 'nobody';
 }
 
 /** Whether a letter waits for the user's step: the model's word, else (letters judged before it was asked) a person's letter, never a receipt. */
