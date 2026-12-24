@@ -61,10 +61,10 @@ function* walk(root: ParentNode): Generator<HTMLElement> {
   }
 }
 
-/** What the page says, its shadow roots' text after its own (`innerText` leaves them out). */
+/** What the page says, the text shown in its shadow roots after its own (`innerText` leaves them out). */
 export const pageText = () =>
-  [document.body as HTMLElement | null, ...[...walk(document)].flatMap((el) => [...(shadowOf(el)?.children ?? [])] as HTMLElement[])]
-    .map((el) => (el?.localName === 'style' ? '' : (el?.innerText ?? '').trim())).filter(Boolean).join('\n');
+  [document.body as HTMLElement | null, ...[...walk(document)].flatMap((el) => ([...(shadowOf(el)?.children ?? [])] as HTMLElement[]).filter(shown))]
+    .map((el) => (el?.innerText ?? '').trim()).filter(Boolean).join('\n');
 
 const shown = (el: Element) => el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
 export const squeeze = (s: string, max = 500) => s.replace(/\s+/g, ' ').trim().slice(0, max);

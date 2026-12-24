@@ -112,10 +112,10 @@ export function prepForUrl(preps: PreparedForm[], url: string, analysis?: string
 
 /**
  * Prepared before the answers followed the language of the employer's page (2026-12-24), with a text in Russian or one
- * dropped for being in Russian: counts as not prepared, so it is prepared again. Not needed once those are gone (2027-02).
+ * dropped for being in Russian (not a form whose questions are in Russian too): counts as not prepared, so it is prepared again. Not needed once those are gone (2027-02).
  */
 export const wrongLanguage = (p: PreparedForm) =>
-  p.status === 'ready' && p.language === undefined &&
+  p.status === 'ready' && p.language === undefined && !p.fields?.some((f) => /\p{Script=Cyrillic}/u.test(f.question)) &&
   !!p.fields?.some((f) => (typeof f.answer === 'string' && !f.options?.length && /\p{Script=Cyrillic}/u.test(f.answer)) || /^(?:ответ был на русском|the answer was in Russian)/.test(f.why));
 
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();

@@ -83,15 +83,16 @@ describe('readFormAnswers', () => {
 });
 
 describe('wrongLanguage', () => {
-  const p = (answer: string | null, why = '', language?: string): PreparedForm => ({
+  const p = (answer: string | null, why = '', language?: string, question = 'Why us?'): PreparedForm => ({
     id: 'a', at: '2026-12-22', status: 'ready', ...(language !== undefined && { language }),
-    fields: [{ key: 'why', section: '', question: 'Why us?', type: 'textarea', required: true, answer, confidence: 'unsure', why }],
+    fields: [{ key: 'why', section: '', question, type: 'textarea', required: true, answer, confidence: 'unsure', why }],
   });
   it('is an old form with Russian answers, or with ones dropped for it; never one prepared by the page', () => {
     expect(wrongLanguage(p('Мне близка роль'))).toBe(true);
     expect(wrongLanguage(p(null, 'ответ был на русском, а вакансия нет: напишите сами'))).toBe(true);
     expect(wrongLanguage(p('I like the role', 'из резюме'))).toBe(false);
     expect(wrongLanguage(p('Мне близка роль', '', 'ru'))).toBe(false);
+    expect(wrongLanguage(p('Мне близка роль', '', undefined, 'Сообщение'))).toBe(false);
   });
 });
 
