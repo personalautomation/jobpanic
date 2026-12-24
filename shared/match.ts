@@ -2,7 +2,7 @@
 import { q, tr } from './i18n.ts';
 import type { ApplicationStatus } from './marks.ts';
 import { shingleSimilarity, shingles } from './similarity.ts';
-import { canonicalUrl, leavingLinkedIn, sameLink, vacancyKey } from './urls.ts';
+import { canonicalUrl, hostOf, leavingLinkedIn, sameLink, vacancyKey } from './urls.ts';
 
 /** Same vacancy: identical canonical URL or at least this text similarity. */
 export const SAME_SIMILARITY = 0.85;
@@ -62,11 +62,13 @@ export function matchAnalysed(list: Iterable<Analysed>, page: { url: string; des
   const wanted = shingles(page.description);
   const out: Match[] = [];
   for (const s of list) {
-    // Never answer a repeat with the analysis of a scrap.
-    if (s.description.length < MIN_TEXT) continue;
+    // Never answer a repeat with the analysis of a scrap; a short text of Hirify is whole (tooShort), but says too little
+    // to tell vacancies apart: found by its address only.
+    const short = s.description.length < MIN_TEXT;
+    if (short && hostOf(s.url) !== 'hirify.me') continue;
     // By the rules in effect: from its address as captured when known (a rule may use what its saved key dropped).
     const sameUrl = !!url && !!matchAddress(s) && canonicalUrl(matchAddress(s)) === url;
-    const sim = shingleSimilarity(wanted, savedShingles(s));
+    const sim = short ? 0 : shingleSimilarity(wanted, savedShingles(s));
     if (sameUrl || sim >= SIMILAR_SIMILARITY) {
       out.push({ sessionId: s.id, createdAt: s.createdAt, similarity: sim, sameUrl, same: sameUrl || sim >= SAME_SIMILARITY });
     }
@@ -93,11 +95,12 @@ export interface SeenMatch extends Match {
 
 /**
  * Why this page must not be analysed, or null. A heading alone ("About the job") is not a vacancy: analysing
- * it costs money and misleads. A selection is the user's own choice of text, whatever its length.
+ * it costs money and misleads. A selection is the user's own choice of text, whatever its length; Hirify's API gives the
+ * whole text, however short (the user's decision, 2026-12-24).
  */
 export function tooShort(page: { source: string; description?: string; url?: string }): string | null {
   const found = page.description?.trim() ?? '';
-  if (page.source === 'selection' || found.length >= MIN_TEXT) return null;
+  if (page.source === 'selection' || (page.source === 'hirify' && found) || found.length >= MIN_TEXT) return null;
   const away = leavingLinkedIn(page.url, found);
   if (away) {
     const telegram = /^https?:\/\/(t\.me|telegram\.me)\//i.test(away);

@@ -47,6 +47,7 @@ it('prepares the vacancy shown and the next 10 only, once, one at a time', async
   await prepareHirify('1:1-job');
   expect(analysed()).toEqual(['1-job', '2-job', '3-job', '4-job', '5-job', '6-job', '7-job', '8-job', '9-job', '10-job', '11-job']);
   expect(m.analyze.mock.calls.every((c) => c[2].ahead === true)).toBe(true);
+  expect(m.analyze.mock.calls.every((c) => c[0].source === 'hirify')).toBe(true); // whole, however short
   await prepareHirify('1:1-job');
   expect(m.analyze).toHaveBeenCalledTimes(11);
   expect(readDecisions().cursor).toBe('1:1-job');

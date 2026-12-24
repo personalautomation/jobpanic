@@ -4,7 +4,7 @@
   like the visitor's source by name or whole value are dropped; unknown ones are dropped only when the path names the
   job itself (a job part such as /jobs/ or /careers/, and a last part that starts with a 5+ digit id or a UUID): merging two jobs is
   worse than missing a repeat. A key is its own key, and saved keys are brought to the current rules) or text
-  similarity >= 85% (sessions whose saved text is under 200 characters never count; Jaccard of 3-word shingles of the description; 60-85% = "similar", shown as a hint).
+  similarity >= 85% (sessions whose saved text is under 200 characters never count, but a Hirify vacancy's, which counts by its address only; Jaccard of 3-word shingles of the description; 60-85% = "similar", shown as a hint).
   Thresholds in `shared/match.ts`. A repeat is answered from the earlier session
   (`cached: true`, no LLM call); "↻ Проанализировать заново" under the analysis (beside the model) sends `force`. No banner says "analysed before"
   (the user's decision, 2026-12-09: it told nothing); only a repeat found from another address (the same vacancy from another
@@ -22,7 +22,7 @@
   call only the sessions are searched; the vacancy folder is looked up for a repeat or after the answer.
 - The panel reads the page every half second until its text has not grown for a second and holds 200 characters,
   up to 15 s: a page may draw its vacancy after loading (Oracle HCM). Not on LinkedIn or Gmail, not for a selection.
-- A captured text under 200 characters (not a selection; any selection is the description) is refused
+- A captured text under 200 characters (not a selection; any selection is the description; nor the text Hirify's API gives, which is whole: the user's decision, 2026-12-24) is refused
   before the model call and saved as an error session; its page.html shows what the page held.
 - One folder per vacancy in the root: `<Company> (<Position>) YYYY-MM-DD HHmm`, with its resume and `changes.md`; its text,
   letters and forms are in the database. Its application (urls, sessionIds, notes, cvFile, status prepared -> ready -> applied, dates; `Application` in

@@ -111,7 +111,9 @@ async function prepare(s: SavedSettings, i: QueueItem, again: boolean): Promise<
       read = i.mail ? { page: letterPage(i.mail) } : await readHirifyVacancy(s.hirifyKey, i.slug);
     }
     update(key, { ...tag, status: 'analysing', read, error: undefined });
-    const { body } = await analyzeVacancy(read.page, s, { force: again, ahead: true });
+    // Said here, not where it is read: an item read before is analysed from what was kept.
+    const page = i.mail ? read.page : { ...read.page, source: 'hirify' as const };
+    const { body } = await analyzeVacancy(page, s, { force: again, ahead: true });
     if (body.error || !body.sessionId) throw new Error(body.error ?? tr('Анализ не сохранился.', 'The analysis was not saved.'));
     update(key, { ...tag, status: 'done', sessionId: body.sessionId });
   } catch (e) {

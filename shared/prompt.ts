@@ -37,7 +37,8 @@ export interface PageCapture {
   company: string;
   header: string;
   description: string;
-  source: 'selection' | 'linkedin' | 'ats' | 'page';
+  /** hirify: the whole text as Hirify's API gives it, however short. */
+  source: 'selection' | 'linkedin' | 'ats' | 'page' | 'hirify';
   /** The page as it was (saved as page.html in the session, never sent to the model): to see what went wrong. */
   html?: string;
 }
