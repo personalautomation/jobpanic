@@ -8,7 +8,7 @@ import { type ModelResult, renderReport, resultSchema } from '../../shared/analy
 import { builtInRule, editRules, keepConfig, loadUserConfig, storedConfig } from './user-config.ts';
 import { config } from '../../shared/config.ts';
 import { boardCandidates } from './boards.ts';
-import { type ModelFormReply, PREP_DAYS, type PreparedForm, formSchema, isFew, prepForUrl } from '../../shared/form-prep.ts';
+import { type ModelFormReply, PREP_DAYS, type PreparedForm, formSchema, prepForUrl } from '../../shared/form-prep.ts';
 import { ON_PHONE } from './platform.ts';
 import { type PrepDeps, answerHere, prepareForms, prepareInTab, wantPrep } from './form-prep.ts';
 import { type SentBefore, isNamed, sentTo } from '../../shared/company.ts';
@@ -427,7 +427,7 @@ async function syncPreps(s: Settings): Promise<void> {
     for (const p of r?.preps ?? []) await store.putPrep(p);
     return;
   }
-  const ready = (await store.listPreps()).filter((p) => p.status === 'ready' && !isFew(p));
+  const ready = (await store.listPreps()).filter((p) => p.status === 'ready');
   if (ready.length) await companion(s, '/form-preps', { preps: ready });
 }
 
@@ -820,10 +820,11 @@ export async function handle(m: EngineRequest): Promise<unknown> {
       case 'prepForms': return prepNow(s);
       // The analysis may have come from the companion just now (made ahead): memory first, as the timer does.
       case 'prepFor': return wantPrep(m.id).then(() => prepNow(s));
-      case 'prepIn': return keepAwake(() => m.others ? answerHere(m.tabId, m.url, m.id, m.others, prepDeps(s)) : prepareInTab(m.tabId, m.url, m.id, prepDeps(s))).then(() => '', (err) => {
+      case 'prepIn': return keepAwake(() => prepareInTab(m.tabId, m.url, m.id, prepDeps(s))).then(() => '', (err) => {
         void logProblem('form not prepared in its tab', err instanceof CompanionOffline ? withDetails(err, { expected: true }) : err, { sessionId: m.id });
         return messageOf(err);
       });
+      case 'answerIn': return keepAwake(() => answerHere(m.tabId, m.url, m.id, m.others, prepDeps(s)));
       // The page's own form first: the one of the analysis the tab was opened for only when it has none (docs/forms.md).
       case 'formPrep': return store.listPreps().then((all) => prepForUrl(all, m.url, m.analysis) ?? (m.analysis && m.openedFor ? prepForUrl(all, m.url, m.openedFor) : undefined) ?? null);
       case 'urlId': return askUrlId(s, m.url, m.text);

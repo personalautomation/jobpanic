@@ -3,11 +3,11 @@ import { type FormField, type FormOwner, type SavedForm, answerText, isEmpty } f
 import { q, tr } from '../../../shared/i18n.ts';
 import { isGmail } from '../../../shared/mail.ts';
 import { logProblem } from '../../lib/problems.ts';
-import { OldBackground, formPrepFor, onAccepted, prepareFormIn, saveForm } from '../../lib/engine-client.ts';
+import { OldBackground, formPrepFor, onAccepted, answerFormIn, saveForm } from '../../lib/engine-client.ts';
 import { CompanionOffline, type LaptopFill, fillOnLaptop, laptopFill, reportLaptopFill, resumePdf } from '../../lib/companion.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { type FormsWatch, watchForms } from '../../lib/forms.ts';
-import { type Confidence, type PreparedForm, jobKey, prepCounts, postingKey, prepAnalysis, prepForUrl, prepSite, resumeFieldOf } from '../../../shared/form-prep.ts';
+import { type Confidence, type PreparedForm, jobKey, prepCounts, postingKey, prepForUrl, prepSite, resumeFieldOf } from '../../../shared/form-prep.ts';
 import { canonicalUrl, hostOf, isLinkedIn } from '../../../shared/urls.ts';
 import { PHONE_FILL, TAB_ID } from './tab.ts';
 import { messageOf } from '../../../shared/problems.ts';
@@ -88,7 +88,7 @@ export function useForms() {
     void (async () => {
       for (let n = 0; ; n++) {
         try {
-          const { file } = await resumePdf(await loadSettings(), prepAnalysis(p));
+          const { file } = await resumePdf(await loadSettings(), p.sessionId ?? p.id);
           if (stale()) return;
           if (file) return watch.current?.attach({ key, ...file });
           if (n === waits.length) return;
@@ -176,12 +176,10 @@ export function useForms() {
       else if (!sure && !own)
         return say({ text: tr(`На вкладке другая страница. Это форма вакансии ${q(owner.title)} (${owner.company})?`, `The tab shows another page. Is this the form of ${q(owner.title)} (${owner.company})?`), ask: true });
       const others = [p?.id, openedFor].filter((x) => x !== undefined);
-      const failed = await prepareFormIn(TAB_ID, url, owner.id, others);
-      if (failed) return say({ text: failed, error: true });
+      const made = await answerFormIn(TAB_ID, url, owner.id, others);
       // The tab went on to another page meanwhile: the answers wait for this one.
       if (postingKey((await browser.tabs.get(TAB_ID)).url ?? '') !== postingKey(url)) return;
-      const made = (await formPrepFor(url, owner.id, openedFor)) ?? (p && (await formPrepFor(url, p.id)));
-      if (made?.fields && made.fields.length !== p?.fields?.length) put(made, url);
+      if (made) put(made, url);
     } catch (e) {
       void logProblem('form not filled in', e);
       say({ text: messageOf(e), error: true, reload: e instanceof OldBackground });

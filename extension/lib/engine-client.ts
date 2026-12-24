@@ -98,7 +98,8 @@ export type EngineRequest =
   | { op: 'prepForms' }
   /** "↗ Apply" in the Hirify window (id: session id or clientId): its form is prepared whatever its score. */
   | { op: 'prepFor'; id: string }
-  | { op: 'prepIn'; tabId: number; url: string; id: string; others?: string[] }
+  | { op: 'prepIn'; tabId: number; url: string; id: string }
+  | { op: 'answerIn'; tabId: number; url: string; id: string; others: string[] }
   /** The form prepared for the page at `url`, or null. */
   | { op: 'formPrep'; url: string; analysis?: string; openedFor?: string }
   /** «Неверно» beside the vacancy's id: the model reads this page's address and text (shared/url-id.ts). */
@@ -140,11 +141,13 @@ export const checkRepeat = (page: PageCapture, since?: string) => ask<Checked>({
 export const searchBoards = (company: string, title: string) => ask<Candidate[]>({ op: 'boards', company, title });
 export const searchWebDirect = (id: string, vacancy: WebVacancy) => ask<WebSearch | Refused>({ op: 'web', id, vacancy });
 export const prepareFormFor = (id: string) => ask<void>({ op: 'prepFor', id }).catch((e) => logProblem('form not prepared', e));
-/** The form of the tab the user opened to apply, read there (lib/form-prep.ts prepareInTab); `others`: ✍ in the panel (answerHere). What went wrong, '' when nothing did. */
-export const prepareFormIn = (tabId: number, url: string, id: string, others?: string[]) => ask<string>({ op: 'prepIn', tabId, url, id, others }).catch((e) => {
+/** The form of the tab the user opened to apply, read there (lib/form-prep.ts prepareInTab). What went wrong, '' when nothing did. */
+export const prepareFormIn = (tabId: number, url: string, id: string) => ask<string>({ op: 'prepIn', tabId, url, id }).catch((e) => {
   void logProblem('form not prepared', e);
   return messageOf(e);
 });
+/** ✍ in the panel (lib/form-prep.ts answerHere): the form to fill in on the tab, null when it was left meanwhile. */
+export const answerFormIn = (tabId: number, url: string, id: string, others: string[]) => ask<PreparedForm | null>({ op: 'answerIn', tabId, url, id, others });
 export const prepareFormsNow = () => ask<void>({ op: 'prepForms' }).catch((e) => logProblem('forms not prepared', e));
 /**
  * `analysis`: the session id or clientId of the analysis shown, when known (its own form only); `openedFor`: the analysis the
