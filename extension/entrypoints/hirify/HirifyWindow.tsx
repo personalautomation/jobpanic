@@ -686,7 +686,7 @@ function VacancyView({ v, text, original, slug, result }: { v: HirifyVacancy; te
 
 /**
  * The vacancies put off ("Later": their attribute), one line each, by the page they were put off with; named by the analysis
- * (the bot's message may begin with "A new source company appeared"), else by the message's first line.
+ * (the bot's message may begin with "A new source company appeared"), else by the title kept with the mark (the message's first line, a letter's subject).
  */
 function LaterList({ later, setLater }: { later: Record<string, Later>; setLater: (l: Record<string, Later>) => void }) {
   const list = [...new Map(Object.values(later).map((l) => [l.url, l])).values()].sort((a, b) => a.at.localeCompare(b.at));
