@@ -17,7 +17,7 @@ import { runPowerShell } from './word.ts';
 import type { Confidence } from '../../shared/form-prep.ts';
 import { savedSettings } from './saved-settings.ts';
 import { readDoc, writeDoc } from './store.ts';
-import type { PreparedForm } from '../../shared/form-prep.ts';
+import { type PreparedForm, wrongLanguage } from '../../shared/form-prep.ts';
 
 const PREPS = 'form-preps';
 const PHONE_FILE = path.join(os.homedir(), '.config', 'jobpanic', 'phone.json');
@@ -153,7 +153,7 @@ export function phoneRoutes(app: Hono): void {
     writeDoc(PREPS, Object.fromEntries(Object.entries(all).filter(([, p]) => Date.parse(p.at) > since)));
     return c.json({ ok: true });
   });
-  app.post('/form-preps/list', (c) => c.json({ preps: Object.values(readDoc<Record<string, PreparedForm>>(PREPS) ?? {}) }));
+  app.post('/form-preps/list', (c) => c.json({ preps: Object.values(readDoc<Record<string, PreparedForm>>(PREPS) ?? {}).filter((p) => !wrongLanguage(p)) }));
 
   /**
    * «💻 Заполнить на компьютере» (docs/mobile.md, the user's decision, 2026-12-20): the laptop's Chrome opens the form of
