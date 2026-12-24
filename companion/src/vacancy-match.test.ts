@@ -72,6 +72,14 @@ describe('copyName', () => {
 });
 
 describe('positionWanted', () => {
+  it('counts the specific keywords the resume lacks, each once, not all the keywords', () => {
+    const of = (missing: string[]) => ({ keywords: Array(40).fill('k'), answers: { q8: { answer: 'yes' } }, position_section: { missing, why: '' } }) as unknown as Parameters<typeof positionWanted>[0];
+    const n = (k: number) => Array.from({ length: k }, (_, i) => `k${i}`);
+    expect(positionWanted(of(n(16)), 15, 'standard')).toBe(true);
+    expect(positionWanted(of(n(15)), 15, 'standard')).toBe(false);
+    expect(positionWanted(of([...n(15), 'K1']), 15, 'standard')).toBe(false);
+    expect(positionWanted(of([]), 15, 'pmo')).toBe(false);
+  });
   const r = (n: number, needed?: boolean) =>
     ({ keywords: Array(n).fill('k'), answers: { q8: { answer: 'yes' } }, ...(needed != null && { position_section: { needed, why: '' } }) }) as unknown as Parameters<typeof positionWanted>[0];
   const t = cvTemplate(r(0));

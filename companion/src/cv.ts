@@ -186,12 +186,14 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
 }
 
 /**
- * The Position section goes into the copy when step A found enough keywords and the model did not say the resume
- * already has them (position_section, step E; older sessions have none). Step E judged the q8 master: for another
- * template (the user's choice) only the keyword count decides.
+ * The Position section goes into the copy when the resume lacks more than `min` of the vacancy's specific keywords (step E;
+ * the user's decision, 2026-12-24), also for a template chosen by hand (the two resumes differ little in them). An older
+ * session has no such list: enough keywords in all and the model did not say the q8 resume already has them.
  */
-export const positionWanted = (r: AnalysisResult, minKeywords: number, template: CvTemplate) =>
-  r.keywords.length >= minKeywords && (template !== cvTemplate(r) || r.position_section?.needed !== false);
+export const positionWanted = (r: AnalysisResult, min: number, template: CvTemplate) =>
+  r.position_section?.missing
+    ? new Set(r.position_section.missing.map((k) => k.trim().toLowerCase()).filter(Boolean)).size > min
+    : r.keywords.length >= min && (template !== cvTemplate(r) || r.position_section?.needed !== false);
 
 /** "CV_X.docx" -> "CV_X_.docx" when the copy has the Position section, so it is visible in the name. */
 export function copyName(masterFile: string, withPosition: boolean): string {
@@ -307,7 +309,7 @@ export async function prepareCv(opts: {
       path.join(folder, 'changes.md'),
       changesReport({
         master, template, position: standardTitle(plainTitle(position)), keywords: r.keywords.length,
-        min: opts.positionMinKeywords, notNeeded: !withPosition && r.keywords.length >= opts.positionMinKeywords ? r.position_section?.why || '—' : undefined, tailored, lookingFor: r.looking_for, industry: summaryIndustry(r),
+        min: opts.positionMinKeywords, missing: r.position_section?.missing, notNeeded: !withPosition && r.keywords.length >= opts.positionMinKeywords ? r.position_section?.why || '—' : undefined, tailored, lookingFor: r.looking_for, industry: summaryIndustry(r),
         titlesWhy: titles.why, titlesReason: titles.reason, chosen: template === chosen, suffixLine: suffixId ? `${lineNumber(suffixId)}` : '',
       }),
     );
@@ -572,6 +574,8 @@ function changesReport(c: {
   position: string;
   keywords: number;
   min: number;
+  /** The specific keywords the resume lacks (step E); an older session has no list. */
+  missing?: string[];
   /** The model's reason why the resume needs no Position section (step E), when it said so. */
   notNeeded?: string;
   tailored: TailorResult;
@@ -611,8 +615,10 @@ function changesReport(c: {
     tr('## Раздел Position', '## Position section'),
     '',
   ];
-  const notNeeded = c.notNeeded != null;
-  const why = notNeeded
+  const notNeeded = !c.missing && c.notNeeded != null;
+  const why = c.missing
+    ? tr(`специфических слов вакансии, которых нет в резюме: ${c.missing.length}, нужно больше ${c.min}${c.missing.length ? `; это ${c.missing.join(', ')}` : ''}`, `specific keywords of the vacancy the resume lacks: ${c.missing.length}, more than ${c.min} needed${c.missing.length ? `; they are ${c.missing.join(', ')}` : ''}`)
+    : notNeeded
     ? tr(`резюме и так покрывает ключевые слова: ${c.notNeeded}`, `the resume already covers the keywords: ${c.notNeeded}`)
     : tr(`ключевых слов из вакансии: ${c.keywords}, порог: ${c.min}`, `keywords from the vacancy: ${c.keywords}, threshold: ${c.min}`);
   const few = notNeeded ? tr('не нужен', 'not needed') : tr('ключевых слов мало', 'too few keywords');

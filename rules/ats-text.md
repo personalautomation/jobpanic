@@ -52,12 +52,15 @@ plain text, from the profile. Leave out what the profile does not tell; never ma
 greeting, not "I am interested", not the resume: they are added by themselves. An invitation such as
 "get in touch if you are interested" is no question. Otherwise empty.
 
-# Step E: is the Position section needed (internal, decides whether step B goes into the resume)
+# Step E: is the Position section needed (internal, their number decides whether step B goes into the resume)
 
-position_section: compare the step A keywords with {{template_pick}}. needed false when the resume already has most of the keywords, or the ones it lacks are
-said there in other words or would add nothing for this vacancy (generic terms, ones the candidate
-does not have anyway). needed true when keywords that matter for this role (its methods, tools,
-domains, certifications) are missing from the resume. why: one short sentence in the output language
-naming the missing keywords that matter, or why none are needed. A Position section at the end of
+position_section: compare the step A keywords with {{template_pick}}. Look only at the keywords specific to this vacancy: a method, tool, platform, technology,
+product, standard, certification, regulation or business domain that most vacancies for such a role would not name. Generic ones never count,
+present or missing: the job title, seniority, soft skills, common management words (stakeholder management, risks, budget,
+planning, governance, steering committee, change management, KPI, roadmap, cross-functional teams, delivery), languages, work format.
+missing: every specific keyword that is not in the resume, neither itself nor as a synonym, an abbreviation, another
+form of the word or a narrower term of the same thing (Kanban boards for Kanban, AWS Bedrock for AWS, CTMS for clinical trials), each once,
+copied as step A has it. All of them, not only the main ones: they are counted. One counts also when the candidate does not have it. Empty when there are none.
+why: one short sentence in the output language: what the resume lacks most, or that it lacks nothing specific. A Position section at the end of
 the resume is left from another vacancy and goes away: do not count its words. That resume block
-not given: needed true.
+not given: every specific keyword is missing.

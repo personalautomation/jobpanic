@@ -47,10 +47,10 @@ export interface AnalysisResult {
   keywords: string[];
   looking_for: string;
   /**
-   * Step E: does the resume need the Position section (text B)? "No" when the master resume of q8 already has most of the
-   * keywords, or the rest are said there in other words or add nothing (the user, 2026-12-09). Not shown; older sessions have none (= needed).
+   * Step E: the vacancy's specific keywords the master resume of q8 has in no form; more of them than the setting's number = the
+   * Position section (text B) is needed (the user, 2026-12-24). Not shown; older sessions have the model's own `needed`, or nothing (= needed).
    */
-  position_section?: { needed: boolean; why: string };
+  position_section?: { missing?: string[]; needed?: boolean; why: string };
   /**
    * The overall fit of the vacancy to the candidate's resumes, 0 to 100 (the user's decision, 2026-12-08): collected to train
    * a filter that will later hide low scores from the manual review. Shown in the panel, not in the copied report. Older sessions have none.
@@ -350,12 +350,12 @@ const RESULT_SCHEMA_BASE = {
     looking_for: { type: 'string', description: 'Step B: plain English text starting with "The company is looking for a" (or "an")' },
     position_section: {
       type: 'object',
-      description: 'Step E: whether the resume needs the Position section with the step B text',
+      description: 'Step E: the specific keywords the resume lacks',
       properties: {
-        why: { type: 'string', description: 'In the output language: one short sentence, which keywords the resume lacks or why it needs none' },
-        needed: { type: 'boolean' },
+        missing: { type: 'array', items: { type: 'string' }, description: 'Step A keywords, copied as written: specific to this vacancy and in the resume in no form; all of them' },
+        why: { type: 'string', description: 'In the output language: one short sentence, what the resume lacks most, or that it lacks nothing specific' },
       },
-      required: ['why', 'needed'],
+      required: ['missing', 'why'],
       additionalProperties: false,
     },
     score: {

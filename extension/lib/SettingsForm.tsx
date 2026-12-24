@@ -401,8 +401,8 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
       <>
         <ResumesEditor c={c} set={setConfig} saved={saved} />
         <Field
-          label={tr('Раздел Position в резюме: от скольких ключевых слов', 'Position section in the resume: from how many keywords')}
-          help={tr('Если ключевых слов из вакансии меньше (или анализ решил, что резюме их и так покрывает), раздел не добавляется, а старый удаляется.', 'With fewer keywords from the vacancy (or when the analysis found the resume already covers them) the section is not added, and an old one is removed.')}
+          label={tr('Раздел Position в резюме: если в резюме нет больше стольких специфических слов вакансии', 'Position section in the resume: when the resume lacks more than this many specific keywords')}
+          help={tr('Считаются только слова именно этой вакансии (инструменты, методы, сертификаты, отрасль), которых в резюме нет ни прямо, ни синонимом. Если их не больше, раздел не добавляется, а старый удаляется.', 'Only words specific to the vacancy count (tools, methods, certifications, the domain) that the resume has neither literally nor as a synonym. With no more of them than this the section is not added, and an old one is removed.')}
         >
           <input type="number" min={0} value={s.positionMinKeywords} onChange={(e) => set('positionMinKeywords', Number(e.target.value))} />
         </Field>
