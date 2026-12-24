@@ -39,7 +39,7 @@ export type Todo = 'meeting' | 'reply' | 'draft' | 'mine' | 'quiet' | 'fits';
  * each promised something; meeting = neither, an interview ahead (at a time: whatever else is to do is said beside). By
  * itself: meeting when an interview at a time is ahead, the user's when there is a todo of theirs (a last day to do an
  * interview, a letter to answer, an application to send), else the company's once sent. The user can set any of them by hand
- * (`turn` in the application); that holds until a letter or a mark after it.
+ * (`turn` in the application); that holds until a letter (but a receipt that asks for nothing) or a mark after it.
  */
 export type Turn = 'me' | 'them' | 'both' | 'meeting';
 /** A strength of the configuration said yes (its id). */
@@ -291,9 +291,9 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const past = newest(meetings.filter((m) => m.held || meetingEnd(m.time) < now).map((m) => ({ at: new Date(m.held || !m.time ? Date.parse(m.at) : meetingEnd(m.time)).toISOString() })))?.at ?? '';
   const reply = !resolution && !!lastLetter && asks(lastLetter) && lastLetter.date > past && !(notes[0] && notes[0].at > lastLetter.date);
   const own = meeting ? 'meeting' : reply ? 'reply' : phase === 'draft' ? 'draft' : undefined;
-  // The user's word holds until something comes (but such a receipt) or is marked after it.
+  // The user's word holds until something comes (but such a receipt, nor "sent" marked by it) or is marked after it.
   const marksAt = [{ at: appliedAt ?? '' }, { at: interviewAt ?? '' }, { at: rejectedAt ?? '' }, { at: past }];
-  const told = newest([...marksAt, { at: lastLetter?.date ?? '' }])!.at;
+  const told = newest([...marksAt.slice(app?.appliedBy === 'letter' ? 1 : 0), { at: lastLetter?.date ?? '' }])!.at;
   const news = newest([...marksAt, { at: mail.at(-1)?.date ?? '' }])!.at;
   const byHandTurn = !resolution && (sent || !!app) && app?.turn && app.turn.at > told ? app.turn.kind : undefined;
   const turn: Turn | undefined = resolution ? undefined : (byHandTurn ?? (meeting && !meeting.by ? 'meeting' : own ? 'me' : open ? 'them' : undefined));

@@ -7,8 +7,7 @@ import { OldBackground, formPrepFor, onAccepted, prepareFormIn, saveForm } from 
 import { CompanionOffline, type LaptopFill, fillOnLaptop, laptopFill, reportLaptopFill, resumePdf } from '../../lib/companion.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { type FormsWatch, watchForms } from '../../lib/forms.ts';
-import { type Confidence, type PreparedForm, prepCounts, postingKey, prepForUrl, prepSite, resumeFieldOf } from '../../../shared/form-prep.ts';
-import { sameCompany } from '../../../shared/company.ts';
+import { type Confidence, type PreparedForm, jobKey, prepCounts, postingKey, prepForUrl, prepSite, resumeFieldOf } from '../../../shared/form-prep.ts';
 import { canonicalUrl, hostOf, isLinkedIn } from '../../../shared/urls.ts';
 import { PHONE_FILL, TAB_ID } from './tab.ts';
 import { messageOf } from '../../../shared/problems.ts';
@@ -48,8 +47,6 @@ export function useForms() {
   const asked = useRef(new Set<string>());
   const tabRaw = useRef('');
   const prepNow = useRef<PreparedForm | undefined>(undefined);
-  /** The analysis shown when `prepNow` came. */
-  const prepOf = useRef<FormOwner | undefined>(undefined);
   /** The resume's PDF is being asked for (`attachResume`). */
   const resumeAsked = useRef(false);
   const onVacancy = useRef(false);
@@ -134,7 +131,7 @@ export function useForms() {
           // The tab has moved on meanwhile: this form is not its page's.
           if (!watch.current || tabRaw.current !== url) return void asked.current.delete(url);
           setPrep((was) => was ?? p);
-          if (!prepNow.current) [prepNow.current, prepOf.current] = [p, now.current.owner];
+          prepNow.current ??= p;
           onVacancy.current = here(prepNow.current);
           watch.current.fill(p.fields);
           attachResume();
@@ -145,9 +142,10 @@ export function useForms() {
     void ask();
   }, [attachResume]);
   /**
-   * ✍ in the header (the user's request, 2026-12-24): the form on the tab now is filled in for the analysis shown, whatever
-   * its score. Prepared already: its fields empty now are tried again; else it is read here and answered first (paid).
-   * On another page than the analysed one (the employer's form, or another vacancy) only once the user said so (`sure`).
+   * ✍ in the header (the user's requests, 2026-12-24): whatever form is on the tab now is filled in for the analysis shown,
+   * whatever its score. What is prepared goes in at once; then the page is read, and its empty fields without an answer (a
+   * later step, a form not prepared) are answered (paid) and filled in too. On another page than the analysed one (the
+   * employer's form, or another vacancy) only once the user said so (`sure`).
    */
   const fillNow = useCallback(async (sure = false) => {
     const { owner, openedFor, analysed } = now.current;
@@ -155,33 +153,37 @@ export function useForms() {
     setFillNote(undefined);
     setFilling(true);
     // Not beside another vacancy, shown meanwhile.
-    const say = (note: FillNote) => now.current.owner?.id === owner.id && setFillNote(note);
+    const shown = () => now.current.owner?.id === owner.id;
+    const say = (note: FillNote) => shown() && setFillNote(note);
+    const put = (p: PreparedForm, url: string) => {
+      if (!shown()) return;
+      const other = prepNow.current?.id !== p.id;
+      tabRaw.current = url;
+      setPrep(p);
+      prepNow.current = p;
+      onVacancy.current = true;
+      watch.current?.fill(p.fields!, true);
+      if (other) watch.current?.attach(undefined); // not another vacancy's resume, on the same address
+      if (other || !resumeAsked.current) attachResume(); // else an accept's tries go on
+    };
     try {
       const at = async () => (await browser.tabs.get(TAB_ID!)).url ?? '';
       const url = await at();
       if (isLinkedIn(url) || isGmail(url)) return say({ text: tr('На LinkedIn и в Gmail формы не заполняю.', 'I do not fill in forms on LinkedIn or in Gmail.') });
-      // The one filled in here already, also when ↻ made a new analysis of the vacancy since; not another vacancy's on
-      // the same address (a board of one page).
-      const was = prepOf.current;
-      const same = !!was && was.title === owner.title && sameCompany(was.company, owner.company);
-      let p = (await formPrepFor(url, owner.id, openedFor)) ?? (same && here(prepNow.current) ? prepNow.current : undefined);
-      if (!p?.fields) {
-        if (!sure && postingKey(url) !== postingKey(analysed))
-          return say({ text: tr(`На вкладке другая страница. Это форма вакансии ${q(owner.title)} (${owner.company})?`, `The tab shows another page. Is this the form of ${q(owner.title)} (${owner.company})?`), ask: true });
-        // For the analysis the tab was opened for, when there is one: its form may be on its way already, not paid twice.
-        const failed = await prepareFormIn(TAB_ID, url, openedFor ?? owner.id, true);
-        // Its "Apply" may have led the tab to the form's own page.
-        const there = await at();
-        p = (await formPrepFor(there, owner.id, openedFor)) ?? undefined;
-        if (!p?.fields) return say(failed ? { text: failed, error: true } : { text: tr('Форму (от трёх полей) на этой странице не нашёл. Откройте её и нажмите ✍ ещё раз.', 'No form (of three fields or more) found on this page. Open it and press ✍ again.') });
-        tabRaw.current = there;
-      }
-      if (now.current.owner?.id !== owner.id) return; // another vacancy is shown meanwhile
-      setPrep(p);
-      [prepNow.current, prepOf.current] = [p, owner];
-      onVacancy.current = here(p);
-      watch.current?.fill(p.fields!, true);
-      if (!resumeAsked.current) attachResume(); // an accept's tries go on
+      const own = postingKey(url) === postingKey(analysed);
+      // On the analysed page, when its address names one job, also the form of an earlier analysis of it (↻).
+      const p = (await formPrepFor(url, owner.id, openedFor)) ?? (own && jobKey(url) ? await formPrepFor(url) : null);
+      if (p?.fields) put(p, url);
+      else if (!sure && !own)
+        return say({ text: tr(`На вкладке другая страница. Это форма вакансии ${q(owner.title)} (${owner.company})?`, `The tab shows another page. Is this the form of ${q(owner.title)} (${owner.company})?`), ask: true });
+      const others = [p?.id, openedFor].filter((x) => x !== undefined);
+      const failed = await prepareFormIn(TAB_ID, url, owner.id, others);
+      if (failed) return say({ text: failed, error: true });
+      // Its "Apply" may have led the tab to the form's own page.
+      const there = await at();
+      const made = (await formPrepFor(there, owner.id, openedFor)) ?? (p && (await formPrepFor(there, p.id)));
+      if (made?.fields && made.fields.length !== p?.fields?.length) put(made, there);
+      else if (!made) say({ text: tr('Форму на этой странице не нашёл. Откройте её и нажмите ✍ ещё раз.', 'No form found on this page. Open it and press ✍ again.') });
     } catch (e) {
       void logProblem('form not filled in', e);
       say({ text: messageOf(e), error: true, reload: e instanceof OldBackground });

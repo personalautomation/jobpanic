@@ -98,7 +98,7 @@ export type EngineRequest =
   | { op: 'prepForms' }
   /** "↗ Apply" in the Hirify window (id: session id or clientId): its form is prepared whatever its score. */
   | { op: 'prepFor'; id: string }
-  | { op: 'prepIn'; tabId: number; url: string; id: string; inUse?: boolean }
+  | { op: 'prepIn'; tabId: number; url: string; id: string; others?: string[] }
   /** The form prepared for the page at `url`, or null. */
   | { op: 'formPrep'; url: string; analysis?: string; openedFor?: string }
   /** «Неверно» beside the vacancy's id: the model reads this page's address and text (shared/url-id.ts). */
@@ -140,8 +140,8 @@ export const checkRepeat = (page: PageCapture, since?: string) => ask<Checked>({
 export const searchBoards = (company: string, title: string) => ask<Candidate[]>({ op: 'boards', company, title });
 export const searchWebDirect = (id: string, vacancy: WebVacancy) => ask<WebSearch | Refused>({ op: 'web', id, vacancy });
 export const prepareFormFor = (id: string) => ask<void>({ op: 'prepFor', id }).catch((e) => logProblem('form not prepared', e));
-/** The form of the tab the user opened to apply, read there (lib/form-prep.ts prepareInTab); `inUse`: a tab the user works in. What went wrong, '' when nothing did. */
-export const prepareFormIn = (tabId: number, url: string, id: string, inUse = false) => ask<string>({ op: 'prepIn', tabId, url, id, inUse }).catch((e) => {
+/** The form of the tab the user opened to apply, read there (lib/form-prep.ts prepareInTab); `others`: pressed in the panel (✍). What went wrong, '' when nothing did. */
+export const prepareFormIn = (tabId: number, url: string, id: string, others?: string[]) => ask<string>({ op: 'prepIn', tabId, url, id, others }).catch((e) => {
   void logProblem('form not prepared', e);
   return messageOf(e);
 });

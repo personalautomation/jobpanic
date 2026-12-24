@@ -27,8 +27,9 @@ const NOT_APPLY = /linkedin|indeed|google|xing|seek|glassdoor|hirify|later|save|
 const ONE_CLICK = /submit|send|enviar|envoyer|senden|откликнуться|подать|отправить/i;
 const SEARCH = /^(?:search|поиск|pesquisar|buscar)\b/i;
 
+export const notSearch = (f: Found['field']) => !SEARCH.test(f.question);
 /** Fields that make a form: three or more that are not a site search. */
-export const isForm = (fields: Found['field'][]) => fields.filter((f) => !SEARCH.test(f.question)).length >= 3;
+export const isForm = (fields: Found['field'][]) => fields.filter(notSearch).length >= 3;
 
 const labelOf = (el: HTMLElement) => squeeze(el.innerText || (el as HTMLInputElement).value || el.getAttribute('aria-label') || '', 60);
 

@@ -27,7 +27,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   ＋ Событие is there while there is one to add; without the companion ＋ Событие alone, with a line saying why), then the timeline, where the main analysis
   is one line ("показать отчёт"). On a narrower window one column, "Ход дела" first.
   Its buttons (the user's decisions, 2026-12-03, 2026-12-07): 📂, once sent "⏳ Ждём их" and "👉 Ждём меня", two switches
-  (whose move by hand, `turn` in the application: both on = "⇄ Ждём друг друга", both off = "🗓 Ждём собеса"; until a letter or a mark
+  (whose move by hand, `turn` in the application: both on = "⇄ Ждём друг друга", both off = "🗓 Ждём собеса"; until a letter (but an automatic receipt) or a mark
   after it, "↺ по письмам" takes it back; with the folder and the companion) and the outcomes
   with "❌ Отказ" among them; until sent "📨 Откликнулся" (the sent mark now, the user's decision, 2026-12-17); otherwise the events are not buttons there but in the timeline: "＋ Событие" (sent at another time, or an
   interview at any time, ahead too: `meetings` in the application; it counts as an invitation from when it was added, for the

@@ -2,7 +2,7 @@
 // score above the threshold, not sent and without an outcome, it finds the employer's form, reads its fields in a
 // tab in the back, and has the model answer them. One at a time; each analysis once (a failure is kept, not
 // tried again by itself). Nothing is typed into the page here, and nothing is ever sent to the employer.
-import { type FormReply, type PreparedForm, formPrompt, jobKey, mayPrep, prepForUrl, readFormAnswers, wantsPrep } from '../../shared/form-prep.ts';
+import { type FormReply, type PreparedForm, formPrompt, jobKey, mayPrep, prepForUrl, preparedFor, readFormAnswers, resumeFieldOf, wantsPrep } from '../../shared/form-prep.ts';
 import { config } from '../../shared/config.ts';
 import { matchAddress } from '../../shared/match.ts';
 import { getLang, tr } from '../../shared/i18n.ts';
@@ -10,7 +10,7 @@ import type { MemoryEntry } from '../../shared/handoff.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { RESUMES_FILE } from '../../shared/prompt.ts';
 import { hostOf, isLinkedIn } from '../../shared/urls.ts';
-import { isForm, type PrepScan } from './form-apply.ts';
+import { isForm, notSearch, type PrepScan } from './form-apply.ts';
 import { hasAnswer } from './form-fill.ts';
 import { autoRevealedKey, keepPassed, keptReveals } from './hirify-queue.ts';
 import { hirifySlug, revealHirify } from './hirify.ts';
@@ -63,8 +63,8 @@ const CHOSEN = ['select', 'combobox', 'radio', 'checkbox', 'checkboxes', 'button
 
 /**
  * The form's fields on the page, following its "Apply" button up to twice; empty when there is none. `text`: what every
- * page on the way says (the form's own may hold labels only). `inUse`: the tab the user works in, never led away from
- * a page where something is typed.
+ * page on the way says (the form's own may hold labels only). `inUse`: the tab the user works in (✍), never led away from
+ * a page where something is typed; with no way on, its few fields are the form.
  */
 async function findForm(tabId: number, inUse = false): Promise<{ fields: PrepScan['fields']; url: string; text: string }> {
   let text = '';
@@ -82,7 +82,7 @@ async function findForm(tabId: number, inUse = false): Promise<{ fields: PrepSca
     if (forms.length) return { fields: forms.flatMap((f) => f.fields), url, text };
     const way = frames.find((f) => f.frameId === 0 && f.apply) ?? frames.find((f) => f.apply);
     const typed = inUse && frames.some((f) => f.fields.some((x) => !CHOSEN.includes(x.type) && hasAnswer(x.answer)));
-    if (!way?.apply || hop >= 2 || typed) return { fields: [], url, text };
+    if (!way?.apply || hop >= 2 || typed) return { fields: inUse ? frames.flatMap((f) => f.fields.filter(notSearch)) : [], url, text };
     if (way.apply.href) {
       await browser.tabs.update(tabId, { url: way.apply.href });
       await waitForLoad(tabId, LOAD_MS, url);
@@ -158,20 +158,32 @@ async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'
 }
 
 /**
- * «↗ Откликнуться» of the vacancy's page (the user's decision, 2026-12-18), and ✍ in the panel (2026-12-24): the form is read in the tab the user opened,
- * no window of its own, no reveal, whatever the score; its answers kept for analysis `id`, the one the tab was opened for
- * (`OpenedFrom`), so its panel fills them in. Nothing when that analysis already has a form for this page; an error when the browser
- * does not have it; kept only when a form is found.
+ * The form read in the user's own tab, no window of its own, no reveal, whatever the score; its answers kept for analysis
+ * `id`, so the panel fills them in; an error when the browser does not have the analysis. Two callers:
+ * - «↗ Откликнуться» of the vacancy's page (the user's decision, 2026-12-18), `id` the analysis the tab was opened for
+ *   (`OpenedFrom`): nothing when it already has a form for this page;
+ * - ✍ in the panel (the user's requests, 2026-12-24), with `others`, the analyses whose form is this page's as well: when one of
+ *   them (or `id`) has it, only the fields empty now that it does not know are answered and added to it (a later step).
+ * Kept only when there is something to fill in.
  */
-export async function prepareInTab(tabId: number, start: string, id: string, deps: PrepDeps, inUse = false): Promise<void> {
+export async function prepareInTab(tabId: number, start: string, id: string, deps: PrepDeps, others?: string[]): Promise<void> {
   if (!scrapable(start)) return;
   const row = (await store.findRow(id)) as Omit<MemoryEntry, 'data'> | undefined;
   const data = row && (await store.getAnswer(row.id));
   if (!row || !data?.result) throw withDetails(new Error(tr('Анализа ещё нет в браузере, попробуйте через несколько секунд.', 'The browser does not have the analysis yet, try again in a few seconds.')), { expected: true });
-  await inTurn(store.stableId(row), async () => {
-    if (prepForUrl((await store.listPreps()).filter((p) => p.id === store.stableId(row)), start)) return;
+  await inTurn(async () => {
+    const preps = await store.listPreps();
+    const known = [store.stableId(row), ...(others ?? [])].map((a) => prepForUrl(preps, start, a)).find((p) => p);
+    if (known && !others) return;
     if ((await browser.tabs.get(tabId)).status !== 'complete') await waitForLoad(tabId, LOAD_MS);
-    const form = await findForm(tabId, inUse);
+    if (known) {
+      const frames = await scanTab(tabId);
+      const fields = frames.flatMap((f) => f.fields).filter((f) => notSearch(f) && !hasAnswer(f.answer) && !preparedFor(known.fields ?? [], f));
+      if (!fields.some((f) => f.type !== 'file')) return;
+      const more = await answered(row, data, deps, { fields, url: known.formUrl ?? start, text: frames.map((f) => f.text).join('\n') }, start);
+      return void (await store.putPrep({ ...known, fields: [...(known.fields ?? []), ...(more.fields ?? [])], resumeKey: resumeFieldOf(known) || more.resumeKey, costUsd: (known.costUsd ?? 0) + (more.costUsd ?? 0) }));
+    }
+    const form = await findForm(tabId, !!others);
     const p = await answered(row, data, deps, form, start);
     // Only a form found, which replaces the analysis's form of another page (the user applies here now): none found
     // keeps that one, and leaves the analysis to the background's preparing ahead.
@@ -179,12 +191,10 @@ export async function prepareInTab(tabId: number, start: string, id: string, dep
   });
 }
 
-const turns = new Map<string, Promise<void>>();
-/** One analysis's form is prepared by one at a time (the background, «↗ Откликнуться», ✍): the next finds it ready, not paid twice. */
-function inTurn(id: string, work: () => Promise<void>): Promise<void> {
-  const p = (turns.get(id) ?? Promise.resolve()).catch(() => {}).then(work);
-  turns.set(id, p);
-  return p;
+let turn: Promise<void> = Promise.resolve();
+/** Forms are prepared one at a time (the background, «↗ Откликнуться», ✍): the next finds a form just made, not paid twice. */
+function inTurn(work: () => Promise<void>): Promise<void> {
+  return (turn = turn.catch(() => {}).then(work));
 }
 
 /**
@@ -271,7 +281,7 @@ export function prepareForms(s: Settings, deps: PrepDeps): Promise<void> {
     do {
       again = false;
       for (const { row, data } of await todo(s, deps)) {
-        await inTurn(store.stableId(row), async () => {
+        await inTurn(async () => {
           if ((await store.listPreps()).some((p) => p.id === store.stableId(row))) return; // by the user meanwhile
           let p: PreparedForm;
           try {
