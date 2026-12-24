@@ -293,7 +293,8 @@ export interface OpenedFrom {
   at: string;
   /**
    * That analysis was made from the employer's own text (Hirify's original): the page is then a repeat of it, not
-   * analysed again, whatever the similarity of their texts: Hirify says they are one (the user's decisions, 2026-12-03).
+   * analysed again, whatever the similarity of their texts: Hirify says they are one (the user's decisions, 2026-12-03); but
+   * an analysis of a text under 200 characters gives way to the page's fuller one (matchAnalysed).
    */
   sameText?: boolean;
   /** The address of the analysis it was found from: with `sameText`, the repeat is looked up by it. */

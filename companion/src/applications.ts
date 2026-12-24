@@ -7,7 +7,7 @@ import { type Mark, type Markable, applyClick, applyMark, sentByProof } from '..
 import { MIN_TEXT, SAME_SIMILARITY } from '../../shared/match.ts';
 import { shingleSimilarity, shingles } from '../../shared/similarity.ts';
 import type { EmailDraft, TelegramChatLink, TelegramSent } from '../../shared/telegram.ts';
-import { type MainUrl, canonicalUrl, namesOneJob } from '../../shared/urls.ts';
+import { type MainUrl, canonicalUrl, hostOf, namesOneJob } from '../../shared/urls.ts';
 import { savedDescription } from './vacancy-match.ts';
 import { put, store, write } from './store.ts';
 import { tr } from '../../shared/i18n.ts';
@@ -185,22 +185,21 @@ export function setMasterLines(folder: string, lines: unknown): void {
 }
 
 
-// The shingles each text is compared by, built once (not on every lookup); a text set anew forgets them. None of a short
-// text (Hirify's): it says too little to tell vacancies apart.
+// The shingles each text is compared by, built once (not on every lookup); a text set anew forgets them.
 const savedTexts = new Map<string, Set<string> | null>();
 
 function vacancyShingles({ folder }: ApplicationRef): Set<string> | null {
   if (!savedTexts.has(folder)) {
     const text = vacancyText(folder);
-    const description = text === null ? '' : savedDescription(text);
-    savedTexts.set(folder, description.length < MIN_TEXT ? null : shingles(description));
+    savedTexts.set(folder, text === null ? null : shingles(savedDescription(text)));
   }
   return savedTexts.get(folder)!;
 }
 
 /**
  * The application of this vacancy: one that already lists one of the sessions, else one with the same
- * canonical URL or a near-identical vacancy text (never a short one). `apps`: the list when it has been read already (the disk is slow).
+ * canonical URL or a near-identical vacancy text (not a short one of
+ * Hirify: its ads are too alike to tell vacancies apart). `apps`: the list when it has been read already (the disk is slow).
  */
 export function findApplication(
   rootDir: string,
@@ -212,7 +211,7 @@ export function findApplication(
   const url = canonicalUrl(q.url);
   const byUrl = apps.find((a) => hasAddress(a, url));
   if (byUrl) return byUrl;
-  const wanted = shingles(q.description.length < MIN_TEXT ? '' : q.description);
+  const wanted = shingles(q.description.length < MIN_TEXT && hostOf(q.url) === 'hirify.me' ? '' : q.description);
   for (const a of apps) {
     const text = vacancyShingles(a);
     if (text && shingleSimilarity(wanted, text) >= SAME_SIMILARITY) return a;

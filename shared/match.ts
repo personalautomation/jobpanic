@@ -60,15 +60,16 @@ export function matchAnalysed(list: Iterable<Analysed>, page: { url: string; des
   // A list's address never makes two vacancies one, nor does an analysis kept apart: only the text may.
   const url = page.apart ? '' : vacancyKey(page.url);
   const short = page.description.length < MIN_TEXT;
-  const wanted = shingles(page.description);
+  const wanted = shingles(short ? '' : page.description);
   const out: Match[] = [];
   for (const s of list) {
     // Never answer a repeat with the analysis of a scrap. A short text of Hirify is whole (tooShort): it answers for as
-    // short a one (a fuller text is analysed), and by its address only, as it says too little to tell vacancies apart.
+    // short a one, by its address only, as it says too little to tell vacancies apart. A fuller text (its page on Hirify, the
+    // employer's form) is analysed anew, though paid for again (the user's decision, 2026-12-24).
     if (s.description.length < MIN_TEXT && !(short && hostOf(s.url) === 'hirify.me')) continue;
     // By the rules in effect: from its address as captured when known (a rule may use what its saved key dropped).
     const sameUrl = !!url && !!matchAddress(s) && canonicalUrl(matchAddress(s)) === url;
-    const sim = short ? 0 : shingleSimilarity(wanted, savedShingles(s));
+    const sim = shingleSimilarity(wanted, savedShingles(s));
     if (sameUrl || sim >= SIMILAR_SIMILARITY) {
       out.push({ sessionId: s.id, createdAt: s.createdAt, similarity: sim, sameUrl, same: sameUrl || sim >= SAME_SIMILARITY });
     }

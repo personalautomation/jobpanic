@@ -93,13 +93,14 @@ describe('findApplication over vacancy folders', () => {
     expect(find(A)).toBeNull();
     expect(find(B)?.folder).toBe(folder);
   });
-  it('never by a short text: two terse ads of one company are two vacancies', () => {
+  it('never by a short text of Hirify: two terse ads of one company are two vacancies; a short selection elsewhere is found', () => {
     const folder = path.join(root, 'Acme (PM3)');
     fs.mkdirSync(folder);
     writeApplication(folder, { ...app, sessionIds: ['s3'] });
     const terse = 'Operations Director at CKBA. Remote (Europe or Asia-based preferred). $160k-200k. Apply';
     setVacancyText(folder, md(terse));
-    expect(find(terse)).toBeNull();
+    expect(findApplication(root, { sessionIds: [], url: 'https://hirify.me/jobs/2-b', description: terse })).toBeNull();
+    expect(find(terse)?.folder).toBe(folder);
   });
   it("finds a folder by a vacancy's address, never by a list's", () => {
     const folder = path.join(root, 'Acme (PM2)');
