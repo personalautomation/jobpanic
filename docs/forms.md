@@ -58,8 +58,8 @@ application forms"), the rest are answered by the model from the facts, the prof
   for the analysis shown, whatever its score or an earlier `noform` (`fillNow` in FormsLine.tsx); a form not prepared on another page than the analysed one only after the
   question whether it is that vacancy's. What is prepared goes in at once (that analysis's, that of the one the tab was opened for, or, on the analysed page whose address names one job, an
   earlier analysis's: ↻), every field empty now tried once more, also one the user cleared (`again`), never a file's. Then the page is read
-  (`prepareInTab` with `others`) and its empty fields without an answer, those of a later step or of a form not prepared, are answered (one paid call,
-  none when there are none) and added to the form's answers; a field the model did not know is not asked again. With no way on ("Apply"), fewer than three fields are a form too; ✍ never leads away from
+  (`prepareInTab` with `others`) and its empty fields without an answer, those of a later step or of a form not prepared, are answered (one paid call for at most 80 of them,
+  the rest with the next ✍; none when there are none, or only files) and added to the form's answers; a field the model did not know is not asked again. From the job's page of a form prepared elsewhere it goes on to that form. With no way on ("Apply") or something typed, fewer than three fields are a form too, kept beside the analysis's real form (`<id>:few`), never in its place; ✍ never leads away from
   a page where something is typed (a list or a tick is not). Says so when there is no form, and on LinkedIn and in Gmail, where it does nothing.
 - Forms are prepared one at a time, whoever asks (`inTurn`), so ✍ finds the one the background was just making and does not pay for it again.
 - When: after an analysis made in the browser, after each sync, when the Hirify window moves to a vacancy (the analyses the

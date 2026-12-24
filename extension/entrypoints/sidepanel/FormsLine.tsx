@@ -182,8 +182,7 @@ export function useForms() {
       // Its "Apply" may have led the tab to the form's own page.
       const there = await at();
       const made = (await formPrepFor(there, owner.id, openedFor)) ?? (p && (await formPrepFor(there, p.id)));
-      if (made?.fields && made.fields.length !== p?.fields?.length) put(made, there);
-      else if (!made) say({ text: tr('Форму на этой странице не нашёл. Откройте её и нажмите ✍ ещё раз.', 'No form found on this page. Open it and press ✍ again.') });
+      if (made?.fields) put(made, there); // also with nothing new: "Apply" may have opened the form just now
     } catch (e) {
       void logProblem('form not filled in', e);
       say({ text: messageOf(e), error: true, reload: e instanceof OldBackground });

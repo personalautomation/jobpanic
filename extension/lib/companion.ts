@@ -61,6 +61,8 @@ export interface Application extends Markable {
   cvWordLink?: string;
   /** The master the copy was made from, by its path in masterCV ("Director/CV_X.docx"; older: a bare name). */
   masterFile?: string;
+  /** The user's own pick (⇄) over the model's. */
+  chosenTemplate?: CvTemplate;
   sessionIds: string[];
   mail?: MailRef[];
   emails?: VacancyEmail[];

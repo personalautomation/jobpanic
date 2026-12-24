@@ -294,7 +294,7 @@ export default function App() {
         <BuildBadge />
         <nav>
           {TAB_ID && !ON_PHONE && state.kind === 'done' && (
-            <button title={tr('Заполнить форму на этой вкладке ответами для этой вакансии. Если ответов ещё нет, подготовлю их (один запрос к модели). Заполняются только пустые поля, сама форма не отправляется.', 'Fill in the form on this tab with the answers for this vacancy. If there are none yet, they are prepared first (one request to the model). Only empty fields are filled in, and the form is never sent by itself.')} disabled={filling} onClick={() => void fillNow()}>
+            <button title={tr('Заполнить форму на этой вкладке ответами для этой вакансии. Для полей, на которые ответов ещё нет, подготовлю их (один запрос к модели). Заполняются только пустые поля, сама форма не отправляется.', 'Fill in the form on this tab with the answers for this vacancy. For the fields without an answer yet, they are prepared first (one request to the model). Only empty fields are filled in, and the form is never sent by itself.')} disabled={filling} onClick={() => void fillNow()}>
               {/* U+FE0E: the plain sign, as the other buttons'; the emoji is wider. */}
               {filling ? '…' : '✍\uFE0E'}
             </button>

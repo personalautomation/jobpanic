@@ -241,7 +241,7 @@ export interface ModelFormAnswer {
 }
 
 /** The fields the model sees, at most PREP_MAX_FIELDS: files too, to name the resume's (their answers are not taken). */
-const askedFields = (fields: Omit<PreparedField, 'answer' | 'confidence' | 'why'>[]) => fields.slice(0, PREP_MAX_FIELDS);
+export const askedFields = <T extends Omit<PreparedField, 'answer' | 'confidence' | 'why'>>(fields: T[]): T[] => fields.slice(0, PREP_MAX_FIELDS);
 
 const LANG_NAME = { ru: 'Russian', en: 'English' } as const;
 
