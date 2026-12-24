@@ -29,15 +29,26 @@ interface Props {
   className?: string;
   /** Shown under it while no form or message is. */
   hint?: string;
+  /** A text disputed elsewhere (the score's card on the job page): the form opens on it; a new object each time. */
+  quoted?: { text: string };
   children: React.ReactNode;
 }
 
-function Form({ about, field, value, className, hint, children }: Props & { about: Pick<Feedback, 'id' | 'title' | 'company'> }) {
+function Form({ about, field, value, className, hint, quoted, children }: Props & { about: Pick<Feedback, 'id' | 'title' | 'company'> }) {
   const ref = useRef<HTMLDivElement>(null);
   const [quote, setQuote] = useState('');
   const [preset, setPreset] = useState('');
   const [comment, setComment] = useState('');
   const [saved, setSaved] = useState('');
+  const form = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!quoted) return;
+    setQuote(quoted.text);
+    setSaved('');
+    // The panel may be scrolled far below the card.
+    const t = setTimeout(() => form.current?.scrollIntoView({ block: 'center' }));
+    return () => clearTimeout(t);
+  }, [quoted]);
   const selected = () => {
     const sel = window.getSelection();
     const inside = (n: Node | null | undefined) => !!n && !!ref.current?.contains(n);
@@ -81,7 +92,7 @@ function Form({ about, field, value, className, hint, children }: Props & { abou
     <>
       <div ref={ref} className={className} onContextMenu={onContext}>{children}</div>
       {quote ? (
-        <div className="feedback-form">
+        <div className="feedback-form" ref={form}>
           <div className="muted small">{tr('Не согласен с', 'I disagree with')}: {q(quote)}</div>
           <div className="presets">
             {feedbackPresets(field).map((p) => (

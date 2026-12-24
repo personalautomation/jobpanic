@@ -40,7 +40,7 @@ import { AppliedButton, AcceptButton, CopyButton, CopyCvPathButton, CvLine, Line
 import { OfflineStatus, PreviousBanner, RepeatInfo, SentToCompany } from './Banners.tsx';
 import { SourceBar } from './SourceBar.tsx';
 import { TAB_ID } from './tab.ts';
-import { scoreOnPage } from '../../lib/score-on-page.ts';
+import { onScoreDisputed, scoreOnPage } from '../../lib/score-on-page.ts';
 import { Disputable, FeedbackAbout } from '../../lib/Disputable.tsx';
 import { ON_PHONE } from '../../lib/platform.ts';
 
@@ -177,6 +177,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
           {r.score && (
             <ScoreRing
               key={d.clientId ?? d.sessionId}
+              id={d.clientId ?? d.sessionId}
               url={state.tabUrl || state.page.url}
               score={r.score}
               failed={d.template === 'not_mine' ? [] : failed}
@@ -369,7 +370,7 @@ type ShownPoint = Pick<ScorePoint, 'text'> & Partial<ScorePoint>;
  * and the card (the mouse needs that to get to the card, far from the ring in the Hirify window). A click on the ring, or
  * a press in the card (selecting its text too), keeps it open until ✕.
  */
-function ScoreRing({ url, score, failed, slot, decided }: { url: string; score: Score; failed: QuestionId[]; slot?: HTMLElement | null; decided?: boolean }) {
+function ScoreRing({ id, url, score, failed, slot, decided }: { id: string; url: string; score: Score; failed: QuestionId[]; slot?: HTMLElement | null; decided?: boolean }) {
   const value = clampPct(score.value);
   const tone = toneOf(value);
   // In the side panel the card opened by itself goes onto the job page, beside the panel (lib/score-on-page.ts): here it
@@ -393,13 +394,24 @@ function ScoreRing({ url, score, failed, slot, decided }: { url: string; score: 
   const has = points.length > 0 || !!score.calculation?.length;
   useEffect(() => {
     if (!onPage || !has) return;
-    const card = { points, calculation: score.calculation ?? [], url, ms: SCORE_OPEN_MS, close: tr('Закрыть', 'Close') };
+    const card = {
+      points, calculation: score.calculation ?? [], url, ms: SCORE_OPEN_MS, close: tr('Закрыть', 'Close'),
+      id, hint: disputeHint(), noPanel: tr('Откройте панель JobPanic: форма фидбека появится в ней.', 'Open the JobPanic panel: the feedback form is shown there.'),
+    };
     // A page that takes no script, or the tab is at another one now: in the panel, as before.
     void scoreOnPage(TAB_ID!, card).then((ok) => !ok && setShown(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the analysis is shown (the ring is keyed by it)
   }, []);
-  const card = (shown || hover || pinned) && has && (
+  // Text disputed in the card on the page: the card opens here, with the form on it; closed, it forgets the text.
+  const [quoted, setQuoted] = useState<{ text: string }>();
+  useEffect(() => (onPage ? onScoreDisputed(TAB_ID!, id, (text) => (setPinned(true), setQuoted({ text }))) : undefined), [onPage, id]);
+  const open = shown || hover || pinned;
+  useEffect(() => {
+    if (!open) setQuoted(undefined);
+  }, [open]);
+  const card = open && has && (
     <ScoreCard
+      quoted={quoted}
       score={score}
       points={points}
       onHover={onHover}
@@ -426,7 +438,8 @@ function ScoreRing({ url, score, failed, slot, decided }: { url: string; score: 
  * The score's card: the points, one a line, coloured by how good or bad each is for the candidate (a blocker in dark
  * burgundy, an older session's sentences uncoloured), a line, then how the value was reached; both may be disputed.
  */
-function ScoreCard({ score, points, onHover, onPin, onClose }: {
+function ScoreCard({ quoted, score, points, onHover, onPin, onClose }: {
+  quoted?: { text: string };
   score: Score;
   points: ShownPoint[];
   onHover: (on: boolean) => void;
@@ -445,14 +458,16 @@ function ScoreCard({ score, points, onHover, onPin, onClose }: {
       onMouseLeave={() => onHover(false)}
     >
       <button className="linklike close" title={tr('Закрыть', 'Close')} onClick={onClose}>✕</button>
-      <ScoreBody score={score} points={points} />
+      <ScoreBody score={score} points={points} quoted={quoted} />
     </div>
   );
 }
 
+const disputeHint = () => tr('Не согласны? Выделите текст и нажмите правую кнопку мыши.', 'Disagree? Select the text and right-click it.');
+
 /** The points coloured by their tone, a line, how the value was reached; both may be disputed. */
-const ScoreBody = ({ score, points }: { score: Score; points: ShownPoint[] }) => (
-  <Disputable field="score" value={clampPct(score.value)} hint={tr('Не согласны? Выделите текст и нажмите правую кнопку мыши.', 'Disagree? Select the text and right-click it.')}>
+const ScoreBody = ({ score, points, quoted }: { score: Score; points: ShownPoint[]; quoted?: { text: string } }) => (
+  <Disputable field="score" value={clampPct(score.value)} hint={disputeHint()} quoted={quoted}>
     {points.map((x, i) => <p key={i} className={x.tone}>{x.text}</p>)}
     {!!score.calculation?.length && (
       <>

@@ -112,7 +112,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
 - A Hirify vacancy analysed ahead in the background and not shown in the Hirify window yet is not on the dashboard: its row says it was made ahead (`ahead`) and not shown (`shownAt`; `readDashboard` in engine.ts, docs/hirify.md).
 - "💬 Разобрать фидбек (N)" right of "✉ Проверить почту" (the user's decisions, 2026-12-10), while disagreements with the model wait: in
   the panel or on the vacancy's page (the score's card, a question's justification, the q1 banner, "What they look for"; CLAUDE.md, "Rules for the report") the user
-  selects text and right-clicks it; a form under it offers the part's three ready answers and a comment. Saved (`shared/feedback.ts`:
+  selects text and right-clicks it (in the score's card on the job page too: the form then opens in the panel, `onScoreDisputed` in lib/score-on-page.ts); a form under it offers the part's three ready answers and a comment. Saved (`shared/feedback.ts`:
   the analysis's id, title, the part and its name, the score of the score's, the text selected, the answer, the comment) it is kept in
   `storage.local` (`lib/feedback.ts`, no companion needed). The button sends them all to `/feedback/review` (`companion/src/feedback.ts`):
   they go into `<sessions>\..\feedback\<date_time>\` (`feedback.md`, `feedback.json` with each analysis's session folder) with a

@@ -423,12 +423,32 @@ export interface PostProcessed {
   warnings: string[];
 }
 
+/**
+ * The cap 25 is for a pay far below the minimum with a strength found; the model at times takes any strength for it (six
+ * analyses by 2026-12-24: "= 70", "cap 25: AI matches", "= 25"). With no such pay, no failed filter and no blocker among the
+ * points it is dropped, and the value is what the steps before it come to. Only as the last step before the total.
+ */
+export function withoutUnfoundedCap(r: AnalysisResult): AnalysisResult {
+  const steps = r.score?.calculation ?? [];
+  if (r.score?.value !== 25 || !/^\W*(cap|limit|ограничение|потолок)\W*25(?!\d)/i.test(steps.at(-2) ?? '')) return r;
+  if (failedFilters(r).length || filterIds().some((id) => farLowPay(r, id)) || r.score.points?.some((p) => p.tone === 'blocker')) return r;
+  const before = steps.slice(0, -2);
+  const total = (s = '') => /^\s*=\s*(\d+)\s*$/.exec(s)?.[1];
+  const known = total(before.at(-1));
+  // No total before the cap: the start (its first number) and each change with its sign.
+  const start = /\d+/.exec(before[0] ?? '')?.[0];
+  const changes = before.slice(1).map((s) => /^\s*([+−–-])\s*(\d+)/.exec(s));
+  if (!known && (!start || changes.some((c) => !c))) return r;
+  const value = clampPct(known ? Number(known) : changes.reduce((n, c) => n + (c![1] === '+' ? 1 : -1) * Number(c![2]), Number(start)));
+  return { ...r, score: { ...r.score, value, calculation: known ? before : [...before, `= ${value}`] } };
+}
+
 export function postProcess(raw: AnalysisResult, warnings: string[] = []): PostProcessed {
   const looking_for = cleanLookingFor(raw.looking_for);
   if (!looking_for.startsWith(B_PREFIX)) warnings.push(tr(`Текст не начинается с ${q(B_PREFIX)}.`, `The text does not start with ${q(B_PREFIX)}.`));
   const missing = missingKeywords(looking_for, raw.keywords);
   if (missing.length) warnings.push(tr(`В текст не вошли ключевые слова: ${missing.join(', ')}`, `Keywords missing from the text: ${missing.join(', ')}`));
-  const result = { ...raw, looking_for };
+  const result = withoutUnfoundedCap({ ...raw, looking_for });
   return { result, template: pickTemplate(result), warnings };
 }
 

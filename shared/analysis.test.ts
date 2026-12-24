@@ -182,6 +182,19 @@ describe('answersFromList', () => {
     expect(farLowPay(twice.result, 'qs')).toBe(true);
     expect(twice.warnings).toEqual([]);
   });
+  it('drops the cap 25 that no far low pay, failed filter or blocker explains', () => {
+    const base = answersFromList(list('no', 'yes', [a('qs_stated', 'yes'), a('qs', 'yes'), a('qs_far', 'no')])).result;
+    const of = (calculation: string[], over: Partial<AnalysisResult> = {}, value = 25) => postProcess({ ...sample(), ...base, looking_for: 'The company is looking for a PM.', score: { value, points: [], calculation }, ...over }).result.score!;
+    const w9r = ['Старт 70: PM', '+10: AI', '−10: Scrum', '= 70', 'cap 25: совпадение с AI', '= 25'];
+    expect(of(w9r)).toMatchObject({ value: 70, calculation: w9r.slice(0, 4) });
+    expect(of(['Старт 50: IT', '−5: офис', 'ограничение 25: Jira', '= 25'])).toMatchObject({ value: 45, calculation: ['Старт 50: IT', '−5: офис', '= 45'] });
+    // Founded, or not understood: as the model said.
+    expect(of(w9r, { score: { value: 25, points: [{ text: 'SAP', tone: 'blocker' }], calculation: w9r } }).value).toBe(25);
+    expect(of(w9r, { answers: { ...base.answers, q2: no() } }).value).toBe(25);
+    expect(of(w9r, { answers: { ...base.answers, qs: no(), qs_far: yes() } }).value).toBe(25);
+    expect(of(['Старт 50: IT', 'офис далеко', 'cap 25: Jira', '= 25']).value).toBe(25);
+    expect(of(['Старт 70: PM', 'cap 40: SAP', '= 40'], {}, 40).value).toBe(40);
+  });
   it('crypto and banking are two lines (8 and 9); an older session shows its two parts as them', () => {
     const r = answersFromList(list('yes', 'no')).result;
     expect(visibleQuestions(r)).toEqual(expect.arrayContaining(['q7_crypto', 'q7_banking']));

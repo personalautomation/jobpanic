@@ -1,6 +1,7 @@
 // The score's card, opened by itself when an analysis is shown in the side panel, goes onto the job page, at its right edge
 // beside the panel (the user's decision, 2026-12-17): in the panel it would cover the banners under the vacancy's title.
-// A hover or a click on the ring still opens it in the panel, where it can be disputed (lib/Disputable.tsx).
+// Text selected in it and right-clicked opens the card in the panel with the form of a disagreement on that text
+// (`disputeScore`; the form itself is only there: lib/Disputable.tsx).
 import type { ScorePoint } from '../../shared/analysis.ts';
 import { logProblem, withDetails } from './problems.ts';
 
@@ -12,6 +13,29 @@ export interface PageCard {
   /** How long it stays, unless the mouse is over it or it was clicked. */
   ms: number;
   close: string;
+  /** The analysis, told back with the text disputed. */
+  id: string;
+  hint: string;
+  /** Instead of the hint when the panel does not answer (closed). */
+  noPanel: string;
+}
+
+/** From the card on the page to the panel of its tab: the user disagrees with this text. */
+export interface DisputeMessage {
+  type: 'dispute-score';
+  id: string;
+  quote: string;
+}
+
+/** Calls back with the text disputed in the card on this tab's page, for this analysis only. */
+export function onScoreDisputed(tabId: number, id: string, on: (quote: string) => void): () => void {
+  const f = (m: DisputeMessage, sender: { tab?: { id?: number } }, reply: (r: unknown) => void) => {
+    if (m?.type !== 'dispute-score' || m.id !== id || sender.tab?.id !== tabId) return;
+    on(m.quote);
+    reply(true);
+  };
+  browser.runtime.onMessage.addListener(f);
+  return () => browser.runtime.onMessage.removeListener(f);
 }
 
 /** Puts the card onto the tab's page; false when the page takes no script (a Chrome page, the store) or is another one now. */
@@ -57,6 +81,7 @@ function showCard(card: PageCard): boolean {
     .good { background: color-mix(in srgb, ${yes} 26%, transparent); border-color: ${yes}; font-weight: 600; }
     hr { border: none; border-top: 1px solid ${line}; margin: 10px 0 8px; }
     ol { margin: 0; padding: 0; list-style: none; font-size: 13px; } li + li { margin-top: 2px; }
+    .hint { margin-top: 8px; color: ${muted}; font-size: 12.5px; }
     button { float: right; margin: -4px -4px 0 8px; border: none; background: none; color: ${muted}; font-size: 16px; cursor: pointer; }`;
   const box = document.createElement('div');
   box.className = 'card';
@@ -80,6 +105,22 @@ function showCard(card: PageCard): boolean {
     }
     box.append(document.createElement('hr'), ol);
   }
+  const hint = document.createElement('div');
+  hint.className = 'hint';
+  hint.textContent = card.hint;
+  box.append(hint);
+  box.oncontextmenu = (e) => {
+    // Chrome gives the selection inside a shadow root only from the root itself.
+    const sel = (root as unknown as { getSelection?: () => Selection | null }).getSelection?.() ?? getSelection();
+    const inside = (n: Node | null | undefined) => !!n && box.contains(n);
+    const quote = inside(sel?.anchorNode) && inside(sel?.focusNode) ? sel!.toString().trim() : '';
+    if (!quote) return;
+    e.preventDefault();
+    const send = async () => (globalThis as any).chrome.runtime.sendMessage({ type: 'dispute-score', id: card.id, quote });
+    // The panel shows the same card with the form: this one is no longer needed.
+    const unheard = () => void (hint.textContent = card.noPanel);
+    send().then((ok) => (ok === true ? remove() : unheard()), unheard);
+  };
   root.append(style, box);
   document.documentElement.append(host);
   // Gone after its time, a second after the mouse left, never once clicked (kept until ✕).
