@@ -7,7 +7,7 @@ import { OldBackground, formPrepFor, onAccepted, prepareFormIn, saveForm } from 
 import { CompanionOffline, type LaptopFill, fillOnLaptop, laptopFill, reportLaptopFill, resumePdf } from '../../lib/companion.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { type FormsWatch, watchForms } from '../../lib/forms.ts';
-import { type Confidence, type PreparedForm, jobKey, prepCounts, postingKey, prepForUrl, prepSite, resumeFieldOf } from '../../../shared/form-prep.ts';
+import { type Confidence, type PreparedForm, jobKey, prepCounts, postingKey, prepAnalysis, prepForUrl, prepSite, resumeFieldOf } from '../../../shared/form-prep.ts';
 import { canonicalUrl, hostOf, isLinkedIn } from '../../../shared/urls.ts';
 import { PHONE_FILL, TAB_ID } from './tab.ts';
 import { messageOf } from '../../../shared/problems.ts';
@@ -88,7 +88,7 @@ export function useForms() {
     void (async () => {
       for (let n = 0; ; n++) {
         try {
-          const { file } = await resumePdf(await loadSettings(), p.sessionId ?? p.id);
+          const { file } = await resumePdf(await loadSettings(), prepAnalysis(p));
           if (stale()) return;
           if (file) return watch.current?.attach({ key, ...file });
           if (n === waits.length) return;
@@ -143,7 +143,7 @@ export function useForms() {
   }, [attachResume]);
   /**
    * ✍ in the header (the user's requests, 2026-12-24): whatever form is on the tab now is filled in for the analysis shown,
-   * whatever its score. What is prepared goes in at once; then the page is read, and its empty fields without an answer (a
+   * whatever its score; nothing on the page is pressed. What is prepared goes in at once; then the page is read, and its empty fields without an answer (a
    * later step, a form not prepared) are answered (paid) and filled in too. On another page than the analysed one (the
    * employer's form, or another vacancy) only once the user said so (`sure`).
    */
@@ -167,8 +167,7 @@ export function useForms() {
       if (other || !resumeAsked.current) attachResume(); // else an accept's tries go on
     };
     try {
-      const at = async () => (await browser.tabs.get(TAB_ID!)).url ?? '';
-      const url = await at();
+      const url = (await browser.tabs.get(TAB_ID)).url ?? '';
       if (isLinkedIn(url) || isGmail(url)) return say({ text: tr('На LinkedIn и в Gmail формы не заполняю.', 'I do not fill in forms on LinkedIn or in Gmail.') });
       const own = postingKey(url) === postingKey(analysed);
       // On the analysed page, when its address names one job, also the form of an earlier analysis of it (↻).
@@ -179,10 +178,8 @@ export function useForms() {
       const others = [p?.id, openedFor].filter((x) => x !== undefined);
       const failed = await prepareFormIn(TAB_ID, url, owner.id, others);
       if (failed) return say({ text: failed, error: true });
-      // Its "Apply" may have led the tab to the form's own page.
-      const there = await at();
-      const made = (await formPrepFor(there, owner.id, openedFor)) ?? (p && (await formPrepFor(there, p.id)));
-      if (made?.fields) put(made, there); // also with nothing new: "Apply" may have opened the form just now
+      const made = (await formPrepFor(url, owner.id, openedFor)) ?? (p && (await formPrepFor(url, p.id)));
+      if (made?.fields && made.fields.length !== p?.fields?.length) put(made, url);
     } catch (e) {
       void logProblem('form not filled in', e);
       say({ text: messageOf(e), error: true, reload: e instanceof OldBackground });

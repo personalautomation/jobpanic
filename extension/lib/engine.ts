@@ -10,7 +10,7 @@ import { config } from '../../shared/config.ts';
 import { boardCandidates } from './boards.ts';
 import { type ModelFormReply, PREP_DAYS, type PreparedForm, formSchema, prepForUrl } from '../../shared/form-prep.ts';
 import { ON_PHONE } from './platform.ts';
-import { type PrepDeps, prepareForms, prepareInTab, wantPrep } from './form-prep.ts';
+import { type PrepDeps, answerHere, prepareForms, prepareInTab, wantPrep } from './form-prep.ts';
 import { type SentBefore, isNamed, sentTo } from '../../shared/company.ts';
 import { callApi, chatParams, checkRefusal } from '../../shared/api.ts';
 import { type Block, type Chat, type ChatContext, type ChatTurn, chatIntro, chatMessages, hasThinking, savedTurn } from '../../shared/chat.ts';
@@ -427,7 +427,7 @@ async function syncPreps(s: Settings): Promise<void> {
     for (const p of r?.preps ?? []) await store.putPrep(p);
     return;
   }
-  const ready = (await store.listPreps()).filter((p) => p.status === 'ready');
+  const ready = (await store.listPreps()).filter((p) => p.status === 'ready' && !p.id.endsWith(':few'));
   if (ready.length) await companion(s, '/form-preps', { preps: ready });
 }
 
@@ -820,7 +820,7 @@ export async function handle(m: EngineRequest): Promise<unknown> {
       case 'prepForms': return prepNow(s);
       // The analysis may have come from the companion just now (made ahead): memory first, as the timer does.
       case 'prepFor': return wantPrep(m.id).then(() => prepNow(s));
-      case 'prepIn': return keepAwake(() => prepareInTab(m.tabId, m.url, m.id, prepDeps(s), m.others)).then(() => '', (err) => {
+      case 'prepIn': return keepAwake(() => m.others ? answerHere(m.tabId, m.url, m.id, m.others, prepDeps(s)) : prepareInTab(m.tabId, m.url, m.id, prepDeps(s))).then(() => '', (err) => {
         void logProblem('form not prepared in its tab', err instanceof CompanionOffline ? withDetails(err, { expected: true }) : err, { sessionId: m.id });
         return messageOf(err);
       });

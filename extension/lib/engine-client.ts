@@ -140,7 +140,7 @@ export const checkRepeat = (page: PageCapture, since?: string) => ask<Checked>({
 export const searchBoards = (company: string, title: string) => ask<Candidate[]>({ op: 'boards', company, title });
 export const searchWebDirect = (id: string, vacancy: WebVacancy) => ask<WebSearch | Refused>({ op: 'web', id, vacancy });
 export const prepareFormFor = (id: string) => ask<void>({ op: 'prepFor', id }).catch((e) => logProblem('form not prepared', e));
-/** The form of the tab the user opened to apply, read there (lib/form-prep.ts prepareInTab); `others`: pressed in the panel (✍). What went wrong, '' when nothing did. */
+/** The form of the tab the user opened to apply, read there (lib/form-prep.ts prepareInTab); `others`: ✍ in the panel (answerHere). What went wrong, '' when nothing did. */
 export const prepareFormIn = (tabId: number, url: string, id: string, others?: string[]) => ask<string>({ op: 'prepIn', tabId, url, id, others }).catch((e) => {
   void logProblem('form not prepared', e);
   return messageOf(e);

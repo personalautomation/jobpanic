@@ -32,7 +32,7 @@ export interface PreparedField extends Pick<FormField, 'key' | 'section' | 'ques
 export type PrepStatus = 'ready' | 'contacts' | 'noform' | 'skipped' | 'failed';
 
 export interface PreparedForm {
-  /** The analysis's stable id (clientId, else its session id). */
+  /** The analysis's stable id (clientId, else its session id), or `fewOf` it. */
   id: string;
   /** Its session id, once the companion has it. */
   sessionId?: string;
@@ -82,6 +82,11 @@ export function mayPrep(a: Pick<PrepCandidate, 'url' | 'createdAt'>, now = Date.
 /** Not a letter, not LinkedIn (it fights scraping). */
 const formPage = (url: string) => !!url && !url.startsWith('gmail:') && !url.startsWith('linkedin:') && !isLinkedIn(url);
 
+/** The id of a form of fewer than three fields (✍), kept beside the analysis's real one. */
+export const fewOf = (id: string) => `${id}:few`;
+/** The analysis of a prepared form, as the companion knows it. */
+export const prepAnalysis = (p: PreparedForm) => p.sessionId ?? p.id.replace(/:few$/, '');
+
 /** One key for a job's page and its form's ("…/123" and "…/123/apply", "…/application", "…/123.aspx" and "…/123/apply.aspx"). */
 export function postingKey(url: string): string {
   try {
@@ -108,7 +113,7 @@ export function prepForUrl(preps: PreparedForm[], url: string, analysis?: string
   const key = postingKey(url);
   if (!key) return undefined;
   return preps
-    .filter((p) => p.status === 'ready' && (!analysis || p.id === analysis || p.sessionId === analysis) && [p.startUrl, p.formUrl].some((u) => u && postingKey(u) === key))
+    .filter((p) => p.status === 'ready' && (!analysis || p.id === analysis || p.id === fewOf(analysis) || p.sessionId === analysis) && [p.startUrl, p.formUrl].some((u) => u && postingKey(u) === key))
     .sort((a, b) => b.at.localeCompare(a.at))[0];
 }
 
@@ -313,9 +318,12 @@ export function readFormAnswers(fields: Omit<PreparedField, 'answer' | 'confiden
 export function resumeFieldOf(prep: PreparedForm): string | undefined {
   if (prep.resumeKey !== undefined) return prep.resumeKey || undefined;
   const files = (prep.fields ?? []).filter((f) => f.type === 'file');
-  const named = files.find((f) => /(?<!\p{L})(?:cv|resumes?|résumé|curriculum|currículo|резюме)(?!\p{L})/iu.test(f.question));
-  return (named ?? files.find((f) => !/letter|carta|письмо/i.test(f.question)))?.key;
+  return (resumeNamed(files) ?? files.find((f) => !/letter|carta|письмо/i.test(f.question)))?.key;
 }
+
+/** The file field named as the resume's. */
+export const resumeNamed = <T extends { type: string; question: string }>(fields: T[]): T | undefined =>
+  fields.find((f) => f.type === 'file' && /(?<!\p{L})(?:cv|resumes?|résumé|curriculum|currículo|резюме)(?!\p{L})/iu.test(f.question));
 
 /** The resume's PDF for the form, as the companion gives it (base64): only once its changes were accepted. */
 export interface ResumeFile {
