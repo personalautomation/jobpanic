@@ -9,7 +9,7 @@ import { type ApplicationRef, duplicatesOf, folderStamp, listApplications, readA
 import type { PreparedForm } from '../../shared/form-prep.ts';
 import { readDoc, write, writeDoc } from './store.ts';
 import { findSession } from './vacancy-match.ts';
-import { forgetSession } from './session-docs.ts';
+import { forgetSession, metaOf } from './session-docs.ts';
 
 const DELETED = 'deleted';
 /** The document of the forms prepared ahead, by the analysis's stable id (phone.ts). */
@@ -62,8 +62,9 @@ export function removeVacancy(rootDir: string, sessionsDir: string, ids: string[
   write(() => {
     folders.forEach((f) => removeApplication(f, now.toISOString()));
     // The answers of its form go too (the browser drops its own at the next sync).
+    const gone = new Set([...all, ...dirs.map((d) => metaOf(d).clientId)]); // one prepared before its session has the clientId only
     const preps = Object.entries(readDoc<Record<string, PreparedForm>>(PREPS) ?? {});
-    writeDoc(PREPS, Object.fromEntries(preps.filter(([id, p]) => !all.includes(id) && !all.includes(p.sessionId ?? ''))));
+    writeDoc(PREPS, Object.fromEntries(preps.filter(([id, p]) => !gone.has(id) && !(p.sessionId && gone.has(p.sessionId)))));
   });
   if (dirs.length) fs.mkdirSync(path.join(to, 'sessions'), { recursive: true });
   // The rest is moved also when one is held open (a follow-up chat in Claude): it stays as an analysis without a folder.

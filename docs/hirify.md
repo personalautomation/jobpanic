@@ -59,7 +59,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
 - The queue prepared ahead (the user's decisions, 2026-12-09; `companion/src/hirify-prepare.ts`): the companion reads and
   analyses the vacancy the window shows and the next `AHEAD` (10) not decided (Hirify's and the letters), one at a time, so
   the window shows each one ready. In batches (the user's decision, 2026-12-24): the next ones are prepared only once `AHEAD_LOW` (5) or
-  fewer are ready ahead, then up to 10 again; the one shown, ↻ and a changed prompt do not wait for a batch. Not the whole queue: the prompt may be tuned meanwhile. The window moves that part: each
+  fewer are ready ahead (a failed one counts too: it is tried again only when shown), then up to 10 again; the one shown, ↻ and a changed prompt do not wait for a batch. Not the whole queue: the prompt may be tuned meanwhile. The window moves that part: each
   vacancy it shows is the `cursor` (`/hirify/prepare`), and going on prepares the next batch when it is due. Also a minute after the companion's
   start, every 15 minutes and when the settings come, with the cursor saved (without one, or one that left the queue: from
   the first vacancy open, never the messages read before), also with Chrome closed. It keeps the extension's

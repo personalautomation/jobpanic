@@ -954,6 +954,11 @@ it('the forms status: the analyses above the score wait, those prepared are coun
   await add('C', 'https://acme.com/jobs/pm-3', 90);
   await store.putPrep({ id: 'C', at, status: 'noform', woken: true });
   expect(await engine.handle({ op: 'formsStatus' })).toMatchObject({ waiting: ['A · Acme'], companionOff: true, counts: { ready: 0, noform: 1 } });
+  // Sent, then analysed again: the new analysis is in no application, but it is the same vacancy.
+  await add('S1', 'https://acme.com/jobs/pm-5', 80);
+  await add('S2', 'https://acme.com/jobs/pm-5', 80);
+  await store.putApplications([{ folder: 'f', sessionIds: ['S1'], urls: [], status: 'applied', appliedAt: at } as never]);
+  expect(await engine.handle({ op: 'formsStatus' })).toMatchObject({ waiting: ['A · Acme'] });
   // The user applies to one below the score: it goes first, though older.
   await add('W', 'https://acme.com/jobs/pm-4', 40, '2025-01-01T00:00:00Z');
   stored.prepWanted = { W: at };

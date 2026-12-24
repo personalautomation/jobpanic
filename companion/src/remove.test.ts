@@ -55,8 +55,9 @@ it('moves the folder and every analysis of the vacancy to deleted, and nothing e
   writeApplication(path.join(root, 'Other'), { company: 'B', title: 'PM', status: 'prepared', urls: [], sessionIds: ['s1'], mail: [{ id: 'm1', threadId: 't1', date: '2026-12-02' }] } as unknown as Application);
 });
 
-it('drops the answers prepared for its forms, by either id', () => {
-  writeDoc(PREPS, { s1: { id: 's1' }, c2: { id: 'c2', sessionId: 's2' }, other: { id: 'other' } });
+it('drops the answers prepared for its forms, by any of its ids', () => {
+  setSessionDoc(path.join(sessions, 's1'), 'meta.json', { status: 'ok', url: 'https://acme.com/s1', clientId: 'c1', createdAt: '2026-12-01T10:00:00Z' });
+  writeDoc(PREPS, { c1: { id: 'c1' }, s1: { id: 's1' }, c2: { id: 'c2', sessionId: 's2' }, other: { id: 'other' } });
   removeVacancy(root, sessions, ['s1']);
   expect(Object.keys(readDoc(PREPS)!)).toEqual(['other']);
 });
