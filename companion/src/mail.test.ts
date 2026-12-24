@@ -1283,6 +1283,13 @@ it('reads letters saved before once more from their texts, for whether they wait
   factPrompts = [];
   await checkMail(root, deps);
   expect(factPrompts).toEqual([]);
+  // Switched on by hand: only its step is read, the rest stays as it was; once too.
+  updateApplication(perle, (a) => void (a.mail![0]!.asks = true));
+  oldFacts = { 0: { asks: true, step: 'confirm the time', meeting: '2026-12-10' } };
+  await checkMail(root, deps);
+  await checkMail(root, deps);
+  expect(factPrompts).toHaveLength(1);
+  expect(readApplication(perle)!.mail![0]).toMatchObject({ asks: true, step: 'confirm the time', meeting: { at: '2026-12-09T11:15:00+00:00' } });
   oldFacts = {};
 });
 

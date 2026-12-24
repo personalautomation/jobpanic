@@ -57,9 +57,9 @@ export const meetingLabel = ({ at, by }: { at: string; by?: boolean }): string =
   by ? `🗓 ${tr('собес: пройти до', 'interview: do it by')} ${meetingTime(at)}` : `🗓 ${tr('собес', 'interview')} ${meetingTime(at)}`;
 
 /** What the move is about: the user's step, or how long the company is silent. */
-export function stepDetail(v: Pick<Vacancy, 'todo' | 'meeting' | 'waitingDays' | 'turn' | 'reply'>): string | undefined {
+export function stepDetail(v: Pick<Vacancy, 'todo' | 'meeting' | 'waitingDays' | 'turn' | 'reply' | 'step'>): string | undefined {
   // An interview at a time is the state itself.
-  const step = `✍ ${tr('письмо ждёт вашего шага', 'a letter waits for your step')}`;
+  const step = `✍ ${v.step || tr('письмо ждёт вашего шага', 'a letter waits for your step')}`;
   if (v.todo === 'meeting' && v.meeting) return v.turn === 'meeting' ? (v.reply ? step : undefined) : meetingLabel(v.meeting);
   if (v.todo === 'reply') return step;
   if (v.todo === 'draft') return `📄 ${tr('дослать отклик', 'send the application')}`;

@@ -14,7 +14,7 @@ page it has read, before anything is sent (a tab still loading has its old addre
    no vacancy of another company has that word (`ownWords`: "cambium", but not "global" or "siemens"; no list of words to keep), in the letters or
    their addresses; then the model's "sure" or the time is enough (the position instead is not: a short, common one, "Project Manager", is named by other openings of the company and recruiters' offers too; the user's decision 2026-12-08). Time (`isNear`): the thread began from 5 minutes before to 10 minutes after "sent" was clicked
    (5 of the first 7 letters came up to a minute before the click). 56 of 72 applications were sent within 10 minutes of another one, so
-   time alone is only asked about. Of each new letter the model also says whether it waits for the user's step (`asks`) and the
+   time alone is only asked about. Of each new letter the model also says whether it waits for the user's step (`asks`; `step`: which one, in a few words, shown beside "👉 Ждём меня", the user's request, 2026-12-24; letters without it are read once more at the next check, `readOldFacts`) and the
    time of an interview it names (`meeting`: its time, or with `by` the last day of a recorded one; `held` when one took place),
    kept in `MailRef` (`cancelled`: a cancellation, of its time or of the one named last before it; `unsure`: not clear, the model's
    word or a held one with a later time, flagged ⚠ in the report, the vacancy's page and its row, cleared by ✎, ✕ or "✓ проверено":

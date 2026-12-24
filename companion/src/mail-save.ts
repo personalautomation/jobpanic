@@ -33,7 +33,7 @@ export function saveLetters(ref: ApplicationRef, letters: JudgedLetter[], thread
       if (saved && !confirmed) continue;
       if (saved) {
         saved.kind = l.kind;
-        if (l.asks !== undefined) Object.assign(saved, { asks: l.asks, meeting: l.meeting });
+        if (l.asks !== undefined) Object.assign(saved, { asks: l.asks, step: l.step, meeting: l.meeting });
         if (toTrash(l, thread) && !saved.trash) saved.trash = 'wanted';
       } else mail.push(writeLetter(l, toTrash(l, thread)));
       changed.add(l.id);
@@ -61,7 +61,7 @@ export function writeLetter(l: JudgedLetter, toTrash: boolean): MailRef {
     ...(l.attachments.length ? [`Attachments: ${l.attachments.join(', ')}`] : []),
   ];
   setText(l.id, `${head.join('\n')}\n\n${l.text}\n`);
-  return { ...briefly(l), threadId: l.threadId, ...(toTrash && { trash: 'wanted' }), ...(l.asks !== undefined && { asks: l.asks }), ...(l.meeting && { meeting: l.meeting }) };
+  return { ...briefly(l), threadId: l.threadId, ...(toTrash && { trash: 'wanted' }), ...(l.asks !== undefined && { asks: l.asks }), ...(l.step !== undefined && { step: l.step }), ...(l.meeting && { meeting: l.meeting }) };
 }
 
 const setText = (id: string, text: string) => write(() => void store().prepare('INSERT OR REPLACE INTO letter_text (message_id, text) VALUES (?, ?)').run(id, text));

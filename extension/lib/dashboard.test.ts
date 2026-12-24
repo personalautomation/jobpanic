@@ -4,6 +4,7 @@ import type { Application } from './companion.ts';
 import { type Analysis, foundBy, funnel, isDecided, shares, vacancies, workByDay } from './dashboard.ts';
 import { meetingsOf, nextMeeting } from './meetings.ts';
 import { isEmptyTab } from './empty-tab.ts';
+import { stepDetail } from './stage.ts';
 
 const at = (day: number, hour = 10) => new Date(Date.UTC(2026, 10, day, hour)).toISOString();
 const now = Date.parse(at(20));
@@ -214,6 +215,8 @@ it('says whose move it is by what the letters ask, and keeps an interview ahead 
   // A receipt waits for the user only when it asks for a step (a link, a questionnaire).
   expect(one({ mail: [{ ...letter('received', 18, 'no-reply@ats.com'), asks: true }] })).toMatchObject({ turn: 'me', todo: 'reply' });
   expect(one({ mail: [{ ...letter('received', 18, 'no-reply@ats.com'), asks: false }] }).todo).toBeUndefined();
+  // What it asks for is said beside "Ждём меня".
+  expect(stepDetail(one({ mail: [{ ...letter('received', 18, 'no-reply@ats.com'), asks: true, step: 'перейти по ссылке' }] }))).toBe('✍ перейти по ссылке');
   // A receipt after it does not settle what a letter asked; a letter of a person that asks nothing does.
   const link = { ...letter('received', 17, 'no-reply@ats.com'), asks: true };
   const receipt = { ...letter('received', 18, 'no-reply@ats.com'), asks: false };

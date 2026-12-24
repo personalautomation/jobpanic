@@ -26,9 +26,9 @@ export interface Letter {
 }
 
 /** The model's answer about a letter besides its kind. */
-export type Facts = { asks: boolean; meeting: string; deadline: boolean; held: boolean; cancelled: boolean; unsure: boolean };
+export type Facts = { asks: boolean; step: string; meeting: string; deadline: boolean; held: boolean; cancelled: boolean; unsure: boolean };
 
-export type JudgedLetter = Letter & { kind: MailKind; sure: boolean } & Pick<MailRef, 'asks' | 'meeting'>;
+export type JudgedLetter = Letter & { kind: MailKind; sure: boolean } & Pick<MailRef, 'asks' | 'step' | 'meeting'>;
 
 export interface Question {
   id: string;

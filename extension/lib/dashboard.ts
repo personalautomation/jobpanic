@@ -98,6 +98,8 @@ export interface Vacancy {
   doubt?: boolean;
   /** The last letter waits for the user's step (also when an interview ahead is the todo). */
   reply?: boolean;
+  /** What that letter asks for, when known. */
+  step?: string;
   /** The interview ahead (lib/meetings.ts `nextMeeting`): its time as named, `by` a last day. */
   meeting?: { at: string; by?: boolean };
   /** Added by hand. */
@@ -315,6 +317,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     rounds: phase === 'interview' ? Math.max(1, byHand, meetings.filter((m) => tookPlace(m, now)).length) : 0,
     ...(turn && { turn }),
     ...(reply && { reply }),
+    ...(reply && lastLetter.step && { step: lastLetter.step }),
     ...(mail.some((m) => m.meeting?.unsure) && { doubt: true }),
     ...(byHandTurn && { turnByHand: true }),
     keys: keys.filter((k): k is string => !!k),

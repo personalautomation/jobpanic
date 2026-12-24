@@ -92,6 +92,8 @@ export interface MailRef {
   trash?: string;
   /** The model's reading (letters judged before 2026-12-07 lack it): it waits for a step of the user (an answer, a time to choose, a task, an interview to do). */
   asks?: boolean;
+  /** That step in a few words, as the model said it (the user, 2026-12-24), in the language of the check; empty: not known. */
+  step?: string;
   /** An interview it names (`LetterMeeting`). */
   meeting?: LetterMeeting;
 }
@@ -114,7 +116,7 @@ export interface LetterMeeting {
 }
 
 /** The model's answer about a letter (companion/src/mail-judge.ts JUDGE_SCHEMA), as kept in the application; `date`: the letter's. */
-export function letterFacts(x: { asks: boolean; meeting: string; deadline: boolean; held: boolean; cancelled?: boolean; unsure?: boolean }, date: string): Pick<MailRef, 'asks' | 'meeting'> {
+export function letterFacts(x: { asks: boolean; step?: string; meeting: string; deadline: boolean; held: boolean; cancelled?: boolean; unsure?: boolean }, date: string): Pick<MailRef, 'asks' | 'step' | 'meeting'> {
   const day = /^\d{4}-\d\d-\d\d$/.test(x.meeting);
   // A time that is none ("to be confirmed") is left out.
   const at = day || (/^\d{4}-\d\d-\d\dT/.test(x.meeting) && !Number.isNaN(Date.parse(x.meeting))) ? x.meeting : '';
@@ -123,6 +125,7 @@ export function letterFacts(x: { asks: boolean; meeting: string; deadline: boole
   const unsure = !!x.unsure || (x.held && later);
   return {
     asks: x.asks,
+    ...(x.asks && { step: x.step?.trim() ?? '' }),
     ...((at || x.held || x.cancelled) && {
       meeting: { at, ...(at && x.deadline && { by: true }), ...(x.held && { held: true }), ...(x.cancelled && { cancelled: true }), ...(unsure && { unsure: true }) },
     }),
