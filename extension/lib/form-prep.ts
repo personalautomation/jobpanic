@@ -138,8 +138,8 @@ async function prepare(s: Settings, row: Omit<MemoryEntry, 'data'>, data: Memory
   return { ...(await answered(row, data, deps, form, start)), ...(reveal && { reveal }) };
 }
 
-/** The model's answers to the form found from `start`; `noform` without fields. `told`: the form's language, known from its earlier step. */
-async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'], deps: PrepDeps, form: Awaited<ReturnType<typeof findForm>>, start: string, told?: string): Promise<PreparedForm> {
+/** The model's answers to the form found from `start`; `noform` without fields. `known`: the form as prepared so far, whose language and answers these keep to. */
+async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'], deps: PrepDeps, form: Awaited<ReturnType<typeof findForm>>, start: string, known?: PreparedForm): Promise<PreparedForm> {
   const where = { ...baseOf(row), startUrl: start, formUrl: form.url || start };
   if (!form.fields.length) return { ...where, status: 'noform', woken: true };
   const c = config();
@@ -149,7 +149,7 @@ async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'
   const fields = askedFields(form.fields).map(({ key, section, question, type, required, options, hint }) => ({ key, section, question, type, required, ...(options && { options }), ...(hint && { hint }) }));
   const { system, user } = formPrompt({
     facts: c.applicationFacts ?? '', profile: c.profile, resumes: rules?.[RESUMES_FILE],
-    vacancy: { company: v.company, title: v.position || v.title, text: row.description, url: where.formUrl, language: told || v.language }, page: form.text, fields, lang: getLang(),
+    vacancy: { company: v.company, title: v.position || v.title, text: row.description, url: where.formUrl, language: known?.language || v.language }, page: form.text, fields, before: known?.fields, lang: getLang(),
   });
   const { language, answers, resume_field, costUsd } = await deps.answer(system, user);
   // The model names the resume's file field ('' none, or one that is not a file field).
@@ -212,7 +212,7 @@ export async function answerHere(tabId: number, url: string, id: string, others:
     // Files alone need no model: the resume's is known by its name.
     const p: PreparedForm = fields.every((f) => f.type === 'file')
       ? { ...baseOf(row), startUrl: url, formUrl: url, status: 'ready', language: '', fields: readFormAnswers(fields, []), resumeKey: resumeNamed(fields)?.key ?? '', costUsd: 0 }
-      : await answered(row, data, deps, { fields, url, text: frames.map((f) => f.text).join('\n') }, url, known?.language);
+      : await answered(row, data, deps, { fields, url, text: frames.map((f) => f.text).join('\n') }, url, known);
     const knownResume = known && resumeFieldOf(known);
     // The resume's field under a heading that changed has a new key: the one on this page wins over one that is not.
     const resumeKey = all.some((f) => f.key === knownResume) ? knownResume : p.resumeKey || knownResume;
