@@ -187,7 +187,8 @@ describe('answersFromList', () => {
     const of = (calculation: string[], over: Partial<AnalysisResult> = {}, value = 25) => postProcess({ ...sample(), ...base, looking_for: 'The company is looking for a PM.', score: { value, points: [], calculation }, ...over }).result.score!;
     const w9r = ['Старт 70: PM', '+10: AI', '−10: Scrum', '= 70', 'cap 25: совпадение с AI', '= 25'];
     expect(of(w9r)).toMatchObject({ value: 70, calculation: w9r.slice(0, 4) });
-    expect(of(['Старт 50: IT', '−5: офис', 'предел 25: Jira', '= 25'])).toMatchObject({ value: 45, calculation: ['Старт 50: IT', '−5: офис', '= 45'] });
+    for (const word of ['cap', 'ограничение', 'потолок', 'кап', 'Предел'])
+      expect(of(['Старт 50: IT', '−5: офис', `${word} 25: Jira`, '= 25'])).toMatchObject({ value: 45, calculation: ['Старт 50: IT', '−5: офис', '= 45'] });
     // Founded, or not understood: as the model said.
     expect(of(w9r, { score: { value: 25, points: [{ text: 'SAP', tone: 'blocker' }], calculation: w9r } }).value).toBe(25);
     expect(of(w9r, { answers: { ...base.answers, q2: no() } }).value).toBe(25);

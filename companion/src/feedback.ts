@@ -58,7 +58,7 @@ export function reviewInstructions(dir: string): string {
 Файлы:
 - feedback.md — несогласия: вакансия, поле, выделенный текст, готовый ответ, комментарий, путь к папке сессии анализа.
 - feedback.json — то же для кода.
-- В папке каждой сессии: result.json (ответ модели; скоринг в score: value, points, calculation; необоснованный «cap 25» из него убран кодом, ответ как был — response.json), prompt-user.md
+- В папке каждой сессии: result.json (ответ модели; скоринг в score: value, points, calculation; с 2026-12-24 необоснованный «cap 25» из него убирает код, в более старых он остался; ответ модели как был — response.json), prompt-user.md
   (текст вакансии, снятый со страницы, ровно как ушёл модели), prompt-system.md (остальной промпт), rules-snapshot/ (правила на момент анализа),
   feedback.md (прошлые разборы этой сессии, если есть).
 - Действующие правила (их и правим): конфигурация пользователя ${toWindowsPath(configFile())} (из Ubuntu: ${configFile()}):
