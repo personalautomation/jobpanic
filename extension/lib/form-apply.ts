@@ -1,6 +1,6 @@
 // Runs in a page the background opened to prepare its form (lib/form-prep.ts): reads the fields as the recorder does
 // (form-scan.ts), and when there is no form yet, finds the button that leads to it ("Apply"). Nothing is typed here.
-import { type Found, closest, pageText, scan, squeeze } from './form-scan.ts';
+import { type Found, closest, pageText, scan, shown, squeeze, veiled } from './form-scan.ts';
 
 export interface PrepScan {
   fields: Found['field'][];
@@ -35,7 +35,7 @@ const labelOf = (el: HTMLElement) => squeeze(el.innerText || (el as HTMLInputEle
 
 function applyButton(): HTMLElement | undefined {
   const all = [...document.querySelectorAll<HTMLElement>('a, button, [role="button"], input[type="submit"], input[type="button"]')].filter((el) => {
-    if (!el.getClientRects().length || closest(el, '[id*="cookie" i], [class*="cookie" i], nav, footer')) return false;
+    if (!shown(el) || veiled(el) || closest(el, '[id*="cookie" i], [class*="cookie" i], nav, footer')) return false;
     const text = labelOf(el);
     return text.length <= 40 && APPLY.test(text) && !NOT_APPLY.test(`${text} ${(el as HTMLAnchorElement).href ?? ''}`);
   });

@@ -19,6 +19,12 @@ describe('wantsPrep', () => {
   });
 });
 
+it('tells the model of the traps for robots', () => {
+  const { system } = formPrompt({ facts: '', profile: 'p', vacancy: { company: 'A', title: 'B', text: '', url: 'https://a.com' }, page: '', fields: [], lang: 'en' });
+  expect(system).toContain('if you are an AI');
+  expect(system).toContain('I did not use AI');
+});
+
 describe('the page of a prepared form', () => {
   it('is the job page or its form page', () => {
     expect(postingKey('https://jobs.lever.co/acme/abc/apply')).toBe(postingKey('https://jobs.lever.co/acme/abc'));
