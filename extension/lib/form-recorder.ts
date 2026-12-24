@@ -66,7 +66,7 @@ export function recordForms(): void {
   let found: Found[] = [];
   let lastKey = '';
   let timers: ReturnType<typeof setTimeout>[] = [];
-  /** The answers prepared for the form; each field of the page is tried once (`tried`), what was put in is `filled`. */
+  /** The answers prepared for the form; each field of the page is tried once (`tried`; again on ✍), what was put in is `filled`. */
   let plan: PreparedField[] | undefined;
   const tried = new Set<string>();
   const filled = new Map<string, SeenField['answer']>();
@@ -141,7 +141,7 @@ export function recordForms(): void {
 
   /**
    * The prepared answers into the fields on the page now that have none: each field once (one the user cleared stays
-   * empty), one at a time (a list must close before the next opens). A field it does not know is marked red only when
+   * empty until ✍ is pressed), one at a time (a list must close before the next opens). A field it does not know is marked red only when
    * the form requires it, or it is a file (the resume is the user's to attach).
    */
   async function fill() {
@@ -435,11 +435,13 @@ export function recordForms(): void {
         if (plan) void fill().catch(failed);
       } else if (!plan || m.again) {
         setLang(m.lang);
-        // ✍ pressed: every field empty now is tried once more; not the resume's, which many sites empty once they took it.
-        if (m.again) {
-          tried.clear();
-          if (attached) tried.add(attached.field.key);
-        }
+        // ✍ pressed: every field empty now is tried once more; not a file's, which many sites empty once they took it.
+        if (m.again)
+          for (const { field: { key, type } } of found) {
+            if (type === 'file') continue;
+            tried.delete(key);
+            if (!filled.has(key)) marked.delete(key); // the user may have answered it since
+          }
         plan = m.fill;
         void fill().catch(failed);
       }

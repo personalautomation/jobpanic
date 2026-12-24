@@ -55,8 +55,8 @@ application forms"), the rest are answered by the model from the facts, the prof
   no reveal, whatever the score (`prepIn` → `prepareInTab`, for the address clicked), its answers kept for that analysis and filled in by the
   panel. Nothing on LinkedIn, nor when it has a form for that page already; only a form found is kept, replacing its form of another page.
 - ✍ in the panel's header, left of ✉ (the user's request, 2026-12-24; laptop only, once an analysis is shown): fills in the form of the tab
-  for the analysis shown, whatever its score or an earlier `noform` (`fillNow` in FormsLine.tsx). Prepared already: every field empty now is tried once more, also
-  one the user cleared (`again`), never the resume's once put in; else the form is read in this tab and answered first (`prepareInTab`, one paid call). Says so when there is no form, and on LinkedIn, where it does nothing.
+  for the analysis shown, whatever its score or an earlier `noform` (`fillNow` in FormsLine.tsx); on another page than the analysed one it asks first whether this is that vacancy's form. Prepared already: every field empty now is tried once more, also
+  one the user cleared (`again`), never a file's; else the form is read in this tab and answered first (`prepareInTab`, one paid call; one being prepared for the analysis already is waited for, `inTurn`), never led away from a page where something is typed. Says so when there is no form, and on LinkedIn and in Gmail, where it does nothing.
 - When: after an analysis made in the browser, after each sync, when the Hirify window moves to a vacancy (the analyses the
   companion made ahead are taken in first: `/memory`), and every 10 minutes (`alarms`). One at a time, in the background.
 - Where: a Hirify vacancy is revealed by the background (its own reveal, `hirifyAutoRevealed:<slug>` in storage.local,

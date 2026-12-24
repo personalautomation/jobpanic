@@ -5,17 +5,18 @@
 import { type FormReply, type PreparedForm, formPrompt, jobKey, mayPrep, prepForUrl, readFormAnswers, wantsPrep } from '../../shared/form-prep.ts';
 import { config } from '../../shared/config.ts';
 import { matchAddress } from '../../shared/match.ts';
-import { getLang } from '../../shared/i18n.ts';
+import { getLang, tr } from '../../shared/i18n.ts';
 import type { MemoryEntry } from '../../shared/handoff.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { RESUMES_FILE } from '../../shared/prompt.ts';
 import { hostOf, isLinkedIn } from '../../shared/urls.ts';
 import { isForm, type PrepScan } from './form-apply.ts';
+import { hasAnswer } from './form-fill.ts';
 import { autoRevealedKey, keepPassed, keptReveals } from './hirify-queue.ts';
 import { hirifySlug, revealHirify } from './hirify.ts';
 import { CompanionOffline, companionUp, hirifyPrepared } from './companion.ts';
 import { duplicateKey, laterMarks, outcomeOf, userMarks } from './duplicates.ts';
-import { logProblem } from './problems.ts';
+import { logProblem, withDetails } from './problems.ts';
 import type { Settings } from './settings.ts';
 import { waitForLoad } from './source.ts';
 import * as store from './store.ts';
@@ -59,17 +60,16 @@ async function scanTab(tabId: number, click?: number): Promise<FrameScan[]> {
 
 /**
  * The form's fields on the page, following its "Apply" button up to twice; empty when there is none. `text`: what every
- * page on the way says (the form's own may hold labels only).
+ * page on the way says (the form's own may hold labels only). `inUse`: the tab the user works in, never led away from
+ * a page where something is typed.
  */
-async function findForm(tabId: number): Promise<{ fields: PrepScan['fields']; url: string; text: string }> {
+async function findForm(tabId: number, inUse = false): Promise<{ fields: PrepScan['fields']; url: string; text: string }> {
   let text = '';
-  let woken = false;
   for (let hop = 0; ; hop++) {
     await sleep(SETTLE_MS);
     let frames = await scanTab(tabId);
-    // What loads only once seen was told to load: read again, once.
-    if (!woken && !frames.some((f) => isForm(f.fields)) && frames.some((f) => f.woken)) {
-      woken = true;
+    // What loads only once seen was told to load: read again, once a page.
+    if (!frames.some((f) => isForm(f.fields)) && frames.some((f) => f.woken)) {
       await sleep(SETTLE_MS);
       frames = await scanTab(tabId);
     }
@@ -80,6 +80,7 @@ async function findForm(tabId: number): Promise<{ fields: PrepScan['fields']; ur
     const way = frames.find((f) => f.frameId === 0 && f.apply) ?? frames.find((f) => f.apply);
     if (!way?.apply || hop >= 2) return { fields: [], url, text };
     if (way.apply.href) {
+      if (inUse && frames.some((f) => f.fields.some((x) => hasAnswer(x.answer)))) return { fields: [], url, text };
       await browser.tabs.update(tabId, { url: way.apply.href });
       await waitForLoad(tabId, LOAD_MS, url);
     } else {
@@ -159,18 +160,28 @@ async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'
  * (`OpenedFrom`), so its panel fills them in. Nothing when that analysis already has a form for this page, or the browser
  * does not have it; kept only when a form is found.
  */
-export async function prepareInTab(tabId: number, start: string, id: string, deps: PrepDeps): Promise<void> {
+export async function prepareInTab(tabId: number, start: string, id: string, deps: PrepDeps, inUse = false): Promise<void> {
   if (!scrapable(start)) return;
   const row = (await store.findRow(id)) as Omit<MemoryEntry, 'data'> | undefined;
   const data = row && (await store.getAnswer(row.id));
-  if (!row || !data?.result) return;
-  if (prepForUrl((await store.listPreps()).filter((p) => p.id === store.stableId(row)), start)) return;
-  if ((await browser.tabs.get(tabId)).status !== 'complete') await waitForLoad(tabId, LOAD_MS);
-  const form = await findForm(tabId);
-  const p = await answered(row, data, deps, form, start);
-  // Only a form found, which replaces the analysis's form of another page (the user applies here now): none found
-  // keeps that one, and leaves the analysis to the background's preparing ahead.
-  if (p.status === 'ready') await store.putPrep(p);
+  if (!row || !data?.result) throw withDetails(new Error(tr('Анализа ещё нет в браузере, попробуйте через несколько секунд.', 'The browser does not have the analysis yet, try again in a few seconds.')), { expected: true });
+  await inTurn(store.stableId(row), async () => {
+    if (prepForUrl((await store.listPreps()).filter((p) => p.id === store.stableId(row)), start)) return;
+    if ((await browser.tabs.get(tabId)).status !== 'complete') await waitForLoad(tabId, LOAD_MS);
+    const form = await findForm(tabId, inUse);
+    const p = await answered(row, data, deps, form, start);
+    // Only a form found, which replaces the analysis's form of another page (the user applies here now): none found
+    // keeps that one, and leaves the analysis to the background's preparing ahead.
+    if (p.status === 'ready') await store.putPrep(p);
+  });
+}
+
+const turns = new Map<string, Promise<void>>();
+/** One analysis's form is prepared by one at a time (the background, «↗ Откликнуться», ✍): the next finds it ready, not paid twice. */
+function inTurn(id: string, work: () => Promise<void>): Promise<void> {
+  const p = (turns.get(id) ?? Promise.resolve()).catch(() => {}).then(work);
+  turns.set(id, p);
+  return p;
 }
 
 /**
@@ -257,15 +268,18 @@ export function prepareForms(s: Settings, deps: PrepDeps): Promise<void> {
     do {
       again = false;
       for (const { row, data } of await todo(s, deps)) {
-        let p: PreparedForm;
-        try {
-          p = await prepare(s, row, data, deps);
-        } catch (e) {
-          if (e instanceof CompanionOffline) continue; // the answer needs the companion: tried again when it is on
-          void logProblem('form not prepared', e, { sessionId: store.stableId(row), site: hostOf(row.url) });
-          p = { id: store.stableId(row), at: new Date().toISOString(), status: 'failed', error: messageOf(e) };
-        }
-        await store.putPrep(p);
+        await inTurn(store.stableId(row), async () => {
+          if ((await store.listPreps()).some((p) => p.id === store.stableId(row))) return; // by the user meanwhile
+          let p: PreparedForm;
+          try {
+            p = await prepare(s, row, data, deps);
+          } catch (e) {
+            if (e instanceof CompanionOffline) return; // the answer needs the companion: tried again when it is on
+            void logProblem('form not prepared', e, { sessionId: store.stableId(row), site: hostOf(row.url) });
+            p = { id: store.stableId(row), at: new Date().toISOString(), status: 'failed', error: messageOf(e) };
+          }
+          await store.putPrep(p);
+        });
       }
     } while (again);
   })().finally(() => {

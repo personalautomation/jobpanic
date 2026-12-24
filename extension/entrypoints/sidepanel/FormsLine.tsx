@@ -1,12 +1,13 @@
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { type FormField, type FormOwner, type SavedForm, answerText, isEmpty } from '../../../shared/forms.ts';
-import { tr } from '../../../shared/i18n.ts';
+import { q, tr } from '../../../shared/i18n.ts';
+import { isGmail } from '../../../shared/mail.ts';
 import { logProblem } from '../../lib/problems.ts';
-import { formPrepFor, onAccepted, prepareFormIn, saveForm } from '../../lib/engine-client.ts';
+import { OldBackground, formPrepFor, onAccepted, prepareFormIn, saveForm } from '../../lib/engine-client.ts';
 import { CompanionOffline, type LaptopFill, fillOnLaptop, laptopFill, reportLaptopFill, resumePdf } from '../../lib/companion.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { type FormsWatch, watchForms } from '../../lib/forms.ts';
-import { type Confidence, type PreparedForm, prepCounts, prepForUrl, prepSite, resumeFieldOf } from '../../../shared/form-prep.ts';
+import { type Confidence, type PreparedForm, prepCounts, postingKey, prepForUrl, prepSite, resumeFieldOf } from '../../../shared/form-prep.ts';
 import { canonicalUrl, hostOf, isLinkedIn } from '../../../shared/urls.ts';
 import { PHONE_FILL, TAB_ID } from './tab.ts';
 import { messageOf } from '../../../shared/problems.ts';
@@ -15,6 +16,9 @@ import { CopyButton } from './Lines.tsx';
 
 /** After an accept, when the resume's PDF is asked for again while there is none yet (held, the companion tries again: `PDF_AGAIN_S`), in seconds. */
 const RESUME_AGAIN_S = [3, 5, 10, 20, 30, 60, 60];
+
+/** What ✍ has to say: an error, or (`ask`) whether the page is this vacancy's form. */
+export interface FillNote { text: string; error?: boolean; reload?: boolean; ask?: boolean }
 
 /** Tells the phone, through the companion, how far the form it asked for got (`PHONE_FILL`). */
 function toPhone(state: LaptopFill): void {
@@ -36,6 +40,8 @@ export function useForms() {
   const [prep, setPrep] = useState<PreparedForm>();
   const [filled, setFilled] = useState<Record<Confidence, number>>();
   const [resume, setResume] = useState<string>();
+  const [filling, setFilling] = useState(false);
+  const [fillNote, setFillNote] = useState<FillNote>();
   const resumeRun = useRef(0);
   const watch = useRef<FormsWatch | undefined>(undefined);
   const asked = useRef(new Set<string>());
@@ -96,6 +102,7 @@ export function useForms() {
   /** The tab is at this address: its form, when one was prepared for it (once a panel). */
   const onTabUrl = useCallback((url: string) => {
     now.current.tabUrl = canonicalUrl(url);
+    if (tabRaw.current !== url) setFillNote(undefined); // it was about the page before
     tabRaw.current = url;
     // Another vacancy's page in this tab: its forms lose this one's resume (the page's too); back on it, sent again.
     // Only when that changes: a record of the form calls this on every change.
@@ -131,39 +138,44 @@ export function useForms() {
     };
     void ask();
   }, [attachResume]);
-  const [filling, setFilling] = useState(false);
-  const [fillError, setFillError] = useState('');
   /**
    * ✍ in the header (the user's request, 2026-12-24): the form on the tab now is filled in for the analysis shown, whatever
    * its score. Prepared already: its fields empty now are tried again; else it is read here and answered first (paid).
+   * On another page than the analysed one (the employer's form, or another vacancy) only once the user said so (`sure`).
    */
-  const fillNow = useCallback(async () => {
-    const { owner, openedFor } = now.current;
+  const fillNow = useCallback(async (sure = false) => {
+    const { owner, openedFor, analysed } = now.current;
     if (!TAB_ID || !owner) return;
+    setFillNote(undefined);
     setFilling(true);
-    setFillError('');
+    // Not beside another vacancy, shown meanwhile.
+    const say = (note: FillNote) => now.current.owner?.id === owner.id && setFillNote(note);
     try {
       const at = async () => (await browser.tabs.get(TAB_ID!)).url ?? '';
       const url = await at();
-      if (isLinkedIn(url)) return setFillError(tr('На LinkedIn формы не заполняю.', 'I do not fill in forms on LinkedIn.'));
-      let p = await formPrepFor(url, owner.id, openedFor);
+      if (isLinkedIn(url) || isGmail(url)) return say({ text: tr('На LinkedIn и в Gmail формы не заполняю.', 'I do not fill in forms on LinkedIn or in Gmail.') });
+      // The one filled in here already, also when ↻ made a new analysis since.
+      let p: PreparedForm | null | undefined = here(prepNow.current) ? prepNow.current : await formPrepFor(url, owner.id, openedFor);
       if (!p?.fields) {
-        const failed = await prepareFormIn(TAB_ID, url, owner.id);
+        if (!sure && postingKey(url) !== postingKey(analysed))
+          return say({ text: tr(`На вкладке другая страница. Это форма вакансии ${q(owner.title)} (${owner.company})?`, `The tab shows another page. Is this the form of ${q(owner.title)} (${owner.company})?`), ask: true });
+        const failed = await prepareFormIn(TAB_ID, url, owner.id, true);
         // Its "Apply" may have led the tab to the form's own page.
         const there = await at();
         p = await formPrepFor(there, owner.id, openedFor);
-        if (!p?.fields) return setFillError(failed || tr('Форму на этой странице не нашёл. Откройте её и нажмите ✍ ещё раз.', 'No form found on this page. Open it and press ✍ again.'));
+        if (!p?.fields) return say(failed ? { text: failed, error: true } : { text: tr('Форму (от трёх полей) на этой странице не нашёл. Откройте её и нажмите ✍ ещё раз.', 'No form (of three fields or more) found on this page. Open it and press ✍ again.') });
         tabRaw.current = there;
       }
       if (now.current.owner?.id !== owner.id) return; // another vacancy is shown meanwhile
+      const known = p === prepNow.current;
       setPrep(p);
       prepNow.current = p;
       onVacancy.current = here(p);
       watch.current?.fill(p.fields!, true);
-      attachResume();
+      if (!known) attachResume(); // else it is on its way already
     } catch (e) {
       void logProblem('form not filled in', e);
-      setFillError(messageOf(e));
+      say({ text: messageOf(e), error: true, reload: e instanceof OldBackground });
     } finally {
       setFilling(false);
     }
@@ -171,6 +183,7 @@ export function useForms() {
   /** The analysis of this page is shown (`owner`; `openedFor`: the analysis the tab was opened for, `OpenedFrom`), or begins. */
   const onAnalysis = useCallback((url: string, owner?: FormOwner, openedFor?: string) => {
     const analysed = canonicalUrl(url);
+    if (owner?.id !== now.current.owner?.id) setFillNote(undefined);
     // ↻ on the same page: the analysis shown before still counts until the new one comes.
     if (owner || !analysed || analysed !== now.current.analysed) Object.assign(now.current, { owner, openedFor });
     now.current.analysed = analysed;
@@ -212,7 +225,7 @@ export function useForms() {
     };
   }, [save, onTabUrl]);
 
-  return { forms, error, onTabUrl, onAnalysis, prep, filled, resume, attachResume, fillNow, filling, fillError };
+  return { forms, error, onTabUrl, onAnalysis, prep, filled, resume, attachResume, fillNow, filling, fillNote };
 }
 
 const MARKS: Record<Confidence, string> = { sure: '✓', unsure: '?', unknown: '✗' };

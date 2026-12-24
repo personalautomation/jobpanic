@@ -30,6 +30,7 @@ import { searchedSources, unfinishedSources } from './SourceBar.tsx';
 import { TAB_ID, panelTab, waitTabComplete } from './tab.ts';
 import { messageOf } from '../../../shared/problems.ts';
 import { ON_PHONE } from '../../lib/platform.ts';
+import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 
 /** The companion's copy of an analysis just made: the answer of its saving (a repeat of itself only when another flush sent it). */
 const savedAnswer = (clientId: string, page: PageCapture, since?: string): Promise<Checked> =>
@@ -62,7 +63,7 @@ export default function App() {
   // A later run owns the panel: what an earlier one still waits for from the companion must not replace it.
   const runNo = useRef(0);
   const analyzedUrl = useRef('');
-  const { forms, error: formsError, onTabUrl, onAnalysis, prep, filled, resume, attachResume, fillNow, filling, fillError } = useForms();
+  const { forms, error: formsError, onTabUrl, onAnalysis, prep, filled, resume, attachResume, fillNow, filling, fillNote } = useForms();
   // An accept this browser did not make (on the phone): seen when the application is read again.
   const ready = shownApp?.readyAt;
   useEffect(() => {
@@ -292,7 +293,7 @@ export default function App() {
       <header>
         <BuildBadge />
         <nav>
-          {TAB_ID && state.kind === 'done' && (
+          {TAB_ID && !ON_PHONE && state.kind === 'done' && (
             <button title={tr('Заполнить форму на этой вкладке ответами для этой вакансии. Если ответов ещё нет, подготовлю их (один запрос к модели). Заполняются только пустые поля, сама форма не отправляется.', 'Fill in the form on this tab with the answers for this vacancy. If there are none yet, they are prepared first (one request to the model). Only empty fields are filled in, and the form is never sent by itself.')} disabled={filling} onClick={() => void fillNow()}>
               {/* U+FE0E: the plain sign, as the other buttons'; the emoji is wider. */}
               {filling ? '…' : '✍\uFE0E'}
@@ -330,7 +331,11 @@ export default function App() {
         </div>
       )}
       {filling && <div className="banner small info">✍ {tr('Читаю форму и готовлю ответы, это может занять до минуты…', 'Reading the form and preparing the answers, this may take up to a minute…')}</div>}
-      {fillError && <div className="banner small warn">✍ {fillError}</div>}
+      {fillNote && (fillNote.error ? <ErrorBanner message={`✍ ${fillNote.text}`} reload={fillNote.reload} small /> : (
+        <div className="banner small warn">
+          ✍ {fillNote.text} {fillNote.ask && <button className="small" onClick={() => void fillNow(true)}>{tr('Да, заполнить', 'Yes, fill it in')}</button>}
+        </div>
+      ))}
       <PreparedLine
         prep={prep}
         filled={filled}
