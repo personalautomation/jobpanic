@@ -103,7 +103,8 @@ Hirify" (`HirifyApply` in lib/HirifyOriginal.tsx) asks the companion for a cover
 `companion/src/hirify-apply.ts`): the model of the saved settings writes it from the master resumes (the template the analysis
 chose named), the vacancy's text (the session's, `session_text`), the profile, `rules/hirify-cover.md` (style and requirements;
 a `.local` copy wins) and Hirify's own guidance (`/application-guidance`). The letter is shown in a field to edit; only
-"📨 Send the application" applies (`/hirify/apply` → `POST /vacancies/{slug}/apply` with `cover_letter`, one of Hirify's
-applications; Hirify's own reason of a refusal, "already applied", is shown), journaled (channel hirify, done or failed), then
+"📨 Send the application" applies (`/hirify/apply` → `POST /vacancies/{slug}/apply` with `cover_letter` and `profile_id`, one of Hirify's
+applications; no application is taken without a profile since 2026-12-24: the completed ones, `/profiles`, are in a list beside the
+button, the only one or the user's last pick for PM or Dir chosen, never guessed; Hirify's own reason of a refusal, "already applied", is shown), journaled (channel hirify, done or failed), then
 the vacancy is marked sent (`setMark`) and the window flashes "Application sent" and goes on, as after a tab's "sent".
 Needs the companion (the model, the key from the saved settings, the journal).

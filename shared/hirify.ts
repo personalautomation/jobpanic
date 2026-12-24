@@ -150,3 +150,6 @@ export function originalOf(d: Record<string, unknown>): string | null {
   const text = plain(texts(d).sort((a, b) => b.length - a.length)[0] ?? '');
   return text.length >= 200 ? text : null;
 }
+
+/** One of the user's profiles on Hirify: an application goes from it. */
+export interface HirifyProfile { id: number; title: string }

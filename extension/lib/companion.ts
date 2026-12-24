@@ -19,7 +19,7 @@ import type { Settings } from './settings.ts';
 import type { SourceResult, WebSearch, WebVacancy } from '../../shared/source.ts';
 import type { MainUrl } from '../../shared/urls.ts';
 import type { UrlIdReply } from '../../shared/url-id.ts';
-import type { HirifyDecisions, Prepared } from '../../shared/hirify.ts';
+import type { HirifyDecisions, HirifyProfile, Prepared } from '../../shared/hirify.ts';
 import type { Feedback } from '../../shared/feedback.ts';
 
 /** The ids an analysis is known by: its session's (`sessionId` of an answer, `id` of a saved one), and the browser's before the companion gave it one. */
@@ -462,9 +462,9 @@ export const telegramThreads = (s: Settings, id: string) => inSession<{ threads:
 export const saveHirifyContacts = (s: Settings, id: string, revealed: { links: string[]; contacts: string[]; auto?: boolean }) => inSession<{ saved: boolean }>(s, id, 'hirify', revealed, undefined, false); // at once: its tab may close meanwhile
 /** What the reveal gave for the analysis, as the companion keeps it (null: not revealed, or it did not get it). */
 /** The cover letter of an application on Hirify itself, written by the model (slow: a call of Claude). */
-export const hirifyCover = (s: Settings, id: string) => inSession<{ letter: string }>(s, id, 'hirify/cover', {}, 180_000);
-/** Applies on Hirify with the letter the user read; journaled by the companion. */
-export const hirifyApply = (s: Settings, slug: string, letter: string, title: string) => request<{ at: string }>(s, '/hirify/apply', { ...folders(s), slug, letter, title }, getLang(), 30_000);
+export const hirifyCover = (s: Settings, id: string) => inSession<{ letter: string; profiles: HirifyProfile[]; template: string }>(s, id, 'hirify/cover', {}, 180_000);
+/** Applies on Hirify with the letter the user read, from the profile they picked; journaled by the companion. */
+export const hirifyApply = (s: Settings, slug: string, letter: string, title: string, profileId: number) => request<{ at: string }>(s, '/hirify/apply', { ...folders(s), slug, letter, title, profileId }, getLang(), 30_000);
 export const readHirifyReveal = (s: Settings, id: string) => inSession<{ revealed: { links: string[]; contacts: string[] } | null }>(s, id, 'hirify/read', {});
 
 /** The queue of vacancies: the Hirify bot's messages not read yet. */

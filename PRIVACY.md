@@ -46,7 +46,7 @@ To services you set up yourself:
   of the Hirify queue (the unread messages of its bot), whose texts the companion reads ahead to analyse them before you
   open the queue; and, when you check your mail, the list of applications you sent through Hirify (which vacancy and its
   stage, to mark your vacancies and to know Hirify's letters); and, when you press "Send the application" for a vacancy
-  that Hirify takes on its own platform, that application with the cover letter you read and edited (it is written to the
+  that Hirify takes on its own platform, that application with the cover letter you read and edited and the Hirify profile you picked (the list of your profiles there is read for it; it is written to the
   journal, 🔍 Audit). The key goes only to Hirify and to your own companion on
   this computer. The Telegram contacts Hirify gives for a vacancy are kept with its analysis on your computer.
 - **Gmail**, only when you ask for it (✉, or the extension's icon or ↻ on a Gmail page): through your own Claude's
@@ -83,7 +83,7 @@ For a vacancy whose analysis scores above 50 (not on LinkedIn), its application 
 - **The employer's page** is opened in a background tab, as if you had opened it; its form's questions and
   the text of its page and of those that lead to it are read (its "Apply" button may be pressed to get to the form). Nothing is typed into it and nothing is sent there.
   When you are applying ("Apply", "Accept all changes"), the form is prepared whatever the score; "Apply" on the
-  vacancy's page does it in the tab it opens.
+  vacancy's page does it in the tab it opens, and ✍ in the panel in the tab you are on.
 - **Claude** gets the form's questions and that text (to answer in the page's language) with your "Answers for application forms", your profile and resumes and the
   vacancy, and answers them. The answers are kept in the browser on your computer and in the companion's database
   (for the phone, which shows them to copy), and put into the form only when you open it with the panel; the form is

@@ -68,10 +68,10 @@ export function hirifyRoutes(app: Hono) {
 
   /** Applies on Hirify with the letter the user read (one of Hirify's allowance); journaled. The extension then marks it sent. */
   app.post('/hirify/apply', jsonOr400(async (c) => {
-    const b = await bodyOf<Folders & { slug?: unknown; letter?: unknown; title?: unknown }>(c);
+    const b = await bodyOf<Folders & { slug?: unknown; letter?: unknown; title?: unknown; profileId?: unknown }>(c);
     const str = (v: unknown) => (typeof v === 'string' ? v : '');
     rootDirOf(b); // the database's root
-    return applyOnHirify(str(b.slug), str(b.letter), str(b.title));
+    return applyOnHirify(str(b.slug), str(b.letter), str(b.title), Number(b.profileId ?? NaN));
   }));
 
   /** What the reveal gave for the analysis, kept here; null when it was not revealed (or the companion did not get it). */

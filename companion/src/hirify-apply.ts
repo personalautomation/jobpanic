@@ -8,7 +8,7 @@ import path from 'node:path';
 import { sessionText } from './session-docs.ts';
 import { cvTemplate, masterFolder, type PostProcessed } from '../../shared/analysis.ts';
 import { config } from '../../shared/config.ts';
-import { hirifyPage } from '../../shared/hirify.ts';
+import { type HirifyProfile, hirifyPage } from '../../shared/hirify.ts';
 import { tr } from '../../shared/i18n.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { audit } from './audit.ts';
@@ -28,8 +28,17 @@ function keyOf(): string {
 
 const SCHEMA = { type: 'object', additionalProperties: false, required: ['letter'], properties: { letter: { type: 'string' } } };
 
-/** The cover letter the model writes for the analysis in `dir`; the user edits it before it goes. */
-export async function coverLetter(s: LlmSettings, dir: string, masterCvDir: string): Promise<{ letter: string; costUsd: number | null }> {
+/** The user's profiles on Hirify an application can go from: it takes none without one (HTTP 422 since 2026-12-24). */
+async function profiles(): Promise<HirifyProfile[]> {
+  const all = await call(keyOf(), '/profiles');
+  const list = (Array.isArray(all) ? all : []).filter((p) => p?.is_complete && Number.isSafeInteger(p.profile_id)).map((p) => ({ id: p.profile_id as number, title: String(p.title || p.name || p.profile_id) }));
+  if (!list.length) throw new Error(tr('На Hirify нет заполненного профиля, без него отклик не принимается.', 'There is no completed profile on Hirify, and it takes no application without one.'));
+  return list;
+}
+
+/** The cover letter the model writes for the analysis in `dir`; the user edits it before it goes, and picks the profile (`template`: PM or Dir, whose last pick is offered). */
+export async function coverLetter(s: LlmSettings, dir: string, masterCvDir: string): Promise<{ letter: string; costUsd: number | null; profiles: HirifyProfile[]; template: string }> {
+  const from = await profiles(); // before the paid call
   const { result } = JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')) as PostProcessed;
   const vacancy = sessionText(dir);
   // Hirify's own advice, as its apply window shows it; without it the letter is still written.
@@ -47,16 +56,17 @@ export async function coverLetter(s: LlmSettings, dir: string, masterCvDir: stri
     ...(guidance ? [`<hirify_guidance>\n${guidance}\n</hirify_guidance>`] : []),
   ].join('\n\n');
   const r = await runStructured<{ letter: string }>(s, system, user, SCHEMA, { effort: 'low' });
-  return { letter: r.result.letter.trim(), costUsd: r.costUsd };
+  return { letter: r.result.letter.trim(), costUsd: r.costUsd, profiles: from, template: cvTemplate(result) };
 }
 
-/** Applies on Hirify with this letter; journaled, done or failed. */
-export async function applyOnHirify(slug: string, letter: string, title: string): Promise<{ at: string }> {
+/** Applies on Hirify with this letter from this profile; journaled, done or failed. */
+export async function applyOnHirify(slug: string, letter: string, title: string, profileId: number): Promise<{ at: string }> {
   if (!SLUG.test(slug)) throw new Error(tr('Не та вакансия Hirify.', 'Not a Hirify vacancy.'));
+  if (!Number.isSafeInteger(profileId)) throw new Error(tr('Не выбран профиль Hirify. Если выбора нет на экране, обновите страницу.', 'No Hirify profile is picked. If there is no list to pick from, reload the page.'));
   const at = new Date().toISOString();
   const line = { at, action: 'send' as const, to: title || slug, url: hirifyPage(slug) };
   try {
-    await call(keyOf(), `/vacancies/${slug}/apply`, { cover_letter: letter.trim() || null });
+    await call(keyOf(), `/vacancies/${slug}/apply`, { profile_id: profileId, cover_letter: letter.trim() || null });
   } catch (e) {
     audit('hirify', [{ ...line, ok: false, error: messageOf(e) }]);
     throw e;

@@ -17,14 +17,16 @@ afterEach(() => {
 it('applies with the letter the user read, and journals it, done or refused with Hirify\'s reason', async () => {
   const calls: { url: string; init: RequestInit }[] = [];
   vi.stubGlobal('fetch', async (url: string, init: RequestInit) => (calls.push({ url, init }), new Response(JSON.stringify({ ok: true, data: {} }))));
-  await applyOnHirify('1581643-it-project-manager-igaming', ' Добрый день. ', 'IT Project Manager');
+  await applyOnHirify('1581643-it-project-manager-igaming', ' Добрый день. ', 'IT Project Manager', 2);
   expect(calls[0]!.url).toBe('https://api.hirify.me/api/agent/vacancies/1581643-it-project-manager-igaming/apply');
-  expect(calls[0]!.init).toMatchObject({ method: 'POST', body: JSON.stringify({ cover_letter: 'Добрый день.' }) });
+  expect(calls[0]!.init).toMatchObject({ method: 'POST', body: JSON.stringify({ profile_id: 2, cover_letter: 'Добрый день.' }) });
   vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ ok: false, error: { message: 'Already applied' } }), { status: 409 }));
-  await expect(applyOnHirify('1581643-it-project-manager-igaming', 'x', 'IT Project Manager')).rejects.toThrow(/409, Already applied/);
+  await expect(applyOnHirify('1581643-it-project-manager-igaming', 'x', 'IT Project Manager', 2)).rejects.toThrow(/409, Already applied/);
   expect(readAudit()).toMatchObject([
     { channel: 'hirify', action: 'send', ok: true, to: 'IT Project Manager', url: 'https://hirify.me/jobs/1581643-it-project-manager-igaming' },
     { channel: 'hirify', action: 'send', ok: false, error: expect.stringContaining('Already applied') },
   ]);
-  await expect(applyOnHirify('../keys', 'x', '')).rejects.toThrow();
+  await expect(applyOnHirify('../keys', 'x', '', 2)).rejects.toThrow();
+  await expect(applyOnHirify('1581643-it-project-manager-igaming', 'x', '', NaN)).rejects.toThrow(/профиль/);
+  expect(readAudit()).toHaveLength(2);
 });
