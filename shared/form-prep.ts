@@ -50,6 +50,8 @@ export interface PreparedForm {
   /** The file field the resume goes to, named by the model ('' none); absent in one prepared before it did (2026-12-15). */
   resumeKey?: string;
   error?: string;
+  /** `noform`, looked for with the page's lazy parts loaded; absent in one before 2026-12-24 (`missedLazy`). */
+  woken?: boolean;
   costUsd?: number | null;
 }
 
@@ -117,6 +119,12 @@ export function prepForUrl(preps: PreparedForm[], url: string, analysis?: string
 export const wrongLanguage = (p: PreparedForm) =>
   p.status === 'ready' && p.language === undefined && !p.fields?.some((f) => /\p{Script=Cyrillic}/u.test(f.question)) &&
   !!p.fields?.some((f) => (typeof f.answer === 'string' && !f.options?.length && /\p{Script=Cyrillic}/u.test(f.answer)) || /^(?:ответ был на русском|the answer was in Russian)/.test(f.why));
+
+/**
+ * No form found in the days before the parts of a page that load only once seen were loaded too (2026-12-24, Teamtailor):
+ * counts as not tried, so it is looked for once more (the user's decision: of the last 3 days). Not needed after 2027-01.
+ */
+export const missedLazy = (p: PreparedForm) => p.status === 'noform' && !p.woken && p.at >= '2026-12-21';
 
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 

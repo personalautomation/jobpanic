@@ -63,9 +63,16 @@ async function scanTab(tabId: number, click?: number): Promise<FrameScan[]> {
  */
 async function findForm(tabId: number): Promise<{ fields: PrepScan['fields']; url: string; text: string }> {
   let text = '';
+  let woken = false;
   for (let hop = 0; ; hop++) {
     await sleep(SETTLE_MS);
-    const frames = await scanTab(tabId);
+    let frames = await scanTab(tabId);
+    // What loads only once seen was told to load: read again, once.
+    if (!woken && !frames.some((f) => isForm(f.fields)) && frames.some((f) => f.woken)) {
+      woken = true;
+      await sleep(SETTLE_MS);
+      frames = await scanTab(tabId);
+    }
     text += `${frames.map((f) => f.text).join('\n')}\n\n`;
     const forms = frames.filter((f) => isForm(f.fields));
     const url = (await browser.tabs.get(tabId)).url ?? '';
@@ -131,7 +138,7 @@ async function prepare(s: Settings, row: Omit<MemoryEntry, 'data'>, data: Memory
 /** The model's answers to the form found from `start`; `noform` without fields. */
 async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'], deps: PrepDeps, form: Awaited<ReturnType<typeof findForm>>, start: string, reveal?: PreparedForm['reveal']): Promise<PreparedForm> {
   const where = { ...baseOf(row), startUrl: start, formUrl: form.url || start, ...(reveal && { reveal }) };
-  if (!form.fields.length) return { ...where, status: 'noform' };
+  if (!form.fields.length) return { ...where, status: 'noform', woken: true };
   const c = config();
   const rules = await store.getRules().catch(() => undefined);
   const v = data.result.vacancy;
@@ -147,7 +154,7 @@ async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'
 }
 
 /**
- * «↗ Откликнуться» of the vacancy's page (the user's decision, 2026-12-18): the form is read in the tab the user opened,
+ * «↗ Откликнуться» of the vacancy's page (the user's decision, 2026-12-18), and ✍ in the panel (2026-12-24): the form is read in the tab the user opened,
  * no window of its own, no reveal, whatever the score; its answers kept for analysis `id`, the one the tab was opened for
  * (`OpenedFrom`), so its panel fills them in. Nothing when that analysis already has a form for this page, or the browser
  * does not have it; kept only when a form is found.

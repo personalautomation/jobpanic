@@ -54,6 +54,9 @@ application forms"), the rest are answered by the model from the facts, the prof
   (`openApplyTab`, `OpenedFrom.sameText`: the panel shows it, no new analysis, unless its text is a short one of Hirify: docs/vacancies.md), and the form is read in that very tab, no window of its own,
   no reveal, whatever the score (`prepIn` → `prepareInTab`, for the address clicked), its answers kept for that analysis and filled in by the
   panel. Nothing on LinkedIn, nor when it has a form for that page already; only a form found is kept, replacing its form of another page.
+- ✍ in the panel's header, left of ✉ (the user's request, 2026-12-24; laptop only, once an analysis is shown): fills in the form of the tab
+  for the analysis shown, whatever its score or an earlier `noform` (`fillNow` in FormsLine.tsx). Prepared already: every field empty now is tried once more, also
+  one the user cleared (`again`), never the resume's once put in; else the form is read in this tab and answered first (`prepareInTab`, one paid call). Says so when there is no form, and on LinkedIn, where it does nothing.
 - When: after an analysis made in the browser, after each sync, when the Hirify window moves to a vacancy (the analyses the
   companion made ahead are taken in first: `/memory`), and every 10 minutes (`alarms`). One at a time, in the background.
 - Where: a Hirify vacancy is revealed by the background (its own reveal, `hirifyAutoRevealed:<slug>` in storage.local,
@@ -63,6 +66,8 @@ application forms"), the rest are answered by the model from the facts, the prof
   window (`openInBack`; not a minimized window of its own: that took the focus on Windows, the user's decision, 2026-12-18), its frames read with `form-scan.ts`
   (`entrypoints/form-prep.ts`, `lib/form-apply.ts`): 3 or more fields are a form; otherwise its "Apply" button is
   followed (a link opened, a button pressed, but never one in a form, one that may send by itself — "Submit", "Откликнуться" — or a mailto:/tel: link), at most twice. No form = `noform` (a login, Workday's account).
+  Parts of the page that load only once seen (`loading="lazy"` of a turbo-frame or an iframe) are told to load first (`wake`): in a tab in the
+  back they never would, so no Teamtailor form was found before 2026-12-24; each `noform` of 21-24 December is tried once more (`missedLazy`, the user's decision).
 - The answers: one call (the analysis's model, effort low; from the browser with an API key, else the companion's
   `/forms/answer`), the rules generic in `FORM_SYSTEM` (every reasonable consent yes, required or not, a candidate account and a consent needed to send too, only optional marketing no: the user's decision, 2026-12-18; a checkbox stating a fact, as right to work or relocation, is answered from the facts), at most 80 fields, files never answered by the model (the resume is attached
   by the panel once approved, below; the model names the file field that takes it, `resume_field` → `resumeKey`, the user's decision, 2026-12-15; in the panel's list that field's «приложите файл сами» (`AttachCv`, with the companion; a form prepared before, without `resumeKey`: the field named resume or CV, else the first file field that is not a letter's) copies the path of

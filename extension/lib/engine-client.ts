@@ -1,3 +1,4 @@
+import { messageOf } from '../../shared/problems.ts';
 import type { PreparedForm } from '../../shared/form-prep.ts';
 // The panel's side of the engine (lib/engine.ts runs in the background).
 import type { UrlIdReply } from '../../shared/url-id.ts';
@@ -139,8 +140,11 @@ export const checkRepeat = (page: PageCapture, since?: string) => ask<Checked>({
 export const searchBoards = (company: string, title: string) => ask<Candidate[]>({ op: 'boards', company, title });
 export const searchWebDirect = (id: string, vacancy: WebVacancy) => ask<WebSearch | Refused>({ op: 'web', id, vacancy });
 export const prepareFormFor = (id: string) => ask<void>({ op: 'prepFor', id }).catch((e) => logProblem('form not prepared', e));
-/** The form of the tab the user opened to apply, read there (lib/form-prep.ts prepareInTab). */
-export const prepareFormIn = (tabId: number, url: string, id: string) => ask<void>({ op: 'prepIn', tabId, url, id }).catch((e) => logProblem('form not prepared', e));
+/** The form of the tab the user opened to apply, read there (lib/form-prep.ts prepareInTab); what went wrong, '' when nothing did. */
+export const prepareFormIn = (tabId: number, url: string, id: string) => ask<string>({ op: 'prepIn', tabId, url, id }).catch((e) => {
+  void logProblem('form not prepared', e);
+  return messageOf(e);
+});
 export const prepareFormsNow = () => ask<void>({ op: 'prepForms' }).catch((e) => logProblem('forms not prepared', e));
 /**
  * `analysis`: the session id or clientId of the analysis shown, when known (its own form only); `openedFor`: the analysis the

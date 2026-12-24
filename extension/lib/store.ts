@@ -8,7 +8,7 @@ import type { Analysed } from '../../shared/match.ts';
 import type { Application, HistoryData } from './companion.ts';
 import type { Rules } from '../../shared/prompt.ts';
 import type { SourceResult, WebSearch } from '../../shared/source.ts';
-import { type PreparedForm, wrongLanguage } from '../../shared/form-prep.ts';
+import { type PreparedForm, missedLazy, wrongLanguage } from '../../shared/form-prep.ts';
 
 /** What the search for the original posting found, waiting for the companion. */
 export interface Search {
@@ -248,5 +248,5 @@ export const getHistory = () => tx<(HistoryData & { at: string }) | undefined>('
 export const putHistory = (h: HistoryData) => tx('readwrite', (s) => void s.kv.put({ ...h, at: new Date().toISOString() }, 'history'));
 
 /** A form prepared ahead (kept in the browser only). */
-export const listPreps = async () => (await tx<PreparedForm[]>('readonly', (s) => s.preps.getAll())).filter((p) => !wrongLanguage(p));
+export const listPreps = async () => (await tx<PreparedForm[]>('readonly', (s) => s.preps.getAll())).filter((p) => !wrongLanguage(p) && !missedLazy(p));
 export const putPrep = (p: PreparedForm) => tx('readwrite', (s) => void s.preps.put(p));

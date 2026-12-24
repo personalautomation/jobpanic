@@ -8,6 +8,15 @@ export interface PrepScan {
   text: string;
   /** The page's way to the form, when this frame has no form: a link to open, or a button (pressed when `click`). */
   apply?: { href?: string };
+  /** Parts of the page that load only once seen were told to load now: to be read again. */
+  woken?: boolean;
+}
+
+/** Parts that load only once seen, which never happens in a tab in the back: Teamtailor's form is one (careers.modash.io, 2026-12-24). */
+function wake(): boolean {
+  const lazy = document.querySelectorAll('turbo-frame[loading="lazy"], iframe[loading="lazy"]');
+  lazy.forEach((el) => el.setAttribute('loading', 'eager'));
+  return lazy.length > 0;
 }
 
 const APPLY =
@@ -35,8 +44,9 @@ function applyButton(): HTMLElement | undefined {
 
 /** `click`: press the button to the form when there is no form here (a second call, after the first found none). */
 export function scanForPrep(click = false): PrepScan {
+  const woken = wake();
   const fields = scan(new WeakMap()).map((f) => f.field);
-  const page = { fields, text: pageText().slice(0, 5_000) };
+  const page = { fields, text: pageText().slice(0, 5_000), ...(woken && { woken }) };
   if (isForm(fields)) return page;
   const button = applyButton();
   if (!button) return page;

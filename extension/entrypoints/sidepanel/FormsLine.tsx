@@ -2,12 +2,12 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { type FormField, type FormOwner, type SavedForm, answerText, isEmpty } from '../../../shared/forms.ts';
 import { tr } from '../../../shared/i18n.ts';
 import { logProblem } from '../../lib/problems.ts';
-import { formPrepFor, onAccepted, saveForm } from '../../lib/engine-client.ts';
+import { formPrepFor, onAccepted, prepareFormIn, saveForm } from '../../lib/engine-client.ts';
 import { CompanionOffline, type LaptopFill, fillOnLaptop, laptopFill, reportLaptopFill, resumePdf } from '../../lib/companion.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { type FormsWatch, watchForms } from '../../lib/forms.ts';
 import { type Confidence, type PreparedForm, prepCounts, prepForUrl, prepSite, resumeFieldOf } from '../../../shared/form-prep.ts';
-import { canonicalUrl, hostOf } from '../../../shared/urls.ts';
+import { canonicalUrl, hostOf, isLinkedIn } from '../../../shared/urls.ts';
 import { PHONE_FILL, TAB_ID } from './tab.ts';
 import { messageOf } from '../../../shared/problems.ts';
 import { ON_PHONE } from '../../lib/platform.ts';
@@ -131,6 +131,43 @@ export function useForms() {
     };
     void ask();
   }, [attachResume]);
+  const [filling, setFilling] = useState(false);
+  const [fillError, setFillError] = useState('');
+  /**
+   * ✍ in the header (the user's request, 2026-12-24): the form on the tab now is filled in for the analysis shown, whatever
+   * its score. Prepared already: its fields empty now are tried again; else it is read here and answered first (paid).
+   */
+  const fillNow = useCallback(async () => {
+    const { owner, openedFor } = now.current;
+    if (!TAB_ID || !owner) return;
+    setFilling(true);
+    setFillError('');
+    try {
+      const at = async () => (await browser.tabs.get(TAB_ID!)).url ?? '';
+      const url = await at();
+      if (isLinkedIn(url)) return setFillError(tr('На LinkedIn формы не заполняю.', 'I do not fill in forms on LinkedIn.'));
+      let p = await formPrepFor(url, owner.id, openedFor);
+      if (!p?.fields) {
+        const failed = await prepareFormIn(TAB_ID, url, owner.id);
+        // Its "Apply" may have led the tab to the form's own page.
+        const there = await at();
+        p = await formPrepFor(there, owner.id, openedFor);
+        if (!p?.fields) return setFillError(failed || tr('Форму на этой странице не нашёл. Откройте её и нажмите ✍ ещё раз.', 'No form found on this page. Open it and press ✍ again.'));
+        tabRaw.current = there;
+      }
+      if (now.current.owner?.id !== owner.id) return; // another vacancy is shown meanwhile
+      setPrep(p);
+      prepNow.current = p;
+      onVacancy.current = here(p);
+      watch.current?.fill(p.fields!, true);
+      attachResume();
+    } catch (e) {
+      void logProblem('form not filled in', e);
+      setFillError(messageOf(e));
+    } finally {
+      setFilling(false);
+    }
+  }, [attachResume]);
   /** The analysis of this page is shown (`owner`; `openedFor`: the analysis the tab was opened for, `OpenedFrom`), or begins. */
   const onAnalysis = useCallback((url: string, owner?: FormOwner, openedFor?: string) => {
     const analysed = canonicalUrl(url);
@@ -175,7 +212,7 @@ export function useForms() {
     };
   }, [save, onTabUrl]);
 
-  return { forms, error, onTabUrl, onAnalysis, prep, filled, resume, attachResume };
+  return { forms, error, onTabUrl, onAnalysis, prep, filled, resume, attachResume, fillNow, filling, fillError };
 }
 
 const MARKS: Record<Confidence, string> = { sure: '✓', unsure: '?', unknown: '✗' };

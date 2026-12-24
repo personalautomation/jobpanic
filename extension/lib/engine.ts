@@ -820,7 +820,10 @@ export async function handle(m: EngineRequest): Promise<unknown> {
       case 'prepForms': return prepNow(s);
       // The analysis may have come from the companion just now (made ahead): memory first, as the timer does.
       case 'prepFor': return wantPrep(m.id).then(() => prepNow(s));
-      case 'prepIn': return keepAwake(() => prepareInTab(m.tabId, m.url, m.id, prepDeps(s))).then(() => undefined, (err) => logProblem('form not prepared in its tab', err instanceof CompanionOffline ? withDetails(err, { expected: true }) : err, { sessionId: m.id }));
+      case 'prepIn': return keepAwake(() => prepareInTab(m.tabId, m.url, m.id, prepDeps(s))).then(() => '', (err) => {
+        void logProblem('form not prepared in its tab', err instanceof CompanionOffline ? withDetails(err, { expected: true }) : err, { sessionId: m.id });
+        return messageOf(err);
+      });
       // The page's own form first: the one of the analysis the tab was opened for only when it has none (docs/forms.md).
       case 'formPrep': return store.listPreps().then((all) => prepForUrl(all, m.url, m.analysis) ?? (m.analysis && m.openedFor ? prepForUrl(all, m.url, m.openedFor) : undefined) ?? null);
       case 'urlId': return askUrlId(s, m.url, m.text);

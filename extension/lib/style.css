@@ -38,6 +38,9 @@ body { margin: 0; background: var(--bg); color: var(--fg); }
 header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; gap: 8px; }
 nav { display: flex; gap: 4px; }
 nav button { padding: 2px 8px; min-width: 30px; }
+/* The side panel's: five buttons beside the build, on one line in a narrow panel (the user's request, 2026-12-24). */
+header nav { gap: 2px; }
+header nav button { padding: 2px 4px; min-width: 26px; }
 button {
   font: inherit; font-size: 15px; padding: 4px 10px; border-radius: 6px;
   border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer;
@@ -153,6 +156,7 @@ b.neutral { color: var(--accent); }
 button.switch { padding: 0 2px; margin-right: 4px; border-radius: 4px; border-color: var(--no); font-size: 11px; line-height: 1.4; color: var(--no); }
 button.switch:hover { background: var(--no); border-color: var(--no); color: var(--bg); }
 button.switch[aria-disabled='true'] { opacity: .5; cursor: default; }
+.build { white-space: nowrap; }
 .build .fresh { color: var(--yes); }
 .corner-badge { position: fixed; bottom: 6px; right: 6px; z-index: 1000; }
 button.stale { background: var(--warn-bg); color: var(--warn-fg); border-color: var(--warn-fg); font-size: 14px; padding: 2px 8px; }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type PreparedForm, formPrompt, formSchema, pickOption, postingKey, prepForUrl, preparedFor, readFormAnswers, wantsPrep, wrongLanguage } from './form-prep.ts';
+import { type PreparedForm, formPrompt, formSchema, missedLazy, pickOption, postingKey, prepForUrl, preparedFor, readFormAnswers, wantsPrep, wrongLanguage } from './form-prep.ts';
 
 const NOW = Date.parse('2026-12-15T12:00:00Z');
 const day = (n: number) => new Date(NOW - n * 86_400_000).toISOString();
@@ -93,6 +93,16 @@ describe('wrongLanguage', () => {
     expect(wrongLanguage(p('I like the role', 'из резюме'))).toBe(false);
     expect(wrongLanguage(p('Мне близка роль', '', 'ru'))).toBe(false);
     expect(wrongLanguage(p('Мне близка роль', '', undefined, 'Сообщение'))).toBe(false);
+  });
+});
+
+describe('missedLazy', () => {
+  it('is a page without a form found in the last days before lazy parts were loaded; never one looked for since', () => {
+    const p = (at: string, more: Partial<PreparedForm> = {}): PreparedForm => ({ id: 'a', at, status: 'noform', ...more });
+    expect(missedLazy(p('2026-12-24T13:49:12.718Z'))).toBe(true);
+    expect(missedLazy(p('2026-12-24T13:49:12.718Z', { woken: true }))).toBe(false);
+    expect(missedLazy(p('2026-12-17T10:58:27.289Z'))).toBe(false);
+    expect(missedLazy(p('2026-12-24T13:49:12.718Z', { status: 'contacts' }))).toBe(false);
   });
 });
 

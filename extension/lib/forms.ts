@@ -25,8 +25,8 @@ export type OnAfter = (recordId: string, after: FormAfter, network: FormRequest[
 /** What the frames filled in from the prepared form, all of them together; `resume`: the name of the resume put into its field. */
 export type OnFilled = (counts: Record<Confidence, number>, resume?: string) => void;
 
-/** Stops the recorders; `fill` gives every frame (and every one that comes later) the answers prepared for the form. */
-export type FormsWatch = (() => void) & { fill: (fields: PreparedField[]) => void; attach: (file: ResumeFile | undefined) => void };
+/** Stops the recorders; `fill` gives every frame (and every one that comes later) the answers prepared for the form; `again` (✍ pressed): also in place of those given before, the fields empty now tried once more. */
+export type FormsWatch = (() => void) & { fill: (fields: PreparedField[], again?: boolean) => void; attach: (file: ResumeFile | undefined) => void };
 
 type Port = ReturnType<typeof browser.tabs.connect>;
 
@@ -176,9 +176,10 @@ export function watchForms(
     traffic.stop();
   };
   return Object.assign(stop, {
-    fill: (fields: PreparedField[]) => {
-      if (plan) return; // one form a panel: the first one found for this tab
+    fill: (fields: PreparedField[], again = false) => {
+      if (plan && !again) return; // one form a panel: the first one found for this tab
       plan = fields;
+      if (again) return ports.forEach((port) => send(port, { fill: fields, lang: getLang(), again }));
       ports.forEach(give);
     },
     /** The approved resume, after the plan (each frame attaches it once, and again when a later accept made another PDF); undefined: the tab left its vacancy's form. */

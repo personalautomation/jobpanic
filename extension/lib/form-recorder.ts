@@ -20,7 +20,7 @@ export type RecorderMessage =
   /** What this frame filled in from the prepared form so far, by how sure each answer is. */
   | { filled: Record<Confidence, number>; resume?: string };
 /** The panel asks for the page as it is now, or gives the answers prepared for the form (shared/form-prep.ts). */
-export type PanelMessage = { snapshot: string } | { fill: PreparedField[]; lang: Lang } | { attach: ResumeFile | null };
+export type PanelMessage = { snapshot: string } | { fill: PreparedField[]; lang: Lang; again?: boolean } | { attach: ResumeFile | null };
 
 /** Kept in the page: the panel can be closed and opened again over a form half filled in. */
 interface Recording {
@@ -70,7 +70,8 @@ export function recordForms(): void {
   let plan: PreparedField[] | undefined;
   const tried = new Set<string>();
   const filled = new Map<string, SeenField['answer']>();
-  const counts: Record<Confidence, number> = { sure: 0, unsure: 0, unknown: 0 };
+  /** Of each field tried, how sure its answer is (by its key: one tried again counts once). */
+  const marked = new Map<string, Confidence>();
   /** The resume the user approved, for its prepared field; the file fields marked red before it came, to try again. */
   let resume: ResumeFile | undefined;
   const redFiles = new Set<string>();
@@ -174,7 +175,7 @@ export function recordForms(): void {
           if (p.answer === null) {
             if (f.field.required || f.field.type === 'file') {
               markField(f, 'unknown', p.why);
-              counts.unknown++;
+              marked.set(f.field.key, 'unknown');
               if (f.field.type === 'file') redFiles.add(f.field.key);
             }
             continue;
@@ -184,7 +185,7 @@ export function recordForms(): void {
           // Known but not taken by the page (some lists open only for a real key or click, a file): yellow, with the answer to choose.
           const c = ok ? p.confidence : 'unsure';
           markField(f, c, ok ? p.why : `${tr('выберите сами', 'choose it yourself')}: ${answerText(p.answer)}. ${p.why}`);
-          counts[c]++;
+          marked.set(f.field.key, c);
         }
       } while (fillAgain);
     } finally {
@@ -197,11 +198,16 @@ export function recordForms(): void {
   }
 
   /** What was filled in so far, and the resume while it is in its field. */
-  const tellFilled = () => post({ filled: { ...counts }, ...(attached && { resume: resume?.name }) });
+  const tellFilled = () => {
+    const counts: Record<Confidence, number> = { sure: 0, unsure: 0, unknown: 0 };
+    marked.forEach((c) => counts[c]++);
+    post({ filled: counts, ...(attached && { resume: resume?.name }) });
+  };
 
   function putResume(f: Found, file: ResumeFile) {
     attachFile(f, file, picked);
-    if (!attached) counts.sure++;
+    if (attached) marked.delete(attached.field.key);
+    marked.set(f.field.key, 'sure');
     attached = f;
     filled.set(f.field.key, [file.name]);
     markField(f, 'sure', tr('резюме, правки в котором вы приняли', 'the resume whose changes you accepted'));
@@ -395,7 +401,7 @@ export function recordForms(): void {
             unmark((box instanceof HTMLElement ? box : el) as HTMLElement);
             filled.delete(field.key);
             tried.delete(field.key);
-            counts.sure--;
+            marked.delete(field.key);
             attached = undefined;
             tellFilled();
           }
@@ -405,7 +411,7 @@ export function recordForms(): void {
         if (redFiles.delete(key)) {
           // Its field was marked red before the resume came: tried again.
           tried.delete(key);
-          counts.unknown--;
+          marked.delete(key);
         } else if (before && before.data !== data) {
           // Accepted again after an edit: the new PDF always goes in, whatever the field has now (the user's decision,
           // 2026-12-22): many sites empty it once they took the file, so what they have cannot be seen. Into the input used
@@ -420,15 +426,20 @@ export function recordForms(): void {
           } else {
             if (alone) tried.delete(key); // not here now (another step): put in when it is back
             if (attached) {
-              counts.sure--;
+              marked.delete(attached.field.key);
               attached = undefined; // the panel no longer says it is in the form
               tellFilled();
             }
           }
         }
         if (plan) void fill().catch(failed);
-      } else if (!plan) {
+      } else if (!plan || m.again) {
         setLang(m.lang);
+        // ✍ pressed: every field empty now is tried once more; not the resume's, which many sites empty once they took it.
+        if (m.again) {
+          tried.clear();
+          if (attached) tried.add(attached.field.key);
+        }
         plan = m.fill;
         void fill().catch(failed);
       }
