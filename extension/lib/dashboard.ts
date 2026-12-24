@@ -294,9 +294,8 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const reply = !resolution && !!lastLetter && asks(lastLetter) && lastLetter.date > past && !(notes[0] && notes[0].at > lastLetter.date);
   const own = meeting ? 'meeting' : reply ? 'reply' : phase === 'draft' ? 'draft' : undefined;
   // The user's word holds until something comes (but such a receipt, nor "sent" marked by it) or is marked after it.
-  const marksAt = [{ at: appliedAt ?? '' }, { at: interviewAt ?? '' }, { at: rejectedAt ?? '' }, { at: past }];
-  const told = newest([...marksAt.slice(app?.appliedBy === 'letter' ? 1 : 0), { at: lastLetter?.date ?? '' }])!.at;
-  const news = newest([...marksAt, { at: mail.at(-1)?.date ?? '' }])!.at;
+  const told = newest([{ at: (app?.appliedBy !== 'letter' && appliedAt) || '' }, { at: interviewAt ?? '' }, { at: rejectedAt ?? '' }, { at: past }, { at: lastLetter?.date ?? '' }])!.at;
+  const news = newest([{ at: told }, { at: appliedAt ?? '' }, { at: mail.at(-1)?.date ?? '' }])!.at;
   const byHandTurn = !resolution && (sent || !!app) && app?.turn && app.turn.at > told ? app.turn.kind : undefined;
   const turn: Turn | undefined = resolution ? undefined : (byHandTurn ?? (meeting && !meeting.by ? 'meeting' : own ? 'me' : open ? 'them' : undefined));
   const heard = newest([{ at: news }, ...(byHandTurn ? [{ at: app!.turn!.at }] : [])])!.at;

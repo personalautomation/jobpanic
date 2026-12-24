@@ -2,6 +2,7 @@
 // score above the threshold, not sent and without an outcome, it finds the employer's form, reads its fields in a
 // tab in the back, and has the model answer them. One at a time; each analysis once (a failure is kept, not
 // tried again by itself). Nothing is typed into the page here, and nothing is ever sent to the employer.
+import { oneByOne } from '../../shared/once.ts';
 import { type FormReply, type PreparedForm, askedFields, formPrompt, jobKey, mayPrep, prepForUrl, postingKey, preparedFor, readFormAnswers, resumeFieldOf, resumeNamed, wantsPrep } from '../../shared/form-prep.ts';
 import { config } from '../../shared/config.ts';
 import { matchAddress } from '../../shared/match.ts';
@@ -134,12 +135,12 @@ async function prepare(s: Settings, row: Omit<MemoryEntry, 'data'>, data: Memory
   } finally {
     await browser.tabs.remove(tab.id!).catch(() => {});
   }
-  return answered(row, data, deps, form, start, reveal);
+  return { ...(await answered(row, data, deps, form, start)), ...(reveal && { reveal }) };
 }
 
 /** The model's answers to the form found from `start`; `noform` without fields. `told`: the form's language, known from its earlier step. */
-async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'], deps: PrepDeps, form: Awaited<ReturnType<typeof findForm>>, start: string, reveal?: PreparedForm['reveal'], told?: string): Promise<PreparedForm> {
-  const where = { ...baseOf(row), startUrl: start, formUrl: form.url || start, ...(reveal && { reveal }) };
+async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'], deps: PrepDeps, form: Awaited<ReturnType<typeof findForm>>, start: string, told?: string): Promise<PreparedForm> {
+  const where = { ...baseOf(row), startUrl: start, formUrl: form.url || start };
   if (!form.fields.length) return { ...where, status: 'noform', woken: true };
   const c = config();
   const rules = await store.getRules().catch(() => undefined);
@@ -211,7 +212,7 @@ export async function answerHere(tabId: number, url: string, id: string, others:
     // Files alone need no model: the resume's is known by its name.
     const p: PreparedForm = fields.every((f) => f.type === 'file')
       ? { ...baseOf(row), startUrl: url, formUrl: url, status: 'ready', language: '', fields: readFormAnswers(fields, []), resumeKey: resumeNamed(fields)?.key ?? '', costUsd: 0 }
-      : await answered(row, data, deps, { fields, url, text: frames.map((f) => f.text).join('\n') }, url, undefined, known?.language);
+      : await answered(row, data, deps, { fields, url, text: frames.map((f) => f.text).join('\n') }, url, known?.language);
     const form = known ? { ...known, fields: [...(known.fields ?? []), ...p.fields!], resumeKey: resumeFieldOf(known) || p.resumeKey, costUsd: (known.costUsd ?? 0) + (p.costUsd ?? 0) } : p;
     // A few fields may be a sign-in or a subscription: filled in, but not kept as the analysis's form.
     if (known || isForm(all)) await store.putPrep(form);
@@ -219,13 +220,8 @@ export async function answerHere(tabId: number, url: string, id: string, others:
   });
 }
 
-let turn: Promise<unknown> = Promise.resolve();
 /** Forms are prepared one at a time (the background, «↗ Откликнуться», ✍): the next finds a form just made, not paid twice. */
-function inTurn<T>(work: () => Promise<T>): Promise<T> {
-  const mine = turn.catch(() => {}).then(work);
-  turn = mine;
-  return mine;
-}
+const inTurn = oneByOne();
 
 /**
  * Decided by the user without an application: an outcome or "Later" on the vacancy, or left in the Hirify window (the

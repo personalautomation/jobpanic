@@ -10,3 +10,13 @@ export function once<T>(of: unknown[], job: () => Promise<T>): Promise<T> {
   }
   return p;
 }
+
+/** A queue of its own: its jobs run one after another, whatever became of the one before. */
+export function oneByOne() {
+  let last: Promise<unknown> = Promise.resolve();
+  return <T>(job: () => Promise<T>): Promise<T> => {
+    const p = last.then(job, job);
+    last = p.catch(() => {});
+    return p;
+  };
+}

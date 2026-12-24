@@ -142,10 +142,8 @@ export function useForms() {
     void ask();
   }, [attachResume]);
   /**
-   * ✍ in the header (the user's requests, 2026-12-24): whatever form is on the tab now is filled in for the analysis shown,
-   * whatever its score; nothing on the page is pressed. What is prepared goes in at once; then the page is read, and its empty fields without an answer (a
-   * later step, a form not prepared) are answered (paid) and filled in too. On another page than the analysed one (the
-   * employer's form, or another vacancy) only once the user said so (`sure`).
+   * ✍ in the header (docs/forms.md): what is prepared for the tab's page goes in at once, then its empty fields without an
+   * answer are answered (paid) and filled in. `sure`: the user said that this other page is the vacancy's form.
    */
   const fillNow = useCallback(async (sure = false) => {
     const { owner, openedFor, analysed } = now.current;

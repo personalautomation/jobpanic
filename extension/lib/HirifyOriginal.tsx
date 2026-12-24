@@ -9,7 +9,6 @@ import { templateLine } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
 import type { PageCapture } from '../../shared/prompt.ts';
 import { telegramUsername } from '../../shared/telegram.ts';
-import type { HirifyProfile } from '../../shared/hirify.ts';
 import { hostOf } from '../../shared/urls.ts';
 import { type AnalyzeResponse, type Application, hirifyApply, hirifyCover } from './companion.ts';
 import { hirifySlug } from './hirify.ts';
@@ -128,6 +127,8 @@ export function HirifyOriginal({ d, page, onRevealed, onSent, inRow, inPlace, pu
   );
 }
 
+const pickKey = (template: string) => `hirifyProfile:${template}`;
+
 /**
  * No link and no contacts: Hirify takes the application on its platform (the user's decision, 2026-12-16). The model writes
  * the cover letter (the companion: resumes, the vacancy, rules/hirify-cover.md, Hirify's guidance); the user edits it, and
@@ -135,23 +136,20 @@ export function HirifyOriginal({ d, page, onRevealed, onSent, inRow, inPlace, pu
  */
 export function HirifyApply({ id, slug, title, onSent }: { id: string; slug: string; title: string; onSent?: (app: Application | null) => void }) {
   const { busy, error, run } = useAction(id);
+  const [cover, setCover] = useState<Awaited<ReturnType<typeof hirifyCover>>>();
   const [letter, setLetter] = useState<string>();
   // The profile it goes from: the only one, else the user's last pick for this template (PM, Dir); never guessed.
-  const [profiles, setProfiles] = useState<HirifyProfile[]>([]);
   const [profile, setProfile] = useState<number>();
-  const [pickKey, setPickKey] = useState('');
   const write = () => run('Hirify cover letter not written', async () => {
     const r = await hirifyCover(await loadSettings(), id);
-    const key = `hirifyProfile:${r.template}`;
-    const last = r.profiles.length === 1 ? r.profiles[0]!.id : Number(localStorage.getItem(key));
-    setPickKey(key);
-    setProfiles(r.profiles);
+    const last = r.profiles.length === 1 ? r.profiles[0]!.id : Number(localStorage.getItem(pickKey(r.template)));
+    setCover(r);
     setProfile(r.profiles.find((p) => p.id === last)?.id);
     setLetter(r.letter);
   });
   const send = () => run('Hirify application not sent', async () => {
     await hirifyApply(await loadSettings(), slug, letter ?? '', title, profile!);
-    localStorage.setItem(pickKey, String(profile));
+    localStorage.setItem(pickKey(cover!.template), String(profile));
     onSent?.(await setMark(id, 'applied', true));
   });
   return (
@@ -168,7 +166,7 @@ export function HirifyApply({ id, slug, title, onSent }: { id: string; slug: str
           <textarea value={letter} onChange={(e) => setLetter(e.target.value)} rows={8} style={{ width: '100%' }} disabled={busy} />
           <select value={profile ?? ''} onChange={(e) => setProfile(Number(e.target.value))} disabled={busy} style={{ maxWidth: '100%', marginBottom: 4 }} title={tr('Профиль Hirify, с которым уйдёт отклик', 'The Hirify profile the application goes from')}>
             {profile === undefined && <option value="">{tr('Выберите профиль Hirify…', 'Pick the Hirify profile…')}</option>}
-            {profiles.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+            {cover?.profiles.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
           </select>
           <button className="primary" disabled={busy || profile === undefined} onClick={() => void send()} title={tr('Отправить отклик на Hirify с этим письмом: тратит один отклик Hirify', 'Apply on Hirify with this letter: takes one Hirify application')}>
             📨 {tr('Отправить отклик', 'Send the application')}

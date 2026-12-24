@@ -16,7 +16,7 @@ import { callApi, chatParams, checkRefusal } from '../../shared/api.ts';
 import { type Block, type Chat, type ChatContext, type ChatTurn, chatIntro, chatMessages, hasThinking, savedTurn } from '../../shared/chat.ts';
 import { type Mark, applyMark, inOrder, sentByProof } from '../../shared/marks.ts';
 import { mergeNotes } from '../../shared/notes.ts';
-import { once } from '../../shared/once.ts';
+import { once, oneByOne } from '../../shared/once.ts';
 import { rawCost, sumCosts } from '../../shared/price.ts';
 import { type Handoff, type MemoryEntry, processRaw } from '../../shared/handoff.ts';
 import { type Lang, getLang, setLang, tr } from '../../shared/i18n.ts';
@@ -201,12 +201,7 @@ async function searchWebOnce(s: Settings, id: string, v: WebVacancy): Promise<We
 }
 
 // One at a time: what one flush is sending, another must not send too.
-let queue: Promise<unknown> = Promise.resolve();
-function oneAtATime<T>(job: () => Promise<T>): Promise<T> {
-  const p = queue.then(job, job);
-  queue = p.catch(() => {});
-  return p;
-}
+const oneAtATime = oneByOne();
 
 /**
  * Those whose analysis is not in the queue. The queue is read last: an analysis is there before anything that
@@ -820,10 +815,7 @@ export async function handle(m: EngineRequest): Promise<unknown> {
       case 'prepForms': return prepNow(s);
       // The analysis may have come from the companion just now (made ahead): memory first, as the timer does.
       case 'prepFor': return wantPrep(m.id).then(() => prepNow(s));
-      case 'prepIn': return keepAwake(() => prepareInTab(m.tabId, m.url, m.id, prepDeps(s))).then(() => '', (err) => {
-        void logProblem('form not prepared in its tab', err instanceof CompanionOffline ? withDetails(err, { expected: true }) : err, { sessionId: m.id });
-        return messageOf(err);
-      });
+      case 'prepIn': return keepAwake(() => prepareInTab(m.tabId, m.url, m.id, prepDeps(s))).then(() => undefined, (err) => logProblem('form not prepared in its tab', err instanceof CompanionOffline ? withDetails(err, { expected: true }) : err, { sessionId: m.id }));
       case 'answerIn': return keepAwake(() => answerHere(m.tabId, m.url, m.id, m.others, prepDeps(s)));
       // The page's own form first: the one of the analysis the tab was opened for only when it has none (docs/forms.md).
       case 'formPrep': return store.listPreps().then((all) => prepForUrl(all, m.url, m.analysis) ?? (m.analysis && m.openedFor ? prepForUrl(all, m.url, m.openedFor) : undefined) ?? null);

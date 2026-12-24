@@ -316,9 +316,9 @@ export function resumeFieldOf(prep: PreparedForm): string | undefined {
   return (resumeNamed(files) ?? files.find((f) => !/letter|carta|письмо/i.test(f.question)))?.key;
 }
 
-/** The file field named as the resume's. */
-export const resumeNamed = <T extends { type: string; question: string }>(fields: T[]): T | undefined =>
-  fields.find((f) => f.type === 'file' && /(?<!\p{L})(?:cv|resumes?|résumé|curriculum|currículo|резюме)(?!\p{L})/iu.test(f.question));
+/** Of these file fields, the one named as the resume's. */
+export const resumeNamed = <T extends { question: string }>(files: T[]): T | undefined =>
+  files.find((f) => /(?<!\p{L})(?:cv|resumes?|résumé|curriculum|currículo|резюме)(?!\p{L})/iu.test(f.question));
 
 /** The resume's PDF for the form, as the companion gives it (base64): only once its changes were accepted. */
 export interface ResumeFile {
