@@ -64,7 +64,7 @@ export function PreviousBanner({ d, app, v }: { d: AnalyzeResponse; app: Applica
             <div key={m.sessionId}>
               <ApplicationLink id={m.sessionId}>{[m.title, m.company].filter(Boolean).join(' · ') || m.sessionId}</ApplicationLink>
               {`: ${tr(`текст совпадает на ${m.similarity}%, анализ`, `text match ${m.similarity}%, analysed`)} ${fmtDate(m.createdAt)}`}
-              {m.status && <>, <b>{statusLabel(m.status)}{m.appliedAt && ` ${fmtDate(m.appliedAt)}`}</b></>}
+              {m.status && <>, <b>{statusLabel(m.status, m.noFolder)}{m.appliedAt && ` ${fmtDate(m.appliedAt)}`}</b></>}
             </div>
           ))}
         </div>

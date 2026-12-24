@@ -110,7 +110,7 @@ export function vacancyRoutes(app: Hono) {
     return { application: withWindowsFolder(ref.folder, application) };
   }));
 
-  /** "The same vacancy as…": the one without a folder joins the other's; of two folders, this page's becomes a duplicate (`join.ts`). */
+  /** "The same vacancy as…": the one without a folder joins the other's; of two folders, this page's becomes a duplicate (`join.ts`), but never of one not on the disk (`noFolder`). */
   app.post('/sessions/:id/join', jsonOr400(async (c) => {
     const s = await bodyOf<Folders & { other?: string }>(c);
     if (typeof s.other !== 'string' || !s.other) throw new Error(tr('Не выбрана вакансия, к которой присоединить.', 'No vacancy to join is picked.'));
@@ -118,11 +118,11 @@ export function vacancyRoutes(app: Hono) {
     const a = vacancyById(s, c.req.param('id')!);
     const b = vacancyById(s, s.other, a.apps);
     const [fa, fb] = [a, b].map((x) => listingFolder(a.apps, sessionsDir, x.id));
-    const ref = fb ?? fa;
+    const [ref, dup] = fa && (!fb || (fb.app.noFolder && !fa.app.noFolder)) ? [fa, fb] : [fb, fa];
     if (!ref) throw neitherHasFolder();
     const application =
       fa && fb
-        ? fa.folder === fb.folder ? fa.app : await inFolderOrder(fb.folder, async () => joinFolders(fb, fa, sessionsDir))
+        ? fa.folder === fb.folder ? fa.app : await inFolderOrder(ref.folder, async () => joinFolders(ref, dup!, sessionsDir))
         : await inFolderOrder(ref.folder, async () => joinVacancy(ref, fa ? b.id : a.id, sessionsDir, a.apps));
     takeForms(s); // a form of the joined page waits for a folder
     return { application: withWindowsFolder(ref.folder, application) };

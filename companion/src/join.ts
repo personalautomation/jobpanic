@@ -81,6 +81,7 @@ export function joinFolders(main: ApplicationRef, dup: ApplicationRef, sessionsD
     const lines = copied ? masterLines(dup.folder) : null;
     if (lines) setMasterLines(main.folder, lines);
     return updateApplication(main.folder, (a) => {
+      if (copied) delete a.noFolder;
       if (copied) Object.assign(a, { cvFile: d.cvFile, cvSessionId: d.cvSessionId, masterFile: d.masterFile, chosenTemplate: d.chosenTemplate });
       for (const k of ['cvSessionId', 'masterFile', 'chosenTemplate'] as const) if (a[k] === undefined) delete a[k];
       a.manual ??= d.manual;

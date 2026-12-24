@@ -53,7 +53,7 @@ export function ManualForm({ onAdded, onClose }: { onAdded: (a: Application) => 
       </div>
       {exists && (
         <div className="banner warn">
-          {tr('Похоже, этот отклик уже есть', 'It looks like this application is here already')}: {page(exists)}, {statusLabel(exists.status)} {fmtDate(exists.appliedAt)}
+          {tr('Похоже, этот отклик уже есть', 'It looks like this application is here already')}: {page(exists)}, {statusLabel(exists.status, exists.noFolder)} {fmtDate(exists.appliedAt)}
           <div className="row">
             <button type="button" className="primary" disabled={busy} onClick={() => submit('existing')}>
               {exists.status === 'applied' ? tr('Это он, дополнить', 'It is this one, add to it') : tr('Это он, отметить отправленным', 'It is this one, mark it as sent')}

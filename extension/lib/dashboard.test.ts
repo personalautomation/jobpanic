@@ -299,6 +299,8 @@ it('finds a vacancy by e-mail: its own, one in its text, a robot that wrote; nev
   const v = one({ emails: [{ address: 'sam.lee@acme.com', source: 'letter' }], mail: [letter('received', 4, 'Acme <no-reply@ats.com>'), letter('other', 5, me)] }, { analyses: [analysis('s1', 'Acme', { emails: ['jobs@acme.com'] })] });
   for (const q of ['sam.lee@acme.com', 'samlee@acme', 'Jobs@acme.com', 'no-reply@ats', 'acme pm']) expect(foundBy(q, v), q).toBe(true);
   for (const q of ['myname@gmail.com', 'jobs@other.com']) expect(foundBy(q, v), q).toBe(false);
+  // Elsewhere as written: a note, a link.
+  expect(foundBy('ann.b@x.com https://medium.com/@acme', v, 'to ann.b@x.com', 'https://medium.com/@acme/job')).toBe(true);
   // Only analysed: by its text.
   expect(foundBy('hr@beta.com', vacancies({ applications: [], analyses: [analysis('b', 'Beta', { emails: ['hr@beta.com'] })], notes: {} }, now)[0]!)).toBe(true);
 });

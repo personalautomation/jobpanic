@@ -4,7 +4,7 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { applicationOf, ensureApplication } from './cv.ts';
 import { joinVacancy } from './join.ts';
-import { allFolders, listApplications, makeDisk, onDisk, readApplication } from './applications.ts';
+import { allFolders, listApplications, makeDisk, onDisk, updateApplication } from './applications.ts';
 import { keptApart } from './routes/analysis.ts';
 import { pageVacancy, savedAnswer } from './routes/common.ts';
 import { setSessionDoc } from './session-docs.ts';
@@ -89,7 +89,7 @@ it('a letter linked to a vacancy only analysed makes its row, not its folder; th
   expect(() => onDisk(folder)).not.toThrow();
   makeDisk(folder);
   expect(fs.existsSync(folder)).toBe(true);
-  expect(readApplication(folder)!.noFolder).toBeUndefined();
+  updateApplication(folder, (a) => void delete a.noFolder); // as the write that names the file
   // One deleted by hand is still never made again.
   fs.rmdirSync(folder);
   makeDisk(folder);

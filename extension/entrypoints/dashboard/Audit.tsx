@@ -163,7 +163,7 @@ function LinkedLetters({ list, query }: { list: AuditLetter[]; query: string }) 
               <td>{fmtDate(l.letter.date, 'numeric')}</td>
               <td>{mailKindLabel(l.letter.kind)}{trashWanted(l.letter) && <div className="muted">{tr('ждёт корзины', 'trash pending')}</div>}</td>
               <td><Letter m={l.letter} /></td>
-              <td><Vacancy v={l} /><div className="muted">{statusLabel(l.status)}</div></td>
+              <td><Vacancy v={l} /><div className="muted">{statusLabel(l.status, l.noFolder)}</div></td>
             </tr>
           ))}
         </tbody>

@@ -60,20 +60,20 @@ function RejectedButton({ s, queued, onChange }: { s: SessionMeta; queued: boole
   );
 }
 
-/** Sent applications: Explorer on the sent resume and the saved vacancy text in a new tab, in one click. */
-function OpenSentButton({ id }: { id: string }) {
-  const title = tr('Открыть папку с отправленным резюме и описание вакансии', 'Open the folder with the sent resume and the job description');
+/** Sent applications: Explorer on the sent resume (when there is a folder, `disk`) and the saved vacancy text in a new tab, in one click. */
+function OpenSentButton({ id, disk }: { id: string; disk: boolean }) {
+  const title = !disk ? tr('Открыть описание вакансии', 'Open the job description') : tr('Открыть папку с отправленным резюме и описание вакансии', 'Open the folder with the sent resume and the job description');
   return (
     <MarkButton
       id={id}
       failed="sent application not opened"
       on={false}
-      label="📂"
+      label={disk ? '📂' : '📄'}
       title={title}
       toggle={async () => {
         // The tab first, Explorer over it; neither one's failure stops the other.
         const tab = browser.tabs.create({ url: vacancyPage(id) });
-        const folder = ON_PHONE ? undefined : loadSettings().then((s) => openFolder(s, id)); // Explorer: the laptop's
+        const folder = ON_PHONE || !disk ? undefined : loadSettings().then((s) => openFolder(s, id)); // Explorer: the laptop's
         const failed = (await Promise.allSettled([tab, folder])).find((r) => r.status === 'rejected');
         if (failed) throw failed.reason;
       }}
@@ -190,7 +190,7 @@ export function History({ onApplied }: { onApplied: (a: Application) => void }) 
             ) : s.application && (!s.noFolder || s.applicationStatus === 'applied' || s.interviewAt) ? (
               <>
                 <InterviewButton s={s} queued={queued(s)} onChange={(interviewAt) => change(s, { interviewAt })} />
-                {s.applicationStatus === 'applied' && !s.noFolder && <OpenSentButton id={s.id} />}
+                {s.applicationStatus === 'applied' && <OpenSentButton id={s.id} disk={!s.noFolder} />}
               </>
             ) : (
               s.status === 'ok' && s.template && (

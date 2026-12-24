@@ -110,7 +110,7 @@ export interface Vacancy {
   /** The newest one. */
   note?: Note;
   notes: number;
-  /** To search by: its addresses, those in its analyses' texts and those that wrote its letters (never the user's own). */
+  /** To search by: its addresses, those in its analyses' texts and those that wrote its letters (but the user). */
   emails: string[];
   location: string;
   /** The resume's; without one, what the analysis suggests. */
@@ -455,4 +455,4 @@ function resolve(last: { kind: Resolution; at: string } | undefined, sentAt?: st
 
 /** The search by words over vacancies, by e-mail addresses too: with the dots before the @ or without (`addressKey`; Gmail's list leaves them out). */
 export const foundBy = (query: string, v: Pick<Vacancy, 'company' | 'title' | 'emails'>, ...more: (string | undefined)[]): boolean =>
-  hasWords(query.split(/\s+/).map((w) => (w.includes('@') ? addressKey(w) : w)).join(' '), v.company, v.title, ...v.emails, ...v.emails.map(addressKey), ...more);
+  query.split(/\s+/).every((w) => hasWords(w, v.company, v.title, ...v.emails, ...more) || (w.includes('@') && hasWords(addressKey(w), ...v.emails.map(addressKey))));

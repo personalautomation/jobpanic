@@ -62,7 +62,7 @@ async function previousInfo(id: string, all: Match[], settings: Folders, page: P
   const own = [...ids, ...(ref?.app.sessionIds ?? [])];
   const seen = (m: Match, app?: Application): SeenMatch => {
     const { title = '', company = '' } = known.find((s) => s.id === m.sessionId) ?? {};
-    return { ...m, similarity: Math.round(m.similarity * 100), title, company, status: app?.status, appliedAt: app?.appliedAt };
+    return { ...m, similarity: Math.round(m.similarity * 100), title, company, status: app?.status, noFolder: app?.noFolder, appliedAt: app?.appliedAt };
   };
   // Five at most, looked up one by one: the folder of an analysis it does not list is found by reading the analysis.
   const similar: SeenMatch[] = [];

@@ -7,7 +7,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   scroll: the least important columns are hidden on narrower screens, under 720px the rows are blocks), which opens its page. A click on the company
   lists all its vacancies (`sameCompany`), "+N откликов" = the other ones sent to it. Columns include its cost (`costOf`: the application's `applicationCostUsd` from the browser's
   copy of `/history`, else the sum of its analyses'; `?` when any is unknown) and its actions, icons in one column (the three marks, 📂 the folder, 📄 the resume for one
-  without an application; the last two need the companion). Under the list: what the rows shown cost together. An analysis belongs to the application that lists it, else has its address; the
+  without an application, or with only its row, not sent (`noFolder`: docs/vacancies.md); the last two need the companion). Under the list: what the rows shown cost together. An analysis belongs to the application that lists it, else has its address; the
   rest are one vacancy only with the same address and company (an address can be of a list of jobs: none may be hidden), or when one is
   the original posting found from another (its `source.json`, `sourceUrl`).
   The site under the position is the main link's (`links`, the main first; the search looks in them too, and in e-mail addresses (`foundBy`: the vacancy's, those in its analyses' texts, those that wrote its letters; also in «Дубликат»)); the "Site" share keeps where it was found (`site`).
@@ -23,7 +23,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   groups, a line each with its justification under it, disputable; `Answers` in sidepanel/Analysis.tsx; the companion and the browser's
   memory send its `result`, an older companion the report alone), "Что они ищут", and the vacancy's text on the left; on the right the
   score (its ring and its breakdown open, not a card that pops up: `ScoreSummary`), then "Ход дела" (sticky, scrolled by itself): the tools 📝 Заметка, ＋ Событие, ✉ Письмо,
-  ✎ Данные (one open at a time; a note being typed is kept while another is, the others start anew; Данные without a folder is off, its title says why; Письмо works without one (docs/mail.md);
+  ✎ Данные (one open at a time; a note being typed is kept while another is, the others start anew; Данные without an application is off, its title says why; Письмо makes its row (docs/mail.md);
   ＋ Событие is there while there is one to add; without the companion ＋ Событие alone, with a line saying why), then the timeline, where the main analysis
   is one line ("показать отчёт"). On a narrower window one column, "Ход дела" first.
   Its buttons (the user's decisions, 2026-12-03, 2026-12-07): 📂, once sent "⏳ Ждём их" and "👉 Ждём меня", two switches
@@ -32,7 +32,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   with "❌ Отказ" among them; until sent "📨 Откликнулся" (the sent mark now, the user's decision, 2026-12-17); otherwise the events are not buttons there but in the timeline: "＋ Событие" (sent at another time, or an
   interview at any time, ahead too: `meetings` in the application; it counts as an invitation from when it was added, for the
   sending, an answer and reopening an outcome set before it, `handInvitedAt`), ✎ the date (never ahead: a mark is what happened) and ✕ of the marks, the outcome and the interviews
-  (of a letter: `/sessions/:id/letters` corrects its `meeting`, and its `asks` by a toggle under it); 📄 Резюме (no folder), Дубль, "Не моё"
+  (of a letter: `/sessions/:id/letters` corrects its `meeting`, and its `asks` by a toggle under it); 📄 Резюме (no folder on the disk, not sent), Дубль, "Не моё"
   (kept like Дубль, the outcome `notMine`: no todo, unless sent after it; "Не моё" of the Hirify window sets it too) and, with a Hirify link,
   the yellow "Hirify ↗" (its page there); "↗ Откликнуться" (Open the original) with the analysis made from Hirify's page (each analysis
   carries its `url` and `sourceFound`), only while no other page of the vacancy was analysed and no original was found; once the page to apply on is known (its first link not Hirify's, the main one first), "↗ Откликнуться" opens it in a new tab with its panel, no reveal, and its form is read and filled in there (docs/forms.md; the user's decisions, 2026-12-18), until sent or an outcome without applying (Не моё, Дубль, Снята, Не работает).
@@ -40,7 +40,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   "Дубль", "Снята" (the outcome `gone`; set after the sending it holds), "Не работает" (`broken`: the page's way to apply, its button or form, does not work; the user, 2026-12-18; as "Не моё", undone by a sending after it), "🔗 Дубликат: та же вакансия, что…"
   (`lib/JoinVacancy.tsx`, `/sessions/:id/join`, `companion/src/join.ts`: the one without a folder joins the other's folder, its
   analyses and addresses, the folder found as the dashboard groups (`listingFolder`); of two folders (the user's decision, 2026-12-16) this
-  page's becomes a duplicate of the other's (`duplicateOf`, `joinFolders`: in no list from then on): what is tracked goes to the other
+  page's becomes a duplicate of the other's (but the other way round when only this page's is on the disk, `noFolder`: docs/vacancies.md; `duplicateOf`, `joinFolders`: in no list from then on): what is tracked goes to the other
   (analyses, addresses, letters, notes, Telegram, drafts, a mark only it has, its manual id, and its resume, copied, when the other has none), its forms stay with it; the other's folder must be on the disk (renamed or deleted by hand: refused, as joining an analysis to it); two without a folder are not joined; 🗑 moves both folders to `deleted\` together, or neither when one is held open (one that cannot be moved back then stays there, said);
   it lets the tab go as "Позже" does), or "Позже" (only this time: the next analysis asks again).
   `isDecided` (dashboard.ts): sent, any outcome (resolution), the model's "not mine at all" (q1 no: needs no answer; another failed filter does, the user's report 2026-12-04); an analysis

@@ -35,7 +35,7 @@ export function likelyAction(d: AnalyzeResponse, v: Vacancy | null | undefined, 
   // A repeat of this very page, never applied to, is as a fresh analysis (the user, 2026-12-09): "Дубль" means applied already.
   // Not a repeat of a vacancy in work (its folder made, not sent): the same vacancy come back to, no duplicate (the user,
   // 2026-12-08: the original opened from Hirify, its resume made, was offered as "Дубль"); then a failed filter, else applying.
-  if (sent || (d.cached && !d.cachedBy?.sameUrl && !app)) return 'duplicate';
+  if (sent || (d.cached && !d.cachedBy?.sameUrl && (!app || app.noFolder))) return 'duplicate';
   if (failedFilters(d.result).length) return 'notMine';
   return 'apply';
 }

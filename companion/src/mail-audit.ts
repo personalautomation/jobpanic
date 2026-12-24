@@ -17,7 +17,7 @@ export function mailAudit(rootDir: string): MailAudit {
   const journaled = new Set(journal.flatMap((e) => (e.ok && e.letter ? [`${e.action} ${e.letter.id}`] : [])));
   const done = (action: AuditEntry['action'], id: string) => journaled.has(`${action} ${id}`);
 
-  const letters: AuditLetter[] = apps.flatMap((ref) => (ref.app.mail ?? []).map((letter) => ({ ...vacancyOf(ref), status: ref.app.status, letter })));
+  const letters: AuditLetter[] = apps.flatMap((ref) => (ref.app.mail ?? []).map((letter) => ({ ...vacancyOf(ref), status: ref.app.status, noFolder: ref.app.noFolder, letter })));
   const restored: AuditEntry[] = [
     ...letters.filter((l) => isTime(l.letter.trash) && !done('trash', l.letter.id)).map((l): AuditEntry => ({
       at: l.letter.trash!, action: 'trash', ok: true, letter: briefly(l.letter), vacancy: vacancy(l), restored: true, channel: 'gmail',

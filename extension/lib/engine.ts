@@ -546,6 +546,7 @@ async function readHistory(s: Settings, refresh: boolean): Promise<History> {
       row.applicationCostUsd = row.costUsd;
     }
     row.applicationStatus = app.status;
+    row.noFolder = app.noFolder;
     row.interviewAt = app.interviewAt ?? null;
     row.rejectedAt = app.rejectedAt ?? null;
     row.mail = app.mail;

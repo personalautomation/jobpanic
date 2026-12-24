@@ -168,8 +168,8 @@ async function run(): Promise<void> {
     const d = readDecisions();
     writeDecisions({ ...d, seen: d.seen.filter((k) => keys.has(k)) }); // a letter decided is out of the queue: its "read" too
     const tried = new Set<string>();
-    // The pages of the folders: once a run and when the window moved.
-    const folderPages = () => new Set(listApplications(rootDir).flatMap(({ app }) => app.urls.map(vacancyKey)).filter(Boolean)); // a list's address finds none
+    // The pages of the folders (one with a linked letter only, `noFolder`, is still to be decided): once a run and when the window moved.
+    const folderPages = () => new Set(listApplications(rootDir).filter(({ app }) => !app.noFolder || app.status === 'applied' || app.outcome).flatMap(({ app }) => app.urls.map(vacancyKey)).filter(Boolean)); // a list's address finds none
     let pages = new Set<string>(); // read on the first pass: `moved` is set by every start
     for (;;) {
       if (moved) {

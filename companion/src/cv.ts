@@ -235,7 +235,8 @@ export async function prepareCv(opts: {
   const switching = has && !!opts.template && appTemplate(app, undefined) !== opts.template;
   const rebuild = has && app.status !== 'applied' && (switching || (newer && !app.readyAt));
   const builtFrom = path.join(path.dirname(opts.sessionDir), app.cvSessionId ?? '');
-  const refresh = rebuild && (newer || !sessionDoc(builtFrom, 'meta.json'));
+  // The row of a linked letter (`noFolder`) has what the analysis of then said: a newer one decides the first copy.
+  const refresh = rebuild ? newer || !sessionDoc(builtFrom, 'meta.json') : !!app.noFolder && session.id > app.sessionIds[0]!;
   if (rebuild && !refresh) session = readSession((sessionDir = builtFrom));
   const r = session.processed.result;
   const chosen = opts.template ?? app.chosenTemplate;
@@ -294,6 +295,7 @@ export async function prepareCv(opts: {
     result = readApplication(folder) ?? app;
     Object.assign(result, { position, masterFile: masterName(opts.masterCvDir, master), cvFile: name, cvSessionId: session.id, chosenTemplate: chosen });
     delete result.readyAt;
+    delete result.noFolder;
     if (result.status === 'ready') result.status = 'prepared';
     writeApplication(folder, result);
     fs.writeFileSync(

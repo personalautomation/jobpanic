@@ -313,6 +313,8 @@ export interface AuditEntry {
 export interface AuditLetter extends ReportedApplication {
   letter: MailRef;
   status: ApplicationStatus;
+  /** It has no folder, so no resume either. */
+  noFolder?: true;
 }
 
 /** The audit page: what was done in Gmail, and what is linked where, to check it. */

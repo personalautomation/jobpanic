@@ -98,11 +98,9 @@ export function onDisk(folder: string): void {
   if (!fs.existsSync(folder) && !readApplication(folder)?.noFolder) throw new Error(tr(`Папки ${path.basename(folder)} нет на диске: её переименовали или удалили.`, `The folder ${path.basename(folder)} is not on the disk: it was renamed or deleted.`));
 }
 
-/** Before a file is put there: the folder of a vacancy that had none (`noFolder`) is made now. */
+/** Before a file is put there: the folder of a vacancy that had none (`noFolder`) is made now. The flag goes with the write that names the file: a failure before it leaves the vacancy as it was. */
 export function makeDisk(folder: string): void {
-  if (!readApplication(folder)?.noFolder) return;
-  fs.mkdirSync(folder, { recursive: true });
-  updateApplication(folder, (a) => void delete a.noFolder);
+  if (readApplication(folder)?.noFolder) fs.mkdirSync(folder, { recursive: true });
 }
 
 /** The names of every vacancy's folder, duplicates too, but those not made yet (`noFolder`). */

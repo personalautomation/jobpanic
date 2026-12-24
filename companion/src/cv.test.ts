@@ -324,6 +324,21 @@ describe('switching the resume template', () => {
     expect((await prepare(dir, 'standard')).app.masterFile).toBe('PM/CV_X.docx');
   });
 
+  it('the first copy of a vacancy that had only a linked letter: its folder, by a newer analysis if there is one', async () => {
+    const { folder } = ensureApplication({ sessionDir: save('1'), rootDir, masterCvDir, noFolder: true });
+    const newer = save('2', 'Delivery Manager');
+    const good = fs.readFileSync(path.join(masterCvDir, 'PM', 'CV_X.docx'));
+    fs.writeFileSync(path.join(masterCvDir, 'PM', 'CV_X.docx'), 'broken');
+    await expect(prepare(newer)).rejects.toThrow();
+    expect(readApplication(folder)).toMatchObject({ noFolder: true, cvFile: '' }); // as it was
+    fs.writeFileSync(path.join(masterCvDir, 'PM', 'CV_X.docx'), good);
+    const { app, ...r } = await prepare(newer);
+    expect(r.folder).toBe(folder);
+    expect(app).toMatchObject({ cvFile: 'CV_X.docx', cvSessionId: '2', position: 'Delivery Manager' });
+    expect(app.noFolder).toBeUndefined();
+    expect(vacancyText(folder)).toContain('2');
+  });
+
   it('the choice stays after a new analysis; an older panel switches with the newer analysis', async () => {
     const old = save('1');
     await prepare(old, 'pmo');

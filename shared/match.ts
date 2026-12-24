@@ -85,8 +85,9 @@ export const repeatOf = (matches: Match[], since = ''): Match | undefined => mat
 export interface SeenMatch extends Match {
   title: string;
   company: string;
-  /** Of its application, when it has a folder. */
+  /** Of its application, when it has one; `noFolder`: without a folder on the disk. */
   status?: ApplicationStatus;
+  noFolder?: true;
   appliedAt?: string;
 }
 
