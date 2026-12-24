@@ -23,7 +23,7 @@ import { type Decision, type Decisions, type QueueItem, elsewhere, hirifyPage, i
 import type { Later } from '../../../shared/marks.ts';
 import { canonicalUrl } from '../../../shared/urls.ts';
 import { decidedPages, vacancies } from '../../lib/dashboard.ts';
-import { dashboard, prepareFormsNow, syncMemory } from '../../lib/engine-client.ts';
+import { dashboard, prepareFormsNow, rememberedVacancy, syncMemory } from '../../lib/engine-client.ts';
 import { likelyAction, linkedByDuplicate } from '../../lib/likely.ts';
 import { useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { laterMarks, setLater as setLaterMark, setOutcome, userMarks } from '../../lib/duplicates.ts';
@@ -684,9 +684,21 @@ function VacancyView({ v, text, original, slug, result }: { v: HirifyVacancy; te
   );
 }
 
-/** The vacancies put off ("Later": their attribute), one line each, by the page they were put off with. */
+/**
+ * The vacancies put off ("Later": their attribute), one line each, by the page they were put off with; named by the analysis
+ * (the bot's message may begin with "A new source company appeared"), else by the message's first line.
+ */
 function LaterList({ later, setLater }: { later: Record<string, Later>; setLater: (l: Record<string, Later>) => void }) {
   const list = [...new Map(Object.values(later).map((l) => [l.url, l])).values()].sort((a, b) => a.at.localeCompare(b.at));
+  const [names, setNames] = useState<Record<string, string>>({});
+  const ids = list.flatMap((l) => l.id ?? []).join(' ');
+  useEffect(() => {
+    for (const id of ids.split(' ').filter(Boolean))
+      void rememberedVacancy(id).then(
+        (v) => v?.title && setNames((n) => ({ ...n, [id]: [v.title, v.company].filter(Boolean).join(' · ') })),
+        (e) => logProblem('Hirify later not named', e),
+      );
+  }, [ids]);
   if (!list.length) return null;
   const forget = (l: Later) => void setLaterMark([l.url], l, false).then(setLater).catch((e) => logProblem('Hirify later not taken away', e));
   return (
@@ -694,7 +706,7 @@ function LaterList({ later, setLater }: { later: Record<string, Later>; setLater
       <summary>{tr(`Отложенные: ${list.length}`, `Later: ${list.length}`)}</summary>
       {list.map((l) => (
         <div key={l.url} className="row">
-          <a href={l.url} target="_blank" rel="noreferrer">{l.title}</a>
+          <a href={l.url} target="_blank" rel="noreferrer">{(l.id && names[l.id]) || l.title}</a>
           {l.id && <ApplicationLink id={l.id}>{tr('разбор', 'analysis')}</ApplicationLink>}
           <button className="linklike" title={tr('Убрать из списка', 'Remove from the list')} onClick={() => forget(l)}>✕</button>
         </div>
