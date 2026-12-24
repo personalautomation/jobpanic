@@ -33,7 +33,7 @@ export interface Settings extends LlmSettings, Folders {
   sourceModel?: string;
 }
 
-/** Position threshold from the settings; 0 is a valid value (always add), only a missing one falls back to 15. */
+/** Position threshold from the settings; 0 is a valid value (added for one missing specific keyword), only a missing one falls back to 15. */
 export const minKeywordsOf = (s?: Folders) => {
   const n = Number(s?.positionMinKeywords);
   return s?.positionMinKeywords != null && Number.isFinite(n) ? n : 15;
