@@ -185,12 +185,13 @@ export function History({ onApplied }: { onApplied: (a: Application) => void }) 
             {s.status === 'ok' && <ChatButton id={s.clientId ?? s.id} />}
             {!s.queued && list.link !== 'offline' && <ContinueButton id={s.id} />}
             {s.application && (s.applicationStatus === 'applied' || s.interviewAt) ? (
+              // Also not sent: an interview mark already set stays removable.
               <>
                 <InterviewButton s={s} queued={queued(s)} onChange={(interviewAt) => change(s, { interviewAt })} />
                 {s.applicationStatus === 'applied' && <OpenSentButton id={s.id} disk={!s.noFolder} />}
               </>
             ) : s.application && !s.noFolder ? (
-              // Not sent yet: an interview can only follow the application. An interview mark already set stays removable.
+              // Not sent yet: an interview can only follow the application.
               <AppliedButton stay sessionId={s.id} app={null} queued={queued(s)} onChange={(a) => sent(s, a)} />
             ) : (
               s.status === 'ok' && s.template && (
