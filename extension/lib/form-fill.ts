@@ -59,7 +59,7 @@ async function pickFromList(el: HTMLElement, text: string, picked: Picked): Prom
  * Chrome's autofill put another e-mail over the prepared one (or before it): ours goes back (the user's decision,
  * 2026-12-24: applications go from one address). One the user typed is theirs.
  */
-export function keepEmail({ els }: Found, answer: FormAnswer): boolean {
+export function keepEmail({ els }: Found, answer: FormAnswer | null): boolean {
   const el = els[0];
   if (!(el instanceof HTMLInputElement) || typeof answer !== 'string' || !/^\S+@\S+$/.test(answer)) return false;
   if (el.value === answer || !el.value.includes('@') || !el.matches(':autofill')) return false;

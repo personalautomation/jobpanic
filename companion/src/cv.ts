@@ -249,7 +249,7 @@ export async function prepareCv(opts: {
   const chosen = opts.template ?? app.chosenTemplate;
   const created = !has || rebuild;
   // Of a vacancy that had only a linked letter: an analysis's position gives way to this one's, the user's stays.
-  const ofAnalysis = created && app.sessionIds.some((id) => {
+  const ofAnalysis = created && !refresh && app.sessionIds.some((id) => {
     const dir = findSession(path.dirname(opts.sessionDir), id);
     return !!dir && fs.existsSync(path.join(dir, 'result.json')) && positionOf(readSession(dir).processed.result) === app.position;
   });

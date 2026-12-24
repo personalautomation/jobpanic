@@ -172,7 +172,7 @@ export function recordForms(): void {
           if (!p) continue;
           tried.add(f.field.key);
           did = true;
-          if (hasAnswer(f.field.answer) && !(p.answer !== null && keepEmail(f, p.answer))) continue; // the site's own, a parsed resume, or the user's
+          if (hasAnswer(f.field.answer) && !keepEmail(f, p.answer)) continue; // the site's own, a parsed resume, or the user's
           if (f.field.type === 'file' && resume?.key === p.key) {
             putResume(f, resume);
             continue;

@@ -304,13 +304,11 @@ export function formPrompt(c: {
   return { system, user };
 }
 
-const notCyrillic = (language: string) => !!language && !/^(?:ru|uk|be|bg|sr|mk|kk)/i.test(language);
-
-/** The fields answered with a Cyrillic text of the model's own for a page in a language not written so: asked once more (the user's decision, 2026-12-24). */
-export const inRussian = <T extends Pick<PreparedField, 'key' | 'type' | 'options'>>(fields: T[], answers: ModelFormAnswer[], language = ''): T[] =>
-  notCyrillic(language)
-    ? fields.filter((f) => (!f.options?.length || f.type === 'combobox') && !['file', 'checkbox', 'checkboxes'].includes(f.type) && answers.some((a) => a.key === f.key && a.confidence !== 'unknown' && !pickOption(f.options ?? [], a.answer) && /\p{Script=Cyrillic}/u.test(a.answer)))
-    : [];
+/** The fields whose answer is refused only for being in Russian: asked once more (the user's decision, 2026-12-24). */
+export function inRussian<T extends Parameters<typeof readFormAnswers>[0][number]>(fields: T[], answers: ModelFormAnswer[], language = ''): T[] {
+  const [kept, any] = [readFormAnswers(fields, answers, language), readFormAnswers(fields, answers)];
+  return fields.filter((_, i) => kept[i]!.answer === null && any[i]!.answer !== null);
+}
 
 /**
  * The model's answers on the fields: a choice must be one of the options (else not known; in a combobox it stays, to be typed), a checkbox yes or no; a
@@ -318,7 +316,7 @@ export const inRussian = <T extends Pick<PreparedField, 'key' | 'type' | 'option
  * (`language`, ISO 639-1) not written so: the model took the language of `why` for it (Fusion Consulting, 2026-12-22).
  */
 export function readFormAnswers(fields: Omit<PreparedField, 'answer' | 'confidence' | 'why'>[], answers: ModelFormAnswer[], language = ''): PreparedField[] {
-  const noCyrillic = notCyrillic(language);
+  const noCyrillic = !!language && !/^(?:ru|uk|be|bg|sr|mk|kk)/i.test(language);
   const byKey = new Map(answers.map((a) => [a.key, a]));
   return fields.map((f): PreparedField => {
     const unknown = (why: string): PreparedField => ({ ...f, answer: null, confidence: 'unknown', why });
@@ -341,9 +339,8 @@ export function readFormAnswers(fields: Omit<PreparedField, 'answer' | 'confiden
     // A combobox that loads its options while one types has none here: its text is typed and the list's match picked then.
     // One read ahead may have given only a part of a long one: typed too.
     const o = pickOption(options, a.answer);
-    if (options.length && (o || f.type !== 'combobox')) {
-      return o ? { ...f, answer: o, confidence, why: a.why } : unknown(`${a.why} (${tr('нет такого варианта', 'no such option')}: ${a.answer})`);
-    }
+    if (o) return { ...f, answer: o, confidence, why: a.why };
+    if (options.length && f.type !== 'combobox') return unknown(`${a.why} (${tr('нет такого варианта', 'no such option')}: ${a.answer})`);
     if (noCyrillic && /\p{Script=Cyrillic}/u.test(a.answer)) return unknown(tr('ответ был на русском, а страница нет: напишите сами', 'the answer was in Russian, the page is not: write it yourself'));
     return { ...f, answer: a.answer.trim(), confidence, why: a.why };
   });

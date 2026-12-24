@@ -171,7 +171,7 @@ async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'
   }
   // The model names the resume's file field ('' none, or one that is not a file field).
   const resumeKey = fields.some((f) => f.type === 'file' && f.key === resume_field) ? resume_field : '';
-  return { ...where, status: 'ready', language: language || v.language || '', fields: readFormAnswers(fields, answers, language || v.language), resumeKey, costUsd };
+  return { ...where, status: 'ready', language: only, fields: readFormAnswers(fields, answers, only), resumeKey, costUsd };
 }
 
 /** The analysis `id` as the browser has it, to answer a form for. */
