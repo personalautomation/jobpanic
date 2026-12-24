@@ -17,6 +17,7 @@ import {
   hasAddress,
   listApplications,
   listing,
+  makeDisk,
   makeFolder,
   readApplication,
   setMasterLines,
@@ -120,9 +121,9 @@ export function applicationOf(sessionDir: string, rootDir: string, apps = listAp
 /**
  * The vacancy folder for this analysis: found (and linked to this session) or created as
  * "<Company> (<Position>) <date time>" with its application and text (the analysis's).
- * A new one is added to `apps`, see findApplication. `found`: what applicationOf gave, when it was asked (it is slow).
+ * A new one is added to `apps`, see findApplication. `noFolder`: a new one is only a row of the database, its folder made when a file goes there. `found`: what applicationOf gave, when it was asked (it is slow).
  */
-export function ensureApplication(opts: { sessionDir: string; rootDir: string; masterCvDir: string; apps?: ApplicationRef[]; found?: ApplicationRef | null }): ApplicationRef {
+export function ensureApplication(opts: { sessionDir: string; rootDir: string; masterCvDir: string; apps?: ApplicationRef[]; found?: ApplicationRef | null; noFolder?: true }): ApplicationRef {
   const sessionsDir = path.dirname(opts.sessionDir);
   const s = readSession(opts.sessionDir);
   const group = vacancyGroup(sessionsDir, [s.id]);
@@ -153,8 +154,9 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
       masterFile = masterName(opts.masterCvDir, findMasterCv(opts.masterCvDir, cvTemplate(r)));
     } catch {}
     const company = !isNamed(r.vacancy.company) && original ? original : r.vacancy.company;
-    const folder = makeFolder(opts.rootDir, applicationFolderName(company, r.vacancy.title));
+    const folder = makeFolder(opts.rootDir, applicationFolderName(company, r.vacancy.title), !opts.noFolder);
     const app: Application = {
+      ...(opts.noFolder && { noFolder: true }),
       createdAt: new Date().toISOString(),
       company,
       title: r.vacancy.title,
@@ -253,6 +255,7 @@ export async function prepareCv(opts: {
   if (created) {
     const withPosition = positionWanted(r, opts.positionMinKeywords, template);
     const name = copyName(path.basename(master), withPosition);
+    makeDisk(folder);
     // Tailor a temporary copy and move it in place only when it worked: a failed attempt must not
     // leave the raw master behind as if it were the finished copy.
     const tmp = path.join(folder, `.${name}.tmp`);

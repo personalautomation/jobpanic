@@ -10,7 +10,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   without an application; the last two need the companion). Under the list: what the rows shown cost together. An analysis belongs to the application that lists it, else has its address; the
   rest are one vacancy only with the same address and company (an address can be of a list of jobs: none may be hidden), or when one is
   the original posting found from another (its `source.json`, `sourceUrl`).
-  The site under the position is the main link's (`links`, the main first; the search looks in them too); the "Site" share keeps where it was found (`site`).
+  The site under the position is the main link's (`links`, the main first; the search looks in them too, and in e-mail addresses (`foundBy`: the vacancy's, those in its analyses' texts, those that wrote its letters; also in «Дубликат»)); the "Site" share keeps where it was found (`site`).
 - "Дубль" (the user's decision, 2026-12-02: it fits, but an application was sent before, so nothing to do): set in the Hirify window or
   on the vacancy's page (a toggle until it is sent), an outcome kept as the others are (below: the folder, else the browser by the vacancy's canonical addresses and analysis ids; a repeat found by its text has another address); the row is grey with
   the outcome `duplicate`, no todo and no buttons to apply, unless the vacancy was sent after it.
@@ -23,7 +23,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   groups, a line each with its justification under it, disputable; `Answers` in sidepanel/Analysis.tsx; the companion and the browser's
   memory send its `result`, an older companion the report alone), "Что они ищут", and the vacancy's text on the left; on the right the
   score (its ring and its breakdown open, not a card that pops up: `ScoreSummary`), then "Ход дела" (sticky, scrolled by itself): the tools 📝 Заметка, ＋ Событие, ✉ Письмо,
-  ✎ Данные (one open at a time; a note being typed is kept while another is, the others start anew; Письмо and Данные without a folder are off, their title says why;
+  ✎ Данные (one open at a time; a note being typed is kept while another is, the others start anew; Данные without a folder is off, its title says why; Письмо works without one (docs/mail.md);
   ＋ Событие is there while there is one to add; without the companion ＋ Событие alone, with a line saying why), then the timeline, where the main analysis
   is one line ("показать отчёт"). On a narrower window one column, "Ход дела" first.
   Its buttons (the user's decisions, 2026-12-03, 2026-12-07): 📂, once sent "⏳ Ждём их" and "👉 Ждём меня", two switches

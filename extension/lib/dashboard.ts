@@ -6,7 +6,8 @@ import { sameCompany } from '../../shared/company.ts';
 import type { MailKind, MailRef } from '../../shared/mail.ts';
 import { meetingEnd, meetingsOf, nextMeeting, tookPlace } from './meetings.ts';
 import { sumCosts } from '../../shared/price.ts';
-import { asksOf, writerOf } from '../../shared/mail-address.ts';
+import { hasWords } from '../../shared/similarity.ts';
+import { asksOf, writerOf, addressKey, emailsIn } from '../../shared/mail-address.ts';
 import { type Note, mergeNotes } from '../../shared/notes.ts';
 import { matchAddress } from '../../shared/match.ts';
 import { hostOf, vacancyKey, vacancyLinks } from '../../shared/urls.ts';
@@ -58,6 +59,8 @@ export interface Analysis {
   template: Template;
   /** The original posting found from it (its `source.json`): an analysis of that page is the same vacancy. */
   sourceUrl?: string;
+  /** The e-mail addresses in the vacancy's text. */
+  emails?: string[];
 }
 
 export interface Vacancy {
@@ -107,6 +110,7 @@ export interface Vacancy {
   /** The newest one. */
   note?: Note;
   notes: number;
+  /** To search by: its addresses, those in its analyses' texts and those that wrote its letters (never the user's own). */
   emails: string[];
   location: string;
   /** The resume's; without one, what the analysis suggests. */
@@ -132,6 +136,8 @@ export interface Vacancy {
   application: boolean;
   /** Its vacancy folder exists: it can be opened. */
   folder: boolean;
+  /** Its folder is not on the disk yet (Application). */
+  noFolder?: true;
   /** "Sent" is marked (not only known from the letters). */
   marked: boolean;
 }
@@ -256,7 +262,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const browserRounds = roundsOf(marks, keys);
   const byHand = browserRounds || (app?.interviewRounds ?? 0);
   const meetings = meetingsOf(mail, app?.meetings);
-  const phase: Phase = interviewAt || byHand || meetings.length ? 'interview' : talked ? 'talk' : sent ? 'sent' : app ? 'draft' : failed.length ? 'unfit' : 'fits';
+  const phase: Phase = interviewAt || byHand || meetings.length ? 'interview' : talked ? 'talk' : sent ? 'sent' : app && !app.noFolder ? 'draft' : failed.length ? 'unfit' : 'fits';
   const userOutcome = newest([browserOutcome, app?.outcome].filter((o) => !!o));
   const resolution = resolve(newest([userOutcome, rejectedAt ? { kind: 'rejected' as const, at: rejectedAt } : undefined].filter((o) => !!o)), sent ? (appliedAt ?? mail[0]?.date) : undefined, invites.at(-1));
   const events: Vacancy['last'][] = [
@@ -265,7 +271,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     ...(['interview', 'rejected'] as const).map((what) => ({ at: app?.[`${what}At`] ?? '', what })),
     { at: appliedAt ?? '', what: 'applied' },
     { at: app?.readyAt ?? '', what: 'ready' },
-    { at: app?.createdAt ?? '', what: 'folder' },
+    { at: (!app?.noFolder && app?.createdAt) || '', what: 'folder' },
     ...analyses.map((x) => ({ at: x.createdAt, what: 'analysis' as const })),
     ...notes.map((n) => ({ at: n.at, what: 'note' as const })),
   ];
@@ -323,7 +329,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     letters: mail.length,
     note: notes[0],
     notes: notes.length,
-    emails: (app?.emails ?? []).map((e) => e.address),
+    emails: [...new Set([...(app?.emails ?? []).map((e) => e.address), ...analyses.flatMap((x) => x.emails ?? []), ...mail.filter((m) => writerOf(m) !== 'me').flatMap((m) => emailsIn(m.from))])],
     location: about?.location ?? '',
     template: appTemplate(app, main?.template),
     analysed: !!main,
@@ -335,6 +341,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     sameCompany: 0,
     application: !!app,
     folder: !!app?.folder,
+    ...(app?.noFolder && { noFolder: true as const }),
     marked,
   };
 }
@@ -445,3 +452,7 @@ function resolve(last: { kind: Resolution; at: string } | undefined, sentAt?: st
   if ((last.kind === 'notMine' || last.kind === 'duplicate' || last.kind === 'gone' || last.kind === 'broken') && sentAt && sentAt > last.at) return undefined;
   return last.kind;
 }
+
+/** The search by words over vacancies, by e-mail addresses too: with the dots before the @ or without (`addressKey`; Gmail's list leaves them out). */
+export const foundBy = (query: string, v: Pick<Vacancy, 'company' | 'title' | 'emails'>, ...more: (string | undefined)[]): boolean =>
+  hasWords(query.split(/\s+/).map((w) => (w.includes('@') ? addressKey(w) : w)).join(' '), v.company, v.title, ...v.emails, ...v.emails.map(addressKey), ...more);

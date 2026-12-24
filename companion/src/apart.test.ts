@@ -4,9 +4,9 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { applicationOf, ensureApplication } from './cv.ts';
 import { joinVacancy } from './join.ts';
-import { listApplications } from './applications.ts';
+import { allFolders, listApplications, makeDisk, onDisk, readApplication } from './applications.ts';
 import { keptApart } from './routes/analysis.ts';
-import { savedAnswer } from './routes/common.ts';
+import { pageVacancy, savedAnswer } from './routes/common.ts';
 import { setSessionDoc } from './session-docs.ts';
 import { putText } from './test-texts.ts';
 import { findMatches, savedSessions, vacancyGroup } from './vacancy-match.ts';
@@ -76,4 +76,24 @@ it("an analysis kept apart that is its own original posting gives its folder no 
   const own = ensureApplication({ sessionDir: apart, rootDir, masterCvDir: path.join(rootDir, 'none') });
   expect(own.app.urls).toEqual([]);
   expect(applicationOf(old, rootDir)).toBeNull();
+});
+
+it('a letter linked to a vacancy only analysed makes its row, not its folder; the folder comes with the first file', () => {
+  save('A', 'Senior Project Manager', 'old');
+  const settings = { rootDir, sessionsDir: sessions(), masterCvDir: path.join(rootDir, 'none') };
+  const { folder, app } = pageVacancy(settings, 'A');
+  expect(app).toMatchObject({ noFolder: true, status: 'prepared', sessionIds: ['A'] });
+  expect(fs.existsSync(folder)).toBe(false);
+  expect(pageVacancy(settings, 'A').folder).toBe(folder); // the same one again
+  expect(allFolders()).toEqual([]); // not said to be missing at the start
+  expect(() => onDisk(folder)).not.toThrow();
+  makeDisk(folder);
+  expect(fs.existsSync(folder)).toBe(true);
+  expect(readApplication(folder)!.noFolder).toBeUndefined();
+  // One deleted by hand is still never made again.
+  fs.rmdirSync(folder);
+  makeDisk(folder);
+  expect(fs.existsSync(folder)).toBe(false);
+  expect(() => onDisk(folder)).toThrow();
+  expect(() => pageVacancy(settings, 'missing')).toThrow();
 });

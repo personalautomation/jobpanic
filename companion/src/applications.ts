@@ -15,6 +15,8 @@ import { tr } from '../../shared/i18n.ts';
 /** A vacancy folder's application: a row of the database (store.ts). */
 export interface Application extends Markable {
   createdAt: string;
+  /** Only this row so far (a letter linked by hand): its folder is not on the disk until something needs a file there (`makeDisk`). */
+  noFolder?: true;
   company: string;
   title: string;
   position: string;
@@ -91,13 +93,20 @@ export const readApplication = (folder: string): Application | null => load('v.f
 export const listApplications = (rootDir: string): ApplicationRef[] =>
   load('v.duplicate_of IS NULL AND v.removed_at IS NULL').map(({ name, app }) => ({ folder: path.join(rootDir, name), app }));
 
-/** Refuses a folder renamed or deleted by hand (the user's decision, 2026-12-16): what is put there would be nowhere. */
+/** Refuses a folder renamed or deleted by hand (the user's decision, 2026-12-16): what is put there would be nowhere. One not made yet is neither. */
 export function onDisk(folder: string): void {
-  if (!fs.existsSync(folder)) throw new Error(tr(`Папки ${path.basename(folder)} нет на диске: её переименовали или удалили.`, `The folder ${path.basename(folder)} is not on the disk: it was renamed or deleted.`));
+  if (!fs.existsSync(folder) && !readApplication(folder)?.noFolder) throw new Error(tr(`Папки ${path.basename(folder)} нет на диске: её переименовали или удалили.`, `The folder ${path.basename(folder)} is not on the disk: it was renamed or deleted.`));
 }
 
-/** The names of every vacancy's folder, duplicates too. */
-export const allFolders = (): string[] => (store().prepare('SELECT folder FROM vacancy WHERE removed_at IS NULL').all() as { folder: string }[]).map((r) => r.folder);
+/** Before a file is put there: the folder of a vacancy that had none (`noFolder`) is made now. */
+export function makeDisk(folder: string): void {
+  if (!readApplication(folder)?.noFolder) return;
+  fs.mkdirSync(folder, { recursive: true });
+  updateApplication(folder, (a) => void delete a.noFolder);
+}
+
+/** The names of every vacancy's folder, duplicates too, but those not made yet (`noFolder`). */
+export const allFolders = (): string[] => (store().prepare("SELECT folder FROM vacancy WHERE removed_at IS NULL AND json_extract(body, '$.noFolder') IS NULL").all() as { folder: string }[]).map((r) => r.folder);
 
 /** The folders joined to this one as its duplicates. */
 export const duplicatesOf = (folder: string): string[] =>
@@ -227,12 +236,12 @@ export function applicationFolderName(company: string, title: string, at = new D
   return `${base} ${folderStamp(at)}`;
 }
 
-/** A new vacancy folder under this name; another one of the same company and title in the same minute is numbered. */
-export function makeFolder(rootDir: string, name: string): string {
+/** A new vacancy folder under this name; another one of the same company and title in the same minute is numbered. `disk` false: only its name (`noFolder`). */
+export function makeFolder(rootDir: string, name: string, disk = true): string {
   let folder = path.join(rootDir, name);
   // Nor the name of a row whose folder is gone (renamed by hand): it would be taken for this one.
   for (let n = 2; fs.existsSync(folder) || readApplication(folder); n++) folder = path.join(rootDir, `${name} (${n})`);
-  fs.mkdirSync(folder, { recursive: true });
+  if (disk) fs.mkdirSync(folder, { recursive: true });
   return folder;
 }
 

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { MailKind, MailRef } from '../../shared/mail.ts';
 import type { Application } from './companion.ts';
-import { type Analysis, funnel, isDecided, shares, vacancies, workByDay } from './dashboard.ts';
+import { type Analysis, foundBy, funnel, isDecided, shares, vacancies, workByDay } from './dashboard.ts';
 import { meetingsOf, nextMeeting } from './meetings.ts';
 import { isEmptyTab } from './empty-tab.ts';
 
@@ -293,4 +293,17 @@ it('reopens by an interview added by hand only an outcome set before it was adde
   expect(one({ status: 'applied', appliedAt: at(1), rejectedAt: at(7), meetings: [{ id: 'h', at: at(10), addedAt: at(3) }] }).resolution).toBe('rejected');
   // Refused on day 5, invited on day 8 for a time ahead: open again.
   expect(one({ status: 'applied', appliedAt: at(1), rejectedAt: at(5), meetings: [{ id: 'h', at: ahead, addedAt: at(8) }] }).resolution).toBeUndefined();
+});
+
+it('finds a vacancy by e-mail: its own, one in its text, a robot that wrote; never by the address of the user', () => {
+  const v = one({ emails: [{ address: 'sam.lee@acme.com', source: 'letter' }], mail: [letter('received', 4, 'Acme <no-reply@ats.com>'), letter('other', 5, me)] }, { analyses: [analysis('s1', 'Acme', { emails: ['jobs@acme.com'] })] });
+  for (const q of ['sam.lee@acme.com', 'samlee@acme', 'Jobs@acme.com', 'no-reply@ats', 'acme pm']) expect(foundBy(q, v), q).toBe(true);
+  for (const q of ['myname@gmail.com', 'jobs@other.com']) expect(foundBy(q, v), q).toBe(false);
+  // Only analysed: by its text.
+  expect(foundBy('hr@beta.com', vacancies({ applications: [], analyses: [analysis('b', 'Beta', { emails: ['hr@beta.com'] })], notes: {} }, now)[0]!)).toBe(true);
+});
+
+it('a vacancy whose letters only are kept (no folder yet) is still to be decided, not a draft', () => {
+  expect(one({ noFolder: true, status: 'prepared', appliedAt: undefined })).toMatchObject({ phase: 'fits', todo: 'fits', folder: true, noFolder: true, last: { what: 'analysis' } });
+  expect(one({ noFolder: true, status: 'prepared', appliedAt: undefined, mail: [letter('other', 5)] })).toMatchObject({ phase: 'talk', sent: false });
 });

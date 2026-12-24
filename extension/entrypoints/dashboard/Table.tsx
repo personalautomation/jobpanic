@@ -52,7 +52,7 @@ function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolea
   return (
     <div className="row acts">
       {/* The folder first: the user's decision. */}
-      {v.folder && online && !ON_PHONE && (
+      {v.folder && !v.noFolder && online && !ON_PHONE && (
         <MarkButton id={v.id} failed="vacancy folder not opened" on={false} label="📂" title={tr('Открыть папку вакансии с резюме', 'Open the vacancy folder with the resume')} toggle={async () => void (await openFolder(await loadSettings(), v.id))} />
       )}
       {kinds.map((kind) => (
@@ -71,7 +71,7 @@ function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolea
           }}
         />
       ))}
-      {!v.application && v.analysed && v.phase !== 'unfit' && !closed && online && (
+      {(!v.application || (v.noFolder && !v.sent)) && v.analysed && v.phase !== 'unfit' && !closed && online && (
         <MarkButton
           id={v.id}
           failed="resume not prepared"

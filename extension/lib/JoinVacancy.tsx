@@ -8,8 +8,7 @@ import { hostOf } from '../../shared/urls.ts';
 import { fmtDate, statusLabel } from './ApplicationInfo.tsx';
 import { useAction } from './action.ts';
 import { type Application, joinVacancy } from './companion.ts';
-import { hasWords } from '../../shared/similarity.ts';
-import { type Vacancy, vacancies } from './dashboard.ts';
+import { type Vacancy, foundBy, vacancies } from './dashboard.ts';
 import { dashboard } from './engine-client.ts';
 import { loadSettings } from './settings.ts';
 
@@ -23,7 +22,7 @@ export function JoinVacancy({ id, ids, company, short, onJoined }: { id: string;
   const others = (all ?? []).filter((v) => !v.ids.some((x) => mine.has(x)) && v.id !== id);
   const searching = !!query.trim();
   const shown = others
-    .filter((v) => (searching ? hasWords(query, v.company, v.title) : sameCompany(v.company, company)))
+    .filter((v) => (searching ? foundBy(query, v) : sameCompany(v.company, company)))
     .slice(0, 30);
   if (!all)
     return (
@@ -40,7 +39,7 @@ export function JoinVacancy({ id, ids, company, short, onJoined }: { id: string;
     <div className="chat-picker join">
       <div className="row">
         <b className="small">{tr('Та же вакансия, что:', 'The same vacancy as:')}</b>
-        <input type="search" value={query} autoFocus placeholder={tr('Компания или позиция', 'Company or position')} onChange={(e) => setQuery(e.target.value)} />
+        <input type="search" value={query} autoFocus placeholder={tr('Компания, позиция или e-mail', 'Company, position or e-mail')} onChange={(e) => setQuery(e.target.value)} />
         <button className="linklike" onClick={() => setAll(null)}>✕</button>
       </div>
       {!searching && <div className="muted small">{tr('Вакансии этой же компании; другие — через поиск.', 'Vacancies of the same company; others by the search.')}</div>}

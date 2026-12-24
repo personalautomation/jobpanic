@@ -218,6 +218,17 @@ export function vacancyById(s: Folders, given: string, apps = listApplications(r
   return { id, ref: (dir ? shownFolder(dir, rootDirOf(s), apps) : listing(apps, id)) ?? null, apps };
 }
 
+/** As pageFolder; a vacancy only analysed gets its row, without a folder on the disk (the user's decision, 2026-12-24: a letter needs only the database). */
+export function pageVacancy(s: Folders, given: string): ApplicationRef {
+  const { id, ref, apps } = vacancyById(s, given);
+  if (ref) return ref;
+  const sessionsDir = sessionsDirOf(s);
+  if (!findSession(sessionsDir, id)) throw noFolder();
+  const made = ensureApplication({ sessionDir: path.join(sessionsDir, id), rootDir: rootDirOf(s), masterCvDir: masterCvDirOf(s), apps, noFolder: true });
+  takeForms(s, apps);
+  return made;
+}
+
 /** The folder of the vacancy's page, found as the page finds it (by any analysis of it, not only one it lists). */
 export function pageFolder(s: Folders, id: string): ApplicationRef {
   const { ref } = vacancyById(s, id);

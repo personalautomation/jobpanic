@@ -175,7 +175,7 @@ function Vacancy() {
     <>
       {!here && <span className="muted small">{tr(`По данным на ${fmtDate(v.statusAt, 'numeric')} и вашим отметкам после этого`, `As of ${fmtDate(v.statusAt, 'numeric')}, with your marks since then`)}:</span>}
       <span className="statuses">
-        <StateOr v={state}><b className={a.status === 'applied' ? 'yes' : 'neutral'}>📨 {statusLabel(a.status)}</b></StateOr>
+        <StateOr v={state}><b className={a.status === 'applied' ? 'yes' : 'neutral'}>📨 {statusLabel(a.status, a.noFolder)}</b></StateOr>
         {state && stepDetail(state) && <span>{stepDetail(state)}</span>}
         {state && reachedLabel(state) && <span className="muted">{reachedLabel(state)}</span>}
         {a.manual && <span className="muted">✍ {tr('добавлен вручную', 'added by hand')}</span>}
@@ -205,8 +205,7 @@ function Vacancy() {
         {
           key: 'letters',
           label: `✉ ${tr('Письмо', 'Letter')}`,
-          off: a?.folder ? undefined : tr('Привязать письма можно после отметки «Отклик отправлен»: они хранятся у отклика.', 'Letters can be linked once the application is marked as sent: they are kept with the application.'),
-          body: () => <LinkLetters id={ID} ids={[ID, ...a!.sessionIds]} company={v.company} onLinked={onLinked} />,
+          body: () => <LinkLetters id={ID} ids={[ID, ...(a?.sessionIds ?? [])]} company={v.company} onLinked={onLinked} />,
         },
         {
           key: 'edit',
@@ -230,7 +229,7 @@ function Vacancy() {
       <section className="vp-meta">
         <Links links={links} why={a?.mainUrl?.why} />
         {links[0] && <VacancyId key={links[0]} url={links[0]} text={[v.header, v.description].filter(Boolean).join('\n\n')} />}
-        {a?.folder && <div className="small"><span className="muted">{tr('Папка', 'Folder')}:</span> <CopyPath path={a.folder} /></div>}
+        {a?.folder && !a.noFolder && <div className="small"><span className="muted">{tr('Папка', 'Folder')}:</span> <CopyPath path={a.folder} /></div>}
         {!!a?.emails?.length && (
           <div className="small">
             <span className="muted">{tr('Адреса', 'E-mail addresses')}:</span>{' '}
@@ -504,7 +503,7 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
   return (
     <div className="vp-actions">
       <div className="group next">
-        {!app?.folder && main && here && outcome !== 'notMine' && outcome !== 'duplicate' && (
+        {(!app?.folder || (app.noFolder && !sent)) && main && here && outcome !== 'notMine' && outcome !== 'duplicate' && (
           <MarkButton
             id={ID}
             failed="resume not prepared"
@@ -571,7 +570,7 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
         {turnAction.error && <span className="no">⚠ {turnAction.error}</span>}
       </div>
       <div className="group open">
-        {app?.folder && here && !ON_PHONE && (
+        {app?.folder && !app.noFolder && here && !ON_PHONE && (
           <MarkButton id={ID} failed="vacancy folder not opened" on={false} label={`📂 ${tr('Папка', 'Folder')}`} title={tr('Открыть папку вакансии с резюме', 'Open the vacancy folder with the resume')} toggle={async () => void (await openFolder(await loadSettings(), ID))} />
         )}
         {hirifyUrl && <HirifySite url={hirifyUrl} />}

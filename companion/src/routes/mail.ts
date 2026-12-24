@@ -14,7 +14,7 @@ import { mailAudit } from '../mail-audit.ts';
 import { type HirifyApplication, isHirifyApplication } from '../../../shared/telegram.ts';
 import { hirifyNotices, readVacancyChats } from '../telegram.ts';
 import { linkThread, searchMail, unlinkThread } from '../mail-link.ts';
-import { type Folders, type Settings, masterCvDirOf, rootDirOf, sessionsDirOf, applyMarks, jsonOr400, withWindowsFolders, pageFolder } from './common.ts';
+import { type Folders, type Settings, masterCvDirOf, rootDirOf, sessionsDirOf, applyMarks, jsonOr400, withWindowsFolders, pageFolder, pageVacancy } from './common.ts';
 import { messageOf } from '../../../shared/problems.ts';
 
 /**
@@ -99,11 +99,11 @@ export function mailRoutes(app: Hono) {
   }));
 
   /** The user links a conversation to the vacancy of this analysis, or takes it away. */
-  for (const [route, change] of [['link', linkThread], ['unlink', unlinkThread]] as const)
+  for (const [route, change, vacancyOf] of [['link', linkThread, pageVacancy], ['unlink', unlinkThread, pageFolder]] as const)
     app.post(`/mail/${route}`, jsonOr400(async (c) => {
       const { settings, id, threadId } = await c.req.json<{ settings: Settings; id: string; threadId: string }>();
       if (typeof id !== 'string' || typeof threadId !== 'string' || !/^\w{1,64}$/.test(threadId)) throw new Error(tr('Неверный запрос.', 'Bad request.'));
-      const r = await change(rootDirOf(settings), pageFolder(settings, id).folder, threadId, mailDeps(settings, sessionsDirOf(settings)));
+      const r = await change(rootDirOf(settings), vacancyOf(settings, id).folder, threadId, mailDeps(settings, sessionsDirOf(settings)));
       return { ...r, applications: withWindowsFolders(r.applications) };
     }));
 }

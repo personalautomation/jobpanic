@@ -49,6 +49,8 @@ export interface AnalyzeResponse extends PostProcessed {
 
 export interface Application extends Markable {
   folder: string;
+  /** The folder is not on the disk yet: made with the resume. */
+  noFolder?: true;
   createdAt: string;
   company: string;
   title: string;
@@ -95,6 +97,8 @@ export interface SessionMeta {
   provider?: string;
   /** Name of the vacancy folder (rows of the same vacancy share it), null without one. */
   application: string | null;
+  /** That folder is not on the disk yet: made with the resume. */
+  noFolder?: true;
   applicationStatus: ApplicationStatus | null;
   /** When they were invited to an interview, or refused: the user's click or the letter's date (null: not marked). */
   interviewAt: string | null;

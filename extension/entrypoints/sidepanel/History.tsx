@@ -168,7 +168,7 @@ export function History({ onApplied }: { onApplied: (a: Application) => void }) 
             {s.company} · {new Date(s.createdAt).toLocaleString(locale())} ·{' '}
             {s.status === 'error' ? tr('ошибка', 'error') : s.template ? templateLabel(s.template as Template) : ''}
             <StateOr v={stateOf(s.id)} before=" · ">
-              {s.applicationStatus && <b className={s.applicationStatus === 'applied' ? 'yes' : 'neutral'}> · {statusLabel(s.applicationStatus)}</b>}
+              {s.applicationStatus && <b className={s.applicationStatus === 'applied' ? 'yes' : 'neutral'}> · {statusLabel(s.applicationStatus, s.noFolder)}</b>}
               {s.interviewAt && <b className="yes">{answerLabel({ interviewAt: s.interviewAt })}</b>}
               {s.rejectedAt && <b className="no">{answerLabel({ rejectedAt: s.rejectedAt })}</b>}
             </StateOr>
@@ -184,13 +184,13 @@ export function History({ onApplied }: { onApplied: (a: Application) => void }) 
             {s.rejectedAt && <RejectedButton s={s} queued={queued(s)} onChange={(rejectedAt) => change(s, { rejectedAt })} />}
             {s.status === 'ok' && <ChatButton id={s.clientId ?? s.id} />}
             {!s.queued && list.link !== 'offline' && <ContinueButton id={s.id} />}
-            {s.application && s.applicationStatus !== 'applied' && !s.interviewAt ? (
+            {s.application && !s.noFolder && s.applicationStatus !== 'applied' && !s.interviewAt ? (
               // Not sent yet: an interview can only follow the application. An interview mark already set stays removable.
               <AppliedButton stay sessionId={s.id} app={null} queued={queued(s)} onChange={(a) => sent(s, a)} />
-            ) : s.application ? (
+            ) : s.application && (!s.noFolder || s.applicationStatus === 'applied' || s.interviewAt) ? (
               <>
                 <InterviewButton s={s} queued={queued(s)} onChange={(interviewAt) => change(s, { interviewAt })} />
-                {s.applicationStatus === 'applied' && <OpenSentButton id={s.id} />}
+                {s.applicationStatus === 'applied' && !s.noFolder && <OpenSentButton id={s.id} />}
               </>
             ) : (
               s.status === 'ok' && s.template && (

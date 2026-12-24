@@ -8,8 +8,7 @@ import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { type Application, hirifyArrivals, hirifyQueue, mailOffers, mailQuestions } from '../../lib/companion.ts';
 import { useCompanionBack } from '../../lib/companion-back.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
-import { hasWords } from '../../../shared/similarity.ts';
-import { type Todo, decidedPages, vacancies } from '../../lib/dashboard.ts';
+import { type Todo, decidedPages, foundBy, vacancies } from '../../lib/dashboard.ts';
 import { type Dashboard, dashboard, storeApplication } from '../../lib/engine-client.ts';
 import { useLang } from '../../lib/lang.ts';
 import { Mail, Question } from '../../lib/Mail.tsx';
@@ -142,7 +141,7 @@ function DashboardPage() {
   const all = useMemo(() => (data ? vacancies({ ...data, ...marks }) : []), [data, marks]);
   const shown = useMemo(() => {
     if (company) return all.filter((v) => sameCompany(v.company, company)).sort(ORDER.applied);
-    return all.filter((v) => matches(v, filter) && hasWords(query, v.company, v.title, v.location, v.site, v.note?.text, ...v.emails, ...v.links)).sort(ORDER[sort]);
+    return all.filter((v) => matches(v, filter) && foundBy(query, v, v.location, v.site, v.note?.text, ...v.links)).sort(ORDER[sort]);
   }, [all, filter, query, sort, company]);
   const byCompany = useCallback((name: string) => {
     setCompany((c) => (c === name ? '' : name));
@@ -268,7 +267,7 @@ function DashboardPage() {
       <section ref={list}>
         <h2>{tr('Вакансии', 'Vacancies')}</h2>
         <div className="row filters">
-          <input type="search" value={query} placeholder={tr('Компания, позиция, адрес, заметка…', 'Company, position, address, note…')} aria-label={tr('Поиск', 'Search')} onChange={(e) => setQuery(e.target.value)} />
+          <input type="search" value={query} placeholder={tr('Компания, позиция, e-mail, ссылка, заметка…', 'Company, position, e-mail, link, note…')} aria-label={tr('Поиск', 'Search')} onChange={(e) => setQuery(e.target.value)} />
           <select value={sort} aria-label={tr('Порядок', 'Order')} onChange={(e) => setSort(e.target.value as Sort)}>
             <option value="recent">{tr('Сначала свежие события', 'Latest events first')}</option>
             <option value="waiting">{tr('Дольше всех без ответа', 'Longest without an answer')}</option>

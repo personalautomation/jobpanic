@@ -1,6 +1,7 @@
 // Runs in the background, not in the panel: closing the panel must not lose an answer already paid for.
 // The analysis itself needs no companion (Ubuntu): the rules and the earlier analyses are kept here, the
 // model is called directly. The companion gets every analysis afterwards, when it is running.
+import { emailsIn, unmasked } from '../../shared/mail-address.ts';
 import { syncUserData } from './user-data.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { type ModelResult, renderReport, resultSchema } from '../../shared/analysis.ts';
@@ -569,10 +570,10 @@ async function readDashboard(s: Settings, refresh: boolean): Promise<Dashboard> 
   }
   const answerOf = new Map(answers.map((a) => [a.sessionId, a]));
   // One made ahead for the Hirify queue and not shown to the user yet is no vacancy of the dashboard yet (the user's decision, 2026-12-09).
-  const analyses = (rows as MemoryEntry[]).flatMap(({ id, clientId, url, apart, createdAt, ahead, shownAt }) => {
+  const analyses = (rows as MemoryEntry[]).flatMap(({ id, clientId, url, apart, createdAt, ahead, shownAt, description }) => {
     if (ahead && !shownAt) return [];
     const a = answerOf.get(id);
-    return a ? [{ id, clientId, url, ...(apart && { apart }), createdAt, result: a.result, template: a.template, sourceUrl: a.source?.status === 'found' ? a.source.url : undefined }] : [];
+    return a ? [{ id, clientId, url, ...(apart && { apart }), createdAt, result: a.result, template: a.template, sourceUrl: a.source?.status === 'found' ? a.source.url : undefined, emails: emailsIn(unmasked(description)) }] : [];
   });
   const costs = (saved?.rows ?? []).map(({ id, clientId, costUsd, applicationCostUsd, application, provider }) => ({ id, clientId, costUsd, applicationCostUsd, application, provider }));
   return { applications, analyses, notes: saved?.notes ?? {}, costs, at: saved?.at ?? '', link, waiting: marks.length };

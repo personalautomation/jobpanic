@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
 import { canonicalUrl, sameLink } from '../../shared/urls.ts';
-import { type Application, type ApplicationRef, hasAddress, listing, masterLines, onDisk, setMasterLines, updateApplication, writeApplication } from './applications.ts';
+import { type Application, type ApplicationRef, hasAddress, listing, makeDisk, masterLines, onDisk, setMasterLines, updateApplication, writeApplication } from './applications.ts';
 import { store, write } from './store.ts';
 import { setMainUrl } from './main-url.ts';
 import { savedSessions, vacancyGroup } from './vacancy-match.ts';
@@ -67,6 +67,7 @@ export function joinFolders(main: ApplicationRef, dup: ApplicationRef, sessionsD
   // (one copied by an earlier try that failed later is kept).
   const resume = !main.app.cvFile && dup.app.cvFile ? path.join(dup.folder, dup.app.cvFile) : '';
   const copied = !!resume && fs.existsSync(resume);
+  if (copied) makeDisk(main.folder);
   if (copied && !fs.existsSync(path.join(main.folder, dup.app.cvFile!))) fs.copyFileSync(resume, path.join(main.folder, dup.app.cvFile!));
   return write(() => {
     // Its analyses, addresses and letters leave it first: an analysis and a letter belong to one vacancy (store.ts).

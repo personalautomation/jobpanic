@@ -38,7 +38,7 @@ export function timeline(app: Application | null, analyses: SavedAnalysis[], not
     events.push(...meetingsOf(app.mail ?? [], app.meetings).map((meeting) => ({ kind: 'meeting' as const, at: meeting.at, meeting })));
     events.push({ kind: 'applied', at: app.appliedAt ?? '', resume: true });
     events.push({ kind: 'ready', at: app.readyAt ?? '', resume: !app.appliedAt });
-    events.push({ kind: 'folder', at: app.createdAt });
+    if (!app.noFolder) events.push({ kind: 'folder', at: app.createdAt });
   }
   for (const analysis of analyses) {
     events.push({ kind: 'analysis', at: analysis.createdAt, analysis });

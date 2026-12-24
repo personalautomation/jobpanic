@@ -51,9 +51,9 @@ export function PreviousBanner({ d, app, v }: { d: AnalyzeResponse; app: Applica
           <ApplicationLink id={d.sessionId}>
             {app.status === 'applied'
               ? `📨 ${p.application?.appliedAt === app.appliedAt ? tr('Уже откликались', 'Already applied') : tr('Отклик отправлен', 'Application sent')} ${fmtDate(app.appliedAt)}`
-              : `${tr('Эта вакансия уже в работе', 'This vacancy is already in progress')}: ${statusLabel(app.status)}, ${tr('отклик не отмечен', 'application not marked as sent')}`}
+              : `${tr('Эта вакансия уже в работе', 'This vacancy is already in progress')}: ${statusLabel(app.status, app.noFolder)}, ${tr('отклик не отмечен', 'application not marked as sent')}`}
           </ApplicationLink>
-          {app.folder && <span> · 📁 <CopyPath path={app.folder} label={tr('Папка', 'Folder')} /></span>}
+          {app.folder && !app.noFolder && <span> · 📁 <CopyPath path={app.folder} label={tr('Папка', 'Folder')} /></span>}
         </div>
       )}
       <RepeatInfo d={d} v={v} />
@@ -105,7 +105,7 @@ export function OfflineStatus({ d }: { d: AnalyzeResponse }) {
       {known.at && (known.application || known.sent.length > 0) && (
         <div>
           {tr(`По данным на ${fmtDate(known.at)} и вашим отметкам после этого`, `As of ${fmtDate(known.at)}, with your marks since then`)}
-          {known.application && <StateOr v={stateOf(d.sessionId)} before=": ">: {statusLabel(known.application.status)}{answerLabel(known.application)}</StateOr>}
+          {known.application && <StateOr v={stateOf(d.sessionId)} before=": ">: {statusLabel(known.application.status, known.application.noFolder)}{answerLabel(known.application)}</StateOr>}
         </div>
       )}
       <AppliedButton sessionId={d.sessionId} app={known.application} queued={!d.sessionPath} onChange={(application) => setKnown({ ...known, application })} />

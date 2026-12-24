@@ -63,12 +63,12 @@ export function vacancyRoutes(app: Hono) {
     const listed = new Set(sessions.map((m) => m.id));
     // The application's cost: every analysis of the vacancy (repeats, the original posting's tab) and its searches;
     // null when any of them is unknown, so a partial sum never passes for the total.
-    const byId = new Map<string, Pick<Application, 'status' | 'mail'> & { folder: string; interviewAt: string | null; rejectedAt: string | null; costUsd: number | null }>();
+    const byId = new Map<string, Pick<Application, 'status' | 'mail'> & { folder: string; noFolder?: true; interviewAt: string | null; rejectedAt: string | null; costUsd: number | null }>();
     const applications = listApplications(rootDirOf(s));
     for (const { folder, app } of applications) {
       if (!app.sessionIds.some((id) => listed.has(id))) continue; // not shown: not priced
       const costUsd = sumCosts(app.sessionIds.filter((id) => id !== app.manual).map((id) => costOf(id)));
-      const info = { folder: path.basename(folder), status: app.status, interviewAt: app.interviewAt ?? null, rejectedAt: app.rejectedAt ?? null, mail: app.mail, costUsd };
+      const info = { folder: path.basename(folder), noFolder: app.noFolder, status: app.status, interviewAt: app.interviewAt ?? null, rejectedAt: app.rejectedAt ?? null, mail: app.mail, costUsd };
       for (const id of app.sessionIds) byId.set(id, info);
     }
     return c.json({
@@ -76,7 +76,7 @@ export function vacancyRoutes(app: Hono) {
       notes: looseNotes(rootDirOf(s)),
       rows: sessions.map((m) => {
         const a = byId.get(m.id);
-        return { ...m, costUsd: costOf(m.id, m), application: a?.folder ?? null, applicationStatus: a?.status ?? null, interviewAt: a?.interviewAt ?? null, rejectedAt: a?.rejectedAt ?? null, mail: a?.mail, applicationCostUsd: a?.costUsd ?? null };
+        return { ...m, costUsd: costOf(m.id, m), application: a?.folder ?? null, noFolder: a?.noFolder, applicationStatus: a?.status ?? null, interviewAt: a?.interviewAt ?? null, rejectedAt: a?.rejectedAt ?? null, mail: a?.mail, applicationCostUsd: a?.costUsd ?? null };
       }),
     });
   });

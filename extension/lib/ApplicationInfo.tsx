@@ -35,8 +35,9 @@ export const fmtDate = (iso?: string, year?: 'numeric') =>
 /** A time as <input type="datetime-local"> shows it: in the browser's own time. */
 export const inputTime = (d: Date) => new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 
-export const statusLabel = (st: ApplicationStatus): string =>
-  ({
+/** `noFolder`: a vacancy with letters only has no resume to speak of. */
+export const statusLabel = (st: ApplicationStatus, noFolder?: true): string =>
+  noFolder && st !== 'applied' ? tr('резюме ещё нет', 'no resume yet') : ({
     prepared: tr('резюме подготовлено', 'resume prepared'),
     ready: tr('резюме готово к отправке', 'resume ready to send'),
     applied: tr('отклик отправлен', 'application sent'),
