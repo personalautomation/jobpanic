@@ -214,6 +214,11 @@ it('says whose move it is by what the letters ask, and keeps an interview ahead 
   // A receipt waits for the user only when it asks for a step (a link, a questionnaire).
   expect(one({ mail: [{ ...letter('received', 18, 'no-reply@ats.com'), asks: true }] })).toMatchObject({ turn: 'me', todo: 'reply' });
   expect(one({ mail: [{ ...letter('received', 18, 'no-reply@ats.com'), asks: false }] }).todo).toBeUndefined();
+  // A receipt after it does not settle what a letter asked; a letter of a person that asks nothing does.
+  const link = { ...letter('received', 17, 'no-reply@ats.com'), asks: true };
+  const receipt = { ...letter('received', 18, 'no-reply@ats.com'), asks: false };
+  expect(one({ mail: [link, receipt] })).toMatchObject({ turn: 'me', todo: 'reply' });
+  expect(one({ mail: [link, { ...letter('other', 18), asks: false }] }).turn).toBe('them');
 });
 
 it('finds the interview ahead: the time named last, unless it passed or one took place since', () => {

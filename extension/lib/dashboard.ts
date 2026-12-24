@@ -29,7 +29,7 @@ export type Phase = 'fits' | 'unfit' | 'draft' | 'sent' | 'talk' | 'interview';
 export type Resolution = 'rejected' | UserOutcome;
 /**
  * What the user can do about it. Never "mark it as sent": what proves it was sent marks it (shared/marks.ts sentByProof).
- * meeting: an interview the letters name is ahead (`meeting`); reply: the last letter waits for the user's step (`asks`; of
+ * meeting: an interview the letters name is ahead (`meeting`); reply: the last letter (but a receipt that asks for nothing) waits for the user's step (`asks`; of
  * letters judged before it, one of a person), and there is neither an answer (as far as is saved) nor a later note; quiet:
  * nothing for a week. None of them while it waits for the company: `waitingDays`.
  */
@@ -275,7 +275,8 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     ...analyses.map((x) => ({ at: x.createdAt, what: 'analysis' as const })),
     ...notes.map((n) => ({ at: n.at, what: 'note' as const })),
   ];
-  const lastLetter = mail.at(-1);
+  // An automatic receipt that asks for nothing settles nothing: "Complete the application", its receipt 19 s later (the user, 2026-12-24).
+  const lastLetter = mail.filter((m) => m.kind !== 'received' || asksOf(m)).at(-1);
   // A person wrote or an interview, even if "sent" is not known: the company's move too (the user's decision, 2026-12-08:
   // what goes on has whose move it is, so it is never "Not decided"; any other letter is on a draft, the user's move).
   const open = (sent || phase === 'talk' || phase === 'interview') && !resolution;
