@@ -963,4 +963,7 @@ it('the forms status: the analyses above the score wait, those prepared are coun
   await add('W', 'https://acme.com/jobs/pm-4', 40, '2025-01-01T00:00:00Z');
   stored.prepWanted = { W: at };
   expect(await engine.handle({ op: 'formsStatus' })).toMatchObject({ waiting: ['W · Acme', 'A · Acme'] });
+  // Applying again to the one sent before: only that analysis.
+  stored.prepWanted = { S1: at, S2: at };
+  expect(await engine.handle({ op: 'formsStatus' })).toMatchObject({ waiting: ['S2 · Acme', 'A · Acme'] });
 });

@@ -29,7 +29,7 @@ export type Phase = 'fits' | 'unfit' | 'draft' | 'sent' | 'talk' | 'interview';
 export type Resolution = 'rejected' | UserOutcome;
 /**
  * What the user can do about it. Never "mark it as sent": what proves it was sent marks it (shared/marks.ts sentByProof).
- * meeting: an interview the letters name is ahead (`meeting`); reply: the last letter (but a receipt that asks for nothing) waits for the user's step (`asks`; of
+ * meeting: an interview the letters name is ahead (`meeting`); reply: the last letter (but an automatic one that asks for nothing) waits for the user's step (`asks`; of
  * letters judged before it, one of a person), and there is neither an answer (as far as is saved) nor a later note; quiet:
  * nothing for a week. None of them while it waits for the company: `waitingDays`.
  */
@@ -39,7 +39,7 @@ export type Todo = 'meeting' | 'reply' | 'draft' | 'mine' | 'quiet' | 'fits';
  * each promised something; meeting = neither, an interview ahead (at a time: whatever else is to do is said beside). By
  * itself: meeting when an interview at a time is ahead, the user's when there is a todo of theirs (a last day to do an
  * interview, a letter to answer, an application to send), else the company's once sent. The user can set any of them by hand
- * (`turn` in the application); that holds until a letter (but a receipt that asks for nothing) or a mark after it.
+ * (`turn` in the application); that holds until a letter (but an automatic one that asks for nothing) or a mark after it.
  */
 export type Turn = 'me' | 'them' | 'both' | 'meeting';
 /** A strength of the configuration said yes (its id). */
@@ -277,9 +277,9 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     ...analyses.map((x) => ({ at: x.createdAt, what: 'analysis' as const })),
     ...notes.map((n) => ({ at: n.at, what: 'note' as const })),
   ];
-  // An automatic receipt that asks for nothing settles nothing: "Complete the application", its receipt 19 s later; nor does a later one,
+  // An automatic letter that asks for nothing, a receipt or another (a voluntary survey: their decision, 2026-12-24), settles nothing: "Complete the application", its receipt 19 s later; nor does a later one,
   // however late: the user clears it by hand (the letter's toggle, "Ждём их" or a note; their decision, 2026-12-24).
-  const lastLetter = mail.filter((m) => m.kind !== 'received' || asksOf(m)).at(-1);
+  const lastLetter = mail.filter((m) => asksOf(m) || !(m.kind === 'received' || (m.kind === 'other' && writerOf(m) === 'nobody'))).at(-1);
   // A person wrote or an interview, even if "sent" is not known: the company's move too (the user's decision, 2026-12-08:
   // what goes on has whose move it is, so it is never "Not decided"; any other letter is on a draft, the user's move).
   const open = (sent || phase === 'talk' || phase === 'interview') && !resolution;
@@ -293,7 +293,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const past = newest(meetings.filter((m) => m.held || meetingEnd(m.time) < now).map((m) => ({ at: new Date(m.held || !m.time ? Date.parse(m.at) : meetingEnd(m.time)).toISOString() })))?.at ?? '';
   const reply = !resolution && !!lastLetter && asks(lastLetter) && lastLetter.date > past && !(notes[0] && notes[0].at > lastLetter.date);
   const own = meeting ? 'meeting' : reply ? 'reply' : phase === 'draft' ? 'draft' : undefined;
-  // The user's word holds until something comes (but such a receipt, nor "sent" marked by it) or is marked after it.
+  // The user's word holds until something comes (but such a letter, nor "sent" marked by it) or is marked after it.
   const told = newest([{ at: (app?.appliedBy !== 'letter' && appliedAt) || '' }, { at: interviewAt ?? '' }, { at: rejectedAt ?? '' }, { at: past }, { at: lastLetter?.date ?? '' }])!.at;
   const news = newest([{ at: told }, { at: appliedAt ?? '' }, { at: mail.at(-1)?.date ?? '' }])!.at;
   const byHandTurn = !resolution && (sent || !!app) && app?.turn && app.turn.at > told ? app.turn.kind : undefined;

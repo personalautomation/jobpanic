@@ -277,9 +277,10 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
     ...[jobKey(matchAddress(row))].filter(Boolean),
     ...idsOf(row).flatMap((id) => (groupOf.has(id) ? [`group:${groupOf.get(id)}`] : [])),
   ];
-  // A form found, or the vacancy sent or given an outcome, holds every analysis of it back; a failed or
-  // formless try only the older ones (below), so a newer analysis may try again.
-  const taken = new Set(rows.filter((r) => statusOf.get(store.stableId(r)) === 'ready' || idsOf(r).some((id) => closed.has(id))).flatMap(keysOf));
+  // A form found holds every analysis of the vacancy back; a failed or formless try only the older ones (below), so a
+  // newer analysis may try again. One sent or given an outcome holds the others back too, unless the user applies again.
+  const taken = new Set(rows.filter((r) => statusOf.get(store.stableId(r)) === 'ready').flatMap(keysOf));
+  const done = new Set(rows.filter((r) => idsOf(r).some((id) => closed.has(id))).flatMap(keysOf));
   let passed: ((url: string) => boolean) | undefined; // asks the companion: only once one passes the score
   const out = [];
   for (const row of rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
@@ -293,6 +294,7 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
       continue;
     }
     const byUser = idsOf(row).some((id) => accepted.has(id) || id in wanted);
+    if (!byUser && keys.some((k) => done.has(k))) continue;
     if (!wantsPrep({ url: row.url, score: byUser ? undefined : await scoreOf(row.id), wanted: byUser })) continue;
     // The user's own "Apply" is no passing over.
     const address = matchAddress(row);

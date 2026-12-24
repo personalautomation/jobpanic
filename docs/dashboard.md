@@ -27,7 +27,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   ＋ Событие is there while there is one to add; without the companion ＋ Событие alone, with a line saying why), then the timeline, where the main analysis
   is one line ("показать отчёт"). On a narrower window one column, "Ход дела" first.
   Its buttons (the user's decisions, 2026-12-03, 2026-12-07): 📂, once sent "⏳ Ждём их" and "👉 Ждём меня", two switches
-  (whose move by hand, `turn` in the application: both on = "⇄ Ждём друг друга", both off = "🗓 Ждём собеса"; until a letter (but an automatic receipt) or a mark
+  (whose move by hand, `turn` in the application: both on = "⇄ Ждём друг друга", both off = "🗓 Ждём собеса"; until a letter (but an automatic one that asks for nothing) or a mark
   after it, "↺ по письмам" takes it back; with the folder and the companion) and the outcomes
   with "❌ Отказ" among them; until sent "📨 Откликнулся" (the sent mark now, the user's decision, 2026-12-17); otherwise the events are not buttons there but in the timeline: "＋ Событие" (sent at another time, or an
   interview at any time, ahead too: `meetings` in the application; it counts as an invitation from when it was added, for the
@@ -71,7 +71,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   the Hirify bot brought (`/hirify/arrivals`: only their times, read or not; none without Telegram) and, filled, the user's work, which may be less or
   more than that: the applications sent (by `appliedAt`) and every decision not to apply, on its day (the user's outcome but an offer, or q1 "no" on the
   day of the first analysis, the earliest; an outcome of a page never analysed once per click); the chips count the open ones by
-  whose move it is (`turn`; the phase only of those only analysed), the others by resolution. The table has one column for it (its outcome, else whose move it is (`turn`: "Ждём меня" with a todo of the user's (what a letter asks is not settled by an automatic receipt after it, however late, nor does one undo "Ждём их" set by hand: the user clears it, by the letter's toggle, "Ждём их" or a note; their decision, 2026-12-24), "Ждём их" once sent, or once a person wrote or an interview came), else its phase; under it what to do and the last
+  whose move it is (`turn`; the phase only of those only analysed), the others by resolution. The table has one column for it (its outcome, else whose move it is (`turn`: "Ждём меня" with a todo of the user's (what a letter asks is not settled by an automatic letter after it that asks for nothing, a receipt or a voluntary survey, however late, nor does one undo "Ждём их" set by hand: the user clears it, by the letter's toggle, "Ждём их" or a note; their decision, 2026-12-24), "Ждём их" once sent, or once a person wrote or an interview came), else its phase; under it what to do and the last
   event, only its date when it is what the first line says), and so have the top of the vacancy's page (its timeline has the steps
   and the outcome by date), the side panel's History and its earlier applications to the company (`lib/stage.ts`, `lib/vacancy-state.tsx`).
 - `Todo` = what to do (only while unresolved): meeting (an interview the letters name is ahead: `nextMeeting`), reply (the last letter

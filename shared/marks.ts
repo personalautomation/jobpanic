@@ -26,7 +26,7 @@ export interface Outcome {
 
 /**
  * Whose move it is, set by hand (the user's decisions, 2026-12-07: "Ждём их" and "Ждём меня" are two switches, so both is
- * waiting for each other and neither an interview ahead): in effect until a letter (but an automatic receipt) or a mark after it (the extension's lib/dashboard.ts).
+ * waiting for each other and neither an interview ahead): in effect until a letter (but an automatic one that asks for nothing) or a mark after it (the extension's lib/dashboard.ts).
  */
 export const TURNS = ['them', 'me', 'both', 'meeting'] as const;
 export interface Turn {

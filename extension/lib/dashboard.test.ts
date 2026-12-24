@@ -217,10 +217,11 @@ it('says whose move it is by what the letters ask, and keeps an interview ahead 
   expect(one({ mail: [{ ...letter('received', 18, 'no-reply@ats.com'), asks: false }] }).todo).toBeUndefined();
   // What it asks for is said beside "Ждём меня".
   expect(stepDetail(one({ mail: [{ ...letter('received', 18, 'no-reply@ats.com'), asks: true, step: 'перейти по ссылке' }] }))).toBe('✍ перейти по ссылке');
-  // A receipt after it does not settle what a letter asked; a letter of a person that asks nothing does.
+  // An automatic letter after it does not settle what a letter asked; a letter of a person that asks nothing does.
   const link = { ...letter('received', 17, 'no-reply@ats.com'), asks: true };
   const receipt = { ...letter('received', 18, 'no-reply@ats.com'), asks: false };
   expect(one({ mail: [link, receipt] })).toMatchObject({ turn: 'me', todo: 'reply' });
+  expect(one({ mail: [link, { ...receipt, kind: 'other' }] })).toMatchObject({ turn: 'me', todo: 'reply' }); // a voluntary survey
   expect(one({ mail: [link, { ...letter('other', 18), asks: false }] }).turn).toBe('them');
   // The step done, "them" set by hand: the receipt after it changes nothing, also when it is what marks it as sent.
   expect(one({ mail: [{ ...link, kind: 'other' }, { ...receipt, date: at(19) }], appliedAt: at(19), appliedBy: 'letter', turn: { kind: 'them', at: at(18) } }).turn).toBe('them');
