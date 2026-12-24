@@ -121,9 +121,9 @@ export function vacancyRoutes(app: Hono) {
     const [ref, dup] = fa && (!fb || (fb.app.noFolder && !fa.app.noFolder)) ? [fa, fb] : [fb, fa];
     if (!ref) throw neitherHasFolder();
     const application =
-      fa && fb
-        ? fa.folder === fb.folder ? fa.app : await inFolderOrder(ref.folder, async () => joinFolders(ref, dup!, sessionsDir))
-        : await inFolderOrder(ref.folder, async () => joinVacancy(ref, fa ? b.id : a.id, sessionsDir, a.apps));
+      !dup ? await inFolderOrder(ref.folder, async () => joinVacancy(ref, fa ? b.id : a.id, sessionsDir, a.apps))
+      : ref.folder === dup.folder ? ref.app
+      : await inFolderOrder(ref.folder, async () => joinFolders(ref, dup, sessionsDir));
     takeForms(s); // a form of the joined page waits for a folder
     return { application: withWindowsFolder(ref.folder, application) };
   }));

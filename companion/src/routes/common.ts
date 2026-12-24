@@ -222,9 +222,9 @@ export function vacancyById(s: Folders, given: string, apps = listApplications(r
 export function pageVacancy(s: Folders, given: string): ApplicationRef {
   const { id, ref, apps } = vacancyById(s, given);
   if (ref) return ref;
-  const sessionsDir = sessionsDirOf(s);
-  if (!findSession(sessionsDir, id)) throw noFolder();
-  const made = ensureApplication({ sessionDir: path.join(sessionsDir, id), rootDir: rootDirOf(s), masterCvDir: masterCvDirOf(s), apps, noFolder: true });
+  const dir = findSession(sessionsDirOf(s), id);
+  if (!dir) throw noFolder();
+  const made = ensureApplication({ sessionDir: dir, rootDir: rootDirOf(s), masterCvDir: masterCvDirOf(s), apps, noFolder: true });
   takeForms(s, apps);
   return made;
 }

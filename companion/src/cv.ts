@@ -151,19 +151,19 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
     // The master is optional here (marking "applied" needs no resume); prepareCv resolves it again.
     let masterFile: string | undefined;
     try {
-      masterFile = masterName(opts.masterCvDir, findMasterCv(opts.masterCvDir, cvTemplate(r)));
+      if (!opts.noFolder) masterFile = masterName(opts.masterCvDir, findMasterCv(opts.masterCvDir, cvTemplate(r)));
     } catch {}
     const company = !isNamed(r.vacancy.company) && original ? original : r.vacancy.company;
     const folder = makeFolder(opts.rootDir, applicationFolderName(company, r.vacancy.title), !opts.noFolder);
     const app: Application = {
-      ...(opts.noFolder && { noFolder: true }),
+      noFolder: opts.noFolder,
       createdAt: new Date().toISOString(),
       company,
       title: r.vacancy.title,
       position: positionOf(r),
       urls: [],
       sessionIds: ids,
-      masterFile: opts.noFolder ? undefined : masterFile,
+      masterFile,
       cvFile: '',
       status: 'prepared',
     };

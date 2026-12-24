@@ -184,14 +184,14 @@ export function History({ onApplied }: { onApplied: (a: Application) => void }) 
             {s.rejectedAt && <RejectedButton s={s} queued={queued(s)} onChange={(rejectedAt) => change(s, { rejectedAt })} />}
             {s.status === 'ok' && <ChatButton id={s.clientId ?? s.id} />}
             {!s.queued && list.link !== 'offline' && <ContinueButton id={s.id} />}
-            {s.application && !s.noFolder && s.applicationStatus !== 'applied' && !s.interviewAt ? (
-              // Not sent yet: an interview can only follow the application. An interview mark already set stays removable.
-              <AppliedButton stay sessionId={s.id} app={null} queued={queued(s)} onChange={(a) => sent(s, a)} />
-            ) : s.application && (!s.noFolder || s.applicationStatus === 'applied' || s.interviewAt) ? (
+            {s.application && (s.applicationStatus === 'applied' || s.interviewAt) ? (
               <>
                 <InterviewButton s={s} queued={queued(s)} onChange={(interviewAt) => change(s, { interviewAt })} />
                 {s.applicationStatus === 'applied' && <OpenSentButton id={s.id} disk={!s.noFolder} />}
               </>
+            ) : s.application && !s.noFolder ? (
+              // Not sent yet: an interview can only follow the application. An interview mark already set stays removable.
+              <AppliedButton stay sessionId={s.id} app={null} queued={queued(s)} onChange={(a) => sent(s, a)} />
             ) : (
               s.status === 'ok' && s.template && (
                 list.link === 'offline' || s.queued ? (

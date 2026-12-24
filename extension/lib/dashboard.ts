@@ -341,7 +341,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     sameCompany: 0,
     application: !!app,
     folder: !!app?.folder,
-    ...(app?.noFolder && { noFolder: true as const }),
+    noFolder: app?.noFolder,
     marked,
   };
 }

@@ -1,6 +1,7 @@
 // E-mail addresses in letters, for the companion (which vacancy a letter is about) and the extension (who wrote it).
 
-export const emailsIn = (text: string): string[] => [...new Set(text.toLowerCase().match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) ?? [])];
+// Most texts have none, and the search in them is slow (the dashboard reads every analysis's).
+export const emailsIn = (text: string): string[] => !text.includes('@') ? [] : [...new Set(text.toLowerCase().match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g) ?? [])];
 
 /** Addresses written against spam robots as they are: "jobs (at) acme.com", "jobs[at]acme[dot]com" (only in brackets: a bare "at" is a word). */
 export const unmasked = (text: string): string =>
