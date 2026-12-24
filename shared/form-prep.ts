@@ -144,6 +144,11 @@ export function pickOption(options: string[], answer: string): string | undefine
     const hits = options.filter((o) => norm(o) && test(norm(o)));
     if (hits.length === 1) return hits[0];
   }
+  // A place with a district between: "Lisbon, Portugal" is "Lisbon, Lisbon District, Portugal".
+  if (answer.includes(',')) {
+    const hits = options.filter((o) => a.split(' ').every((w) => norm(o).split(' ').includes(w)));
+    if (hits.length === 1) return hits[0];
+  }
   return undefined;
 }
 
@@ -177,7 +182,7 @@ vacancy's language (given in <vacancy>).
 
 For every field give:
 - answer: the value to put in, as the field takes it. A choice field (select, radio, combobox with options, buttons):
-  exactly one of its options, copied as it is written. checkbox: "yes" or "no". checkboxes: leave answer empty and
+  exactly one of its options, copied as it is written; a city or place in a combobox without options: "City, Country". checkbox: "yes" or "no". checkboxes: leave answer empty and
   list the chosen options in choices, copied as written. Text: in that language, whatever language <vacancy> or the
   form's labels are in, never in the output language, which is only for why; short and plain, as a person
   types into a form (a number alone where a number is asked: no currency signs unless the question shows them).
@@ -278,12 +283,14 @@ export function formPrompt(c: {
   /** The form's fields answered by an earlier call: the new answers keep to them. */
   before?: PreparedField[];
   lang: 'ru' | 'en';
+  /** Asked again: the language (ISO 639-1) the answers must be in, the first ones were in Russian (`inRussian`). */
+  only?: string;
 }): { system: string; user: string } {
   const fields = askedFields(c.fields).map(({ key, type, question, section, hint, required, options }) => ({
-    key, type, question, ...(section && { section }), ...(hint && { hint }), required, ...(options?.length && { options: options.slice(0, 120) }),
+    key, type, question, ...(section && { section }), ...(hint && { hint }), required, ...(options?.length && { options: options.slice(0, 300) }),
   }));
   const before = (c.before ?? []).filter((f) => f.answer !== null).map(({ key, answer, confidence }) => ({ key, answer, confidence }));
-  const system = `${FORM_SYSTEM}\n\nThe output language (for why only, never for an answer): ${LANG_NAME[c.lang]}.`;
+  const system = `${FORM_SYSTEM}\n\nThe output language (for why only, never for an answer): ${LANG_NAME[c.lang]}.${c.only ? `\n\nThe employer's page is in the language "${c.only}" (ISO 639-1): give language as "${c.only}" and write every answer in it, never in Russian.` : ''}`;
   const user = [
     `<application_facts>\n${c.facts.trim() || '(none given)'}\n</application_facts>`,
     `<candidate_profile>\n${c.profile.trim()}\n</candidate_profile>`,
@@ -296,13 +303,21 @@ export function formPrompt(c: {
   return { system, user };
 }
 
+const notCyrillic = (language: string) => !!language && !/^(?:ru|uk|be|bg|sr|mk|kk)/i.test(language);
+
+/** The fields answered with a Cyrillic text of the model's own for a page in a language not written so: asked once more (the user's decision, 2026-12-24). */
+export const inRussian = <T extends Pick<PreparedField, 'key' | 'type' | 'options'>>(fields: T[], answers: ModelFormAnswer[], language = ''): T[] =>
+  notCyrillic(language)
+    ? fields.filter((f) => !f.options?.length && !['file', 'checkbox', 'checkboxes'].includes(f.type) && answers.some((a) => a.key === f.key && a.confidence !== 'unknown' && /\p{Script=Cyrillic}/u.test(a.answer)))
+    : [];
+
 /**
  * The model's answers on the fields: a choice must be one of the options (else not known), a checkbox yes or no; a
  * file and every field it did not answer are not known, nor is a Cyrillic text for a page in a language
  * (`language`, ISO 639-1) not written so: the model took the language of `why` for it (Fusion Consulting, 2026-12-22).
  */
 export function readFormAnswers(fields: Omit<PreparedField, 'answer' | 'confidence' | 'why'>[], answers: ModelFormAnswer[], language = ''): PreparedField[] {
-  const noCyrillic = !!language && !/^(?:ru|uk|be|bg|sr|mk|kk)/i.test(language);
+  const noCyrillic = notCyrillic(language);
   const byKey = new Map(answers.map((a) => [a.key, a]));
   return fields.map((f): PreparedField => {
     const unknown = (why: string): PreparedField => ({ ...f, answer: null, confidence: 'unknown', why });

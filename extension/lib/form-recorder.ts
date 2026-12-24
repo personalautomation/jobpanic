@@ -6,7 +6,7 @@ import { GMAIL } from '../../shared/mail.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { DIALOG, type Found, type Picked, closest, isInside, pageMarkup, scan, squeeze } from './form-scan.ts';
 import { type Confidence, type PreparedField, type ResumeFile, preparedFor } from '../../shared/form-prep.ts';
-import { attachFile, fillField, hasAnswer, markField, onUserChange, sleep, unmark, unmarkAll } from './form-fill.ts';
+import { attachFile, fillField, hasAnswer, keepEmail, markField, onUserChange, sleep, unmark, unmarkAll } from './form-fill.ts';
 
 export const FORMS_PORT = 'forms';
 /**
@@ -119,6 +119,7 @@ export function recordForms(): void {
     r.files ??= [];
     found = scan(picked);
     if (!found.length) return;
+    for (const f of found) if (keepEmail(f, filled.get(f.field.key) ?? '')) f.field.answer = filled.get(f.field.key)!;
     const now = Date.now();
     const seen = found.map(({ field }): SeenField => ({
       ...field,
@@ -166,7 +167,7 @@ export function recordForms(): void {
           if (!p) continue;
           tried.add(f.field.key);
           did = true;
-          if (hasAnswer(f.field.answer)) continue; // the site's own, a parsed resume, or the user's
+          if (hasAnswer(f.field.answer) && !(p.answer !== null && keepEmail(f, p.answer))) continue; // the site's own, a parsed resume, or the user's
           if (f.field.type === 'file' && resume?.key === p.key) {
             putResume(f, resume);
             continue;

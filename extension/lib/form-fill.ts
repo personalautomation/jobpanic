@@ -3,6 +3,7 @@
 // 2026-12-15). Never presses a button of the form: sending is the user's. Runs inside the recorder (form-recorder.ts).
 import type { FormAnswer } from '../../shared/forms.ts';
 import { type Confidence, type PreparedField, pickOption } from '../../shared/form-prep.ts';
+import { closeList, openList } from './form-lists.ts';
 import { type Found, type Picked, squeeze } from './form-scan.ts';
 
 const COLORS: Record<Confidence, string> = { sure: '#2e9e44', unsure: '#e69500', unknown: '#d33' };
@@ -30,9 +31,15 @@ async function pickFromList(el: HTMLElement, text: string, picked: Picked): Prom
   if (el instanceof HTMLInputElement) {
     el.focus();
     setValue(el, text);
+    openList(el); // some open for a key only, not for what is typed (Greenhouse)
   } else press(el);
   for (let i = 0; i < 12; i++) {
     await sleep(250);
+    // The list's own search did not find it by this text: looked for among all of its options.
+    if (i === 6 && el instanceof HTMLInputElement) {
+      setValue(el, '');
+      openList(el);
+    }
     const options = [...document.querySelectorAll('[role="option"]')].filter(visible);
     const hit = pickOption(options.map(optionText), text);
     const option = hit !== undefined ? options.find((o) => optionText(o) === hit) : undefined;
@@ -44,8 +51,20 @@ async function pickFromList(el: HTMLElement, text: string, picked: Picked): Prom
   }
   // Nothing to pick: what was typed must not stay as if it were an answer.
   if (el instanceof HTMLInputElement) setValue(el, '');
-  el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  closeList(el);
   return false;
+}
+
+/**
+ * Chrome's autofill put another e-mail over the prepared one (or before it): ours goes back (the user's decision,
+ * 2026-12-24: applications go from one address). One the user typed is theirs.
+ */
+export function keepEmail({ els }: Found, answer: FormAnswer): boolean {
+  const el = els[0];
+  if (!(el instanceof HTMLInputElement) || typeof answer !== 'string' || !/^\S+@\S+$/.test(answer)) return false;
+  if (el.value === answer || !el.value.includes('@') || !el.matches(':autofill')) return false;
+  setValue(el, answer);
+  return true;
 }
 
 /** Puts the answer into the field; false when the page did not take it. */

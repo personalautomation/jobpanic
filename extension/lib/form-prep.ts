@@ -3,7 +3,7 @@
 // tab in the back, and has the model answer them. One at a time; each analysis once (a failure is kept, not
 // tried again by itself). Nothing is typed into the page here, and nothing is ever sent to the employer.
 import { oneByOne } from '../../shared/once.ts';
-import { type FormReply, type FormsStatus, type PreparedForm, askedFields, formPrompt, jobKey, prepForUrl, postingKey, preparedFor, readFormAnswers, resumeFieldOf, resumeNamed, wantsPrep } from '../../shared/form-prep.ts';
+import { type FormReply, type FormsStatus, type PreparedForm, askedFields, formPrompt, inRussian, jobKey, prepForUrl, postingKey, preparedFor, readFormAnswers, resumeFieldOf, resumeNamed, wantsPrep } from '../../shared/form-prep.ts';
 import { config } from '../../shared/config.ts';
 import { matchAddress } from '../../shared/match.ts';
 import { getLang, tr } from '../../shared/i18n.ts';
@@ -147,11 +147,28 @@ async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'
   const v = data.result.vacancy;
   // The rest is asked for by the next ✍.
   const fields = askedFields(form.fields).map(({ key, section, question, type, required, options, hint }) => ({ key, section, question, type, required, ...(options && { options }), ...(hint && { hint }) }));
-  const { system, user } = formPrompt({
+  const ask = (more: Pick<Parameters<typeof formPrompt>[0], 'fields' | 'before' | 'only'>) => formPrompt({
     facts: c.applicationFacts ?? '', profile: c.profile, resumes: rules?.[RESUMES_FILE],
-    vacancy: { company: v.company, title: v.position || v.title, text: row.description, url: where.formUrl, language: known?.language || v.language }, page: form.text, fields, before: known?.fields, lang: getLang(),
+    vacancy: { company: v.company, title: v.position || v.title, text: row.description, url: where.formUrl, language: known?.language || v.language }, page: form.text, lang: getLang(), ...more,
   });
-  const { language, answers, resume_field, costUsd } = await deps.answer(system, user);
+  const first = ask({ fields, before: known?.fields });
+  const { language, answers: given, resume_field, costUsd: cost } = await deps.answer(first.system, first.user);
+  let answers = given;
+  let costUsd = cost;
+  // Answered in Russian for a page in another language: only those once more; a failure leaves them to the user, as before.
+  const only = language || v.language || '';
+  const again = inRussian(fields, given, only);
+  if (again.length) {
+    const p = ask({ fields: again, before: [...(known?.fields ?? []), ...readFormAnswers(fields, given, only)], only });
+    try {
+      const r = await deps.answer(p.system, p.user);
+      const keys = new Set(again.map((f) => f.key));
+      answers = [...given.filter((a) => !keys.has(a.key)), ...r.answers.filter((a) => keys.has(a.key))];
+      costUsd = (cost ?? 0) + (r.costUsd ?? 0);
+    } catch (e) {
+      void logProblem('form answers in Russian not asked again', e, { sessionId: store.stableId(row), site: hostOf(where.formUrl) });
+    }
+  }
   // The model names the resume's file field ('' none, or one that is not a file field).
   const resumeKey = fields.some((f) => f.type === 'file' && f.key === resume_field) ? resume_field : '';
   return { ...where, status: 'ready', language: language || v.language || '', fields: readFormAnswers(fields, answers, language || v.language), resumeKey, costUsd };

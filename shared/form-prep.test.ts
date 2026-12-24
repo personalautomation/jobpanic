@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type PreparedForm, formPrompt, formSchema, missedLazy, pickOption, postingKey, prepForUrl, preparedFor, readFormAnswers, wantsPrep, wrongLanguage } from './form-prep.ts';
+import { type PreparedForm, formPrompt, formSchema, inRussian, missedLazy, pickOption, postingKey, prepForUrl, preparedFor, readFormAnswers, wantsPrep, wrongLanguage } from './form-prep.ts';
 
 describe('wantsPrep', () => {
   it('takes an analysis scoring above half, on a page that may lead to a form', () => {
@@ -54,6 +54,10 @@ describe('pickOption', () => {
     expect(pickOption(options, 'yes')).toBe('Yes');
     expect(pickOption(options, 'Prefer not')).toBe('Prefer not to say');
     expect(pickOption(['Portugal', 'Puerto Rico'], 'portugal')).toBe('Portugal');
+    // Places: the district between, never a guess among several.
+    expect(pickOption(['Lisbon, Lisbon District, Portugal', 'Lisbon, Maine, United States'], 'Lisbon, Portugal')).toBe('Lisbon, Lisbon District, Portugal');
+    expect(pickOption(['Lisbon, Portugal', 'Lisbon, Maine, United States'], 'Lisbon')).toBeUndefined();
+    expect(pickOption(['United States +1', 'Portugal +351'], 'Portugal')).toBe('Portugal +351');
     expect(pickOption(['Lisboa - Portugal', 'Porto - Portugal'], 'Portugal')).toBeUndefined();
     expect(pickOption(options, '')).toBeUndefined();
   });
@@ -139,4 +143,14 @@ describe('the resume field', () => {
     expect(user).toContain('<form_page>\nAbout us');
     expect(formSchema().required).toEqual(['language', 'answers', 'resume_field']);
   });
+});
+
+it('asks again only for the texts written in Russian for a page in another language', () => {
+  const f = (key: string, type = 'textarea', options?: string[]) => ({ key, type, options }) as Parameters<typeof inRussian>[0][number];
+  const a = (key: string, answer: string, confidence = 'unsure') => ({ key, answer, choices: [], confidence, why: '' }) as Parameters<typeof inRussian>[1][number];
+  const fields = [f('why'), f('name', 'text'), f('level', 'select', ['Да', 'Нет']), f('gone')];
+  const answers = [a('why', 'Мне интересна роль'), a('name', 'Ilia'), a('level', 'Да'), a('gone', 'нет данных', 'unknown')];
+  expect(inRussian(fields, answers, 'en').map((x) => x.key)).toEqual(['why']);
+  expect(inRussian(fields, answers, 'ru')).toEqual([]);
+  expect(inRussian(fields, answers, '')).toEqual([]);
 });

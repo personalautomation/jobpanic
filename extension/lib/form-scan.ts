@@ -258,7 +258,8 @@ function groupOf(el: HTMLElement, type: string): unknown {
   return type === 'radio' ? [group ?? el.parentElement?.parentElement, type] : el;
 }
 
-function options(el: HTMLElement): string[] {
+/** The options of a list that is open (or drawn all the time). */
+export function listOptions(el: HTMLElement): string[] {
   const root = el.getRootNode() as Document | ShadowRoot;
   const ids = `${el.getAttribute('aria-controls') ?? ''} ${el.getAttribute('aria-owns') ?? ''}`.split(/\s+/).filter(Boolean);
   let list: Element | null | undefined = ids.map((id) => root.getElementById?.(id) ?? document.getElementById(id)).find((x) => x?.querySelector('[role="option"]'));
@@ -400,7 +401,7 @@ export function scan(picked: Picked): Found[] {
       c.type === 'radio' || c.type === 'checkboxes' ? c.els.map(choiceName)
       : c.type === 'buttons' ? c.els.slice(1).map((b) => textOf(b))
       : c.type === 'select' ? [...(el as HTMLSelectElement).options].slice(0, 300).map((o) => squeeze(o.text)).filter((t) => !PLACEHOLDER.test(t))
-      : c.type === 'combobox' ? options(el)
+      : c.type === 'combobox' ? listOptions(el)
       : [];
     const about = refText(el, 'aria-describedby', c.els).slice(0, 300);
     const hint = PLACEHOLDER.test(about) ? '' : about;

@@ -1,5 +1,6 @@
 // Runs in a page the background opened to prepare its form (lib/form-prep.ts): reads the fields as the recorder does
-// (form-scan.ts), and when there is no form yet, finds the button that leads to it ("Apply"). Nothing is typed here.
+// (form-scan.ts), and when there is no form yet, finds the button that leads to it ("Apply"). Nothing is typed here; lists are opened to read their options.
+import { readLists } from './form-lists.ts';
 import { type Found, closest, offPage, pageText, scan, shown, squeeze, veils } from './form-scan.ts';
 
 export interface PrepScan {
@@ -42,9 +43,12 @@ function applyButton(): HTMLElement | undefined {
 }
 
 /** `click`: press the button to the form when there is no form here (a second call, after the first found none). */
-export function scanForPrep(click = false): PrepScan {
+export async function scanForPrep(click = false): Promise<PrepScan> {
   const woken = wake();
-  const fields = scan(new WeakMap()).map((f) => f.field);
+  const found = scan(new WeakMap());
+  // Their options are what the model has to choose from (the user's request, 2026-12-24).
+  if (!click) await readLists(found);
+  const fields = found.map((f) => f.field);
   const page = { fields, text: pageText().slice(0, 5_000), ...(woken && { woken }) };
   if (isForm(fields)) return page;
   const button = applyButton();
