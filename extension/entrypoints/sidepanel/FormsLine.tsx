@@ -178,6 +178,8 @@ export function useForms() {
       const others = [p?.id, openedFor].filter((x) => x !== undefined);
       const failed = await prepareFormIn(TAB_ID, url, owner.id, others);
       if (failed) return say({ text: failed, error: true });
+      // The tab went on to another page meanwhile: the answers wait for this one.
+      if (postingKey((await browser.tabs.get(TAB_ID)).url ?? '') !== postingKey(url)) return;
       const made = (await formPrepFor(url, owner.id, openedFor)) ?? (p && (await formPrepFor(url, p.id)));
       if (made?.fields && made.fields.length !== p?.fields?.length) put(made, url);
     } catch (e) {

@@ -135,6 +135,17 @@ it('saves a receipt whole, and only then moves it to the trash', async () => {
   expect(trashed()).toEqual([]);
 });
 
+it('a yes about the kind of a letter keeps what the user corrected in it', async () => {
+  const folder = application('Perle', 'Operations Specialist', 'Write to jobs@perle.com');
+  box.t1 = [{ id: 't1', from: 'jobs@perle.com', subject: 'Your application', text: 'We would like a call on Dec 9.' }];
+  says.t1 = { application: 'Perle', letters: [{ kind: 'interview', sure: false, quote: 'a call', asks: true, step: 'confirm', meeting: '2026-12-09' }] };
+  const r = await checkMail(root, deps);
+  expect(r.questions).toMatchObject([{ id: 't1', linked: true }]);
+  updateApplication(folder, (a) => void Object.assign(a.mail![0]!, { asks: false, meeting: { at: '2026-12-10' } }));
+  await answerMail(root, 't1', true, deps);
+  expect(readApplication(folder)!.mail![0]).toMatchObject({ kind: 'interview', asks: false, meeting: { at: '2026-12-10' } });
+});
+
 it('keeps a receipt that asks for a step (a link, a questionnaire) out of the trash', async () => {
   const folder = application('Perle', 'Operations Specialist');
   box.t1 = [{ id: 't1', ...receipt, text: `${receipt.text} Please complete this short questionnaire: https://perle.com/survey` }];

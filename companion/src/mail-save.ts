@@ -33,7 +33,8 @@ export function saveLetters(ref: ApplicationRef, letters: JudgedLetter[], thread
       if (saved && !confirmed) continue;
       if (saved) {
         saved.kind = l.kind;
-        if (l.asks !== undefined) Object.assign(saved, { asks: l.asks, step: l.step, meeting: l.meeting });
+        // The question is about the kind: what the letter says is as saved, maybe corrected by hand since.
+        if (saved.asks === undefined && l.asks !== undefined) Object.assign(saved, { asks: l.asks, step: l.step, meeting: l.meeting });
         if (toTrash(l, thread) && !saved.trash) saved.trash = 'wanted';
       } else mail.push(writeLetter(l, toTrash(l, thread)));
       changed.add(l.id);

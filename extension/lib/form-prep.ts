@@ -2,7 +2,7 @@
 // score above the threshold, not sent and without an outcome, it finds the employer's form, reads its fields in a
 // tab in the back, and has the model answer them. One at a time; each analysis once (a failure is kept, not
 // tried again by itself). Nothing is typed into the page here, and nothing is ever sent to the employer.
-import { type FormReply, type PreparedForm, askedFields, formPrompt, jobKey, mayPrep, prepForUrl, fewOf, preparedFor, readFormAnswers, resumeFieldOf, resumeNamed, wantsPrep } from '../../shared/form-prep.ts';
+import { type FormReply, type PreparedForm, askedFields, formPrompt, jobKey, mayPrep, prepForUrl, fewOf, isFew, postingKey, preparedFor, readFormAnswers, resumeFieldOf, resumeNamed, wantsPrep } from '../../shared/form-prep.ts';
 import { config } from '../../shared/config.ts';
 import { matchAddress } from '../../shared/match.ts';
 import { getLang, tr } from '../../shared/i18n.ts';
@@ -173,7 +173,8 @@ export async function prepareInTab(tabId: number, start: string, id: string, dep
   if (!scrapable(start)) return;
   const { row, data } = await analysisOf(id);
   await inTurn(async () => {
-    const has = async (url: string) => !!prepForUrl(await store.listPreps(), url, store.stableId(row));
+    // A few fields ✍ found on the job's page are not its form.
+    const has = async (url: string) => !!prepForUrl((await store.listPreps()).filter((p) => !isFew(p)), url, store.stableId(row));
     if (await has(start)) return;
     if ((await browser.tabs.get(tabId)).status !== 'complete') await waitForLoad(tabId, LOAD_MS);
     const form = await findForm(tabId);
@@ -199,6 +200,7 @@ export async function answerHere(tabId: number, url: string, id: string, others:
     const known = [store.stableId(row), ...others].map((a) => prepForUrl(preps, url, a)).find((p) => p);
     const isKnown = (f: PrepScan['fields'][number]) => !!known && !!preparedFor(known.fields ?? [], f);
     const frames = await scanAwake(tabId);
+    if (postingKey((await browser.tabs.get(tabId)).url ?? '') !== postingKey(url)) return; // left while it waited for its turn
     const all = frames.flatMap((f) => f.fields).filter(notSearch);
     const fields = all.filter((f) => !hasAnswer(f.answer) && !isKnown(f));
     if (!fields.length) {

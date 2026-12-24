@@ -252,22 +252,23 @@ const OLD_FACTS_PER_CHECK = 30;
 /**
  * Letters saved before the model was asked whether they wait for the user and when an interview is (2026-12-07): read once
  * more from their saved texts (never Gmail), all of an application in one call, the user's own needing none. So are those
- * that wait for a step without its words (judged before 2026-12-24, or switched on by hand), only for these.
+ * that wait for a step without its words (judged before 2026-12-24, or switched on by hand), only for these, while the
+ * application goes on.
  */
 export async function readOldFacts(apps: ApplicationRef[], d: MailDeps): Promise<{ changed: ApplicationRef[]; costs: (number | null)[]; problems: string[] }> {
   const out = { changed: [] as ApplicationRef[], costs: [] as (number | null)[], problems: [] as string[] };
   // The user's own letters need no call: they wait for nothing.
-  const lacking = (m: MailRef) => (m.asks === undefined || (m.asks && m.step === undefined)) && !inTelegram(m.id) && !writerIsMe(m);
-  for (const ref of apps.filter((a) => a.app.mail?.some(lacking)).slice(0, OLD_FACTS_PER_CHECK)) {
+  const lacking = (m: MailRef, a: Application) => (m.asks === undefined || (m.asks && m.step === undefined && !a.rejectedAt && !a.outcome)) && !inTelegram(m.id) && !writerIsMe(m);
+  for (const ref of apps.filter((a) => a.app.mail?.some((m) => lacking(m, a.app))).slice(0, OLD_FACTS_PER_CHECK)) {
     const mail = [...ref.app.mail!].sort((a, b) => a.date.localeCompare(b.date));
     const texts = mail.map(readLetter);
     try {
-      const lines = mail.map((m, n) => [`--- LETTER ${n + 1}${writerIsMe(m) ? ' FROM ME' : ''}`, `Date: ${m.date}`, `From: ${m.from}`, `Subject: ${m.subject}`, '', (texts[n]?.text ?? '').slice(0, TEXT_FOR_MODEL)].join('\n'));
+      const lines = mail.map((m, n) => [`--- LETTER ${n + 1}${writerIsMe(m) ? ' FROM ME' : ''}${m.asks ? ' ASKS (known: asks is true, say its step)' : ''}`, `Date: ${m.date}`, `From: ${m.from}`, `Subject: ${m.subject}`, '', (texts[n]?.text ?? '').slice(0, TEXT_FOR_MODEL)].join('\n'));
       const { result, costUsd } = await d.ask<{ letters: ({ letter: number } & Facts)[] }>(FACTS_SYSTEM(), `APPLICATION: ${ref.app.company}: ${ref.app.title}\n\n${lines.join('\n\n')}`, FACTS_SCHEMA);
       out.costs.push(costUsd);
       ref.app = updateApplication(ref.folder, (a) => {
         for (const m of a.mail ?? []) {
-          if (!(m.asks === undefined || lacking(m)) || inTelegram(m.id)) continue;
+          if (!(m.asks === undefined || lacking(m, a)) || inTelegram(m.id)) continue;
           const n = mail.findIndex((x) => x.id === m.id);
           const found = result.letters.find((x) => x.letter === n + 1);
           // One the model left out keeps the rule of before (a person's letter, not a receipt, waits for an answer): never paid for again.

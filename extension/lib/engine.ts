@@ -8,7 +8,7 @@ import { type ModelResult, renderReport, resultSchema } from '../../shared/analy
 import { builtInRule, editRules, keepConfig, loadUserConfig, storedConfig } from './user-config.ts';
 import { config } from '../../shared/config.ts';
 import { boardCandidates } from './boards.ts';
-import { type ModelFormReply, PREP_DAYS, type PreparedForm, formSchema, prepForUrl } from '../../shared/form-prep.ts';
+import { type ModelFormReply, PREP_DAYS, type PreparedForm, formSchema, isFew, prepForUrl } from '../../shared/form-prep.ts';
 import { ON_PHONE } from './platform.ts';
 import { type PrepDeps, answerHere, prepareForms, prepareInTab, wantPrep } from './form-prep.ts';
 import { type SentBefore, isNamed, sentTo } from '../../shared/company.ts';
@@ -427,7 +427,7 @@ async function syncPreps(s: Settings): Promise<void> {
     for (const p of r?.preps ?? []) await store.putPrep(p);
     return;
   }
-  const ready = (await store.listPreps()).filter((p) => p.status === 'ready' && !p.id.endsWith(':few'));
+  const ready = (await store.listPreps()).filter((p) => p.status === 'ready' && !isFew(p));
   if (ready.length) await companion(s, '/form-preps', { preps: ready });
 }
 

@@ -84,6 +84,7 @@ const formPage = (url: string) => !!url && !url.startsWith('gmail:') && !url.sta
 
 /** The id of a form of fewer than three fields (✍), kept beside the analysis's real one. */
 export const fewOf = (id: string) => `${id}:few`;
+export const isFew = (p: PreparedForm) => p.id.endsWith(':few');
 /** The analysis of a prepared form, as the companion knows it. */
 export const prepAnalysis = (p: PreparedForm) => p.sessionId ?? p.id.replace(/:few$/, '');
 
