@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type PreparedForm, formPrompt, formSchema, pickOption, postingKey, prepForUrl, preparedFor, readFormAnswers, wantsPrep } from './form-prep.ts';
+import { type PreparedForm, formPrompt, formSchema, pickOption, postingKey, prepForUrl, preparedFor, readFormAnswers, wantsPrep, wrongLanguage } from './form-prep.ts';
 
 const NOW = Date.parse('2026-12-15T12:00:00Z');
 const day = (n: number) => new Date(NOW - n * 86_400_000).toISOString();
@@ -79,6 +79,19 @@ describe('readFormAnswers', () => {
     expect(read('en')).toBeNull();
     expect(read('ru')).toBe('Меня интересует эта роль');
     expect(read()).toBe('Меня интересует эта роль');
+  });
+});
+
+describe('wrongLanguage', () => {
+  const p = (answer: string | null, why = '', language?: string): PreparedForm => ({
+    id: 'a', at: '2026-12-22', status: 'ready', ...(language !== undefined && { language }),
+    fields: [{ key: 'why', section: '', question: 'Why us?', type: 'textarea', required: true, answer, confidence: 'unsure', why }],
+  });
+  it('is an old form with Russian answers, or with ones dropped for it; never one prepared by the page', () => {
+    expect(wrongLanguage(p('Мне близка роль'))).toBe(true);
+    expect(wrongLanguage(p(null, 'ответ был на русском, а вакансия нет: напишите сами'))).toBe(true);
+    expect(wrongLanguage(p('I like the role', 'из резюме'))).toBe(false);
+    expect(wrongLanguage(p('Мне близка роль', '', 'ru'))).toBe(false);
   });
 });
 

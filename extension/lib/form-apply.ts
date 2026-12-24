@@ -1,6 +1,6 @@
 // Runs in a page the background opened to prepare its form (lib/form-prep.ts): reads the fields as the recorder does
 // (form-scan.ts), and when there is no form yet, finds the button that leads to it ("Apply"). Nothing is typed here.
-import { type Found, closest, scan, squeeze } from './form-scan.ts';
+import { type Found, closest, pageText, scan, squeeze } from './form-scan.ts';
 
 export interface PrepScan {
   fields: Found['field'][];
@@ -36,7 +36,7 @@ function applyButton(): HTMLElement | undefined {
 /** `click`: press the button to the form when there is no form here (a second call, after the first found none). */
 export function scanForPrep(click = false): PrepScan {
   const fields = scan(new WeakMap()).map((f) => f.field);
-  const page = { fields, text: (document.body?.innerText ?? '').trim().slice(0, 5_000) };
+  const page = { fields, text: pageText().slice(0, 5_000) };
   if (isForm(fields)) return page;
   const button = applyButton();
   if (!button) return page;

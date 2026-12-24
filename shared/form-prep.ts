@@ -44,6 +44,8 @@ export interface PreparedForm {
   formUrl?: string;
   /** Hirify's reveal made for it: kept apart from the user's own, so the Hirify queue still counts it not decided. */
   reveal?: { links: string[]; contacts: string[] };
+  /** The answers' language, ISO 639-1; absent in one prepared before 2026-12-24 (`wrongLanguage`). */
+  language?: string;
   fields?: PreparedField[];
   /** The file field the resume goes to, named by the model ('' none); absent in one prepared before it did (2026-12-15). */
   resumeKey?: string;
@@ -107,6 +109,14 @@ export function prepForUrl(preps: PreparedForm[], url: string, analysis?: string
     .filter((p) => p.status === 'ready' && (!analysis || p.id === analysis || p.sessionId === analysis) && [p.startUrl, p.formUrl].some((u) => u && postingKey(u) === key))
     .sort((a, b) => b.at.localeCompare(a.at))[0];
 }
+
+/**
+ * Prepared before the answers followed the language of the employer's page (2026-12-24), with a text in Russian or one
+ * dropped for being in Russian: counts as not prepared, so it is prepared again. Not needed once those are gone (2027-02).
+ */
+export const wrongLanguage = (p: PreparedForm) =>
+  p.status === 'ready' && p.language === undefined &&
+  !!p.fields?.some((f) => (typeof f.answer === 'string' && !f.options?.length && /\p{Script=Cyrillic}/u.test(f.answer)) || /^(?:ответ был на русском|the answer was in Russian)/.test(f.why));
 
 const norm = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 

@@ -66,7 +66,7 @@ async function findForm(tabId: number): Promise<{ fields: PrepScan['fields']; ur
   for (let hop = 0; ; hop++) {
     await sleep(SETTLE_MS);
     const frames = await scanTab(tabId);
-    text += frames.map((f) => f.text).join('\n');
+    text += `${frames.map((f) => f.text).join('\n')}\n\n`;
     const forms = frames.filter((f) => isForm(f.fields));
     const url = (await browser.tabs.get(tabId)).url ?? '';
     if (forms.length) return { fields: forms.flatMap((f) => f.fields), url, text };
@@ -143,7 +143,7 @@ async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'
   const { language, answers, resume_field, costUsd } = await deps.answer(system, user);
   // The model names the resume's file field ('' none, or one that is not a file field).
   const resumeKey = fields.some((f) => f.type === 'file' && f.key === resume_field) ? resume_field : '';
-  return { ...where, status: 'ready', fields: readFormAnswers(fields, answers, language || v.language), resumeKey, costUsd };
+  return { ...where, status: 'ready', language: language || v.language || '', fields: readFormAnswers(fields, answers, language || v.language), resumeKey, costUsd };
 }
 
 /**
