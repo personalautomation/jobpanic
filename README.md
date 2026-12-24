@@ -83,7 +83,7 @@ Position. Шаблон на момент создания копии храни�
   (fintech, banking)»;
 - в стандартном резюме названия двух первых позиций раздела Experience меняются на должность из
   вакансии, всегда с «Senior» впереди вместо другого уровня (Program Manager, Principal Program Manager → Senior Program Manager);
-  из «Project/Product» (и других вариантов через «/») остаётся Project, «Project/Program» делится: первая позиция Project, вторая Program; «/» между целыми ролями («Project Manager/Product Owner») остаётся как есть;
+  из «Project/Product» (и других вариантов через «/») остаётся Project, «Project/Program» делится: первая позиция Project, вторая Program; «/» между целыми ролями («Project Manager/Product Owner»): остаётся первая;
   только для должностей с Manager, Coordinator (приравнен к Manager) или Lead; для технических ролей вроде CTO или руководителя разработки берутся готовые названия из `rules/cv-tailoring.json`, в остальных случаях панель пишет, что названия не менялись;
 - если вакансия про AI, к названиям двух первых позиций раздела Experience дописываются хвосты
   («, Owner of SClaude (…)», «, AI Laboratory Lead»), обычным шрифтом 10 pt, а не жирным, как само название.
