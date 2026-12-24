@@ -57,16 +57,21 @@ async function scanTab(tabId: number, click?: number): Promise<FrameScan[]> {
   return found.flatMap((f) => (f.result ? [{ ...(f.result as PrepScan), frameId: f.frameId }] : []));
 }
 
-/** The form's fields on the page, following its "Apply" button up to twice; empty when there is none. */
-async function findForm(tabId: number): Promise<{ fields: PrepScan['fields']; url: string }> {
+/**
+ * The form's fields on the page, following its "Apply" button up to twice; empty when there is none. `text`: what every
+ * page on the way says (the form's own may hold labels only).
+ */
+async function findForm(tabId: number): Promise<{ fields: PrepScan['fields']; url: string; text: string }> {
+  let text = '';
   for (let hop = 0; ; hop++) {
     await sleep(SETTLE_MS);
     const frames = await scanTab(tabId);
+    text += frames.map((f) => f.text).join('\n');
     const forms = frames.filter((f) => isForm(f.fields));
     const url = (await browser.tabs.get(tabId)).url ?? '';
-    if (forms.length) return { fields: forms.flatMap((f) => f.fields), url };
+    if (forms.length) return { fields: forms.flatMap((f) => f.fields), url, text };
     const way = frames.find((f) => f.frameId === 0 && f.apply) ?? frames.find((f) => f.apply);
-    if (!way?.apply || hop >= 2) return { fields: [], url };
+    if (!way?.apply || hop >= 2) return { fields: [], url, text };
     if (way.apply.href) {
       await browser.tabs.update(tabId, { url: way.apply.href });
       await waitForLoad(tabId, LOAD_MS, url);
@@ -133,12 +138,12 @@ async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'
   const fields = form.fields.map(({ key, section, question, type, required, options, hint }) => ({ key, section, question, type, required, ...(options && { options }), ...(hint && { hint }) }));
   const { system, user } = formPrompt({
     facts: c.applicationFacts ?? '', profile: c.profile, resumes: rules?.[RESUMES_FILE],
-    vacancy: { company: v.company, title: v.position || v.title, text: row.description, url: where.formUrl, language: v.language }, fields, lang: getLang(),
+    vacancy: { company: v.company, title: v.position || v.title, text: row.description, url: where.formUrl, language: v.language }, page: form.text, fields, lang: getLang(),
   });
-  const { answers, resume_field, costUsd } = await deps.answer(system, user);
+  const { language, answers, resume_field, costUsd } = await deps.answer(system, user);
   // The model names the resume's file field ('' none, or one that is not a file field).
   const resumeKey = fields.some((f) => f.type === 'file' && f.key === resume_field) ? resume_field : '';
-  return { ...where, status: 'ready', fields: readFormAnswers(fields, answers, v.language), resumeKey, costUsd };
+  return { ...where, status: 'ready', fields: readFormAnswers(fields, answers, language || v.language), resumeKey, costUsd };
 }
 
 /**

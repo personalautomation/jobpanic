@@ -4,6 +4,8 @@ import { type Found, closest, scan, squeeze } from './form-scan.ts';
 
 export interface PrepScan {
   fields: Found['field'][];
+  /** What this frame says, cut: the language of the answers is told by it. */
+  text: string;
   /** The page's way to the form, when this frame has no form: a link to open, or a button (pressed when `click`). */
   apply?: { href?: string };
 }
@@ -34,16 +36,17 @@ function applyButton(): HTMLElement | undefined {
 /** `click`: press the button to the form when there is no form here (a second call, after the first found none). */
 export function scanForPrep(click = false): PrepScan {
   const fields = scan(new WeakMap()).map((f) => f.field);
-  if (isForm(fields)) return { fields };
+  const page = { fields, text: (document.body?.innerText ?? '').trim().slice(0, 5_000) };
+  if (isForm(fields)) return page;
   const button = applyButton();
-  if (!button) return { fields };
+  if (!button) return page;
   const text = labelOf(button);
-  if (button instanceof HTMLAnchorElement && /^https?:/.test(button.href) && button.href.split('#')[0] !== location.href.split('#')[0]) return { fields, apply: { href: button.href } };
+  if (button instanceof HTMLAnchorElement && /^https?:/.test(button.href) && button.href.split('#')[0] !== location.href.split('#')[0]) return { ...page, apply: { href: button.href } };
   // Pressed only when it can only open the form: never in a form, never what may send (one-click applications), never a
   // link to another scheme (mailto:, tel:: a mail client on the desktop).
   const href = button.getAttribute('href');
   const safe = !closest(button, 'form') && !(button as HTMLButtonElement).form && !ONE_CLICK.test(text) && (!(button instanceof HTMLAnchorElement) || !href || /^(#|javascript:|https?:)/i.test(href));
-  if (!safe) return { fields };
+  if (!safe) return page;
   if (click) button.click();
-  return { fields, apply: {} };
+  return { ...page, apply: {} };
 }

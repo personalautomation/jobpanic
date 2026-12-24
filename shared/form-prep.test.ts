@@ -74,7 +74,7 @@ describe('readFormAnswers', () => {
       [['Jira', 'Trello'], 'unsure'], [true, 'sure'], ['Ilia', 'sure'], [null, 'unknown'], [null, 'unknown'], [null, 'unknown'],
     ]);
   });
-  it('takes no Russian text for a vacancy in another language', () => {
+  it('takes no Russian text for a page in another language', () => {
     const read = (language?: string) => readFormAnswers([f('Сообщение', 'textarea')], [a('Сообщение', 'Меня интересует эта роль')], language)[0]!.answer;
     expect(read('en')).toBeNull();
     expect(read('ru')).toBe('Меня интересует эта роль');
@@ -97,8 +97,9 @@ describe('the resume field', () => {
       { key: 'name', section: '', question: 'Name', type: 'text' as const, required: true },
       { key: 'cv', section: '', question: 'Upload', type: 'file' as const, required: true },
     ];
-    const { user } = formPrompt({ facts: '', profile: 'p', vacancy: { company: 'A', title: 'B', text: '', url: 'https://a.com' }, fields, lang: 'en' });
+    const { user } = formPrompt({ facts: '', profile: 'p', vacancy: { company: 'A', title: 'B', text: '', url: 'https://a.com' }, page: 'About us', fields, lang: 'en' });
     expect(user).toContain('"key": "cv"');
-    expect(formSchema().required).toContain('resume_field');
+    expect(user).toContain('<form_page>\nAbout us');
+    expect(formSchema().required).toEqual(['language', 'answers', 'resume_field']);
   });
 });
