@@ -25,19 +25,17 @@ const APPLY =
 const NOT_APPLY = /linkedin|indeed|google|xing|seek|glassdoor|hirify|later|save|share|similar|alert|referr?al|friend/i;
 /** What may send the application by itself: followed when a link, never pressed. */
 const ONE_CLICK = /submit|send|enviar|envoyer|senden|откликнуться|подать|отправить/i;
-const SEARCH = /^(?:search|поиск|pesquisar|buscar)\b/i;
 
-export const notSearch = (f: Found['field']) => !SEARCH.test(f.question);
-/** Fields that make a form: three or more that are not a site search. */
-export const isForm = (fields: Found['field'][]) => fields.filter(notSearch).length >= 3;
+/** Fields that make a form: three or more (`scan` leaves the site's search out). */
+export const isForm = (fields: Found['field'][]) => fields.length >= 3;
 
 const labelOf = (el: HTMLElement) => squeeze(el.innerText || (el as HTMLInputElement).value || el.getAttribute('aria-label') || '', 60);
 
 function applyButton(): HTMLElement | undefined {
   const all = [...document.querySelectorAll<HTMLElement>('a, button, [role="button"], input[type="submit"], input[type="button"]')].filter((el) => {
-    if (!shown(el) || veils(el, true) || offPage(el) || closest(el, '[id*="cookie" i], [class*="cookie" i], nav, footer')) return false;
     const text = labelOf(el);
-    return text.length <= 40 && APPLY.test(text) && !NOT_APPLY.test(`${text} ${(el as HTMLAnchorElement).href ?? ''}`);
+    return text.length <= 40 && APPLY.test(text) && !NOT_APPLY.test(`${text} ${(el as HTMLAnchorElement).href ?? ''}`) &&
+      shown(el) && !veils(el, true) && !offPage(el) && !closest(el, '[id*="cookie" i], [class*="cookie" i], nav, footer');
   });
   // A link opens in this tab (one that opens another tab is followed here too); a button is clicked.
   return all.find((el) => el instanceof HTMLAnchorElement && /^https?:/.test(el.href)) ?? all[0];

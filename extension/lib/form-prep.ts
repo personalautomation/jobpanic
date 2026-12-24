@@ -11,7 +11,7 @@ import type { MemoryEntry } from '../../shared/handoff.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { RESUMES_FILE } from '../../shared/prompt.ts';
 import { hostOf, isLinkedIn } from '../../shared/urls.ts';
-import { isForm, notSearch, type PrepScan } from './form-apply.ts';
+import { isForm, type PrepScan } from './form-apply.ts';
 import { hasAnswer } from './form-fill.ts';
 import { autoRevealedKey, keepPassed, keptReveals } from './hirify-queue.ts';
 import { hirifySlug, revealHirify } from './hirify.ts';
@@ -203,7 +203,7 @@ export async function answerHere(tabId: number, url: string, id: string, others:
     const isKnown = (f: PrepScan['fields'][number]) => !!known && !!preparedFor(known.fields ?? [], f);
     const frames = await scanAwake(tabId);
     if (postingKey((await browser.tabs.get(tabId)).url ?? '') !== postingKey(url)) return null; // left while it waited for its turn
-    const all = frames.flatMap((f) => f.fields).filter(notSearch);
+    const all = frames.flatMap((f) => f.fields);
     const fields = all.filter((f) => !hasAnswer(f.answer) && !isKnown(f));
     if (!fields.length) {
       if (known && all.some(isKnown)) return known; // maybe prepared while this waited
@@ -320,14 +320,13 @@ const noAnswers = async (s: Settings) => !(s.provider === 'api' && s.apiKey) && 
 /** The state shown on the settings page. */
 export async function formsStatus(s: Settings, deps: PrepDeps): Promise<FormsStatus> {
   const [rows, preps, companionOff, alarm] = await Promise.all([todo(s, deps), store.listPreps(), noAnswers(s), browser.alarms?.get('form-prep')]);
-  const now = current;
   const counts: FormsStatus['counts'] = { ready: 0, contacts: 0, noform: 0, skipped: 0, failed: 0 };
   for (const p of preps) counts[p.status]++;
   return {
-    ...(now && { now: now.name }),
-    waiting: rows.filter(({ row }) => row.id !== now?.id).map(({ data }) => nameOf(data)),
+    now: current?.name,
+    waiting: rows.filter(({ row }) => row.id !== current?.id).map(({ data }) => nameOf(data)),
     companionOff, counts,
-    ...(alarm && { nextAt: new Date(alarm.scheduledTime).toISOString() }),
+    nextAt: alarm && new Date(alarm.scheduledTime).toISOString(),
   };
 }
 
@@ -347,25 +346,27 @@ export function prepareForms(s: Settings, deps: PrepDeps): Promise<void> {
     for (;;) {
       again = false;
       const next = (await todo(s, deps)).find(({ row }) => !tried.has(row.id));
-      if (next) {
-        const { row, data } = next;
-        tried.add(row.id);
-        await inTurn(async () => {
-          if ((await store.listPreps()).some((p) => p.id === store.stableId(row))) return; // by the user meanwhile
-          let p: PreparedForm;
-          current = { id: row.id, name: nameOf(data) };
-          try {
-            p = await prepare(s, row, data, deps);
-          } catch (e) {
-            if (e instanceof CompanionOffline) return; // the answer needs the companion: tried again when it is on
-            void logProblem('form not prepared', e, { sessionId: store.stableId(row), site: hostOf(row.url) });
-            p = { id: store.stableId(row), at: new Date().toISOString(), status: 'failed', error: messageOf(e) };
-          } finally {
-            current = undefined;
-          }
-          await store.putPrep(p);
-        });
-      } else if (!again) return;
+      if (!next) {
+        if (again) continue;
+        return;
+      }
+      const { row, data } = next;
+      tried.add(row.id);
+      await inTurn(async () => {
+        if ((await store.listPreps()).some((p) => p.id === store.stableId(row))) return; // by the user meanwhile
+        let p: PreparedForm;
+        current = { id: row.id, name: nameOf(data) };
+        try {
+          p = await prepare(s, row, data, deps);
+        } catch (e) {
+          if (e instanceof CompanionOffline) return; // the answer needs the companion: tried again when it is on
+          void logProblem('form not prepared', e, { sessionId: store.stableId(row), site: hostOf(row.url) });
+          p = { id: store.stableId(row), at: new Date().toISOString(), status: 'failed', error: messageOf(e) };
+        } finally {
+          current = undefined;
+        }
+        await store.putPrep(p);
+      });
     }
   })().finally(() => {
     running = undefined;

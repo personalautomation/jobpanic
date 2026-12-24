@@ -230,10 +230,8 @@ function isTrap(el: HTMLElement, type: string): boolean {
   if (HONEYPOT.test(`${el.getAttribute('name') ?? ''} ${el.id}`)) return true;
   if (type === 'file' || type === 'combobox') return false;
   if (/^(?:text|email|url|tel|number|textarea|editor)$/.test(type)) return veiled(el);
-  if (shown(el) && !veiled(el)) return false;
-  const labels = [...((el as HTMLInputElement).labels ?? [])];
   const block = el.parentElement;
-  return ![...labels, ...(block && !block.matches('form, body') ? [block] : [])].some((x) => shown(x) && !veiled(x));
+  return ![el, ...((el as HTMLInputElement).labels ?? []), ...(block && !block.matches('form, body') ? [block] : [])].some((x) => shown(x) && !veiled(x));
 }
 
 function isField(el: HTMLElement, type: string): boolean {

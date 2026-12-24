@@ -693,7 +693,7 @@ function LaterList({ later, setLater }: { later: Record<string, Later>; setLater
   const [names, setNames] = useState<Record<string, string>>({});
   const ids = list.flatMap((l) => l.id ?? []).join(' ');
   useEffect(() => {
-    for (const id of ids.split(' ').filter(Boolean))
+    for (const id of ids.split(' ').filter((x) => x && !names[x]))
       void rememberedVacancy(id).then(
         (v) => v?.title && setNames((n) => ({ ...n, [id]: [v.title, v.company].filter(Boolean).join(' · ') })),
         (e) => logProblem('Hirify later not named', e),

@@ -3,7 +3,7 @@
 import { type AnalysisResult, type QuestionId, type Template, answerOf, appTemplate, failedFilters, strengthIds } from '../../shared/analysis.ts';
 import { notMineId } from '../../shared/config.ts';
 import { sameCompany } from '../../shared/company.ts';
-import { type MailKind, type MailRef, fromHirifyBot, inTelegram } from '../../shared/mail.ts';
+import { type MailKind, type MailRef, TELEGRAM_CHAT } from '../../shared/mail.ts';
 import { meetingEnd, meetingsOf, nextMeeting, tookPlace } from './meetings.ts';
 import { sumCosts } from '../../shared/price.ts';
 import { hasWords } from '../../shared/similarity.ts';
@@ -249,7 +249,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const about = main?.result.vacancy;
   const mail = [...(app?.mail ?? [])].sort((a, b) => a.date.localeCompare(b.date));
   // A recruiter's message in Telegram has no address, but a person wrote it; Hirify's bot there is a robot.
-  const person = (m: MailRef) => writerOf(m) === 'person' || (inTelegram(m.id) && !fromHirifyBot(m.id));
+  const person = (m: MailRef) => writerOf(m) === 'person' || m.id.startsWith(TELEGRAM_CHAT);
   const fromPerson = (m: MailRef) => m.kind !== 'received' && person(m);
   const { interviewAt, rejectedAt, appliedAt } = app ?? {};
   // An interview added by hand is an invitation too, from when it was added (shared/marks.ts handInvitedAt): it proves the sending,

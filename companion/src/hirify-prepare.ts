@@ -83,11 +83,6 @@ function nearOf(items: QueueItem[], d: { decided: Decisions; cursor?: string }):
   const shown = cursor >= 0 ? items[at] : undefined;
   return { shown, next: at < 0 ? [] : items.slice(at).filter((i) => i !== shown && open(i)).slice(0, AHEAD) };
 }
-/** How many of the next ones, one after another from the one shown, need no batch (a failed one is tried again when shown). */
-function readyAhead(next: QueueItem[], prepared: Record<string, Prepared>): number {
-  const gap = next.findIndex((i) => ['waiting', 'reading', 'analysing', undefined].includes(prepared[itemKey(i)]?.status));
-  return gap < 0 ? next.length : gap;
-}
 
 /**
  * What to work on, in order: the item shown and the next AHEAD ones not decided (never done, or asked again), then
@@ -97,13 +92,14 @@ function readyAhead(next: QueueItem[], prepared: Record<string, Prepared>): numb
 export function plan(items: QueueItem[], d: { decided: Decisions; cursor?: string }, prepared: Record<string, Prepared>, stale: (p: Prepared | undefined) => boolean, forced: Set<string>, batch: { on: boolean }): QueueItem[] {
   const open = isOpen(d.decided);
   const { shown, next } = nearOf(items, d);
-  const ready = readyAhead(next, prepared);
-  batch.on = ready < next.length && (batch.on || ready <= AHEAD_LOW);
-  const near = [...(shown ? [shown] : []), ...next.filter((i) => batch.on || forced.has(itemKey(i)) || !isNew(prepared[itemKey(i)]))];
+  // How many are ready one after another from the one shown (a failed one counts: it is tried again when shown); -1: all.
+  const ready = next.findIndex((i) => isNew(prepared[itemKey(i)]));
+  batch.on = ready >= 0 && (batch.on || ready <= AHEAD_LOW);
+  const near = [...(shown ? [shown] : []), ...next];
   // The one shown is prepared even when read or decided (it is on the screen); analysed again for a new prompt only when not decided.
   const needs = (i: QueueItem) => {
     const p = prepared[itemKey(i)];
-    return forced.has(itemKey(i)) || isNew(p) || (open(i) && stale(p));
+    return forced.has(itemKey(i)) || (isNew(p) && (i === shown || batch.on)) || (open(i) && stale(p));
   };
   const later = items.filter((i) => open(i) && !near.includes(i) && stale(prepared[itemKey(i)]));
   return [...near.filter(needs), ...later];

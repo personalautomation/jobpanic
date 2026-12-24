@@ -459,14 +459,15 @@ async function askUrlId(s: Settings, url: string, text: string, disputed = true)
 // ---- Forms prepared ahead (lib/form-prep.ts)
 
 function prepDeps(s: Settings): PrepDeps {
+  const isDecided = (a: { appliedAt?: string; outcome?: unknown }) => !!a.appliedAt || !!a.outcome;
   return {
     decided: async (id) => {
       const a = (await status(id)).application;
-      return !!a && (!!a.appliedAt || !!a.outcome);
+      return !!a && isDecided(a);
     },
     applications: async () => {
       const apps = (await store.getHistory())?.applications ?? [];
-      return apps.map((a) => ({ ids: a.sessionIds, accepted: !!a.readyAt && !a.appliedAt && !a.outcome, decided: !!a.appliedAt || !!a.outcome }));
+      return apps.map((a) => ({ ids: a.sessionIds, accepted: !!a.readyAt && !isDecided(a), decided: isDecided(a) }));
     },
     answer: async (system, user) => {
       // As with the analysis: what the API refuses to the browser is left to the companion.
