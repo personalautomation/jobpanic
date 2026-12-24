@@ -107,11 +107,11 @@ describe('missedLazy', () => {
 });
 
 describe('preparedFor', () => {
-  it('finds a field by its key, else by its question and type', () => {
+  it('finds a field by its key only: the same question of another section or number is another one', () => {
     const prepared = readFormAnswers([{ key: 'Apply | Email | email', section: 'Apply', question: 'Email', type: 'email', required: true }], [{ key: 'Apply | Email | email', answer: 'a@b.c', choices: [], confidence: 'sure', why: '' }]);
-    expect(preparedFor(prepared, { key: 'Apply | Email | email', question: 'Email', type: 'email' })?.answer).toBe('a@b.c');
-    expect(preparedFor(prepared, { key: 'Personal | Email | email', question: 'E-mail', type: 'email' })).toBeUndefined();
-    expect(preparedFor(prepared, { key: 'Personal | Email | email', question: 'email', type: 'email' })?.answer).toBe('a@b.c');
+    expect(preparedFor(prepared, { key: 'Apply | Email | email' })?.answer).toBe('a@b.c');
+    expect(preparedFor(prepared, { key: 'Reference | Email | email' })).toBeUndefined();
+    expect(preparedFor(prepared, { key: 'Apply | Email | email #2' })).toBeUndefined();
   });
 });
 

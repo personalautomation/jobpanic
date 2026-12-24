@@ -167,8 +167,7 @@ export function recordForms(): void {
           tried.add(f.field.key);
           did = true;
           if (hasAnswer(f.field.answer)) continue; // the site's own, a parsed resume, or the user's
-          // By its own key only: a question alone ("Attach") may be the letter's field too.
-          if (f.field.type === 'file' && resume?.key === p.key && f.field.key === p.key) {
+          if (f.field.type === 'file' && resume?.key === p.key) {
             putResume(f, resume);
             continue;
           }

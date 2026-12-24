@@ -141,13 +141,12 @@ export function pickOption(options: string[], answer: string): string | undefine
   return undefined;
 }
 
-/** The prepared field for one on the page now: by its key, else by its question and type (the headings may differ). */
-export function preparedFor(prepared: PreparedField[], live: Pick<FormField, 'key' | 'question' | 'type'>): PreparedField | undefined {
-  return (
-    prepared.find((p) => p.key === live.key) ??
-    prepared.find((p) => norm(p.question) === norm(live.question) && p.type === live.type && !!norm(live.question))
-  );
-}
+/**
+ * The prepared field for one on the page now: by its key only. The same question under another heading or number is another
+ * one ("Name" of a reference, a second "Select One"): not filled in, ✍ asks for it.
+ */
+export const preparedFor = (prepared: PreparedField[], live: Pick<FormField, 'key'>): PreparedField | undefined =>
+  prepared.find((p) => p.key === live.key);
 
 // ---- The model
 
