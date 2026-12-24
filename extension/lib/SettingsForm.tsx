@@ -9,6 +9,7 @@ import { HIRIFY_MCP, checkHirify } from './hirify.ts';
 import { type Settings, loadSettings, saveSettings } from './settings.ts';
 import { companionUp, configFromCompanion, pushSettings } from './companion.ts';
 import { syncMemory } from './engine-client.ts';
+import { AheadStatus } from './AheadStatus.tsx';
 import { TelegramSettings } from './TelegramSettings.tsx';
 import { BUILT_IN_CONFIG, loadUserConfig, saveUserConfig, storedConfig } from './user-config.ts';
 import { Field, Flag, MailEditor, ProfileEditor, ResumesEditor } from './ConfigEditor.tsx';
@@ -275,6 +276,7 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
             {tr(`Мастер-резюме: ${c.templates.map((t) => t.label).join(', ')}`, `Master resumes: ${c.templates.map((t) => t.label).join(', ')}`)}
           </Step>
         </ul>
+        <AheadStatus />
         <Field
           label={tr('Файл конфигурации', 'The configuration file')}
           help={tr(

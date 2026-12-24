@@ -19,7 +19,7 @@ import type { Settings } from './settings.ts';
 import type { SourceResult, WebSearch, WebVacancy } from '../../shared/source.ts';
 import type { MainUrl } from '../../shared/urls.ts';
 import type { UrlIdReply } from '../../shared/url-id.ts';
-import type { HirifyDecisions, HirifyProfile, Prepared } from '../../shared/hirify.ts';
+import type { AheadStatus, HirifyDecisions, HirifyProfile, Prepared } from '../../shared/hirify.ts';
 import type { Feedback } from '../../shared/feedback.ts';
 
 /** The ids an analysis is known by: its session's (`sessionId` of an answer, `id` of a saved one), and the browser's before the companion gave it one. */
@@ -485,6 +485,8 @@ export const pushSettings = (s: Settings) => request<{ saved: boolean }>(s, '/se
 /** The Hirify queue's state kept by the companion: what it prepared (no texts), the items read in the window, the item it shows. */
 export const hirifyPrepared = (s: Settings) =>
   request<HirifyDecisions & { prepared: Record<string, Omit<Prepared, 'read'> & { archived?: boolean; revealed?: boolean }>; ready: boolean }>(s, '/hirify/prepared', folders(s), getLang(), 15_000);
+/** The state of the queue prepared ahead (the settings page). */
+export const aheadStatus = (s: Settings) => request<AheadStatus>(s, '/hirify/status', {}, getLang(), 15_000);
 /** The window shows this vacancy: the companion prepares it and the next ones (`force`: analysed again). */
 export const hirifyPrepare = (s: Settings, key: string, force = false) => request<object>(s, '/hirify/prepare', { ...folders(s), key, force }, getLang(), 15_000);
 /** One item whole: what Hirify gave, and its analysis once done (one made ahead for it as new: `ahead`). */

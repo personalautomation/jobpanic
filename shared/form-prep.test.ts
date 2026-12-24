@@ -1,25 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { type PreparedForm, formPrompt, formSchema, missedLazy, pickOption, postingKey, prepForUrl, preparedFor, readFormAnswers, wantsPrep, wrongLanguage } from './form-prep.ts';
 
-const NOW = Date.parse('2026-12-15T12:00:00Z');
-const day = (n: number) => new Date(NOW - n * 86_400_000).toISOString();
-
 describe('wantsPrep', () => {
-  it('takes a recent analysis scoring above half, on a page that may lead to a form', () => {
-    expect(wantsPrep({ url: 'https://jobs.ashbyhq.com/acme/1', createdAt: day(1), score: 51 }, NOW)).toBe(true);
-    expect(wantsPrep({ url: 'https://hirify.me/jobs/1-pm', createdAt: day(1), score: 80 }, NOW)).toBe(true);
+  it('takes an analysis scoring above half, on a page that may lead to a form', () => {
+    expect(wantsPrep({ url: 'https://jobs.ashbyhq.com/acme/1', score: 51 })).toBe(true);
+    expect(wantsPrep({ url: 'https://hirify.me/jobs/1-pm', score: 80 })).toBe(true);
   });
-  it('leaves out half and below, old ones, LinkedIn and letters', () => {
-    expect(wantsPrep({ url: 'https://a.com/1', createdAt: day(1), score: 50 }, NOW)).toBe(false);
-    expect(wantsPrep({ url: 'https://a.com/1', createdAt: day(1) }, NOW)).toBe(false);
-    expect(wantsPrep({ url: 'https://a.com/1', createdAt: day(4), score: 90 }, NOW)).toBe(false);
-    expect(wantsPrep({ url: 'linkedin:123', createdAt: day(1), score: 90 }, NOW)).toBe(false);
-    expect(wantsPrep({ url: 'https://www.linkedin.com/jobs/view/123', createdAt: day(1), score: 90 }, NOW)).toBe(false);
-    expect(wantsPrep({ url: 'gmail:abc', createdAt: day(1), score: 90 }, NOW)).toBe(false);
-    // Wanted by the user ("↗ Apply", "Accept all changes"): whatever the score and the age, but still not LinkedIn.
-    expect(wantsPrep({ url: 'https://a.com/1', createdAt: day(10), score: 20, wanted: true }, NOW)).toBe(true);
-    expect(wantsPrep({ url: 'https://a.com/1', createdAt: day(1), wanted: true }, NOW)).toBe(true);
-    expect(wantsPrep({ url: 'https://www.linkedin.com/jobs/view/123', createdAt: day(1), wanted: true }, NOW)).toBe(false);
+  it('leaves out half and below, LinkedIn and letters', () => {
+    expect(wantsPrep({ url: 'https://a.com/1', score: 50 })).toBe(false);
+    expect(wantsPrep({ url: 'https://a.com/1' })).toBe(false);
+    expect(wantsPrep({ url: 'linkedin:123', score: 90 })).toBe(false);
+    expect(wantsPrep({ url: 'https://www.linkedin.com/jobs/view/123', score: 90 })).toBe(false);
+    expect(wantsPrep({ url: 'gmail:abc', score: 90 })).toBe(false);
+    // Wanted by the user ("↗ Apply", "Accept all changes"): whatever the score, but still not LinkedIn.
+    expect(wantsPrep({ url: 'https://a.com/1', score: 20, wanted: true })).toBe(true);
+    expect(wantsPrep({ url: 'https://a.com/1', wanted: true })).toBe(true);
+    expect(wantsPrep({ url: 'https://www.linkedin.com/jobs/view/123', wanted: true })).toBe(false);
   });
 });
 

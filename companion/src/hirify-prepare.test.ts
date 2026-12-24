@@ -19,7 +19,7 @@ vi.mock('./prompt.ts', () => ({ readRules: async () => m.rules }));
 vi.mock('./vacancy-match.ts', () => ({ savedSessions: () => m.sessions, findSession: () => null }));
 vi.mock('./saved-settings.ts', () => ({ savedSettings: () => ({ provider: 'api', model: 'm', effort: 'low', rootDir: m.root, uiLanguage: 'ru', hirifyKey: 'k' }) }));
 
-const { prepareHirify, readDecisions, readPrepared, writeDecisions } = await import('./hirify-prepare.ts');
+const { aheadStatus, prepareHirify, readDecisions, readPrepared, writeDecisions } = await import('./hirify-prepare.ts');
 
 const item = (messageId: number, slug: string) => ({ messageId, slug, at: `2026-12-09T08:${String(messageId).padStart(2, '0')}:00Z`, title: slug });
 const analysed = () => m.analyze.mock.calls.map((c) => (c[0] as { url: string }).url.split('/').pop());
@@ -64,13 +64,25 @@ it('without a cursor: from the first one open, never the messages read before; a
   expect(analysed()).toEqual(['4-job', '6-job', '7-job', '8-job', '9-job', '10-job', '11-job', '12-job', '13-job', '14-job']);
 });
 
+it('fills the part ahead in batches: nothing while more than 5 are ready, then up to 10 again', async () => {
+  m.items = Array.from({ length: 30 }, (_, k) => item(k + 1, `${k + 1}-job`));
+  await prepareHirify('1:1-job'); // 2-11 ready
+  await prepareHirify('5:5-job'); // 6 ready ahead
+  expect(m.analyze).toHaveBeenCalledTimes(11);
+  expect(aheadStatus()).toMatchObject({ settings: true, ready: 6, next: 10, open: 30, failed: 0 });
+  await prepareHirify('6:6-job'); // 5 ready ahead
+  expect(analysed().slice(11)).toEqual(['12-job', '13-job', '14-job', '15-job', '16-job']);
+  expect(aheadStatus()).toMatchObject({ ready: 10, next: 10 });
+  expect(aheadStatus().now).toBeUndefined();
+});
+
 it('going on in the window moves the part prepared; decided ones are passed', async () => {
   await prepareHirify('1:1-job');
   // Not mine and "Later" are the vacancies' own marks (user-marks.ts); only "read" is the window's.
   writeDecisions({ ...readDecisions(), seen: ['2:2-job'] });
   marks({ outcomes: { [page('1-job')]: { kind: 'notMine', at: 'x' } }, later: { [page('3-job')]: { at: 'x', title: '', url: page('3-job') } } });
-  await prepareHirify('4:4-job');
-  expect(analysed().slice(11)).toEqual(['12-job', '13-job', '14-job']);
+  await prepareHirify('6:6-job');
+  expect(analysed().slice(11)).toEqual(['12-job', '13-job', '14-job', '15-job']);
 });
 
 it('a new prompt: what was made ahead and not decided is analysed again (never as a repeat), what was decided is not', async () => {

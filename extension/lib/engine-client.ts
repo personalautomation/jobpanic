@@ -1,4 +1,4 @@
-import type { PreparedForm } from '../../shared/form-prep.ts';
+import type { FormsStatus, PreparedForm } from '../../shared/form-prep.ts';
 // The panel's side of the engine (lib/engine.ts runs in the background).
 import type { UrlIdReply } from '../../shared/url-id.ts';
 import { tr } from '../../shared/i18n.ts';
@@ -95,6 +95,8 @@ export type EngineRequest =
   | { op: 'form'; form: SavedForm }
   /** Prepare the forms of the analyses that want one (the timer, the Hirify window). */
   | { op: 'prepForms' }
+  /** What is prepared, on its way and waiting: the settings page. */
+  | { op: 'formsStatus' }
   /** "↗ Apply" in the Hirify window (id: session id or clientId): its form is prepared whatever its score. */
   | { op: 'prepFor'; id: string }
   | { op: 'prepIn'; tabId: number; url: string; id: string }
@@ -144,6 +146,7 @@ export const prepareFormFor = (id: string) => ask<void>({ op: 'prepFor', id }).c
 export const prepareFormIn = (tabId: number, url: string, id: string) => ask<void>({ op: 'prepIn', tabId, url, id }).catch((e) => logProblem('form not prepared', e));
 /** ✍ in the panel (lib/form-prep.ts answerHere): the form to fill in on the tab, null when it was left meanwhile. */
 export const answerFormIn = (tabId: number, url: string, id: string, others: string[]) => ask<PreparedForm | null>({ op: 'answerIn', tabId, url, id, others });
+export const formsStatus = () => ask<FormsStatus>({ op: 'formsStatus' });
 export const prepareFormsNow = () => ask<void>({ op: 'prepForms' }).catch((e) => logProblem('forms not prepared', e));
 /**
  * `analysis`: the session id or clientId of the analysis shown, when known (its own form only); `openedFor`: the analysis the

@@ -1,9 +1,9 @@
-// The background's side of the forms prepared ahead (shared/form-prep.ts, docs/forms.md): for each recent analysis with a
+// The background's side of the forms prepared ahead (shared/form-prep.ts, docs/forms.md): for each analysis with a
 // score above the threshold, not sent and without an outcome, it finds the employer's form, reads its fields in a
 // tab in the back, and has the model answer them. One at a time; each analysis once (a failure is kept, not
 // tried again by itself). Nothing is typed into the page here, and nothing is ever sent to the employer.
 import { oneByOne } from '../../shared/once.ts';
-import { type FormReply, type PreparedForm, askedFields, formPrompt, jobKey, mayPrep, prepForUrl, postingKey, preparedFor, readFormAnswers, resumeFieldOf, resumeNamed, wantsPrep } from '../../shared/form-prep.ts';
+import { type FormReply, type FormsStatus, type PreparedForm, askedFields, formPrompt, jobKey, prepForUrl, postingKey, preparedFor, readFormAnswers, resumeFieldOf, resumeNamed, wantsPrep } from '../../shared/form-prep.ts';
 import { config } from '../../shared/config.ts';
 import { matchAddress } from '../../shared/match.ts';
 import { getLang, tr } from '../../shared/i18n.ts';
@@ -27,10 +27,10 @@ export interface PrepDeps {
   /** The vacancy was sent or given an outcome: nothing to prepare. */
   decided: (id: string) => Promise<boolean>;
   /**
-   * Every application by the ids of all its analyses (one vacancy); `accepted`: its resume's changes were accepted lately
-   * and it is not sent yet (the user applies).
+   * Every application by the ids of all its analyses (one vacancy); `accepted`: its resume's changes were accepted
+   * and it is not sent yet (the user applies); `decided`: sent or given an outcome.
    */
-  applications: () => Promise<{ ids: string[]; accepted: boolean }[]>;
+  applications: () => Promise<{ ids: string[]; accepted: boolean; decided: boolean }[]>;
   /** The model's answers (from the browser with an API key, else by the companion). */
   answer: (system: string, user: string) => Promise<FormReply>;
 }
@@ -247,7 +247,18 @@ export async function wantPrep(id: string): Promise<void> {
   await browser.storage.local.set({ [WANTED]: { ...(await wantedIds()), [id]: new Date().toISOString() } });
 }
 
-/** The analyses to prepare now: wanted by the user, or recent and above the threshold; not prepared yet, not decided. */
+/** The scores read, by the analysis's id: they never change, and the whole history is looked at each time. */
+const scores = new Map<string, number | undefined>();
+async function scoreOf(id: string): Promise<number | undefined> {
+  if (!scores.has(id)) {
+    const data = await store.getAnswer(id);
+    if (!data?.result) return undefined; // not here yet
+    scores.set(id, data.result.score?.value);
+  }
+  return scores.get(id);
+}
+
+/** The analyses to prepare now: wanted by the user, or above the threshold; not prepared yet, not decided. */
 async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntry, 'data'>; data: MemoryEntry['data'] }[]> {
   const statusOf = new Map((await store.listPreps()).map((p) => [p.id, p.status]));
   const rows = (await store.listVacancies()) as Omit<MemoryEntry, 'data'>[];
@@ -256,7 +267,8 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
   // the user applying, as "Apply" is.
   const groupOf = new Map<string, number>();
   const accepted = new Set<string>();
-  (await deps.applications()).forEach((a, n) => a.ids.forEach((id) => (groupOf.set(id, n), a.accepted && accepted.add(id))));
+  const closed = new Set<string>();
+  (await deps.applications()).forEach((a, n) => a.ids.forEach((id) => (groupOf.set(id, n), a.accepted && accepted.add(id), a.decided && closed.add(id))));
   const idsOf = (row: Omit<MemoryEntry, 'data'>) => [row.id, ...(row.clientId ? [row.clientId] : [])];
   // One form a vacancy: its analyses are one by its application's group or its page (postingKey), and only the newest
   // one that can be prepared is (rows go newest first); none once one of them has its form (status ready).
@@ -281,13 +293,14 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
       continue;
     }
     const byUser = idsOf(row).some((id) => accepted.has(id) || id in wanted);
-    if (!(byUser || mayPrep(row))) continue; // the score is in the answer: read only for these
-    const data = await store.getAnswer(row.id);
-    if (!data?.result || !wantsPrep({ url: row.url, createdAt: row.createdAt, score: data.result.score?.value, wanted: byUser })) continue;
+    if (idsOf(row).some((id) => closed.has(id))) continue;
+    if (!wantsPrep({ url: row.url, score: byUser ? undefined : await scoreOf(row.id), wanted: byUser })) continue;
     // The user's own "Apply" is no passing over.
     const address = matchAddress(row);
     if (!byUser && address && (passed ??= await passedOver(s))(address)) continue;
-    if (await deps.decided(row.id)) continue;
+    if (await deps.decided(row.id)) continue; // marks still waiting too
+    const data = await store.getAnswer(row.id);
+    if (!data?.result) continue;
     keys.forEach((k) => taken.add(k));
     out.push({ row, data });
   }
@@ -296,6 +309,26 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
 
 let running: Promise<void> | undefined;
 let again = false;
+/** The analysis whose form is being prepared (`prepareForms`). */
+let current: { id: string; name: string } | undefined;
+const nameOf = ({ result: { vacancy: v } }: MemoryEntry['data']) => [v.position || v.title, v.company].filter(Boolean).join(' · ');
+
+/** The answers need the companion (the subscription, or no key) and it is off. */
+const noAnswers = async (s: Settings) => !(s.provider === 'api' && s.apiKey) && !(await companionUp(s, 0));
+
+/** The state shown on the settings page. */
+export async function formsStatus(s: Settings, deps: PrepDeps): Promise<FormsStatus> {
+  const [rows, preps, companionOff, alarm] = await Promise.all([todo(s, deps), store.listPreps(), noAnswers(s), browser.alarms?.get('form-prep')]);
+  const now = current;
+  const counts: FormsStatus['counts'] = { ready: 0, contacts: 0, noform: 0, skipped: 0, failed: 0 };
+  for (const p of preps) counts[p.status]++;
+  return {
+    ...(now && { now: now.name }),
+    waiting: rows.filter(({ row }) => row.id !== now?.id).map(({ data }) => nameOf(data)),
+    companionOff, counts,
+    ...(alarm && { nextAt: new Date(alarm.scheduledTime).toISOString() }),
+  };
+}
 
 /** Prepares what there is to prepare, one at a time; called again while it works, it looks once more at the end. */
 export function prepareForms(s: Settings, deps: PrepDeps): Promise<void> {
@@ -305,20 +338,22 @@ export function prepareForms(s: Settings, deps: PrepDeps): Promise<void> {
     return running;
   }
   running = (async () => {
-    // The answers need the companion (the subscription, or no key) and it is off: nothing is opened, all wait for it.
-    if (!(s.provider === 'api' && s.apiKey) && !(await companionUp(s, 0))) return;
+    if (await noAnswers(s)) return; // nothing is opened, all wait for the companion
     do {
       again = false;
       for (const { row, data } of await todo(s, deps)) {
         await inTurn(async () => {
           if ((await store.listPreps()).some((p) => p.id === store.stableId(row))) return; // by the user meanwhile
           let p: PreparedForm;
+          current = { id: row.id, name: nameOf(data) };
           try {
             p = await prepare(s, row, data, deps);
           } catch (e) {
             if (e instanceof CompanionOffline) return; // the answer needs the companion: tried again when it is on
             void logProblem('form not prepared', e, { sessionId: store.stableId(row), site: hostOf(row.url) });
             p = { id: store.stableId(row), at: new Date().toISOString(), status: 'failed', error: messageOf(e) };
+          } finally {
+            current = undefined;
           }
           await store.putPrep(p);
         });

@@ -941,3 +941,17 @@ describe('forms prepared ahead', () => {
     expect(prep.fields.map((f: any) => [f.answer, f.confidence])).toEqual([['me@example.com', 'sure'], ['No', 'sure'], [null, 'unknown']]);
   }, 20_000);
 });
+
+it('the forms status: the analyses above the score wait, those prepared are counted', async () => {
+  // The companion is off and nothing gives the answers (the subscription): what is to be prepared stays waiting.
+  stored.settings.provider = 'subscription';
+  const store = await import('./store.ts');
+  const at = new Date().toISOString();
+  const add = (id: string, url: string, score: number, createdAt = at) =>
+    store.remember([{ id, clientId: id, url, createdAt, description: 'x', data: { sessionId: id, result: { ...ANSWER, score: { value: score, points: [] } } } } as never]);
+  await add('A', 'https://acme.com/jobs/pm-1', 80, '2026-01-01T00:00:00Z'); // however old
+  await add('B', 'https://acme.com/jobs/pm-2', 40);
+  await add('C', 'https://acme.com/jobs/pm-3', 90);
+  await store.putPrep({ id: 'C', at, status: 'noform', woken: true });
+  expect(await engine.handle({ op: 'formsStatus' })).toMatchObject({ waiting: ['PM · Acme'], companionOff: true, counts: { ready: 0, noform: 1 } });
+});

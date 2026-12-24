@@ -39,10 +39,10 @@ recorded forms (77, 531 answers then) showed the usual questions repeat (name, c
 sponsorship, pay, notice, how heard, demographics: about 15%) and the rest are each asked once; so the usual ones come
 from the configuration's `applicationFacts` (drafted once from the recorded answers, edited in the settings: "Answers for
 application forms"), the rest are answered by the model from the facts, the profile, the resumes and the vacancy.
-- Which: an analysis scoring more than 50 (`PREP_MIN_SCORE`, the user's "more than half"), made in the last 3 days
-  (`PREP_DAYS`: no paid run over the history), or, whatever its score and age, one the user applies to (the user's decision,
+- Which: an analysis scoring more than 50 (`PREP_MIN_SCORE`, the user's "more than half"), however old (the user's
+  decision, 2026-12-24: no limit of days any more), or, whatever its score, one the user applies to (the user's decision,
   2026-12-15; not checked against the Hirify window's `passed`): «↗ Откликнуться» in the Hirify window (`prepFor` →
-  `wantPrep`, `prepWanted` in storage.local) or «Принять все правки», wherever pressed, in the last 3 days (`readyAt` in the
+  `wantPrep`, `prepWanted` in storage.local) or «Принять все правки», wherever pressed (`readyAt` in the
   browser's copy of the applications, `accepted` of `applications` in PrepDeps); one form a vacancy: its analyses
   are one by their application, any application, accepted or not (its `sessionIds`; the user's decision, 2026-12-15), or by their page (`jobKey`: `postingKey` when the posting's address names one job, `namesOneJob`), and only the newest that can be prepared is, none once
   one of them has its form (ready: a failed or formless try lets a newer analysis try again, never an older one; a skipped one holds none back); neither sent nor with an outcome, nor "Later", nor left in the Hirify window
@@ -65,6 +65,8 @@ application forms"), the rest are answered by the model from the facts, the prof
 - Forms are prepared one at a time, whoever asks (`inTurn`), so ✍ finds the one the background was just making and does not pay for it again.
 - When: after an analysis made in the browser, after each sync, when the Hirify window moves to a vacancy (the analyses the
   companion made ahead are taken in first: `/memory`), and every 10 minutes (`alarms`). One at a time, in the background.
+- Its state is on the settings' Start tab (`lib/AheadStatus.tsx`, `formsStatus`; laptop only): the form on its way, those waiting, how those tried went,
+  when the timer looks again. A form follows its analysis, so for Hirify's queue it goes no further ahead than the analyses do (docs/hirify.md: batches).
 - Where: a Hirify vacancy is revealed by the background (its own reveal, `hirifyAutoRevealed:<slug>` in storage.local,
   its `hirify.json` only with `auto` once the window shows it: the user's reveal decides the vacancy in the queue, this
   one does not; the window shows it as revealed all the same: contacts at once, "Apply" one click; docs/hirify.md), and its first link not on LinkedIn is the page; only

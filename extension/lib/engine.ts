@@ -8,9 +8,9 @@ import { type ModelResult, renderReport, resultSchema } from '../../shared/analy
 import { builtInRule, editRules, keepConfig, loadUserConfig, storedConfig } from './user-config.ts';
 import { config } from '../../shared/config.ts';
 import { boardCandidates } from './boards.ts';
-import { type ModelFormReply, PREP_DAYS, type PreparedForm, formSchema, prepForUrl } from '../../shared/form-prep.ts';
+import { type ModelFormReply, type PreparedForm, formSchema, prepForUrl } from '../../shared/form-prep.ts';
 import { ON_PHONE } from './platform.ts';
-import { type PrepDeps, answerHere, prepareForms, prepareInTab, wantPrep } from './form-prep.ts';
+import { type PrepDeps, answerHere, formsStatus, prepareForms, prepareInTab, wantPrep } from './form-prep.ts';
 import { type SentBefore, isNamed, sentTo } from '../../shared/company.ts';
 import { callApi, chatParams, checkRefusal } from '../../shared/api.ts';
 import { type Block, type Chat, type ChatContext, type ChatTurn, chatIntro, chatMessages, hasThinking, savedTurn } from '../../shared/chat.ts';
@@ -465,9 +465,8 @@ function prepDeps(s: Settings): PrepDeps {
       return !!a && (!!a.appliedAt || !!a.outcome);
     },
     applications: async () => {
-      const since = Date.now() - PREP_DAYS * 86_400_000;
       const apps = (await store.getHistory())?.applications ?? [];
-      return apps.map((a) => ({ ids: a.sessionIds, accepted: !!a.readyAt && Date.parse(a.readyAt) > since && !a.appliedAt && !a.outcome }));
+      return apps.map((a) => ({ ids: a.sessionIds, accepted: !!a.readyAt && !a.appliedAt && !a.outcome, decided: !!a.appliedAt || !!a.outcome }));
     },
     answer: async (system, user) => {
       // As with the analysis: what the API refuses to the browser is left to the companion.
@@ -813,6 +812,7 @@ export async function handle(m: EngineRequest): Promise<unknown> {
       case 'web': return searchWebOnce(s, m.id, m.vacancy);
       case 'form': return store.putForm(m.form).then(flushForms);
       case 'prepForms': return prepNow(s);
+      case 'formsStatus': return formsStatus(s, prepDeps(s));
       // The analysis may have come from the companion just now (made ahead): memory first, as the timer does.
       case 'prepFor': return wantPrep(m.id).then(() => prepNow(s));
       case 'prepIn': return keepAwake(() => prepareInTab(m.tabId, m.url, m.id, prepDeps(s))).then(() => undefined, (err) => logProblem('form not prepared in its tab', err instanceof CompanionOffline ? withDetails(err, { expected: true }) : err, { sessionId: m.id }));

@@ -77,6 +77,30 @@ export interface HirifyDecisions {
 
 /** How many vacancies after the one shown are prepared ahead (the user's decision, 2026-12-09: not the whole queue). */
 export const AHEAD = 10;
+/**
+ * They are prepared in batches (the user's decision, 2026-12-24): only once no more than this many are ready ahead, the
+ * next ones up to `AHEAD` are.
+ */
+export const AHEAD_LOW = 5;
+
+/** The state of the queue prepared ahead, for the settings page (`/hirify/status`). */
+export interface AheadStatus {
+  /** Nothing is prepared without: the settings sent by the extension; Hirify's key and Telegram (letters are, all the same). */
+  settings: boolean;
+  hirifyKey: boolean;
+  telegram: boolean;
+  /** When the queue was last read; absent: not since the companion's start. `error`: it could not be read then. */
+  readAt?: string;
+  error?: string;
+  /** The vacancy on its way now. */
+  now?: { title: string; status: 'reading' | 'analysing' };
+  /** Not decided in the whole queue. */
+  open: number;
+  /** Ready one after another from the one shown, of the next `AHEAD` (`next`: fewer at the queue's end). */
+  ready: number;
+  next: number;
+  failed: number;
+}
 
 /**
  * An item of the queue as the companion prepares it (a row of its database: companion/src/hirify-prepare.ts): only what belongs to the item

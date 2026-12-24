@@ -143,14 +143,13 @@ export function phoneRoutes(app: Hono): void {
 
   /**
    * The forms prepared ahead (docs/forms.md) by the laptop's browser, ready ones, sent with each of its syncs; the phone
-   * reads them to show their answers to copy. A month at most: the vacancy is long gone then.
+   * reads them to show their answers to copy, however old (the user's decision, 2026-12-24).
    */
   app.post('/form-preps', async (c) => {
     const { preps } = await c.req.json<{ preps: PreparedForm[] }>();
     if (!Array.isArray(preps)) return c.json({ error: tr('нет списка форм', 'no list of forms') }, 400);
-    const since = Date.now() - 30 * 86_400_000;
     const all = { ...readDoc<Record<string, PreparedForm>>(PREPS), ...Object.fromEntries(preps.filter((p) => p?.id && p.status === 'ready').map((p) => [p.id, p])) };
-    writeDoc(PREPS, Object.fromEntries(Object.entries(all).filter(([, p]) => Date.parse(p.at) > since)));
+    writeDoc(PREPS, all);
     return c.json({ ok: true });
   });
   app.post('/form-preps/list', (c) => c.json({ preps: Object.values(readDoc<Record<string, PreparedForm>>(PREPS) ?? {}).filter((p) => !wrongLanguage(p)) }));

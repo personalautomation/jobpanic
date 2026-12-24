@@ -58,8 +58,9 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   an application (`vacancyLink`): it names the user's mailbox.
 - The queue prepared ahead (the user's decisions, 2026-12-09; `companion/src/hirify-prepare.ts`): the companion reads and
   analyses the vacancy the window shows and the next `AHEAD` (10) not decided (Hirify's and the letters), one at a time, so
-  the window shows each one ready. Not the whole queue: the prompt may be tuned meanwhile. The window moves that part: each
-  vacancy it shows is the `cursor` (`/hirify/prepare`), and going on prepares one more. Also a minute after the companion's
+  the window shows each one ready. In batches (the user's decision, 2026-12-24): the next ones are prepared only once `AHEAD_LOW` (5) or
+  fewer are ready ahead, then up to 10 again; the one shown, ↻ and a changed prompt do not wait for a batch. Not the whole queue: the prompt may be tuned meanwhile. The window moves that part: each
+  vacancy it shows is the `cursor` (`/hirify/prepare`), and going on prepares the next batch when it is due. Also a minute after the companion's
   start, every 15 minutes and when the settings come, with the cursor saved (without one, or one that left the queue: from
   the first vacancy open, never the messages read before), also with Chrome closed. It keeps the extension's
   settings for that (`~/.config/jobpanic/settings.json`, 600: the analysis's settings, the Claude and Hirify keys; sent by
@@ -83,6 +84,8 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   a DOM (`textOfPage`). Nothing is decided by it: the vacancy stays unread, and its q1 "no" decides nothing until the
   window has shown it; an analysis made ahead for this very page is given as new (no repeat, no "Duplicate" suggested:
   `/hirify/item`), and it is on the dashboard and in History (☰) only once shown.
+- The settings' Start tab shows its state (`lib/AheadStatus.tsx`, `/hirify/status`, `aheadStatus`): the one on its way, how many are ready ahead, not decided
+  and failed, when the queue was last read and why it could not be. From the queue as last read: showing it asks neither Telegram nor Hirify.
 - The dashboard's "Applications by day" (docs/dashboard.md) reads when each vacancy of the bot's alerts came over its days, read or not
   (`hirifyArrivals` in telegram.ts, `/hirify/arrivals`: only the times, never the texts; reading only, no "read" mark; null without Telegram).
 - Applications sent through Hirify (the user's decisions, 2026-12-03): on each mail check the extension reads them (`hirifyApplications`, free:

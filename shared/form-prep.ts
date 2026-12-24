@@ -9,8 +9,6 @@ import { FORM_SUFFIX, PAGE_EXT, canonicalUrl, hostOf, isLinkedIn, namesOneJob } 
 
 /** Prepared only above it (the user's decision, 2026-12-15: "more than half"). */
 export const PREP_MIN_SCORE = 50;
-/** Only analyses this recent: no paid run over the whole history when the feature starts. */
-export const PREP_DAYS = 3;
 /** Fields of one form sent to the model at most (a Workday form can have 140, most of them its history). */
 const PREP_MAX_FIELDS = 80;
 
@@ -55,29 +53,37 @@ export interface PreparedForm {
   costUsd?: number | null;
 }
 
+/** The state of the forms prepared ahead, for the settings page. */
+export interface FormsStatus {
+  /** The form on its way now. */
+  now?: string;
+  /** The vacancies whose form is to be prepared, the next first (`now` left out). */
+  waiting: string[];
+  /** The answers need the companion and it is off: all wait. */
+  companionOff: boolean;
+  /** All tried, by how it went. */
+  counts: Record<PrepStatus, number>;
+  /** When the timer looks again. */
+  nextAt?: string;
+}
+
 /** The analysis as the background has it: enough to choose and to answer. */
 interface PrepCandidate {
   url: string;
-  createdAt: string;
   score?: number;
   /**
    * The user is applying: pressed "↗ Apply" in the Hirify window or "Accept all changes" (the user's decision,
-   * 2026-12-15): prepared whatever the score and the age.
+   * 2026-12-15): prepared whatever the score.
    */
   wanted?: boolean;
 }
 
 /**
  * Whether an analysis gets a form prepared: a page that may lead to a form, and either wanted by the user or with a
- * score above the threshold and recent.
+ * score above the threshold, however old (the user's decision, 2026-12-24).
  */
-export function wantsPrep(a: PrepCandidate, now = Date.now()): boolean {
-  if (a.wanted) return formPage(a.url);
-  return typeof a.score === 'number' && a.score > PREP_MIN_SCORE && mayPrep(a, now);
-}
-/** The part of `wantsPrep` known without the analysis's answer: recent, and a page that may lead to a form. */
-export function mayPrep(a: Pick<PrepCandidate, 'url' | 'createdAt'>, now = Date.now()): boolean {
-  return now - Date.parse(a.createdAt) <= PREP_DAYS * 86_400_000 && formPage(a.url);
+export function wantsPrep(a: PrepCandidate): boolean {
+  return formPage(a.url) && (!!a.wanted || (typeof a.score === 'number' && a.score > PREP_MIN_SCORE));
 }
 /** Not a letter, not LinkedIn (it fights scraping). */
 const formPage = (url: string) => !!url && !url.startsWith('gmail:') && !url.startsWith('linkedin:') && !isLinkedIn(url);
@@ -122,7 +128,7 @@ export const wrongLanguage = (p: PreparedForm) =>
 
 /**
  * No form found in the days before the parts of a page that load only once seen were loaded too (2026-12-24, Teamtailor):
- * counts as not tried, so it is looked for once more (the user's decision: of the last 3 days). Not needed after 2027-01.
+ * counts as not tried, so it is looked for once more (the user's decision: those since 21 December). Not needed after 2027-01.
  */
 export const missedLazy = (p: PreparedForm) => p.status === 'noform' && !p.woken && p.at >= '2026-12-21';
 

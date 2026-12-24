@@ -11,7 +11,7 @@ import { type Folders, type Settings, masterCvDirOf, rootDirOf, sessionsDirOf, j
 import { applyOnHirify, coverLetter } from '../hirify-apply.ts';
 import { PASSED_MAX, type Prepared, messageOfKey, slugOfKey } from '../../../shared/hirify.ts';
 import { canonicalUrl } from '../../../shared/urls.ts';
-import { prepareHirify, readDecisions, readPrepared, writeDecisions } from '../hirify-prepare.ts';
+import { aheadStatus, prepareHirify, readDecisions, readPrepared, writeDecisions } from '../hirify-prepare.ts';
 import { saveSettings, savedSettings } from '../saved-settings.ts';
 import { markShown } from '../sessions.ts';
 import { findMatches, savedSessions } from '../vacancy-match.ts';
@@ -88,6 +88,9 @@ export function hirifyRoutes(app: Hono) {
     const prepared = readPrepared();
     return { prepared: Object.fromEntries(Object.entries(prepared).map(([k, p]) => [k, brief(p, sessionsDirOf(b))])), ...readDecisions(), ready: !!savedSettings() };
   }));
+
+  /** The queue prepared ahead, for the settings page: what is ready, on its way, failed. */
+  app.post('/hirify/status', jsonOr400(async () => aheadStatus()));
 
   /** The window shows this item: it and the next ones are prepared (`force`: analysed again, ↻). */
   app.post('/hirify/prepare', jsonOr400(async (c) => {
