@@ -215,7 +215,7 @@ export async function answerHere(tabId: number, url: string, id: string, others:
       : await answered(row, data, deps, { fields, url, text: frames.map((f) => f.text).join('\n') }, url, known);
     const knownResume = known && resumeFieldOf(known);
     // The resume's field under a heading that changed has a new key: the one on this page wins over one that is not.
-    const resumeKey = all.some((f) => f.key === knownResume) ? knownResume : p.resumeKey || knownResume;
+    const resumeKey = all.some((f) => f.key === knownResume) ? knownResume : p.resumeKey || knownResume || ''; // '' none: undefined would make `resumeFieldOf` guess
     const form = known ? { ...known, fields: [...(known.fields ?? []), ...p.fields!], resumeKey, costUsd: (known.costUsd ?? 0) + (p.costUsd ?? 0) } : p;
     // A few fields may be a sign-in or a subscription: filled in, but not kept as the analysis's form.
     if (known || isForm(all)) await store.putPrep(form);

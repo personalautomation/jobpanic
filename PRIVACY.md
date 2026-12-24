@@ -85,7 +85,7 @@ For a vacancy whose analysis scores above 50 (not on LinkedIn), its application 
   When you are applying ("Apply", "Accept all changes"), the form is prepared whatever the score; "Apply" on the
   vacancy's page does it in the tab it opens. ✍ in the panel reads the form on the tab you are on and presses nothing there.
 - **Claude** gets the form's questions and that text (to answer in the page's language) with your "Answers for application forms", your profile and resumes and the
-  vacancy, and answers them. The answers are kept in the browser on your computer and in the companion's database
+  vacancy, and, for more fields of the same form (✍), its own earlier answers there, and answers them. The answers are kept in the browser on your computer and in the companion's database
   (for the phone, which shows them to copy), and put into the form only when you open it with the panel; the form is
   never sent by JobPanic.
 

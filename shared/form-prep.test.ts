@@ -116,12 +116,12 @@ describe('preparedFor', () => {
 });
 
 describe('the answers given before', () => {
-  it('go to the model with their sections, without the ones not known; none, no block', () => {
+  it('go to the model by their keys, without the ones not known; none, no block', () => {
     const f = (question: string, section = '') => ({ key: `${section} | ${question} | text`, section, question, type: 'text' as const, required: true });
     const before = readFormAnswers([f('Name', 'Personal'), f('Salary')], [{ key: 'Personal | Name | text', answer: 'Ann', choices: [], confidence: 'sure', why: '' }]);
     const user = (b?: typeof before) => formPrompt({ facts: '', profile: 'p', vacancy: { company: 'A', title: 'B', text: '', url: 'https://a.com' }, page: '', fields: [f('Name', 'Reference')], before: b, lang: 'en' }).user;
     const block = user(before).match(/<answered_before>\n([^]*?)\n<\/answered_before>/)?.[1];
-    expect(JSON.parse(block!)).toEqual([{ section: 'Personal', question: 'Name', answer: 'Ann' }]);
+    expect(JSON.parse(block!)).toEqual([{ key: 'Personal | Name | text', answer: 'Ann', confidence: 'sure' }]);
     expect(user()).not.toContain('<answered_before>');
   });
 });
