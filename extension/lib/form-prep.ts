@@ -58,6 +58,9 @@ async function scanTab(tabId: number, click?: number): Promise<FrameScan[]> {
   return found.flatMap((f) => (f.result ? [{ ...(f.result as PrepScan), frameId: f.frameId }] : []));
 }
 
+/** Not typed: a page often has one of them set by itself (its language, a ticked box). */
+const CHOSEN = ['select', 'combobox', 'radio', 'checkbox', 'checkboxes', 'buttons'];
+
 /**
  * The form's fields on the page, following its "Apply" button up to twice; empty when there is none. `text`: what every
  * page on the way says (the form's own may hold labels only). `inUse`: the tab the user works in, never led away from
@@ -78,9 +81,9 @@ async function findForm(tabId: number, inUse = false): Promise<{ fields: PrepSca
     const url = (await browser.tabs.get(tabId)).url ?? '';
     if (forms.length) return { fields: forms.flatMap((f) => f.fields), url, text };
     const way = frames.find((f) => f.frameId === 0 && f.apply) ?? frames.find((f) => f.apply);
-    if (!way?.apply || hop >= 2) return { fields: [], url, text };
+    const typed = inUse && frames.some((f) => f.fields.some((x) => !CHOSEN.includes(x.type) && hasAnswer(x.answer)));
+    if (!way?.apply || hop >= 2 || typed) return { fields: [], url, text };
     if (way.apply.href) {
-      if (inUse && frames.some((f) => f.fields.some((x) => hasAnswer(x.answer)))) return { fields: [], url, text };
       await browser.tabs.update(tabId, { url: way.apply.href });
       await waitForLoad(tabId, LOAD_MS, url);
     } else {
@@ -157,7 +160,7 @@ async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'
 /**
  * «↗ Откликнуться» of the vacancy's page (the user's decision, 2026-12-18), and ✍ in the panel (2026-12-24): the form is read in the tab the user opened,
  * no window of its own, no reveal, whatever the score; its answers kept for analysis `id`, the one the tab was opened for
- * (`OpenedFrom`), so its panel fills them in. Nothing when that analysis already has a form for this page, or the browser
+ * (`OpenedFrom`), so its panel fills them in. Nothing when that analysis already has a form for this page; an error when the browser
  * does not have it; kept only when a form is found.
  */
 export async function prepareInTab(tabId: number, start: string, id: string, deps: PrepDeps, inUse = false): Promise<void> {

@@ -8,6 +8,7 @@ import { CompanionOffline, type LaptopFill, fillOnLaptop, laptopFill, reportLapt
 import { loadSettings } from '../../lib/settings.ts';
 import { type FormsWatch, watchForms } from '../../lib/forms.ts';
 import { type Confidence, type PreparedForm, prepCounts, postingKey, prepForUrl, prepSite, resumeFieldOf } from '../../../shared/form-prep.ts';
+import { sameCompany } from '../../../shared/company.ts';
 import { canonicalUrl, hostOf, isLinkedIn } from '../../../shared/urls.ts';
 import { PHONE_FILL, TAB_ID } from './tab.ts';
 import { messageOf } from '../../../shared/problems.ts';
@@ -47,6 +48,10 @@ export function useForms() {
   const asked = useRef(new Set<string>());
   const tabRaw = useRef('');
   const prepNow = useRef<PreparedForm | undefined>(undefined);
+  /** The analysis shown when `prepNow` came. */
+  const prepOf = useRef<FormOwner | undefined>(undefined);
+  /** The resume's PDF is being asked for (`attachResume`). */
+  const resumeAsked = useRef(false);
   const onVacancy = useRef(false);
   // Read by the recorder's messages, never shown.
   const now = useRef<{ tabUrl: string; analysed: string; owner?: FormOwner; openedFor?: string; forms: typeof forms }>({ tabUrl: '', analysed: '', forms: [] });
@@ -82,6 +87,7 @@ export function useForms() {
     // The companion resolves a clientId (a prep made before it had the analysis); one starting is waited for.
     const waits = accepted ? RESUME_AGAIN_S : [];
     const stale = () => run !== resumeRun.current || !watch.current || !here(p);
+    resumeAsked.current = true;
     void (async () => {
       for (let n = 0; ; n++) {
         try {
@@ -95,7 +101,7 @@ export function useForms() {
         await new Promise((r) => setTimeout(r, waits[n]! * 1000));
         if (stale()) return;
       }
-    })();
+    })().finally(() => run === resumeRun.current && (resumeAsked.current = false));
   }, []);
   useEffect(() => (TAB_ID ? onAccepted(() => attachResume(true)) : undefined), [attachResume]);
 
@@ -128,7 +134,7 @@ export function useForms() {
           // The tab has moved on meanwhile: this form is not its page's.
           if (!watch.current || tabRaw.current !== url) return void asked.current.delete(url);
           setPrep((was) => was ?? p);
-          prepNow.current ??= p;
+          if (!prepNow.current) [prepNow.current, prepOf.current] = [p, now.current.owner];
           onVacancy.current = here(prepNow.current);
           watch.current.fill(p.fields);
           attachResume();
@@ -154,25 +160,28 @@ export function useForms() {
       const at = async () => (await browser.tabs.get(TAB_ID!)).url ?? '';
       const url = await at();
       if (isLinkedIn(url) || isGmail(url)) return say({ text: tr('На LinkedIn и в Gmail формы не заполняю.', 'I do not fill in forms on LinkedIn or in Gmail.') });
-      // The one filled in here already, also when ↻ made a new analysis since.
-      let p: PreparedForm | null | undefined = here(prepNow.current) ? prepNow.current : await formPrepFor(url, owner.id, openedFor);
+      // The one filled in here already, also when ↻ made a new analysis of the vacancy since; not another vacancy's on
+      // the same address (a board of one page).
+      const was = prepOf.current;
+      const same = !!was && was.title === owner.title && sameCompany(was.company, owner.company);
+      let p = (await formPrepFor(url, owner.id, openedFor)) ?? (same && here(prepNow.current) ? prepNow.current : undefined);
       if (!p?.fields) {
         if (!sure && postingKey(url) !== postingKey(analysed))
           return say({ text: tr(`На вкладке другая страница. Это форма вакансии ${q(owner.title)} (${owner.company})?`, `The tab shows another page. Is this the form of ${q(owner.title)} (${owner.company})?`), ask: true });
-        const failed = await prepareFormIn(TAB_ID, url, owner.id, true);
+        // For the analysis the tab was opened for, when there is one: its form may be on its way already, not paid twice.
+        const failed = await prepareFormIn(TAB_ID, url, openedFor ?? owner.id, true);
         // Its "Apply" may have led the tab to the form's own page.
         const there = await at();
-        p = await formPrepFor(there, owner.id, openedFor);
+        p = (await formPrepFor(there, owner.id, openedFor)) ?? undefined;
         if (!p?.fields) return say(failed ? { text: failed, error: true } : { text: tr('Форму (от трёх полей) на этой странице не нашёл. Откройте её и нажмите ✍ ещё раз.', 'No form (of three fields or more) found on this page. Open it and press ✍ again.') });
         tabRaw.current = there;
       }
       if (now.current.owner?.id !== owner.id) return; // another vacancy is shown meanwhile
-      const known = p === prepNow.current;
       setPrep(p);
-      prepNow.current = p;
+      [prepNow.current, prepOf.current] = [p, owner];
       onVacancy.current = here(p);
       watch.current?.fill(p.fields!, true);
-      if (!known) attachResume(); // else it is on its way already
+      if (!resumeAsked.current) attachResume(); // an accept's tries go on
     } catch (e) {
       void logProblem('form not filled in', e);
       say({ text: messageOf(e), error: true, reload: e instanceof OldBackground });

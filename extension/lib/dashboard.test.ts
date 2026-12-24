@@ -219,6 +219,8 @@ it('says whose move it is by what the letters ask, and keeps an interview ahead 
   const receipt = { ...letter('received', 18, 'no-reply@ats.com'), asks: false };
   expect(one({ mail: [link, receipt] })).toMatchObject({ turn: 'me', todo: 'reply' });
   expect(one({ mail: [link, { ...letter('other', 18), asks: false }] }).turn).toBe('them');
+  // The step done, "them" set by hand: the receipt after it changes nothing.
+  expect(one({ mail: [link, { ...receipt, date: at(19) }], turn: { kind: 'them', at: at(18) } }).turn).toBe('them');
 });
 
 it('finds the interview ahead: the time named last, unless it passed or one took place since', () => {

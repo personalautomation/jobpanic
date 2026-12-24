@@ -275,7 +275,8 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     ...analyses.map((x) => ({ at: x.createdAt, what: 'analysis' as const })),
     ...notes.map((n) => ({ at: n.at, what: 'note' as const })),
   ];
-  // An automatic receipt that asks for nothing settles nothing: "Complete the application", its receipt 19 s later (the user, 2026-12-24).
+  // An automatic receipt that asks for nothing settles nothing: "Complete the application", its receipt 19 s later; nor does a later one,
+  // however late: the user clears it by hand (the letter's toggle, "Ждём их" or a note; their decision, 2026-12-24).
   const lastLetter = mail.filter((m) => m.kind !== 'received' || asksOf(m)).at(-1);
   // A person wrote or an interview, even if "sent" is not known: the company's move too (the user's decision, 2026-12-08:
   // what goes on has whose move it is, so it is never "Not decided"; any other letter is on a draft, the user's move).
@@ -290,9 +291,11 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const past = newest(meetings.filter((m) => m.held || meetingEnd(m.time) < now).map((m) => ({ at: new Date(m.held || !m.time ? Date.parse(m.at) : meetingEnd(m.time)).toISOString() })))?.at ?? '';
   const reply = !resolution && !!lastLetter && asks(lastLetter) && lastLetter.date > past && !(notes[0] && notes[0].at > lastLetter.date);
   const own = meeting ? 'meeting' : reply ? 'reply' : phase === 'draft' ? 'draft' : undefined;
-  // The user's word holds until something comes or is marked after it.
-  const news = newest([{ at: appliedAt ?? '' }, { at: interviewAt ?? '' }, { at: rejectedAt ?? '' }, { at: past }, ...mail.map((m) => ({ at: m.date }))])!.at;
-  const byHandTurn = !resolution && (sent || !!app) && app?.turn && app.turn.at > news ? app.turn.kind : undefined;
+  // The user's word holds until something comes (but such a receipt) or is marked after it.
+  const marksAt = [{ at: appliedAt ?? '' }, { at: interviewAt ?? '' }, { at: rejectedAt ?? '' }, { at: past }];
+  const told = newest([...marksAt, { at: lastLetter?.date ?? '' }])!.at;
+  const news = newest([...marksAt, { at: mail.at(-1)?.date ?? '' }])!.at;
+  const byHandTurn = !resolution && (sent || !!app) && app?.turn && app.turn.at > told ? app.turn.kind : undefined;
   const turn: Turn | undefined = resolution ? undefined : (byHandTurn ?? (meeting && !meeting.by ? 'meeting' : own ? 'me' : open ? 'them' : undefined));
   const heard = newest([{ at: news }, ...(byHandTurn ? [{ at: app!.turn!.at }] : [])])!.at;
   const waitingDays = open && (turn === 'them' || turn === 'both') && heard ? Math.max(0, Math.floor((now - Date.parse(heard)) / DAY)) : undefined;
