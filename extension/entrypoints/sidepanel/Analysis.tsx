@@ -155,6 +155,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
           wordLink={app?.cvWordLink}
           likely={!app?.cvFile && likelyAction(d, v, app, state.at, archived) === 'apply'}
           other={app?.status === 'applied' ? undefined : otherTemplate}
+          chosen={current === cvTemplate(r) ? undefined : current}
           onReady={setApp}
         />
       )

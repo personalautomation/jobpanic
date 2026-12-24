@@ -43,7 +43,7 @@ const maybeOf = (id: QuestionId): string | undefined => {
  * One question: the summary is "N. question **answer** — NN%", the justification sits in a collapsed
  * <details>, opened by default when unsure (and always for q10). Only the answer is bold.
  */
-export function Line({ id, a, extra, aside, below, far }: {
+export function Line({ id, a, extra, aside, chosen, below, far }: {
   id: QuestionId;
   a: Answer;
   /** The pay far below the minimum: red, not orange. */
@@ -51,6 +51,8 @@ export function Line({ id, a, extra, aside, below, far }: {
   extra?: React.ReactNode;
   /** Right before the answer, always on its line. */
   aside?: React.ReactNode;
+  /** The user took another answer (the resume's template): shown in place of the model's, which is in its tooltip. */
+  chosen?: string;
   below?: React.ReactNode;
 }) {
   const word = answerWord(id, a);
@@ -69,7 +71,9 @@ export function Line({ id, a, extra, aside, below, far }: {
           </span>
           <span className="a">
             {aside}
-            {word && <b className={cls} title={maybe ? maybeText : far ? tr('Зарплата намного ниже минимума', 'The pay is far below the minimum') : undefined}>{word}</b>} <span className={pct < LOW_CONFIDENCE ? 'lowconf' : 'muted'}>{pct}%</span>
+            {chosen ? (
+              <span title={tr(`Ваш выбор. Модель: ${word} ${pct}%`, `Your choice. The model: ${word} ${pct}%`)}><b className={cls}>{chosen}</b> <span className="muted">✓ {tr('выбрано', 'chosen')}</span></span>
+            ) : <>{word && <b className={cls} title={maybe ? maybeText : far ? tr('Зарплата намного ниже минимума', 'The pay is far below the minimum') : undefined}>{word}</b>} <span className={pct < LOW_CONFIDENCE ? 'lowconf' : 'muted'}>{pct}%</span></>}
           </span>
         </summary>
         <Disputable field={id} className="why">
@@ -86,7 +90,7 @@ export function Line({ id, a, extra, aside, below, far }: {
  * opens it in Word for review. Then "accept all" finalizes it: no tracked changes left, tracking off, saved.
  * The small red ⇄ before the answer does the same from the other template (`other`; none once the application is sent).
  */
-export function CvLine({ a, below, sessionId, file, made: madeBefore, wordLink, other, onReady, likely }: {
+export function CvLine({ a, below, sessionId, file, made: madeBefore, wordLink, other, chosen, onReady, likely }: {
   a: Answer;
   /** Applying is the likely next step (lib/likely.ts): the link pulses. */
   likely?: boolean;
@@ -98,6 +102,8 @@ export function CvLine({ a, below, sessionId, file, made: madeBefore, wordLink, 
   /** The copy is in OneDrive: Word on the phone edits it there (docs/mobile.md). */
   wordLink?: string;
   other?: CvTemplate;
+  /** The resume's template when the user took another than the model's. */
+  chosen?: CvTemplate;
   onReady: (a: Application) => void;
 }) {
   const [msg, setMsg] = useState('');
@@ -180,7 +186,7 @@ export function CvLine({ a, below, sessionId, file, made: madeBefore, wordLink, 
       ⇄{templateLabel(other)}
     </button>
   );
-  return <Line id={config().templateQuestion.id} a={a} extra={link} aside={switchButton} below={below} />;
+  return <Line id={config().templateQuestion.id} a={a} extra={link} aside={switchButton} chosen={chosen && templateLabel(chosen)} below={below} />;
 }
 
 /** Accept All Changes and Stop Tracking + save; pale green with a check once accepted (done, no call to act) (readyAt is set only then). */
