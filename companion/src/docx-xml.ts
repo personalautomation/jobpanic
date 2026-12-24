@@ -459,11 +459,11 @@ export function setPositionSection(
 /**
  * The position as plain text for the resume header (P-1 in spirit: nothing special goes into the
  * resume): no tabs, line breaks, control characters, emoji or symbols, no "|" (it separates name and
- * role in the header), no quotes or brackets; letters, digits and the punctuation of job titles stay
+ * role in the header; it and a long dash between words become " - "), no quotes or brackets; letters, digits and the punctuation of job titles stay
  * ("C# Developer", "R&D Lead (AI)", "Front-end / Mobile").
  */
 export function plainTitle(title: string): string {
-  let t = title.normalize('NFC').replace(/[^\p{L}\p{M}\p{N} \-&/,.()+#':’]/gu, ' ');
+  let t = title.normalize('NFC').replace(/\s+[–—|]\s+/g, ' - ').replace(/[^\p{L}\p{M}\p{N} \-&/,.()+#':’]/gu, ' ');
   // Brackets emptied by the removal go, also nested ones; no space just inside a bracket.
   for (let prev = ''; prev !== t; ) (prev = t), (t = t.replace(/\(\s*\)/g, ' '));
   t = t.replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
@@ -474,7 +474,7 @@ export function plainTitle(title: string): string {
 }
 
 const ROLE_WORD = /^(?:manager|lead|leader|director|head|vp|president|chief|officer|c[teiop]o|owner|master|coach|coordinator|co-ordinator|consultant|specialist|analyst|architect|engineer|developer|advisor|expert|partner|facilitator|administrator|pm)s?$/i;
-const LEVEL = /^(?:senior|sr\.?|junior|principal|staff|associate|group|global|regional|interim|deputy|[ivx]+|\d)$/i;
+const LEVEL = /^(?:senior|sr\.?|junior|principal|staff|associate|group|global|regional|interim|deputy|vice|managing|executive|[ivx]+|\d)$/i;
 const roleWord = (w: string) => w.split('/').some((x) => ROLE_WORD.test(x));
 
 /**
@@ -485,23 +485,25 @@ const roleWord = (w: string) => w.split('/').some((x) => ROLE_WORD.test(x));
  * "Director, Applied AI" -> "Director of Applied AI"). Where it cannot tell (no role word in the first part, not in Latin letters) the position stays as it is.
  */
 export function standardTitle(position: string): string {
-  const parts = position.replace(/\([^()]*\)/g, ' ').split(/\s+[-–—|]\s+|[,:]\s+/).map((p) => p.trim().split(/\s+/).filter(Boolean)).filter((p) => p.length);
+  const parts = position.replace(/\([^()]*\)/g, ' ').split(/\s+-\s+|[,:]\s+/).map((p) => p.trim().split(/\s+/).filter(Boolean)).filter((p) => p.length);
   const words = parts[0] ?? [];
   const first = words.findIndex(roleWord);
   if (first < 0 || /\p{Script=Cyrillic}/u.test(position)) return position;
   const levels = words.slice(0, first);
-  if (words.every((w) => roleWord(w) || LEVEL.test(w)) && /^(?:manager|lead|director|head|vp)$/i.test(words[first]!)) {
+  if (words.every((w) => roleWord(w) || LEVEL.test(w)) && /^(?:manager|lead|director|head|vp|president)$/i.test(words[first]!)) {
     const area = parts[1];
     if (!area || area.some(roleWord)) return position;
     const role = words[first]!;
     if (!/^(?:manager|lead)$/i.test(role)) return [...levels, role, 'of', ...area].join(' ');
+    if (/^management$/i.test(area.at(-1)!)) area.pop(); // "Manager, Program Management"
     return [...levels, ...area, role].join(' ').replace(/\b(Program|Project|Product)s(?= (?:Manager|Lead)$)/i, '$1');
   }
   // "Head of X", "Chief of Staff", "Director Engineering": what follows is the role itself.
   if (/^of$/i.test(words[first + 1] ?? '') || levels.every((w) => LEVEL.test(w))) return words.join(' ');
   const end = words.findIndex((w, i) => i > first && /^(?:with|for|at|in)$/i.test(w));
   const kept = end < 0 ? words : words.slice(0, end);
-  return kept.slice(0, kept.findLastIndex(roleWord) + 1).join(' ');
+  // A role word further on may be the team's ("Product Manager Developer Experience"): it counts only as the last word.
+  return (roleWord(kept.at(-1)!) ? kept : kept.slice(0, first + 1)).join(' ');
 }
 
 /** Job title without codes, IDs, gender markers or locations; fallback when the model gave none. */

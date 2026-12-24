@@ -9,7 +9,7 @@ The session (`~/.local/share/jobpanic/tdlib`) and api_id/api_hash (`~/.config/jo
 Login in the settings (`lib/TelegramSettings.tsx`, `/telegram/status|login|logout`).
 The one write (`companion/src/telegram-send.ts`, `/sessions/:id/telegram/send`): after "Принять все правки", "✈ Send in
 Telegram" (`lib/TelegramSend.tsx`) sends ONE message, the resume file with the caption of `rules/telegram-message.json`
-(by `vacancy.language`; `{position}` = the application's title (the user may have corrected it), else the analysis's, a link to the main link), to each ticked contact once
+(by `vacancy.language`; `{position}` = the application's title (the user may have corrected it), else the analysis's, a link to the main link; "a" or "an" before it by its first word, `withArticle`, in the user's own template and the e-mail's too), to each ticked contact once
 (`telegram.sent` in the application; one Telegram did not confirm is `unconfirmed`, not ticked by itself, sent again only on
 the user's tick), from the user's account, never to a channel (refused by the companion too); one that went out marks the
 application sent (as its button). Only private chats are ticked at first.

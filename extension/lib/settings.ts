@@ -18,7 +18,7 @@ export interface Settings {
   rootDir: string;
   /** Folder with master resumes. */
   masterCvDir: string;
-  /** Add the Position section to the resume when step A found at least this many keywords. */
+  /** Add the Position section to the resume when it lacks more than this many of the vacancy's specific keywords (step E). */
   positionMinKeywords: number;
   /** Look for the original posting (company site / ATS) after each analysis. */
   findSource: boolean;

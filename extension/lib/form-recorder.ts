@@ -119,7 +119,12 @@ export function recordForms(): void {
     r.files ??= [];
     found = scan(picked);
     if (!found.length) return;
-    for (const f of found) if (keepEmail(f, filled.get(f.field.key) ?? '')) f.field.answer = filled.get(f.field.key)!;
+    for (const f of found) {
+      const ours = filled.get(f.field.key) ?? '';
+      if (!keepEmail(f, ours)) continue;
+      f.field.answer = ours;
+      markField(f, marked.get(f.field.key) ?? 'sure', (plan && preparedFor(plan, f.field)?.why) ?? ''); // the autofill took the mark off
+    }
     const now = Date.now();
     const seen = found.map(({ field }): SeenField => ({
       ...field,

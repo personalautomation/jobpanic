@@ -280,7 +280,7 @@ function comboAnswer(el: HTMLElement, box: Element, picked: Picked): FormAnswer 
     const typed = closest(el, '[class*="select__control"], [class*="select__input"]') ? '' : el.value;
     return typed || (picked.get(el) ?? '');
   }
-  const text = textOf(el);
+  const text = textOf(el).replace(/\u200b/g, ''); // MUI draws an empty one with it
   return PLACEHOLDER.test(text) ? (picked.get(el) ?? '') : text;
 }
 

@@ -1,4 +1,4 @@
-// The lists of a form that are drawn only once opened (role=combobox: react-select, Greenhouse's own around it, MUI…):
+// The lists of a form that are drawn only once opened (an input with role=combobox: react-select, Greenhouse's own around it, an autocomplete):
 // opened as from the keyboard, read, closed. Nothing is chosen and no button is pressed.
 import { DIALOG, type Found, closest, listOptions } from './form-scan.ts';
 
@@ -20,11 +20,14 @@ export function closeList(el: HTMLElement): void {
   } else el.dispatchEvent(new FocusEvent('focusout', { bubbles: true, composed: true }));
 }
 
-/** The options of each empty list that shows none until opened, put into its field; one that loads them while one types stays without. */
+/**
+ * The options of each empty list that shows none until opened, put into its field; one that loads them while one types stays without.
+ * Not of a list that is a button (MUI's Select, Radix): some stay open whatever is sent to them; they are filled in by their text.
+ */
 export async function readLists(found: Found[]): Promise<void> {
   for (const { field, els } of found) {
     const el = els[0]!;
-    if (field.type !== 'combobox' || field.options?.length || field.answer !== '' || isOpen(el)) continue;
+    if (field.type !== 'combobox' || !(el instanceof HTMLInputElement) || field.options?.length || field.answer !== '' || isOpen(el)) continue;
     openList(el);
     let options: string[] = [];
     // Mostly drawn at once; a tab in the back gives a timer only once a second.

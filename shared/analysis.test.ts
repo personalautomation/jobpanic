@@ -53,8 +53,8 @@ describe('cleanLookingFor', () => {
     const p = 'The company is looking for ';
     for (const [from, to] of [['a AI Lead', 'an AI Lead'], ['a an Engineering Manager', 'an Engineering Manager'], ['a IT Manager', 'an IT Manager'], ['a PM', 'a PM'], ['an Senior PM', 'a Senior PM']])
       expect(cleanLookingFor(p + from)).toBe(p + to);
-    for (const w of ['SAP', 'SQL', 'HR', 'MLOps', 'iGaming', 'Outsource', 'E-commerce', 'EU']) expect([w, article(w)]).toEqual([w, 'an']);
-    for (const w of ['SaaS', 'UX', 'SAFe', 'RAG', 'European', 'Unity', 'CTO', 'RELEASE', 'BI']) expect([w, article(w)]).toEqual([w, 'a']);
+    for (const w of ['SAP', 'SQL', 'HR', 'MLOps', 'iGaming', 'Outsource', 'E-commerce', 'EU', 'R&D', 'S/4HANA']) expect([w, article(w)]).toEqual([w, 'an']);
+    for (const w of ['SaaS', 'UX', 'SAFe', 'RAG', 'European', 'Unity', 'CTO', 'RELEASE', 'BI', 'U.S.', 'Ukrainian', 'SALES', 'LATAM']) expect([w, article(w)]).toEqual([w, 'a']);
   });
   it('removes dashes, quotes, brackets, markdown and links', () => {
     const out = cleanLookingFor('The company is looking for a **PM** — with "Jira" (Cloud) see https://x.io and it’s fine');

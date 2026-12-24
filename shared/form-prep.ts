@@ -182,7 +182,8 @@ vacancy's language (given in <vacancy>).
 
 For every field give:
 - answer: the value to put in, as the field takes it. A choice field (select, radio, combobox with options, buttons):
-  exactly one of its options, copied as it is written; a city or place in a combobox without options: "City, Country". checkbox: "yes" or "no". checkboxes: leave answer empty and
+  exactly one of its options, copied as it is written (a combobox may show only a part of a long list: when the right answer, a school or a city, is plainly
+  missing from it, that answer in its own words); a city or place in a combobox without options: "City, Country". checkbox: "yes" or "no". checkboxes: leave answer empty and
   list the chosen options in choices, copied as written. Text: in that language, whatever language <vacancy> or the
   form's labels are in, never in the output language, which is only for why; short and plain, as a person
   types into a form (a number alone where a number is asked: no currency signs unless the question shows them).
@@ -338,8 +339,9 @@ export function readFormAnswers(fields: Omit<PreparedField, 'answer' | 'confiden
     }
     if (!a.answer.trim()) return unknown(a.why);
     // A combobox that loads its options while one types has none here: its text is typed and the list's match picked then.
-    if (options.length) {
-      const o = pickOption(options, a.answer);
+    // One read ahead may have given only a part of a long one: typed too.
+    const o = pickOption(options, a.answer);
+    if (options.length && (o || f.type !== 'combobox')) {
       return o ? { ...f, answer: o, confidence, why: a.why } : unknown(`${a.why} (${tr('нет такого варианта', 'no such option')}: ${a.answer})`);
     }
     if (noCyrillic && /\p{Script=Cyrillic}/u.test(a.answer)) return unknown(tr('ответ был на русском, а страница нет: напишите сами', 'the answer was in Russian, the page is not: write it yourself'));

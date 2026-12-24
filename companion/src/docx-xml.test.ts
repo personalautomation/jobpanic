@@ -311,7 +311,7 @@ describe('setPositionSection', () => {
 describe('plainTitle', () => {
   it('drops tabs, breaks, emoji, symbols, "|", quotes and brackets; keeps title punctuation', () => {
     expect(plainTitle('Senior\tTechnical Program Manager\n')).toBe('Senior Technical Program Manager');
-    expect(plainTitle('🚀 AI Program Manager ★ | Remote')).toBe('AI Program Manager Remote');
+    expect(plainTitle('🚀 AI Program Manager ★ | Remote')).toBe('AI Program Manager - Remote');
     expect(plainTitle('"Head of Delivery" [EMEA] {x}')).toBe('Head of Delivery EMEA x');
     expect(plainTitle('C# Developer / R&D Lead (AI), Front-end')).toBe('C# Developer / R&D Lead (AI), Front-end');
     expect(plainTitle('• Delivery Manager –')).toBe('Delivery Manager');
@@ -345,6 +345,12 @@ describe('standardTitle (the resume header; real positions)', () => {
     ['Product Owner/Manager (CRM/ERP)', 'Product Owner/Manager'],
     ['Program Manager for Data & BI', 'Program Manager'],
     ['Lead Program Manager', 'Lead Program Manager'],
+    ['Senior Manager, Technical Program Management', 'Senior Technical Program Manager'],
+    ['Product Manager Developer Experience', 'Product Manager'],
+    ['Senior Project Manager & Scrum Master', 'Senior Project Manager & Scrum Master'],
+    ['Vice President, Engineering', 'Vice President of Engineering'],
+    ['Managing Director, Delivery', 'Managing Director of Delivery'],
+    ['Head of Delivery - Payments', 'Head of Delivery'],
     ['Lead to Cash Project Manager', 'Lead to Cash Project Manager'],
     ['Chief of Staff', 'Chief of Staff'],
     ['BO Transformation & Efficiency Manager', 'BO Transformation & Efficiency Manager'],

@@ -393,21 +393,21 @@ const RESULT_SCHEMA_BASE = {
 
 const B_PREFIX = 'The company is looking for a';
 
-/** Enforces the plain-text rules for step B in code, not only in the prompt. */
 /** Acronyms read as words, by their sound; the others letter by letter ("an SAP", "a UX"). */
-const SAID_AS_WORD = /^(?:RAG|LIMS|SOC|SAF|SAAS|LEAN|LEAD|HEAD|SCRUM|REST|NODE)/;
+const SAID_AS_WORD = /^(?:RAG|LIMS|SOC|SAF|SAAS|LEAN|LEAD|HEAD|SCRUM|REST|NODE|SALES|FULL|LATAM)/;
 
 /** "a" or "an" before this word. */
 export function article(next: string): 'a' | 'an' {
   const w = next.replace(/^[^\p{L}\p{N}]+/u, '');
-  const letters = /^[A-Z]{2,5}(?![A-Z])/.test(w) && !SAID_AS_WORD.test(w);
-  const an = letters ? /^[AEFHILMNORSX]/.test(w) : /^(?:[aeiou]|8|1[18]\b|hour|honest)/i.test(w) && !/^(?:eu(?!\b)|uni|us[ae]|util|one\b|once)/i.test(w);
+  const letters = /^(?:[A-Z]{2,5}(?![A-Z])|[A-Z][&/.][A-Z\d])/.test(w) && !SAID_AS_WORD.test(w);
+  const an = letters ? /^[AEFHILMNORSX]/.test(w) : /^(?:[aeiou]|8|1[18]\b|hour|honest)/i.test(w) && !/^(?:eu(?!\b)|uni|ukr|us[ae]|util|one\b|once)/i.test(w);
   return an ? 'an' : 'a';
 }
 
 /** A message template's "a {position}" with the article the title needs. */
 export const withArticle = (template: string, title: string) => template.replace(/\ban? (?=\{position\})/g, () => `${article(title)} `);
 
+/** Enforces the plain-text rules for step B in code, not only in the prompt. */
 export function cleanLookingFor(text: string): string {
   let t = text;
   t = t.replace(/https?:\/\/\S+|www\.\S+/gi, ' ');

@@ -185,6 +185,12 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
   return ref;
 }
 
+/** The specific keywords the resume lacks (step E), each once; an older session has no list. */
+const lacking = (r: AnalysisResult) => {
+  const all = r.position_section?.missing?.map((k) => k.trim()).filter(Boolean);
+  return all && [...new Map(all.map((k) => [k.toLowerCase(), k])).values()];
+};
+
 /**
  * The Position section goes into the copy when the resume lacks more than `min` of the vacancy's specific keywords (step E;
  * the user's decision, 2026-12-24), also for a template chosen by hand (the two resumes differ little in them). An older
@@ -192,7 +198,7 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
  */
 export const positionWanted = (r: AnalysisResult, min: number, template: CvTemplate) =>
   r.position_section?.missing
-    ? new Set(r.position_section.missing.map((k) => k.trim().toLowerCase()).filter(Boolean)).size > min
+    ? lacking(r)!.length > min
     : r.keywords.length >= min && (template !== cvTemplate(r) || r.position_section?.needed !== false);
 
 /** "CV_X.docx" -> "CV_X_.docx" when the copy has the Position section, so it is visible in the name. */
@@ -243,11 +249,13 @@ export async function prepareCv(opts: {
   const chosen = opts.template ?? app.chosenTemplate;
   const created = !has || rebuild;
   // Of a vacancy that had only a linked letter: an analysis's position gives way to this one's, the user's stays.
-  const undecided = !!app.noFolder && app.sessionIds.some((id) => {
+  const ofAnalysis = app.sessionIds.some((id) => {
     const dir = findSession(path.dirname(opts.sessionDir), id);
     return !!dir && positionOf(readSession(dir).processed.result) === app.position;
   });
-  const position = refresh || undecided ? positionOf(r) : app.position;
+  const position = refresh || (app.noFolder && ofAnalysis) ? positionOf(r) : app.position;
+  // The header: cut to its standard name, but as it is when the user typed it.
+  const heading = refresh || ofAnalysis ? standardTitle(plainTitle(position)) : plainTitle(position);
   let file = existing || '';
   const named = !refresh && app.masterFile && (!chosen || templateOfFile(app.masterFile) === chosen) && masterPath(opts.masterCvDir, app.masterFile);
   const master = named || (created ? findMasterCv(opts.masterCvDir, chosen ?? cvTemplate(r)) : '');
@@ -273,7 +281,7 @@ export async function prepareCv(opts: {
     try {
       masterLines = await readCvLines(tmp);
       tailored = await tailorDocx(tmp, {
-        position: standardTitle(plainTitle(position)),
+        position: heading,
         lookingFor: withPosition ? r.looking_for : null,
         summaryClause: summaryClauseFor(template, summaryIndustry(r).industry),
         titles: titles.edits,
@@ -308,8 +316,8 @@ export async function prepareCv(opts: {
     fs.writeFileSync(
       path.join(folder, 'changes.md'),
       changesReport({
-        master, template, position: standardTitle(plainTitle(position)), keywords: r.keywords.length,
-        min: opts.positionMinKeywords, missing: r.position_section?.missing, notNeeded: !withPosition && r.keywords.length >= opts.positionMinKeywords ? r.position_section?.why || '—' : undefined, tailored, lookingFor: r.looking_for, industry: summaryIndustry(r),
+        master, template, position: heading, keywords: r.keywords.length,
+        min: opts.positionMinKeywords, missing: lacking(r), notNeeded: !withPosition && r.keywords.length >= opts.positionMinKeywords ? r.position_section?.why || '—' : undefined, tailored, lookingFor: r.looking_for, industry: summaryIndustry(r),
         titlesWhy: titles.why, titlesReason: titles.reason, chosen: template === chosen, suffixLine: suffixId ? `${lineNumber(suffixId)}` : '',
       }),
     );

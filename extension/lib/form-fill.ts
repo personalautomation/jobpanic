@@ -33,10 +33,10 @@ async function pickFromList(el: HTMLElement, text: string, picked: Picked): Prom
     setValue(el, text);
     openList(el); // some open for a key only, not for what is typed (Greenhouse)
   } else press(el);
-  for (let i = 0; i < 12; i++) {
+  for (let i = 0; i < 16; i++) {
     await sleep(250);
     // The list's own search did not find it by this text: looked for among all of its options.
-    if (i === 6 && el instanceof HTMLInputElement) {
+    if (i === 12 && el instanceof HTMLInputElement) {
       setValue(el, '');
       openList(el);
     }

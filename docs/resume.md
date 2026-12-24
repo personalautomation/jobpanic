@@ -6,7 +6,7 @@ the path in masterCV ("Director/CV_X.docx"); an older application names a bare f
 On the q8 link click (`companion/src/cv.ts`), a fresh copy of the master resume is edited as Word
 tracked changes (author JobPanic, `companion/src/docx-xml.ts`, pure XML edits, tested):
 the title line "Name | Role" gets the clean position (`vacancy.position` from the model, fallback
-`cleanPositionTitle`), cut to its standard name (`standardTitle`; the user's decision, 2026-12-24: "Engineering Manager, Error Tracking" -> "Engineering Manager", "Senior Manager, Software Engineering" -> "Senior Software Engineering Manager"; the job titles below still go by the whole position); the "Position" section (bold paragraph at 20 pt + plain text, appended at
+`cleanPositionTitle`), cut to its standard name (`standardTitle`; the user's decision, 2026-12-24: "Engineering Manager, Error Tracking" -> "Engineering Manager", "Senior Manager, Software Engineering" -> "Senior Software Engineering Manager"; one the user typed on the vacancy's page stays as typed; the job titles below still go by the whole position); the "Position" section (bold paragraph at 20 pt + plain text, appended at
 the end) gets text B when the resume lacks more than `positionMinKeywords` (setting, default 15) of the vacancy's specific keywords
 (`position_section.missing`, step E in rules/ats-text.md: tools, methods, certifications, domains that the q8 master has in no form, synonyms counted as had,
 generic words never counted, also ones the candidate does not have; listed by the model, counted by the code; the user, 2026-12-24; `positionWanted`, the list in changes.md;
