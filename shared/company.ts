@@ -25,6 +25,7 @@ export interface CvDiff {
 export interface SentBefore {
   /** One of its analyses, to open its page. */
   id: string;
+  /** '' when it has none on the disk. */
   folder: string;
   company: string;
   title: string;

@@ -12,7 +12,7 @@ type Save = (edit: VacancyEdit) => Promise<boolean>;
 const chatKind = (c: TelegramChatLink) => ({ private: tr('личный', 'private'), group: tr('группа', 'group'), channel: tr('канал', 'channel') })[c.chat];
 
 /**
- * What the user can change on the vacancy's page (only in its folder): its data, and what it is linked to: e-mail
+ * What the user can change on the vacancy's page (once it has an application, `noFolder` too): its data, and what it is linked to: e-mail
  * addresses, Telegram contacts and chats. Each change is saved at once.
  */
 export function EditVacancy({ id, v, app, onSaved }: { id: string; v: SavedVacancy; app: Application; onSaved: (a: Application) => Promise<void> }) {
@@ -56,7 +56,7 @@ export function EditVacancy({ id, v, app, onSaved }: { id: string; v: SavedVacan
 
 function Fields({ v, app, save, busy }: { v: SavedVacancy; app: Application; save: Save; busy: boolean }) {
   const [open, setOpen] = useState(false);
-  const initial = { company: app.company, title: app.title, position: app.position ?? '', urls: (app.urls ?? []).join('\n'), description: v.description };
+  const initial = { company: app.company, title: app.title, position: app.position || v.analyses[0]?.result?.vacancy.position || app.title, urls: (app.urls ?? []).join('\n'), description: v.description };
   const [f, setF] = useState(initial);
   const field = (k: keyof typeof f, label: string, rows = 0) => (
     <label className="field">

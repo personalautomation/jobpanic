@@ -134,7 +134,7 @@ export interface Vacancy {
   costApprox: boolean;
   /** It has an application (a folder, or a waiting "sent" mark): every mark can be set. */
   application: boolean;
-  /** Its vacancy folder exists: it can be opened. */
+  /** The companion has its application: a folder, or only the row (`noFolder`). */
   folder: boolean;
   /** Its folder is not on the disk yet (Application). */
   noFolder?: true;

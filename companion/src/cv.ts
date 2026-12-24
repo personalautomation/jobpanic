@@ -17,7 +17,6 @@ import {
   hasAddress,
   listApplications,
   listing,
-  makeDisk,
   makeFolder,
   readApplication,
   setMasterLines,
@@ -121,7 +120,8 @@ export function applicationOf(sessionDir: string, rootDir: string, apps = listAp
 /**
  * The vacancy folder for this analysis: found (and linked to this session) or created as
  * "<Company> (<Position>) <date time>" with its application and text (the analysis's).
- * A new one is added to `apps`, see findApplication. `noFolder`: a new one is only a row of the database, its folder made when a file goes there. `found`: what applicationOf gave, when it was asked (it is slow).
+ * A new one is added to `apps`, see findApplication. `noFolder`: a new one is only a row of the database, its folder made when a file goes there (`prepareCv`);
+ * it keeps no master or position: the analysis the first resume is made from decides them, or the user (`edit.ts`). `found`: what applicationOf gave, when it was asked (it is slow).
  */
 export function ensureApplication(opts: { sessionDir: string; rootDir: string; masterCvDir: string; apps?: ApplicationRef[]; found?: ApplicationRef | null; noFolder?: true }): ApplicationRef {
   const sessionsDir = path.dirname(opts.sessionDir);
@@ -160,10 +160,10 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
       createdAt: new Date().toISOString(),
       company,
       title: r.vacancy.title,
-      position: positionOf(r),
+      position: opts.noFolder ? '' : positionOf(r),
       urls: [],
       sessionIds: ids,
-      masterFile,
+      masterFile: opts.noFolder ? undefined : masterFile,
       cvFile: '',
       status: 'prepared',
     };
@@ -235,13 +235,12 @@ export async function prepareCv(opts: {
   const switching = has && !!opts.template && appTemplate(app, undefined) !== opts.template;
   const rebuild = has && app.status !== 'applied' && (switching || (newer && !app.readyAt));
   const builtFrom = path.join(path.dirname(opts.sessionDir), app.cvSessionId ?? '');
-  // The row of a linked letter (`noFolder`) has what the analysis of then said: a newer one decides the first copy.
-  const refresh = rebuild ? newer || !sessionDoc(builtFrom, 'meta.json') : !!app.noFolder && session.id > app.sessionIds[0]!;
+  const refresh = rebuild && (newer || !sessionDoc(builtFrom, 'meta.json'));
   if (rebuild && !refresh) session = readSession((sessionDir = builtFrom));
   const r = session.processed.result;
   const chosen = opts.template ?? app.chosenTemplate;
   const created = !has || rebuild;
-  const position = refresh ? positionOf(r) : app.position;
+  const position = refresh || !app.position ? positionOf(r) : app.position;
   let file = existing || '';
   const named = !refresh && app.masterFile && (!chosen || templateOfFile(app.masterFile) === chosen) && masterPath(opts.masterCvDir, app.masterFile);
   const master = named || (created ? findMasterCv(opts.masterCvDir, chosen ?? cvTemplate(r)) : '');
@@ -256,7 +255,8 @@ export async function prepareCv(opts: {
   if (created) {
     const withPosition = positionWanted(r, opts.positionMinKeywords, template);
     const name = copyName(path.basename(master), withPosition);
-    makeDisk(folder);
+    // The flag goes with the write below that names the file: a failure before it leaves the vacancy as it was.
+    if (app.noFolder) fs.mkdirSync(folder, { recursive: true });
     // Tailor a temporary copy and move it in place only when it worked: a failed attempt must not
     // leave the raw master behind as if it were the finished copy.
     const tmp = path.join(folder, `.${name}.tmp`);

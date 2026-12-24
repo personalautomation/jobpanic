@@ -324,7 +324,7 @@ describe('switching the resume template', () => {
     expect((await prepare(dir, 'standard')).app.masterFile).toBe('PM/CV_X.docx');
   });
 
-  it('the first copy of a vacancy that had only a linked letter: its folder, by a newer analysis if there is one', async () => {
+  it('the first copy of a vacancy that had only a linked letter: its folder, by the analysis it is made from', async () => {
     const { folder } = ensureApplication({ sessionDir: save('1'), rootDir, masterCvDir, noFolder: true });
     const newer = save('2', 'Delivery Manager');
     const good = fs.readFileSync(path.join(masterCvDir, 'PM', 'CV_X.docx'));
@@ -336,7 +336,6 @@ describe('switching the resume template', () => {
     expect(r.folder).toBe(folder);
     expect(app).toMatchObject({ cvFile: 'CV_X.docx', cvSessionId: '2', position: 'Delivery Manager' });
     expect(app.noFolder).toBeUndefined();
-    expect(vacancyText(folder)).toContain('2');
   });
 
   it('the choice stays after a new analysis; an older panel switches with the newer analysis', async () => {

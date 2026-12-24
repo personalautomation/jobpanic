@@ -248,7 +248,8 @@ export function vacancyRoutes(app: Hono) {
       questions: ref ? mailQuestions(rootDirOf(s), apps).questions.filter((q) => ref.app.sessionIds.includes(q.application)) : [],
       application: ref ? withWindowsFolder(ref.folder, ref.app) : null,
       telegramAuto: ref ? autoTelegram(ref.app, ref.folder, sessionsDir) : [],
-      resume: ref && (await sentCvDiff(ref, masterCvDirOf(s))),
+      // Nothing to say of a resume not made yet (`noFolder`), unless it was sent without one.
+      resume: !ref || (ref.app.noFolder && ref.app.status !== 'applied') ? null : await sentCvDiff(ref, masterCvDirOf(s)),
     };
   }));
 }

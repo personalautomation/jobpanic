@@ -53,7 +53,7 @@ async function previousInfo(id: string, all: Match[], settings: Folders, page: P
     // This analysis may not name the company its folder has (an aggregator, see ensureApplication).
     sentTo(others, isNamed(company) ? company : (ref?.app.company ?? ''), ids).map(async ({ other, company, title, appliedAt, interviewAt, rejectedAt }): Promise<SentBefore> => ({
       id: shownSession(other.app),
-      folder: toWindowsPath(other.folder), company, title, appliedAt, interviewAt, rejectedAt, resume: await sentCvDiff(other, masterCvDirOf(settings)),
+      folder: other.app.noFolder ? '' : toWindowsPath(other.folder), company, title, appliedAt, interviewAt, rejectedAt, resume: await sentCvDiff(other, masterCvDirOf(settings)),
     })),
   );
   const known = savedSessions(sessionsDir);

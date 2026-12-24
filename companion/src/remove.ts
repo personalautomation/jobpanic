@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
-import { type ApplicationRef, duplicatesOf, folderStamp, listApplications, removeApplication } from './applications.ts';
+import { type ApplicationRef, duplicatesOf, folderStamp, listApplications, readApplication, removeApplication } from './applications.ts';
 import { write } from './store.ts';
 import { findSession } from './vacancy-match.ts';
 import { forgetSession } from './session-docs.ts';
@@ -32,6 +32,7 @@ export function removeVacancy(rootDir: string, sessionsDir: string, ids: string[
   try {
     for (const f of folders) {
       // Its row is there, its folder may not be (deleted by hand): an empty one is made in deleted\, never under its old name.
+      if (readApplication(f)?.noFolder) continue; // it never had one
       if (!fs.existsSync(f)) (fs.mkdirSync(path.join(to, path.basename(f)), { recursive: true }), made.push(f));
       else (fs.renameSync(f, path.join(to, path.basename(f))), moved.push(f));
     }

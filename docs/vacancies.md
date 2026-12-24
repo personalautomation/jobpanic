@@ -32,7 +32,7 @@
   2026-12-16): the companion says so at its start (the problem log, the names in its journal) and never makes a folder under that name
   again (a letter of it is listed without its text); rename folders only through the vacancy's page, or not at all. `npm run export` (companion) prints them all to read. Found as `applicationOf` says (below).
 - `noFolder` in the application (the user's decision, 2026-12-24): a vacancy that has only its row, made when a letter was linked to an analysis (docs/mail.md). Its folder
-  is made on the disk when a file goes there (`makeDisk`: the resume); till then no path, 📂 or "folder created" is shown, 📄 Резюме is offered until it is sent, and the dashboard has it as an analysed one
+  is made on the disk with the resume (`prepareCv`; the analysis it is made from decides the template and the position, unless the user edited it); till then no path, 📂 or "folder created" is shown, 📄 Резюме is offered until it is sent, and the dashboard has it as an analysed one
   (not a draft), unless its letters say more. "Sent" does not make the folder.
 - One link of the vacancy is the main one, shown everywhere its link is (the user's decision, 2026-12-02): `mainUrl` in the application
   (`companion/src/main-url.ts`, `{ url, why }`): the confirmed original posting (`original`: the page of an analysis with `sourceOf`, not one another

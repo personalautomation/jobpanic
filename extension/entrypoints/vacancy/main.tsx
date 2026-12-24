@@ -192,7 +192,7 @@ function Vacancy() {
     </span>
   );
   // The tools over the timeline (the user's decision, 2026-12-17: folded, one open at a time), each with why it is off.
-  const noFolder = tr('Изменить данные вакансии и привязать контакты можно, когда у неё есть папка: «📄 Резюме» или «Отклик отправлен».', 'The vacancy’s data and contacts can be changed once it has a folder: “📄 Resume” or “Application sent”.');
+  const noFolder = tr('Изменить данные вакансии и привязать контакты можно после «📄 Резюме», «Отклик отправлен» или привязки письма.', 'The vacancy’s data and contacts can be changed after “📄 Resume”, “Application sent” or linking a letter.');
   // Anew once sent («📨 Откликнулся» while it is open): never the sent mark's kind or time left in it. Without the companion
   // the event alone (a sent mark waits in the queue).
   const event: Tool[] = editable || a?.status !== 'applied'

@@ -15,7 +15,7 @@ import { tr } from '../../shared/i18n.ts';
 /** A vacancy folder's application: a row of the database (store.ts). */
 export interface Application extends Markable {
   createdAt: string;
-  /** Only this row so far (a letter linked by hand): its folder is not on the disk until something needs a file there (`makeDisk`). */
+  /** Only this row so far (a letter linked by hand): its folder is not on the disk until the resume is made (`prepareCv`). */
   noFolder?: true;
   company: string;
   title: string;
@@ -96,11 +96,6 @@ export const listApplications = (rootDir: string): ApplicationRef[] =>
 /** Refuses a folder renamed or deleted by hand (the user's decision, 2026-12-16): what is put there would be nowhere. One not made yet is neither. */
 export function onDisk(folder: string): void {
   if (!fs.existsSync(folder) && !readApplication(folder)?.noFolder) throw new Error(tr(`Папки ${path.basename(folder)} нет на диске: её переименовали или удалили.`, `The folder ${path.basename(folder)} is not on the disk: it was renamed or deleted.`));
-}
-
-/** Before a file is put there: the folder of a vacancy that had none (`noFolder`) is made now. The flag goes with the write that names the file: a failure before it leaves the vacancy as it was. */
-export function makeDisk(folder: string): void {
-  if (readApplication(folder)?.noFolder) fs.mkdirSync(folder, { recursive: true });
 }
 
 /** The names of every vacancy's folder, duplicates too, but those not made yet (`noFolder`). */
