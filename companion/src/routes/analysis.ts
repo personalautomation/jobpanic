@@ -286,7 +286,7 @@ export function analysisRoutes(app: Hono) {
   /**
    * The analyses the extension does not have yet (newest first, in parts), and the ids of all of them, so that it
    * forgets the deleted ones. A short text (a selection) is sent too:
-   * matchAnalysed never answers a repeat with it.
+   * matchAnalysed knows when it may answer a repeat.
    */
   app.post('/memory', async (c) => {
     const { settings, known } = await c.req.json<{ settings: Folders; known: string[] }>();

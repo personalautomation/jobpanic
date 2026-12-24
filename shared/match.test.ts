@@ -22,6 +22,8 @@ describe('a short text of Hirify', () => {
     const saved = { id: 's1', url: 'https://hirify.me/jobs/1-a', createdAt: '2026-12-24', description: text };
     expect(matchAnalysed([saved], { url: 'https://hirify.me/jobs/1-a', description: text })).toMatchObject([{ sameUrl: true, same: true }]);
     expect(matchAnalysed([saved], { url: 'https://hirify.me/jobs/2-b', description: text })).toEqual([]);
+    // A fuller text of the same vacancy is analysed: the short one may have been a selection.
+    expect(matchAnalysed([saved], { url: 'https://hirify.me/jobs/1-a', description: text.repeat(4) })).toEqual([]);
     expect(matchAnalysed([{ ...saved, url: 'https://acme.com/jobs/1' }], { url: 'https://acme.com/jobs/1', description: text })).toEqual([]);
   });
 });

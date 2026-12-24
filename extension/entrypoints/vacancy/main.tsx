@@ -520,7 +520,7 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
         {original && (
           <HirifyOriginal
             d={{ sessionId: fromHirify.id, clientId: fromHirify.clientId, result: { vacancy: { title: app?.title || v.title } } }}
-            page={{ url: fromHirify.url!, pageTitle: v.title, title: v.title, company: v.company, header: v.header, description: v.description, source: 'page' }}
+            page={{ url: fromHirify.url!, pageTitle: v.title, title: v.title, company: v.company, header: v.header, description: v.description, source: 'hirify' }}
             inRow
           />
         )}

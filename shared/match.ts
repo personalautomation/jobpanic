@@ -59,13 +59,13 @@ export const ownLinks = (urls: string[], apart?: string) => (apart ? urls.filter
 export function matchAnalysed(list: Iterable<Analysed>, page: { url: string; description: string; apart?: boolean }): Match[] {
   // A list's address never makes two vacancies one, nor does an analysis kept apart: only the text may.
   const url = page.apart ? '' : vacancyKey(page.url);
+  const short = page.description.length < MIN_TEXT;
   const wanted = shingles(page.description);
   const out: Match[] = [];
   for (const s of list) {
-    // Never answer a repeat with the analysis of a scrap; a short text of Hirify is whole (tooShort), but says too little
-    // to tell vacancies apart: found by its address only.
-    const short = s.description.length < MIN_TEXT;
-    if (short && hostOf(s.url) !== 'hirify.me') continue;
+    // Never answer a repeat with the analysis of a scrap. A short text of Hirify is whole (tooShort): it answers for as
+    // short a one (a fuller text is analysed), and by its address only, as it says too little to tell vacancies apart.
+    if (s.description.length < MIN_TEXT && !(short && hostOf(s.url) === 'hirify.me')) continue;
     // By the rules in effect: from its address as captured when known (a rule may use what its saved key dropped).
     const sameUrl = !!url && !!matchAddress(s) && canonicalUrl(matchAddress(s)) === url;
     const sim = short ? 0 : shingleSimilarity(wanted, savedShingles(s));
