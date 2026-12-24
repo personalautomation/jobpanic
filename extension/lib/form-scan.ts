@@ -21,7 +21,11 @@ const SECRET = /passw|пароль|captcha|turnstile|one-time-code|\botp\b|cvv|c
 const secrets = new WeakSet<Element>();
 /** The names honeypots go by, and what one in sight says; both met in the user's own forms (Workday: "This input is for robots only", Jotform: "Should be Empty"). */
 export const HONEYPOT = /honey|(?:^|[\s_-])hp(?:[\s_-]|$)|(?:no|anti)[_-]?spam|bot[_-]?(?:field|check|trap)|leave[_-]?(?:this[_-]?)?(?:blank|empty)|(?:^|\s)b_[0-9a-f]{10,}/i;
-export const LEAVE_EMPTY = /\b(?:leave|keep) (?:(?:this|the|it)(?: (?:field|box|input))? )?(?:blank|empty)\b(?! (?:if|when|unless|for|where))|\bshould be (?:left )?(?:blank|empty)\b|\b(?:ro)?bots only\b|\b(?:do not|don['’]t) (?:fill|complete)(?: (?:in|out))? (?:this|the) (?:field|box|input)\b|\b(?:human|not a (?:ro)?bot)\b.{0,20}\b(?:ignore|skip|leave)\b|оставьте (?:это )?(?:поле )?пустым(?! если)|не заполняйте (?:это )?поле|deixe (?:este campo )?(?:em branco|vazio)(?! se)/i;
+const FOR_ROBOTS = /\b(?:ro)?bots only\b|\bfor validation purposes\b|\bif you(?:['’]re| are) (?:an? )?(?:human|person|not a (?:ro)?bot)\b/i;
+const LEAVE_EMPTY = /\b(?:leave|keep) (?:(?:this|the|it)(?: (?:field|box|input))? )?(?:blank|empty)\b|\bshould be (?:left )?(?:blank|empty)\b|\b(?:do not|don['’]t) (?:fill|complete)(?: (?:in|out))? (?:this|the) (?:field|box|input)\b|оставьте (?:это )?(?:поле )?пустым|не заполняйте (?:это )?поле|deixe (?:este campo )?(?:em branco|vazio)/i;
+/** "LinkedIn (if none, leave blank)": a real field that need not be answered. */
+const CONDITION = /(?<!\p{L})(?:if|when|unless|where|for|to skip|otherwise|optional|если|когда|se|caso|quando)(?!\p{L})/iu;
+export const saysTrap = (text: string) => FOR_ROBOTS.test(text) || (LEAVE_EMPTY.test(text) && !CONDITION.test(text));
 /** Cookie banners, site search, widgets drawn over a <select> that is read itself. */
 const OTHER = '[role="search"], [id*="cookie" i], [class*="cookie" i], [id^="onetrust"], [id^="usercentrics"], [id^="didomi"], .select2-container, .chosen-container';
 export const DIALOG = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
@@ -185,20 +189,30 @@ function typeOf(el: HTMLElement): string {
 }
 
 const CONTROLS = 'input:not([type="hidden"]), textarea, select';
-const far = (v: string) => parseFloat(v) <= -500;
 
-/** Out of a person's sight though the browser draws it: see-through, a dot, cut to nothing, moved off the page. */
-function veils(n: Element, self: boolean): boolean {
+/** Out of a person's sight though the browser draws it: see-through (not while it fades in), a dot, cut to nothing. */
+export function veils(n: Element, self: boolean): boolean {
   if (n.getAttribute('aria-hidden') === 'true') return true;
   const s = getComputedStyle(n);
-  if (parseFloat(s.opacity) < 0.05 || /^rect\((?:0(?:px)?|1px)(?:,? (?:0(?:px)?|1px)){3}\)$/.test(s.clip) || /^inset\((?:50|100)%/.test(s.clipPath)) return true;
-  if ([s.marginLeft, s.marginTop, s.textIndent].some(far) || (/absolute|fixed/.test(s.position) && [s.left, s.top, s.right, s.bottom].some(far))) return true;
+  if (parseFloat(s.opacity) < 0.05 && (self || (/^[0s, ]*$/.test(s.transitionDuration) && s.animationName === 'none'))) return true;
+  if (/^rect\((?:0(?:px)?|1px)(?:,? (?:0(?:px)?|1px)){3}\)$/.test(s.clip) || /^inset\((?:50|100)%/.test(s.clipPath)) return true;
   const { width, height } = n.getBoundingClientRect();
   return (width <= 2 || height <= 2) && (self || s.overflow !== 'visible') && s.display !== 'contents';
 }
 
-/** The element, or a block around it with no more than two fields (not a whole form that is still fading in), is out of sight. */
-export function veiled(el: Element): boolean {
+/** Moved off the page, to the left or above it, where no scrolling leads. */
+function offPage(el: Element): boolean {
+  let { right, bottom } = el.getBoundingClientRect();
+  for (const n of parents(el)) {
+    right += n.scrollLeft;
+    bottom += n.scrollTop;
+  }
+  return right < -500 || bottom < -500;
+}
+
+/** The element, or a block around it with no more than two fields (not a whole form behind a dialog), is out of sight. */
+function veiled(el: Element): boolean {
+  if (offPage(el)) return true;
   for (const n of parents(el)) {
     if (n.matches('body') || (n !== el && n.querySelectorAll(CONTROLS).length > 2)) return false;
     if (veils(n, n === el)) return true;
@@ -208,13 +222,14 @@ export function veiled(el: Element): boolean {
 
 /**
  * A field put there for robots (a honeypot): a person does not see it, and one filled in marks the application as a
- * robot's (the user's request, 2026-12-24). A list's input is often a dot itself, a styled choice is hidden under its label or
- * its block, an upload under its button (only the resume goes there, by its own key).
+ * robot's (the user's request, 2026-12-24). Only a field that is typed into is judged by itself: a list's input is often a dot,
+ * a choice, a slider or a date lies hidden under its drawn copy (then its label or its block is seen), an upload under its
+ * button (only the resume goes there, by its own key).
  */
 function isTrap(el: HTMLElement, type: string): boolean {
   if (HONEYPOT.test(`${el.getAttribute('name') ?? ''} ${el.id}`)) return true;
-  if (type === 'file' || type === 'combobox') return false;
-  if (!['radio', 'checkbox', 'select'].includes(type)) return veiled(el);
+  if (type === 'file' || type === 'combobox' || el.getAttribute('aria-autocomplete') === 'list') return false;
+  if (/^(?:text|email|url|tel|number|textarea|editor)$/.test(type)) return veiled(el);
   if (shown(el) && !veiled(el)) return false;
   const labels = [...((el as HTMLInputElement).labels ?? [])];
   const block = el.parentElement;
@@ -408,7 +423,7 @@ export function scan(picked: Picked): Found[] {
     };
   });
   // The site's own search, when only its text says so; a honeypot in sight that says it is one.
-  const fields = found.filter((f) => !/^(?:search|поиск|pesquisar|buscar)\b/i.test(f.field.question) && !LEAVE_EMPTY.test(`${f.field.question} ${f.field.hint ?? ''}`));
+  const fields = found.filter((f) => !/^(?:search|поиск|pesquisar|buscar)\b/i.test(f.field.question) && !saysTrap(`${f.field.question} ${f.field.hint ?? ''}`));
   return withKeys(fields.map((f) => f.field)).map((field, i) => ({ ...fields[i]!, field }));
 }
 

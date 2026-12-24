@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { HONEYPOT, LEAVE_EMPTY } from './form-scan.ts';
+import { HONEYPOT, saysTrap } from './form-scan.ts';
 
 it('knows a honeypot by its name', () => {
   for (const x of ['honeypot', 'my_honey_field', 'hp_7f2b', '_wpcf7_ak_hp_textarea', 'your-name-hp', 'contact_hp', 'hp-email', 'bot-field', 'leave_blank', 'b_1a2b3c4d5e6f_77', 'no_spam']) expect(HONEYPOT.test(x), x).toBe(true);
@@ -8,6 +8,6 @@ it('knows a honeypot by its name', () => {
 
 it('knows a honeypot by what it says, not a real field that may be left empty', () => {
   // The first ones as the sites of the user's forms have them (Workday, BambooHR, Jotform, unimatch.ai, exalto-consulting.com).
-  for (const x of ["Enter website. This input is for robots only, do not enter if you're human.", 'Please leave this field blank', 'Should be Empty:', 'Leave empty', 'Leave this field blank', "Don't fill this field", 'If you are a human, ignore this field', 'Оставьте это поле пустым', 'Deixe este campo vazio']) expect(LEAVE_EMPTY.test(x), x).toBe(true);
-  for (const x of ['Salary (leave blank if negotiable)', 'Notice period', 'Human Resources experience', 'How do you use AI tools in your work?', 'When can you leave your job?']) expect(LEAVE_EMPTY.test(x), x).toBe(false);
+  for (const x of ["Enter website. This input is for robots only, do not enter if you're human.", 'Please leave this field blank', 'Should be Empty:', 'This field is for validation purposes and should be left unchanged.', 'Leave empty', 'Leave this field blank', "Don't fill this field", 'If you are a human, ignore this field', 'Оставьте это поле пустым', 'Deixe este campo vazio']) expect(saysTrap(x), x).toBe(true);
+  for (const x of ['Salary (leave blank if negotiable)', 'Notice period', 'LinkedIn profile (if none, leave blank)', 'If not applicable, please leave blank', 'Leave blank to skip', 'Если нет, оставьте поле пустым', 'Se não tiver, deixe em branco', 'Human Resources: planned leave', 'Human Resources experience', 'How do you use AI tools in your work?', 'When can you leave your job?']) expect(saysTrap(x), x).toBe(false);
 });

@@ -20,10 +20,10 @@ marked removed): nothing is written into `deleted\`.
   LinkedIn only dialogs (Easy Apply) and `/apply` pages. The log gets only the site and the analysis's id.
 - Traps for robots are no fields (the user's request, 2026-12-24; `isTrap` in form-scan.ts, so for recording, preparing, ✍ and filling alike):
   a field a person does not see (see-through, a dot, cut to nothing, off the page, `aria-hidden`, or in such a block), one named as a
-  honeypot (`HONEYPOT`), one in sight that says to leave it empty (`LEAVE_EMPTY`: "If you are a human, ignore this field"). Kept: a choice
-  hidden under its drawn copy or label, a list's own input, an upload hidden under its button. An "Apply" out of sight is not followed. What
+  honeypot (`HONEYPOT`), one in sight that says to leave it empty without a condition (`saysTrap`: "If you are a human, ignore this field"). Kept: a choice,
+  a slider or a date hidden under its drawn copy or label, a block still fading in, a list's own input, an upload hidden under its button. An "Apply" out of sight is not followed. What
   only the text gives away is the model's (`FORM_SYSTEM`): words addressed to an AI are not followed, "I did not use AI" and the like is left to the
-  user, a code word asked for is yellow, a tool the resumes do not name is never claimed.
+  user, a code word is given only where the field itself asks for it (yellow; one asked only in the ad is named in the reason), a tool the resumes do not name is never claimed.
 - The form belongs to the analysis shown when it began, also on another site (the job and its form often differ), but never to
   another LinkedIn job; without an analysis it is saved without one. It waits in `forms` in IndexedDB and goes to
   `/forms` after its analysis, the whole record each time. The panel lists what was recorded ("📝", ✎ = by the user).
