@@ -249,9 +249,9 @@ export async function prepareCv(opts: {
   const chosen = opts.template ?? app.chosenTemplate;
   const created = !has || rebuild;
   // Of a vacancy that had only a linked letter: an analysis's position gives way to this one's, the user's stays.
-  const ofAnalysis = app.sessionIds.some((id) => {
+  const ofAnalysis = created && app.sessionIds.some((id) => {
     const dir = findSession(path.dirname(opts.sessionDir), id);
-    return !!dir && positionOf(readSession(dir).processed.result) === app.position;
+    return !!dir && fs.existsSync(path.join(dir, 'result.json')) && positionOf(readSession(dir).processed.result) === app.position;
   });
   const position = refresh || (app.noFolder && ofAnalysis) ? positionOf(r) : app.position;
   // The header: cut to its standard name, but as it is when the user typed it.
@@ -613,8 +613,8 @@ function changesReport(c: {
     '',
     c.tailored.header
       ? tr(
-          `Было: ${c.tailored.header.before}\nСтало: ${c.tailored.header.after}\nПочему: заголовок повторяет должность из вакансии, сокращённую до стандартной (без команды, продукта, кодов и пометок).`,
-          `Before: ${c.tailored.header.before}\nAfter: ${c.tailored.header.after}\nWhy: the header repeats the vacancy's position, cut to its standard name (without the team, the product, codes and markers).`,
+          `Было: ${c.tailored.header.before}\nСтало: ${c.tailored.header.after}\nПочему: заголовок повторяет должность из вакансии, сокращённую до стандартной (без команды, продукта, кодов и пометок); введённая вами остаётся как есть.`,
+          `Before: ${c.tailored.header.before}\nAfter: ${c.tailored.header.after}\nWhy: the header repeats the vacancy's position, cut to its standard name (without the team, the product, codes and markers); one you typed stays as it is.`,
         )
       : c.tailored.headerProblem
         ? `${tr('Не удалось', 'Failed')}: ${c.tailored.headerProblem}.`

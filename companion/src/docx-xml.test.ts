@@ -348,6 +348,7 @@ describe('standardTitle (the resume header; real positions)', () => {
     ['Senior Manager, Technical Program Management', 'Senior Technical Program Manager'],
     ['Product Manager Developer Experience', 'Product Manager'],
     ['Senior Project Manager & Scrum Master', 'Senior Project Manager & Scrum Master'],
+    ['Lead Engineer, Growth', 'Lead Engineer'],
     ['Vice President, Engineering', 'Vice President of Engineering'],
     ['Managing Director, Delivery', 'Managing Director of Delivery'],
     ['Head of Delivery - Payments', 'Head of Delivery'],

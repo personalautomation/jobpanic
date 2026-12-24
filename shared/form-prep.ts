@@ -309,11 +309,11 @@ const notCyrillic = (language: string) => !!language && !/^(?:ru|uk|be|bg|sr|mk|
 /** The fields answered with a Cyrillic text of the model's own for a page in a language not written so: asked once more (the user's decision, 2026-12-24). */
 export const inRussian = <T extends Pick<PreparedField, 'key' | 'type' | 'options'>>(fields: T[], answers: ModelFormAnswer[], language = ''): T[] =>
   notCyrillic(language)
-    ? fields.filter((f) => !f.options?.length && !['file', 'checkbox', 'checkboxes'].includes(f.type) && answers.some((a) => a.key === f.key && a.confidence !== 'unknown' && /\p{Script=Cyrillic}/u.test(a.answer)))
+    ? fields.filter((f) => (!f.options?.length || f.type === 'combobox') && !['file', 'checkbox', 'checkboxes'].includes(f.type) && answers.some((a) => a.key === f.key && a.confidence !== 'unknown' && !pickOption(f.options ?? [], a.answer) && /\p{Script=Cyrillic}/u.test(a.answer)))
     : [];
 
 /**
- * The model's answers on the fields: a choice must be one of the options (else not known), a checkbox yes or no; a
+ * The model's answers on the fields: a choice must be one of the options (else not known; in a combobox it stays, to be typed), a checkbox yes or no; a
  * file and every field it did not answer are not known, nor is a Cyrillic text for a page in a language
  * (`language`, ISO 639-1) not written so: the model took the language of `why` for it (Fusion Consulting, 2026-12-22).
  */

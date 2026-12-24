@@ -490,7 +490,7 @@ export function standardTitle(position: string): string {
   const first = words.findIndex(roleWord);
   if (first < 0 || /\p{Script=Cyrillic}/u.test(position)) return position;
   const levels = words.slice(0, first);
-  if (words.every((w) => roleWord(w) || LEVEL.test(w)) && /^(?:manager|lead|director|head|vp|president)$/i.test(words[first]!)) {
+  if (words.every((w, i) => i === first || LEVEL.test(w)) && /^(?:manager|lead|director|head|vp|president)$/i.test(words[first]!)) {
     const area = parts[1];
     if (!area || area.some(roleWord)) return position;
     const role = words[first]!;

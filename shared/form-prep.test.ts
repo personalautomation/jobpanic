@@ -148,9 +148,9 @@ describe('the resume field', () => {
 it('asks again only for the texts written in Russian for a page in another language', () => {
   const f = (key: string, type = 'textarea', options?: string[]) => ({ key, type, options }) as Parameters<typeof inRussian>[0][number];
   const a = (key: string, answer: string, confidence = 'unsure') => ({ key, answer, choices: [], confidence, why: '' }) as Parameters<typeof inRussian>[1][number];
-  const fields = [f('why'), f('name', 'text'), f('level', 'select', ['Да', 'Нет']), f('gone')];
-  const answers = [a('why', 'Мне интересна роль'), a('name', 'Ilia'), a('level', 'Да'), a('gone', 'нет данных', 'unknown')];
-  expect(inRussian(fields, answers, 'en').map((x) => x.key)).toEqual(['why']);
+  const fields = [f('why'), f('name', 'text'), f('level', 'select', ['Да', 'Нет']), f('gone'), f('city', 'combobox', ['Porto']), f('yes', 'combobox', ['Да'])];
+  const answers = [a('why', 'Мне интересна роль'), a('name', 'Ilia'), a('level', 'Да'), a('gone', 'нет данных', 'unknown'), a('city', 'Лиссабон'), a('yes', 'Да')];
+  expect(inRussian(fields, answers, 'en').map((x) => x.key)).toEqual(['why', 'city']);
   expect(inRussian(fields, answers, 'ru')).toEqual([]);
   expect(inRussian(fields, answers, '')).toEqual([]);
 });
