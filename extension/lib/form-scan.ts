@@ -20,9 +20,9 @@ const NOT_FIELDS = new Set(['hidden', 'submit', 'button', 'image', 'reset', 'pas
 const SECRET = /passw|пароль|captcha|turnstile|one-time-code|\botp\b|cvv|cvc|card-?_?num|(^|\s)cc-/i;
 const secrets = new WeakSet<Element>();
 /** The names honeypots go by, and what one in sight says; both met in the user's own forms (Workday: "This input is for robots only", Jotform: "Should be Empty"). */
-export const HONEYPOT = /honey|(?:^|[\s_-])hp(?:[\s_-]|$)|(?:no|anti)[_-]?spam|bot[_-]?(?:field|check|trap)|leave[_-]?(?:this[_-]?)?(?:blank|empty)|(?:^|\s)b_[0-9a-f]{10,}/i;
+export const HONEYPOT = /honey|by[_-]?fax|(?:^|[\s_-])hp(?:[\s_-]|$)|(?:no|anti)[_-]?spam|bot[_-]?(?:field|check|trap)|leave[_-]?(?:this[_-]?)?(?:blank|empty)|(?:^|\s)b_[0-9a-f]{10,}/i;
 const FOR_ROBOTS = /\b(?:ro)?bots only\b|\bshould be left unchanged\b|\bif you(?:['’]re| are) (?:an? )?(?:human|not a (?:ro)?bot)\b/i;
-const LEAVE_EMPTY = /\b(?:leave|keep) (?:(?:this|the|it)(?: (?:field|box|input))? )?(?:blank|empty)\b|\bshould be (?:left )?(?:blank|empty)\b|\b(?:do not|don['’]t) (?:fill|complete)(?: (?:in|out))? (?:this|the) (?:field|box|input)\b|оставьте (?:это )?(?:поле )?пустым|не заполняйте (?:это )?поле|deixe (?:este campo )?(?:em branco|vazio)/i;
+const LEAVE_EMPTY = /(?<!(?:\bnot|n['’]t|\bcan|\bmay) )\b(?:leave|keep) (?:(?:this|the|it)(?: (?:field|box|input))? )?(?:blank|empty)\b|\bshould be (?:left )?(?:blank|empty)\b|\b(?:do not|don['’]t) (?:fill|complete)(?: (?:in|out))? (?:this|the) (?:field|box|input)\b|оставьте (?:это )?(?:поле )?пустым|не заполняйте (?:это )?поле|(?<!não )deixe (?:este campo )?(?:em branco|vazio)/i;
 /** "LinkedIn (if none, leave blank)": a real field that need not be answered. */
 const CONDITION = /(?<!\p{L})(?:if|when|unless|where|for|to (?:skip|indicate)|otherwise|optional|если|когда|se|caso|quando)(?!\p{L})/iu;
 export const saysTrap = (text: string) => FOR_ROBOTS.test(text) || (LEAVE_EMPTY.test(text) && !CONDITION.test(text));
@@ -175,7 +175,7 @@ function typeOf(el: HTMLElement): string {
   if (el instanceof HTMLInputElement) {
     if (el.type === 'password') secrets.add(el);
     if (NOT_FIELDS.has(el.type)) return '';
-    return el.type === 'text' && (el.getAttribute('role') === 'combobox' || el.getAttribute('aria-haspopup') === 'listbox' || el.getAttribute('aria-autocomplete') === 'list') ? 'combobox' : el.type;
+    return el.type === 'text' && (el.getAttribute('role') === 'combobox' || el.getAttribute('aria-haspopup') === 'listbox') ? 'combobox' : el.type;
   }
   if (el instanceof HTMLTextAreaElement) return 'textarea';
   if (el instanceof HTMLSelectElement) return 'select';
