@@ -107,7 +107,7 @@ configuration.
 1. **The configuration** (done 2026-12-11): the shape, the file and its sync, the prompt built from it, the panel, the
    report, the resume and the dispute presets read it; the first configuration from today's.
 2. **Settings screens** (done 2026-12-11; lib/SettingsForm.tsx, lib/ConfigEditor.tsx) with a "?" hint at every field:
-   Start (language, what is ready: the key, the companion, the profile, the resumes; the file: export, import, reset to
+   Start (language, what is ready: the key, the companion, the profile, the resumes; what is prepared ahead: docs/hirify.md, docs/forms.md; the file: export, import, reset to
    the built-in one), Access (provider, keys, companion, Hirify, Telegram), Profile and filters (profile, fit rules, the
    filters with their properties, strengths, red flags, unique fit, score), Resumes (templates, the question that picks
    one, the Position section), Mail and applications (Gmail label, time zone, the original posting search), Models and

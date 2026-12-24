@@ -10,7 +10,7 @@ from WSL (reading the ~200 vacancy folders' `application.json` took a second a r
   decisions (docs/hirify.md); the letters' texts (`letter_text`, below) and the recorded forms (`form`, docs/forms.md; their pages are files, `<root>\forms\<id>\`);
   the vacancies' texts and the analyses' (`vacancy_text`, `session_text`, below); each analysis's state (`session_doc`, below)
   and the template a vacancy's resume copy was made from (`vacancy_master`); the forms prepared ahead by the laptop's browser,
-  ready ones, for the phone (the document `form-preps`, by the analysis's stable id: docs/mobile.md).
+  ready ones, for the phone (the document `form-preps`, by the analysis's stable id, gone with a removed vacancy: docs/mobile.md).
 - **Files:** only what Word, a form or a chat in Claude opens, and records that never change: an analysis's folder under
   `sessions\` holds what the model got and gave (`prompt-system.md`, `prompt-user.md`, `page.html`, `response.json`,
   `result.json`, `report.md`, `rules-snapshot\`, `timings.json`, `error.txt`) and the chat's (`CLAUDE.md`, `continue.sh`,

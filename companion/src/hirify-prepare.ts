@@ -83,7 +83,7 @@ function nearOf(items: QueueItem[], d: { decided: Decisions; cursor?: string }):
   const shown = cursor >= 0 ? items[at] : undefined;
   return { shown, next: at < 0 ? [] : items.slice(at).filter((i) => i !== shown && open(i)).slice(0, AHEAD) };
 }
-/** How many of the next ones are ready one after another, from the one shown. */
+/** How many of the next ones, one after another from the one shown, need no batch (a failed one is tried again when shown). */
 function readyAhead(next: QueueItem[], prepared: Record<string, Prepared>): number {
   const gap = next.findIndex((i) => ['waiting', 'reading', 'analysing', undefined].includes(prepared[itemKey(i)]?.status));
   return gap < 0 ? next.length : gap;
@@ -150,7 +150,7 @@ let running: Promise<void> | undefined;
 const forced = new Set<string>();
 /** The queue as last read, and why it could not be: for the settings page. */
 let lastQueue: { at: string; items: QueueItem[] } | undefined;
-let lastError: { at: string; error: string } | undefined;
+let lastError: AheadStatus['error'];
 async function readQueue(s: SavedSettings): Promise<QueueItem[]> {
   try {
     const items = await queueOf(s);
@@ -158,7 +158,7 @@ async function readQueue(s: SavedSettings): Promise<QueueItem[]> {
     lastError = undefined;
     return items;
   } catch (e) {
-    lastError = { at: new Date().toISOString(), error: messageOf(e) };
+    lastError = { at: new Date().toISOString(), text: messageOf(e) };
     throw e;
   }
 }
@@ -166,7 +166,7 @@ async function readQueue(s: SavedSettings): Promise<QueueItem[]> {
 /** The state shown on the settings page, from the queue as last read (asks neither Telegram nor Hirify). */
 export function aheadStatus(): AheadStatus {
   const s = savedSettings();
-  const base = { settings: !!s, hirifyKey: !!s?.hirifyKey, telegram: telegramSetUp(), readAt: lastError?.at ?? lastQueue?.at, ...(lastError && { error: lastError.error }) };
+  const base = { settings: !!s, hirifyKey: !!s?.hirifyKey, telegram: telegramSetUp(), readAt: lastQueue?.at, error: lastError };
   if (!s || !lastQueue) return { ...base, open: 0, ready: 0, next: 0, failed: 0 };
   rootDirOf(s); // the database's root
   const { items } = lastQueue;
@@ -179,7 +179,7 @@ export function aheadStatus(): AheadStatus {
   return {
     ...base,
     ...(now && { now: { title: now.title, status: statusOf(now) as 'reading' | 'analysing' } }),
-    open: open.length, ready: readyAhead(next, prepared), next: next.length,
+    open: open.length, ready: next.filter((i) => statusOf(i) === 'done').length, next: next.length,
     failed: open.filter((i) => statusOf(i) === 'failed').length,
   };
 }

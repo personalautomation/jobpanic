@@ -209,6 +209,7 @@ export async function forget(ids: string[]): Promise<void> {
       s.vacancies.delete(row.id);
       s.answers.delete(row.id);
       s.contexts.delete(stableId(row));
+      s.preps.delete(stableId(row));
     }),
   );
 }

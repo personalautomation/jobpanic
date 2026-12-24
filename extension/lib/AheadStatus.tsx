@@ -55,9 +55,9 @@ function queueLines(d: QueueStatus): ReactNode[] {
   const missing = [!d.hirifyKey && tr('ключа Hirify', 'the Hirify key'), !d.telegram && 'Telegram'].filter(Boolean).join(', ');
   return [
     missing && tr(`Нет: ${missing}. Готовятся только письма с предложениями.`, `Missing: ${missing}. Only letters offering a job are prepared.`),
-    d.error && <span className="error-text">{tr('Очередь не прочитана', 'The queue was not read')} ({time(d.readAt!)}): {d.error}</span>,
+    d.error && <span className="error-text">{tr('Очередь не прочитана', 'The queue was not read')} ({time(d.error.at)}): {d.error.text}</span>,
     !d.readAt
-      ? tr('Очередь ещё не читалась после запуска companion (через минуту после него).', 'The queue is not read yet since the companion’s start (it is a minute after it).')
+      ? !d.error && tr('Очередь ещё не читалась после запуска companion (через минуту после него).', 'The queue is not read yet since the companion’s start (it is a minute after it).')
       : d.now
         ? `⏳ ${d.now.status === 'reading' ? tr('Читаю', 'Reading') : tr('Анализирую', 'Analysing')}: ${q(d.now.title)}`
         : tr('Сейчас ничего не анализируется.', 'Nothing is being analysed now.'),
@@ -65,7 +65,7 @@ function queueLines(d: QueueStatus): ReactNode[] {
     d.failed > 0 && tr(`С ошибкой: ${d.failed} (повтор, когда окно Hirify покажет вакансию).`, `Failed: ${d.failed} (tried again when the Hirify window shows the vacancy).`),
     <span className="hint">
       {tr(`Когда впереди остаётся ${AHEAD_LOW} готовых, анализируется следующая пачка, до ${AHEAD}.`, `Once ${AHEAD_LOW} ready ones are left ahead, the next batch is analysed, up to ${AHEAD}.`)}
-      {d.readAt && !d.error && ` ${tr('Очередь прочитана в', 'The queue was read at')} ${time(d.readAt)}.`}
+      {d.readAt && ` ${tr('Очередь прочитана в', 'The queue was read at')} ${time(d.readAt)}.`}
     </span>,
   ];
 }

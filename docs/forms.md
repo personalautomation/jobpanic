@@ -64,7 +64,8 @@ application forms"), the rest are answered by the model from the facts, the prof
   send): with no empty field it says to open the form first. On LinkedIn and in Gmail it says it does nothing there.
 - Forms are prepared one at a time, whoever asks (`inTurn`), so ✍ finds the one the background was just making and does not pay for it again.
 - When: after an analysis made in the browser, after each sync, when the Hirify window moves to a vacancy (the analyses the
-  companion made ahead are taken in first: `/memory`), and every 10 minutes (`alarms`). One at a time, in the background.
+  companion made ahead are taken in first: `/memory`), and every 10 minutes (`alarms`). One at a time, in the background; what is left is looked for anew before each,
+  so one the user applies to goes next and one decided meanwhile is left out.
 - Its state is on the settings' Start tab (`lib/AheadStatus.tsx`, `formsStatus`; laptop only): the form on its way, those waiting, how those tried went,
   when the timer looks again. A form follows its analysis, so for Hirify's queue it goes no further ahead than the analyses do (docs/hirify.md: batches).
 - Where: a Hirify vacancy is revealed by the background (its own reveal, `hirifyAutoRevealed:<slug>` in storage.local,

@@ -15,11 +15,11 @@ import { sessionDir } from './sessions.ts';
 import { type Folders, sessionIdOf, sessionsDirOf } from './routes/common.ts';
 import { runPowerShell } from './word.ts';
 import type { Confidence } from '../../shared/form-prep.ts';
+import { PREPS } from './remove.ts';
 import { savedSettings } from './saved-settings.ts';
 import { readDoc, writeDoc } from './store.ts';
 import { type PreparedForm, wrongLanguage } from '../../shared/form-prep.ts';
 
-const PREPS = 'form-preps';
 const PHONE_FILE = path.join(os.homedir(), '.config', 'jobpanic', 'phone.json');
 /** The web build (cd extension && npm run build:web). */
 const WEB_DIR = path.join(REPO_ROOT, 'extension', '.output', 'web');

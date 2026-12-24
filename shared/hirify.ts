@@ -89,14 +89,15 @@ export interface AheadStatus {
   settings: boolean;
   hirifyKey: boolean;
   telegram: boolean;
-  /** When the queue was last read; absent: not since the companion's start. `error`: it could not be read then. */
+  /** When the queue was last read; absent: not since the companion's start. */
   readAt?: string;
-  error?: string;
+  /** The last try to read it failed. */
+  error?: { at: string; text: string };
   /** The vacancy on its way now. */
   now?: { title: string; status: 'reading' | 'analysing' };
   /** Not decided in the whole queue. */
   open: number;
-  /** Ready one after another from the one shown, of the next `AHEAD` (`next`: fewer at the queue's end). */
+  /** Analysed, of the next `AHEAD` after the one shown (`next`: fewer at the queue's end). */
   ready: number;
   next: number;
   failed: number;

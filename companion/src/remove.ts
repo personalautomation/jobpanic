@@ -6,11 +6,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
 import { type ApplicationRef, duplicatesOf, folderStamp, listApplications, readApplication, removeApplication } from './applications.ts';
-import { write } from './store.ts';
+import type { PreparedForm } from '../../shared/form-prep.ts';
+import { readDoc, write, writeDoc } from './store.ts';
 import { findSession } from './vacancy-match.ts';
 import { forgetSession } from './session-docs.ts';
 
 const DELETED = 'deleted';
+/** The document of the forms prepared ahead, by the analysis's stable id (phone.ts). */
+export const PREPS = 'form-preps';
 
 /**
  * Moves the vacancy of `ids` (its analyses and an application's id) out of the way: the application that lists one of
@@ -56,7 +59,12 @@ export function removeVacancy(rootDir: string, sessionsDir: string, ids: string[
     const names = stuck.map((f) => path.basename(f)).join(', ');
     throw new Error(stuck.length ? `${why} ${tr(`Папки ${names} не удалось вернуть: они в ${to}, перенесите их обратно вручную.`, `The folders ${names} could not be moved back: they are in ${to}; move them back by hand.`)}` : why);
   }
-  write(() => folders.forEach((f) => removeApplication(f, now.toISOString())));
+  write(() => {
+    folders.forEach((f) => removeApplication(f, now.toISOString()));
+    // The answers of its form go too (the browser drops its own at the next sync).
+    const preps = Object.entries(readDoc<Record<string, PreparedForm>>(PREPS) ?? {});
+    writeDoc(PREPS, Object.fromEntries(preps.filter(([id, p]) => !all.includes(id) && !all.includes(p.sessionId ?? ''))));
+  });
   if (dirs.length) fs.mkdirSync(path.join(to, 'sessions'), { recursive: true });
   // The rest is moved also when one is held open (a follow-up chat in Claude): it stays as an analysis without a folder.
   const held = dirs.filter((dir) => {

@@ -258,7 +258,7 @@ async function scoreOf(id: string): Promise<number | undefined> {
   return scores.get(id);
 }
 
-/** The analyses to prepare now: wanted by the user, or above the threshold; not prepared yet, not decided. */
+/** The analyses to prepare now, those the user applies to first: wanted by the user, or above the threshold; not prepared yet, not decided. */
 async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntry, 'data'>; data: MemoryEntry['data'] }[]> {
   const statusOf = new Map((await store.listPreps()).map((p) => [p.id, p.status]));
   const rows = (await store.listVacancies()) as Omit<MemoryEntry, 'data'>[];
@@ -302,9 +302,9 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
     const data = await store.getAnswer(row.id);
     if (!data?.result) continue;
     keys.forEach((k) => taken.add(k));
-    out.push({ row, data });
+    out.push({ row, data, byUser });
   }
-  return out;
+  return out.sort((a, b) => Number(b.byUser) - Number(a.byUser));
 }
 
 let running: Promise<void> | undefined;
@@ -330,7 +330,10 @@ export async function formsStatus(s: Settings, deps: PrepDeps): Promise<FormsSta
   };
 }
 
-/** Prepares what there is to prepare, one at a time; called again while it works, it looks once more at the end. */
+/**
+ * Prepares what there is to prepare, one at a time. What is left is looked for anew before each: one the user applies to
+ * meanwhile goes next, one decided meanwhile is left out. Called again while it works, it looks once more at the end.
+ */
 export function prepareForms(s: Settings, deps: PrepDeps): Promise<void> {
   if (ON_PHONE) return Promise.resolve(); // no tabs to open there: the laptop's come through the companion (engine.ts syncPreps)
   if (running) {
@@ -339,9 +342,13 @@ export function prepareForms(s: Settings, deps: PrepDeps): Promise<void> {
   }
   running = (async () => {
     if (await noAnswers(s)) return; // nothing is opened, all wait for the companion
-    do {
+    const tried = new Set<string>(); // one that waits for the companion is not stored: once a run
+    for (;;) {
       again = false;
-      for (const { row, data } of await todo(s, deps)) {
+      const next = (await todo(s, deps)).find(({ row }) => !tried.has(row.id));
+      if (next) {
+        const { row, data } = next;
+        tried.add(row.id);
         await inTurn(async () => {
           if ((await store.listPreps()).some((p) => p.id === store.stableId(row))) return; // by the user meanwhile
           let p: PreparedForm;
@@ -357,8 +364,8 @@ export function prepareForms(s: Settings, deps: PrepDeps): Promise<void> {
           }
           await store.putPrep(p);
         });
-      }
-    } while (again);
+      } else if (!again) return;
+    }
   })().finally(() => {
     running = undefined;
   });

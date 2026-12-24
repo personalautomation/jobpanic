@@ -948,10 +948,14 @@ it('the forms status: the analyses above the score wait, those prepared are coun
   const store = await import('./store.ts');
   const at = new Date().toISOString();
   const add = (id: string, url: string, score: number, createdAt = at) =>
-    store.remember([{ id, clientId: id, url, createdAt, description: 'x', data: { sessionId: id, result: { ...ANSWER, score: { value: score, points: [] } } } } as never]);
+    store.remember([{ id, clientId: id, url, createdAt, description: 'x', data: { sessionId: id, result: { ...ANSWER, vacancy: { ...ANSWER.vacancy, position: id }, score: { value: score, points: [] } } } } as never]);
   await add('A', 'https://acme.com/jobs/pm-1', 80, '2026-01-01T00:00:00Z'); // however old
   await add('B', 'https://acme.com/jobs/pm-2', 40);
   await add('C', 'https://acme.com/jobs/pm-3', 90);
   await store.putPrep({ id: 'C', at, status: 'noform', woken: true });
-  expect(await engine.handle({ op: 'formsStatus' })).toMatchObject({ waiting: ['PM · Acme'], companionOff: true, counts: { ready: 0, noform: 1 } });
+  expect(await engine.handle({ op: 'formsStatus' })).toMatchObject({ waiting: ['A · Acme'], companionOff: true, counts: { ready: 0, noform: 1 } });
+  // The user applies to one below the score: it goes first, though older.
+  await add('W', 'https://acme.com/jobs/pm-4', 40, '2025-01-01T00:00:00Z');
+  stored.prepWanted = { W: at };
+  expect(await engine.handle({ op: 'formsStatus' })).toMatchObject({ waiting: ['W · Acme', 'A · Acme'] });
 });

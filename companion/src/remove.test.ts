@@ -5,8 +5,8 @@ import path from 'node:path';
 import { beforeEach, expect, it } from 'vitest';
 import { type Application, allFolders, listApplications, readApplication, setVacancyText, vacancyText, writeApplication } from './applications.ts';
 import { readLetter } from './mail-save.ts';
-import { store } from './store.ts';
-import { removeVacancy } from './remove.ts';
+import { readDoc, store, writeDoc } from './store.ts';
+import { PREPS, removeVacancy } from './remove.ts';
 import { savedSessions } from './vacancy-match.ts';
 
 let root: string;
@@ -53,6 +53,12 @@ it('moves the folder and every analysis of the vacancy to deleted, and nothing e
   expect(fs.readdirSync(path.join(r.to, 'Acme (PM) 2026-12-02 1000'))).toEqual(['CV.docx']);
   // Its analyses and letters are free: another vacancy may take them.
   writeApplication(path.join(root, 'Other'), { company: 'B', title: 'PM', status: 'prepared', urls: [], sessionIds: ['s1'], mail: [{ id: 'm1', threadId: 't1', date: '2026-12-02' }] } as unknown as Application);
+});
+
+it('drops the answers prepared for its forms, by either id', () => {
+  writeDoc(PREPS, { s1: { id: 's1' }, c2: { id: 'c2', sessionId: 's2' }, other: { id: 'other' } });
+  removeVacancy(root, sessions, ['s1']);
+  expect(Object.keys(readDoc(PREPS)!)).toEqual(['other']);
 });
 
 it('removes an analysis without a folder, and refuses what is not there', () => {

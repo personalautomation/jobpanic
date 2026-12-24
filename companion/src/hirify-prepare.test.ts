@@ -101,6 +101,7 @@ it('a failure is not tried again by itself; the window showing it tries again, â
   m.analyze.mockResolvedValue({ status: 500, body: { error: 'overloaded', sessionId: 'e1' } });
   await prepareHirify('1:1-job');
   expect(readPrepared()['1:1-job']).toMatchObject({ messageId: 1, slug: '1-job', status: 'failed', error: 'overloaded' });
+  expect(aheadStatus()).toMatchObject({ failed: 1, ready: 0 });
   await prepareHirify(); // the timer
   expect(m.analyze).toHaveBeenCalledTimes(1);
   await prepareHirify('1:1-job'); // on the screen again
