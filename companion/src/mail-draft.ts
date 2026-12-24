@@ -11,7 +11,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { PostProcessed } from '../../shared/analysis.ts';
+import { type PostProcessed, withArticle } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
 import { addressKey, unmasked } from '../../shared/mail-address.ts';
 import type { AuditEntry, MailOffer } from '../../shared/mail.ts';
@@ -83,12 +83,13 @@ export function replyLetter(processed: PostProcessed, offer: MailOffer): { subje
 export function draftLetter(processed: PostProcessed, url: string, given: string, emails: EmailContact[]): { subject: string; body: string; htmlBody: string } {
   const t = templateFor('email-message.json', processed, { subject: 'Application: {position}', body: 'Hello,\n\nI see you are looking for a {position}.\nPlease find my resume attached.' });
   const title = titleOf(processed, given);
+  const text = withArticle(t.body, title);
   const link = url ? `<a href="${escape(url)}">${escape(title)}</a>` : escape(title);
   const asked = [...new Set(emails.flatMap((e) => e.subject ?? []))];
   return {
     subject: asked.length === 1 ? asked[0]! : t.subject.replace('{position}', () => title),
-    body: t.body.replace('{position}', () => (url ? `${title} (${url})` : title)),
-    htmlBody: toHtml(escape(t.body).replace('{position}', () => link)),
+    body: text.replace('{position}', () => (url ? `${title} (${url})` : title)),
+    htmlBody: toHtml(escape(text).replace('{position}', () => link)),
   };
 }
 

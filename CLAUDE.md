@@ -222,5 +222,5 @@ q8 "PM or Dir?" answers **PM**/**Dir** (Dir = the PMO template, masterCV\Directo
 `<root>\<Company> (<Position>) YYYY-MM-DD HHmm\` with a copy of it (the vacancy's text and the template's lines into the database), and opens it
 in Word (never overwrites). q9 red flags: shown only when a filter failed, working Portuguese is required or the pay is below the minimum. q10 unique fit: shown only
 when the role is mine and the model found something beyond q4-q7. No "Шаблон:" line on top. Text B starts with
-"The company is looking for a", plain text, no dashes, quotes, brackets, links. Keywords come only from
+"The company is looking for a" (or "an": `article` in shared/analysis.ts), plain text, no dashes, quotes, brackets, links. Keywords come only from
 role and requirement sections, never from perks, hiring process, culture or about-us sections.

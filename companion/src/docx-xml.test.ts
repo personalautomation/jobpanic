@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appendToTitles, withFormat, cleanPositionTitle, plainTitle, paragraphText, setClauseAfter, setHeaderTitle, setPositionSection } from './docx-xml.ts';
+import { appendToTitles, withFormat, cleanPositionTitle, plainTitle, standardTitle, paragraphText, setClauseAfter, setHeaderTitle, setPositionSection } from './docx-xml.ts';
 
 const run = (t: string, rPr = '<w:rPr><w:b/><w:sz w:val="26"/></w:rPr>') => `<w:r>${rPr}<w:t xml:space="preserve">${t}</w:t></w:r>`;
 const doc = (paras: string) =>
@@ -324,6 +324,36 @@ describe('plainTitle', () => {
     expect(plainTitle('Program Manager (★ AI) Remote')).toBe('Program Manager (AI) Remote');
     expect(plainTitle('Manager ((★))')).toBe('Manager');
   });
+});
+
+describe('standardTitle (the resume header; real positions)', () => {
+  it.each([
+    ['Engineering Manager, Error Tracking', 'Engineering Manager'],
+    ['Senior Project Manager ERP Data Transformation', 'Senior Project Manager'],
+    ['Project Manager Dual Role: IT & Business Solutions (Payments)', 'Project Manager'],
+    ['Software Engineering Manager - Search Relevance - Elasticsearch', 'Software Engineering Manager'],
+    ['Engineering Director: Fulfilment', 'Engineering Director'],
+    ['Project Manager (SaaS)', 'Project Manager'],
+    ['CTO (AI)', 'CTO'],
+    ['Tech Lead / CTO (AI)', 'Tech Lead / CTO'],
+    ['Director of Delivery, Applied AI', 'Director of Delivery'],
+    ['Senior Director of Engineering (AI)', 'Senior Director of Engineering'],
+    ['Head of Enterprise Process Excellence', 'Head of Enterprise Process Excellence'],
+    ['Senior Manager, Software Engineering', 'Senior Software Engineering Manager'],
+    ['Senior Manager, Programs - Global Expansion and New Initiatives', 'Senior Program Manager'],
+    ['Director, Applied AI Engineering', 'Director of Applied AI Engineering'],
+    ['Product Owner/Manager (CRM/ERP)', 'Product Owner/Manager'],
+    ['Program Manager for Data & BI', 'Program Manager'],
+    ['Lead Program Manager', 'Lead Program Manager'],
+    ['Lead to Cash Project Manager', 'Lead to Cash Project Manager'],
+    ['Chief of Staff', 'Chief of Staff'],
+    ['BO Transformation & Efficiency Manager', 'BO Transformation & Efficiency Manager'],
+    ['Digital Supply Chain Systems PM', 'Digital Supply Chain Systems PM'],
+    // Not told: left as they are.
+    ['AI Demand, Value & Budget Owner', 'AI Demand, Value & Budget Owner'],
+    ['Content Operations - Audiobooks', 'Content Operations - Audiobooks'],
+    ['Руководитель по цифровой трансформации бизнес-процессов', 'Руководитель по цифровой трансформации бизнес-процессов'],
+  ])('%s -> %s', (from, to) => expect(standardTitle(from)).toBe(to));
 });
 
 describe('cleanPositionTitle', () => {

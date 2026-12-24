@@ -6,7 +6,7 @@
 // ticked again by itself: the user checks the chat, and may tick it to send once more) and marks nothing. Never to a channel.
 import fs from 'node:fs';
 import path from 'node:path';
-import type { PostProcessed } from '../../shared/analysis.ts';
+import { type PostProcessed, withArticle } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
 import { withoutRole } from '../../shared/urls.ts';
 import { type AuditEntry, isGmail } from '../../shared/mail.ts';
@@ -109,8 +109,9 @@ export function templateFor<T>(file: string, processed: PostProcessed, fallback:
 
 /** The caption in the vacancy's language, with the title as a link to the vacancy (offsets in UTF-16 units, as TDLib's). */
 export function caption(processed: PostProcessed, url: string, given = ''): { text: string; entities: { offset: number; length: number; url: string }[] } {
-  const template = templateFor('telegram-message.json', processed, 'Hello,\nI see you are looking for a {position}.\nPlease find my resume attached.');
+  const raw = templateFor('telegram-message.json', processed, 'Hello,\nI see you are looking for a {position}.\nPlease find my resume attached.');
   const title = titleOf(processed, given);
+  const template = withArticle(raw, title);
   const at = template.indexOf('{position}');
   const text = template.replace('{position}', () => title);
   return { text, entities: at >= 0 && url && title ? [{ offset: at, length: title.length, url }] : [] };

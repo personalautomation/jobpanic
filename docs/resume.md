@@ -6,7 +6,7 @@ the path in masterCV ("Director/CV_X.docx"); an older application names a bare f
 On the q8 link click (`companion/src/cv.ts`), a fresh copy of the master resume is edited as Word
 tracked changes (author JobPanic, `companion/src/docx-xml.ts`, pure XML edits, tested):
 the title line "Name | Role" gets the clean position (`vacancy.position` from the model, fallback
-`cleanPositionTitle`); the "Position" section (bold paragraph at 20 pt + plain text, appended at
+`cleanPositionTitle`), cut to its standard name (`standardTitle`; the user's decision, 2026-12-24: "Engineering Manager, Error Tracking" -> "Engineering Manager", "Senior Manager, Software Engineering" -> "Senior Software Engineering Manager"; the job titles below still go by the whole position); the "Position" section (bold paragraph at 20 pt + plain text, appended at
 the end) gets text B when step A found >= `positionMinKeywords` (setting, default 15) and the model did not answer
 that the resume needs none (`position_section`, step E in rules/ats-text.md: the q8 master already has most keywords, or the
 rest are said there in other words or add nothing; the user, 2026-12-09; `positionWanted`, its reason in changes.md; for
@@ -62,4 +62,5 @@ after "Отклик отправлен" (that PDF is the one sent). Never add a
 customUI part to the copy: Word keeps it on save, and it would be a trace.
 
 Retrospective: the rules were checked against the user's real applications on 2026-12-08 (107 applications: the proposed
-edits kept, the titles changed by hand). The next one, about 2027-01-08, looks only at applications created from 2026-12-08 on.
+edits kept, the titles changed by hand), again on 2026-12-24 (applications from 2026-12-08 on; the score and the forms too). The next one,
+about 2027-01-24: the employers' answers by template (PM, Director), the score, the Position section.

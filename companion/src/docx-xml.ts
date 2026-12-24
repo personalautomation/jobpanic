@@ -473,6 +473,37 @@ export function plainTitle(title: string): string {
   return /[\p{L}\p{N}]/u.test(t) ? t : '';
 }
 
+const ROLE_WORD = /^(?:manager|lead|leader|director|head|vp|president|chief|officer|c[teiop]o|owner|master|coach|coordinator|co-ordinator|consultant|specialist|analyst|architect|engineer|developer|advisor|expert|partner|facilitator|administrator|pm)s?$/i;
+const LEVEL = /^(?:senior|sr\.?|junior|principal|staff|associate|group|global|regional|interim|deputy|[ivx]+|\d)$/i;
+const roleWord = (w: string) => w.split('/').some((x) => ROLE_WORD.test(x));
+
+/**
+ * The position as its standard name, for the resume header (the user's decision, 2026-12-24): the team, the product or the
+ * domain after the role goes ("Engineering Manager, Error Tracking", "Project Manager (SaaS)", "Senior Project Manager ERP Data
+ * Transformation"); "Head of …" and "Director of …" keep what they lead. A role with nothing before it takes its area
+ * from after the comma or the dash ("Senior Manager, Software Engineering" -> "Senior Software Engineering Manager",
+ * "Director, Applied AI" -> "Director of Applied AI"). Where it cannot tell (no role word in the first part, not in Latin letters) the position stays as it is.
+ */
+export function standardTitle(position: string): string {
+  const parts = position.replace(/\([^()]*\)/g, ' ').split(/\s+[-–—|]\s+|[,:]\s+/).map((p) => p.trim().split(/\s+/).filter(Boolean)).filter((p) => p.length);
+  const words = parts[0] ?? [];
+  const first = words.findIndex(roleWord);
+  if (first < 0 || /\p{Script=Cyrillic}/u.test(position)) return position;
+  const levels = words.slice(0, first);
+  if (words.every((w) => roleWord(w) || LEVEL.test(w)) && /^(?:manager|lead|director|head|vp)$/i.test(words[first]!)) {
+    const area = parts[1];
+    if (!area || area.some(roleWord)) return position;
+    const role = words[first]!;
+    if (!/^(?:manager|lead)$/i.test(role)) return [...levels, role, 'of', ...area].join(' ');
+    return [...levels, ...area, role].join(' ').replace(/\b(Program|Project|Product)s(?= (?:Manager|Lead)$)/i, '$1');
+  }
+  // "Head of X", "Chief of Staff", "Director Engineering": what follows is the role itself.
+  if (/^of$/i.test(words[first + 1] ?? '') || levels.every((w) => LEVEL.test(w))) return words.join(' ');
+  const end = words.findIndex((w, i) => i > first && /^(?:with|for|at|in)$/i.test(w));
+  const kept = end < 0 ? words : words.slice(0, end);
+  return kept.slice(0, kept.findLastIndex(roleWord) + 1).join(' ');
+}
+
 /** Job title without codes, IDs, gender markers or locations; fallback when the model gave none. */
 export function cleanPositionTitle(title: string): string {
   return title

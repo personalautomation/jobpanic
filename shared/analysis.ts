@@ -347,7 +347,7 @@ const RESULT_SCHEMA_BASE = {
       },
     },
     keywords: { type: 'array', items: { type: 'string' }, description: 'Step A: ATS keywords from the vacancy text' },
-    looking_for: { type: 'string', description: 'Step B: plain English text starting with "The company is looking for a"' },
+    looking_for: { type: 'string', description: 'Step B: plain English text starting with "The company is looking for a" (or "an")' },
     position_section: {
       type: 'object',
       description: 'Step E: whether the resume needs the Position section with the step B text',
@@ -394,6 +394,20 @@ const RESULT_SCHEMA_BASE = {
 const B_PREFIX = 'The company is looking for a';
 
 /** Enforces the plain-text rules for step B in code, not only in the prompt. */
+/** Acronyms read as words, by their sound; the others letter by letter ("an SAP", "a UX"). */
+const SAID_AS_WORD = /^(?:RAG|LIMS|SOC|SAF|SAAS|LEAN|LEAD|HEAD|SCRUM|REST|NODE)/;
+
+/** "a" or "an" before this word. */
+export function article(next: string): 'a' | 'an' {
+  const w = next.replace(/^[^\p{L}\p{N}]+/u, '');
+  const letters = /^[A-Z]{2,5}(?![A-Z])/.test(w) && !SAID_AS_WORD.test(w);
+  const an = letters ? /^[AEFHILMNORSX]/.test(w) : /^(?:[aeiou]|8|1[18]\b|hour|honest)/i.test(w) && !/^(?:eu(?!\b)|uni|us[ae]|util|one\b|once)/i.test(w);
+  return an ? 'an' : 'a';
+}
+
+/** A message template's "a {position}" with the article the title needs. */
+export const withArticle = (template: string, title: string) => template.replace(/\ban? (?=\{position\})/g, () => `${article(title)} `);
+
 export function cleanLookingFor(text: string): string {
   let t = text;
   t = t.replace(/https?:\/\/\S+|www\.\S+/gi, ' ');
@@ -409,7 +423,9 @@ export function cleanLookingFor(text: string): string {
   t = t.replace(/^\s*[-•]\s+/gm, '');
   t = t.replace(/\s+/g, ' ');
   t = t.replace(/\s+([,.;:])/g, '$1').replace(/,\s*,/g, ',').replace(/,\s*\./g, '.');
-  return t.trim();
+  t = t.trim();
+  // The model keeps to "a" ("a AI Lead", "a an Engineering Manager").
+  return t.replace(/^(The company is looking for )an?\s+(?:an?\s+)?(?=(\S+))/, (_, start: string, next: string) => `${start}${article(next)} `);
 }
 
 export function missingKeywords(text: string, keywords: string[]): string[] {

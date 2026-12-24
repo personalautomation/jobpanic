@@ -5,7 +5,7 @@ import { type AnalysisResult, type CvTemplate, cvTemplate, type PostProcessed, a
 import { locale, q, tr } from '../../shared/i18n.ts';
 import { ruleFile, toWindowsPath } from './config.ts';
 import { tailorDocx, type TailorResult } from './docx.ts';
-import { type RunFormat, cleanPositionTitle, plainTitle } from './docx-xml.ts';
+import { type RunFormat, cleanPositionTitle, plainTitle, standardTitle } from './docx-xml.ts';
 import { isNamed } from '../../shared/company.ts';
 import { readCvLines } from './cv-diff.ts';
 import { closeDocument } from './word.ts';
@@ -271,7 +271,7 @@ export async function prepareCv(opts: {
     try {
       masterLines = await readCvLines(tmp);
       tailored = await tailorDocx(tmp, {
-        position: plainTitle(position),
+        position: standardTitle(plainTitle(position)),
         lookingFor: withPosition ? r.looking_for : null,
         summaryClause: summaryClauseFor(template, summaryIndustry(r).industry),
         titles: titles.edits,
@@ -306,7 +306,7 @@ export async function prepareCv(opts: {
     fs.writeFileSync(
       path.join(folder, 'changes.md'),
       changesReport({
-        master, template, position: plainTitle(position), keywords: r.keywords.length,
+        master, template, position: standardTitle(plainTitle(position)), keywords: r.keywords.length,
         min: opts.positionMinKeywords, notNeeded: !withPosition && r.keywords.length >= opts.positionMinKeywords ? r.position_section?.why || '—' : undefined, tailored, lookingFor: r.looking_for, industry: summaryIndustry(r),
         titlesWhy: titles.why, titlesReason: titles.reason, chosen: template === chosen, suffixLine: suffixId ? `${lineNumber(suffixId)}` : '',
       }),
@@ -601,8 +601,8 @@ function changesReport(c: {
     '',
     c.tailored.header
       ? tr(
-          `Было: ${c.tailored.header.before}\nСтало: ${c.tailored.header.after}\nПочему: заголовок повторяет название должности из вакансии (без кодов и пометок).`,
-          `Before: ${c.tailored.header.before}\nAfter: ${c.tailored.header.after}\nWhy: the header repeats the vacancy's position name (without codes and markers).`,
+          `Было: ${c.tailored.header.before}\nСтало: ${c.tailored.header.after}\nПочему: заголовок повторяет должность из вакансии, сокращённую до стандартной (без команды, продукта, кодов и пометок).`,
+          `Before: ${c.tailored.header.before}\nAfter: ${c.tailored.header.after}\nWhy: the header repeats the vacancy's position, cut to its standard name (without the team, the product, codes and markers).`,
         )
       : c.tailored.headerProblem
         ? `${tr('Не удалось', 'Failed')}: ${c.tailored.headerProblem}.`

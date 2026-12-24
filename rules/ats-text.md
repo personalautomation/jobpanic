@@ -18,6 +18,7 @@ privacy notices, how to apply.
 
 Write one connected English paragraph built from all the step A keywords, answering the question
 what the company is looking for. Start with exactly: The company is looking for a
+("an" before a vowel sound: an AI Lead, an IT Manager).
 Goal: when an AI screens the resume, it shows the maximum match to the position. Be concise and do
 not sound like AI writing: no em dashes or en dashes, no buzzword chains, no rhetorical flourishes.
 
