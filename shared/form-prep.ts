@@ -162,7 +162,7 @@ section, hint, required, options).
 
 Keep to <answered_before>: the same question about the candidate, under another heading too, gets the same answer, and no
 answer contradicts them; one that was unsure stays unsure. Not the same question: one about another person (a referee, an
-emergency contact), another entry of a list (a second job, school or language; its key ends with "#2"), a label that
+emergency contact), another entry of a list (a second job, school or language), a label that
 does not say what is asked ("Select One").
 
 First give language, ISO 639-1: the one the employer writes in on <form_page>, by its running text (the description, the
