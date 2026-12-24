@@ -56,7 +56,7 @@ export function EditVacancy({ id, v, app, onSaved }: { id: string; v: SavedVacan
 
 function Fields({ v, app, save, busy }: { v: SavedVacancy; app: Application; save: Save; busy: boolean }) {
   const [open, setOpen] = useState(false);
-  const initial = { company: app.company, title: app.title, position: app.position || v.analyses[0]?.result?.vacancy.position || app.title, urls: (app.urls ?? []).join('\n'), description: v.description };
+  const initial = { company: app.company, title: app.title, position: app.position ?? '', urls: (app.urls ?? []).join('\n'), description: v.description };
   const [f, setF] = useState(initial);
   const field = (k: keyof typeof f, label: string, rows = 0) => (
     <label className="field">

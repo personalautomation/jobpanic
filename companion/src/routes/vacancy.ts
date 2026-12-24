@@ -102,7 +102,7 @@ export function vacancyRoutes(app: Hono) {
     return { notes: notesOf(rootDirOf(s), ref, ids), application: ref && withWindowsFolder(ref.folder, ref.app) };
   }));
 
-  /** The vacancy's data changed by hand on its page (edit.ts): only in its folder. */
+  /** The vacancy's data changed by hand on its page (edit.ts): once it has an application. */
   app.post('/sessions/:id/edit', jsonOr400(async (c) => {
     const s = await bodyOf<Folders & { edit?: VacancyEdit }>(c);
     const ref = pageFolder(s, c.req.param('id')!);

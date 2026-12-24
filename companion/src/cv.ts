@@ -26,7 +26,7 @@ import {
   writeApplication,
 } from './applications.ts';
 import { canonicalUrl, sameLink } from '../../shared/urls.ts';
-import { findMatches, savedDescription, vacancyGroup } from './vacancy-match.ts';
+import { findMatches, findSession, savedDescription, vacancyGroup } from './vacancy-match.ts';
 import { setMainUrl } from './main-url.ts';
 import { metaOf, sessionDoc, sessionText } from './session-docs.ts';
 
@@ -121,7 +121,7 @@ export function applicationOf(sessionDir: string, rootDir: string, apps = listAp
  * The vacancy folder for this analysis: found (and linked to this session) or created as
  * "<Company> (<Position>) <date time>" with its application and text (the analysis's).
  * A new one is added to `apps`, see findApplication. `noFolder`: a new one is only a row of the database, its folder made when a file goes there (`prepareCv`);
- * it keeps no master or position: the analysis the first resume is made from decides them, or the user (`edit.ts`). `found`: what applicationOf gave, when it was asked (it is slow).
+ * it keeps no master: the analysis the first resume is made from decides it, and the position unless the user edited it (`edit.ts`). `found`: what applicationOf gave, when it was asked (it is slow).
  */
 export function ensureApplication(opts: { sessionDir: string; rootDir: string; masterCvDir: string; apps?: ApplicationRef[]; found?: ApplicationRef | null; noFolder?: true }): ApplicationRef {
   const sessionsDir = path.dirname(opts.sessionDir);
@@ -160,7 +160,7 @@ export function ensureApplication(opts: { sessionDir: string; rootDir: string; m
       createdAt: new Date().toISOString(),
       company,
       title: r.vacancy.title,
-      position: opts.noFolder ? '' : positionOf(r),
+      position: positionOf(r),
       urls: [],
       sessionIds: ids,
       masterFile: opts.noFolder ? undefined : masterFile,
@@ -240,7 +240,12 @@ export async function prepareCv(opts: {
   const r = session.processed.result;
   const chosen = opts.template ?? app.chosenTemplate;
   const created = !has || rebuild;
-  const position = refresh || !app.position ? positionOf(r) : app.position;
+  // Of a vacancy that had only a linked letter: an analysis's position gives way to this one's, the user's stays.
+  const undecided = !!app.noFolder && app.sessionIds.some((id) => {
+    const dir = findSession(path.dirname(opts.sessionDir), id);
+    return !!dir && positionOf(readSession(dir).processed.result) === app.position;
+  });
+  const position = refresh || undecided ? positionOf(r) : app.position;
   let file = existing || '';
   const named = !refresh && app.masterFile && (!chosen || templateOfFile(app.masterFile) === chosen) && masterPath(opts.masterCvDir, app.masterFile);
   const master = named || (created ? findMasterCv(opts.masterCvDir, chosen ?? cvTemplate(r)) : '');

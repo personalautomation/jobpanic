@@ -634,9 +634,9 @@ async function sentBefore(id: string): Promise<SentBefore[]> {
     const other = await vacancyOf(m.id);
     if (app && !app.folder && other.row !== own && other.vacancy) apps.push({ ...app, sessionIds: [m.id], company: other.vacancy.company, title: other.vacancy.title });
   }
-  return sentTo(apps, isNamed(vacancy.company) ? vacancy.company : (ownApp?.company ?? '')).map(({ sessionIds, folder, company, title, appliedAt, interviewAt, rejectedAt }) => ({
+  return sentTo(apps, isNamed(vacancy.company) ? vacancy.company : (ownApp?.company ?? '')).map(({ sessionIds, folder, noFolder, company, title, appliedAt, interviewAt, rejectedAt }) => ({
     // One that is in the memory: its page opens without the companion.
-    id: sessionIds.find((x) => analyses.some((a) => a.id === x || a.clientId === x)) ?? sessionIds[0] ?? '', folder, company, title, appliedAt, interviewAt, rejectedAt }));
+    id: sessionIds.find((x) => analyses.some((a) => a.id === x || a.clientId === x)) ?? sessionIds[0] ?? '', folder: noFolder ? '' : folder, company, title, appliedAt, interviewAt, rejectedAt }));
 }
 
 async function mark(m: Mark): Promise<Application | null> {

@@ -4,7 +4,7 @@ import path from 'node:path';
 import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnalysisResult } from '../../shared/analysis.ts';
-import { listApplications, readApplication, setMark, setReady, vacancyText } from './applications.ts';
+import { listApplications, readApplication, setMark, setReady, updateApplication, vacancyText } from './applications.ts';
 import { applicationOf, ensureApplication, masterPath, prepareCv, summaryIndustry, titleEditsFor } from './cv.ts';
 import { templateOfFile } from '../../shared/analysis.ts';
 import { putText } from './test-texts.ts';
@@ -336,6 +336,13 @@ describe('switching the resume template', () => {
     expect(r.folder).toBe(folder);
     expect(app).toMatchObject({ cvFile: 'CV_X.docx', cvSessionId: '2', position: 'Delivery Manager' });
     expect(app.noFolder).toBeUndefined();
+  });
+
+  it('the position the user edited on such a vacancy stays', async () => {
+    const { folder } = ensureApplication({ sessionDir: save('1'), rootDir, masterCvDir, noFolder: true });
+    expect(readApplication(folder)!.position).toBe('Project Manager'); // letters are told apart by it
+    updateApplication(folder, (a) => void (a.position = 'Mine'));
+    expect((await prepare(save('2', 'Delivery Manager'))).app.position).toBe('Mine');
   });
 
   it('the choice stays after a new analysis; an older panel switches with the newer analysis', async () => {
