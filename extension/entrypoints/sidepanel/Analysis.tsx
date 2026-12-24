@@ -2,7 +2,7 @@ import { TelegramSend } from '../../lib/TelegramSend.tsx';
 import { VacancyId } from '../../lib/VacancyId.tsx';
 import { useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { likelyAction } from '../../lib/likely.ts';
-import { Fragment, type ReactNode, useEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   type AnalysisResult,
@@ -177,7 +177,6 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
           {r.score && (
             <ScoreRing
               key={d.clientId ?? d.sessionId}
-              id={d.clientId ?? d.sessionId}
               url={state.tabUrl || state.page.url}
               score={r.score}
               failed={d.template === 'not_mine' ? [] : failed}
@@ -370,7 +369,8 @@ type ShownPoint = Pick<ScorePoint, 'text'> & Partial<ScorePoint>;
  * and the card (the mouse needs that to get to the card, far from the ring in the Hirify window). A click on the ring, or
  * a press in the card (selecting its text too), keeps it open until ✕.
  */
-function ScoreRing({ id, url, score, failed, slot, decided }: { id: string; url: string; score: Score; failed: QuestionId[]; slot?: HTMLElement | null; decided?: boolean }) {
+function ScoreRing({ url, score, failed, slot, decided }: { url: string; score: Score; failed: QuestionId[]; slot?: HTMLElement | null; decided?: boolean }) {
+  const { id } = useContext(FeedbackAbout)!;
   const value = clampPct(score.value);
   const tone = toneOf(value);
   // In the side panel the card opened by itself goes onto the job page, beside the panel (lib/score-on-page.ts): here it
@@ -379,7 +379,8 @@ function ScoreRing({ id, url, score, failed, slot, decided }: { id: string; url:
   // The phone has no job page beside the panel: the card, which would cover the answers, opens only when asked.
   const [shown, setShown] = useState(!decided && !onPage && !ON_PHONE);
   const [hover, setHover] = useState(false);
-  const [pinned, setPinned] = useState(false);
+  /** Kept open; with the text disputed in the card on the page: the form is opened on it. */
+  const [pinned, setPinned] = useState<boolean | { text: string }>(false);
   const leaving = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => {
     const t = setTimeout(() => setShown(false), SCORE_OPEN_MS);
@@ -402,16 +403,10 @@ function ScoreRing({ id, url, score, failed, slot, decided }: { id: string; url:
     void scoreOnPage(TAB_ID!, card).then((ok) => !ok && setShown(true));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the analysis is shown (the ring is keyed by it)
   }, []);
-  // Text disputed in the card on the page: the card opens here, with the form on it; closed, it forgets the text.
-  const [quoted, setQuoted] = useState<{ text: string }>();
-  useEffect(() => (onPage ? onScoreDisputed(TAB_ID!, id, (text) => (setPinned(true), setQuoted({ text }))) : undefined), [onPage, id]);
-  const open = shown || hover || pinned;
-  useEffect(() => {
-    if (!open) setQuoted(undefined);
-  }, [open]);
-  const card = open && has && (
+  useEffect(() => (onPage ? onScoreDisputed(TAB_ID!, id, (text) => setPinned({ text })) : undefined), [onPage, id]);
+  const card = (shown || hover || pinned) && has && (
     <ScoreCard
-      quoted={quoted}
+      quoted={typeof pinned === 'object' ? pinned : undefined}
       score={score}
       points={points}
       onHover={onHover}

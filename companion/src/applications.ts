@@ -4,10 +4,10 @@ import type { CvTemplate } from '../../shared/analysis.ts';
 import type { MailRef, ReportedApplication, VacancyEmail } from '../../shared/mail.ts';
 import type { Note } from '../../shared/notes.ts';
 import { type Mark, type Markable, applyClick, applyMark, sentByProof } from '../../shared/marks.ts';
-import { MIN_TEXT, SAME_SIMILARITY } from '../../shared/match.ts';
+import { SAME_SIMILARITY, shortOfHirify } from '../../shared/match.ts';
 import { shingleSimilarity, shingles } from '../../shared/similarity.ts';
 import type { EmailDraft, TelegramChatLink, TelegramSent } from '../../shared/telegram.ts';
-import { type MainUrl, canonicalUrl, hostOf, namesOneJob } from '../../shared/urls.ts';
+import { type MainUrl, canonicalUrl, namesOneJob } from '../../shared/urls.ts';
 import { savedDescription } from './vacancy-match.ts';
 import { put, store, write } from './store.ts';
 import { tr } from '../../shared/i18n.ts';
@@ -198,8 +198,7 @@ function vacancyShingles({ folder }: ApplicationRef): Set<string> | null {
 
 /**
  * The application of this vacancy: one that already lists one of the sessions, else one with the same
- * canonical URL or a near-identical vacancy text (not a short one of
- * Hirify: its ads are too alike to tell vacancies apart). `apps`: the list when it has been read already (the disk is slow).
+ * canonical URL or a near-identical vacancy text (not `shortOfHirify`). `apps`: the list when it has been read already (the disk is slow).
  */
 export function findApplication(
   rootDir: string,
@@ -211,7 +210,7 @@ export function findApplication(
   const url = canonicalUrl(q.url);
   const byUrl = apps.find((a) => hasAddress(a, url));
   if (byUrl) return byUrl;
-  const wanted = shingles(q.description.length < MIN_TEXT && hostOf(q.url) === 'hirify.me' ? '' : q.description);
+  const wanted = shingles(shortOfHirify(q) ? '' : q.description);
   for (const a of apps) {
     const text = vacancyShingles(a);
     if (text && shingleSimilarity(wanted, text) >= SAME_SIMILARITY) return a;

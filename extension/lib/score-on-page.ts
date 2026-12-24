@@ -109,17 +109,20 @@ function showCard(card: PageCard): boolean {
   hint.className = 'hint';
   hint.textContent = card.hint;
   box.append(hint);
-  box.oncontextmenu = (e) => {
+  box.oncontextmenu = async (e) => {
     // Chrome gives the selection inside a shadow root only from the root itself.
-    const sel = (root as unknown as { getSelection?: () => Selection | null }).getSelection?.() ?? getSelection();
+    const sel: Selection | null = (root as any).getSelection();
     const inside = (n: Node | null | undefined) => !!n && box.contains(n);
     const quote = inside(sel?.anchorNode) && inside(sel?.focusNode) ? sel!.toString().trim() : '';
     if (!quote) return;
     e.preventDefault();
-    const send = async () => (globalThis as any).chrome.runtime.sendMessage({ type: 'dispute-score', id: card.id, quote });
-    // The panel shows the same card with the form: this one is no longer needed.
-    const unheard = () => void (hint.textContent = card.noPanel);
-    send().then((ok) => (ok === true ? remove() : unheard()), unheard);
+    try {
+      // The panel shows the same card with the form: this one is no longer needed.
+      if ((await (globalThis as any).chrome.runtime.sendMessage({ type: 'dispute-score', id: card.id, quote })) === true) return remove();
+    } catch {
+      // No panel hears it, or the extension was reloaded.
+    }
+    hint.textContent = card.noPanel;
   };
   root.append(style, box);
   document.documentElement.append(host);
