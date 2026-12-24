@@ -60,7 +60,7 @@ application forms"), the rest are answered by the model from the facts, the prof
   earlier analysis's: ↻), every field empty now tried once more, also one the user cleared (`again`), never a file's. Then the page is read
   (`answerHere`) and its empty fields without an answer, those of a later step or of a form not prepared, however few, are answered (one paid call for at most 80 of them,
   the rest with the next ✍; none when there are none, or only files) and added to the form's answers; a field the model did not know is not asked again. Fewer than three fields
-  on a page of no known form (a sign-in, a subscription) are filled in but not kept, so they never replace the analysis's real form; three or more do, as with «↗ Откликнуться». ✍ presses and follows nothing on the page (the user's decision, 2026-12-24: an "Apply" may
+  on a page of no known form (a sign-in, a subscription) are filled in but not kept (the next ✍ asks again for what is still empty), so they never replace the analysis's real form; three or more do, as with «↗ Откликнуться». ✍ presses and follows nothing on the page (the user's decision, 2026-12-24: an "Apply" may
   send): with no empty field it says to open the form first. On LinkedIn and in Gmail it says it does nothing there.
 - Forms are prepared one at a time, whoever asks (`inTurn`), so ✍ finds the one the background was just making and does not pay for it again.
 - When: after an analysis made in the browser, after each sync, when the Hirify window moves to a vacancy (the analyses the

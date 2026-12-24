@@ -188,7 +188,8 @@ export async function prepareInTab(tabId: number, start: string, id: string, dep
 /**
  * ✍ in the panel (the user's requests, 2026-12-24): the fields on the user's tab as it is, however few; nothing on the page is
  * pressed or followed (their decision: an "Apply" may send). The empty ones without an answer are answered and kept: added
- * to the form prepared for this page (of `id` or of `others`, whose form is this page's as well), else as a form of `id`.
+ * to the form prepared for this page (of `id` or of `others`, whose form is this page's as well), else as a form of `id`
+ * (fewer than three fields: not kept).
  * Returns the form to fill in, null when the tab was left.
  */
 export async function answerHere(tabId: number, url: string, id: string, others: string[], deps: PrepDeps): Promise<PreparedForm | null> {

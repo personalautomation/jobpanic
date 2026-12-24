@@ -177,9 +177,10 @@ export function useForms() {
         return say({ text: tr(`На вкладке другая страница. Это форма вакансии ${q(owner.title)} (${owner.company})?`, `The tab shows another page. Is this the form of ${q(owner.title)} (${owner.company})?`), ask: true });
       const others = [p?.id, openedFor].filter((x) => x !== undefined);
       const made = await answerFormIn(TAB_ID, url, owner.id, others);
-      // The tab went on to another page meanwhile: the answers wait for this one.
+      // The tab went on to another page meanwhile: these are not its answers.
       if (postingKey((await browser.tabs.get(TAB_ID)).url ?? '') !== postingKey(url)) return;
-      if (made) put(made, url);
+      // Not a second time when nothing was added: a field being chosen by hand would be tried again.
+      if (made && (made.id !== p?.id || made.fields?.length !== p?.fields?.length)) put(made, url);
     } catch (e) {
       void logProblem('form not filled in', e);
       say({ text: messageOf(e), error: true, reload: e instanceof OldBackground });
