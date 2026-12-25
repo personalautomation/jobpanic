@@ -108,6 +108,16 @@ export function sendRoutes(app: Hono) {
   app.post('/telegram/login', jsonOr400(async (c) => telegramLogin((await c.req.json<{ login: TelegramLogin }>()).login)));
   app.post('/telegram/logout', jsonOr400(() => telegramLogout()));
 
+  /** The latest messages with those of the vacancy's contacts named in `to`, shown under the "Send" button (reading only, nothing saved). */
+  app.post('/sessions/:id/telegram/with', jsonOr400(async (c) => {
+    const { s, to, ref, processed } = await sending(c, tr('Не выбран ни один контакт.', 'No contact is ticked.'));
+    const asked = new Set(to.map((t) => t.toLowerCase()));
+    // Only the vacancy's own contacts, as for the sending.
+    const usernames = telegramContacts(processed, vacancyFileText(ref.folder), ref.app, autoTelegram(ref.app, ref.folder, sessionsDirOf(s)))
+      .map((x) => x.username).filter((u) => asked.has(u.toLowerCase()));
+    return { threads: usernames.length ? await fromTelegram(telegramThreads([], usernames)) : [] };
+  }));
+
   /** The latest messages of the vacancy's linked chats and contacts, for its page (reading only, nothing saved). */
   app.post('/sessions/:id/telegram/messages', jsonOr400(async (c) => {
     const s = await bodyOf<Folders>(c);

@@ -13,6 +13,9 @@ Telegram" (`lib/TelegramSend.tsx`) sends ONE message, the resume file with the c
 (`telegram.sent` in the application; one Telegram did not confirm is `unconfirmed`, not ticked by itself, sent again only on
 the user's tick), from the user's account, never to a channel (refused by the companion too); one that went out marks the
 application sent (as its button). Only private chats are ticked at first.
+Under the caption the panel shows the correspondence there is already with the private contacts offered (the user's request, 2026-12-25;
+`Correspondence` in `lib/TelegramSend.tsx`, `/sessions/:id/telegram/with`): the latest 40 messages of each chat, whatever vacancy they are about,
+read once the contacts are known and again after a sending; reading only, nothing saved; no correspondence, nothing shown.
 Contacts come from the analysis (`contacts`, step C in `rules/ats-text.md`: `apply` or `other`) and count only when in the
 vacancy's text, or are linked by hand on the vacancy's page (`telegram.contacts`); invite links are none.
 Linked by themselves (the user's decision, 2026-12-02; `autoTelegram`): only a contact to apply to (`apply`) in the text of one of the

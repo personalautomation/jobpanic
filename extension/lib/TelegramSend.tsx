@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
-import type { EmailContact, EmailDraft, TelegramContact, TelegramSent } from '../../shared/telegram.ts';
+import type { EmailContact, EmailDraft, TelegramContact, TelegramSent, TelegramThread } from '../../shared/telegram.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { useAction } from './action.ts';
-import { type Application, emailDraft, emailSend, telegramContacts, telegramSend } from './companion.ts';
+import { fmtDate } from './ApplicationInfo.tsx';
+import { type Application, emailDraft, emailSend, telegramContacts, telegramSend, telegramWith } from './companion.ts';
 import { storeApplication } from './engine-client.ts';
 import { logProblem } from './problems.ts';
 import { loadSettings } from './settings.ts';
@@ -18,6 +19,64 @@ const toggled = (set: Set<string>, key: string, on: boolean): Set<string> => {
   else next.delete(key);
   return next;
 };
+
+/**
+ * The correspondence there is already with these people (usernames), whatever vacancy it was about: the latest messages, the
+ * newest in sight. Nothing when there is none. Read again after a sending (`sent`). Reading only: no "read" marks.
+ */
+function Correspondence({ sessionId, people, sent }: { sessionId: string; people: string[]; sent: number }) {
+  const [threads, setThreads] = useState<TelegramThread[]>([]);
+  const [error, setError] = useState('');
+  const names = people.join(' ');
+  useEffect(() => {
+    if (!names) return setThreads([]);
+    let live = true;
+    void (async () => {
+      try {
+        const r = await telegramWith(await loadSettings(), sessionId, names.split(' '));
+        if (!live) return;
+        setThreads(r.threads);
+        setError('');
+      } catch (e) {
+        void logProblem('telegram correspondence not read', e, { sessionId });
+        if (live) setError(messageOf(e));
+      }
+    })();
+    return () => {
+      live = false;
+    };
+  }, [sessionId, names, sent]);
+  return (
+    <>
+      {error && <div className="muted small">{tr('Переписка не прочитана', 'The correspondence was not read')}: {error}</div>}
+      {threads.map((t) => (t.error
+        ? <div key={t.username} className="muted small">{tr('Переписка не прочитана', 'The correspondence was not read')}: {t.title}: {t.error}</div>
+        : t.messages.length > 0 && <Chat key={t.username} thread={t} />))}
+    </>
+  );
+}
+
+/** One chat, scrolled to its newest message. */
+function Chat({ thread }: { thread: TelegramThread }) {
+  const box = useRef<HTMLDivElement>(null);
+  const last = thread.messages.at(-1)?.id;
+  useEffect(() => {
+    if (box.current) box.current.scrollTop = box.current.scrollHeight;
+  }, [last]);
+  return (
+    <div className="small">
+      <div className="muted">{tr('Переписка', 'Correspondence')}: {thread.title}</div>
+      <div className="tg-chat" ref={box}>
+        {thread.messages.map((m) => (
+          <div key={m.id} className={`tg-message ${m.out ? 'out' : 'in'}`}>
+            <div className="muted">{m.out ? tr('вы', 'you') : m.from || thread.title} · {fmtDate(m.at, 'numeric')}</div>
+            <div className="text">{m.text}</div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 /**
  * "Send" in Telegram, once the changes of the resume are accepted: the resume with its caption, from the user's own
@@ -172,6 +231,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
       <pre className="caption small">{text}</pre>
       {failed.map((f) => <div key={f.to} className="no small">⚠ {f.to}: {f.error}</div>)}
       {sendError && <div className="no small">⚠ {sendError}</div>}
+      <Correspondence sessionId={sessionId} people={contacts.filter((c) => c.chat === 'private').map((c) => c.username)} sent={sent.length} />
     </div>
     </>
   );

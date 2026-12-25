@@ -460,6 +460,8 @@ export interface VacancyEdit {
 export const editVacancy = (s: Settings, id: string, edit: VacancyEdit) => inSession<{ application: Application }>(s, id, 'edit', { edit });
 /** The latest messages of the vacancy's linked chats and contacts. */
 export const telegramThreads = (s: Settings, id: string) => inSession<{ threads: TelegramThread[] }>(s, id, 'telegram/messages', {}, TELEGRAM_MS);
+/** The latest messages with these contacts of the vacancy (usernames), for the "Send" button. */
+export const telegramWith = (s: Settings, id: string, to: string[]) => inSession<{ threads: TelegramThread[] }>(s, id, 'telegram/with', { to }, TELEGRAM_MS);
 /** Hirify's contacts of the analysis: its Telegram ones are linked to the vacancy by themselves. */
 export const saveHirifyContacts = (s: Settings, id: string, revealed: { links: string[]; contacts: string[]; auto?: boolean }) => inSession<{ saved: boolean }>(s, id, 'hirify', revealed, undefined, false); // at once: its tab may close meanwhile
 /** The cover letter of an application on Hirify itself, written by the model (slow: a call of Claude). */
