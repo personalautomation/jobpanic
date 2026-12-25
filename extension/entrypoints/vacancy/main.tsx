@@ -41,7 +41,7 @@ import { EditVacancy } from './EditVacancy.tsx';
 import { VacancyId } from '../../lib/VacancyId.tsx';
 import { JoinVacancy } from '../../lib/JoinVacancy.tsx';
 import { DecisionBar, useHold, useMarksTick } from '../../lib/DecisionBar.tsx';
-import { TelegramItem, TelegramState, useTelegramThreads } from './TelegramThreads.tsx';
+import { TelegramItem, TelegramState, useTelegramThreads } from '../../lib/TelegramThreads.tsx';
 import { ON_PHONE } from '../../lib/platform.ts';
 import { openApplyTab } from '../../lib/source.ts';
 

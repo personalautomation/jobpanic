@@ -4,10 +4,11 @@ import type { EmailContact, EmailDraft, TelegramContact, TelegramSent, TelegramT
 import { messageOf } from '../../shared/problems.ts';
 import { useAction } from './action.ts';
 import { fmtDate } from './ApplicationInfo.tsx';
-import { type Application, emailDraft, emailSend, telegramContacts, telegramSend, telegramWith } from './companion.ts';
+import { type Application, emailDraft, emailSend, telegramContacts, telegramSend } from './companion.ts';
 import { storeApplication } from './engine-client.ts';
 import { logProblem } from './problems.ts';
 import { loadSettings } from './settings.ts';
+import { useTelegramThreads } from './TelegramThreads.tsx';
 
 /** This sending went to this contact. */
 const isTo = (s: TelegramSent, c: TelegramContact) => s.to.toLowerCase() === `@${c.username}`.toLowerCase();
@@ -25,32 +26,12 @@ const toggled = (set: Set<string>, key: string, on: boolean): Set<string> => {
  * newest in sight. Nothing when there is none. Read again after a sending (`sent`). Reading only: no "read" marks.
  */
 function Correspondence({ sessionId, people, sent }: { sessionId: string; people: string[]; sent: number }) {
-  const [threads, setThreads] = useState<TelegramThread[] | null>(null);
-  const [error, setError] = useState('');
-  const names = people.join(' ');
-  useEffect(() => {
-    if (!names) return setThreads([]);
-    let live = true;
-    void (async () => {
-      try {
-        const r = await telegramWith(await loadSettings(), sessionId, names.split(' '));
-        if (!live) return;
-        setThreads(r.threads);
-        setError('');
-      } catch (e) {
-        void logProblem('telegram correspondence not read', e, { sessionId });
-        if (live) setError(messageOf(e));
-      }
-    })();
-    return () => {
-      live = false;
-    };
-  }, [sessionId, names, sent]);
+  const { threads, error, loading } = useTelegramThreads(sessionId, `${people.join(' ')} ${sent}`, people);
   return (
     <>
+      {loading && !threads.length && <div className="muted small">{tr('Читаю переписку в Telegram…', 'Reading the correspondence in Telegram…')}</div>}
       {error && <div className="muted small">{tr('Переписка не прочитана', 'The correspondence was not read')}: {error}</div>}
-      {names && !threads && !error && <div className="muted small">{tr('Читаю переписку в Telegram…', 'Reading the correspondence in Telegram…')}</div>}
-      {threads?.map((t) => (t.error
+      {threads.map((t) => (t.error
         ? <div key={t.username} className="muted small">{tr('Переписка не прочитана', 'The correspondence was not read')}: {t.title}: {t.error}</div>
         : t.messages.length > 0 && <Chat key={`${t.username} ${t.messages.at(-1)!.id}`} thread={t} />))}
     </>
@@ -168,7 +149,8 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
     }));
   const draft = (how: 'draft' | 'send') => {
     setMailing(how);
-    return mail.run(how === 'send' ? 'email not sent' : 'email draft not made', telling(how === 'send' ? tr('Письмо с откликом: ошибка', 'The letter with the application: an error') : tr('Черновик в Gmail: ошибка', 'The Gmail draft: an error'), letter, async () => {
+    const what = how === 'send' ? tr('Письмо с откликом: ошибка', 'The letter with the application: an error') : tr('Черновик в Gmail: ошибка', 'The Gmail draft: an error');
+    return mail.run(how === 'send' ? 'email not sent' : 'email draft not made', telling(what, letter, async () => {
       const s = await loadSettings();
       if (how === 'send') {
         const r = await emailSend(s, sessionId, [...mailTicked]);
@@ -213,6 +195,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
     </div>
   );
   if (!contacts?.length) return emailPart;
+  const people = contacts.filter((c) => c.chat === 'private').map((c) => c.username);
   return (
     <>
     {emailPart}
@@ -245,7 +228,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
       <pre className="caption small">{text}</pre>
       {failed.map((f) => <div key={f.to} className="no small">⚠ {f.to}: {f.error}</div>)}
       {sendError && <div className="no small">⚠ {sendError}</div>}
-      <Correspondence sessionId={sessionId} people={contacts.filter((c) => c.chat === 'private').map((c) => c.username)} sent={sent.length} />
+      {people.length > 0 && <Correspondence sessionId={sessionId} people={people} sent={sent.length} />}
     </div>
     </>
   );

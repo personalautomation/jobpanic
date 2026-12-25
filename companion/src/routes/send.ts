@@ -111,10 +111,9 @@ export function sendRoutes(app: Hono) {
   /** The latest messages with those of the vacancy's contacts named in `to`, shown under the "Send" button (reading only, nothing saved). */
   app.post('/sessions/:id/telegram/with', jsonOr400(async (c) => {
     const { s, to, ref, processed } = await sending(c, tr('Не выбран ни один контакт.', 'No contact is ticked.'));
-    const asked = new Set(to.map((t) => t.toLowerCase()));
     // Only the vacancy's own contacts, as for the sending.
     const usernames = telegramContacts(processed, vacancyFileText(ref.folder), ref.app, autoTelegram(ref.app, ref.folder, sessionsDirOf(s)))
-      .map((x) => x.username).filter((u) => asked.has(u.toLowerCase()));
+      .map((x) => x.username).filter((u) => to.includes(u));
     return { threads: usernames.length ? await fromTelegram(telegramThreads([], usernames)) : [] };
   }));
 
