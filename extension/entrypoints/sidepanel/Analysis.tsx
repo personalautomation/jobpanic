@@ -132,7 +132,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
       {app!.readyAt && !ON_PHONE && <CopyCvPathButton app={app!} />}
       <AppliedButton sessionId={d.sessionId} app={app} onChange={setApp} />
       {/* The companion knows every contact (also those Hirify gave); it shows nothing when there is none. */}
-      {app!.readyAt && <TelegramSend sessionId={d.sessionId} onChange={setApp} />}
+      {app!.readyAt && <TelegramSend key={d.sessionId} sessionId={d.sessionId} onChange={setApp} />}
     </div>
   ) : null;
   // The copy may have been made from another template since the answer came.

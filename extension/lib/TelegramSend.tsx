@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
 import type { EmailContact, EmailDraft, TelegramContact, TelegramSent, TelegramThread } from '../../shared/telegram.ts';
 import { messageOf } from '../../shared/problems.ts';
@@ -25,7 +25,7 @@ const toggled = (set: Set<string>, key: string, on: boolean): Set<string> => {
  * newest in sight. Nothing when there is none. Read again after a sending (`sent`). Reading only: no "read" marks.
  */
 function Correspondence({ sessionId, people, sent }: { sessionId: string; people: string[]; sent: number }) {
-  const [threads, setThreads] = useState<TelegramThread[]>([]);
+  const [threads, setThreads] = useState<TelegramThread[] | null>(null);
   const [error, setError] = useState('');
   const names = people.join(' ');
   useEffect(() => {
@@ -49,30 +49,28 @@ function Correspondence({ sessionId, people, sent }: { sessionId: string; people
   return (
     <>
       {error && <div className="muted small">{tr('Переписка не прочитана', 'The correspondence was not read')}: {error}</div>}
-      {threads.map((t) => (t.error
+      {!threads && !error && <div className="muted small">{tr('Читаю переписку в Telegram…', 'Reading the correspondence in Telegram…')}</div>}
+      {threads?.map((t) => (t.error
         ? <div key={t.username} className="muted small">{tr('Переписка не прочитана', 'The correspondence was not read')}: {t.title}: {t.error}</div>
         : t.messages.length > 0 && <Chat key={t.username} thread={t} />))}
     </>
   );
 }
 
-/** One chat, scrolled to its newest message. */
+/** One chat, at its newest message (`.tg-chat` is a reversed column: it stands at its end by itself). */
 function Chat({ thread }: { thread: TelegramThread }) {
-  const box = useRef<HTMLDivElement>(null);
-  const last = thread.messages.at(-1)?.id;
-  useEffect(() => {
-    if (box.current) box.current.scrollTop = box.current.scrollHeight;
-  }, [last]);
   return (
     <div className="small">
       <div className="muted">{tr('Переписка', 'Correspondence')}: {thread.title}</div>
-      <div className="tg-chat" ref={box}>
-        {thread.messages.map((m) => (
-          <div key={m.id} className={`tg-message ${m.out ? 'out' : 'in'}`}>
-            <div className="muted">{m.out ? tr('вы', 'you') : m.from || thread.title} · {fmtDate(m.at, 'numeric')}</div>
-            <div className="text">{m.text}</div>
-          </div>
-        ))}
+      <div className="tg-chat">
+        <div>
+          {thread.messages.map((m) => (
+            <div key={m.id} className={`tg-message ${m.out ? 'out' : 'in'}`}>
+              <div className="muted">{m.out ? tr('вы', 'you') : m.from || thread.title} · {fmtDate(m.at, 'numeric')}</div>
+              <div className="text">{m.text}</div>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

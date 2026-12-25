@@ -118,7 +118,7 @@ export function ApplyTab({ d, page, app, onRevealed, setLive, onSent }: {
     <>
       {contacts.length > 0 && (
         app?.readyAt
-          ? <TelegramSend sessionId={d.sessionId} onChange={(a) => (a.status === 'applied' ? onSent(a) : onApp(a))} />
+          ? <TelegramSend key={d.sessionId} sessionId={d.sessionId} onChange={(a) => (a.status === 'applied' ? onSent(a) : onApp(a))} />
           : <p className="banner info small">
               {contacts.map((c, n) => {
                 const tg = telegramUsername(c);

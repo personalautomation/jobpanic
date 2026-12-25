@@ -59,8 +59,8 @@ To services you set up yourself:
   mark them as read (except in the chat of Hirify's bot: a vacancy of the Hirify queue you went through is marked read
   there) or join chats. Every sending and "read" mark, and every failed attempt, is written to the same journal (🔍 Audit).
   To link a chat to a vacancy it lists your newest chats, and a vacancy's page reads the latest messages of the chats
-  and contacts linked to it, the "Send in Telegram" button those of the contacts it offers, and the Hirify queue reads the unread messages of Hirify's bot; they are shown on your
-  computer and sent nowhere, except what the mail check reads as letters (to Claude, above): the bot's messages that name
+  and contacts linked to it, the panel, once the resume is ready to send, those with the people it offers to send it to,
+  and the Hirify queue reads the unread messages of Hirify's bot; they are shown on your computer and sent nowhere, except what the mail check reads as letters (to Claude, above): the bot's messages that name
   no vacancy, and the messages written to you in the chats linked to your vacancies.
 
 - **Tailscale**, only when you open JobPanic on your phone (docs/mobile.md): the phone reaches the companion on this
