@@ -111,6 +111,7 @@ export function useForms() {
     // Only when that changes: a record of the form calls this on every change.
     const on = here(prepNow.current);
     if (prepNow.current && on !== onVacancy.current) {
+      watch.current?.offer(on);
       if (on) attachResume();
       else watch.current?.attach(undefined);
     }
@@ -160,6 +161,7 @@ export function useForms() {
       setPrep(p);
       prepNow.current = p;
       onVacancy.current = true;
+      watch.current?.offer(true);
       watch.current?.fill(p.fields!, true);
       if (other) watch.current?.attach(undefined); // not another vacancy's resume, on the same address
       if (other || !resumeAsked.current) attachResume(); // else an accept's tries go on
@@ -249,7 +251,7 @@ export function PreparedLine({ prep, filled, resume, attach }: { prep?: Prepared
       <summary title={tr('Ответы подготовлены заранее, по вашим «Ответам для форм», профилю и резюме. Зелёные поля — уверен, жёлтые — проверьте, красные — не знаю. Заполняются только обязательные поля, у остальных с готовым ответом есть кнопка «✍ Вставить». Форма не отправляется сама.', 'The answers were prepared ahead from your “Answers for application forms”, the profile and the resumes. Green fields: sure; yellow: check them; red: not known. Only the required fields are filled in; the others with an answer have a button “✍ Insert”. The form is never sent by itself.')}>
         <span className="q">
           ✍ {filled && !(filled.sure + filled.unsure + filled.unknown)
-            ? tr('Форма не отмечает обязательные поля. Ответы вставляйте кнопками «✍ Вставить» рядом с полями.', 'The form marks no field here as required. Put the answers in with the buttons “✍ Insert” beside the fields.')
+            ? tr('Обязательных полей, которые надо заполнить, не вижу. Ответы на остальные вставляйте кнопками «✍ Вставить» рядом с полями.', 'I see no required field to fill in. Put the other answers in with the buttons “✍ Insert” beside the fields.')
             : filled
             ? tr(`Форма заполнена: ✓ ${filled.sure} уверен, ? ${filled.unsure} проверьте, ✗ ${filled.unknown} не знаю`, `Form filled in: ✓ ${filled.sure} sure, ? ${filled.unsure} to check, ✗ ${filled.unknown} not known`)
             : ON_PHONE
@@ -328,7 +330,7 @@ function FillOnLaptop({ id, url }: { id: string; url: string }) {
   if (state.error) return <span className="error">{state.error} <button className="small" onClick={start}>↻</button></span>;
   if (!state.asked)
     return (
-      <button className="small" onClick={start} title={tr('Ноутбук откроет форму в Chrome, заполнит её и приложит резюме. Отправите вы сами, на ноутбуке.', 'The laptop opens the form in Chrome, fills it in and attaches the resume. You send it yourself, on the laptop.')}>
+      <button className="small" onClick={start} title={tr('Ноутбук откроет форму в Chrome, заполнит обязательные поля и приложит резюме. Отправите вы сами, на ноутбуке.', 'The laptop opens the form in Chrome, fills in the required fields and attaches the resume. You send it yourself, on the laptop.')}>
         💻 {tr('Заполнить на компьютере', 'Fill in on the laptop')}
       </button>
     );
@@ -339,7 +341,7 @@ function FillOnLaptop({ id, url }: { id: string; url: string }) {
       {f
         ? tr(`На ноутбуке заполнено: ✓ ${f.sure}, ? ${f.unsure}, ✗ ${f.unknown}`, `Filled in on the laptop: ✓ ${f.sure}, ? ${f.unsure}, ✗ ${f.unknown}`) +
           (state.resume ? tr(', резюме приложено', ', the resume attached') : '') +
-          tr('. Проверьте и отправьте там.', '. Check it and send it there.')
+          tr('. У необязательных полей — кнопки «✍ Вставить». Проверьте и отправьте там.', '. The optional fields have buttons “✍ Insert”. Check it and send it there.')
         : state.opened
           ? tr('Форма открыта на ноутбуке, заполняю…', 'The form is open on the laptop, filling it in…')
           : state.gone

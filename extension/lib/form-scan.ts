@@ -362,8 +362,8 @@ function questionOf({ type, els }: Control, box: Element): string {
   return own || textBefore(start, box) || last();
 }
 
-/** In the question itself: "Name *", "* Name", "E-mail *:", "E-mail (required field)". */
-export const REQUIRED = /^[*✱＊]+\s*|\s*(?:[*✱＊]|\((?:required|обязательно|obrigatório)[^)]*\))+[\s:]*$/i;
+/** In the question itself: "Name *", "* Name", "E-mail *:", "E-mail (required field)"; not a condition ("required if…") nor a footnote ("* If yes, …", "* Required fields"). */
+export const REQUIRED = /^[*✱＊]+(?![*✱＊]|\s*(?:if |when |se |если |required|mandatory|indicates|denotes|fields? |campos? |обязательн))\s*|\s*(?:[*✱＊]|\((?:required(?: field)?|обязательно(?:е поле)?|(?:campo )?obrigatório)\))+[\s:]*$/i;
 
 /** Every field of the page (or frame) the user can see. */
 export function scan(picked: Picked): Found[] {

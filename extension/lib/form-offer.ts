@@ -11,11 +11,14 @@ const HEIGHT = 22;
 /** How often the buttons follow a page that changed without scrolling. */
 const FOLLOW_MS = 300;
 
-/** `field`: what is seen of it; `line`: it has a line of its own for the button, else that goes above it. */
-interface Offer { host: HTMLElement; field: Element; line: boolean; prepared: PreparedField }
+/** `field`: what is seen of it; `up`: how far above its top the button goes. */
+interface Offer { host: HTMLElement; field: Element; up: number; prepared: PreparedField }
 /** By the field's box. */
 const offers = new Map<Element, Offer>();
 let timer: ReturnType<typeof setInterval> | undefined;
+
+/** Of a label over several lines the first one: around them all there is place it does not take. */
+const rectOf = (el: Element) => el.getClientRects()[0] ?? el.getBoundingClientRect();
 
 /** The field is in sight where its button goes: not scrolled out of its dialog, nor under a list, a header or another dialog. */
 function inSight(field: Element, r: DOMRect): boolean {
@@ -26,9 +29,9 @@ function inSight(field: Element, r: DOMRect): boolean {
 
 function place() {
   // Read first, written after: one layout for all.
-  const at = [...offers.values()].map(({ host, field, line }) => {
-    const r = field.getBoundingClientRect();
-    return { host, top: line ? r.top : r.top - HEIGHT, right: document.documentElement.clientWidth - r.right, seen: inSight(field, r) };
+  const at = [...offers.values()].map(({ host, field, up }) => {
+    const r = rectOf(field);
+    return { host, top: r.top - up, right: document.documentElement.clientWidth - r.right, seen: inSight(field, r) };
   });
   for (const { host, top, right, seen } of at) {
     host.style.top = `${top}px`;
@@ -58,8 +61,10 @@ function button(f: Found, p: PreparedField, onPress: () => void): Offer {
   // A control hidden under its drawn copy (or a dot) has no place of its own: its label's, its copy's or its block's.
   const el = f.els[0]!;
   const field = [f.box, ...((el as HTMLInputElement).labels ?? []), el.nextElementSibling, el.parentElement].find((x) => x && shown(x) && x.getBoundingClientRect().width > 24) ?? f.box;
-  const line = p.type === 'checkbox' || field.getBoundingClientRect().height > el.getBoundingClientRect().height + 16;
-  return { host, field, line, prepared: p };
+  const { width, height } = rectOf(field);
+  // On the question's line; without one over the field's edge, which is empty; a narrow box ("Remote") is not to be covered.
+  const up = width < 200 ? HEIGHT : p.type === 'checkbox' || height > el.getBoundingClientRect().height + 16 ? 0 : HEIGHT / 2;
+  return { host, field, up, prepared: p };
 }
 
 /** The buttons for these fields, and no others. */

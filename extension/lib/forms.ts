@@ -25,8 +25,8 @@ export type OnAfter = (recordId: string, after: FormAfter, network: FormRequest[
 /** What the frames filled in from the prepared form, all of them together; `resume`: the name of the resume put into its field. */
 export type OnFilled = (counts: Record<Confidence, number>, resume?: string) => void;
 
-/** Stops the recorders; `fill` gives every frame, later ones too, the prepared answers (`again`, ✍: in place of those before, the empty fields tried once more). */
-export type FormsWatch = (() => void) & { fill: (fields: PreparedField[], again?: boolean) => void; attach: (file: ResumeFile | undefined) => void };
+/** Stops the recorders; `fill` gives every frame, later ones too, the prepared answers (`again`, ✍: in place of those before, the empty fields tried once more); `offer`: false when the tab left its vacancy, no «✍ Вставить» there. */
+export type FormsWatch = (() => void) & { fill: (fields: PreparedField[], again?: boolean) => void; offer: (on: boolean) => void; attach: (file: ResumeFile | undefined) => void };
 
 type Port = ReturnType<typeof browser.tabs.connect>;
 
@@ -38,15 +38,16 @@ export function watchForms(
   onFilled: OnFilled = () => {},
 ): FormsWatch {
   // The phone has no job page to watch: its forms are answers to copy (docs/mobile.md).
-  if (ON_PHONE) return Object.assign(() => {}, { fill: () => {}, attach: () => {} });
+  if (ON_PHONE) return Object.assign(() => {}, { fill: () => {}, offer: () => {}, attach: () => {} });
   // A new build's panel before the extension is reloaded: Chrome still has the old manifest, without this permission.
   // An error thrown here would take the whole panel away, with its "Update" button.
   if (!browser.webNavigation) {
     onError(new OldBackground());
-    return Object.assign(() => {}, { fill: () => {}, attach: () => {} });
+    return Object.assign(() => {}, { fill: () => {}, offer: () => {}, attach: () => {} });
   }
   let plan: PreparedField[] | undefined;
   let resume: ResumeFile | undefined;
+  let offers = true;
   /** Of each document, what it filled in. */
   const filled = new Map<string, { counts: Record<Confidence, number>; resume?: string }>();
   const tellFilled = () => {
@@ -60,6 +61,7 @@ export function watchForms(
     } catch {} // the page was left just now
   };
   const give = (port: Port) => {
+    if (!offers) send(port, { offer: false });
     if (plan) send(port, { fill: plan, lang: getLang() });
     if (resume) send(port, { attach: resume });
   };
@@ -180,6 +182,10 @@ export function watchForms(
       if (plan && !again) return; // one form a panel: the first one found for this tab
       plan = fields;
       ports.forEach((port) => send(port, { fill: fields, lang: getLang(), again }));
+    },
+    offer: (on: boolean) => {
+      offers = on;
+      ports.forEach((port) => send(port, { offer: on }));
     },
     /** The approved resume, after the plan (each frame attaches it once, and again when a later accept made another PDF); undefined: the tab left its vacancy's form. */
     attach: (file: ResumeFile | undefined) => {

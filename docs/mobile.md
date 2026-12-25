@@ -104,7 +104,7 @@ extension's own pages built as a website.
   the laptop's Chrome, through PowerShell's `Start-Process chrome`, the address `sidepanel.html?fill=<form>&id=&page=<the
   analysis's>`; that page opens the form in a tab in front (`openFillTab`, lib/source.ts, linked to the analysis as
   «↗ Откликнуться» does) and becomes its panel in a tab of its own behind it (`?tabId=…&phone=<id>`: Chrome opens a side
-  panel only on a click), which fills the form in and attaches the resume as always, and tells the companion
+  panel only on a click), which fills the required fields in, puts the buttons «✍ Вставить» beside the others and attaches the resume as always, and tells the companion
   (`/fill-on-laptop/state`: opened, the counts, the resume; kept in memory). The phone asks `/fill-on-laptop/status` every
   3 s for 3 minutes and shows it. Nothing is sent: the user sends it on the laptop (the user's decision, 2026-12-20: a
   «Отправить» from the phone maybe later). The answers are the laptop's browser's own (its IndexedDB), as the phone's list.

@@ -21,7 +21,7 @@ export type RecorderMessage =
   /** What this frame filled in from the prepared form so far, by how sure each answer is. */
   | { filled: Record<Confidence, number>; resume?: string };
 /** The panel asks for the page as it is now, or gives the answers prepared for the form (shared/form-prep.ts). */
-export type PanelMessage = { snapshot: string } | { fill: PreparedField[]; lang: Lang; again?: boolean } | { attach: ResumeFile | null };
+export type PanelMessage = { snapshot: string } | { fill: PreparedField[]; lang: Lang; again?: boolean } | { offer: boolean } | { attach: ResumeFile | null };
 
 /** Kept in the page: the panel can be closed and opened again over a form half filled in. */
 interface Recording {
@@ -72,8 +72,10 @@ export function recordForms(): void {
   const tried = new Set<string>();
   /** Optional fields whose «✍ Вставить» was pressed: filled in as the required ones. */
   const chosen = new Set<string>();
-  /** The page each optional field was first offered on: one of the same name at another address may be the next vacancy's, on a one-page board. */
-  const offered = new Map<string, string>();
+  /** The tab is on the vacancy of the answers: a field of the same name elsewhere may be the next vacancy's, on a one-page board. */
+  let offers = true;
+  /** The panel knows what was filled in, of this plan. */
+  let told = false;
   let stopped = false;
   const filled = new Map<string, SeenField['answer']>();
   /** Of each field tried, how sure its answer is (by its key: one tried again counts once). */
@@ -149,7 +151,7 @@ export function recordForms(): void {
     const starts = !r.startedAt && (start || fields.some((f) => f.byUser));
     if (starts) r.startedAt = new Date().toISOString();
     if (r.startedAt && (changed || starts)) send(r);
-    if (plan && found.some((f) => !tried.has(f.field.key))) void fill().catch(failed);
+    if (plan && found.some((f) => !tried.has(f.field.key) && (!optional(f) || hasAnswer(f.field.answer)))) void fill().catch(failed);
   }
 
   /** Filled in only when asked: a field the form does not mark as required (the user's decision, 2026-12-25). Files are not among them: the resume goes in. */
@@ -158,15 +160,11 @@ export function recordForms(): void {
   /** «✍ Вставить» beside the optional fields that are empty and have an answer. */
   function offer() {
     if (stopped) return; // the panel was closed meanwhile
-    const url = here();
     const list = found.flatMap((f) => {
-      const p = plan && optional(f) && !hasAnswer(f.field.answer) ? preparedFor(plan, f.field) : undefined;
+      const p = plan && offers && optional(f) && !hasAnswer(f.field.answer) ? preparedFor(plan, f.field) : undefined;
       return p && p.answer !== null && hasAnswer(p.answer) ? [{ f, p }] : []; // a box to leave empty needs no button
-    }).filter(({ p }) => {
-      if (!offered.has(p.key)) offered.set(p.key, url);
-      return offered.get(p.key) === url;
     });
-    if (list.length && !marked.size) tellFilled(); // nothing to fill in here, but the form is reached
+    if (list.length && !told && !filling) tellFilled(); // nothing to fill in here, but the form is reached
     showOffers(list, (key) => {
       chosen.add(key);
       tried.delete(key);
@@ -236,6 +234,7 @@ export function recordForms(): void {
 
   /** What was filled in so far, and the resume while it is in its field. */
   const tellFilled = () => {
+    told = true;
     const counts: Record<Confidence, number> = { sure: 0, unsure: 0, unknown: 0 };
     marked.forEach((c) => counts[c]++);
     post({ filled: counts, ...(attached && { resume: resume?.name }) });
@@ -425,7 +424,10 @@ export function recordForms(): void {
     p.onDisconnect.addListener(() => port === p && stop());
     p.onMessage.addListener(guard((m: PanelMessage) => {
       if ('snapshot' in m) post({ snapshot: m.snapshot, html: pageMarkup() });
-      else if ('attach' in m) {
+      else if ('offer' in m) {
+        offers = m.offer;
+        offer();
+      } else if ('attach' in m) {
         // null: the tab left the vacancy (a one-page board shows another one here): no resume for what comes next.
         const before = resume;
         resume = m.attach ?? undefined;
@@ -474,7 +476,7 @@ export function recordForms(): void {
         if (plan) void fill().catch(failed);
       } else if (!plan || m.again) {
         setLang(m.lang);
-        offered.clear();
+        told = false;
         // ✍ pressed: every field empty now is tried once more; not a file's, which many sites empty once they took it.
         if (m.again)
           for (const { field: { key, type } } of found) {
