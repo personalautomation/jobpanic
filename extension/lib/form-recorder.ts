@@ -4,7 +4,7 @@ import { type Lang, setLang, tr } from '../../shared/i18n.ts';
 import { type FormField, type FormFile, type FormPages, type FormPress, type FormRecord, type SeenField, answerText, isEmpty, mergeFields, sameAnswer } from '../../shared/forms.ts';
 import { GMAIL } from '../../shared/mail.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
-import { DIALOG, NO_ANSWER, type Found, type Picked, closest, isInside, optionText, pageMarkup, scan, squeeze } from './form-scan.ts';
+import { DIALOG, NO_ANSWER, type Found, type Picked, byId, closest, isInside, optionText, pageMarkup, scan, squeeze } from './form-scan.ts';
 import { type Confidence, type PreparedField, type ResumeFile, preparedFor } from '../../shared/form-prep.ts';
 import { attachFile, fillField, hasAnswer, keepEmail, markField, onUserChange, sleep, unmark, unmarkAll } from './form-fill.ts';
 
@@ -310,7 +310,7 @@ export function recordForms(): void {
         if (key === 'Enter') {
           const el = path[0];
           const id = el instanceof Element && el.getAttribute('aria-activedescendant');
-          if (id) pick(((el as Element).getRootNode() as Document).getElementById?.(id) ?? document.getElementById(id));
+          if (id) pick(byId(el as Element, id));
         }
         touch(path, false);
         break;

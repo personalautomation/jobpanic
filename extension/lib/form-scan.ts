@@ -93,8 +93,7 @@ function textOf(node: Node, hidden = false): string {
     const { display } = getComputedStyle(n);
     if (display === 'none' && !hidden) return '';
     // A label in a shadow root holds only a slot for its words (SmartRecruiters' questions).
-    const given = n instanceof HTMLSlotElement ? n.assignedNodes({ flatten: true }) : [];
-    const text = [...(given.length ? given : n.childNodes)].map((c) => read(c, all)).join('');
+    const text = (n instanceof HTMLSlotElement ? n.assignedNodes({ flatten: true }) : [...n.childNodes]).map((c) => read(c, all)).join('');
     return display.startsWith('inline') ? text : ` ${text} `;
   };
   // LinkedIn writes a label twice: once hidden from screen readers, once only for them.
@@ -265,30 +264,19 @@ const OPTION = '[role="option"]';
 /** SmartRecruiters' "Cannot find your city? Click here to fill in manually": a button among the options, no answer. */
 export const NO_ANSWER = /^(?:cannot|can['’]t) find\b/i;
 
-/** The text put into the element's slots from outside its shadow root, not what the shadow roots add (a tooltip repeats it). */
-function slottedText(n: Node): string {
-  if (n.nodeType === Node.TEXT_NODE) return n.nodeValue ?? '';
-  const inside = n instanceof HTMLSlotElement ? n.assignedNodes({ flatten: true }) : [...n.childNodes];
-  return inside.map(slottedText).join('');
-}
-
 /** What an option says; SmartRecruiters' has only a slot in it, so no `innerText`. */
-export const optionText = (o: Element) => squeeze((o as HTMLElement).innerText || o.textContent || '', 300) || squeeze(slottedText(o), 300);
+export const optionText = (o: Element) => squeeze((o as HTMLElement).innerText || o.textContent || '', 300) || textOf(o).slice(0, 300);
 
 /** The options drawn in a list: also those in shadow roots inside it and those put into its slots. */
 function* optionsIn(el: Element): Generator<HTMLElement> {
   if (el.matches(OPTION)) return void (yield el as HTMLElement);
-  const given = el instanceof HTMLSlotElement ? el.assignedElements({ flatten: true }) : [];
-  for (const c of given.length ? given : (shadowOf(el) ?? el).children) yield* optionsIn(c);
+  for (const c of el instanceof HTMLSlotElement ? el.assignedElements({ flatten: true }) : (shadowOf(el) ?? el).children) yield* optionsIn(c);
 }
 
 /** The element of this id in the field's own root or one around it: SmartRecruiters' input is a shadow root deeper than its list. */
-function byId(el: Element, id: string): Element | null {
-  for (let root = el.getRootNode(); ; root = root.host.getRootNode()) {
-    const hit = (root as Document | ShadowRoot).getElementById?.(id);
-    if (hit) return hit;
-    if (!(root instanceof ShadowRoot)) return document.getElementById(id);
-  }
+export function byId(el: Element, id: string): Element | null {
+  const root = el.getRootNode() as Document | ShadowRoot;
+  return root.getElementById?.(id) ?? (root instanceof ShadowRoot ? byId(root.host, id) : document.getElementById(id));
 }
 
 /** The options of the list the field names as its own. */
@@ -310,7 +298,7 @@ export function listOptions(el: HTMLElement): string[] {
     const open = [...document.querySelectorAll('[role="listbox"]')].filter(shown);
     if (open.length === 1) options = [...open[0]!.querySelectorAll<HTMLElement>(OPTION)];
   }
-  return [...new Set(options.slice(0, 300).map((o) => textOf(o) || squeeze(slottedText(o), 300)).filter((t) => t && !NO_ANSWER.test(t)))];
+  return [...new Set(options.slice(0, 300).map((o) => textOf(o)).filter((t) => t && !NO_ANSWER.test(t)))];
 }
 
 function comboAnswer(el: HTMLElement, box: Element, picked: Picked): FormAnswer {
