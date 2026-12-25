@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
 import type { EmailContact, EmailDraft, TelegramContact, TelegramSent, TelegramThread } from '../../shared/telegram.ts';
 import { messageOf } from '../../shared/problems.ts';
@@ -49,15 +49,15 @@ function Correspondence({ sessionId, people, sent }: { sessionId: string; people
   return (
     <>
       {error && <div className="muted small">{tr('Переписка не прочитана', 'The correspondence was not read')}: {error}</div>}
-      {!threads && !error && <div className="muted small">{tr('Читаю переписку в Telegram…', 'Reading the correspondence in Telegram…')}</div>}
+      {names && !threads && !error && <div className="muted small">{tr('Читаю переписку в Telegram…', 'Reading the correspondence in Telegram…')}</div>}
       {threads?.map((t) => (t.error
         ? <div key={t.username} className="muted small">{tr('Переписка не прочитана', 'The correspondence was not read')}: {t.title}: {t.error}</div>
-        : t.messages.length > 0 && <Chat key={t.username} thread={t} />))}
+        : t.messages.length > 0 && <Chat key={`${t.username} ${t.messages.at(-1)!.id}`} thread={t} />))}
     </>
   );
 }
 
-/** One chat, at its newest message (`.tg-chat` is a reversed column: it stands at its end by itself). */
+/** One chat, at its newest message (`.tg-chat` is a reversed column: it stands at its end by itself; a new message makes it anew: its key). */
 function Chat({ thread }: { thread: TelegramThread }) {
   return (
     <div className="small">
@@ -97,6 +97,19 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
   const [mailTicked, setMailTicked] = useState<Set<string>>(new Set());
   const mail = useAction(sessionId);
   const [mailing, setMailing] = useState<'draft' | 'send'>('draft');
+  // The user may go to another vacancy while it is being sent: a failure is then told by a dialog, there is no place for it here.
+  const gone = useRef(false);
+  useEffect(() => {
+    gone.current = false;
+    return () => void (gone.current = true);
+  }, []);
+  const tellIfGone = (why: string) => {
+    if (gone.current) alert(`${tr('Отклик не отправлен, вы уже перешли к другой вакансии', 'The application did not go out; you have moved to another vacancy')}:\n\n${text || letter}\n\n⚠ ${why}`);
+  };
+  const telling = (job: () => Promise<void>) => () => job().catch((e) => {
+    tellIfGone(messageOf(e));
+    throw e;
+  });
 
   useEffect(() => {
     let live = true;
@@ -141,7 +154,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
     : c.chat === 'unknown' && !telegramError ? tr('не удалось проверить', 'could not be checked')
     : '';
   const send = () =>
-    run('telegram application not sent', async () => {
+    run('telegram application not sent', telling(async () => {
       setFailed([]);
       const r = await telegramSend(await loadSettings(), sessionId, [...ticked]);
       setSent((s) => [...s, ...r.sent]);
@@ -149,10 +162,11 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
       setTicked(new Set());
       void storeApplication(r.application);
       onChange(r.application);
-    });
+      if (r.failed.length) tellIfGone(r.failed.map((f) => `${f.to}: ${f.error}`).join('\n'));
+    }));
   const draft = (how: 'draft' | 'send') => {
     setMailing(how);
-    return mail.run(how === 'send' ? 'email not sent' : 'email draft not made', async () => {
+    return mail.run(how === 'send' ? 'email not sent' : 'email draft not made', telling(async () => {
       const s = await loadSettings();
       if (how === 'send') {
         const r = await emailSend(s, sessionId, [...mailTicked]);
@@ -164,7 +178,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
         setDrafts((d) => [...d, r.draft]);
       }
       setMailTicked(new Set());
-    });
+    }));
   };
   const drafted = new Set(drafts.flatMap((d) => d.to));
   // A letter sent is said even when the connector gave no link to it.
