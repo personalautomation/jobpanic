@@ -4,7 +4,7 @@
 import type { FormAnswer } from '../../shared/forms.ts';
 import { type Confidence, type PreparedField, pickOption } from '../../shared/form-prep.ts';
 import { closeList, openList } from './form-lists.ts';
-import { type Found, type Picked, squeeze } from './form-scan.ts';
+import { type Found, type Picked, optionText, ownOptions, squeeze } from './form-scan.ts';
 
 const COLORS: Record<Confidence, string> = { sure: '#2e9e44', unsure: '#e69500', unknown: '#d33' };
 const MARK = 'data-jobpanic-fill';
@@ -15,7 +15,8 @@ const visible = (el: Element) => el.getClientRects().length > 0;
 function setValue(el: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement, value: string) {
   const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : HTMLInputElement.prototype;
   Object.getOwnPropertyDescriptor(proto, 'value')?.set?.call(el, value);
-  el.dispatchEvent(new Event('input', { bubbles: true }));
+  // Composed, as a person's: a list around the field's shadow root searches by it (SmartRecruiters).
+  el.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
   el.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
@@ -23,8 +24,6 @@ function press(el: Element) {
   for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup']) el.dispatchEvent(new MouseEvent(type, { bubbles: true, cancelable: true, composed: true }));
   (el as HTMLElement).click();
 }
-
-const optionText = (o: Element) => squeeze((o as HTMLElement).innerText || o.textContent || '', 300);
 
 /** A list that opens: typed into (or opened), then the option that matches is picked. */
 async function pickFromList(el: HTMLElement, text: string, picked: Picked): Promise<boolean> {
@@ -40,7 +39,8 @@ async function pickFromList(el: HTMLElement, text: string, picked: Picked): Prom
       setValue(el, '');
       openList(el);
     }
-    const options = [...document.querySelectorAll('[role="option"]')].filter(visible);
+    const own = ownOptions(el).filter(visible);
+    const options = own.length ? own : [...document.querySelectorAll('[role="option"]')].filter(visible);
     const hit = pickOption(options.map(optionText), text);
     const option = hit !== undefined ? options.find((o) => optionText(o) === hit) : undefined;
     if (option) {

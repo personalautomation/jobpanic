@@ -258,17 +258,56 @@ function groupOf(el: HTMLElement, type: string): unknown {
   return type === 'radio' ? [group ?? el.parentElement?.parentElement, type] : el;
 }
 
+const OPTION = '[role="option"]';
+/** SmartRecruiters' "Cannot find your city? Click here to fill in manually": a button among the options, no answer. */
+const NO_ANSWER = /^(?:cannot|can['’]t) find\b/i;
+
+/** The text put into the element's slots from outside its shadow root, not what the shadow roots add (a tooltip repeats it). */
+function slottedText(n: Node): string {
+  if (n.nodeType === Node.TEXT_NODE) return n.nodeValue ?? '';
+  const inside = n instanceof HTMLSlotElement ? n.assignedNodes({ flatten: true }) : [...n.childNodes];
+  return inside.map(slottedText).join('');
+}
+
+/** What an option says; SmartRecruiters' has only a slot in it, so no `innerText`. */
+export const optionText = (o: Element) => squeeze((o as HTMLElement).innerText || o.textContent || '', 300) || squeeze(slottedText(o), 300);
+
+/** The options drawn in a list: also those in shadow roots inside it and those put into its slots. */
+function* optionsIn(el: Element): Generator<HTMLElement> {
+  if (el.matches(OPTION)) return void (yield el as HTMLElement);
+  const given = el instanceof HTMLSlotElement ? el.assignedElements({ flatten: true }) : [];
+  for (const c of given.length ? given : (shadowOf(el) ?? el).children) yield* optionsIn(c);
+}
+
+/** The element of this id in the field's own root or one around it: SmartRecruiters' input is a shadow root deeper than its list. */
+function byId(el: Element, id: string): Element | null {
+  for (let root = el.getRootNode(); ; root = root.host.getRootNode()) {
+    const hit = (root as Document | ShadowRoot).getElementById?.(id);
+    if (hit) return hit;
+    if (!(root instanceof ShadowRoot)) return document.getElementById(id);
+  }
+}
+
+/** The options of the list the field names as its own. */
+export function ownOptions(el: HTMLElement): HTMLElement[] {
+  const ids = `${el.getAttribute('aria-controls') ?? ''} ${el.getAttribute('aria-owns') ?? ''}`.split(/\s+/).filter(Boolean);
+  for (const id of ids) {
+    const list = byId(el, id);
+    const options = list ? [...optionsIn(list)] : [];
+    if (options.length) return options;
+  }
+  return [];
+}
+
 /** The options of a list that is open (or drawn all the time). */
 export function listOptions(el: HTMLElement): string[] {
-  const root = el.getRootNode() as Document | ShadowRoot;
-  const ids = `${el.getAttribute('aria-controls') ?? ''} ${el.getAttribute('aria-owns') ?? ''}`.split(/\s+/).filter(Boolean);
-  let list: Element | null | undefined = ids.map((id) => root.getElementById?.(id) ?? document.getElementById(id)).find((x) => x?.querySelector('[role="option"]'));
+  let options = ownOptions(el);
   // Opened elsewhere on the page: then it is the only one.
-  if (!list && el.getAttribute('aria-expanded') === 'true') {
+  if (!options.length && el.getAttribute('aria-expanded') === 'true') {
     const open = [...document.querySelectorAll('[role="listbox"]')].filter(shown);
-    if (open.length === 1) list = open[0];
+    if (open.length === 1) options = [...open[0]!.querySelectorAll<HTMLElement>(OPTION)];
   }
-  return [...new Set([...(list?.querySelectorAll('[role="option"]') ?? [])].slice(0, 300).map((o) => textOf(o)).filter(Boolean))];
+  return [...new Set(options.slice(0, 300).map((o) => textOf(o) || squeeze(slottedText(o), 300)).filter((t) => t && !NO_ANSWER.test(t)))];
 }
 
 function comboAnswer(el: HTMLElement, box: Element, picked: Picked): FormAnswer {
