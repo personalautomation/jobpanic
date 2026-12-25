@@ -76,7 +76,6 @@ export function recordForms(): void {
   let onVacancy = true;
   /** The panel knows what was filled in, of this plan. */
   let told = false;
-  let stopped = false;
   const filled = new Map<string, SeenField['answer']>();
   /** Of each field tried, how sure its answer is (by its key: one tried again counts once). */
   const marked = new Map<string, Confidence>();
@@ -151,17 +150,17 @@ export function recordForms(): void {
     const starts = !r.startedAt && (start || fields.some((f) => f.byUser));
     if (starts) r.startedAt = new Date().toISOString();
     if (r.startedAt && (changed || starts)) send(r);
-    if (plan && found.some((f) => !tried.has(f.field.key) && (!optional(f) || hasAnswer(f.field.answer)))) void fill().catch(failed);
+    if (plan && found.some((f) => !tried.has(f.field.key) && !onlyAsked(f) && preparedFor(plan!, f.field))) void fill().catch(failed);
   }
 
-  /** Filled in only when asked: a field the form does not mark as required (the user's decision, 2026-12-25). Files are not among them: the resume goes in. */
-  const optional = ({ field }: Found) => !field.required && field.type !== 'file';
+  /** Filled in only when asked: an empty field the form does not mark as required (the user's decision, 2026-12-25). Files are not among them: the resume goes in. */
+  const onlyAsked = ({ field }: Found) => !field.required && field.type !== 'file' && !hasAnswer(field.answer);
 
   /** «✍ Вставить» beside the optional fields that are empty and have an answer. */
   function offer() {
-    if (stopped) return; // the panel was closed meanwhile
+    if (!port) return; // the panel was closed meanwhile
     const list = found.flatMap((f) => {
-      const p = plan && onVacancy && optional(f) && !hasAnswer(f.field.answer) ? preparedFor(plan, f.field) : undefined;
+      const p = plan && onVacancy && onlyAsked(f) ? preparedFor(plan, f.field) : undefined;
       return p && p.answer !== null && hasAnswer(p.answer) ? [{ f, p }] : []; // a box to leave empty needs no button
     });
     if (list.length && !told && !filling) tellFilled(); // nothing to fill in here, but the form is reached
@@ -197,9 +196,9 @@ export function recordForms(): void {
         fillAgain = false;
         found = scan(picked); // also for the buttons: the form may be drawn since the last reading
         for (const f of found) {
-          if (stopped || !onVacancy) return;
+          if (!port || !onVacancy) return;
           // Not `tried`: another answer may make it required.
-          if (optional(f) && !hasAnswer(f.field.answer) && !chosen.delete(f.field.key)) continue;
+          if (onlyAsked(f) && !chosen.delete(f.field.key)) continue;
           const p = plan && !tried.has(f.field.key) ? preparedFor(plan, f.field) : undefined;
           if (!p) continue;
           tried.add(f.field.key);
@@ -406,7 +405,7 @@ export function recordForms(): void {
   const events = ['focusin', 'pointerdown', 'click', 'keydown', 'input', 'change', 'drop', 'submit', 'pagehide'];
 
   function stop() {
-    stopped = true;
+    port = undefined;
     unmarkAll();
     showOffers([], () => {});
     events.forEach((e) => removeEventListener(e, listener, true));
@@ -427,6 +426,7 @@ export function recordForms(): void {
     p.onMessage.addListener(guard((m: PanelMessage) => {
       if ('snapshot' in m) post({ snapshot: m.snapshot, html: pageMarkup() });
       else if ('onVacancy' in m) {
+        if (onVacancy === m.onVacancy) return;
         onVacancy = m.onVacancy;
         offer();
         if (plan) void fill().catch(failed);

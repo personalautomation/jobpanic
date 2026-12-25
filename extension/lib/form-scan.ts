@@ -60,17 +60,12 @@ function shadowOf(el: Element): ShadowRoot | null {
 
 /** Every element in the order of the page. */
 function* walk(root: ParentNode): Generator<HTMLElement> {
-  for (const el of root.children) {
-    yield el as HTMLElement;
-    const shadow = shadowOf(el);
-    if (shadow) yield* walk(shadow);
-    yield* walk(el);
-  }
+  for (const el of root.children) yield* within(el);
 }
 
 /** The element and all in it, its shadow root too. */
-function* within(el: Element): Generator<Element> {
-  yield el;
+function* within(el: Element): Generator<HTMLElement> {
+  yield el as HTMLElement;
   const shadow = shadowOf(el);
   if (shadow) yield* walk(shadow);
   yield* walk(el);

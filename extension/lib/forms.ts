@@ -28,6 +28,8 @@ export type OnFilled = (counts: Record<Confidence, number>, resume?: string) => 
 /** Stops the recorders; `fill` gives every frame, later ones too, the prepared answers (`again`, ✍: in place of those before, the empty fields tried once more); `onVacancy`: false when the tab left it, nothing is filled in there. */
 export type FormsWatch = (() => void) & { fill: (fields: PreparedField[], again?: boolean) => void; onVacancy: (on: boolean) => void; attach: (file: ResumeFile | undefined) => void };
 
+const NO_WATCH: FormsWatch = Object.assign(() => {}, { fill: () => {}, onVacancy: () => {}, attach: () => {} });
+
 type Port = ReturnType<typeof browser.tabs.connect>;
 
 export function watchForms(
@@ -38,12 +40,12 @@ export function watchForms(
   onFilled: OnFilled = () => {},
 ): FormsWatch {
   // The phone has no job page to watch: its forms are answers to copy (docs/mobile.md).
-  if (ON_PHONE) return Object.assign(() => {}, { fill: () => {}, onVacancy: () => {}, attach: () => {} });
+  if (ON_PHONE) return NO_WATCH;
   // A new build's panel before the extension is reloaded: Chrome still has the old manifest, without this permission.
   // An error thrown here would take the whole panel away, with its "Update" button.
   if (!browser.webNavigation) {
     onError(new OldBackground());
-    return Object.assign(() => {}, { fill: () => {}, onVacancy: () => {}, attach: () => {} });
+    return NO_WATCH;
   }
   let plan: PreparedField[] | undefined;
   let resume: ResumeFile | undefined;

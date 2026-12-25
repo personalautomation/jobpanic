@@ -250,13 +250,13 @@ export function PreparedLine({ prep, filled, resume, attach }: { prep?: Prepared
     <details className="banner small forms info">
       <summary title={tr('Ответы подготовлены заранее, по вашим «Ответам для форм», профилю и резюме. Зелёные поля — уверен, жёлтые — проверьте, красные — не знаю. Заполняются только обязательные поля, у остальных с готовым ответом есть кнопка «✍ Вставить». Форма не отправляется сама.', 'The answers were prepared ahead from your “Answers for application forms”, the profile and the resumes. Green fields: sure; yellow: check them; red: not known. Only the required fields are filled in; the others with an answer have a button “✍ Insert”. The form is never sent by itself.')}>
         <span className="q">
-          ✍ {filled && !(filled.sure + filled.unsure + filled.unknown)
-            ? tr('Сам пока ничего не вписал. Ответы на необязательные поля вставляйте кнопками «✍ Вставить» рядом с ними; если есть пустые обязательные, нажмите ✍ вверху.', 'I have filled in nothing so far. Put the answers to the optional fields in with the buttons “✍ Insert” beside them; if a required one is empty, press ✍ above.')
-            : filled
-            ? tr(`Форма заполнена: ✓ ${filled.sure} уверен, ? ${filled.unsure} проверьте, ✗ ${filled.unknown} не знаю`, `Form filled in: ✓ ${filled.sure} sure, ? ${filled.unsure} to check, ✗ ${filled.unknown} not known`)
-            : ON_PHONE
+          ✍ {!filled
+            ? ON_PHONE
               ? tr(`Ответы на форму готовы (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Откройте форму и вставьте их.`, `The form’s answers are ready (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Open the form and paste them.`)
-              : tr(`Ответы на форму готовы (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Откройте форму: обязательные поля заполню, у остальных будет кнопка «✍ Вставить».`, `The form’s answers are ready (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Open the form: I fill in the required fields, the others get a button “✍ Insert”.`)}
+              : tr(`Ответы на форму готовы (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Откройте форму: обязательные поля заполню, у остальных будет кнопка «✍ Вставить».`, `The form’s answers are ready (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Open the form: I fill in the required fields, the others get a button “✍ Insert”.`)
+            : filled.sure + filled.unsure + filled.unknown
+            ? tr(`Форма заполнена: ✓ ${filled.sure} уверен, ? ${filled.unsure} проверьте, ✗ ${filled.unknown} не знаю`, `Form filled in: ✓ ${filled.sure} sure, ? ${filled.unsure} to check, ✗ ${filled.unknown} not known`)
+            : tr('Сам пока ничего не вписал. Ответы на необязательные поля вставляйте кнопками «✍ Вставить» рядом с ними; если есть пустые обязательные, нажмите ✍ вверху.', 'I have filled in nothing so far. Put the answers to the optional fields in with the buttons “✍ Insert” beside them; if a required one is empty, press ✍ above.')}
           {/* Said here: some sites hide the file field, so the page itself does not show the file (applytojob.com, 2026-12-22). */}
           {resume && <><br />📎 {tr(`Резюме вложено в форму: ${resume}`, `The resume is in the form: ${resume}`)}</>}
         </span>

@@ -541,15 +541,14 @@ export function titleEditsFor(
   let rename: string[] = [];
   let skipped: string | undefined;
   let reason: string | undefined;
-  let summaryStart: { from: string; to: string } | undefined;
   const matches = (rule?: { when: string }) => !!rule && !!position && new RegExp(rule.when, 'i').test(position);
   const isDelivery = matches(delivery);
   const isTechnical = matches(technical);
   const core = count && position ? coreTitle(position, 0) : null;
+  const summaryStart = isTechnical && !core ? technical!.summaryStart : undefined;
   // A template that renames to the core of the position (standard) takes the technical titles only when it has no core.
   if (isTechnical && !core) {
     rename = [...technical!.titles];
-    summaryStart = technical!.summaryStart;
     if (isDelivery && technical!.delivery) rename[delivery!.index - 1] = technical!.delivery;
     // Names the rules that matched, not what each one changed in a title.
     reason = [tr('техническая роль (CTO, разработка, технологии, архитектура), technicalTitles', 'a technical role (CTO, engineering, technology, architecture), technicalTitles'), isDelivery && technical!.delivery && tr('про delivery, deliveryTitle', 'about delivery, deliveryTitle')].filter(Boolean).join('; ');
