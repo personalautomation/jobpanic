@@ -81,6 +81,8 @@ Position. Шаблон на момент создания копии храни�
   заканчивается на `_`);
 - в summary хвост по отрасли (крипто, фарма, банкинг), если в пункте про фарму, крипто или банкинг ответ «Да» с уверенностью от 50% (крипто важнее банкинга), например «, mostly in regulated areas
   (fintech, banking)»;
+- в резюме Director для технической роли (CTO, руководитель разработки) первые слова summary меняются на «Manager with technical background»
+  (`summaryStart` в `rules/cv-tailoring.json`);
 - в стандартном резюме названия двух первых позиций раздела Experience меняются на должность из
   вакансии, всегда с «Senior» впереди вместо другого уровня (Program Manager, Principal Program Manager → Senior Program Manager);
   из «Project/Product» (и других вариантов через «/») остаётся Project, «Project/Program» делится: первая позиция Project, вторая Program; «/» между целыми ролями («Project Manager/Product Owner»): остаётся первая;

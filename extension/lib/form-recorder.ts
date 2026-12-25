@@ -194,7 +194,8 @@ export function recordForms(): void {
 
       do {
         fillAgain = false;
-        for (const f of scan(picked)) {
+        found = scan(picked); // also for the buttons: the form may be drawn since the last reading
+        for (const f of found) {
           if (stopped) return;
           // Not `tried`: another answer may make it required.
           if (optional(f) && !hasAnswer(f.field.answer) && !chosen.delete(f.field.key)) continue;

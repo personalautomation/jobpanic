@@ -251,7 +251,7 @@ export function PreparedLine({ prep, filled, resume, attach }: { prep?: Prepared
       <summary title={tr('Ответы подготовлены заранее, по вашим «Ответам для форм», профилю и резюме. Зелёные поля — уверен, жёлтые — проверьте, красные — не знаю. Заполняются только обязательные поля, у остальных с готовым ответом есть кнопка «✍ Вставить». Форма не отправляется сама.', 'The answers were prepared ahead from your “Answers for application forms”, the profile and the resumes. Green fields: sure; yellow: check them; red: not known. Only the required fields are filled in; the others with an answer have a button “✍ Insert”. The form is never sent by itself.')}>
         <span className="q">
           ✍ {filled && !(filled.sure + filled.unsure + filled.unknown)
-            ? tr('Обязательных полей, которые надо заполнить, не вижу. Ответы на остальные вставляйте кнопками «✍ Вставить» рядом с полями.', 'I see no required field to fill in. Put the other answers in with the buttons “✍ Insert” beside the fields.')
+            ? tr('Сам пока ничего не вписал. Ответы на необязательные поля вставляйте кнопками «✍ Вставить» рядом с ними; если есть пустые обязательные, нажмите ✍ вверху.', 'I have filled in nothing so far. Put the answers to the optional fields in with the buttons “✍ Insert” beside them; if a required one is empty, press ✍ above.')
             : filled
             ? tr(`Форма заполнена: ✓ ${filled.sure} уверен, ? ${filled.unsure} проверьте, ✗ ${filled.unknown} не знаю`, `Form filled in: ✓ ${filled.sure} sure, ? ${filled.unsure} to check, ✗ ${filled.unknown} not known`)
             : ON_PHONE

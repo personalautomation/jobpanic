@@ -68,6 +68,14 @@ function* walk(root: ParentNode): Generator<HTMLElement> {
   }
 }
 
+/** The element and all in it, its shadow root too. */
+function* within(el: Element): Generator<Element> {
+  yield el;
+  const shadow = shadowOf(el);
+  if (shadow) yield* walk(shadow);
+  yield* walk(el);
+}
+
 /** What the page says, the text shown in its shadow roots after its own (`innerText` leaves them out). */
 export const pageText = () =>
   [document.body as HTMLElement | null, ...[...walk(document)].flatMap((el) => ([...(shadowOf(el)?.children ?? [])] as HTMLElement[]).filter(shown))]
@@ -78,9 +86,11 @@ export const squeeze = (s: string, max = 500) => s.replace(/\s+/g, ' ').trim().s
 
 const NO_TEXT = 'script, style, noscript, template, svg, select, textarea, input, button, [role="listbox"], [role="option"], [role="alert"], [aria-live], [contenteditable=""], [contenteditable="true"]';
 
+const REQUIRED_WORD = '(?:required|mandatory|обязательно|obrigatóri[oa]|obligatori[oa]|obligatoire|erforderlich)';
+const REQUIRED_MARK = new RegExp(`^(?:[*✱＊]|\\(?${REQUIRED_WORD}\\)?)$`, 'i');
 /** A mark of a required field by itself: the star, or the word for screen readers. */
 const isRequiredMark = (el: Element) =>
-  (!el.childElementCount && /^(?:[*✱＊]|\(?(?:required|обязательно|obrigatório)\)?)$/i.test((el.textContent ?? '').trim())) ||
+  (!el.childElementCount && REQUIRED_MARK.test((el.textContent ?? '').trim())) ||
   // Drawn by the styles (Ashby).
   (el.matches('label, legend') && [...el.classList].some((c) => /^_?(?:is-)?required(?:[_-]|$)/i.test(c)));
 
@@ -363,7 +373,8 @@ function questionOf({ type, els }: Control, box: Element): string {
 }
 
 /** In the question itself: "Name *", "* Name", "E-mail *:", "E-mail (required field)"; not a condition ("required if…") nor a footnote ("* If yes, …", "* Required fields"). */
-export const REQUIRED = /^[*✱＊]+(?![*✱＊]|\s*(?:if |when |se |если |required|mandatory|indicates|denotes|fields? |campos? |обязательн))\s*|\s*(?:[*✱＊]|\((?:required(?: field)?|обязательно(?:е поле)?|(?:campo )?obrigatório)\))+[\s:]*$/i;
+const FOOTNOTE = 'if (?:yes|no|so|applicable)|required|mandatory|indicates|denotes|fields? (?:marked|with|are)|campos? (?:obrig|marcad|com)|обязательн|поля|если (?:да|нет)';
+export const REQUIRED = new RegExp(`^[*✱＊]+(?![*✱＊]|\\s*(?:${FOOTNOTE}))\\s*|\\s*(?:[*✱＊]|\\((?:${REQUIRED_WORD}(?: field)?|обязательное поле|campo obrigatório)\\))+[\\s:]*$`, 'i');
 
 /** Every field of the page (or frame) the user can see. */
 export function scan(picked: Picked): Found[] {
@@ -443,8 +454,8 @@ export function scan(picked: Picked): Found[] {
         section: c.headings.find((h) => h !== full && h !== question) ?? '',
         question,
         type: c.type,
-        required: c.els.some((e) => (e as HTMLInputElement).required) || [...c.els, box, ...box.querySelectorAll('[aria-required]')].some((e) => e.getAttribute('aria-required') === 'true') || REQUIRED.test(full) ||
-          [box, ...(c.els.length === 1 ? ((el as HTMLInputElement).labels ?? []) : [])].some((x) => [x, ...x.querySelectorAll('*')].some(isRequiredMark)),
+        required: REQUIRED.test(full) || [box, ...(c.els.length === 1 ? ((el as HTMLInputElement).labels ?? []) : [])].flatMap((x) => [...within(x)])
+          .some((x) => x.matches('[required]:not([required="false"]), [aria-required="true"], .required, .is-required, .field-required') || isRequiredMark(x)),
         ...(choices.length && { options: choices }),
         ...(hint && { hint }),
         answer: answerOf(c, box, picked),

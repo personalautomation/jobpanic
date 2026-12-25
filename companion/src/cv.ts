@@ -210,7 +210,7 @@ export function copyName(masterFile: string, withPosition: boolean): string {
 
 /**
  * Copies the master resume into the vacancy folder and tailors it (title line, Position section,
- * industry clause in the summary, AI suffixes on job titles) as tracked changes, writes changes.md; the caller opens it in Word for review. An existing copy is never
+ * industry clause in the summary and its first words, the job titles) as tracked changes, writes changes.md; the caller opens it in Word for review. An existing copy is never
  * re-tailored in place (it may be edited): only one built from an older analysis and not yet accepted is
  * moved to old\ and built again (see below), or one whose template the user switches (`template`).
  */
@@ -260,7 +260,7 @@ export async function prepareCv(opts: {
   const named = !refresh && app.masterFile && (!chosen || templateOfFile(app.masterFile) === chosen) && masterPath(opts.masterCvDir, app.masterFile);
   const master = named || (created ? findMasterCv(opts.masterCvDir, chosen ?? cvTemplate(r)) : '');
   // The edits follow the master actually copied (fixed by the application's first session), not the
-  // template of the session clicked: the Director (pmo) resume gets only its technicalTitles or deliveryTitle renames, whichever session asks.
+  // template of the session clicked: the Director (pmo) resume gets only its technicalTitles (with summaryStart) or deliveryTitle edits, whichever session asks.
   const copied = created ? masterName(opts.masterCvDir, master) : app.masterFile;
   const template = copied ? templateOfFile(copied) : cvTemplate(r);
   // Also for an existing copy: the panel note says again why its titles were left.
@@ -509,7 +509,7 @@ function coreTitle(position: string, i: number, technical = false): string | nul
 }
 
 /**
- * Edits of the first job titles: AI suffixes when the vacancy is about AI (q4), and the rename
+ * Edits of the first job titles, and of the summary's first words for a technical role (`summaryStart`): AI suffixes when the vacancy is about AI (q4), and the rename
  * to the core of the vacancy's position (coreTitle), or for a template in `technicalTitles` (PMO) the given titles when
  * the role is technical: close to a CTO or an engineering manager or lead, or a technology or architect role (with the technical delivery title when it is about delivery too), else in
  * `deliveryTitle` the given title when the position is about delivery. `skipped` says why the titles were not renamed (shown in the panel).
@@ -646,7 +646,7 @@ function changesReport(c: {
   if (c.tailored.summary)
     lines.push(tr(`Отрасль вакансии: ${area}. В конец фразы про экспертизу вставлено: «${c.tailored.summary.after}».`, `Industry: ${area}. Inserted at the end of the expertise phrase: “${c.tailored.summary.after}”.`));
   else if (c.tailored.summaryProblem) lines.push(tr(`Отрасль вакансии: ${area}. Не удалось: ${c.tailored.summaryProblem}.`, `Industry: ${area}. Failed: ${c.tailored.summaryProblem}.`));
-  else lines.push(tr(`Без изменений (отрасль вакансии: ${area}).`, `Unchanged (industry: ${area}).`));
+  else lines.push(tr(`Отрасль не дописана (отрасль вакансии: ${area}).`, `No industry added (industry: ${area}).`));
   const start = c.tailored.summaryStart;
   if (start) lines.push(tr(`Начало: «${start.before}» → «${start.after}», потому что роль техническая (technicalTitles).`, `The start: “${start.before}” → “${start.after}”, because the role is technical (technicalTitles).`));
   if (c.tailored.summaryStartProblem) lines.push(tr(`Начало не заменено: ${c.tailored.summaryStartProblem}.`, `The start not replaced: ${c.tailored.summaryStartProblem}.`));

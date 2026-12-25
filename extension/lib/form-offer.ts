@@ -5,7 +5,7 @@ import { answerText } from '../../shared/forms.ts';
 import { tr } from '../../shared/i18n.ts';
 import type { PreparedField } from '../../shared/form-prep.ts';
 import { COLORS } from './form-fill.ts';
-import { OFFER, type Found, closest, isInside, shown } from './form-scan.ts';
+import { DIALOG, OFFER, type Found, closest, isInside, shown } from './form-scan.ts';
 
 const HEIGHT = 22;
 /** How often the buttons follow a page that changed without scrolling. */
@@ -17,8 +17,8 @@ interface Offer { host: HTMLElement; field: Element; up: number; prepared: Prepa
 const offers = new Map<Element, Offer>();
 let timer: ReturnType<typeof setInterval> | undefined;
 
-/** Of a label over several lines the first one: around them all there is place it does not take. */
-const rectOf = (el: Element) => el.getClientRects()[0] ?? el.getBoundingClientRect();
+/** Of a label over several lines the first one: around them all there is place it does not take (a block in it leaves empty ones). */
+const rectOf = (el: Element) => [...el.getClientRects()].find((r) => r.width > 0) ?? el.getBoundingClientRect();
 
 /** The field is in sight where its button goes: not scrolled out of its dialog, nor under a list, a header or another dialog. */
 function inSight(field: Element, r: DOMRect): boolean {
@@ -55,8 +55,8 @@ function button(f: Found, p: PreparedField, onPress: () => void): Offer {
   for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) host.addEventListener(type, (e) => e.stopPropagation());
   b.addEventListener('mousedown', (e) => e.preventDefault());
   b.addEventListener('click', (e) => e.isTrusted && onPress());
-  // Outside a modal dialog nothing can be pressed.
-  (closest(f.box, 'dialog[open]') ?? document.documentElement).append(host);
+  // Outside a modal dialog nothing can be pressed, or the press closes it.
+  (closest(f.box, DIALOG) ?? document.documentElement).append(host);
   host.showPopover();
   // A control hidden under its drawn copy (or a dot) has no place of its own: its label's, its copy's or its block's.
   const el = f.els[0]!;
