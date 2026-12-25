@@ -40,7 +40,7 @@ const parentOf = (el: Element): Element | null => {
   return el.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
 };
 
-function* parents(el: Element | null): Generator<Element> {
+export function* parents(el: Element | null): Generator<Element> {
   for (let n = el; n; n = parentOf(n)) yield n;
 }
 

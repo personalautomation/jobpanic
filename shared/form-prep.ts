@@ -160,18 +160,6 @@ export function pickOption(options: string[], answer: string): string | undefine
 export const preparedFor = (prepared: PreparedField[], live: Pick<FormField, 'key'>): PreparedField | undefined =>
   prepared.find((p) => p.key === live.key);
 
-/** Said to be optional by its own question or hint. */
-const OPTIONAL = /(?<!\p{L})(?:optional|opcional|opcionais|facultati[vf]\p{L}*|optionnel\p{L}*|необязательн\p{L}*|не обязательно|по желанию)(?!\p{L})/iu;
-
-/**
- * The fields to answer and fill in, of one frame's: only the required ones (the user's decision, 2026-12-25), and files (the
- * resume goes in, required or not). A form that marks none as required does not say which are: all but those it calls optional.
- */
-export function neededFields<T extends Pick<FormField, 'question' | 'type' | 'required' | 'hint'>>(fields: T[]): T[] {
-  const marks = fields.some((f) => f.required);
-  return fields.filter((f) => f.type === 'file' || (marks ? f.required : !OPTIONAL.test(`${f.question} ${f.hint ?? ''}`)));
-}
-
 // ---- The model
 
 /** How to answer: generic; what is about the candidate is in the configuration (`applicationFacts`, `profile`). */

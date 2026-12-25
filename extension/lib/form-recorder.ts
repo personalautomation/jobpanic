@@ -5,8 +5,9 @@ import { type FormField, type FormFile, type FormPages, type FormPress, type For
 import { GMAIL } from '../../shared/mail.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { DIALOG, NO_ANSWER, type Found, type Picked, byId, closest, isInside, optionText, pageMarkup, scan, squeeze } from './form-scan.ts';
-import { type Confidence, type PreparedField, type ResumeFile, neededFields, preparedFor } from '../../shared/form-prep.ts';
+import { type Confidence, type PreparedField, type ResumeFile, preparedFor } from '../../shared/form-prep.ts';
 import { attachFile, fillField, hasAnswer, keepEmail, markField, onUserChange, sleep, unmark, unmarkAll } from './form-fill.ts';
+import { showOffers } from './form-offer.ts';
 
 export const FORMS_PORT = 'forms';
 /**
@@ -69,6 +70,8 @@ export function recordForms(): void {
   /** The answers prepared for the form; each field of the page is tried once (`tried`; again on ✍), what was put in is `filled`. */
   let plan: PreparedField[] | undefined;
   const tried = new Set<string>();
+  /** Optional fields whose «✍ Вставить» was pressed: filled in as the required ones. */
+  const chosen = new Set<string>();
   const filled = new Map<string, SeenField['answer']>();
   /** Of each field tried, how sure its answer is (by its key: one tried again counts once). */
   const marked = new Map<string, Confidence>();
@@ -118,6 +121,7 @@ export function recordForms(): void {
     r.presses ??= [];
     r.files ??= [];
     found = scan(picked);
+    offer();
     if (!found.length) return;
     for (const f of found) {
       const ours = filled.get(f.field.key) ?? '';
@@ -145,8 +149,24 @@ export function recordForms(): void {
     if (plan && found.some((f) => !tried.has(f.field.key))) void fill().catch(failed);
   }
 
+  /** Filled in only when asked: a field the form does not mark as required (the user's decision, 2026-12-25). Files are not among them: the resume goes in. */
+  const optional = ({ field }: Found) => !field.required && field.type !== 'file';
+
+  /** «✍ Вставить» beside the optional fields that are empty and have an answer. */
+  function offer() {
+    const list = found.flatMap((f) => {
+      const p = plan && optional(f) && !hasAnswer(f.field.answer) ? preparedFor(plan, f.field) : undefined;
+      return p && p.answer !== null && hasAnswer(p.answer) ? [{ f, p }] : []; // a box to leave empty needs no button
+    });
+    showOffers(list, (key) => {
+      chosen.add(key);
+      tried.delete(key);
+      void fill().catch(failed);
+    });
+  }
+
   /**
-   * The prepared answers into the required fields (`neededFields`) on the page now that have none: each field once (one the user cleared stays
+   * The prepared answers into the required fields on the page now that have none, and the optional ones asked for (`chosen`): each field once (one the user cleared stays
    * empty until ✍ is pressed), one at a time (a list must close before the next opens). A field it does not know is marked red only when
    * the form requires it, or it is a file (the resume is the user's to attach).
    */
@@ -167,11 +187,9 @@ export function recordForms(): void {
 
       do {
         fillAgain = false;
-        const all = scan(picked);
-        const needed = new Set(neededFields(all.map((f) => f.field)));
-        for (const f of all) {
+        for (const f of scan(picked)) {
           // Not `tried`: another answer may make it required.
-          if (!needed.has(f.field) && !hasAnswer(f.field.answer)) continue;
+          if (optional(f) && !hasAnswer(f.field.answer) && !chosen.delete(f.field.key)) continue;
           const p = plan && !tried.has(f.field.key) ? preparedFor(plan, f.field) : undefined;
           if (!p) continue;
           tried.add(f.field.key);
@@ -200,7 +218,7 @@ export function recordForms(): void {
     } finally {
       filling = false;
     }
-    if (!did) return; // nothing new: no reading again (it would call this again)
+    if (!did) return offer(); // nothing new: no reading again (it would call this again)
     if (document.activeElement !== focused) (document.activeElement as HTMLElement | null)?.blur?.();
     tellFilled();
     read(); // what was put in, with `filled`
@@ -378,6 +396,7 @@ export function recordForms(): void {
 
   function stop() {
     unmarkAll();
+    showOffers([], () => {});
     events.forEach((e) => removeEventListener(e, listener, true));
     timers.forEach(clearTimeout);
     state.active = false;

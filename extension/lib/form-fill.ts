@@ -1,12 +1,12 @@
 // Fills a form in with the answers prepared ahead (shared/form-prep.ts), in the page, while the panel is open: only
-// fields that are empty, each once, and marks each one: green sure, yellow unsure, red not known (the user's decision,
+// required fields that are empty (an optional one on its button: form-offer.ts), each once, and marks each one: green sure, yellow unsure, red not known (the user's decision,
 // 2026-12-15). Never presses a button of the form: sending is the user's. Runs inside the recorder (form-recorder.ts).
 import type { FormAnswer } from '../../shared/forms.ts';
 import { type Confidence, type PreparedField, pickOption } from '../../shared/form-prep.ts';
 import { closeList, openList } from './form-lists.ts';
 import { type Found, type Picked, optionText, ownOptions, squeeze } from './form-scan.ts';
 
-const COLORS: Record<Confidence, string> = { sure: '#2e9e44', unsure: '#e69500', unknown: '#d33' };
+export const COLORS: Record<Confidence, string> = { sure: '#2e9e44', unsure: '#e69500', unknown: '#d33' };
 const MARK = 'data-jobpanic-fill';
 export const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const visible = (el: Element) => el.getClientRects().length > 0;

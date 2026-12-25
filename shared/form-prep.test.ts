@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { neededFields, type PreparedForm, formPrompt, formSchema, inRussian, missedLazy, pickOption, postingKey, prepForUrl, preparedFor, readFormAnswers, wantsPrep, wrongLanguage } from './form-prep.ts';
+import { type PreparedForm, formPrompt, formSchema, inRussian, missedLazy, pickOption, postingKey, prepForUrl, preparedFor, readFormAnswers, wantsPrep, wrongLanguage } from './form-prep.ts';
 
 describe('wantsPrep', () => {
   it('takes an analysis scoring above half, on a page that may lead to a form', () => {
@@ -110,17 +110,6 @@ describe('missedLazy', () => {
     expect(missedLazy(p('2026-12-24T13:49:12.718Z', { woken: true }))).toBe(false);
     expect(missedLazy(p('2026-12-17T10:58:27.289Z'))).toBe(false);
     expect(missedLazy(p('2026-12-24T13:49:12.718Z', { status: 'contacts' }))).toBe(false);
-  });
-});
-
-describe('neededFields', () => {
-  const f = (question: string, required = false, type = 'text', hint?: string) => ({ question, required, type: type as 'text', hint });
-  const of = (...fields: ReturnType<typeof f>[]) => neededFields(fields).map((x) => x.question);
-  it('is the required ones and the files', () => {
-    expect(of(f('Name', true), f('LinkedIn'), f('CV', false, 'file'), f('News', false, 'checkbox'))).toEqual(['Name', 'CV']);
-  });
-  it('is all but those called optional when the form marks none as required', () => {
-    expect(of(f('Name'), f('Phone (optional)'), f('Site', false, 'text', 'Optional'), f('Телефон (необязательно)'), f('Telefone (opcional)'))).toEqual(['Name']);
   });
 });
 

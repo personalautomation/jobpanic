@@ -3,7 +3,7 @@
 // tab in the back, and has the model answer them. One at a time; each analysis once (a failure is kept, not
 // tried again by itself). Nothing is typed into the page here, and nothing is ever sent to the employer.
 import { oneByOne } from '../../shared/once.ts';
-import { type FormReply, type FormsStatus, type PreparedForm, askedFields, formPrompt, inRussian, jobKey, neededFields, prepForUrl, postingKey, preparedFor, readFormAnswers, resumeFieldOf, resumeNamed, wantsPrep } from '../../shared/form-prep.ts';
+import { type FormReply, type FormsStatus, type PreparedForm, askedFields, formPrompt, inRussian, jobKey, prepForUrl, postingKey, preparedFor, readFormAnswers, resumeFieldOf, resumeNamed, wantsPrep } from '../../shared/form-prep.ts';
 import { config } from '../../shared/config.ts';
 import { matchAddress } from '../../shared/match.ts';
 import { getLang, tr } from '../../shared/i18n.ts';
@@ -68,7 +68,7 @@ async function scanAwake(tabId: number): Promise<FrameScan[]> {
 }
 
 /**
- * The form's fields to answer (`neededFields`) on the page, following its "Apply" button up to twice; empty when there is none. `text`: what every
+ * The form's fields on the page, following its "Apply" button up to twice; empty when there is none. `text`: what every
  * page on the way says (the form's own may hold labels only).
  */
 async function findForm(tabId: number): Promise<{ fields: PrepScan['fields']; url: string; text: string }> {
@@ -79,7 +79,7 @@ async function findForm(tabId: number): Promise<{ fields: PrepScan['fields']; ur
     text += `${frames.map((f) => f.text).join('\n')}\n\n`;
     const forms = frames.filter((f) => isForm(f.fields));
     const url = (await browser.tabs.get(tabId)).url ?? '';
-    if (forms.length) return { fields: forms.flatMap((f) => neededFields(f.fields)), url, text };
+    if (forms.length) return { fields: forms.flatMap((f) => f.fields), url, text };
     const way = frames.find((f) => f.frameId === 0 && f.apply) ?? frames.find((f) => f.apply);
     if (!way?.apply || hop >= 2) return { fields: [], url, text };
     if (way.apply.href) {
@@ -205,13 +205,13 @@ export async function prepareInTab(tabId: number, start: string, id: string, dep
 
 /**
  * ✍ in the panel (the user's requests, 2026-12-24): the fields on the user's tab as it is, however few; nothing on the page is
- * pressed or followed (their decision: an "Apply" may send). The empty ones to answer (`neededFields`) without an answer are answered and kept: added
+ * pressed or followed (their decision: an "Apply" may send). The empty ones without an answer are answered and kept: added
  * to the form prepared for this page (of `id` or of `others`, whose form is this page's as well), else as a form of `id`
  * (fewer than three fields: not kept).
  * Returns the form to fill in, null when the tab was left.
  */
 export async function answerHere(tabId: number, url: string, id: string, others: string[], deps: PrepDeps): Promise<PreparedForm | null> {
-  const none = () => withDetails(new Error(tr('Пустых обязательных полей формы на этой странице не нашёл. Откройте форму и нажмите ✍ ещё раз.', 'No empty required fields of a form found on this page. Open the form and press ✍ again.')), { expected: true });
+  const none = () => withDetails(new Error(tr('Пустых полей формы на этой странице не нашёл. Откройте форму и нажмите ✍ ещё раз.', 'No empty fields of a form found on this page. Open the form and press ✍ again.')), { expected: true });
   if (!scrapable(url)) throw none();
   const { row, data } = await analysisOf(id);
   return inTurn(async () => {
@@ -221,7 +221,7 @@ export async function answerHere(tabId: number, url: string, id: string, others:
     const frames = await scanAwake(tabId);
     if (postingKey((await browser.tabs.get(tabId)).url ?? '') !== postingKey(url)) return null; // left while it waited for its turn
     const all = frames.flatMap((f) => f.fields);
-    const fields = frames.flatMap((f) => neededFields(f.fields)).filter((f) => !hasAnswer(f.answer) && !isKnown(f));
+    const fields = all.filter((f) => !hasAnswer(f.answer) && !isKnown(f));
     if (!fields.length) {
       if (known && all.some(isKnown)) return known; // maybe prepared while this waited
       throw none();
