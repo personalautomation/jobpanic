@@ -246,7 +246,7 @@ export function PreparedLine({ prep, filled, resume, attach }: { prep?: Prepared
   const resumeField = resumeFieldOf(prep);
   return (
     <details className="banner small forms info">
-      <summary title={tr('Ответы подготовлены заранее, по вашим «Ответам для форм», профилю и резюме. Зелёные поля — уверен, жёлтые — проверьте, красные — не знаю. Форма не отправляется сама.', 'The answers were prepared ahead from your “Answers for application forms”, the profile and the resumes. Green fields: sure; yellow: check them; red: not known. The form is never sent by itself.')}>
+      <summary title={tr('Ответы подготовлены заранее, по вашим «Ответам для форм», профилю и резюме. Зелёные поля — уверен, жёлтые — проверьте, красные — не знаю. Необязательные поля остаются пустыми. Форма не отправляется сама.', 'The answers were prepared ahead from your “Answers for application forms”, the profile and the resumes. Green fields: sure; yellow: check them; red: not known. Optional fields are left empty. The form is never sent by itself.')}>
         <span className="q">
           ✍ {filled
             ? tr(`Форма заполнена: ✓ ${filled.sure} уверен, ? ${filled.unsure} проверьте, ✗ ${filled.unknown} не знаю`, `Form filled in: ✓ ${filled.sure} sure, ? ${filled.unsure} to check, ✗ ${filled.unknown} not known`)

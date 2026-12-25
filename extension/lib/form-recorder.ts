@@ -5,7 +5,7 @@ import { type FormField, type FormFile, type FormPages, type FormPress, type For
 import { GMAIL } from '../../shared/mail.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { DIALOG, NO_ANSWER, type Found, type Picked, byId, closest, isInside, optionText, pageMarkup, scan, squeeze } from './form-scan.ts';
-import { type Confidence, type PreparedField, type ResumeFile, preparedFor } from '../../shared/form-prep.ts';
+import { type Confidence, type PreparedField, type ResumeFile, neededFields, preparedFor } from '../../shared/form-prep.ts';
 import { attachFile, fillField, hasAnswer, keepEmail, markField, onUserChange, sleep, unmark, unmarkAll } from './form-fill.ts';
 
 export const FORMS_PORT = 'forms';
@@ -146,7 +146,7 @@ export function recordForms(): void {
   }
 
   /**
-   * The prepared answers into the fields on the page now that have none: each field once (one the user cleared stays
+   * The prepared answers into the required fields (`neededFields`) on the page now that have none: each field once (one the user cleared stays
    * empty until ✍ is pressed), one at a time (a list must close before the next opens). A field it does not know is marked red only when
    * the form requires it, or it is a file (the resume is the user's to attach).
    */
@@ -167,7 +167,11 @@ export function recordForms(): void {
 
       do {
         fillAgain = false;
-        for (const f of scan(picked)) {
+        const all = scan(picked);
+        const needed = new Set(neededFields(all.map((f) => f.field)));
+        for (const f of all) {
+          // Not `tried`: another answer may make it required.
+          if (!needed.has(f.field) && !hasAnswer(f.field.answer)) continue;
           const p = plan && !tried.has(f.field.key) ? preparedFor(plan, f.field) : undefined;
           if (!p) continue;
           tried.add(f.field.key);
