@@ -371,7 +371,7 @@ function questionOf({ type, els }: Control, box: Element): string {
  * In the question itself: "Name *", "* Name", "E-mail *:", "E-mail (required field)"; not "(required if…)". A star is a star
  * (the user's rule), also in "* If yes, …"; only a note on what the stars mean is none ("* Required fields").
  */
-const FOOTNOTE = 'required|mandatory|indicates|denotes|fields (?:marked|with)|campos (?:obrig|marcad|com)|обязательн|поля';
+const FOOTNOTE = 'required|mandatory|indicates|denotes|fields? (?:marked|with|are|is)\\b|campos? (?:obrig|marcad|com)|обязательн|поля';
 export const REQUIRED = new RegExp(`^[*✱＊]+(?![*✱＊]|\\s*(?:${FOOTNOTE}))\\s*|\\s*(?:[*✱＊]|\\((?:${REQUIRED_WORD}(?: field)?|обязательное поле|campo obrigatório)\\))+[\\s:]*$`, 'i');
 
 /** Every field of the page (or frame) the user can see. */
