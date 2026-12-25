@@ -35,7 +35,7 @@ when the role is close to a CTO, an engineering manager or lead (the position na
 a technical director, technology, an architect or architecture, head/director/VP of tech or R&D; the user, 2026-12-08; a technology or architect role never when commercial:
 sales, presales, partnerships, technology transfer, business development, marketing, account (CTO, engineering, a tech lead, a technical director, head/director/VP of tech or R&D count always); Technology after a domain such as Health or Financial is the domain), the 1st title becomes "CTO" (not CEO) and the 2nd
 "Senior Technical Program Manager", or "Senior Technical Delivery Manager" when the position is about delivery too (the user, 2026-12-08), and the summary's
-first words "Director, Head of PMO, Project Director and Senior Project Manager" become "Manager with technical background" (`summaryStart`; the user, 2026-12-25; words not found in the master: said in changes.md); otherwise, for those in `deliveryTitle` (PMO) only
+first words "Director, Head of PMO, Project Director and Senior Project Manager with over (15 years)" become "Manager with technical background and over" (`summaryStart`; the user, 2026-12-25; words not found in the master: said in changes.md); otherwise, for those in `deliveryTitle` (PMO) only
 the 2nd title changes: to "Senior Delivery Manager" when the position is about delivery or professional services.
 Suffix first, then the rename, so the
 two insertions never nest.
