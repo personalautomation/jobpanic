@@ -263,7 +263,7 @@ function groupOf(el: HTMLElement, type: string): unknown {
 
 const OPTION = '[role="option"]';
 /** SmartRecruiters' "Cannot find your city? Click here to fill in manually": a button among the options, no answer. */
-const NO_ANSWER = /^(?:cannot|can['’]t) find\b/i;
+export const NO_ANSWER = /^(?:cannot|can['’]t) find\b/i;
 
 /** The text put into the element's slots from outside its shadow root, not what the shadow roots add (a tooltip repeats it). */
 function slottedText(n: Node): string {

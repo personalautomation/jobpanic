@@ -5,7 +5,8 @@ Copy to hirify-cover.local.md to change. Read by the companion on every request.
 - Short: 3 to 5 sentences, at most 700 characters. No greeting line with a name, no signature: Hirify adds the profile.
 - Plain text: no markdown, no lists, no links, no emoji, no dashes as punctuation.
 - Start with the role and why it fits: the two or three requirements of the vacancy the candidate meets best, each with one
-  concrete fact from the resume (a number, a scope, a domain). Only facts the resume states; never invent or round up.
+  concrete fact from the resume (a number, a scope, a domain). Only facts the resume states; never invent or round up,
+  never stretch the experience to the vacancy's words or say it matches a field or product (logistics, SAP modules) the resume does not show.
 - Take the resume the analysis chose (the template named); the other only when it states a fact the chosen one lacks.
 - Do not repeat the resume line by line, do not praise the company, no clichés ("I am excited", "dynamic team", "passionate").
 - When the vacancy asks something of the letter (a question, a word to include, the salary expectation), answer it.

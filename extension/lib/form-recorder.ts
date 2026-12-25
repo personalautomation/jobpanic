@@ -4,7 +4,7 @@ import { type Lang, setLang, tr } from '../../shared/i18n.ts';
 import { type FormField, type FormFile, type FormPages, type FormPress, type FormRecord, type SeenField, answerText, isEmpty, mergeFields, sameAnswer } from '../../shared/forms.ts';
 import { GMAIL } from '../../shared/mail.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
-import { DIALOG, type Found, type Picked, closest, isInside, optionText, pageMarkup, scan, squeeze } from './form-scan.ts';
+import { DIALOG, NO_ANSWER, type Found, type Picked, closest, isInside, optionText, pageMarkup, scan, squeeze } from './form-scan.ts';
 import { type Confidence, type PreparedField, type ResumeFile, preparedFor } from '../../shared/form-prep.ts';
 import { attachFile, fillField, hasAnswer, keepEmail, markField, onUserChange, sleep, unmark, unmarkAll } from './form-fill.ts';
 
@@ -269,7 +269,7 @@ export function recordForms(): void {
   function pick(option: Element | null | undefined) {
     const at = found.find((f) => f.field.key === lastKey);
     const text = option ? optionText(option) : '';
-    if (at?.field.type === 'combobox' && text) picked.set(at.els[0]!, text);
+    if (at?.field.type === 'combobox' && text && !NO_ANSWER.test(text)) picked.set(at.els[0]!, text);
   }
 
   /** "Next" or "Submit" of a form that the site has filled in. Not a login. */
