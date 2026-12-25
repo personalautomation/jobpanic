@@ -162,6 +162,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
       setTicked(new Set());
       // Sent to some of them: the Hirify window goes on to the next vacancy by itself (`onChange`), so it is told before that.
       if (r.failed.length && (gone.current || r.sent.length)) tell(inTelegram, text, r.failed.map((f) => `${f.to}: ${f.error}`).join('\n'));
+      if (!r.sent.length) return; // nothing changed: the Hirify window stays here, with the error
       void storeApplication(r.application);
       onChange(r.application);
     }));
