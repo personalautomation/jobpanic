@@ -107,7 +107,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   the draft; no-reply and service addresses refused; any can be unlinked, and is then kept in `emailsRemoved`, never added again from
   the text or letters until linked by hand: the user's decision), `telegram.contacts` (offered for the application in Telegram), `telegram.chats` (picked from the newest 100, `/telegram/chats`,
   reading only). The folder's name and the resume stay.
-  When chats or contacts are linked, their latest 40 messages each go into the timeline by date, marked ✈ Telegram and the chat, as letters are ✉ Gmail (`TelegramThreads.tsx`, `/sessions/:id/telegram/messages`,
+  When chats or contacts are linked, their latest 40 messages each go into the timeline by date, marked ✈ Telegram and the chat, as letters are ✉ Gmail (`lib/TelegramThreads.tsx`, `/sessions/:id/telegram/messages`,
   `telegramThreads`: getChatHistory, never a "read" mark; a contact's private chat by searchPublicChat), read on opening; one the mail check saved as a letter (docs/mail.md) is shown only as that letter.
 - A Hirify vacancy analysed ahead in the background and not shown in the Hirify window yet is not on the dashboard: its row says it was made ahead (`ahead`) and not shown (`shownAt`; `readDashboard` in engine.ts, docs/hirify.md).
 - "💬 Разобрать фидбек (N)" right of "✉ Проверить почту" (the user's decisions, 2026-12-10), while disagreements with the model wait: in
