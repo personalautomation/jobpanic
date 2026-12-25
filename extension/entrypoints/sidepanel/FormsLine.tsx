@@ -111,7 +111,7 @@ export function useForms() {
     // Only when that changes: a record of the form calls this on every change.
     const on = here(prepNow.current);
     if (prepNow.current && on !== onVacancy.current) {
-      watch.current?.offer(on);
+      watch.current?.onVacancy(on);
       if (on) attachResume();
       else watch.current?.attach(undefined);
     }
@@ -161,7 +161,7 @@ export function useForms() {
       setPrep(p);
       prepNow.current = p;
       onVacancy.current = true;
-      watch.current?.offer(true);
+      watch.current?.onVacancy(true);
       watch.current?.fill(p.fields!, true);
       if (other) watch.current?.attach(undefined); // not another vacancy's resume, on the same address
       if (other || !resumeAsked.current) attachResume(); // else an accept's tries go on
