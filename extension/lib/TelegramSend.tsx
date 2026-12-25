@@ -103,11 +103,11 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
     gone.current = false;
     return () => void (gone.current = true);
   }, []);
-  const tellIfGone = (why: string) => {
-    if (gone.current) alert(`${tr('Отклик не отправлен, вы уже перешли к другой вакансии', 'The application did not go out; you have moved to another vacancy')}:\n\n${text || letter}\n\n⚠ ${why}`);
-  };
-  const telling = (job: () => Promise<void>) => () => job().catch((e) => {
-    tellIfGone(messageOf(e));
+  /** `what` failed, of the message `shown` (it names the position). */
+  const tell = (what: string, shown: string, why: string) => alert(`⚠ ${what}\n\n${shown}\n\n${why}`);
+  const inTelegram = tr('Отклик в Telegram: ошибка', 'The application in Telegram: an error');
+  const telling = (what: string, shown: string, job: () => Promise<void>) => () => job().catch((e) => {
+    if (gone.current) tell(what, shown, messageOf(e));
     throw e;
   });
 
@@ -154,19 +154,20 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
     : c.chat === 'unknown' && !telegramError ? tr('не удалось проверить', 'could not be checked')
     : '';
   const send = () =>
-    run('telegram application not sent', telling(async () => {
+    run('telegram application not sent', telling(inTelegram, text, async () => {
       setFailed([]);
       const r = await telegramSend(await loadSettings(), sessionId, [...ticked]);
       setSent((s) => [...s, ...r.sent]);
       setFailed(r.failed);
       setTicked(new Set());
+      // Sent to some of them: the Hirify window goes on to the next vacancy by itself (`onChange`), so it is told before that.
+      if (r.failed.length && (gone.current || r.sent.length)) tell(inTelegram, text, r.failed.map((f) => `${f.to}: ${f.error}`).join('\n'));
       void storeApplication(r.application);
       onChange(r.application);
-      if (r.failed.length) tellIfGone(r.failed.map((f) => `${f.to}: ${f.error}`).join('\n'));
     }));
   const draft = (how: 'draft' | 'send') => {
     setMailing(how);
-    return mail.run(how === 'send' ? 'email not sent' : 'email draft not made', telling(async () => {
+    return mail.run(how === 'send' ? 'email not sent' : 'email draft not made', telling(how === 'send' ? tr('Письмо с откликом: ошибка', 'The letter with the application: an error') : tr('Черновик в Gmail: ошибка', 'The Gmail draft: an error'), letter, async () => {
       const s = await loadSettings();
       if (how === 'send') {
         const r = await emailSend(s, sessionId, [...mailTicked]);

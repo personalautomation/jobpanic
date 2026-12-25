@@ -16,7 +16,8 @@ application sent (as its button). Only private chats are ticked at first.
 Under the caption the panel shows the correspondence there is already with the private contacts offered (the user's request, 2026-12-25;
 `Correspondence` in `lib/TelegramSend.tsx`, `/sessions/:id/telegram/with`): the latest 40 messages of each chat, whatever vacancy they are about,
 read once the contacts are known and again after a sending; reading only, nothing saved; a line says it is being read, then, without any correspondence, nothing.
-A sending or a draft that failed after the user went on to another vacancy is told by a dialog (`tellIfGone`): its place in the panel is gone.
+A sending or a draft that failed after the user went on to another vacancy is told by a dialog (`tell`), and so is one that
+reached only some of the contacts (the Hirify window then goes on to the next vacancy by itself).
 Contacts come from the analysis (`contacts`, step C in `rules/ats-text.md`: `apply` or `other`) and count only when in the
 vacancy's text, or are linked by hand on the vacancy's page (`telegram.contacts`); invite links are none.
 Linked by themselves (the user's decision, 2026-12-02; `autoTelegram`): only a contact to apply to (`apply`) in the text of one of the
