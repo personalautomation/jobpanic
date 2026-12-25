@@ -161,8 +161,8 @@ export function useForms() {
       setPrep(p);
       prepNow.current = p;
       onVacancy.current = true;
-      watch.current?.onVacancy(true);
       watch.current?.fill(p.fields!, true);
+      watch.current?.onVacancy(true); // after the answers: the page may still have another vacancy's
       if (other) watch.current?.attach(undefined); // not another vacancy's resume, on the same address
       if (other || !resumeAsked.current) attachResume(); // else an accept's tries go on
     };

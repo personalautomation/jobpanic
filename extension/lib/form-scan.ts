@@ -373,7 +373,7 @@ function questionOf({ type, els }: Control, box: Element): string {
 }
 
 /** In the question itself: "Name *", "* Name", "E-mail *:", "E-mail (required field)"; not a condition ("required if…") nor a footnote ("* If yes, …", "* Required fields"). */
-const FOOTNOTE = 'if (?:yes|no|so|applicable)|required|mandatory|indicates|denotes|fields? (?:marked|with|are)|campos? (?:obrig|marcad|com)|обязательн|поля|если (?:да|нет)';
+const FOOTNOTE = 'if (?:yes|no|so|applicable|you )|se (?:sim|n[ãa]o)|required|mandatory|indicates|denotes|fields? (?:marked|with|are|is|in|must)|campos? (?:obrig|marcad|com)|обязательн|поля|если (?:да|нет)';
 export const REQUIRED = new RegExp(`^[*✱＊]+(?![*✱＊]|\\s*(?:${FOOTNOTE}))\\s*|\\s*(?:[*✱＊]|\\((?:${REQUIRED_WORD}(?: field)?|обязательное поле|campo obrigatório)\\))+[\\s:]*$`, 'i');
 
 /** Every field of the page (or frame) the user can see. */

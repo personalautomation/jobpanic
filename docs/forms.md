@@ -120,6 +120,6 @@ application forms"), the rest are answered by the model from the facts, the prof
   form (`prepForUrl`): when it leaves, the pages drop it and take the file they put in out of its field (a one-page
   board shows the next vacancy in the same page), and it is sent again when the tab comes back (fetched only on such a
   change, not on each change of the form); a form at an address not tied to the vacancy gets none
-  (red, the path to copy). Before the accept, the field stays red with the
+  (as every field there: until ✍). Before the accept, the field stays red with the
   copy of the path.
 
