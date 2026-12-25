@@ -28,6 +28,7 @@ import { AttachCv } from './Lines.tsx';
 import { History } from './History.tsx';
 import { searchedSources, unfinishedSources } from './SourceBar.tsx';
 import { TAB_ID, panelTab, waitTabComplete } from './tab.ts';
+import { prepForUrl } from '../../../shared/form-prep.ts';
 import { messageOf } from '../../../shared/problems.ts';
 import { ON_PHONE } from '../../lib/platform.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
@@ -58,7 +59,8 @@ export default function App() {
   const onApplication = (a: Application) => {
     if (state.kind === 'done' && a.sessionIds.includes(state.data.sessionId)) setLive(state.data.sessionId, a);
   };
-  const [moved, setMoved] = useState(false);
+  /** The address the tab went on to from the analysed page, '' while it is there. */
+  const [moved, setMoved] = useState('');
   const busy = useRef(false);
   // A later run owns the panel: what an earlier one still waits for from the companion must not replace it.
   const runNo = useRef(0);
@@ -141,7 +143,7 @@ export default function App() {
       analyzedUrl.current = tab.url;
       onAnalysis(tab.url); // first: the form is asked for with this page's analysis, not the one before
       onTabUrl(tab.url);
-      setMoved(false);
+      setMoved('');
       const step = (step: LoadingStep) => void (no === runNo.current && setState({ kind: 'loading', url: analyzedUrl.current, step }));
       step('page');
       // The original-posting tab is opened by us and may still be loading (and rendering scripts).
@@ -186,7 +188,7 @@ export default function App() {
           analyzedUrl.current = tab.url!;
           onAnalysis(tab.url!);
           onTabUrl(tab.url!);
-          setMoved(false);
+          setMoved('');
           await new Promise((r) => setTimeout(r, 2000)); // a moment for its scripts
           [inj] = await browser.scripting.executeScript({ target: { tabId: id }, func: capturePage, args: [true] });
         } else {
@@ -278,7 +280,7 @@ export default function App() {
       if (tabId === TAB_ID && info.url) onTabUrl(info.url);
       // Back on the analysed page (e.g. via the banner's link): the analysis is current again.
       // Canonical: LinkedIn rewrites the query of the same job page (refId, origin) after it loads.
-      if (tabId === TAB_ID && info.url && analyzedUrl.current) setMoved(!sameLink(analyzedUrl.current, info.url));
+      if (tabId === TAB_ID && info.url && analyzedUrl.current) setMoved(sameLink(analyzedUrl.current, info.url) ? '' : info.url);
     };
     browser.runtime.onMessage.addListener(onMsg);
     browser.tabs.onUpdated.addListener(onUpdated);
@@ -309,7 +311,8 @@ export default function App() {
           <button title={tr('Настройки', 'Settings')} onClick={() => browser.runtime.openOptionsPage()}>⚙</button>
         </nav>
       </header>
-      {moved && view === 'analysis' && state.kind === 'done' && (
+      {/* Not on this vacancy's own form, a later step of it too. */}
+      {moved && !(prep && prepForUrl([prep], moved)) && view === 'analysis' && state.kind === 'done' && (
         <div className="banner warn moved">
           {tr('На вкладке открыта другая страница, анализ ниже относится к', 'This tab shows another page now; the analysis below is for the')}{' '}
           <a

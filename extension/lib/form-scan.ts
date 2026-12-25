@@ -30,7 +30,7 @@ export const saysTrap = (text: string) => FOR_ROBOTS.test(text) || (LEAVE_EMPTY.
 const OTHER = '[role="search"], [id*="cookie" i], [class*="cookie" i], [id^="onetrust"], [id^="usercentrics"], [id^="didomi"], .select2-container, .chosen-container';
 export const DIALOG = 'dialog, [role="dialog"], [role="alertdialog"], [aria-modal="true"]';
 const PLACEHOLDER = /^(?:[-–—.…\s]*|(?:please )?(?:select|choose|pick)\b.*|search\b.*|выберите.*|не выбрано|поиск.*|selecion[ae].*|seleccion[ae].*|escolh[ae].*|pesquis[ae].*)$/i;
-const UPLOAD = /^(?:attach|upload|choose|browse|select|add|drop|drag|загруз|выбер|прикреп|anexar|carregar|adicionar|escolher)|\bfiles? (?:selected|chosen)/i;
+const UPLOAD = /^(?:attach|upload|choose|browse|select|add\b|drop|drag|загруз|выбер|прикреп|anexar|carregar|adicionar|escolher)|\bfiles? (?:selected|chosen)/i;
 /** Where widgets without an answer of their own show it (react-select, Workday). */
 const SHOWN_ANSWER = '[class*="single-value"], [class*="singleValue"], [class*="multi-value__label"], [class*="-multiValue"], [data-automation-id="selectedItem"]';
 const ATTRS = ['name', 'id', 'autocomplete', 'placeholder', 'data-automation-id', 'data-qa', 'data-testid', 'data-test', 'data-ui', 'data-field-path'];
@@ -92,7 +92,9 @@ function textOf(node: Node, hidden = false): string {
     if (n !== node && (n.matches(NO_TEXT) || (isRequiredMark(n) && !n.matches('label, legend')) || (!all && n.getAttribute('aria-hidden') === 'true'))) return '';
     const { display } = getComputedStyle(n);
     if (display === 'none' && !hidden) return '';
-    const text = [...n.childNodes].map((c) => read(c, all)).join('');
+    // A label in a shadow root holds only a slot for its words (SmartRecruiters' questions).
+    const given = n instanceof HTMLSlotElement ? n.assignedNodes({ flatten: true }) : [];
+    const text = [...(given.length ? given : n.childNodes)].map((c) => read(c, all)).join('');
     return display.startsWith('inline') ? text : ` ${text} `;
   };
   // LinkedIn writes a label twice: once hidden from screen readers, once only for them.
@@ -132,7 +134,8 @@ function choiceName(el: HTMLElement): string {
     }
     return '';
   };
-  return ownChoiceLabel(el) || ownName(el) || textOf(el) || next() || (el as HTMLInputElement).value || '';
+  // `label`: a choice that is a component of its own (SmartRecruiters' <spl-radio label="Yes">).
+  return ownChoiceLabel(el) || ownName(el) || textOf(el) || squeeze(el.getAttribute('label') ?? '') || next() || (el as HTMLInputElement).value || '';
 }
 
 function groupName(el: Element): string {

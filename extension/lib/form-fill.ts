@@ -78,7 +78,7 @@ export async function fillField({ field, els }: Found, answer: FormAnswer, picke
       const i = options.indexOf(w);
       const target = list[i];
       if (!target) all = false;
-      else if (!(target instanceof HTMLInputElement ? target.checked : target.getAttribute('aria-checked') === 'true')) press(target);
+      else if (!(target instanceof HTMLInputElement ? target.checked : target.getAttribute('aria-checked') === 'true')) press(target.shadowRoot?.querySelector('label') ?? target); // inside a component, as a person: it goes out through both
     }
     return all;
   };

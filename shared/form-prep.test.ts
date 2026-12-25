@@ -30,6 +30,7 @@ describe('the page of a prepared form', () => {
     expect(postingKey('https://jobs.lever.co/acme/abc/apply')).toBe(postingKey('https://jobs.lever.co/acme/abc'));
     expect(postingKey('https://jobs.ashbyhq.com/acme/abc/application')).toBe(postingKey('https://jobs.ashbyhq.com/acme/abc'));
     expect(postingKey('https://jobs.intapeople.com/job/pm-25557/apply.aspx')).toBe(postingKey('https://jobs.intapeople.com/job/pm-25557.aspx'));
+    expect(postingKey('https://jobs.smartrecruiters.com/oneclick-ui/company/Acme/publication/02db/screening?dcr_ci=Acme')).toBe(postingKey('https://jobs.smartrecruiters.com/oneclick-ui/company/Acme/publication/02db?dcr_ci=Acme'));
     expect(postingKey('https://jobs.ashbyhq.com/acme/abc')).not.toBe(postingKey('https://jobs.ashbyhq.com/acme/xyz'));
   });
   it('finds the newest ready one by either address', () => {

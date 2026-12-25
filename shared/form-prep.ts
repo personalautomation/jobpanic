@@ -93,7 +93,8 @@ export function postingKey(url: string): string {
   try {
     const u = new URL(url);
     // ".../job-25557.aspx" and its form ".../job-25557/apply.aspx" too.
-    u.pathname = u.pathname.replace(FORM_SUFFIX, '').replace(PAGE_EXT, '') || '/';
+    // SmartRecruiters' second step, "…/screening", is the same form.
+    u.pathname = u.pathname.replace(/\/screening\/*$/i, '').replace(FORM_SUFFIX, '').replace(PAGE_EXT, '') || '/';
     return canonicalUrl(u.href);
   } catch {
     return '';
@@ -230,7 +231,7 @@ Rules:
 - A field that is not a question for the candidate (a search box, a captcha, "add another") is unknown with why "not
   a question".
 - A file field (type file) is the candidate's to attach: answer empty, unknown. In resume_field give the key of the one
-  file field that takes the resume or CV (not a cover letter, a portfolio or another document); empty when none does.`;
+  file field that takes the resume or CV (not a cover letter, a portfolio, additional attachments or another document); empty when none does.`;
 
 const FORM_SCHEMA = {
   type: 'object',
