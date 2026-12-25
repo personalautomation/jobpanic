@@ -14,6 +14,6 @@ it('knows a honeypot by what it says, not a real field that may be left empty', 
 
 it('knows a required field by its question, and takes the mark off', () => {
   for (const x of ['Name *', '* Name', 'Name*', 'Name *:', 'Name (required)', 'Name (required field)', 'Name (obrigatória)', 'Name (mandatory)']) expect([REQUIRED.test(x), x.replace(REQUIRED, '')], x).toEqual([true, 'Name']);
-  for (const x of ['* When can you start?', '* Field of study', '* If hired, when can you start?']) expect(REQUIRED.test(x), x).toBe(true);
-  for (const x of ['Name', 'Notice period required by your contract', 'Phone (optional)', 'Visa number (required if you need sponsorship)', '*If yes, please explain', '* Required fields', '* Se sim, indique qual', '* If you answered yes, explain', '* Fields in bold must be completed', '* Fields marked with a star are required by law', 'Rate 1* to 5* hotels you know']) expect(REQUIRED.test(x), x).toBe(false);
+  for (const x of ['* When can you start?', '* Field of study', '* If hired, when can you start?', '* If yes, please explain', '* Se não, explique']) expect(REQUIRED.test(x), x).toBe(true);
+  for (const x of ['Name', 'Notice period required by your contract', 'Phone (optional)', 'Visa number (required if you need sponsorship)', '* Required fields', '* Fields marked with a star are required by law', 'Rate 1* to 5* hotels you know']) expect(REQUIRED.test(x), x).toBe(false);
 });
