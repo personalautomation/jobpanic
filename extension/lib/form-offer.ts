@@ -5,40 +5,43 @@ import { answerText } from '../../shared/forms.ts';
 import { tr } from '../../shared/i18n.ts';
 import type { PreparedField } from '../../shared/form-prep.ts';
 import { COLORS } from './form-fill.ts';
-import { type Found, closest, parents, shown } from './form-scan.ts';
+import { OFFER, type Found, closest, isInside, shown } from './form-scan.ts';
 
 const HEIGHT = 22;
 /** How often the buttons follow a page that changed without scrolling. */
 const FOLLOW_MS = 300;
 
-interface Offer { host: HTMLElement; field: HTMLElement; clips: Element[]; prepared: PreparedField }
+/** `field`: what is seen of it; `line`: it has a line of its own for the button, else that goes above it. */
+interface Offer { host: HTMLElement; field: Element; line: boolean; prepared: PreparedField }
 /** By the field's box. */
 const offers = new Map<Element, Offer>();
 let timer: ReturnType<typeof setInterval> | undefined;
 
+/** The field is in sight where its button goes: not scrolled out of its dialog, nor under a list, a header or another dialog. */
+function inSight(field: Element, r: DOMRect): boolean {
+  const over = document.elementsFromPoint(r.right - 12, r.top + Math.min(r.height / 2, HEIGHT / 2)).find((e) => !e.hasAttribute(OFFER));
+  // Of a field in a shadow root the page gives only the host.
+  return !!over && (isInside(over, field) || (isInside(field, over) && !over.contains(field)));
+}
+
 function place() {
   // Read first, written after: one layout for all.
-  const at = [...offers].map(([box, o]) => {
-    const r = box.getBoundingClientRect();
-    // On the question's line (a checkbox has it beside); a box that is the field alone has none: above it.
-    const top = o.prepared.type === 'checkbox' || r.height > o.field.getBoundingClientRect().height + 16 ? r.top : r.top - HEIGHT;
-    const seen = box.isConnected && shown(box) && o.clips.every((c) => {
-      const b = c.getBoundingClientRect();
-      return r.top >= b.top - HEIGHT && r.top + HEIGHT <= b.bottom;
-    });
-    return { host: o.host, top, right: document.documentElement.clientWidth - r.right, seen };
+  const at = [...offers.values()].map(({ host, field, line }) => {
+    const r = field.getBoundingClientRect();
+    return { host, top: line ? r.top : r.top - HEIGHT, right: document.documentElement.clientWidth - r.right, seen: inSight(field, r) };
   });
   for (const { host, top, right, seen } of at) {
     host.style.top = `${top}px`;
     host.style.right = `${Math.max(0, right)}px`;
-    host.style.visibility = seen ? 'visible' : 'hidden';
+    host.style.display = seen ? 'block' : 'none';
   }
 }
 
 function button(f: Found, p: PreparedField, onPress: () => void): Offer {
   const host = document.createElement('div');
+  host.setAttribute(OFFER, '');
   host.popover = 'manual'; // over a dialog too, wherever it is moved to
-  host.style.cssText = `all:initial;position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;height:${HEIGHT}px;visibility:hidden;`;
+  host.style.cssText = `all:initial;position:fixed;inset:auto;margin:0;padding:0;border:0;background:none;overflow:visible;height:${HEIGHT}px;display:none;`;
   const b = document.createElement('button');
   b.type = 'button';
   b.textContent = `✍ ${tr('Вставить', 'Insert')}`;
@@ -52,8 +55,11 @@ function button(f: Found, p: PreparedField, onPress: () => void): Offer {
   // Outside a modal dialog nothing can be pressed.
   (closest(f.box, 'dialog[open]') ?? document.documentElement).append(host);
   host.showPopover();
-  const clips = [...parents(f.box)].filter((n) => n !== f.box && !n.matches('body, html') && getComputedStyle(n).overflowY !== 'visible');
-  return { host, field: f.els[0]!, clips, prepared: p };
+  // A control hidden under its drawn copy (or a dot) has no place of its own: its label's, its copy's or its block's.
+  const el = f.els[0]!;
+  const field = [f.box, ...((el as HTMLInputElement).labels ?? []), el.nextElementSibling, el.parentElement].find((x) => x && shown(x) && x.getBoundingClientRect().width > 24) ?? f.box;
+  const line = p.type === 'checkbox' || field.getBoundingClientRect().height > el.getBoundingClientRect().height + 16;
+  return { host, field, line, prepared: p };
 }
 
 /** The buttons for these fields, and no others. */

@@ -72,6 +72,9 @@ export function recordForms(): void {
   const tried = new Set<string>();
   /** Optional fields whose «✍ Вставить» was pressed: filled in as the required ones. */
   const chosen = new Set<string>();
+  /** The page each optional field was first offered on: one of the same name at another address may be the next vacancy's, on a one-page board. */
+  const offered = new Map<string, string>();
+  let stopped = false;
   const filled = new Map<string, SeenField['answer']>();
   /** Of each field tried, how sure its answer is (by its key: one tried again counts once). */
   const marked = new Map<string, Confidence>();
@@ -154,10 +157,16 @@ export function recordForms(): void {
 
   /** «✍ Вставить» beside the optional fields that are empty and have an answer. */
   function offer() {
+    if (stopped) return; // the panel was closed meanwhile
+    const url = here();
     const list = found.flatMap((f) => {
       const p = plan && optional(f) && !hasAnswer(f.field.answer) ? preparedFor(plan, f.field) : undefined;
       return p && p.answer !== null && hasAnswer(p.answer) ? [{ f, p }] : []; // a box to leave empty needs no button
+    }).filter(({ p }) => {
+      if (!offered.has(p.key)) offered.set(p.key, url);
+      return offered.get(p.key) === url;
     });
+    if (list.length && !marked.size) tellFilled(); // nothing to fill in here, but the form is reached
     showOffers(list, (key) => {
       chosen.add(key);
       tried.delete(key);
@@ -188,6 +197,7 @@ export function recordForms(): void {
       do {
         fillAgain = false;
         for (const f of scan(picked)) {
+          if (stopped) return;
           // Not `tried`: another answer may make it required.
           if (optional(f) && !hasAnswer(f.field.answer) && !chosen.delete(f.field.key)) continue;
           const p = plan && !tried.has(f.field.key) ? preparedFor(plan, f.field) : undefined;
@@ -395,6 +405,7 @@ export function recordForms(): void {
   const events = ['focusin', 'pointerdown', 'click', 'keydown', 'input', 'change', 'drop', 'submit', 'pagehide'];
 
   function stop() {
+    stopped = true;
     unmarkAll();
     showOffers([], () => {});
     events.forEach((e) => removeEventListener(e, listener, true));
@@ -463,6 +474,7 @@ export function recordForms(): void {
         if (plan) void fill().catch(failed);
       } else if (!plan || m.again) {
         setLang(m.lang);
+        offered.clear();
         // ✍ pressed: every field empty now is tried once more; not a file's, which many sites empty once they took it.
         if (m.again)
           for (const { field: { key, type } } of found) {

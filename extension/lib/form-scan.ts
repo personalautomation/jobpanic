@@ -40,7 +40,7 @@ const parentOf = (el: Element): Element | null => {
   return el.parentElement ?? (root instanceof ShadowRoot ? root.host : null);
 };
 
-export function* parents(el: Element | null): Generator<Element> {
+function* parents(el: Element | null): Generator<Element> {
   for (let n = el; n; n = parentOf(n)) yield n;
 }
 
@@ -362,7 +362,8 @@ function questionOf({ type, els }: Control, box: Element): string {
   return own || textBefore(start, box) || last();
 }
 
-const REQUIRED = /\s*(?:[*✱＊]|\((?:required|обязательно|obrigatório)\))+\s*$/i;
+/** In the question itself: "Name *", "* Name", "E-mail *:", "E-mail (required field)". */
+export const REQUIRED = /^[*✱＊]+\s*|\s*(?:[*✱＊]|\((?:required|обязательно|obrigatório)[^)]*\))+[\s:]*$/i;
 
 /** Every field of the page (or frame) the user can see. */
 export function scan(picked: Picked): Found[] {
@@ -442,7 +443,7 @@ export function scan(picked: Picked): Found[] {
         section: c.headings.find((h) => h !== full && h !== question) ?? '',
         question,
         type: c.type,
-        required: c.els.some((e) => (e as HTMLInputElement).required || e.getAttribute('aria-required') === 'true') || REQUIRED.test(full) ||
+        required: c.els.some((e) => (e as HTMLInputElement).required) || [...c.els, box, ...box.querySelectorAll('[aria-required]')].some((e) => e.getAttribute('aria-required') === 'true') || REQUIRED.test(full) ||
           [box, ...(c.els.length === 1 ? ((el as HTMLInputElement).labels ?? []) : [])].some((x) => [x, ...x.querySelectorAll('*')].some(isRequiredMark)),
         ...(choices.length && { options: choices }),
         ...(hint && { hint }),
@@ -456,6 +457,10 @@ export function scan(picked: Picked): Found[] {
   return withKeys(fields.map((f) => f.field)).map((field, i) => ({ ...fields[i]!, field }));
 }
 
+/** The mark of our own buttons over the page (form-offer.ts): not a part of its markup. */
+export const OFFER = 'data-jobpanic-offer';
+const OFFERS = new RegExp(`<div ${OFFER}\\b[^>]*></div>`, 'g');
+
 type Serializable = Element & { getHTML?: (o: { shadowRoots: ShadowRoot[] }) => string };
 
 /**
@@ -468,6 +473,7 @@ export function pageMarkup(): string {
   const html = withoutEditors(root.getHTML?.({ shadowRoots }) ?? root.innerHTML, shadowRoots);
   if (html === null) return '';
   return html
+    .replace(OFFERS, '')
     .replace(/<(script|style|svg|noscript)(?=[\s>/])[\s\S]*?<\/\1>/gi, '')
     .replace(/(<textarea\b(?:"[^"]*"|[^">])*>)[\s\S]*?(?=<\/textarea>)/gi, '$1')
     // A choice's value is its name, not an answer.
