@@ -284,6 +284,7 @@ export async function prepareCv(opts: {
         position: heading,
         lookingFor: withPosition ? r.looking_for : null,
         summaryClause: summaryClauseFor(template, summaryIndustry(r).industry),
+        summaryStart: titles.summaryStart,
         titles: titles.edits,
       });
       if (rebuild) {
@@ -394,8 +395,8 @@ interface CvTailoringRules {
   renameTitles?: Record<CvTemplate, number>;
   /** For these templates: the index-th job title (from 1) becomes `title` when the position matches `when` (a regex). */
   deliveryTitle?: Record<CvTemplate, { index: number; title: string; when: string }>;
-  /** For these templates: the first job titles become `titles` (an empty one stays) when the position matches `when`; when deliveryTitle matches too, its title becomes `delivery`. */
-  technicalTitles?: Record<CvTemplate, { titles: string[]; delivery?: string; when: string }>;
+  /** For these templates: the first job titles become `titles` (an empty one stays) when the position matches `when`; when deliveryTitle matches too, its title becomes `delivery`; the summary that starts with `from` starts with `to`. */
+  technicalTitles?: Record<CvTemplate, { titles: string[]; delivery?: string; summaryStart?: { from: string; to: string }; when: string }>;
 }
 
 /** rules/cv-tailoring.json, read on every use so edits apply without a restart. */
@@ -526,6 +527,8 @@ export function titleEditsFor(
   why: string[];
   /** For changes.md, next to each title the edit did rename: the rule that renamed it. */
   reason?: string;
+  /** The summary's first words to replace: a technical role. */
+  summaryStart?: { from: string; to: string };
 } {
   const why: string[] = [];
   const suffixes = ai ? (rules?.aiTitleSuffixes?.[template] ?? []) : [];
@@ -538,6 +541,7 @@ export function titleEditsFor(
   let rename: string[] = [];
   let skipped: string | undefined;
   let reason: string | undefined;
+  let summaryStart: { from: string; to: string } | undefined;
   const matches = (rule?: { when: string }) => !!rule && !!position && new RegExp(rule.when, 'i').test(position);
   const isDelivery = matches(delivery);
   const isTechnical = matches(technical);
@@ -545,6 +549,7 @@ export function titleEditsFor(
   // A template that renames to the core of the position (standard) takes the technical titles only when it has no core.
   if (isTechnical && !core) {
     rename = [...technical!.titles];
+    summaryStart = technical!.summaryStart;
     if (isDelivery && technical!.delivery) rename[delivery!.index - 1] = technical!.delivery;
     // Names the rules that matched, not what each one changed in a title.
     reason = [tr('техническая роль (CTO, разработка, технологии, архитектура), technicalTitles', 'a technical role (CTO, engineering, technology, architecture), technicalTitles'), isDelivery && technical!.delivery && tr('про delivery, deliveryTitle', 'about delivery, deliveryTitle')].filter(Boolean).join('; ');
@@ -565,12 +570,13 @@ export function titleEditsFor(
     rename = Array.from({ length: count }, (_, i) => coreTitle(position, i, isTechnical)!);
     reason = tr(`ядро должности из вакансии${isTechnical ? '; роль техническая, technicalTitles' : ''}`, `the core of the vacancy position${isTechnical ? '; a technical role, technicalTitles' : ''}`);
   }
-  if (!suffixes.length && !rename.length) return { edits: null, skipped, why };
+  if (!suffixes.length && !rename.length) return { edits: null, skipped, why, summaryStart };
   return {
     edits: { heading: rules?.experienceHeading ?? 'Experience', style: rules?.positionTitleStyle ?? 'Heading2', suffixes, rename, format: rules?.aiTitleSuffixFormat },
     skipped,
     why,
     reason,
+    summaryStart,
   };
 }
 
@@ -641,6 +647,9 @@ function changesReport(c: {
     lines.push(tr(`Отрасль вакансии: ${area}. В конец фразы про экспертизу вставлено: «${c.tailored.summary.after}».`, `Industry: ${area}. Inserted at the end of the expertise phrase: “${c.tailored.summary.after}”.`));
   else if (c.tailored.summaryProblem) lines.push(tr(`Отрасль вакансии: ${area}. Не удалось: ${c.tailored.summaryProblem}.`, `Industry: ${area}. Failed: ${c.tailored.summaryProblem}.`));
   else lines.push(tr(`Без изменений (отрасль вакансии: ${area}).`, `Unchanged (industry: ${area}).`));
+  const start = c.tailored.summaryStart;
+  if (start) lines.push(tr(`Начало: «${start.before}» → «${start.after}», потому что роль техническая (technicalTitles).`, `The start: “${start.before}” → “${start.after}”, because the role is technical (technicalTitles).`));
+  if (c.tailored.summaryStartProblem) lines.push(tr(`Начало не заменено: ${c.tailored.summaryStartProblem}.`, `The start not replaced: ${c.tailored.summaryStartProblem}.`));
   lines.push('', tr('## Названия позиций', '## Job titles'), '');
   for (const t of c.tailored.titles) {
     const what = [

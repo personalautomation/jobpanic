@@ -11,6 +11,7 @@ import {
   setClauseAfter,
   setHeaderTitle,
   setPositionSection,
+  setSummaryStart,
 } from './docx-xml.ts';
 import { tr } from '../../shared/i18n.ts';
 
@@ -18,6 +19,9 @@ export interface TailorResult {
   header: HeaderChange | null;
   position: PositionChange;
   summary: ClauseChange | null;
+  /** The summary's first words, replaced for a technical role. */
+  summaryStart?: ClauseChange | null;
+  summaryStartProblem?: string;
   titles: TitleChange[];
   /** Why the title rule matched nothing, when it was asked to run. */
   titlesProblem?: string;
@@ -28,7 +32,7 @@ export interface TailorResult {
 
 /**
  * Edits a .docx in place as tracked changes: the title line, the Position section, the industry clause in
- * the summary, and the job titles (renamed to the vacancy's position, AI suffixes). Other parts stay as they are.
+ * the summary, its first words for a technical role, and the job titles (renamed to the vacancy's position, AI suffixes). Other parts stay as they are.
  */
 export async function tailorDocx(
   file: string,
@@ -36,6 +40,7 @@ export async function tailorDocx(
     position: string;
     lookingFor: string | null;
     summaryClause?: { anchor: string; clause: string } | null;
+    summaryStart?: { from: string; to: string };
     titles?: { heading: string; style: string; suffixes: string[]; rename?: string[]; format?: RunFormat } | null;
   },
 ): Promise<TailorResult> {
@@ -51,6 +56,8 @@ export async function tailorDocx(
   xml = p.xml;
   const c = opts.summaryClause ? setClauseAfter(xml, opts.summaryClause.anchor, opts.summaryClause.clause, rv) : null;
   if (c) xml = c.xml;
+  const s = opts.summaryStart ? setSummaryStart(xml, opts.summaryStart.from, opts.summaryStart.to, rv) : null;
+  if (s) xml = s.xml;
   const t = opts.titles ? appendToTitles(xml, opts.titles, rv) : null;
   if (t) xml = t.xml;
 
@@ -61,6 +68,8 @@ export async function tailorDocx(
     header: h.change,
     position: p.change,
     summary: c?.change ?? null,
+    summaryStart: s?.change,
+    summaryStartProblem: s?.problem,
     titles: t?.changes ?? [],
     titlesProblem: t?.problem,
     headerProblem: h.problem,

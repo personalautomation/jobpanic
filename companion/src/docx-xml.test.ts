@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appendToTitles, withFormat, cleanPositionTitle, plainTitle, standardTitle, paragraphText, setClauseAfter, setHeaderTitle, setPositionSection } from './docx-xml.ts';
+import { appendToTitles, withFormat, cleanPositionTitle, plainTitle, standardTitle, paragraphText, setClauseAfter, setHeaderTitle, setPositionSection, setSummaryStart } from './docx-xml.ts';
 
 const run = (t: string, rPr = '<w:rPr><w:b/><w:sz w:val="26"/></w:rPr>') => `<w:r>${rPr}<w:t xml:space="preserve">${t}</w:t></w:r>`;
 const doc = (paras: string) =>
@@ -83,6 +83,21 @@ describe('setClauseAfter (summary by industry)', () => {
     const { xml } = setClauseAfter(had, 'Data Warehouse', ', mostly in regulated areas (fintech, banking)');
     expect(accepted(xml)[0]).toBe('Big Data, Data Warehouse, mostly in regulated areas (fintech, banking). Founder.');
     expect(rejected(xml)[0]).toBe('Big Data, Data Warehouse, including fintech, crypto and banking. Founder.');
+  });
+});
+
+describe('setSummaryStart (a technical role)', () => {
+  const master = 'Director, Head of PMO and Manager with over 15 years, Data Warehouse. Founder.';
+  it('replaces the first words, also beside the industry clause; rejecting gives the master back', () => {
+    const clause = setClauseAfter(doc(header + `<w:p>${run(master)}</w:p>`), 'Data Warehouse', ', including banking').xml;
+    const { xml, change } = setSummaryStart(clause, 'Director, Head of PMO and Manager', 'Manager with technical background');
+    expect(change?.after).toBe('Manager with technical background');
+    expect(accepted(xml)[1]).toBe('Manager with technical background with over 15 years, Data Warehouse, including banking. Founder.');
+    expect(rejected(xml)[1]).toBe(master);
+  });
+  it('other words at the start are a problem, nothing changed', () => {
+    const d = doc(header + summary);
+    expect(setSummaryStart(d, 'Director', 'Manager')).toMatchObject({ xml: d, change: null, problem: expect.stringContaining('Director') });
   });
 });
 

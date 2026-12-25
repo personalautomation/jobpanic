@@ -289,6 +289,15 @@ export function setClauseAfter(
   return { xml: splice(xml, p.start, p.end, edited), change: { before: existing, after: clause } };
 }
 
+/** The paragraph that starts with `from` starts with `to` instead, as a tracked change. */
+export function setSummaryStart(xml: string, from: string, to: string, rv = new Revisions()): { xml: string; change: ClauseChange | null; problem?: string } {
+  const p = paragraphs(xml).find((x) => x.text.startsWith(from));
+  if (!p) return { xml, change: null, problem: tr(`в резюме нет абзаца, который начинается с «${from}»`, `the resume has no paragraph that starts with “${from}”`) };
+  const edited = replaceParagraphText(p.xml, p.text, to + p.text.slice(from.length), rv);
+  if (edited === p.xml) return { xml, change: null, problem: tr(`«${from}» не заменено: внутри табуляция или перенос`, `“${from}” not replaced: a tab or line break is inside`) };
+  return { xml: splice(xml, p.start, p.end, edited), change: { before: from, after: to } };
+}
+
 export interface TitleChange {
   index: number;
   /** The title before the edit. */
