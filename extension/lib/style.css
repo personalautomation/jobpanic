@@ -190,7 +190,7 @@ button.copypath:hover { color: var(--accent); text-decoration: underline; }
 .cvdiff del { color: var(--no); }
 .cvdiff ins { color: var(--yes); font-weight: 600; text-decoration: none; }
 .cvdiff del + ins { margin-left: 4px; }
-/* Filled = set or chosen already; an outline (.next-step, .pulse) = suggested (the user, 2026-12-26). Never a width of its own: ✓ takes the icon's place. */
+/* A mark, outcome or switch: filled = set already, an outline (.next-step, .pulse) = suggested (the user, 2026-12-26; docs/dashboard.md). */
 button.applied-on { background: color-mix(in srgb, var(--yes) 14%, transparent); border-color: transparent; color: var(--yes); }
 .banner.source { background: color-mix(in srgb, var(--yes) 14%, var(--bg)); color: var(--fg); border-left: 3px solid var(--yes); font-weight: 500; }
 .spinner-inline { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin 1s linear infinite; vertical-align: -1px; }

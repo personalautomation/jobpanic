@@ -563,7 +563,7 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
             title={tr('Включить или выключить вручную: до следующего письма (кроме автоматического, которое ничего не просит) или события. Оба выключены: ждём собеса; оба включены: ждём друг друга', 'Switch it on or off by hand: until the next letter (but an automatic one that asks for nothing) or event. Both off: waiting for the interview; both on: waiting for each other')}
             onClick={() => flip(side)}
           >
-            {waits[side] ? '✓ ' : ''}{turnLabel(side)}
+            {waits[side] ? turnLabel(side).replace(/^\S+/, '✓') : turnLabel(side)}
           </button>
         ))}
         {state?.turnByHand && here && (
