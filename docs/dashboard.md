@@ -17,7 +17,8 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
 - The vacancy's page (its layout, the user's decision, 2026-12-17): a header with the title and, to its right, the state; under it the
   main link, the folder's path and the addresses; one row of actions in three groups — the next step (📄 Резюме filled, ↗ Откликнуться,
   📨 Откликнулся, the two switches below), what opens elsewhere as quiet links (📂 Папка, Hirify ↗, Продолжить в Claude, 💬 Чат), and
-  "Итог:" to the right (❌ Отказ, the outcomes, «🔗 Та же, что…»). 📨 Откликнулся is there while the application's status is not
+  "Итог:" to the right (❌ Отказ, the outcomes, «🔗 Та же, что…»). In every row of buttons a fill with ✓ in place of the icon = set or chosen already
+  (an outcome, a switch; a mark in the lists pale green), an outline = suggested (the user, 2026-12-26; no text or line added for it). 📨 Откликнулся is there while the application's status is not
   sent; once the user set or took back the mark (`appliedChangedAt`) that status alone decides, not the dashboard's row (which may lag).
   Below, two columns from 1100 px: the main analysis's answers as in the side panel (the user's request, 2026-12-17: the
   groups, a line each with its justification under it, disputable; `Answers` in sidepanel/Analysis.tsx; the companion and the browser's

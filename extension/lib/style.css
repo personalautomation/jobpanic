@@ -190,7 +190,8 @@ button.copypath:hover { color: var(--accent); text-decoration: underline; }
 .cvdiff del { color: var(--no); }
 .cvdiff ins { color: var(--yes); font-weight: 600; text-decoration: none; }
 .cvdiff del + ins { margin-left: 4px; }
-button.applied-on { border-color: var(--yes); color: var(--yes); }
+/* Filled = set or chosen already; an outline (.next-step, .pulse) = suggested (the user, 2026-12-26). Never a width of its own: ✓ takes the icon's place. */
+button.applied-on { background: color-mix(in srgb, var(--yes) 14%, transparent); border-color: transparent; color: var(--yes); }
 .banner.source { background: color-mix(in srgb, var(--yes) 14%, var(--bg)); color: var(--fg); border-left: 3px solid var(--yes); font-weight: 500; }
 .spinner-inline { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin 1s linear infinite; vertical-align: -1px; }
 /* Saved vacancy text in its own tab: a readable line length, freely selectable. */
@@ -240,7 +241,7 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .vp-actions .group:empty { display: none; }
 .vp-actions .group.outcome { margin-left: auto; gap: 4px; }
 .vp-actions .group.outcome button:not(.linklike) { border-radius: 999px; padding: 2px 10px; font-size: 14px; background: none; }
-.vp-actions .group.outcome button.active { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.vp-actions .group.next button.active, .vp-actions .group.outcome button.active { background: var(--fg); border-color: var(--fg); color: var(--bg); }
 .vp-actions .group.open button, .vp-actions .group.open button.primary { background: none; border-color: transparent; color: var(--accent); padding: 4px 6px; }
 .vp-actions .group.open button:hover { border-color: var(--line); }
 .vp-actions .group.open .hirify-site { padding: 3px 8px; font-size: 14px; }
@@ -417,8 +418,7 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .hirify-actions > span:last-child { white-space: nowrap; }
 .hirify-open > button.primary { font-weight: 600; }
 /* The choice made before in the Hirify window. */
-/* The choice made before is filled, dark: an outline (as .pulse, what is suggested) was taken for a suggestion (the user, 2026-12-26). */
-.hirify-actions button[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: var(--bg); font-weight: 600; }
+.hirify-actions button[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: var(--bg); }
 .hirify-found { order: 9; flex-basis: 100%; background: var(--card); border-left: 3px solid var(--accent); border-radius: 4px; padding: 6px 8px; }
 @media (max-width: 1000px) { .hirify-page { grid-template-columns: 1fr; height: auto; } .hirify-page > * { overflow: visible; } .score-slot { right: 12px; } }
 .hirify-vacancy .skills .chip { border: 1px solid var(--line); font-size: 14px; }

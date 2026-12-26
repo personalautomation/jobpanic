@@ -455,6 +455,8 @@ export function HirifyWindow() {
     : shownVacancy?.resolution === 'duplicate' ? 'duplicate' : shownVacancy?.resolution === 'notMine' ? 'no' : shownVacancy?.resolution === 'gone' ? 'gone'
     : item && later[canonicalUrl(pageOf(item))] ? 'later' : undefined;
   const pressed = (d: Decision) => ({ 'aria-pressed': chosen === d });
+  /** As on the vacancy's page: ✓ in the icon's place, so the row gets no wider. */
+  const icon = (d: Decision, own: string) => (chosen === d ? '✓' : own);
   // Its likely next step pulses, while no button's choice is made here (lib/likely.ts; in Hirify's archive "Снята").
   // A reveal, a view or a sending elsewhere is none (after a reload of the window they come back as decisions). Sent since it
   // was shown (back from the original's page): `next`, "Следующая" pulses (the user, 2026-12-09).
@@ -550,10 +552,10 @@ export function HirifyWindow() {
             <HirifyOriginal key={entry.state.data.clientId ?? entry.state.data.sessionId} d={entry.state.data} page={entry.state.page} onRevealed={() => void decide('revealed')} onSent={sentHere} inRow inPlace pulse={likely === 'apply'} />
           )}
           <span>
-            <button className={likely === 'duplicate' ? 'pulse' : undefined} {...pressed('duplicate')} onClick={() => void decide('duplicate')} title={`${tr('Уже подавался на неё', 'Applied to it already')}: ${then}`}>⧉ {tr('Дубль', 'Duplicate')}</button>{' '}
-            <button className={likely === 'notMine' ? 'pulse' : undefined} {...pressed('no')} onClick={() => void decide('no')} title={`${tr('Не подходит', 'Not a fit')}: ${then}`}>✕ {tr('Не моё', 'Not mine')}</button>{' '}
-            {((entry?.archived && entry.state.kind !== 'loading') || chosen === 'gone') && <><button className={likely === 'gone' ? 'pulse' : undefined} {...pressed('gone')} onClick={() => void decide('gone')} title={`${entry?.archived ? tr('Вакансия закрыта (в архиве Hirify)', 'The vacancy is closed (in Hirify\'s archive)') : tr('Вакансия закрыта', 'The vacancy is closed')}: ${then}`}>🪦 {tr('Снята', 'Taken down')}</button>{' '}</>}
-            <button {...pressed('later')} onClick={() => void decide('later')} title={item?.mail || item?.read ? tr('В список «Отложенные» и к следующей', 'To the "Later" list and on to the next one') : tr('В список «Отложенные» и к следующей; в Telegram пометить прочитанным', 'To the "Later" list and on to the next one; marked read in Telegram')}>⏸ {tr('Позже', 'Later')}</button>
+            <button className={likely === 'duplicate' ? 'pulse' : undefined} {...pressed('duplicate')} onClick={() => void decide('duplicate')} title={`${tr('Уже подавался на неё', 'Applied to it already')}: ${then}`}>{icon('duplicate', '⧉')} {tr('Дубль', 'Duplicate')}</button>{' '}
+            <button className={likely === 'notMine' ? 'pulse' : undefined} {...pressed('no')} onClick={() => void decide('no')} title={`${tr('Не подходит', 'Not a fit')}: ${then}`}>{icon('no', '✕')} {tr('Не моё', 'Not mine')}</button>{' '}
+            {((entry?.archived && entry.state.kind !== 'loading') || chosen === 'gone') && <><button className={likely === 'gone' ? 'pulse' : undefined} {...pressed('gone')} onClick={() => void decide('gone')} title={`${entry?.archived ? tr('Вакансия закрыта (в архиве Hirify)', 'The vacancy is closed (in Hirify\'s archive)') : tr('Вакансия закрыта', 'The vacancy is closed')}: ${then}`}>{icon('gone', '🪦')} {tr('Снята', 'Taken down')}</button>{' '}</>}
+            <button {...pressed('later')} onClick={() => void decide('later')} title={item?.mail || item?.read ? tr('В список «Отложенные» и к следующей', 'To the "Later" list and on to the next one') : tr('В список «Отложенные» и к следующей; в Telegram пометить прочитанным', 'To the "Later" list and on to the next one; marked read in Telegram')}>{icon('later', '⏸')} {tr('Позже', 'Later')}</button>
           </span>
         </div>
         {item && askSent === itemKey(item) && (
