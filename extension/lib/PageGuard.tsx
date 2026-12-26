@@ -3,7 +3,7 @@ import { tr } from '../../shared/i18n.ts';
 import { errorText, withLog } from '../../shared/problems.ts';
 import { ErrorBanner } from './CopyForClaude.tsx';
 import { watchPage } from './perf.ts';
-import { logProblem, withDetails } from './problems.ts';
+import { logProblem } from './problems.ts';
 
 /** An error while drawing would leave the page empty: it is logged with the components it was in, and said instead. */
 export class PageGuard extends Component<{ children: ReactNode }, { broken: boolean }> {
@@ -16,7 +16,7 @@ export class PageGuard extends Component<{ children: ReactNode }, { broken: bool
   override componentDidCatch(e: unknown, { componentStack }: ErrorInfo) {
     const within = [...(componentStack ?? '').matchAll(/^\s+at (\w+)/gm)].slice(0, 6).map((m) => m[1]).join(' < ');
     const error = e instanceof Error ? e : new Error('not an error');
-    void logProblem('page not drawn', withDetails(withLog(error, `${errorText(e)} in ${within}`), {}));
+    void logProblem('page not drawn', withLog(error, `${errorText(e)} in ${within}`));
   }
 
   override render() {

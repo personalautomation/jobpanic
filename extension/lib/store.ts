@@ -77,8 +77,8 @@ const NAMES = ['vacancies', 'answers', 'outbox', 'kv', 'contexts', 'chats', 'mar
 type Stores = Record<(typeof NAMES)[number], IDBObjectStore>;
 
 /** One transaction over every store: all of `work`'s writes happen, or none. Resolves with its request's result. A slow one is in the log of times (`what`). */
-const tx = <T>(mode: IDBTransactionMode, work: (s: Stores) => IDBRequest<T> | void, what = ''): Promise<T> =>
-  timed('step', `browser's memory ${what || mode}`, () => transact(mode, work), 50);
+const tx = <T>(mode: IDBTransactionMode, work: (s: Stores) => IDBRequest<T> | void, what: string = mode): Promise<T> =>
+  timed('step', `browser's memory ${what}`, () => transact(mode, work), 50);
 
 async function transact<T>(mode: IDBTransactionMode, work: (s: Stores) => IDBRequest<T> | void): Promise<T> {
   const db = await open();

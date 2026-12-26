@@ -2,6 +2,8 @@
 // read with `npm run perf` (companion/scripts/perf.ts). Only fixed words of the code, routes and sites: never a vacancy,
 // a company, a prompt, an answer or a letter.
 
+const KINDS = ['wait', 'open', 'ask', 'op', 'queue', 'request', 'route', 'step', 'freeze'] as const;
+
 export interface Timing {
   /** When it began (ISO). */
   at: string;
@@ -14,7 +16,7 @@ export interface Timing {
    * as the extension sees it; route: the same one inside the companion; step: one slow piece of work (Claude, PowerShell,
    * a site, the browser's memory); freeze: a page or the companion could do nothing else.
    */
-  kind: 'wait' | 'open' | 'ask' | 'op' | 'queue' | 'request' | 'route' | 'step' | 'freeze';
+  kind: (typeof KINDS)[number];
   what: string;
   /** Of which, ms by name (those side by side add up to more than the whole). */
   parts?: Record<string, number>;
@@ -30,16 +32,12 @@ export const SLOW_MS = 200;
 /** The companion's own time of a request, in its answer. */
 export const MS_HEADER = 'x-jobpanic-ms';
 
-const KINDS: readonly string[] = ['wait', 'open', 'ask', 'op', 'queue', 'request', 'route', 'step', 'freeze'] satisfies Timing['kind'][];
 const isText = (v: unknown, max: number) => typeof v === 'string' && v.length <= max;
 
 /** Entries from the extension, before they are written to the file. */
 export const isTiming = (v: any): v is Timing =>
   !!v && isText(v.at, 40) && isText(v.where, 40) && isText(v.what, 200) && KINDS.includes(v.kind) && Number.isFinite(v.ms) &&
   (v.parts === undefined || (!!v.parts && typeof v.parts === 'object' && Object.values(v.parts).every((x) => Number.isFinite(x))));
-
-/** The site alone, without the company's own name before it: "acme.teamtailor.com" -> "teamtailor.com". */
-export const siteName = (url: string): string => (URL.canParse(url) ? new URL(url).hostname.split('.').slice(-2).join('.') : '');
 
 export const rounded = (parts: Record<string, number>): Record<string, number> => Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, Math.round(v)]));
 
@@ -50,26 +48,13 @@ export const trailLine = (t: Pick<Timing, 'at' | 'ms' | 'kind' | 'what' | 'faile
 /** How many lines of what was over, and of what was still running. */
 export const TRAIL = 15;
 
-export interface Summary {
-  kind: Timing['kind'];
-  where: string;
-  what: string;
-  count: number;
-  failed: number;
-  median: number;
-  p90: number;
-  max: number;
-  total: number;
-  /** The average of each part over all of them. */
-  parts: Record<string, number>;
-}
-
 /** The same work put together, the longest in all first. */
-export function summarize(list: Timing[]): Summary[] {
+export function summarize(list: Timing[]) {
   const groups = Map.groupBy(list, (t) => `${t.kind}\0${t.where}\0${t.what}`);
-  return [...groups.values()].map((ts): Summary => {
+  return [...groups.values()].map((ts) => {
     const ms = ts.map((t) => t.ms).sort((a, b) => a - b);
     const at = (q: number) => ms[Math.ceil(q * ms.length) - 1]!;
+    // The average of each part over all of them.
     const parts: Record<string, number> = {};
     for (const t of ts) for (const [k, v] of Object.entries(t.parts ?? {})) parts[k] = (parts[k] ?? 0) + v / ts.length;
     const { kind, where, what } = ts[0]!;

@@ -17,17 +17,16 @@ const read = (file: string): string => {
     return '';
   }
 };
-const bootId = () => read('/proc/sys/kernel/random/boot_id').trim();
 
 /** The run before, when it was killed. Ubuntu stopped meanwhile (another boot) is no crash. */
-export function killedBefore(file: string, boot = bootId()): Ended | undefined {
+export function killedBefore(file: string, boot: string): Ended | undefined {
   let s: LastState;
   try {
     s = JSON.parse(read(file)) as LastState;
   } catch {
     return undefined;
   }
-  if (!s || s.boot !== boot || !Array.isArray(s.routes) || !Array.isArray(s.trail)) return undefined;
+  if (s.boot !== boot) return undefined;
   return {
     what: 'the companion was killed', at: s.aliveAt, trail: s.trail,
     error: `started ${s.startedAt}, last alive ${s.aliveAt}, memory ${s.rssMb} MB, at work: ${s.routes.join(', ') || 'nothing'}`,
@@ -44,13 +43,13 @@ export function watchCrashes(file: string, log: (e: Ended) => void): void {
       log(e);
     } catch {} // the disk away: the journal has it
   };
-  const before = killedBefore(file);
+  const boot = read('/proc/sys/kernel/random/boot_id').trim();
+  const before = killedBefore(file, boot);
   if (before) {
     console.error(`${before.what}: ${before.error}`);
     tryLog(before);
   }
   const startedAt = new Date().toISOString();
-  const boot = bootId();
   const alive = () => {
     const state: LastState = { boot, startedAt, aliveAt: new Date().toISOString(), rssMb: Math.round(process.memoryUsage.rss() / 1e6), routes: activeRoutes(), trail: recentWork() };
     try {

@@ -208,15 +208,7 @@ async function searchWebOnce(s: Settings, id: string, v: WebVacancy): Promise<We
 }
 
 // One at a time: what one flush is sending, another must not send too.
-const queue = oneByOne();
-const oneAtATime = <T>(job: () => Promise<T>): Promise<T> => {
-  const start = performance.now();
-  return queue(() => {
-    const ms = performance.now() - start;
-    if (ms >= 100) logTiming('queue', 'background', ms);
-    return job();
-  });
-};
+const oneAtATime = oneByOne((ms) => ms >= 100 && logTiming('queue', 'background', ms));
 
 /**
  * Those whose analysis is not in the queue. The queue is read last: an analysis is there before anything that
@@ -333,7 +325,7 @@ const flush = () =>
       }
     }
     await flushRest(s);
-    await postProblems(s);
+    void oneAtATime(() => postProblems(s)); // after this one: nobody waits for the logs
     return answers;
   });
 

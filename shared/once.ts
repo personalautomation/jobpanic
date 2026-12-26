@@ -11,11 +11,13 @@ export function once<T>(of: unknown[], job: () => Promise<T>): Promise<T> {
   return p;
 }
 
-/** A queue of its own: its jobs run one after another, whatever became of the one before. */
-export function oneByOne() {
+/** A queue of its own: its jobs run one after another, whatever became of the one before. `waited`: told how long each stood in it. */
+export function oneByOne(waited: (ms: number) => unknown = () => {}) {
   let last: Promise<unknown> = Promise.resolve();
   return <T>(job: () => Promise<T>): Promise<T> => {
-    const p = last.then(job, job);
+    const start = performance.now();
+    const run = () => (waited(performance.now() - start), job());
+    const p = last.then(run, run);
     last = p.catch(() => {});
     return p;
   };

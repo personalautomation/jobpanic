@@ -5,24 +5,23 @@ import { logProblem } from './problems.ts';
 
 const KEY = 'unfinished';
 const LONG = ['analyze', 'web', 'prepIn', 'answerIn', 'urlId', 'chat answer', 'forms'];
-const running = new Map<number, { op: string; since: string }>();
-let next = 0;
+const running = new Set<{ op: string; since: string }>();
 
 const save = async (): Promise<void> => {
   try {
-    await browser.storage.session.set({ [KEY]: [...running.values()] });
+    await browser.storage.session.set({ [KEY]: [...running] });
   } catch {} // the work itself must go on
 };
 
 export async function noted<T>(op: string, job: () => Promise<T>): Promise<T> {
   if (ON_PHONE || !LONG.includes(op)) return job();
-  const id = next++;
-  running.set(id, { op, since: new Date().toISOString() });
+  const mine = { op, since: new Date().toISOString() };
+  running.add(mine);
   void save();
   try {
     return await job();
   } finally {
-    running.delete(id);
+    running.delete(mine);
     void save();
   }
 }
@@ -31,6 +30,6 @@ export async function noted<T>(op: string, job: () => Promise<T>): Promise<T> {
 export async function logUnfinished(): Promise<void> {
   const left = ((await browser.storage.session.get(KEY))[KEY] ?? []) as { op: string; since: string }[];
   if (!left.length) return;
-  await browser.storage.session.set({ [KEY]: [...running.values()] });
+  await save();
   for (const { op, since } of left) await logProblem(`the background was stopped during: ${op}`, new Error(`began ${since}`));
 }

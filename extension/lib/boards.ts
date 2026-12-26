@@ -1,6 +1,6 @@
+import { siteOf } from '../../shared/urls.ts';
 // Step 2 of the search for the original posting: the company's boards on applicant tracking systems (ATS).
 // No model: public APIs, answered within seconds. Runs in the background worker.
-import { siteName } from '../../shared/perf.ts';
 import { timed } from './perf.ts';
 import { titleSimilarity } from '../../shared/similarity.ts';
 import type { BoardRef } from '../../shared/source.ts';
@@ -19,7 +19,7 @@ interface Job {
 
 const TITLE_MATCH = 0.6;
 
-const fetchTimed = (url: string, init: RequestInit) => timed('step', `site ${siteName(url)}`, () => fetch(url, init));
+const fetchTimed = (url: string, init: RequestInit) => timed('step', `site ${siteOf(url)}`, () => fetch(url, init));
 
 async function getJson(url: string): Promise<any | null> {
   try {

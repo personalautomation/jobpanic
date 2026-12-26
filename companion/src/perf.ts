@@ -7,8 +7,8 @@ import type { MiddlewareHandler } from 'hono';
 import { routePath } from 'hono/route';
 import { MS_HEADER, QUIET, SLOW_MS, TRAIL, type Timing, rounded, trailLine } from '../../shared/perf.ts';
 
-interface Running { parts: Record<string, number>; done: boolean }
-const current = new AsyncLocalStorage<Running>();
+/** The parts of the request at work here. */
+const current = new AsyncLocalStorage<Record<string, number>>();
 
 const MAX_BYTES = 10_000_000;
 
@@ -51,13 +51,13 @@ function add(t: Omit<Timing, 'at' | 'where'>): void {
     buffer = [];
     // A log is not worth an error: lost when the disk does not take it.
     void (async () => savePerf(rootOf!(), list))().catch((e) => console.warn(`times not saved: ${(e as NodeJS.ErrnoException).code ?? (e as Error).name}`));
-  }, 5000).unref();
+  }, 60_000).unref(); // seldom: OneDrive syncs the file
 }
 
 /** A step's time: a part of the request it was made for, or an entry of its own (work of the companion's own, or left after the answer). */
 export function addStep(what: string, ms: number, failed = false): void {
-  const request = current.getStore();
-  if (request && !request.done) request.parts[what] = (request.parts[what] ?? 0) + ms;
+  const parts = current.getStore();
+  if (parts && active.has(parts)) parts[what] = (parts[what] ?? 0) + ms;
   else add({ kind: 'step', what, ms, ...(failed && { failed }) });
 }
 
@@ -82,21 +82,18 @@ export const activeRoutes = (): string[] => [...active.values()];
 
 export const perfMiddleware: MiddlewareHandler = async (c, next) => {
   const start = performance.now();
-  const request: Running = { parts: {}, done: false };
-  // By the address until the route is known; an analysis's id out of it.
-  const address = c.req.path.replace(/^\/sessions\/[^/]+/, '/sessions/:id').replace(/^\/app\/.*/, '/app/*');
-  active.set(request, address);
-  seen.add(address);
+  const parts: Record<string, number> = {};
+  const route = routePath(c, -1);
+  active.set(parts, route);
+  seen.add(route);
   try {
-    await current.run(request, next);
+    await current.run(parts, next);
   } finally {
-    request.done = true;
-    active.delete(request);
+    active.delete(parts);
     const ms = performance.now() - start;
     c.header(MS_HEADER, String(Math.round(ms)));
-    const route = routePath(c, -1);
     if (c.req.method !== 'OPTIONS' && (ms >= SLOW_MS || c.res.status >= 400 || !QUIET.includes(route)))
-      add({ kind: 'route', what: route, ms, ...(Object.keys(request.parts).length && { parts: rounded(request.parts) }), ...(c.res.status >= 400 && { failed: true as const }) });
+      add({ kind: 'route', what: route, ms, ...(Object.keys(parts).length && { parts: rounded(parts) }), ...(c.res.status >= 400 && { failed: true as const }) });
   }
 };
 

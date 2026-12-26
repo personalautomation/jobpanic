@@ -26,16 +26,19 @@ const list: Timing[] = ['perf.old.jsonl', 'perf.jsonl']
   });
 
 const pad = (v: string | number, n: number) => String(v).padStart(n);
-const partsOf = (p: Record<string, number> = {}) => Object.entries(p).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ');
+const partsOf = (p: Record<string, number> = {}) => {
+  const s = Object.entries(p).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', ');
+  return s && ` (${s})`;
+};
 console.log(`${logs}: ${list.length} entries in ${days} day(s)`);
 for (const [kind, ts] of Map.groupBy(list, (t) => t.kind)) {
   console.log(`\n== ${kind}\n${pad('count', 6)}${pad('failed', 7)}${pad('median', 9)}${pad('p90', 9)}${pad('max', 9)}${pad('total', 10)}  what`);
   for (const s of summarize(ts).slice(0, 25))
-    console.log(`${pad(s.count, 6)}${pad(s.failed, 7)}${pad(s.median, 9)}${pad(s.p90, 9)}${pad(s.max, 9)}${pad(s.total, 10)}  ${s.where}: ${s.what}${Object.keys(s.parts).length ? ` (${partsOf(s.parts)})` : ''}`);
+    console.log(`${pad(s.count, 6)}${pad(s.failed, 7)}${pad(s.median, 9)}${pad(s.p90, 9)}${pad(s.max, 9)}${pad(s.total, 10)}  ${s.where}: ${s.what}${partsOf(s.parts)}`);
 }
 console.log('\n== the longest');
 for (const t of [...list].sort((a, b) => b.ms - a.ms).slice(0, 20))
-  console.log(`${t.at}${pad(t.ms, 9)}  ${t.kind} ${t.where}: ${t.what}${t.failed ? ' FAILED' : ''}${t.parts ? ` (${partsOf(t.parts)})` : ''}${t.during ? ` during ${t.during.join(', ')}` : ''}`);
+  console.log(`${t.at}${pad(t.ms, 9)}  ${t.kind} ${t.where}: ${t.what}${t.failed ? ' FAILED' : ''}${partsOf(t.parts)}${t.during ? ` during ${t.during.join(', ')}` : ''}`);
 
 const file = path.join(logs, 'problems.json');
 const saved = fs.existsSync(file) ? (JSON.parse(fs.readFileSync(file, 'utf8')) as { problems: unknown[] }).problems.filter(isProblem) : [];

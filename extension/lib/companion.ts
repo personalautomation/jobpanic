@@ -132,6 +132,9 @@ export class CompanionOffline extends Error {
   readonly expected = true; // for the log of problems
 }
 
+/** The logs' own: they would log themselves again and again. */
+const LOGS = ['/problems', '/perf'];
+
 /** For the log: the same for every session, whose id is kept apart. */
 function routeOf(path: string): { route: string; sessionId?: string } {
   const id = path.match(/^\/sessions\/([^/]+)/)?.[1];
@@ -146,10 +149,10 @@ export function companionError(path: string, status: number, data: { error?: str
 
 /**
  * The companion is there, but gave no answer in time, or one that cannot be read. The caller goes on as when it is
- * off; here it is logged as a problem. Not for /problems and /perf: the logs would send themselves again and again.
+ * off; here it is logged as a problem. Not for the logs' own.
  */
 async function logNoAnswer(path: string, e: unknown): Promise<void> {
-  if (path === '/problems' || path === '/perf') return;
+  if (LOGS.includes(path)) return;
   const { route, sessionId } = routeOf(path);
   const name = e instanceof Error ? e.name : 'empty';
   await logProblem('no answer from the companion', withLog(new Error(), `${route}: ${name === 'TimeoutError' ? 'not in time' : `unreadable (${name})`}`), { sessionId });
@@ -198,13 +201,12 @@ const inPage = () => typeof document !== 'undefined';
  * `wait`: first until the companion runs (`companionUp`); never by sending the request again, which could do it twice.
  */
 export function request<T>(s: Settings, path: string, body?: unknown, lang: Lang = getLang(), timeoutMs?: number, wait = inPage()): Promise<T> {
-  // Not the logs' own.
-  if (path === '/problems' || path === '/perf') return send<T>(s, path, body, lang, timeoutMs, wait);
-  return timed('request', routeOf(path).route, (parts) => send<T>(s, path, body, lang, timeoutMs, wait, parts));
+  const go = (parts: Record<string, number>) => send<T>(s, path, body, lang, timeoutMs, wait, parts);
+  return LOGS.includes(path) ? go({}) : timed('request', routeOf(path).route, go);
 }
 
 /** `parts`, for the log of times: waiting for the companion to run, its own work; the rest is the way there and back. */
-async function send<T>(s: Settings, path: string, body: unknown, lang: Lang, timeoutMs: number | undefined, wait: boolean, parts: Record<string, number> = {}): Promise<T> {
+async function send<T>(s: Settings, path: string, body: unknown, lang: Lang, timeoutMs: number | undefined, wait: boolean, parts: Record<string, number>): Promise<T> {
   const offline = () =>
     new CompanionOffline(
       ON_PHONE

@@ -87,6 +87,6 @@ export function watchPage(): void {
   addEventListener('pagehide', () => void keep());
   if (typeof PerformanceObserver === 'undefined' || !PerformanceObserver.supportedEntryTypes.includes('longtask')) return;
   new PerformanceObserver((l) => {
-    for (const e of l.getEntries()) if (e.duration >= 200) logTiming('freeze', 'page', e.duration);
+    for (const e of l.getEntries()) if (e.duration >= SLOW_MS) logTiming('freeze', 'page', e.duration);
   }).observe({ type: 'longtask', buffered: true });
 }
