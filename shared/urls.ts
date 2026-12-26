@@ -365,7 +365,7 @@ export function shareable(url: string): string {
   const [, page, query, hash = ''] = url.match(/^([^?#]*)\?([^#]*)(#.*)?$/) ?? [];
   if (query === undefined) return url;
   if (isLinkedIn(url)) {
-    const job = new URLSearchParams(query).get('currentJobId');
+    const job = !/\/jobs\/view\//.test(page!) && new URLSearchParams(query).get('currentJobId');
     return job ? `https://www.linkedin.com/jobs/view/${job}` : page!;
   }
   const kept = query.split('&').filter((p) => !/^(?:authuser|utm_\w+)=/i.test(p)).join('&');

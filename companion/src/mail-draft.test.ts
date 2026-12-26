@@ -199,6 +199,7 @@ it('gives the vacancy’s link in the company’s own system, whichever is the m
   expect(link('https://www.linkedin.com/jobs/view/4111111111/?midToken=a&trkEmail=b&otpToken=c&trk=d')).toBe('https://www.linkedin.com/jobs/view/4111111111/');
   expect(link('https://landing.jobs/at/x/pm-1', 'https://landing.ai/careers/project-manager')).toBe('https://landing.ai/careers/project-manager');
   expect(link('https://www.linkedin.com/jobs/search/?currentJobId=4111111111&eid=x')).toBe('https://www.linkedin.com/jobs/view/4111111111');
+  expect(link('https://www.linkedin.com/jobs/view/4111111111/?currentJobId=4222222222')).toBe('https://www.linkedin.com/jobs/view/4111111111/');
   expect(link('https://acme.com/careers/apply?refId=4521&utm_source=x')).toBe('https://acme.com/careers/apply?refId=4521');
   const gmail = 'https://mail.google.com/mail/?authuser=me%40gmail.com#all/1a2510457c2aee30';
   expect(link(gmail, gmail)).toBe('');

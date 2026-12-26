@@ -245,7 +245,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
   const linkPart = link !== null && !mailed && !sent.length && !onCompanySite(link) && <CompanyLink sessionId={sessionId} link={link} onAdded={relinked} />;
   const drafted = new Set(drafts.flatMap((d) => d.to));
   // A letter sent is said even when the connector gave no link to it.
-  const letters = drafts.filter((d) => (mailed ? d.sent : d.url)).map((d) => <div key={d.draftId} className="small">{d.url ? <a href={d.url} target="_blank" rel="noreferrer">{d.sent ? `📨 ${tr('Открыть отправленное письмо', 'Open the letter sent')}` : `✉ ${tr('Открыть черновик', 'Open the draft')}`}</a> : `📨 ${tr('Письмо отправлено', 'Letter sent')}`} · {d.to.join(', ')}{!d.sent && d.link !== undefined && link !== null && d.link !== link && <span className="no"> ⚠ {tr('в черновике другая ссылка на вакансию', 'the draft has another link to the vacancy')}</span>}</div>);
+  const letters = drafts.filter((d) => (mailed ? d.sent : d.url)).map((d) => <div key={d.draftId} className="small">{d.url ? <a href={d.url} target="_blank" rel="noreferrer">{d.sent ? `📨 ${tr('Открыть отправленное письмо', 'Open the letter sent')}` : `✉ ${tr('Открыть черновик', 'Open the draft')}`}</a> : `📨 ${tr('Письмо отправлено', 'Letter sent')}`} · {d.to.join(', ')}{!d.sent && d.link !== undefined && link !== null && d.link !== link && <span className="no"> ⚠ {d.link ? tr('в черновике другая ссылка на вакансию', 'the draft has another link to the vacancy') : tr('в черновике нет ссылки на вакансию', 'the draft has no link to the vacancy')}</span>}</div>);
   const emailPart = mailed ? <div className="telegram-send">{letters}</div> : emails.length > 0 && (
     <div className="telegram-send">
       <div className="row">
