@@ -11,7 +11,8 @@ On your own computer only:
 
 - in the browser (the extension's storage and IndexedDB): settings, keys, copies of analyses, waiting marks;
 - in your folder (by default `Downloads\JobPanic`), written by the local companion on `127.0.0.1`: analyses,
-  vacancy folders, resumes, the problem log;
+  vacancy folders, resumes, the problem log, the log of times (`logs\perf.jsonl`: how long each step took, to find what is
+  slow; names of steps and sites only, never a vacancy or a letter). Both logs stay there, nobody is sent them;
 - in WSL, a copy of the extension's settings the companion needs for the work it does by itself (preparing the Hirify
   queue ahead): the analysis's settings, your Claude API key and your Hirify key (`~/.config/jobpanic/settings.json`),
   readable only by your user;

@@ -8,6 +8,7 @@
 // letter on the left, analysed as any vacancy; decided, it leaves the companion's list. The reply (short: yes, interested,
 // answers to its questions, the resume) is made as any application by e-mail, after "Accept all changes" (mail-draft.ts).
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useWaited } from '../../lib/use-waited.ts';
 import type { AnalysisResult } from '../../../shared/analysis.ts';
 import { locale, tr } from '../../../shared/i18n.ts';
 import type { HirifySkipped } from '../../../shared/telegram.ts';
@@ -86,6 +87,7 @@ export function HirifyWindow() {
   const [live, setLiveMap] = useState<Record<string, Application | null>>({});
   const [markError, setMarkError] = useState('');
   const started = useRef(new Set<string>());
+  useWaited('queue', !items && !error && 'load', { opened: true });
 
   useEffect(() => {
     void (async () => {
@@ -380,6 +382,7 @@ export function HirifyWindow() {
 
   // The vacancy shown, analysed and not decided here (a view is no outcome), holds the window (lib/decision.ts).
   const shownState = item ? entries[itemKey(item)]?.state : undefined;
+  useWaited('analysis', shownState?.kind === 'loading' && shownState.step, { key: item && itemKey(item) });
   shownRef.current = shownState;
   const outcome = item ? decided[itemKey(item)] : undefined;
   const holdIds = shownState?.kind === 'done' ? analysisIds(shownState.data) : [];

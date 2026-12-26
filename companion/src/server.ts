@@ -12,7 +12,7 @@ import { startPreparing } from './hirify-prepare.ts';
 import { followPdfs } from './pdf-follow.ts';
 import { savedSettings } from './saved-settings.ts';
 import { allFolders, findApplication, listApplications } from './applications.ts';
-import { backupOnExit, ownRoot } from './store.ts';
+import { FILE, backupOnExit, ownRoot } from './store.ts';
 import { findMatches } from './vacancy-match.ts';
 import { syncSessions } from './session-docs.ts';
 import { type Problem, errorStack, errorText, isProblem, mergeProblems, messageOf } from '../../shared/problems.ts';
@@ -30,6 +30,9 @@ import { vacancyRoutes } from './routes/vacancy.ts';
 import { hirifyRoutes } from './routes/hirify.ts';
 import { formsRoutes } from './routes/forms.ts';
 import { transferRoutes } from './transfer.ts';
+import { watchCrashes } from './crash.ts';
+import { perfMiddleware, savePerf, startPerf } from './perf.ts';
+import { MS_HEADER, isTiming } from '../../shared/perf.ts';
 import { phoneAllowed, phoneRoutes, viaTailnet } from './phone.ts';
 
 const app = new Hono();
@@ -38,6 +41,8 @@ const app = new Hono();
 const QUOTING_ROUTES = ['/analyze', '/sessions/:id/edit', '/sessions/:id/telegram/messages', '/sessions/:id/telegram/with', '/source/candidates', '/forms/answer', '/url-id', '/history', '/sessions/:id/vacancy', '/sessions/:id/notes', '/audit', '/mail/questions', '/mail/progress', '/mail/check', '/mail/answer', '/mail/search', '/mail/link', '/mail/unlink', '/mail/offers', '/mail/offers/decide', '/hirify/item', '/sessions/:id/hirify/cover'];
 const kindOf = (e?: Error & { code?: unknown; syscall?: unknown }) => (e ? [e.name, e.code, e.syscall].filter((x) => typeof x === 'string').join(' ') : '');
 
+// The time of every request (src/perf.ts), outermost: the others' work counts too.
+app.use('*', perfMiddleware);
 // Every error answer goes to the journal with its cause; the extension's log has only the route and the status.
 app.use('*', async (c, next) => {
   await next();
@@ -67,7 +72,7 @@ function originAllowed(origin: string | undefined): boolean {
     return false;
   }
 }
-app.use('*', cors({ origin: (o) => (o.startsWith('chrome-extension://') && originAllowed(o) ? o : null) }));
+app.use('*', cors({ origin: (o) => (o.startsWith('chrome-extension://') && originAllowed(o) ? o : null), exposeHeaders: [MS_HEADER] }));
 app.use('*', async (c, next) => {
   const h = (n: string) => c.req.header(n);
   // Through Tailscale (the phone, src/phone.ts): only the pinned user, from the app's own address.
@@ -108,6 +113,14 @@ app.post('/problems', async (c) => {
   return c.json({ ok: true });
 });
 
+/** The extension's times, into the log of times (shared/perf.ts). */
+app.post('/perf', async (c) => {
+  const { timings, settings } = await c.req.json<{ timings: unknown[]; settings: Folders }>();
+  if (!Array.isArray(timings) || !timings.every(isTiming)) return c.json({ error: 'bad timings' }, 400);
+  await savePerf(rootPathOf(settings), timings);
+  return c.json({ ok: true });
+});
+
 // The routes, by group (routes/*.ts), after the middleware above.
 analysisRoutes(app);
 cvRoutes(app);
@@ -138,6 +151,10 @@ const mine = (() => {
   }
 })();
 backupOnExit();
+startPerf(() => rootPathOf(savedSettings() ?? {}));
+// Beside the database, so that a test companion has its own.
+watchCrashes(path.join(path.dirname(FILE), 'running.json'), ({ at = new Date().toISOString(), ...ended }) =>
+  saveProblems(rootDir, [{ at, lastAt: at, count: 1, expected: false, where: 'companion', build: VERSION.commit, ...ended }]));
 
 serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, (i) => {
   console.log(`JobPanic companion on http://localhost:${i.port}, sessions: ${sessionsDirOf(settings)}`);

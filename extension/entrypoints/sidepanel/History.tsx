@@ -1,5 +1,6 @@
 import { StateOr, useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useWaited } from '../../lib/use-waited.ts';
 import { type Template, templateLabel } from '../../../shared/analysis.ts';
 import { locale, tr } from '../../../shared/i18n.ts';
 import { usd } from '../../../shared/price.ts';
@@ -109,6 +110,7 @@ export function History({ onApplied }: { onApplied: (a: Application) => void }) 
   const [list, setList] = useState<HistoryList | null>(null);
   const stateOf = useVacancyStates(list);
   const [error, setError] = useState('');
+  useWaited('history', !list && !error && 'load');
   // Only the newest answer counts: one asked for before a click would show the old mark again.
   const asked = useRef(0);
   const load = useCallback((refresh: boolean) => {

@@ -16,6 +16,7 @@ import type { Source } from './dashboard.ts';
 import { loadSettings } from './settings.ts';
 import type { PageCapture } from './extract.ts';
 import { logProblem, withDetails } from './problems.ts';
+import { timed } from './perf.ts';
 import { BACKGROUND } from './version.ts';
 
 /** An answer known without the companion: no status, no vacancy folder, no original posting. */
@@ -118,7 +119,12 @@ export class OldBackground extends Error {
   }
 }
 
-async function ask<T>(request: EngineRequest): Promise<T> {
+/** `refresh`: with the companion's answer, not from the browser's copy alone. */
+export const opName = (m: EngineRequest): string => m.op + ('refresh' in m && m.refresh ? ' refresh' : '');
+
+const ask = <T>(request: EngineRequest): Promise<T> => (request.op === 'ping' ? sendOp<T>(request) : timed('ask', opName(request), () => sendOp<T>(request)));
+
+async function sendOp<T>(request: EngineRequest): Promise<T> {
   const r = (await browser.runtime.sendMessage({ type: 'engine', build: BACKGROUND, request }).catch((e) => {
     throw /Receiving end does not exist/i.test(String(e?.message)) ? new OldBackground() : e;
   })) as ({ build?: string } & ({ ok: T } | { failed: string })) | { build?: string; old: true } | undefined;

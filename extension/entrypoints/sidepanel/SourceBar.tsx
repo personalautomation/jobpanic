@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useWaited } from '../../lib/use-waited.ts';
 import { tr } from '../../../shared/i18n.ts';
 import { isGmail } from '../../../shared/mail.ts';
 import type { SourceResult } from '../../../shared/source.ts';
@@ -27,6 +28,7 @@ export const unfinishedSources = new Set<string>();
 export function SourceBar({ d, page, link, from }: { d: AnalyzeResponse; page: PageCapture; link: Link; from?: OpenedFrom }) {
   const [r, setR] = useState<SourceResult | null>(d.source);
   const [progress, setProgress] = useState('');
+  useWaited('original posting', !!progress && 'search');
   // The same analysis before and after the companion gave it a session id: the search goes on.
   const key = d.clientId ?? d.sessionId;
   const shownKey = useRef('');

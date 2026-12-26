@@ -8,6 +8,7 @@ import type { Analysed } from '../../shared/match.ts';
 import type { Application, HistoryData } from './companion.ts';
 import type { Rules } from '../../shared/prompt.ts';
 import type { SourceResult, WebSearch } from '../../shared/source.ts';
+import { timed } from './perf.ts';
 import { type PreparedForm, missedLazy, wrongLanguage } from '../../shared/form-prep.ts';
 
 /** What the search for the original posting found, waiting for the companion. */
@@ -75,8 +76,11 @@ function open(): Promise<IDBDatabase> {
 const NAMES = ['vacancies', 'answers', 'outbox', 'kv', 'contexts', 'chats', 'marks', 'searches', 'forms', 'preps'] as const;
 type Stores = Record<(typeof NAMES)[number], IDBObjectStore>;
 
-/** One transaction over every store: all of `work`'s writes happen, or none. Resolves with its request's result. */
-async function tx<T>(mode: IDBTransactionMode, work: (s: Stores) => IDBRequest<T> | void): Promise<T> {
+/** One transaction over every store: all of `work`'s writes happen, or none. Resolves with its request's result. A slow one is in the log of times (`what`). */
+const tx = <T>(mode: IDBTransactionMode, work: (s: Stores) => IDBRequest<T> | void, what = ''): Promise<T> =>
+  timed('step', `browser's memory ${what || mode}`, () => transact(mode, work), 50);
+
+async function transact<T>(mode: IDBTransactionMode, work: (s: Stores) => IDBRequest<T> | void): Promise<T> {
   const db = await open();
   return new Promise<T>((resolve, reject) => {
     const t = db.transaction(NAMES, mode);
@@ -131,9 +135,9 @@ export const listVacancyIds = () => listIds('vacancies');
 export const listOutboxIds = () => listIds('outbox');
 export const listContextIds = () => listIds('contexts');
 
-export const listVacancies = () => tx<Analysed[]>('readonly', (s) => s.vacancies.getAll());
+export const listVacancies = () => tx<Analysed[]>('readonly', (s) => s.vacancies.getAll(), 'analyses');
 export const getAnswer = (id: string) => tx<MemoryEntry['data'] | undefined>('readonly', (s) => s.answers.get(id));
-export const listAnswers = () => tx<MemoryEntry['data'][]>('readonly', (s) => s.answers.getAll());
+export const listAnswers = () => tx<MemoryEntry['data'][]>('readonly', (s) => s.answers.getAll(), 'answers');
 export const listOutbox = () => tx<Handoff[]>('readonly', (s) => s.outbox.getAll());
 export const getRules = () => tx<Rules | undefined>('readonly', (s) => s.kv.get('rules'));
 export const putRules = (r: Rules) => tx('readwrite', (s) => void s.kv.put(r, 'rules'));
@@ -245,7 +249,7 @@ export const putApplications = (changed: Application[], settled: Mark[] = []) =>
         s.kv.put({ rows: [], at: '', ...h, applications: [...changed, ...(h?.applications ?? []).filter((a) => !folders.has(a.folder))] }, 'history'));
   });
 
-export const getHistory = () => tx<(HistoryData & { at: string }) | undefined>('readonly', (s) => s.kv.get('history'));
+export const getHistory = () => tx<(HistoryData & { at: string }) | undefined>('readonly', (s) => s.kv.get('history'), 'history');
 export const putHistory = (h: HistoryData) => tx('readwrite', (s) => void s.kv.put({ ...h, at: new Date().toISOString() }, 'history'));
 
 /** A form prepared ahead (kept in the browser only). */

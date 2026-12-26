@@ -146,6 +146,17 @@ Claude" next to an error (every error banner is `ErrorBanner` of lib/CopyForClau
 minified, so stacks have function names. In tests against a separate companion set `rootDir` in the extension's
 settings too: its default is the user's real folder; and `JOBPANIC_DB` (its own database: docs/storage.md).
 
+An entry has a `trail`: the last 15 pieces of work before it and what was still running (from the log of times). Crashes: a page that breaks
+while drawing says so instead of going empty (`lib/PageGuard.tsx`, "page not drawn", with the components); long work of the background cut off when Chrome stops
+the worker ("the background was stopped during: analyze", `lib/unfinished.ts`); the companion's own ("the companion crashed" / "was killed", with the
+routes at work and the memory: `companion/src/crash.ts`, its last state in `running.json` beside the database; a stop of Ubuntu is no crash).
+
+## Log of times (read it first when the user says something is slow)
+`<root>\logs\perf.jsonl` (full at 10 MB: `perf.old.jsonl`), one entry a line, `shared/perf.ts` says the kinds; the summary: `cd companion && npm run perf` (`-- <days> <kind>`).
+Start from `wait` (what the user saw loading, `useWaited`), then what was at work at that time: `ask` → `op` → `request` (its `parts`: `start` waiting for the
+companion, `companion` its own time) → `route` (its slow steps: Claude, PowerShell, Gmail, Telegram), `queue`, `freeze`. The extension keeps its entries in `storage.local` and
+sends them with the queue. New slow work gets `timed(…)` (`extension/lib/perf.ts`, `companion/src/perf.ts`); names are fixed words, routes or sites, never private data.
+
 ## Companion access
 Only our extension may call the companion: the id of the manifest's `key` (`khbiflcjmbkdflllnfkcompiepmgipbo`, docs/config.md)
 and the ids listed in `~/.config/jobpanic/allowed-origins.json` (or only those of `JOBPANIC_EXTENSION_IDS`); requests without an

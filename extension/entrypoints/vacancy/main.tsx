@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { useWaited } from '../../lib/use-waited.ts';
 import { CvUpload } from '../../lib/CvUpload.tsx';
 import type { SavedTurn } from '../../../shared/chat.ts';
 import { tr } from '../../../shared/i18n.ts';
@@ -62,6 +63,7 @@ function Vacancy() {
     history(false).then((h) => setMailbox(h.rows.flatMap((r) => r.mail ?? [])), (e) => logProblem('mailbox not known', e));
   }, []);
   const [error, setError] = useState('');
+  useWaited('vacancy', !v && !error && 'load', { opened: true });
   const [problems, setProblems] = useState<string[]>([]);
   const [tool, setToolOnly] = useState<string | null>(null);
   // The note, once opened, stays (hidden while another tool is): what is typed is kept. The others start anew at each opening.

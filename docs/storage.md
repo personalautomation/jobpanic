@@ -16,7 +16,7 @@ from WSL (reading the ~200 vacancy folders' `application.json` took a second a r
   `result.json`, `report.md`, `rules-snapshot\`, `timings.json`, `error.txt`) and the chat's (`CLAUDE.md`, `continue.sh`,
   `chat.json`, `chat.md`, `feedback.md`); a vacancy folder its resume files (`old\` too) and `changes.md`. Then what is made to be read or
   edited: the configuration
-  (`config\jobpanic.json`, docs/config.md), the problem log (`logs\problems.json`), the settings and secrets in
+  (`config\jobpanic.json`, docs/config.md), the problem log (`logs\problems.json`) and the log of times (`logs\perf.jsonl`), the settings and secrets in
   `~/.config/jobpanic` (never copied to Documents).
 
 How it works:

@@ -20,6 +20,8 @@ export interface Problem {
   status?: number;
   /** Only the frames: the lines before them repeat the message. */
   stack?: string;
+  /** What was done just before and what was still on its way (shared/perf.ts), the latest last. */
+  trail?: string[];
   sessionId?: string;
   /** Host of the page, without the path. */
   site?: string;
@@ -109,4 +111,5 @@ export const isProblem = (v: any): v is Problem =>
   !!v && ['at', 'lastAt', 'where', 'build', 'what', 'error'].every((k) => typeof v[k] === 'string' && v[k].length <= 1000) &&
   typeof v.count === 'number' && typeof v.expected === 'boolean' &&
   ['sessionId', 'site'].every((k) => v[k] === undefined || (typeof v[k] === 'string' && v[k].length <= 300)) &&
+  (v.trail === undefined || (Array.isArray(v.trail) && v.trail.length <= 40 && v.trail.every((x: unknown) => typeof x === 'string' && x.length <= 400))) &&
   (v.status === undefined || typeof v.status === 'number') && (v.stack === undefined || (typeof v.stack === 'string' && v.stack.length <= 5000));

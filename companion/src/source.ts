@@ -6,6 +6,7 @@ import { type BoardRef, type SourceResult, WEB_SCHEMA, WEB_SYSTEM, type WebAnswe
 import { once } from '../../shared/once.ts';
 import { errorText } from '../../shared/problems.ts';
 import { workdayRequest } from '../../shared/workday.ts';
+import { timed } from './perf.ts';
 import { type LlmSettings, runStructured } from './llm.ts';
 import { findSession } from './vacancy-match.ts';
 import { sessionDoc, setSessionDoc } from './session-docs.ts';
@@ -33,7 +34,7 @@ function curlJson(url: string, body: unknown, timeoutS = 10): Promise<any | null
 /** Workday answers Node's fetch with 429; curl gets through. */
 export async function workdayJobs(board: BoardRef, title: string): Promise<{ title: string; url: string }[]> {
   const r = workdayRequest(board, title);
-  return (r && r.read(await curlJson(r.url, r.body))) ?? [];
+  return (r && r.read(await timed('Workday', () => curlJson(r.url, r.body)))) ?? [];
 }
 
 /** Step 3: web search by Claude. Costs tokens (and paid searches on the API), so it runs last. */

@@ -1,6 +1,7 @@
 // The log of problems in the extension. Every page writes to storage.local by itself: the background may be
 // the very thing that is old or broken. The background sends the log to the companion, which keeps it in a file.
 import { type Problem, addProblem, errorStack, errorText, problemLine } from '../../shared/problems.ts';
+import { place, trail } from './perf.ts';
 import { BUILD_ID } from './version.ts';
 
 const KEY = 'problems';
@@ -19,12 +20,6 @@ interface Details {
 /** Adds the details to the error, see Details. */
 export const withDetails = <E extends Error>(e: E, details: Details): E => Object.assign(e, details);
 
-function place(): Problem['where'] {
-  if (typeof document === 'undefined') return 'background';
-  const page = location.pathname.slice(1).replace('.html', '');
-  return page === 'sidepanel' ? 'panel' : (['chat', 'vacancy', 'dashboard', 'hirify', 'waiting'] as const).find((p) => p === page) ?? 'options';
-}
-
 /**
  * Writes the problem to the console (with the version; an expected one stays out of Chrome's error list) and to
  * the log. Never throws. `what` is fixed words of the code, never anything of the page or the model.
@@ -37,7 +32,7 @@ export async function logProblem(what: string, e: unknown, more: Pick<Problem, '
     at, lastAt: at, count: 1, expected: !!d.expected, where: place(), build: BUILD_ID, what, error: errorText(e), ...more,
     ...(typeof d.status === 'number' && { status: d.status }),
     ...(d.sessionId && { sessionId: d.sessionId }),
-    ...(!d.expected && { stack: errorStack(e) }),
+    ...(!d.expected && { stack: errorStack(e), trail: trail() }),
   };
   console[problem.expected ? 'info' : 'warn'](problemLine(problem) + (problem.stack ? `\n${problem.stack}` : ''));
   try {

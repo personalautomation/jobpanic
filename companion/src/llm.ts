@@ -6,6 +6,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { type AnalysisResult, type ModelResult, answersFromList, resultSchema } from '../../shared/analysis.ts';
 import { callApi } from '../../shared/api.ts';
 import { rawCost } from '../../shared/price.ts';
+import { timed } from './perf.ts';
 import { CLAUDE_BIN } from './config.ts';
 import { tr } from '../../shared/i18n.ts';
 
@@ -39,7 +40,8 @@ export async function runStructured<T>(
   schema: object,
   opts: CallOptions = {},
 ): Promise<Structured<T>> {
-  return s.provider === 'api' ? runApi<T>(s, system, user, schema, opts) : runSubscription<T>(s, system, user, schema, opts);
+  return timed(`${s.provider === 'api' ? 'Claude API' : 'claude -p'} ${s.model} ${opts.effort ?? s.effort}${opts.web ? ' web' : ''}`, () =>
+    s.provider === 'api' ? runApi<T>(s, system, user, schema, opts) : runSubscription<T>(s, system, user, schema, opts));
 }
 
 type LlmOutput = Structured<AnalysisResult> & { warnings: string[] };

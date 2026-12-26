@@ -4,11 +4,13 @@ import { isEmptyTab } from '../lib/empty-tab.ts';
 import type { Dashboard } from '../lib/engine-client.ts';
 import { aboutRequest, handle, serveChat } from '../lib/engine.ts';
 import { logProblem, onProblems, watchErrors } from '../lib/problems.ts';
+import { logUnfinished } from '../lib/unfinished.ts';
 import { CODE } from '../lib/version.ts';
 import { messageOf } from '../../shared/problems.ts';
 
 export default defineBackground(() => {
   watchErrors();
+  void logUnfinished().catch((e) => logProblem('unfinished work not read', e));
   onProblems(() => void handle({ op: 'problems' }));
 
   // The panel is per tab: off by default, enabled only on tabs where the icon was clicked. Switching to

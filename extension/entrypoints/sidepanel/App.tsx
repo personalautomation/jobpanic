@@ -31,6 +31,7 @@ import { TAB_ID, panelTab, waitTabComplete } from './tab.ts';
 import { prepForUrl } from '../../../shared/form-prep.ts';
 import { messageOf } from '../../../shared/problems.ts';
 import { ON_PHONE } from '../../lib/platform.ts';
+import { useWaited } from '../../lib/use-waited.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 
 /** The companion's copy of an analysis just made: the answer of its saving (a repeat of itself only when another flush sent it). */
@@ -59,6 +60,8 @@ export default function App() {
   const onApplication = (a: Application) => {
     if (state.kind === 'done' && a.sessionIds.includes(state.data.sessionId)) setLive(state.data.sessionId, a);
   };
+  useWaited('analysis', state.kind === 'loading' && state.step);
+  useWaited("the companion's copy of the analysis", state.kind === 'done' && state.link === 'waiting' && 'companion');
   /** The address the tab went on to from the analysed page, '' while it is there. */
   const [moved, setMoved] = useState('');
   const busy = useRef(false);

@@ -13,7 +13,7 @@ import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { toLinuxPath, WIN_HOME } from './config.ts';
 import { tr } from '../../shared/i18n.ts';
 
-const FILE = process.env.JOBPANIC_DB ?? (process.env.VITEST ? ':memory:' : path.join(os.homedir(), '.local', 'state', 'jobpanic', 'jobpanic.db'));
+export const FILE = process.env.JOBPANIC_DB ?? (process.env.VITEST ? ':memory:' : path.join(os.homedir(), '.local', 'state', 'jobpanic', 'jobpanic.db'));
 
 // The schema's versions, in order (PRAGMA user_version counts those applied): a change is a new one, never an edit.
 // What links things is in columns, so the database keeps it right: an analysis and a letter belong to one vacancy each

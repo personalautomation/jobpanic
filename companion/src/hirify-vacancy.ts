@@ -2,6 +2,7 @@
 // API with the user's own key (https://api.hirify.me/api/agent/openapi.json), never the site's cookies (Hirify's terms).
 // The contract leaves the answers open; the fields are those Hirify's own CLI reads (npm hirify-cli). The texts of the
 // answers hold contacts: errors carry only fixed words and the status.
+import { timed } from './perf.ts';
 import { tr } from '../../shared/i18n.ts';
 import { type HirifyRead, type HirifyVacancy, hirifyPage, originalOf, plain } from '../../shared/hirify.ts';
 
@@ -29,7 +30,7 @@ export async function call(key: string, path: string, body?: object): Promise<an
   let d: any;
   try {
     const post = body && { method: 'POST', body: JSON.stringify(body) };
-    r = await fetch(API + path, { headers: { authorization: `Bearer ${key}`, accept: 'application/json', ...(post && { 'content-type': 'application/json' }) }, ...post, signal: AbortSignal.timeout(15_000) });
+    r = await timed('Hirify API', () => fetch(API + path, { headers: { authorization: `Bearer ${key}`, accept: 'application/json', ...(post && { 'content-type': 'application/json' }) }, ...post, signal: AbortSignal.timeout(15_000) }));
     d = await r.json().catch(() => null);
   } catch (e) {
     throw new HirifyError((e as Error).name === 'TimeoutError' ? tr('Hirify не ответил за 15 с.', 'Hirify did not answer in 15 s.') : tr('Нет связи с Hirify.', 'No connection to Hirify.'));
@@ -63,7 +64,7 @@ export function textOfPage(html: string): { title: string; text: string } {
  * "Job no longer available" about this very vacancy, or the page's banner); any other failure may be Hirify broken.
  */
 async function fromSite(slug: string): Promise<HirifyRead> {
-  const r = await fetch(hirifyPage(slug), { signal: AbortSignal.timeout(15_000) }).catch(() => null);
+  const r = await timed('Hirify page', () => fetch(hirifyPage(slug), { signal: AbortSignal.timeout(15_000) })).catch(() => null);
   const status = r?.status ?? 0;
   if (status === 410) {
     const body = (await r!.json().catch(() => null)) as { statusMessage?: string; data?: { vacancy_id?: number } } | null;

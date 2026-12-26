@@ -1,4 +1,5 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useWaited } from '../../lib/use-waited.ts';
 import { tr } from '../../../shared/i18n.ts';
 import type { MailQuestions } from '../../../shared/mail.ts';
 import { sameCompany } from '../../../shared/company.ts';
@@ -47,6 +48,8 @@ function DashboardPage() {
   const [arrivals, setArrivals] = useState<string[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  useWaited('vacancies', !data && !error && 'load', { opened: true });
+  useWaited('refresh', busy && 'load');
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('recent');

@@ -1,3 +1,4 @@
+import { addStep } from './perf.ts';
 import { type UserConfig, config } from '../../shared/config.ts';
 import { configFile } from './user-config.ts';
 import fs from 'node:fs';
@@ -162,6 +163,10 @@ interface Timings {
 
 /** Best effort: the analysis is paid and saved already. */
 export function saveTimings(dir: string, t: Timings): void {
+  // Beside the model call, a step of its own (llm.ts).
+  addStep('repeats before', t.matchBeforeMs);
+  addStep('save', t.saveMs);
+  addStep('repeats after', t.matchAfterMs);
   try {
     fs.writeFileSync(path.join(dir, 'timings.json'), JSON.stringify(t, null, 2));
   } catch (e) {

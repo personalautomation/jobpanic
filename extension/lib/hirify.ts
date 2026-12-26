@@ -5,6 +5,7 @@ import { tr } from '../../shared/i18n.ts';
 import { hostOf, isLink, isLinkedIn } from '../../shared/urls.ts';
 import { withLog } from '../../shared/problems.ts';
 import { withDetails } from './problems.ts';
+import { timed } from './perf.ts';
 import { originalOf } from '../../shared/hirify.ts';
 import { type HirifyApplication, telegramUsername } from '../../shared/telegram.ts';
 
@@ -20,12 +21,12 @@ async function call(key: string, path: string, method: 'GET' | 'POST' = 'GET'): 
   let r: Response;
   let d: any;
   try {
-    r = await fetch(API + path, {
+    r = await timed('step', 'Hirify API', () => fetch(API + path, {
       method,
       headers: { authorization: `Bearer ${key}`, accept: 'application/json' },
       credentials: 'omit',
       signal: AbortSignal.timeout(10_000),
-    });
+    }));
     d = await r.json().catch(() => null);
   } catch (e) {
     throw (e as Error).name === 'TimeoutError'

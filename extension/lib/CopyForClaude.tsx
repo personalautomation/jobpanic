@@ -19,7 +19,7 @@ async function report(): Promise<string> {
     navigator.userAgent,
     '',
     ...problems.slice(-10).reverse().map((p) =>
-      [`${p.lastAt}${p.count > 1 ? ` (${p.count} times since ${p.at})` : ''}${p.expected ? ' expected' : ''}`, problemLine(p), p.stack].filter(Boolean).join('\n'),
+      [`${p.lastAt}${p.count > 1 ? ` (${p.count} times since ${p.at})` : ''}${p.expected ? ' expected' : ''}`, problemLine(p), p.stack, p.trail?.length && `before it:\n${p.trail.join('\n')}`].filter(Boolean).join('\n'),
     ),
   ].join('\n');
 }

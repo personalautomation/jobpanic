@@ -6,6 +6,7 @@
 // Its TDLib database (the session) is in ~/.local/share/jobpanic/tdlib (700), the app's api_id and api_hash in
 // ~/.config/jobpanic/telegram.json (600): never in the browser.
 import { type ChildProcess, spawn } from 'node:child_process';
+import { timed } from './perf.ts';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -126,7 +127,7 @@ class Bridge {
     this.touch();
     const id = `r${++this.next}`;
     const { '@type': type, ...rest } = req;
-    return new Promise<Td>((ok, fail) => {
+    return timed(`Telegram ${type}`, () => new Promise<Td>((ok, fail) => {
       const timer = setTimeout(() => {
         this.waiting.delete(id);
         fail(new Error(tr(`Telegram не ответил на ${type}.`, `Telegram did not answer ${type}.`)));
@@ -134,7 +135,7 @@ class Bridge {
       this.waiting.set(id, { ok: (v) => (clearTimeout(timer), ok(v)), fail: (e) => (clearTimeout(timer), fail(e)) });
       // The bridge reads the method from the start of the line, then the id: this order, always.
       this.proc.stdin!.write(`${JSON.stringify({ '@type': type, '@extra': id, ...rest })}\n`);
-    });
+    }));
   }
 
   /** Waits for an update that `fits` (or the time, or the bridge's end). */

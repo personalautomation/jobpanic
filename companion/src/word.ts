@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { timed } from './perf.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import { WIN_HOME, toWindowsPath } from './config.ts';
@@ -159,12 +160,12 @@ function ensureScript(name: string): void {
 function runScript(name: string, file: string, timeoutMs?: number, flags: string[] = []): Promise<string> {
   const who = name.includes('folder') ? tr('Проводник', 'Explorer') : name === 'open-file.ps1' ? 'Windows' : 'Word';
   ensureScript(name);
-  return runPowerShell(['-ExecutionPolicy', 'Bypass', '-File', toWindowsPath(path.join(SCRIPT_DIR, name)), '-Path', toWindowsPath(file), ...flags], who, timeoutMs);
+  return runPowerShell(['-ExecutionPolicy', 'Bypass', '-File', toWindowsPath(path.join(SCRIPT_DIR, name)), '-Path', toWindowsPath(file), ...flags], who, timeoutMs, name);
 }
 
 /** Runs Windows PowerShell and waits: resolves with its output, rejects with "<who>: <error>". */
-export function runPowerShell(args: string[], who: string, timeoutMs = 90_000): Promise<string> {
-  return new Promise((resolve, reject) => {
+export function runPowerShell(args: string[], who: string, timeoutMs = 90_000, script = who): Promise<string> {
+  return timed(`PowerShell ${script}`, () => new Promise<string>((resolve, reject) => {
     const child = spawn(POWERSHELL, ['-NoProfile', '-NonInteractive', ...args], { cwd: '/mnt/c' });
     let out = '';
     let err = '';
@@ -185,7 +186,7 @@ export function runPowerShell(args: string[], who: string, timeoutMs = 90_000): 
       if (code === 0) resolve(out.trim());
       else reject(new Error(`${who}: ${(err || out).replace(/\r/g, '').trim().slice(0, 500)}`));
     });
-  });
+  }));
 }
 
 /**

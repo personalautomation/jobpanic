@@ -1,3 +1,5 @@
+import { MS_HEADER } from '../../shared/perf.ts';
+import { timed } from './perf.ts';
 import type { FormReply } from '../../shared/form-prep.ts';
 import { keepConfig, storedConfig } from './user-config.ts';
 import type { SavedTurn } from '../../shared/chat.ts';
@@ -195,7 +197,14 @@ const inPage = () => typeof document !== 'undefined';
  * whole: logged here). Without a timeout by default: claude -p takes minutes.
  * `wait`: first until the companion runs (`companionUp`); never by sending the request again, which could do it twice.
  */
-export async function request<T>(s: Settings, path: string, body?: unknown, lang: Lang = getLang(), timeoutMs?: number, wait = inPage()): Promise<T> {
+export function request<T>(s: Settings, path: string, body?: unknown, lang: Lang = getLang(), timeoutMs?: number, wait = inPage()): Promise<T> {
+  // Not the logs' own.
+  if (path === '/problems' || path === '/perf') return send<T>(s, path, body, lang, timeoutMs, wait);
+  return timed('request', routeOf(path).route, (parts) => send<T>(s, path, body, lang, timeoutMs, wait, parts));
+}
+
+/** `parts`, for the log of times: waiting for the companion to run, its own work; the rest is the way there and back. */
+async function send<T>(s: Settings, path: string, body: unknown, lang: Lang, timeoutMs: number | undefined, wait: boolean, parts: Record<string, number> = {}): Promise<T> {
   const offline = () =>
     new CompanionOffline(
       ON_PHONE
@@ -209,7 +218,9 @@ export async function request<T>(s: Settings, path: string, body?: unknown, lang
     await logNoAnswer(path, e);
     return withDetails(offline(), { logged: true });
   };
+  const asked = performance.now();
   if (wait && !(await companionUp(s))) throw offline();
+  if (wait) parts.start = performance.now() - asked;
   let res: Response;
   const start = Date.now();
   try {
@@ -225,6 +236,8 @@ export async function request<T>(s: Settings, path: string, body?: unknown, lang
     failedAfter(start);
     throw offline();
   }
+  const its = res.headers?.get(MS_HEADER);
+  if (its) parts.companion = Number(its);
   if (ON_PHONE && res.status === 502) {
     phoneCause = 'companion';
     throw offline();

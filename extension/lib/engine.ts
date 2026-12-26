@@ -34,6 +34,9 @@ import { logProblem, sendProblems, withDetails } from './problems.ts';
 import { type Settings, loadSettings } from './settings.ts';
 import * as store from './store.ts';
 import { CODE } from './version.ts';
+import { logTiming, sendTimings, timed } from './perf.ts';
+import { noted } from './unfinished.ts';
+import { opName } from './engine-client.ts';
 
 // The rules as they were at the build, used until the companion has been reached once.
 const BUILT_IN = Object.fromEntries(RULE_FILES.map((f) => [f, builtInRule(f)])) as Rules;
@@ -116,7 +119,11 @@ const claude = (s: Settings) => new Anthropic({ apiKey: s.apiKey, dangerouslyAll
  */
 function sender(s: Settings, onText: (t: string) => void = () => {}) {
   const client = claude(s);
-  return (params: any) => client.beta.messages.stream(params).on('text', (t) => onText(t)).finalMessage();
+  return (params: any) =>
+    timed('step', `Claude API ${params.model} ${params.output_config?.effort ?? ''}${params.tools ? ' web' : ''}`, (parts) => {
+      const start = performance.now();
+      return client.beta.messages.stream(params).on('text', (t) => ((parts['to the first text'] ??= performance.now() - start), onText(t))).finalMessage();
+    });
 }
 
 /**
@@ -201,7 +208,15 @@ async function searchWebOnce(s: Settings, id: string, v: WebVacancy): Promise<We
 }
 
 // One at a time: what one flush is sending, another must not send too.
-const oneAtATime = oneByOne();
+const queue = oneByOne();
+const oneAtATime = <T>(job: () => Promise<T>): Promise<T> => {
+  const start = performance.now();
+  return queue(() => {
+    const ms = performance.now() - start;
+    if (ms >= 100) logTiming('queue', 'background', ms);
+    return job();
+  });
+};
 
 /**
  * Those whose analysis is not in the queue. The queue is read last: an analysis is there before anything that
@@ -278,9 +293,11 @@ function flushForms(): void {
   ).catch((e) => logProblem('forms not sent', e));
 }
 
-/** Its own failure is not a problem to log: that would start it again. */
-const postProblems = (s: Settings) =>
-  sendProblems(async (problems) => !!(await companion(s, '/problems', { problems, settings: folders(s) }))).catch(() => {});
+/** The problems and the times. Its own failure is not a problem to log: that would start it again. */
+const postProblems = async (s: Settings) => {
+  await sendProblems(async (problems) => !!(await companion(s, '/problems', { problems, settings: folders(s) }))).catch(() => {});
+  await sendTimings(async (timings) => !!(await companion(s, '/perf', { timings, settings: folders(s) }))).catch(() => {});
+};
 
 async function fetchHistory(s: Settings): Promise<boolean> {
   const h = await companion<HistoryData>(s, '/history', folders(s));
@@ -788,7 +805,10 @@ export function aboutRequest(m: EngineRequest): { sessionId?: string; site?: str
   return { ...(sessionId && { sessionId }), ...('page' in m && { site: hostOf(m.page.url) }) };
 }
 
-export async function handle(m: EngineRequest): Promise<unknown> {
+export const handle = (m: EngineRequest): Promise<unknown> =>
+  m.op === 'ping' || m.op === 'problems' ? work(m) : timed('op', opName(m), () => noted(m.op, () => work(m)));
+
+async function work(m: EngineRequest): Promise<unknown> {
   const s = await loadSettings();
   await loadUserConfig();
   setLang(s.uiLanguage);

@@ -1,5 +1,7 @@
 // Step 2 of the search for the original posting: the company's boards on applicant tracking systems (ATS).
 // No model: public APIs, answered within seconds. Runs in the background worker.
+import { siteName } from '../../shared/perf.ts';
+import { timed } from './perf.ts';
 import { titleSimilarity } from '../../shared/similarity.ts';
 import type { BoardRef } from '../../shared/source.ts';
 import { workdayRequest } from '../../shared/workday.ts';
@@ -17,9 +19,11 @@ interface Job {
 
 const TITLE_MATCH = 0.6;
 
+const fetchTimed = (url: string, init: RequestInit) => timed('step', `site ${siteName(url)}`, () => fetch(url, init));
+
 async function getJson(url: string): Promise<any | null> {
   try {
-    const r = await fetch(url, { signal: AbortSignal.timeout(6000), headers: { accept: 'application/json' } });
+    const r = await fetchTimed(url, { signal: AbortSignal.timeout(6000), headers: { accept: 'application/json' } });
     return r.ok ? await r.json() : null;
   } catch {
     return null;
@@ -120,7 +124,7 @@ const BOARDS: Record<string, (b: BoardRef) => Promise<Job[]>> = {
   },
   teamtailor: async ({ slug }) => {
     try {
-      const r = await fetch(`https://${slug}.teamtailor.com/jobs.rss`, { signal: AbortSignal.timeout(6000) });
+      const r = await fetchTimed(`https://${slug}.teamtailor.com/jobs.rss`, { signal: AbortSignal.timeout(6000) });
       if (!r.ok) return [];
       const xml = await r.text();
       return [...xml.matchAll(/<item>[\s\S]*?<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/title>[\s\S]*?<link>([\s\S]*?)<\/link>/g)].map((m) => ({
@@ -140,7 +144,7 @@ async function askWorkday(board: BoardRef, title: string): Promise<Job[] | null>
   const req = workdayRequest(board, title);
   if (!req) return [];
   try {
-    const r = await fetch(req.url, {
+    const r = await fetchTimed(req.url, {
       method: 'POST',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify(req.body),

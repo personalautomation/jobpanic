@@ -13,6 +13,7 @@ import { tr } from '../../shared/i18n.ts';
 import type { AuditEntry } from '../../shared/mail.ts';
 import { withLog } from '../../shared/problems.ts';
 import { rawCost, sumCosts } from '../../shared/price.ts';
+import { timed } from './perf.ts';
 import { CLI_WORKDIR, runClaude } from './llm.ts';
 
 type GmailTool = 'search_threads' | 'get_thread' | 'trash_message' | 'list_labels' | 'create_label' | 'label_message' | 'create_draft' | 'send_message' | 'download_gmail_attachment';
@@ -96,11 +97,12 @@ export function readSaved(r: Returned): Returned {
 
 /** Now and then one run of claude -p starts without the connector while those around it have it: tried once more (never a draft or a letter: no second one). */
 export const gmail: Gmail = async (name, inputs) => {
-  const first = await runGmail(name, inputs);
+  const run = () => timed(`Gmail ${name}`, () => runGmail(name, inputs));
+  const first = await run();
   if (first.hasTool) return first;
   if (name !== 'create_draft' && name !== 'send_message') {
     console.warn(`gmail: ${name}: no connector in this run, tried again`);
-    const second = await runGmail(name, inputs);
+    const second = await run();
     if (second.hasTool) return { ...second, costUsd: sumCosts([first.costUsd, second.costUsd]) };
   }
   throw new Error(tr('Коннектор Gmail недоступен в Claude Code. Откройте claude в WSL и проверьте «claude.ai Gmail» в /mcp.', 'The Gmail connector is not available in Claude Code. Open claude in WSL and check “claude.ai Gmail” in /mcp.'));
