@@ -110,6 +110,7 @@ export const getRevision = () => tx<Revision | undefined>('readonly', (s) => s.k
 
 /** Once in a transaction that changes what `readDashboard` (lib/engine.ts) reads: the pages are told after it. */
 function touch(s: Stores, analyses: boolean, at?: string): void {
+  if (s.touched) return; // once a transaction: none of them mixes the two kinds of `analyses`
   s.touched = true;
   const id = crypto.randomUUID();
   then(s.kv.get('revision'), (old?: Revision) =>
@@ -154,6 +155,7 @@ function put(s: Stores, { data, ...row }: MemoryEntry) {
   s.vacancies.put(row);
   // The companion's copy has no search that is still waiting here.
   then(s.searches.get(stableId(row)), (search?: Search) => s.answers.put({ ...data, ...search?.parts }, row.id));
+  touch(s, true);
 }
 
 /** Only the ids (their keys): the rest is big. */
@@ -174,7 +176,6 @@ export const addAnalysis = (item: Handoff, entry?: MemoryEntry, context?: ChatCo
   tx('readwrite', (s) => {
     s.outbox.put(item);
     if (entry) put(s, entry);
-    if (entry) touch(s, true);
     if (context) s.contexts.put(context, item.clientId);
   });
 
@@ -183,7 +184,6 @@ export const handedOff = (clientId: string, entry?: MemoryEntry) =>
   tx('readwrite', (s) => {
     s.outbox.delete(clientId);
     if (entry) put(s, entry);
-    if (entry) touch(s, true);
   });
 
 /**
@@ -224,10 +224,7 @@ export const dropForm = ({ id, rev }: WaitingForm) =>
   tx('readwrite', (s) => then(s.forms.get(id), (now?: WaitingForm) => now?.rev === rev && s.forms.delete(id)));
 
 export const remember = (entries: MemoryEntry[]) =>
-  tx('readwrite', (s) => {
-    entries.forEach((e) => put(s, e));
-    if (entries.length) touch(s, true);
-  });
+  tx('readwrite', (s) => entries.forEach((e) => put(s, e)));
 
 /** When the analyses made ahead were shown to the user (the companion's shown.json): an attribute of each row. */
 export const putShown = (shown: Record<string, string>) =>

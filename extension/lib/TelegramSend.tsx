@@ -92,16 +92,21 @@ function Letters({ sessionId }: { sessionId: string }) {
       {threads.map((t) => (
         <details key={t.id} open={t.offer}>
           <summary>{fmtDate(t.letters.at(-1)!.at, 'numeric')} · {t.subject}{t.letters.some((l) => l.out) && ` · ↩ ${tr('вы отвечали', 'you answered')}`}</summary>
-          {t.letters.map((l) => (
-            <div key={l.id} className={`tg-message ${l.out ? 'out' : 'in'}`}>
-              <div className="muted">{l.out ? tr('вы', 'you') : l.from} · {fmtDate(l.at, 'numeric')}</div>
-              <div className="text">{l.text}</div>
-            </div>
-          ))}
+          {t.letters.map((l) => <Message key={l.id} out={l.out} from={l.from} at={l.at} text={l.text} />)}
           {t.more && <div className="muted">{tr('Здесь не все письма ветки.', 'Not all of the thread’s letters are here.')}</div>}
           <a href={t.url} target="_blank" rel="noreferrer">{tr('Открыть в Gmail', 'Open in Gmail')}</a>
         </details>
       ))}
+    </div>
+  );
+}
+
+/** One letter or Telegram message. */
+function Message({ out, from, at, text }: { out?: boolean; from: string; at: string; text: string }) {
+  return (
+    <div className={`tg-message ${out ? 'out' : 'in'}`}>
+      <div className="muted">{out ? tr('вы', 'you') : from} · {fmtDate(at, 'numeric')}</div>
+      <div className="text">{text}</div>
     </div>
   );
 }
@@ -113,12 +118,7 @@ function Chat({ thread }: { thread: TelegramThread }) {
       <div className="muted">{tr('Переписка', 'Correspondence')}: {thread.title}</div>
       <div className="tg-chat">
         <div>
-          {thread.messages.map((m) => (
-            <div key={m.id} className={`tg-message ${m.out ? 'out' : 'in'}`}>
-              <div className="muted">{m.out ? tr('вы', 'you') : m.from || thread.title} · {fmtDate(m.at, 'numeric')}</div>
-              <div className="text">{m.text}</div>
-            </div>
-          ))}
+          {thread.messages.map((m) => <Message key={m.id} out={m.out} from={m.from || thread.title} at={m.at} text={m.text} />)}
         </div>
       </div>
     </div>
@@ -144,7 +144,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
   const [drafts, setDrafts] = useState<EmailDraft[]>([]);
   const [letter, setLetter] = useState('');
   const [mailTicked, setMailTicked] = useState<Set<string>>(new Set());
-  const [link, setLink] = useState<string | null>(null);
+  const [link, setLink] = useState('');
   const mail = useAction(sessionId);
   const [mailing, setMailing] = useState<'draft' | 'send'>('draft');
   // The user may go to another vacancy while it is being sent: a failure is then told by a dialog, there is no place for it here.
@@ -242,10 +242,10 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
       setMailTicked(new Set());
     }));
   };
-  const linkPart = link !== null && !mailed && !sent.length && !onCompanySite(link) && <CompanyLink sessionId={sessionId} link={link} onAdded={relinked} />;
+  const linkPart = !mailed && !sent.length && !onCompanySite(link) && <CompanyLink sessionId={sessionId} link={link} onAdded={relinked} />;
   const drafted = new Set(drafts.flatMap((d) => d.to));
   // A letter sent is said even when the connector gave no link to it.
-  const letters = drafts.filter((d) => (mailed ? d.sent : d.url)).map((d) => <div key={d.draftId} className="small">{d.url ? <a href={d.url} target="_blank" rel="noreferrer">{d.sent ? `📨 ${tr('Открыть отправленное письмо', 'Open the letter sent')}` : `✉ ${tr('Открыть черновик', 'Open the draft')}`}</a> : `📨 ${tr('Письмо отправлено', 'Letter sent')}`} · {d.to.join(', ')}{!d.sent && d.link !== undefined && link !== null && d.link !== link && <span className="no"> ⚠ {d.link ? tr('в черновике другая ссылка на вакансию', 'the draft has another link to the vacancy') : tr('в черновике нет ссылки на вакансию', 'the draft has no link to the vacancy')}</span>}</div>);
+  const letters = drafts.filter((d) => (mailed ? d.sent : d.url)).map((d) => <div key={d.draftId} className="small">{d.url ? <a href={d.url} target="_blank" rel="noreferrer">{d.sent ? `📨 ${tr('Открыть отправленное письмо', 'Open the letter sent')}` : `✉ ${tr('Открыть черновик', 'Open the draft')}`}</a> : `📨 ${tr('Письмо отправлено', 'Letter sent')}`} · {d.to.join(', ')}{!d.sent && d.link !== undefined && d.link !== link && <span className="no"> ⚠ {d.link ? tr('в черновике другая ссылка на вакансию', 'the draft has another link to the vacancy') : tr('в черновике нет ссылки на вакансию', 'the draft has no link to the vacancy')}</span>}</div>);
   const emailPart = mailed ? <div className="telegram-send">{letters}</div> : emails.length > 0 && (
     <div className="telegram-send">
       <div className="row">

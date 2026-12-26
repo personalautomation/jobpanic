@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { type PostProcessed, withArticle } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
-import { onCompanySite, shareable, withoutRole } from '../../shared/urls.ts';
+import { onCompanySite, shareable, vacancyLinks, withoutRole } from '../../shared/urls.ts';
 import { type AuditEntry, isGmail } from '../../shared/mail.ts';
 import { type TelegramChatKind, type TelegramContact, type TelegramSent, telegramUsername } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
@@ -94,7 +94,7 @@ export const vacancyFileText = (folder: string): string => vacancyText(folder) ?
  * (a vacancy made from a letter offering it: the recruiter's own letter, and the address names the user's mailbox).
  */
 export const vacancyLink = (app: Pick<Application, 'mainUrl' | 'urls'>): string => {
-  const links = [app.mainUrl?.url, ...app.urls].filter((u): u is string => !!u && !isGmail(u));
+  const links = vacancyLinks(app).filter((u) => !isGmail(u));
   return shareable(withoutRole(links.find(onCompanySite) ?? links[0] ?? ''));
 };
 

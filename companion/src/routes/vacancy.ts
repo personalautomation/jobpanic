@@ -131,12 +131,13 @@ export function vacancyRoutes(app: Hono) {
   /** "Дубль" of a repeat in the panel or the Hirify window: the page shown becomes an address of that vacancy's folder. */
   app.post('/sessions/:id/address', jsonOr400(async (c) => {
     const s = await bodyOf<Folders & { url?: string }>(c);
-    const { ref } = vacancyById(s, c.req.param('id')!);
+    const { ref, apps } = vacancyById(s, c.req.param('id')!);
     if (!ref) return { application: null };
+    const url = typeof s.url === 'string' && namesOneJob(s.url) ? s.url : '';
     // One address finds one folder: two vacancies with it are the user's to join.
-    const other = typeof s.url === 'string' && listApplications(rootDirOf(s)).find((a) => a.folder !== ref.folder && hasAddress(a, canonicalUrl(s.url!)));
+    const other = apps.find((a) => a.folder !== ref.folder && hasAddress(a, canonicalUrl(url)));
     if (other) throw new Error(tr(`Эта ссылка уже у другой вакансии: ${other.app.company}, ${other.app.title}. Если это она же, свяжите их: «Та же, что…».`, `Another vacancy has this link already: ${other.app.company}, ${other.app.title}. If it is the same one, join them: “The same as…”.`));
-    const application = typeof s.url === 'string' && namesOneJob(s.url) ? await inFolderOrder(ref.folder, async () => addAddress(ref, s.url!, sessionsDirOf(s))) : ref.app;
+    const application = url ? await inFolderOrder(ref.folder, async () => addAddress(ref, url, sessionsDirOf(s))) : ref.app;
     return { application: withWindowsFolder(ref.folder, application) };
   }));
 

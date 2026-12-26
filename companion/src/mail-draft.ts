@@ -101,6 +101,12 @@ export function draftLetter(processed: PostProcessed, url: string, given: string
   };
 }
 
+/** The letter as it goes out, and as the panel shows it, with the vacancy's `link` in it. */
+export function letterOf(processed: PostProcessed, app: Application, emails: EmailContact[], offer?: MailOffer) {
+  const link = vacancyLink(app);
+  return { link, ...(offer ? replyLetter(processed, offer, app.title, link) : draftLetter(processed, link, app.title, emails)) };
+}
+
 const ENTITIES: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&amp;': '&' };
 const THREADS = 10;
 
@@ -161,8 +167,7 @@ export async function makeDraft(ref: ApplicationRef, processed: PostProcessed, t
     return refuse(messageOf(e));
   }
 
-  const link = vacancyLink(app);
-  const letter = offer ? replyLetter(processed, offer, app.title, link) : draftLetter(processed, link, app.title, emails);
+  const letter = letterOf(processed, app, emails, offer);
   // Claude Code puts the file in by this reference when the call runs: its bytes never pass through the model. It attaches
   // only a file it may read, within its working folder (one on /mnt/c is refused, 2026-12-04): a copy there, for the call.
   const bytes = fs.readFileSync(file); // after `before`: what Word saved
@@ -203,7 +208,7 @@ export async function makeDraft(ref: ApplicationRef, processed: PostProcessed, t
     audit('gmail', [line(error)]);
     throw new Error(error);
   }
-  const draft: EmailDraft = { to: recipients, draftId: data.id, url: data.viewUrl ?? '', at: now().toISOString(), link, ...(send && { sent: true as const }) };
+  const draft: EmailDraft = { to: recipients, draftId: data.id, url: data.viewUrl ?? '', at: now().toISOString(), link: letter.link, ...(send && { sent: true as const }) };
   audit('gmail', [{ ...line(), at: draft.at, ok: true, url: draft.url, to: recipients.join(', ') }]);
   try {
     updateApplication(ref.folder, (a) => {
