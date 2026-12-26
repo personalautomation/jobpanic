@@ -503,7 +503,7 @@ function prepDeps(s: Settings): PrepDeps {
 
 /** In the background, Chrome kept awake meanwhile. */
 function prepLater(s: Settings): void {
-  void keepAwake(() => prepareForms(s, prepDeps(s))).catch((e) => logProblem('forms not prepared', e));
+  void keepAwake(() => noted('forms', () => prepareForms(s, prepDeps(s)))).catch((e) => logProblem('forms not prepared', e));
 }
 
 /** The timer and the Hirify window: the analyses made ahead by the companion first, then their forms. */
@@ -773,7 +773,7 @@ export function serveChat(port: { postMessage: (m: ChatReply) => void; onMessage
     try {
       const s = await loadSettings();
       setLang(s.uiLanguage);
-      reply({ turn: await keepAwake(() => askChat(s, m.id, m.question, (delta) => reply({ delta }))) });
+      reply({ turn: await keepAwake(() => noted('chat', () => askChat(s, m.id, m.question, (delta) => reply({ delta })))) });
       flushLater();
     } catch (e) {
       await logProblem('chat', e, { sessionId: m.id });

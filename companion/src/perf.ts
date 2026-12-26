@@ -5,14 +5,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { MiddlewareHandler } from 'hono';
 import { routePath } from 'hono/route';
-import { MS_HEADER, TRAIL, type Timing, rounded, trailLine } from '../../shared/perf.ts';
+import { MS_HEADER, QUIET, SLOW_MS, TRAIL, type Timing, rounded, trailLine } from '../../shared/perf.ts';
 
 interface Running { parts: Record<string, number>; done: boolean }
 const current = new AsyncLocalStorage<Running>();
 
-/** Asked every second or by the logs themselves: written only when slow. */
-const QUIET = ['/health', '/perf', '/problems', '/mail/progress', '/hirify/item', '/app/*'];
-const SLOW_MS = 200;
 const MAX_BYTES = 10_000_000;
 
 /** Set by the server's start: tests and scripts write nothing. */

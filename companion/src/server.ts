@@ -152,11 +152,12 @@ const mine = (() => {
 })();
 backupOnExit();
 startPerf(() => rootPathOf(savedSettings() ?? {}));
-// Beside the database, so that a test companion has its own.
-watchCrashes(path.join(path.dirname(FILE), 'running.json'), ({ at = new Date().toISOString(), ...ended }) =>
-  saveProblems(rootDir, [{ at, lastAt: at, count: 1, expected: false, where: 'companion', build: VERSION.commit, ...ended }]));
 
 serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, (i) => {
+  // Only with the port ours: a second companion started beside a running one ends without a word to its state or the log.
+  // Beside the database, so that a test companion has its own.
+  watchCrashes(path.join(path.dirname(FILE), 'running.json'), ({ at = new Date().toISOString(), ...ended }) =>
+    saveProblems(rootDir, [{ at, lastAt: at, count: 1, expected: false, where: 'companion', build: VERSION.commit, ...ended }]));
   console.log(`JobPanic companion on http://localhost:${i.port}, sessions: ${sessionsDirOf(settings)}`);
   // Analyses whose folder was deleted by hand are forgotten (one listing of the sessions folder), with the port open.
   if (mine) {

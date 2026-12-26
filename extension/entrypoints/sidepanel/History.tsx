@@ -110,7 +110,6 @@ export function History({ onApplied }: { onApplied: (a: Application) => void }) 
   const [list, setList] = useState<HistoryList | null>(null);
   const stateOf = useVacancyStates(list);
   const [error, setError] = useState('');
-  useWaited('history', !list && !error && 'load');
   // Only the newest answer counts: one asked for before a click would show the old mark again.
   const asked = useRef(0);
   const load = useCallback((refresh: boolean) => {
@@ -140,9 +139,11 @@ export function History({ onApplied }: { onApplied: (a: Application) => void }) 
     change(s, { applicationStatus: a?.status ?? null });
     if (a) onApplied(a);
   };
+  const loading = !list || (!list.rows.length && list.link === 'waiting');
+  useWaited('history', loading && !error && 'load', { failed: !!error });
   // Above the list: what the browser has stays usable when the companion answers with an error.
   const failed = error && <ErrorBanner message={error} />;
-  if (!list || (!list.rows.length && list.link === 'waiting')) return failed || <p className="muted">{tr('Загружаю…', 'Loading…')}</p>;
+  if (loading) return failed || <p className="muted">{tr('Загружаю…', 'Loading…')}</p>;
   // Behind the marks still waiting: the folder an interview needs may come from one of them.
   const queued = (s: SessionMeta) => !!s.queued || list.waiting > 0;
   const note = (

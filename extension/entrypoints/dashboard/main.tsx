@@ -48,8 +48,8 @@ function DashboardPage() {
   const [arrivals, setArrivals] = useState<string[] | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  useWaited('vacancies', !data && !error && 'load', { opened: true });
-  useWaited('refresh', busy && 'load');
+  useWaited('vacancies', !data && !error && 'load', { opened: true, failed: !!error });
+  useWaited('refresh', busy && 'load', { failed: !!error });
   const [filter, setFilter] = useState<Filter>('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('recent');

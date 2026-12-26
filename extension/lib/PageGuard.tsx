@@ -2,6 +2,7 @@ import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { tr } from '../../shared/i18n.ts';
 import { errorText, withLog } from '../../shared/problems.ts';
 import { ErrorBanner } from './CopyForClaude.tsx';
+import { watchPage } from './perf.ts';
 import { logProblem, withDetails } from './problems.ts';
 
 /** An error while drawing would leave the page empty: it is logged with the components it was in, and said instead. */
@@ -9,6 +10,8 @@ export class PageGuard extends Component<{ children: ReactNode }, { broken: bool
   override state = { broken: false };
 
   static getDerivedStateFromError = () => ({ broken: true });
+
+  override componentDidMount = () => watchPage();
 
   override componentDidCatch(e: unknown, { componentStack }: ErrorInfo) {
     const within = [...(componentStack ?? '').matchAll(/^\s+at (\w+)/gm)].slice(0, 6).map((m) => m[1]).join(' < ');

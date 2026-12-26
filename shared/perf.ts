@@ -23,6 +23,10 @@ export interface Timing {
   during?: string[];
 }
 
+/** Asked again and again, or by the logs themselves: in the log only when slow (`SLOW_MS`). */
+export const QUIET = ['/health', '/perf', '/problems', '/mail/progress', '/hirify/item', '/hirify/status', '/app/*', 'formsStatus'];
+export const SLOW_MS = 200;
+
 /** The companion's own time of a request, in its answer. */
 export const MS_HEADER = 'x-jobpanic-ms';
 

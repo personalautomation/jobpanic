@@ -219,7 +219,7 @@ function backupSoon(): void {
 
 /** systemd stops the companion with SIGTERM: the last changes are copied first. */
 export function backupOnExit(): void {
-  for (const signal of ['SIGTERM', 'SIGINT'] as const)
+  for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const)
     process.once(signal, () => {
       try {
         if (dirty) backup();

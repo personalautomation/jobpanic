@@ -63,7 +63,6 @@ function Vacancy() {
     history(false).then((h) => setMailbox(h.rows.flatMap((r) => r.mail ?? [])), (e) => logProblem('mailbox not known', e));
   }, []);
   const [error, setError] = useState('');
-  useWaited('vacancy', !v && !error && 'load', { opened: true });
   const [problems, setProblems] = useState<string[]>([]);
   const [tool, setToolOnly] = useState<string | null>(null);
   // The note, once opened, stays (hidden while another tool is): what is typed is kept. The others start anew at each opening.
@@ -95,6 +94,9 @@ function Vacancy() {
   useEffect(() => void load(), [load]);
   // The marks made meanwhile go first (the background sends what waits, then reads the history): the companion's answer has them then.
   const off = useCompanionBack(offline, () => history(true).catch(() => undefined).then(load));
+  // Off, the page waits for the companion a while before it says so.
+  const failed = !!error && !v && (!offline || off);
+  useWaited('vacancy', !v && !failed && 'load', { opened: true, failed });
   // With the companion and a folder: the chats and contacts linked to it, read again when they change.
   const linked = v?.statusAt === undefined ? v?.application?.telegram : undefined;
   const decisionIds = v ? [ID, ...v.analyses.flatMap(analysisIds)].filter(Boolean) : [];
@@ -105,7 +107,7 @@ function Vacancy() {
   const stateOf = useVacancyStates(v);
   const state = v ? stateOf(...vacancyIds) : undefined;
   const telegram = useTelegramThreads(ID, linked && (linked.chats?.length || linked.contacts?.length) ? JSON.stringify([linked.chats?.map((c) => c.chatId), linked.contacts]) : null);
-  if (error && !v && (!offline || off)) return <div className="vacancy-page"><ErrorBanner message={error} /></div>;
+  if (failed) return <div className="vacancy-page"><ErrorBanner message={error} /></div>;
   if (!v) return <div className="vacancy-page muted">{tr('Загружаю…', 'Loading…')}</div>;
   const a = v.application;
   // Searched in the user's mailbox, as the saved letters' links are (of any vacancy): account 0 of the browser may be another one.

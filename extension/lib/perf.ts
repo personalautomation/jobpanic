@@ -1,6 +1,6 @@
 // The extension's part of the log of times (shared/perf.ts). Every page and the background keep theirs for 2 s, then add
 // them to storage.local; the background sends them to the companion with the queue (sendTimings in engine.ts).
-import { TRAIL, type Timing, rounded, trailLine } from '../../shared/perf.ts';
+import { QUIET, SLOW_MS, TRAIL, type Timing, rounded, trailLine } from '../../shared/perf.ts';
 import type { Problem } from '../../shared/problems.ts';
 import { ON_PHONE } from './platform.ts';
 
@@ -20,7 +20,7 @@ export const trail = (): string[] => [
 
 export function place(): Problem['where'] {
   if (typeof document === 'undefined') return 'background';
-  const page = globalThis.location?.pathname.slice(1).replace('.html', '');
+  const page = globalThis.location?.pathname.split('/').at(-1)!.replace('.html', '');
   return page === 'sidepanel' ? 'panel' : (['chat', 'vacancy', 'dashboard', 'hirify', 'waiting'] as const).find((p) => p === page) ?? 'options';
 }
 
@@ -52,7 +52,7 @@ export function logTiming(kind: Timing['kind'], what: string, ms: number, more: 
 }
 
 /** Logs how long the job took (`parts`: filled in by it); shorter than `from` ms is left out. */
-export async function timed<T>(kind: Timing['kind'], what: string, job: (parts: Record<string, number>) => Promise<T>, from = 0): Promise<T> {
+export async function timed<T>(kind: Timing['kind'], what: string, job: (parts: Record<string, number>) => Promise<T>, from = QUIET.includes(what) ? SLOW_MS : 0): Promise<T> {
   const start = performance.now();
   const parts: Record<string, number> = {};
   const mine = { at: new Date().toISOString(), kind, what };
@@ -81,7 +81,7 @@ export async function sendTimings(send: (list: Timing[]) => Promise<boolean>): P
   });
 }
 
-/** A page: from its opening to its first render, and its freezes. */
+/** A page just drawn for the first time: the time since its opening, and its freezes. */
 export function watchPage(): void {
   logTiming('open', 'page', performance.now());
   addEventListener('pagehide', () => void keep());

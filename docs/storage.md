@@ -17,7 +17,7 @@ from WSL (reading the ~200 vacancy folders' `application.json` took a second a r
   `chat.json`, `chat.md`, `feedback.md`); a vacancy folder its resume files (`old\` too) and `changes.md`. Then what is made to be read or
   edited: the configuration
   (`config\jobpanic.json`, docs/config.md), the problem log (`logs\problems.json`) and the log of times (`logs\perf.jsonl`), the settings and secrets in
-  `~/.config/jobpanic` (never copied to Documents).
+  `~/.config/jobpanic` (never copied to Documents), and beside the database `running.json`, the running companion's last state (companion/src/crash.ts).
 
 How it works:
 - Only the companion writes it, one process; `node:sqlite` is synchronous, so a read-change-write is never split, and

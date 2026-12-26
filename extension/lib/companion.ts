@@ -146,10 +146,10 @@ export function companionError(path: string, status: number, data: { error?: str
 
 /**
  * The companion is there, but gave no answer in time, or one that cannot be read. The caller goes on as when it is
- * off; here it is logged as a problem. Not for /problems: the log would send itself again and again.
+ * off; here it is logged as a problem. Not for /problems and /perf: the logs would send themselves again and again.
  */
 async function logNoAnswer(path: string, e: unknown): Promise<void> {
-  if (path === '/problems') return;
+  if (path === '/problems' || path === '/perf') return;
   const { route, sessionId } = routeOf(path);
   const name = e instanceof Error ? e.name : 'empty';
   await logProblem('no answer from the companion', withLog(new Error(), `${route}: ${name === 'TimeoutError' ? 'not in time' : `unreadable (${name})`}`), { sessionId });

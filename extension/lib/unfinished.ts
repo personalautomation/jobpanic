@@ -4,7 +4,7 @@ import { ON_PHONE } from './platform.ts';
 import { logProblem } from './problems.ts';
 
 const KEY = 'unfinished';
-const LONG = ['analyze', 'web', 'prepIn', 'answerIn', 'urlId'];
+const LONG = ['analyze', 'web', 'prepIn', 'answerIn', 'urlId', 'chat', 'forms'];
 const running = new Map<number, { op: string; since: string }>();
 let next = 0;
 

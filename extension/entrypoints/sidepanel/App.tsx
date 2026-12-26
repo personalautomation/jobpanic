@@ -60,7 +60,7 @@ export default function App() {
   const onApplication = (a: Application) => {
     if (state.kind === 'done' && a.sessionIds.includes(state.data.sessionId)) setLive(state.data.sessionId, a);
   };
-  useWaited('analysis', state.kind === 'loading' && state.step);
+  useWaited('analysis', state.kind === 'loading' && state.step, { failed: state.kind === 'error' });
   useWaited("the companion's copy of the analysis", state.kind === 'done' && state.link === 'waiting' && 'companion');
   /** The address the tab went on to from the analysed page, '' while it is there. */
   const [moved, setMoved] = useState('');

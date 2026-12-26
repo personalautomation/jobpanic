@@ -87,7 +87,7 @@ export function HirifyWindow() {
   const [live, setLiveMap] = useState<Record<string, Application | null>>({});
   const [markError, setMarkError] = useState('');
   const started = useRef(new Set<string>());
-  useWaited('queue', !items && !error && 'load', { opened: true });
+  useWaited('queue', !items && !error && 'load', { opened: true, failed: !!error });
 
   useEffect(() => {
     void (async () => {
@@ -382,7 +382,7 @@ export function HirifyWindow() {
 
   // The vacancy shown, analysed and not decided here (a view is no outcome), holds the window (lib/decision.ts).
   const shownState = item ? entries[itemKey(item)]?.state : undefined;
-  useWaited('analysis', shownState?.kind === 'loading' && shownState.step, { key: item && itemKey(item) });
+  useWaited('analysis', shownState?.kind === 'loading' && shownState.step, { key: item && itemKey(item), failed: shownState?.kind === 'error' });
   shownRef.current = shownState;
   const outcome = item ? decided[itemKey(item)] : undefined;
   const holdIds = shownState?.kind === 'done' ? analysisIds(shownState.data) : [];

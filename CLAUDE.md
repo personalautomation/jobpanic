@@ -31,7 +31,7 @@ not shown to the user. Only about this vacancy: the context gets nothing from ou
 - `companion/` Node (Hono, run with plain `node`, type stripping) on `127.0.0.1:7878`, systemd user
   service `jobpanic-companion`. Builds the prompt, calls Claude (`claude -p` on the subscription or the
   Anthropic API), saves the session, opens follow-up chats (`src/launch.ts`). `src/server.ts` is the app's setup (middleware,
-  `/health`, `/problems`, start); the routes are in `src/routes/*.ts` by group, their shared helpers in `src/routes/common.ts`.
+  `/health`, `/problems`, `/perf`, start); the routes are in `src/routes/*.ts` by group, their shared helpers in `src/routes/common.ts`.
 - `android/` the phone's own app (Kotlin; docs/android.md), built by `android/build.sh`.
 - `shared/` what the companion and the extension must do the same way: `config.ts` (the user's configuration: profile,
   questions, master resumes, Gmail label, answers for forms; `default-config.ts` the first one), `analysis.ts` (JSON schema, question wording,
@@ -132,7 +132,7 @@ place, build, action, error, status and session. Report errors with `logProblem(
 An error is logged once, where it happened (`logged`: the page only shows the background's). `expected: true` (companion
 off, old background, a guard such as "open a job page") stays out of Chrome's error list. A refused connection is not
 logged by the background; an answer of the companion that is late (15 s there) or unreadable still counts as "off" but
-is a problem, except for `/problems` itself. Never private data in it: no key, vacancy, prompt, answer or chat,
+is a problem, except for `/problems` and `/perf`, the logs' own. Never private data in it: no key, vacancy, prompt, answer or chat,
 of a page only its host (`shared/problems.ts`). An error whose text quotes the page or the model needs `withLog`; without
 an HTTP status, one that mentions JSON is hidden by itself, whatever its name, as is the text of an error event in the API's stream (the
 Anthropic SDK rewraps errors; create its client only with `claude()` in `engine.ts`, which turns off its console output).
@@ -144,7 +144,8 @@ is one line with the route, the status and the cause, except for those two and t
 (`QUOTING_ROUTES` in server.ts: `/url-id`, `/history`, `/hirify/item`, `/sessions/:id/vacancy`, `/sessions/:id/notes`, `/sessions/:id/edit`, `/sessions/:id/telegram/messages`, `/sessions/:id/telegram/with`, `/sessions/:id/hirify/cover`, `/forms/answer`, `/audit`, `/mail/*`): of them only its kind (`Error EACCES`). "🐞 Скопировать для
 Claude" next to an error (every error banner is `ErrorBanner` of lib/CopyForClaude.tsx; a short error text beside a button has none, the user's decision, 2026-12-09) copies the versions, the settings without the key and the latest entries. The build is not
 minified, so stacks have function names. In tests against a separate companion set `rootDir` in the extension's
-settings too: its default is the user's real folder; and `JOBPANIC_DB` (its own database: docs/storage.md).
+settings too: its default is the user's real folder; `JOBPANIC_DB` (its own database: docs/storage.md), and a `HOME` of its own: its own logs go to the root in
+`~/.config/jobpanic/settings.json`, which every extension that syncs with it overwrites (a new Chrome profile asks port 7878 first, before any setting).
 
 An entry has a `trail`: the last 15 pieces of work before it and what was still running (from the log of times). Crashes: a page that breaks
 while drawing says so instead of going empty (`lib/PageGuard.tsx`, "page not drawn", with the components); long work of the background cut off when Chrome stops
