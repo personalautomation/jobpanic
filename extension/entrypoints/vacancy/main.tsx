@@ -458,14 +458,16 @@ const SENT_OUTCOMES: UserOutcome[] = ['gone', 'withdrawn', 'offer'];
 
 /** `target.keys`: the vacancy's addresses and analyses, any of which may carry the user's outcome; `state`: its row (lib/dashboard.ts). */
 /**
- * The buttons at the top, in three groups (the user's decision, 2026-12-17): the next step (filled), what opens elsewhere
+ * The buttons at the top, in three groups (the user's decision, 2026-12-17): the next step, what opens elsewhere
  * (quiet links), and the vacancy's outcome (one at a time, to the right; `join`: «🔗 Та же, что…» among them).
  */
 function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: SavedVacancy; state: Vacancy | null | undefined; target: Target; onChange: (a: Application) => void; reload: () => void; setMarkTo: (kind: Mark['kind'], value: boolean) => Promise<void>; join: ReactNode }) {
   const app = v.application;
   const { keys, online: here } = target;
   // The folder's at once; the browser's, when newer, once read.
-  const [outcome, setOutcome] = useState<UserOutcome | undefined>(app?.outcome?.kind);
+  const [last, setOutcome] = useState<UserOutcome | undefined>(app?.outcome?.kind);
+  // Not one its row says is over ("Taken down", then applied after all: `resolve` in lib/dashboard.ts).
+  const outcome = state && state.userOutcome?.kind === last && state.resolution !== last ? undefined : last;
   const key = keys.join(' ');
   // Set elsewhere too (the outcomes above, the dashboard): read again.
   const marksChanged = useMarksTick();

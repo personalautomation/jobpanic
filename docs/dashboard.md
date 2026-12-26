@@ -18,8 +18,8 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   main link, the folder's path and the addresses; one row of actions in three groups — the next step (📄 Резюме filled, ↗ Откликнуться,
   📨 Откликнулся, the two switches below), what opens elsewhere as quiet links (📂 Папка, Hirify ↗, Продолжить в Claude, 💬 Чат), and
   "Итог:" to the right (❌ Отказ, the outcomes, «🔗 Та же, что…»). A mark, an outcome or a switch already set is filled, with ✓ in place
-  of its icon (a mark in the lists pale green; the table's, an icon alone, has ✓ before it); an outline = suggested (the user, 2026-12-26; no text or line added for it).
-  Tabs, tools and filters keep their blue outline: nothing is suggested there. 📨 Откликнулся is there while the application's status is not
+  of its icon (a mark in the lists pale green; the table's, an icon alone, has ✓ before it); a green or pulsing orange outline = suggested (the user, 2026-12-26).
+  An outcome no longer in effect (a later sending, interview or refusal) is not shown as set. 📨 Откликнулся is there while the application's status is not
   sent; once the user set or took back the mark (`appliedChangedAt`) that status alone decides, not the dashboard's row (which may lag).
   Below, two columns from 1100 px: the main analysis's answers as in the side panel (the user's request, 2026-12-17: the
   groups, a line each with its justification under it, disputable; `Answers` in sidepanel/Analysis.tsx; the companion and the browser's
