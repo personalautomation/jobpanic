@@ -7,7 +7,7 @@ import type { CvTemplate, PostProcessed } from '../../shared/analysis.ts';
 import type { CvDiff, SentBefore } from '../../shared/company.ts';
 import { LANG_HEADER, type Lang, getLang, tr } from '../../shared/i18n.ts';
 import type { EmailContact, HirifyApplication, HirifyQueue, EmailDraft, TelegramChatLink, TelegramContact, TelegramThread, TelegramLogin, TelegramSent, TelegramStatus } from '../../shared/telegram.ts';
-import type { LetterMeeting, MailAnswer, MailAudit, MailCheck, MailOffer, MailProgress, MailQuestion, MailQuestions, MailRef, MailSearch, SavedLetter, VacancyEmail } from '../../shared/mail.ts';
+import type { LetterMeeting, MailAnswer, MailAudit, MailCheck, MailOffer, MailProgress, MailQuestion, MailQuestions, MailRef, MailSearch, MailThread, SavedLetter, VacancyEmail } from '../../shared/mail.ts';
 import type { ManualAdded, ManualApplication, ManualChoice } from '../../shared/manual.ts';
 import type { ApplicationStatus, HandMeeting, Mark, Markable, Outcome, Turn } from '../../shared/marks.ts';
 import type { Note } from '../../shared/notes.ts';
@@ -458,7 +458,7 @@ export const telegramLogout = (s: Settings) => request<TelegramStatus>(s, '/tele
 
 /** The vacancy's Telegram contacts (those in its text, with the kind of each chat when signed in), and those already sent to. */
 export const telegramContacts = (s: Settings, id: string) =>
-  inSession<{ contacts: TelegramContact[]; telegramError: string; sent: TelegramSent[]; caption: string; emails: EmailContact[]; drafts: EmailDraft[]; letter: string }>(s, id, 'telegram', {}, TELEGRAM_MS);
+  inSession<{ contacts: TelegramContact[]; telegramError: string; sent: TelegramSent[]; caption: string; emails: EmailContact[]; drafts: EmailDraft[]; letter: string; link: string }>(s, id, 'telegram', {}, TELEGRAM_MS);
 /** The dashboard's 🗑: the vacancy's folder and every analysis of it move to <root>\\deleted. */
 export const deleteVacancy = (s: Settings, ids: string[]) => request<{ to: string; folder: boolean; sessions: string[] }>(s, '/vacancy/delete', { ...folders(s), ids });
 /** The vacancy's data changed by hand on its page: lists are whole. */
@@ -526,6 +526,8 @@ export const setOutcomeIn = (s: Settings, id: string, change: { outcome?: Outcom
   inSession<{ application: Application }>(s, id, 'outcome', change);
 /** One Gmail draft of the application (the resume attached) to the ticked addresses; never sent. */
 export const emailDraft = (s: Settings, id: string, to: string[]) => inSession<{ draft: EmailDraft }>(s, id, 'email/draft', { to }, 300_000);
+/** The letters there are with the vacancy's e-mail addresses (a run of Claude: seconds). */
+export const emailWith = (s: Settings, id: string) => inSession<{ threads: MailThread[] }>(s, id, 'email/with', {}, 300_000);
 /** The letter itself, sent at once; marks the application sent. */
 // No time limit: Word and the Gmail run may take longer than any wait here, and the letter goes out whatever the panel does.
 export const emailSend = (s: Settings, id: string, to: string[]) => inSession<{ draft: EmailDraft; application: Application }>(s, id, 'email/send', { to });

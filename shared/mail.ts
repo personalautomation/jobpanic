@@ -44,6 +44,16 @@ export interface MailOffer {
   decided?: string;
 }
 
+/** A thread with the addresses an application goes to, shown under its button: each letter's beginning, the oldest first. */
+export interface MailThread {
+  id: string;
+  url: string;
+  subject: string;
+  letters: { id: string; at: string; out: boolean; from: string; text: string }[];
+  /** When the user answered this very letter offering the job already. */
+  answeredAt?: string;
+}
+
 /** The address of a thread as a vacancy's: `#all/<thread id>` (Gmail opens a thread by its first letter's id). */
 export const offerUrl = (mailbox: string, threadId: string): string => gmailUrl(mailbox, `all/${threadId}`);
 

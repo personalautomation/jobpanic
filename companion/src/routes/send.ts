@@ -10,7 +10,7 @@ import type { MailOffer } from '../../../shared/mail.ts';
 import type { TelegramLogin } from '../../../shared/telegram.ts';
 import { TelegramError, telegramChats, telegramLogin, telegramThreads, telegramLogout, telegramSender, telegramStatus } from '../telegram.ts';
 import { autoTelegram, caption, linkedUsernames, sendApplication, telegramContacts, vacancyFileText, vacancyLink } from '../telegram-send.ts';
-import { draftLetter, makeDraft, replyLetter, vacancyEmails } from '../mail-draft.ts';
+import { correspondence, draftLetter, makeDraft, replyLetter, vacancyEmails } from '../mail-draft.ts';
 import { gmail } from '../gmail.ts';
 import { applicationOf } from '../cv.ts';
 import { saveAndCloseDocument } from '../word.ts';
@@ -77,10 +77,10 @@ export function sendRoutes(app: Hono) {
         await Promise.all(contacts.map(async (t) => (t.chat = await fromTelegram(sender.resolve(t.username), 8000).then((r) => r.chat, (e) => (e instanceof TelegramError && e.code === 400 ? 'missing' as const : 'unknown' as const)))));
     }
     const emails = vacancyEmails(processed, vacancyText, ref.app, offer);
-    const letter = offer ? replyLetter(processed, offer) : draftLetter(processed, vacancyLink(ref.app), ref.app.title, emails);
+    const letter = offer ? replyLetter(processed, offer, vacancyLink(ref.app)) : draftLetter(processed, vacancyLink(ref.app), ref.app.title, emails);
     return {
       contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text,
-      emails, drafts: ref.app.emailDrafts ?? [], letter: `${letter.subject}\n\n${letter.body}`,
+      emails, drafts: ref.app.emailDrafts ?? [], letter: `${letter.subject}\n\n${letter.body}`, link: vacancyLink(ref.app),
     };
   }));
 
@@ -95,6 +95,13 @@ export function sendRoutes(app: Hono) {
       return send ? { draft, application: markSent(ref, draft.at) } : { draft };
     }));
   }
+
+  /** The letters there are with the vacancy's e-mail addresses, shown under the "Send" button (reading only, nothing saved). */
+  app.post('/sessions/:id/email/with', jsonOr400(async (c) => {
+    const { ref, processed, offer } = telegramTarget(await bodyOf<Folders>(c), c.req.param('id')!);
+    const emails = vacancyEmails(processed, vacancyFileText(ref.folder), ref.app, offer).map((e) => e.address);
+    return { threads: emails.length ? await correspondence(emails, gmail, offer) : [] };
+  }));
 
   /** Sends the application in Telegram to the ticked contacts; one that went out (confirmed) marks it sent, as its button. */
   app.post('/sessions/:id/telegram/send', jsonOr400(async (c) => {

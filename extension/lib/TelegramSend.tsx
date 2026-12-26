@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
+import type { MailThread } from '../../shared/mail.ts';
 import type { EmailContact, EmailDraft, TelegramContact, TelegramSent, TelegramThread } from '../../shared/telegram.ts';
 import { messageOf } from '../../shared/problems.ts';
+import { hostOf, namesOneJob, onCompanySite } from '../../shared/urls.ts';
 import { useAction } from './action.ts';
 import { fmtDate } from './ApplicationInfo.tsx';
-import { type Application, emailDraft, emailSend, telegramContacts, telegramSend } from './companion.ts';
+import { type Application, addAddress, emailDraft, emailSend, emailWith, telegramContacts, telegramSend } from './companion.ts';
 import { storeApplication } from './engine-client.ts';
 import { logProblem } from './problems.ts';
 import { loadSettings } from './settings.ts';
@@ -35,6 +37,69 @@ function Correspondence({ sessionId, people, sent }: { sessionId: string; people
         ? <div key={t.username} className="muted small">{tr('Переписка не прочитана', 'The correspondence was not read')}: {t.title}: {t.error}</div>
         : t.messages.length > 0 && <Chat key={`${t.username} ${t.messages.at(-1)!.id}`} thread={t} />))}
     </>
+  );
+}
+
+/** The application has no link to the vacancy in the company's own system (the user's rule, 2026-12-26: always one): said, and one is taken here. */
+function CompanyLink({ sessionId, link, onAdded }: { sessionId: string; link: string; onAdded: () => void }) {
+  const [url, setUrl] = useState('');
+  const { busy, error, run } = useAction(sessionId);
+  const add = () => run('company link not added', async () => {
+    const given = url.trim();
+    if (!onCompanySite(given) || !namesOneJob(given)) throw new Error(tr('Это не похоже на страницу одной вакансии на сайте компании.', 'This does not look like the page of one vacancy on the company’s site.'));
+    const { application } = await addAddress(await loadSettings(), sessionId, given);
+    if (application) await storeApplication(application);
+    onAdded();
+  });
+  return (
+    <div className="banner warn small">
+      ⚠ {link
+        ? <>{tr('Нет ссылки на вакансию на сайте компании, в отклике будет', 'No link to the vacancy on the company’s site, the application will have')} <a href={link} target="_blank" rel="noreferrer">{hostOf(link)}</a>.</>
+        : tr('В отклике не будет ссылки на вакансию.', 'The application will have no link to the vacancy.')}
+      <form className="row" onSubmit={(e) => (e.preventDefault(), void add())}>
+        <input type="url" value={url} disabled={busy} placeholder={tr('Ссылка на вакансию на сайте компании', 'The vacancy’s link on the company’s site')} onChange={(e) => setUrl(e.target.value)} />
+        <button disabled={busy || !url.trim()}>{tr('Добавить', 'Add')}</button>
+      </form>
+      {error && <div>{error}</div>}
+    </div>
+  );
+}
+
+/** The letters there are already with the vacancy's addresses: a warning when this very letter was answered, then each thread, the newest first. */
+function Letters({ sessionId }: { sessionId: string }) {
+  const [threads, setThreads] = useState<MailThread[] | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let live = true;
+    setThreads(null);
+    setError('');
+    void loadSettings().then((s) => emailWith(s, sessionId)).then((r) => live && setThreads(r.threads), (e) => {
+      void logProblem('letters with the address not read', e, { sessionId });
+      if (live) setError(messageOf(e));
+    });
+    return () => void (live = false);
+  }, [sessionId]);
+  if (error) return <div className="muted small">{tr('Переписка не прочитана', 'The correspondence was not read')}: {error}</div>;
+  if (!threads) return <div className="muted small">{tr('Ищу прошлую переписку в Gmail…', 'Looking for earlier letters in Gmail…')}</div>;
+  if (!threads.length) return <div className="muted small">{tr('Раньше с этим адресом не переписывались.', 'No earlier letters with this address.')}</div>;
+  const answered = threads.find((t) => t.answeredAt);
+  return (
+    <div className="small">
+      {answered && <div className="banner warn">⚠ {tr('На это письмо вы уже отвечали', 'You have answered this letter already')}: {fmtDate(answered.answeredAt, 'numeric')}</div>}
+      <div className="muted">{tr('Переписка с этим адресом', 'Letters with this address')}: {threads.length}</div>
+      {threads.map((t) => (
+        <details key={t.id} open={!!t.answeredAt}>
+          <summary>{fmtDate(t.letters.at(-1)!.at, 'numeric')} · {t.subject}{t.letters.some((l) => l.out) && ` · ↩ ${tr('вы отвечали', 'you answered')}`}</summary>
+          {t.letters.map((l) => (
+            <div key={l.id} className={`tg-message ${l.out ? 'out' : 'in'}`}>
+              <div className="muted">{l.out ? tr('вы', 'you') : l.from} · {fmtDate(l.at, 'numeric')}</div>
+              <div className="text">{l.text}</div>
+            </div>
+          ))}
+          <a href={t.url} target="_blank" rel="noreferrer">{tr('Открыть в Gmail', 'Open in Gmail')}</a>
+        </details>
+      ))}
+    </div>
   );
 }
 
@@ -76,6 +141,9 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
   const [drafts, setDrafts] = useState<EmailDraft[]>([]);
   const [letter, setLetter] = useState('');
   const [mailTicked, setMailTicked] = useState<Set<string>>(new Set());
+  const [link, setLink] = useState<string | null>(null);
+  /** Counts the links given by hand: the texts are read again with them. */
+  const [linked, setLinked] = useState(0);
   const mail = useAction(sessionId);
   const [mailing, setMailing] = useState<'draft' | 'send'>('draft');
   // The user may go to another vacancy while it is being sent: a failure is then told by a dialog, there is no place for it here.
@@ -106,6 +174,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
         setEmails(r.emails);
         setDrafts(r.drafts);
         setLetter(r.letter);
+        setLink(r.link);
         const drafted = new Set(r.drafts.flatMap((d) => d.to));
         setMailTicked(new Set(r.emails.filter((m) => !drafted.has(m.address)).map((m) => m.address)));
       } catch (e) {
@@ -116,7 +185,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
     return () => {
       live = false;
     };
-  }, [sessionId]);
+  }, [sessionId, linked]);
 
   if (error && !contacts) return <div className="muted small">{tr('Контакты для отклика', 'Contacts for the application')}: {error}</div>;
   // A letter sent: nothing more is offered by e-mail, only the letter (the user's decision, 2026-12-17; the companion
@@ -164,6 +233,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
       setMailTicked(new Set());
     }));
   };
+  const linkPart = link !== null && !mailed && !sent.length && !onCompanySite(link) && <CompanyLink sessionId={sessionId} link={link} onAdded={() => setLinked((n) => n + 1)} />;
   const drafted = new Set(drafts.flatMap((d) => d.to));
   // A letter sent is said even when the connector gave no link to it.
   const letters = drafts.filter((d) => (mailed ? d.sent : d.url)).map((d) => <div key={d.draftId} className="small">{d.url ? <a href={d.url} target="_blank" rel="noreferrer">{d.sent ? `📨 ${tr('Открыть отправленное письмо', 'Open the letter sent')}` : `✉ ${tr('Открыть черновик', 'Open the draft')}`}</a> : `📨 ${tr('Письмо отправлено', 'Letter sent')}`} · {d.to.join(', ')}</div>);
@@ -191,13 +261,15 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
       ))}
       {letters}
       <pre className="caption small">{letter}</pre>
+      <Letters sessionId={sessionId} />
       {mail.error && <div className="no small">⚠ {mail.error}</div>}
     </div>
   );
-  if (!contacts?.length) return emailPart;
+  if (!contacts?.length) return <>{linkPart}{emailPart}</>;
   const people = contacts.filter((c) => c.chat === 'private').map((c) => c.username);
   return (
     <>
+    {linkPart}
     {emailPart}
     <div className="telegram-send">
       <div className="row">

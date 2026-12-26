@@ -333,6 +333,7 @@ export function siteOf(url: string): string {
 /** Sites that show other companies' vacancies: never a company's own site, whatever the model says. */
 const AGGREGATORS = new Set([
   'linkedin', 'indeed', 'glassdoor', 'welcometothejungle', 'djinni', 'himalayas', 'wellfound', 'remoteok', 'google', 'facebook',
+  'hirify', 'lnkd', 't', // t.me
 ]);
 
 /** The name in a domain, without subdomains and the ending: jobs.keyrus.pt and keyrus.com -> keyrus, x.acme.co.uk -> acme. */
@@ -347,6 +348,9 @@ export function isCompanySite(pageUrl: string, companyWebsite: string): boolean 
   const brand = brandOf(pageUrl);
   return !!brand && !AGGREGATORS.has(brand) && brand === brandOf(companyWebsite);
 }
+
+/** Whether the address may be the employer's own (its site or its ATS): what an application gives as the vacancy's link. */
+export const onCompanySite = (url: string): boolean => isLink(url) && !AGGREGATORS.has(brandOf(url));
 
 /**
  * The vacancy's main link, kept in the application (companion/src/main-url.ts): the original posting when it is

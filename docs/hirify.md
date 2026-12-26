@@ -42,7 +42,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   One message may name several vacancies (a list of a new company's): each is an item of its own (`vacanciesOf` in telegram.ts),
   decisions are kept by `itemKey` (message:slug), and the message is marked read once all of them are decided. A vacancy decided
   anywhere else (`isDecided`: sent, an outcome, q1 no; `decidedPages`; a vacancy sent says so in green at the top of the window, «📨 Отклик отправлен» with its date, in place of any decision's label («✓ решена вне окна»…) and the message's date: the user's request, 2026-12-17) is decided in the queue too (`elsewhere`, the user's decision
-  2026-12-05), when the window opens and when it is shown again. The bot's unread messages without a vacancy are shown whole under
+  2026-12-05), when the window opens, when it is shown again, and at once while it is in sight (then not the vacancy shown). The bot's unread messages without a vacancy are shown whole under
   the window (`skipped`), so that one the code missed is seen.
 - Letters offering a job are vacancies of the same queue (the user's decision, 2026-12-07): the mail check's model says `offer` (a person
   offers one job they did not apply to) of a thread linked to no application; `offerOf` keeps its newest letter of a person (not the
@@ -52,7 +52,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   `gmail:<thread>` (`canonicalUrl`, one vacancy); never part of Telegram's "read up to". Any decision, ← → too, takes it out of the list.
   The reply (`replyLetter` in mail-draft.ts, `rules/email-reply.json`): the usual "✉ Draft in Gmail" / "📨 Send" after "Принять все правки",
   of the analysis made from such a letter (`offerAt` its own address in its meta; another vacancy may list the thread after Дубль or a join),
-  goes into that thread (`replyToMessageId`, "Re:" its subject): yes, interested, the analysis's step D `reply` (short answers to the
+  goes into that thread (`replyToMessageId`, "Re:" its subject): yes, interested in the position (linked to the vacancy when it has an address not in Gmail), the analysis's step D `reply` (short answers to the
   letter's questions, from the profile; empty when it asks none), the resume. The sender's address is `apply` (step C), so it is ticked;
   the user's own letters stay out of the offer's text, and their own address is never offered (`vacancyEmails`). No search for the original posting. A Gmail thread is never the vacancy's link in
   an application (`vacancyLink`): it names the user's mailbox.

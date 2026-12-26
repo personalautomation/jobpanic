@@ -38,7 +38,7 @@ import { phoneAllowed, phoneRoutes, viaTailnet } from './phone.ts';
 const app = new Hono();
 
 /** Their error texts can quote the model: of an error nobody caught only its kind is logged (Error EACCES mkdir). */
-const QUOTING_ROUTES = ['/analyze', '/sessions/:id/edit', '/sessions/:id/telegram/messages', '/sessions/:id/telegram/with', '/source/candidates', '/forms/answer', '/url-id', '/history', '/sessions/:id/vacancy', '/sessions/:id/notes', '/audit', '/mail/questions', '/mail/progress', '/mail/check', '/mail/answer', '/mail/search', '/mail/link', '/mail/unlink', '/mail/offers', '/mail/offers/decide', '/hirify/item', '/sessions/:id/hirify/cover'];
+const QUOTING_ROUTES = ['/analyze', '/sessions/:id/edit', '/sessions/:id/telegram/messages', '/sessions/:id/telegram/with', '/sessions/:id/email/with', '/source/candidates', '/forms/answer', '/url-id', '/history', '/sessions/:id/vacancy', '/sessions/:id/notes', '/audit', '/mail/questions', '/mail/progress', '/mail/check', '/mail/answer', '/mail/search', '/mail/link', '/mail/unlink', '/mail/offers', '/mail/offers/decide', '/hirify/item', '/sessions/:id/hirify/cover'];
 const kindOf = (e?: Error & { code?: unknown; syscall?: unknown }) => (e ? [e.name, e.code, e.syscall].filter((x) => typeof x === 'string').join(' ') : '');
 
 // The time of every request (src/perf.ts), outermost: the others' work counts too.

@@ -7,7 +7,8 @@ import { type Application, readApplication, vacancyText, writeApplication } from
 import { readAudit } from './audit.ts';
 import { changeState, readState } from './mail-state.ts';
 import type { Gmail } from './gmail.ts';
-import { draftLetter, emailContacts, makeDraft, replyLetter } from './mail-draft.ts';
+import { correspondence, draftLetter, emailContacts, makeDraft, replyLetter } from './mail-draft.ts';
+import { vacancyLink } from './telegram-send.ts';
 import { putText } from './test-texts.ts';
 
 // The published rule, not the user's own rules/email-message.local.json.
@@ -149,12 +150,46 @@ it('answers a letter offering the job in its thread: yes, the short answers, the
   const input = calls[1]!.inputs[0];
   expect(input.replyToMessageId).toBe('m2');
   expect(input.subject).toBe('Re: PM – 6 months');
-  expect(input.body).toBe('Hello,\n\nYes, I am interested.\n\nAvailable from January.\nRate: 600 EUR a day.\n\nPlease find my resume attached.');
+  expect(input.body).toBe('Hello,\n\nYes, I am interested in the position: Project Manager (Fintech).\n\nAvailable from January.\nRate: 600 EUR a day.\n\nPlease find my resume attached.');
   // Without questions: no empty lines in the middle; a vacancy of a page is answered as before.
   p.result.reply = '';
   // The user's own address, quoted in a recruiter's letter, is never a recipient.
   putText(folder, `${vacancyText(folder)}\nOn Monday me@gmail.com wrote:\n`);
   await expect(makeDraft({ folder, app: readApplication(folder)! }, processed([email('jobs@acme.com'), email('me@gmail.com')], 'en'), ['me@gmail.com'], gmail, { offer })).rejects.toThrow(/me@gmail\.com/);
-  expect(replyLetter(p, offer).body).toBe('Hello,\n\nYes, I am interested.\n\nPlease find my resume attached.');
+  expect(replyLetter(p, offer).body).toBe('Hello,\n\nYes, I am interested in the position: Project Manager (Fintech).\n\nPlease find my resume attached.');
   expect(draftLetter(p, '', 'PM', []).subject).toMatch(/^Application/);
+});
+
+it('gives the letters there are with the addresses, and says that the letter offering the job was answered', async () => {
+  const offer = { threadId: 't2', messageId: 'm3', url: '', at: '', from: 'a@red.com', subject: 'PM', text: '' };
+  const letter = (id: string, date: string, sent: boolean, snippet: string) => ({ id, date, subject: 'PM', sender: sent ? 'me@gmail.com' : 'a@red.com', snippet, viewUrl: `u-${id}`, labelIds: sent ? ['SENT'] : [] });
+  const { gmail, calls } = fake({ data: { threads: [
+    { id: 't2', viewUrl: 'u2', messages: [letter('m4', '2026-12-22T08:00:00Z', true, 'My CV. On Mon, Dec 21, 2026 at 2:45 PM A &lt;a@red.com&gt; wrote: Hi'), letter('m3', '2026-12-21T12:00:00Z', false, 'I&#39;m hiring')] },
+    { id: 't1', viewUrl: 'u1', messages: [letter('m1', '2026-04-10T12:00:00Z', false, 'Hi')] },
+  ] } });
+  const threads = await correspondence(['a@red.com'], gmail, offer);
+  expect(calls).toEqual([{ tool: 'search_threads', inputs: [{ query: '{from:a@red.com to:a@red.com}', pageSize: 10 }] }]);
+  expect(threads.map((t) => [t.id, t.answeredAt, t.letters.map((l) => [l.out, l.text])])).toEqual([
+    ['t2', '2026-12-22T08:00:00.000Z', [[false, "I'm hiring"], [true, 'My CV.']]],
+    ['t1', undefined, [[false, 'Hi']]],
+  ]);
+  expect(await correspondence(['a@red.com'], fake({ data: {} }).gmail)).toEqual([]);
+  await expect(correspondence(['a@red.com'], fake({ error: 'quota' }).gmail)).rejects.toThrow('quota');
+});
+
+it('names the position in the reply, a link when the vacancy has one', () => {
+  const offer = { threadId: 't', messageId: 'm', url: '', at: '', from: '', subject: 'PM', text: '' };
+  const l = replyLetter(processed([], 'en'), offer, 'https://acme.com/1');
+  expect(l.body).toContain('Project Manager (Fintech) (https://acme.com/1)');
+  expect(l.htmlBody).toContain('<a href="https://acme.com/1">Project Manager (Fintech)</a>');
+});
+
+it('gives the vacancy’s link in the company’s own system, whichever is the main one', () => {
+  const link = (main: string, ...urls: string[]) => vacancyLink({ mainUrl: { url: main, why: 'first' }, urls });
+  const hirify = 'https://hirify.me/jobs/1-pm';
+  expect(link(hirify, hirify, 'https://acme.com/jobs/pm-1')).toBe('https://acme.com/jobs/pm-1');
+  expect(link(hirify, hirify)).toBe(hirify);
+  const gmail = 'https://mail.google.com/mail/?authuser=me%40gmail.com#all/1a2510457c2aee30';
+  expect(link(gmail, gmail)).toBe('');
+  expect(link(gmail, gmail, 'https://acme.com/jobs/pm-1')).toBe('https://acme.com/jobs/pm-1');
 });

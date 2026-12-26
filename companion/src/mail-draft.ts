@@ -6,7 +6,7 @@
 // Made, failed or refused, it is a line of the audit (channel gmail, draft or send). A draft marks nothing (the letter the
 // user sends is found by the next mail check); a letter sent marks the application sent, as Telegram's does.
 // A vacancy that is a letter offering a job (the queue of the Hirify window, the user's decision 2026-12-07) is answered in
-// its thread, briefly (rules/email-reply.json): yes, interested, the analysis's short answers to the letter's questions
+// its thread, briefly (rules/email-reply.json): yes, interested (the position, a link to the vacancy when it has one), the analysis's short answers to the letter's questions
 // (step D, `reply`: the one part written by the model), the resume.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -14,12 +14,13 @@ import path from 'node:path';
 import { type PostProcessed, withArticle } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
 import { addressKey, unmasked } from '../../shared/mail-address.ts';
-import type { AuditEntry, MailOffer } from '../../shared/mail.ts';
+import type { AuditEntry, MailOffer, MailThread } from '../../shared/mail.ts';
 import type { EmailContact, EmailDraft } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
 import { type Application, type ApplicationRef, readApplication, reportedOf, updateApplication } from './applications.ts';
 import { type Gmail, type Returned, recipientsOf, unaskedLines } from './gmail.ts';
 import { CLI_WORKDIR } from './llm.ts';
+import { readThread } from './mail-read.ts';
 import { ownOf } from './mail-state.ts';
 import { notSendable, templateFor, titleOf, vacancyFileText, vacancyLink } from './telegram-send.ts';
 import { messageOf } from '../../shared/problems.ts';
@@ -67,12 +68,22 @@ const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').rep
 /** Escaped text as Gmail's lines: a <div> each, an empty one a <br>. */
 const toHtml = (escaped: string) => escaped.split('\n').map((l) => `<div>${l || '<br>'}</div>`).join('');
 
-/** The reply to a letter offering a job: "Re:" its subject, yes, the short answers, the resume. */
-export function replyLetter(processed: PostProcessed, offer: MailOffer): { subject: string; body: string; htmlBody: string } {
-  const t = templateFor('email-reply.json', processed, 'Hello,\n\nYes, I am interested.{answers}\n\nPlease find my resume attached.');
+/** The text with the position in place: the vacancy's address after it, in the HTML a link (`url` '': none). */
+const withPosition = (text: string, title: string, url: string) => ({
+  body: text.replace('{position}', () => (url ? `${title} (${url})` : title)),
+  htmlBody: toHtml(escape(text).replace('{position}', () => (url ? `<a href="${escape(url)}">${escape(title)}</a>` : escape(title)))),
+});
+
+/**
+ * The reply to a letter offering a job: "Re:" its subject, yes, which position (the user, 2026-12-26: the recruiter must see what is
+ * answered), the short answers, the resume. The connector quotes the letter answered under it.
+ */
+export function replyLetter(processed: PostProcessed, offer: MailOffer, url = ''): { subject: string; body: string; htmlBody: string } {
+  const t = templateFor('email-reply.json', processed, 'Hello,\n\nYes, I am interested in the position: {position}.{answers}\n\nPlease find my resume attached.');
   const answers = (processed.result.reply ?? '').trim();
-  const body = t.replace('{answers}', () => (answers ? `\n\n${answers}` : ''));
-  return { subject: /^re:/i.test(offer.subject) ? offer.subject : `Re: ${offer.subject}`, body, htmlBody: toHtml(escape(body)) };
+  const text = t.replace('{answers}', () => (answers ? `\n\n${answers}` : ''));
+  const position = processed.result.vacancy.position?.trim() || titleOf(processed);
+  return { subject: /^re:/i.test(offer.subject) ? offer.subject : `Re: ${offer.subject}`, ...withPosition(text, position, url) };
 }
 
 /**
@@ -84,13 +95,38 @@ export function draftLetter(processed: PostProcessed, url: string, given: string
   const t = templateFor('email-message.json', processed, { subject: 'Application: {position}', body: 'Hello,\n\nI see you are looking for a {position}.\nPlease find my resume attached.' });
   const title = titleOf(processed, given);
   const text = withArticle(t.body, title);
-  const link = url ? `<a href="${escape(url)}">${escape(title)}</a>` : escape(title);
   const asked = [...new Set(emails.flatMap((e) => e.subject ?? []))];
   return {
     subject: asked.length === 1 ? asked[0]! : t.subject.replace('{position}', () => title),
-    body: text.replace('{position}', () => (url ? `${title} (${url})` : title)),
-    htmlBody: toHtml(escape(text).replace('{position}', () => link)),
+    ...withPosition(text, title, url),
   };
+}
+
+const ENTITIES: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&amp;': '&' };
+const THREADS = 10;
+
+/**
+ * The letters there are already with these addresses, whatever vacancy they were about (the user's request, 2026-12-26: a recruiter
+ * sends the same job again, and it was answered before). A search only: Gmail gives each letter's beginning and up to 5 a thread.
+ */
+export async function correspondence(addresses: string[], gmail: Gmail, offer?: MailOffer): Promise<MailThread[]> {
+  const run = await gmail('search_threads', [{ query: `{${addresses.flatMap((a) => [`from:${a}`, `to:${a}`]).join(' ')}}`, pageSize: THREADS }]);
+  const r = run.results[0];
+  if (!r || 'error' in r) throw new Error(r?.error ?? tr('Gmail не ответил.', 'Gmail did not answer.'));
+  if (!r.data || typeof r.data !== 'object') throw new Error(tr('Gmail ответил без списка писем.', 'Gmail answered without a list of letters.')); // a note in place of the list
+  return ((r.data.threads ?? []) as { id: string; viewUrl?: string }[]).flatMap((t) => {
+    const letters = (readThread(t) ?? []).sort((a, b) => a.date.localeCompare(b.date));
+    if (!letters.length) return [];
+    const answered = t.id === offer?.threadId ? letters.filter((l) => l.sent).at(-1) : undefined;
+    return [{
+      id: t.id, url: t.viewUrl ?? letters[0]!.url, subject: letters[0]!.subject, ...(answered && { answeredAt: answered.date }),
+      letters: letters.map((l) => ({
+        id: l.id, at: l.date, out: !!l.sent, from: l.from,
+        // Without the letter quoted under it.
+        text: l.text.replace(/&(?:lt|gt|quot|amp|#39);/g, (e) => ENTITIES[e]!).replace(/\s*\bOn \w{3}, .*$/s, ''),
+      })),
+    }];
+  });
 }
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -126,7 +162,7 @@ export async function makeDraft(ref: ApplicationRef, processed: PostProcessed, t
     return refuse(messageOf(e));
   }
 
-  const letter = offer ? replyLetter(processed, offer) : draftLetter(processed, vacancyLink(app), app.title, emails);
+  const letter = offer ? replyLetter(processed, offer, vacancyLink(app)) : draftLetter(processed, vacancyLink(app), app.title, emails);
   // Claude Code puts the file in by this reference when the call runs: its bytes never pass through the model. It attaches
   // only a file it may read, within its working folder (one on /mnt/c is refused, 2026-12-04): a copy there, for the call.
   const bytes = fs.readFileSync(file); // after `before`: what Word saved

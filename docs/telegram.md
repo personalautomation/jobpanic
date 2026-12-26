@@ -35,4 +35,10 @@ every `create_draft` call of the run is it (the user's decision: the model retyp
 recipients it really used (to, cc, bcc), any other as unasked. Listed as `emailDrafts` in the application
 (a letter sent with `sent: true`); audited (channel gmail, action draft or send, done or failed or refused). A draft marks nothing: the
 letter the user sends from it is found by the mail check.
+The link in the caption and the letter (`vacancyLink`) is the vacancy's in the company's own system (its site or ATS, `onCompanySite`; the user's rule,
+2026-12-26: always), whichever link is the main one; without one the panel warns above the buttons, says what goes instead (Hirify's, LinkedIn's; nothing for a letter offering the job)
+and takes a link, kept among the vacancy's addresses.
+Under the letter the panel shows the letters there are already with the vacancy's addresses, whatever vacancy they were about (the user's
+request, 2026-12-26; `correspondence` in mail-draft.ts, `/sessions/:id/email/with`: a search only, nothing saved), and warns when the user has answered
+this very letter offering the job: a recruiter sends the same one again and again. It does not hold up the sending.
 Chats are linked by hand and their latest messages shown on the vacancy's page (docs/dashboard.md); the mail check reads the vacancies' chats for refusals and interviews (docs/mail.md). Next (the plan): saving them to the folder.

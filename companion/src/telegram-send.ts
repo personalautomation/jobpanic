@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { type PostProcessed, withArticle } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
-import { withoutRole } from '../../shared/urls.ts';
+import { namesOneJob, onCompanySite, withoutRole } from '../../shared/urls.ts';
 import { type AuditEntry, isGmail } from '../../shared/mail.ts';
 import { type TelegramChatKind, type TelegramContact, type TelegramSent, telegramUsername } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
@@ -89,11 +89,14 @@ export function telegramContacts(processed: PostProcessed, vacancyText: string, 
 export const vacancyFileText = (folder: string): string => vacancyText(folder) ?? '';
 
 /**
- * The vacancy's address to give in an application: the main link, else its first one, never a Gmail thread (a vacancy made
- * from a letter offering it: the recruiter's own letter, and the address names the user's mailbox).
+ * The vacancy's address to give in an application: in the company's own system (the user's rule, 2026-12-26: always; the panel
+ * says when there is none, and takes one), the main link first; else the main link, else its first one, never a Gmail thread
+ * (a vacancy made from a letter offering it: the recruiter's own letter, and the address names the user's mailbox).
  */
-export const vacancyLink = (app: Pick<Application, 'mainUrl' | 'urls'>): string =>
-  withoutRole([app.mainUrl?.url, ...app.urls].find((u): u is string => !!u && !isGmail(u)) ?? '');
+export const vacancyLink = (app: Pick<Application, 'mainUrl' | 'urls'>): string => {
+  const links = [app.mainUrl?.url, ...app.urls].filter((u): u is string => !!u && !isGmail(u));
+  return withoutRole(links.find((u) => onCompanySite(u) && namesOneJob(u)) ?? links[0] ?? '');
+};
 
 /** The title of the caption and of the e-mail draft: the application's wins (the user may have corrected the model's). */
 export const titleOf = (processed: PostProcessed, given = '') => given.trim() || processed.result.vacancy.title.trim() || processed.result.vacancy.position || '';
