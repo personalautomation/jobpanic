@@ -3,7 +3,7 @@ import { tr } from '../../shared/i18n.ts';
 import type { MailThread } from '../../shared/mail.ts';
 import type { EmailContact, EmailDraft, TelegramContact, TelegramSent, TelegramThread } from '../../shared/telegram.ts';
 import { messageOf } from '../../shared/problems.ts';
-import { hostOf, namesOneJob, onCompanySite } from '../../shared/urls.ts';
+import { hostOf, onCompanySite } from '../../shared/urls.ts';
 import { useAction } from './action.ts';
 import { fmtDate } from './ApplicationInfo.tsx';
 import { type Application, addAddress, emailDraft, emailSend, emailWith, telegramContacts, telegramSend } from './companion.ts';
@@ -41,15 +41,15 @@ function Correspondence({ sessionId, people, sent }: { sessionId: string; people
 }
 
 /** The application has no link to the vacancy in the company's own system (the user's rule, 2026-12-26: always one): said, and one is taken here. */
-function CompanyLink({ sessionId, link, onAdded }: { sessionId: string; link: string; onAdded: () => void }) {
+function CompanyLink({ sessionId, link, onAdded }: { sessionId: string; link: string; onAdded: () => Promise<void> }) {
   const [url, setUrl] = useState('');
   const { busy, error, run } = useAction(sessionId);
   const add = () => run('company link not added', async () => {
     const given = url.trim();
-    if (!onCompanySite(given) || !namesOneJob(given)) throw new Error(tr('Это не похоже на страницу одной вакансии на сайте компании.', 'This does not look like the page of one vacancy on the company’s site.'));
+    if (!onCompanySite(given)) throw new Error(tr('Это не похоже на страницу одной вакансии на сайте компании.', 'This does not look like the page of one vacancy on the company’s site.'));
     const { application } = await addAddress(await loadSettings(), sessionId, given);
     if (application) await storeApplication(application);
-    onAdded();
+    await onAdded();
   });
   return (
     <div className="banner warn small">
@@ -96,6 +96,7 @@ function Letters({ sessionId }: { sessionId: string }) {
               <div className="text">{l.text}</div>
             </div>
           ))}
+          {t.more && <div className="muted">{tr('Здесь не все письма ветки: возможно, вы уже отвечали.', 'Not all of the thread’s letters are here: you may have answered already.')}</div>}
           <a href={t.url} target="_blank" rel="noreferrer">{tr('Открыть в Gmail', 'Open in Gmail')}</a>
         </details>
       ))}
@@ -142,8 +143,6 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
   const [letter, setLetter] = useState('');
   const [mailTicked, setMailTicked] = useState<Set<string>>(new Set());
   const [link, setLink] = useState<string | null>(null);
-  /** Counts the links given by hand: the texts are read again with them. */
-  const [linked, setLinked] = useState(0);
   const mail = useAction(sessionId);
   const [mailing, setMailing] = useState<'draft' | 'send'>('draft');
   // The user may go to another vacancy while it is being sent: a failure is then told by a dialog, there is no place for it here.
@@ -185,7 +184,15 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
     return () => {
       live = false;
     };
-  }, [sessionId, linked]);
+  }, [sessionId]);
+
+  /** Only the texts: who is ticked stays. */
+  const relinked = async () => {
+    const r = await telegramContacts(await loadSettings(), sessionId);
+    setText(r.caption);
+    setLetter(r.letter);
+    setLink(r.link);
+  };
 
   if (error && !contacts) return <div className="muted small">{tr('Контакты для отклика', 'Contacts for the application')}: {error}</div>;
   // A letter sent: nothing more is offered by e-mail, only the letter (the user's decision, 2026-12-17; the companion
@@ -233,7 +240,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
       setMailTicked(new Set());
     }));
   };
-  const linkPart = link !== null && !mailed && !sent.length && !onCompanySite(link) && <CompanyLink sessionId={sessionId} link={link} onAdded={() => setLinked((n) => n + 1)} />;
+  const linkPart = link !== null && !mailed && !sent.length && !onCompanySite(link) && <CompanyLink sessionId={sessionId} link={link} onAdded={relinked} />;
   const drafted = new Set(drafts.flatMap((d) => d.to));
   // A letter sent is said even when the connector gave no link to it.
   const letters = drafts.filter((d) => (mailed ? d.sent : d.url)).map((d) => <div key={d.draftId} className="small">{d.url ? <a href={d.url} target="_blank" rel="noreferrer">{d.sent ? `📨 ${tr('Открыть отправленное письмо', 'Open the letter sent')}` : `✉ ${tr('Открыть черновик', 'Open the draft')}`}</a> : `📨 ${tr('Письмо отправлено', 'Letter sent')}`} · {d.to.join(', ')}</div>);

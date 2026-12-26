@@ -41,12 +41,11 @@ export function joinVacancy(ref: ApplicationRef, loose: string, sessionsDir: str
   });
 }
 
-/** One more page of the vacancy (a repeat the user called its duplicate): kept in its folder, the main link made again. */
+/** One more page of the vacancy (a repeat the user called its duplicate): kept in its folder as given (it goes into an application: a key in lower case may open nothing), the main link made again. */
 export function addAddress(ref: ApplicationRef, url: string, sessionsDir: string): Application {
   return updateApplication(ref.folder, (app) => {
-    const key = canonicalUrl(url) || url;
-    if (app.urls.some((u) => sameLink(u, key))) return;
-    app.urls.push(key);
+    if (app.urls.some((u) => sameLink(u, url))) return;
+    app.urls.push(url);
     setMainUrl(ref.folder, app, sessionsDir);
   });
 }

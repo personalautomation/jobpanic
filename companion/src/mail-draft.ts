@@ -78,11 +78,13 @@ const withPosition = (text: string, title: string, url: string) => ({
  * The reply to a letter offering a job: "Re:" its subject, yes, which position (the user, 2026-12-26: the recruiter must see what is
  * answered), the short answers, the resume. The connector quotes the letter answered under it.
  */
-export function replyLetter(processed: PostProcessed, offer: MailOffer, url = ''): { subject: string; body: string; htmlBody: string } {
+export function replyLetter(processed: PostProcessed, offer: MailOffer, given: string, url: string): { subject: string; body: string; htmlBody: string } {
   const t = templateFor('email-reply.json', processed, 'Hello,\n\nYes, I am interested in the position: {position}.{answers}\n\nPlease find my resume attached.');
   const answers = (processed.result.reply ?? '').trim();
   const text = t.replace('{answers}', () => (answers ? `\n\n${answers}` : ''));
-  const position = processed.result.vacancy.position?.trim() || titleOf(processed);
+  // The model's position is shorter than its title ("RED - Project Manager Finance - Remote"); a title the user corrected wins.
+  const title = titleOf(processed, given);
+  const position = (title === titleOf(processed) && processed.result.vacancy.position?.trim()) || title;
   return { subject: /^re:/i.test(offer.subject) ? offer.subject : `Re: ${offer.subject}`, ...withPosition(text, position, url) };
 }
 
@@ -114,16 +116,16 @@ export async function correspondence(addresses: string[], gmail: Gmail, offer?: 
   const r = run.results[0];
   if (!r || 'error' in r) throw new Error(r?.error ?? tr('Gmail не ответил.', 'Gmail did not answer.'));
   if (!r.data || typeof r.data !== 'object') throw new Error(tr('Gmail ответил без списка писем.', 'Gmail answered without a list of letters.')); // a note in place of the list
-  return ((r.data.threads ?? []) as { id: string; viewUrl?: string }[]).flatMap((t) => {
+  return ((r.data.threads ?? []) as { id: string; viewUrl?: string; messageCount?: number }[]).flatMap((t) => {
     const letters = (readThread(t) ?? []).sort((a, b) => a.date.localeCompare(b.date));
     if (!letters.length) return [];
-    const answered = t.id === offer?.threadId ? letters.filter((l) => l.sent).at(-1) : undefined;
+    const answered = t.id === offer?.threadId ? letters.filter((l) => l.sent && Date.parse(l.date) > Date.parse(offer.at)).at(-1) : undefined;
     return [{
-      id: t.id, url: t.viewUrl ?? letters[0]!.url, subject: letters[0]!.subject, ...(answered && { answeredAt: answered.date }),
+      id: t.id, url: t.viewUrl ?? letters[0]!.url, subject: letters[0]!.subject, ...((t.messageCount ?? 0) > letters.length && { more: true as const }), ...(answered && { answeredAt: answered.date }),
       letters: letters.map((l) => ({
         id: l.id, at: l.date, out: !!l.sent, from: l.from,
-        // Without the letter quoted under it.
-        text: l.text.replace(/&(?:lt|gt|quot|amp|#39);/g, (e) => ENTITIES[e]!).replace(/\s*\bOn \w{3}, .*$/s, ''),
+        // Without the letter quoted under it ("On Mon, Dec 21, 2026 at…").
+        text: l.text.replace(/&(?:lt|gt|quot|amp|#39);/g, (e) => ENTITIES[e]!).replace(/\s*\bOn \w{3}, (?=.{0,12}\b20\d\d\b).*$/s, ''),
       })),
     }];
   });
@@ -162,7 +164,7 @@ export async function makeDraft(ref: ApplicationRef, processed: PostProcessed, t
     return refuse(messageOf(e));
   }
 
-  const letter = offer ? replyLetter(processed, offer, vacancyLink(app)) : draftLetter(processed, vacancyLink(app), app.title, emails);
+  const letter = offer ? replyLetter(processed, offer, app.title, vacancyLink(app)) : draftLetter(processed, vacancyLink(app), app.title, emails);
   // Claude Code puts the file in by this reference when the call runs: its bytes never pass through the model. It attaches
   // only a file it may read, within its working folder (one on /mnt/c is refused, 2026-12-04): a copy there, for the call.
   const bytes = fs.readFileSync(file); // after `before`: what Word saved

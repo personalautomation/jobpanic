@@ -4,11 +4,11 @@ import path from 'node:path';
 import type { Hono } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
 import { renderReport } from '../../../shared/analysis.ts';
-import { type Application, type ApplicationRef, listApplications, updateApplication, vacancyText } from '../applications.ts';
+import { type Application, type ApplicationRef, hasAddress, listApplications, updateApplication, vacancyText } from '../applications.ts';
 import { sessionCost } from '../cost.ts';
 import { findSession, parseVacancyMd, vacancyGroup } from '../vacancy-match.ts';
 import { sessionText } from '../session-docs.ts';
-import { namesOneJob } from '../../../shared/urls.ts';
+import { canonicalUrl, namesOneJob } from '../../../shared/urls.ts';
 import { type SavedTurn, isSavedTurn, savedTurn } from '../../../shared/chat.ts';
 import { type ManualChoice, isManual } from '../../../shared/manual.ts';
 import { syncUserMarks } from '../user-marks.ts';
@@ -133,6 +133,9 @@ export function vacancyRoutes(app: Hono) {
     const s = await bodyOf<Folders & { url?: string }>(c);
     const { ref } = vacancyById(s, c.req.param('id')!);
     if (!ref) return { application: null };
+    // One address finds one folder: two vacancies with it are the user's to join.
+    const other = typeof s.url === 'string' && listApplications(rootDirOf(s)).find((a) => a.folder !== ref.folder && hasAddress(a, canonicalUrl(s.url!)));
+    if (other) throw new Error(tr(`Эта ссылка уже у другой вакансии: ${other.app.company}, ${other.app.title}. Если это она же, свяжите их: «Та же, что…».`, `Another vacancy has this link already: ${other.app.company}, ${other.app.title}. If it is the same one, join them: “The same as…”.`));
     const application = typeof s.url === 'string' && namesOneJob(s.url) ? await inFolderOrder(ref.folder, async () => addAddress(ref, s.url!, sessionsDirOf(s))) : ref.app;
     return { application: withWindowsFolder(ref.folder, application) };
   }));

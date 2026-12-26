@@ -18,8 +18,8 @@ it('"Дубль" of a repeat adds the page to the vacancy\'s addresses once, the
   writeApplication(folder, { company: 'Acme', title: 'PM', status: 'prepared', urls: [LI], sessionIds: [] } as unknown as Application);
   const ref = { folder, app: readApplication(folder)! };
   const HIRIFY = 'https://hirify.me/jobs/1360808-senior-engineering-manager';
-  expect(addAddress(ref, `${HIRIFY}?utm_source=telegram`, path.join(root, 'sessions')).urls).toEqual([LI, HIRIFY]);
-  expect(addAddress(ref, HIRIFY, path.join(root, 'sessions')).urls).toEqual([LI, HIRIFY]);
+  expect(addAddress(ref, `${HIRIFY}?utm_source=telegram`, path.join(root, 'sessions')).urls).toEqual([LI, `${HIRIFY}?utm_source=telegram`]);
+  expect(addAddress(ref, HIRIFY, path.join(root, 'sessions')).urls).toEqual([LI, `${HIRIFY}?utm_source=telegram`]);
   expect(readApplication(folder)!.mainUrl).toEqual({ url: LI, why: 'first' });
 });
 

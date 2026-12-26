@@ -334,6 +334,9 @@ export function siteOf(url: string): string {
 const AGGREGATORS = new Set([
   'linkedin', 'indeed', 'glassdoor', 'welcometothejungle', 'djinni', 'himalayas', 'wellfound', 'remoteok', 'google', 'facebook',
   'hirify', 'lnkd', 't', // t.me
+  'telegram', 'monster', 'ziprecruiter', 'simplyhired', 'jooble', 'adzuna', 'talent', 'jobgether', 'jobleads', 'xing', 'stepstone', 'eurojobs', 'eures',
+  'itjobs', 'net-empregos', 'landing', 'sapo', 'expressoemprego', 'empregosonline', 'teamlyzer', // Portugal
+  'justjoin', 'nofluffjobs', 'remotive', 'weworkremotely', 'dice', 'builtin', 'relocate', 'arc', 'hh', 'habr', 'geekjob',
 ]);
 
 /** The name in a domain, without subdomains and the ending: jobs.keyrus.pt and keyrus.com -> keyrus, x.acme.co.uk -> acme. */
@@ -349,8 +352,8 @@ export function isCompanySite(pageUrl: string, companyWebsite: string): boolean 
   return !!brand && !AGGREGATORS.has(brand) && brand === brandOf(companyWebsite);
 }
 
-/** Whether the address may be the employer's own (its site or its ATS): what an application gives as the vacancy's link. */
-export const onCompanySite = (url: string): boolean => isLink(url) && !AGGREGATORS.has(brandOf(url));
+/** Whether the address is one vacancy's and may be the employer's own (its site or its ATS): what an application gives as the vacancy's link. */
+export const onCompanySite = (url: string): boolean => isLink(url) && !AGGREGATORS.has(brandOf(url)) && namesOneJob(url);
 
 /**
  * The vacancy's main link, kept in the application (companion/src/main-url.ts): the original posting when it is

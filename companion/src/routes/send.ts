@@ -77,7 +77,7 @@ export function sendRoutes(app: Hono) {
         await Promise.all(contacts.map(async (t) => (t.chat = await fromTelegram(sender.resolve(t.username), 8000).then((r) => r.chat, (e) => (e instanceof TelegramError && e.code === 400 ? 'missing' as const : 'unknown' as const)))));
     }
     const emails = vacancyEmails(processed, vacancyText, ref.app, offer);
-    const letter = offer ? replyLetter(processed, offer, vacancyLink(ref.app)) : draftLetter(processed, vacancyLink(ref.app), ref.app.title, emails);
+    const letter = offer ? replyLetter(processed, offer, ref.app.title, vacancyLink(ref.app)) : draftLetter(processed, vacancyLink(ref.app), ref.app.title, emails);
     return {
       contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text,
       emails, drafts: ref.app.emailDrafts ?? [], letter: `${letter.subject}\n\n${letter.body}`, link: vacancyLink(ref.app),

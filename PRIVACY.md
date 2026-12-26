@@ -39,7 +39,8 @@ You can delete any of it at any time: remove the extension, the folder, `~/.loca
 To services you set up yourself:
 
 - **Claude (Anthropic):** the text of the vacancy you analyse, your profile and rules (the prompt), chat questions,
-  and, when you check letters, their senders, subjects and texts (and the words of a letter search you type), and the
+  and, when you check letters, their senders, subjects and texts (and the words of a letter search you type), and the subjects and
+  beginnings of the earlier letters with an address your application may go to, and the
   messages of Hirify's bot in Telegram that name no vacancy (its news of your applications, such as a refusal), and
   the messages written to you in the Telegram chats linked to your vacancies (to see a refusal or an invitation). It goes
   with your own API key or your own Claude subscription, under Anthropic's terms.
@@ -50,7 +51,8 @@ To services you set up yourself:
   that Hirify takes on its own platform, that application with the cover letter you read and edited and the Hirify profile you picked (it is written to the
   journal, 🔍 Audit); the list of your profiles there is read when you press "Apply on Hirify". The key goes only to Hirify and to your own companion on
   this computer. The Telegram contacts Hirify gives for a vacancy are kept with its analysis on your computer.
-- **Gmail**, only when you ask for it (✉, or the extension's icon or ↻ on a Gmail page): through your own Claude's
+- **Gmail**, only when you ask for it (✉, or the extension's icon or ↻ on a Gmail page), and, once a resume is accepted, a search
+  of your earlier letters with the e-mail address the vacancy gives, to show them before you send: through your own Claude's
   Gmail connector. JobPanic sends a letter only on your click: the application (your resume attached, the text shown
   to you first) as a draft for you to send, or sent at once with "Send". Every change made in your mailbox (a label, a
   move to the trash, a draft, a letter sent) is written to a local journal you can read (🔍 Audit).
