@@ -7,6 +7,9 @@ export type UserMarks = Pick<Kept, 'outcomes' | 'rounds'>;
 /** Where the user's marks are kept in storage.local, by their fields (lib/duplicates.ts writes them, lib/user-data.ts copies them to the disk). */
 export const MARK_KEYS = { outcomes: 'outcomes', rounds: 'interviewRounds', later: 'later' } as const;
 
+/** Set in storage.local by lib/store.ts after each write that changes what `dashboard` gives (lib/changes.ts; here, as the background has no React). */
+export const DATA_CHANGED = 'dataChanged';
+
 /** An address by its canonical form, an analysis by its id. */
 export const duplicateKey = (k: string) => (/^https?:/.test(k) ? canonicalUrl(k) : k);
 /** The newest outcome on any of the keys. */

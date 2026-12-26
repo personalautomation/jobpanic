@@ -54,7 +54,7 @@ export interface KnownStatus {
 /** Every vacancy, from the browser's copies; the rest as in History. */
 export type Dashboard = Source & Pick<History, 'at' | 'link' | 'waiting'>;
 /** The background's answer: without what the page said it has (`have`). */
-export type DashboardReply = Partial<Dashboard> & Pick<Dashboard, 'at' | 'link'> & { rev: Revision };
+export type DashboardReply = Partial<Dashboard> & Pick<Dashboard, 'link'> & { rev: Revision };
 
 export interface ChatState {
   title: string;

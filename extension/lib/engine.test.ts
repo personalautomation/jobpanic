@@ -550,7 +550,7 @@ describe('history and marks', () => {
     const { data } = await analyze(page('https://a.com/1'));
     const first = await dashboard();
     expect(first.analyses).toHaveLength(1);
-    expect(await dashboard(first.rev)).toEqual({ rev: first.rev, link: 'waiting', at: '' });
+    expect(await dashboard(first.rev)).toEqual({ rev: first.rev, link: 'waiting' });
     // A mark: the applications, not the analyses again.
     const told = stored.dataChanged;
     await engine.handle({ op: 'mark', mark: { id: data.clientId, kind: 'applied', value: true, at: '2027-01-01T00:00:00.000Z' } });

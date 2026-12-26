@@ -93,15 +93,18 @@ function Vacancy() {
       })
       .catch((e) => (void logProblem('vacancy page', e, { sessionId: ID }), setError(messageOf(e)))), []);
   useEffect(() => void load(), [load]);
-  // Its application changed in another tab: read again (only then: the companion is asked).
+  // Its application changed, in another tab or here: read again (only then: the companion is asked). Not while a mark waits: the
+  // companion's answer has it only once it is settled, which is a change too.
+  const served = useRef(true);
   const idsNow = useRef<string[]>([ID]);
   useEffect(() => {
     let was: string | undefined;
     const check = async (first: boolean) => {
-      const { applications } = await dashboard(false);
+      const { applications, waiting } = await dashboard(false);
       const app = applications.find((a) => a.sessionIds.some((id) => idsNow.current.includes(id)));
       const now = app && JSON.stringify(app);
-      if (!first && now && now !== was) void load();
+      if (!first && waiting && served.current) return;
+      if (!first && now !== was) void load();
       was = now;
     };
     const run = (first: boolean) => void check(first).catch((e) => logProblem('vacancy page: changes not read', e, { sessionId: ID }));
@@ -119,6 +122,7 @@ function Vacancy() {
   // All the vacancy's ids: its analyses' and its application's.
   const vacancyIds = [...decisionIds, ...(v?.application?.sessionIds ?? [])];
   idsNow.current = [ID, ...vacancyIds];
+  served.current = !offline && v?.statusAt === undefined;
   const hold = useHold({ ids: decisionIds, urls: v ? markLinks(v) : [], reopen: location.href, site: false, active: DECIDE && !!v, known: v?.application?.status === 'applied', changed: v?.application });
   // Its outcome and phase, as the dashboard has them (the browser's copy with the user's marks).
   const stateOf = useVacancyStates(v);

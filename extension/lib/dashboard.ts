@@ -1,7 +1,7 @@
 // Every vacancy with what is known about it, for the dashboard. Made in the browser from its own copies, so it works
 // without the companion.
 import { type AnalysisResult, type QuestionId, type Template, answerOf, appTemplate, failedFilters, strengthIds } from '../../shared/analysis.ts';
-import { notMineId } from '../../shared/config.ts';
+import { type UserConfig, config, notMineId } from '../../shared/config.ts';
 import { sameCompany } from '../../shared/company.ts';
 import { type MailKind, type MailRef, TELEGRAM_CHAT } from '../../shared/mail.ts';
 import { meetingEnd, meetingsOf, nextMeeting, tookPlace } from './meetings.ts';
@@ -230,15 +230,15 @@ export function vacancies({ applications, analyses, notes, costs = [], outcomes 
   return all;
 }
 
-let made: { data: Source; marks: string; at: number; list: Vacancy[] } | undefined;
+let made: { config: UserConfig; data: Source; marks: string; at: number; list: Vacancy[] } | undefined;
 /** `vacancies` of the page's data, not worked out again while nothing changed: the parts of a page ask for it together. Never changed by who reads it. */
 export function vacanciesOf(data: Source, m: Pick<UserMarks, 'outcomes' | 'rounds'>): Vacancy[] {
   const marks = JSON.stringify([m.outcomes, m.rounds]);
   const now = Date.now();
   // A minute: whether an interview is over goes by the clock.
-  if (made?.marks === marks && now - made.at < 60_000 && (['applications', 'analyses', 'notes', 'costs'] as const).every((k) => made!.data[k] === data[k])) return made.list;
+  if (made?.marks === marks && made.config === config() && now - made.at < 60_000 && (['applications', 'analyses', 'notes', 'costs'] as const).every((k) => made!.data[k] === data[k])) return made.list;
   const list = vacancies({ ...data, outcomes: m.outcomes, rounds: m.rounds }, now);
-  made = { data, marks, at: now, list };
+  made = { config: config(), data, marks, at: now, list };
   return list;
 }
 

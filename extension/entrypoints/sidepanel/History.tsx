@@ -7,6 +7,7 @@ import { usd } from '../../../shared/price.ts';
 import { type Application, type SessionMeta, openFolder } from '../../lib/companion.ts';
 import { prepareCv } from '../../lib/engine-client.ts';
 import { Letters, answerLabel, fmtDate, statusLabel, vacancyPage } from '../../lib/ApplicationInfo.tsx';
+import { onDataChanged } from '../../lib/changes.ts';
 import { useCompanionBack } from '../../lib/companion-back.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
@@ -130,6 +131,8 @@ export function History({ onApplied }: { onApplied: (a: Application) => void }) 
     // The browser's copy at once, the companion's list when it answers.
     load(false).then(() => load(true));
   }, [load]);
+  // Changed in another tab: the browser's copy, whatever `load` is doing.
+  useEffect(() => onDataChanged(() => void history(false).then((h) => setList((old) => old && { ...h, link: old.link }), (e) => logProblem('history', e))), []);
   const off = useCompanionBack(list?.link === 'offline', () => load(true));
   const change = (s: SessionMeta, to: Partial<SessionMeta>) => {
     setList((h) => h && { ...h, rows: h.rows.map((x) => ((s.application ? x.application === s.application : x.id === s.id) ? { ...x, ...to } : x)) });

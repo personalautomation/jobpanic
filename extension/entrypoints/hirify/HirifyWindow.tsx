@@ -27,7 +27,7 @@ import { decidedPages, vacanciesOf } from '../../lib/dashboard.ts';
 import { onDataChanged } from '../../lib/changes.ts';
 import { dashboard, prepareFormsNow, rememberedVacancy, syncMemory } from '../../lib/engine-client.ts';
 import { likelyAction, linkedByDuplicate } from '../../lib/likely.ts';
-import { useVacancyStates } from '../../lib/vacancy-state.tsx';
+import { sentOf, useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { laterMarks, setLater as setLaterMark, setOutcome, userMarks } from '../../lib/duplicates.ts';
 import { highlight, quotesOf } from '../../lib/highlight.ts';
 import { useLang } from '../../lib/lang.ts';
@@ -275,15 +275,16 @@ export function HirifyWindow() {
     return next;
   };
 
-  // Back from another tab or window ("Apply" opens the original in a new window, which hides nothing here, so focus too):
+  // Back from another tab or window, or something changed while this one is in sight ("Apply" opens the original in a new window, which hides nothing here, so focus too):
   // what is decided anywhere now needs nothing here, and the vacancy shown gets its application as it is now.
   const shownRef = useRef<State | undefined>(undefined);
   useEffect(() => {
-    const again = () => {
+    // `inSight`: the vacancy shown is left alone, as its being shown is such a change too (q1 no), or a mark set by mistake.
+    const again = (inSight: boolean) => {
       if (document.visibilityState !== 'visible' || !now.current.items) return;
       void pagesDecided()
         .then((pages) => {
-          const list = elsewhere(now.current.items ?? [], now.current.decided, pages).filter((i) => !i.read);
+          const list = elsewhere(now.current.items ?? [], now.current.decided, pages).filter((i) => !i.read && !(inSight && itemKey(i) === current.current));
           if (list.length) record(list, 'elsewhere');
         })
         .catch((e) => logProblem('Hirify queue: decided vacancies not read', e));
@@ -293,13 +294,14 @@ export function HirifyWindow() {
         .then(({ app: a }) => a && setLiveMap((m) => ({ ...m, [st.data.sessionId]: a })))
         .catch((e) => logProblem('Hirify queue: application not read again', e));
     };
-    document.addEventListener('visibilitychange', again);
-    window.addEventListener('focus', again);
-    const stop = onDataChanged(again); // decided in another window while this one is in sight
+    const back = () => again(false);
+    document.addEventListener('visibilitychange', back);
+    window.addEventListener('focus', back);
+    const stop = onDataChanged(() => again(true));
     return () => {
       stop();
-      document.removeEventListener('visibilitychange', again);
-      window.removeEventListener('focus', again);
+      document.removeEventListener('visibilitychange', back);
+      window.removeEventListener('focus', back);
     };
   }, []);
 
@@ -609,16 +611,6 @@ function SkippedList({ skipped }: { skipped: HirifySkipped[] }) {
       ))}
     </details>
   );
-}
-
-/**
- * Whether the vacancy of these analyses is sent (a mark waiting in the queue too), and its application, from the browser's
- * copy: one made or marked sent in another tab (the original's, opened by "Apply") is shown here too.
- */
-async function sentOf(ids: string[]): Promise<{ sent: boolean; app?: Application }> {
-  const [d, m] = await Promise.all([dashboard(false), userMarks()]);
-  const v = vacanciesOf(d, m).find((x) => ids.some((id) => x.ids.includes(id)));
-  return { sent: !!v?.sent, app: v && d.applications.find((a) => a.sessionIds.some((id) => v.ids.includes(id))) };
 }
 
 /** `gone`: taken down from Hirify, not shown. */

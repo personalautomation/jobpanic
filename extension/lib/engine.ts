@@ -585,7 +585,7 @@ async function readDashboard(s: Settings, refresh: boolean, have?: Revision): Pr
   const link = !refresh ? 'waiting' : (await sync(s)) ? 'ok' : 'offline';
   // Read first: a change made meanwhile has another one, and is read the next time.
   const rev = (await store.getRevision()) ?? { id: '', analyses: '', at: '' };
-  if (rev.id && have?.id === rev.id) return { rev, link, at: rev.at };
+  if (rev.id && have?.id === rev.id) return { rev, link, ...(rev.at && { at: rev.at }) };
   const [saved, { rows, analyses }, marks] = await Promise.all([store.getHistory(), readAnalyses(rev.analyses), store.listMarks()]);
   const applications = (saved?.applications ?? []).map((a) => vacancyState({ rows: [], applications: [a] }, rows, marks, a.sessionIds[0] ?? '') ?? a);
   // Sent, but without a folder until the companion makes it.

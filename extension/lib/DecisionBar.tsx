@@ -45,8 +45,8 @@ export function useHold({ ids, urls = [], reopen, tabId, site, active, known, ch
     if (!ids.some((id) => shown.current.includes(id))) setLater(false);
     shown.current = ids;
   }, [key]);
-  // Decided elsewhere (the dashboard, another page): seen too.
-  const dataTick = useDataTick();
+  // Decided elsewhere (the dashboard, another page): seen too, also while this tab is hidden: closed from the tab strip, it must not ask.
+  const dataTick = useDataTick(true);
   const keys = outcomeKeys(ids, urls);
   useEffect(() => {
     let gone = false;

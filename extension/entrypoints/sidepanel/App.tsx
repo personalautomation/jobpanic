@@ -1,5 +1,6 @@
 import { notMineAtAll } from '../../../shared/analysis.ts';
-import { useVacancyStates } from '../../lib/vacancy-state.tsx';
+import { onDataChanged } from '../../lib/changes.ts';
+import { sentOf, useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { likelyAction, linkedByDuplicate } from '../../lib/likely.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tr } from '../../../shared/i18n.ts';
@@ -56,6 +57,14 @@ export default function App() {
   const shownApp = appOf(state, live);
   const shownId = state.kind === 'done' ? state.data.sessionId : '';
   const stateOf = useVacancyStates(shownApp, shownId);
+  // Changed in another tab: the buttons show it too, or a click would set the mark again with another time.
+  const shownState = useRef(state);
+  shownState.current = state;
+  useEffect(() => onDataChanged(() => {
+    const s = shownState.current;
+    if (s.kind !== 'done') return;
+    void sentOf(analysisIds(s.data)).then(({ app }) => app && setLive(s.data.sessionId, app)).catch((e) => logProblem('application not read again', e));
+  }), [setLive]);
   // Changed in History (☰) or by a letter (✉): the open analysis of the same vacancy must show it too.
   const onApplication = (a: Application) => {
     if (state.kind === 'done' && a.sessionIds.includes(state.data.sessionId)) setLive(state.data.sessionId, a);

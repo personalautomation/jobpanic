@@ -8,7 +8,8 @@ import type { Analysed } from '../../shared/match.ts';
 import type { Application, HistoryData } from './companion.ts';
 import type { Rules } from '../../shared/prompt.ts';
 import type { SourceResult, WebSearch } from '../../shared/source.ts';
-import { DATA_CHANGED } from './changes.ts';
+import { DATA_CHANGED } from './marks-of.ts';
+import { logProblem } from './problems.ts';
 import { timed } from './perf.ts';
 import { type PreparedForm, missedLazy, wrongLanguage } from '../../shared/form-prep.ts';
 
@@ -88,7 +89,7 @@ async function transact<T>(mode: IDBTransactionMode, work: (s: Stores) => IDBReq
     const stores = Object.fromEntries(NAMES.map((n) => [n, t.objectStore(n)])) as Record<string, IDBObjectStore> as Stores;
     const req = work(stores);
     t.oncomplete = () => {
-      if (stores.touched) void browser.storage.local.set({ [DATA_CHANGED]: crypto.randomUUID() }).catch(() => {}); // the pages read it on focus all the same
+      if (stores.touched) void browser.storage.local.set({ [DATA_CHANGED]: crypto.randomUUID() }).catch((e) => logProblem('pages not told of a change', e));
       resolve(req?.result as T);
     };
     t.onabort = () => reject(t.error);
