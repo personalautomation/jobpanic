@@ -28,7 +28,7 @@ export const unfinishedSources = new Set<string>();
 export function SourceBar({ d, page, link, from }: { d: AnalyzeResponse; page: PageCapture; link: Link; from?: OpenedFrom }) {
   const [r, setR] = useState<SourceResult | null>(d.source);
   const [progress, setProgress] = useState('');
-  useWaited('original posting', !!progress && 'search');
+  useWaited('original posting', !!progress && 'search', { failed: r?.status === 'error' });
   // The same analysis before and after the companion gave it a session id: the search goes on.
   const key = d.clientId ?? d.sessionId;
   const shownKey = useRef('');

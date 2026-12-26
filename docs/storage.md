@@ -77,5 +77,5 @@ How it works:
   the first request that names a root: the problems sync and the configuration go by the settings' root, unchecked.
 - To read it: `cd companion && npm run export` (JSON), or `sqlite3` on the file. A change goes through the extension.
 - `JOBPANIC_DB` points a second companion (tests against a separate one) to a database of its own, without the copy in
-  Documents. Tests use a new one in memory for each (`vitest.setup.ts`).
+  Documents; its settings and logs need a `HOME` of its own too (CLAUDE.md, "Problem log"). Tests use a new one in memory for each (`vitest.setup.ts`).
 - `node:sqlite` needs Node 22.13 or newer (the wiki asks 22.18); before 23 it writes an "experimental" warning to the journal.

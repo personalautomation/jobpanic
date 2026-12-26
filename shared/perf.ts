@@ -23,8 +23,8 @@ export interface Timing {
   during?: string[];
 }
 
-/** Asked again and again, or by the logs themselves: in the log only when slow (`SLOW_MS`). */
-export const QUIET = ['/health', '/perf', '/problems', '/mail/progress', '/hirify/item', '/hirify/status', '/app/*', 'formsStatus'];
+/** Asked again and again, or by the logs themselves: in the log only when slow (`SLOW_MS`) or failed. */
+export const QUIET = ['/health', '/perf', '/problems', '/mail/progress', '/hirify/item', '/hirify/status', '/form-preps/list', '/fill-on-laptop/status', '/app/*', 'formsStatus', 'formPrep', 'chat'];
 export const SLOW_MS = 200;
 
 /** The companion's own time of a request, in its answer. */

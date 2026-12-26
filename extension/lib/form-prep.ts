@@ -21,6 +21,7 @@ import { logProblem, withDetails } from './problems.ts';
 import type { Settings } from './settings.ts';
 import { waitForLoad } from './source.ts';
 import * as store from './store.ts';
+import { noted } from './unfinished.ts';
 import { ON_PHONE } from './platform.ts';
 
 export interface PrepDeps {
@@ -357,7 +358,7 @@ export function prepareForms(s: Settings, deps: PrepDeps): Promise<void> {
     again = true;
     return running;
   }
-  running = (async () => {
+  running = noted('forms', async () => {
     if (await noAnswers(s)) return; // nothing is opened, all wait for the companion
     const tried = new Set<string>(); // one that waits for the companion is not stored: once a run
     for (;;) {
@@ -385,7 +386,7 @@ export function prepareForms(s: Settings, deps: PrepDeps): Promise<void> {
         await store.putPrep(p);
       });
     }
-  })().finally(() => {
+  }).finally(() => {
     running = undefined;
   });
   return running;

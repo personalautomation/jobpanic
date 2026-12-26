@@ -51,7 +51,7 @@ export function logTiming(kind: Timing['kind'], what: string, ms: number, more: 
   timer ??= setTimeout(() => void keep(), 2000);
 }
 
-/** Logs how long the job took (`parts`: filled in by it); shorter than `from` ms is left out. */
+/** Logs how long the job took (`parts`: filled in by it); one shorter than `from` ms is left out, unless it failed. */
 export async function timed<T>(kind: Timing['kind'], what: string, job: (parts: Record<string, number>) => Promise<T>, from = QUIET.includes(what) ? SLOW_MS : 0): Promise<T> {
   const start = performance.now();
   const parts: Record<string, number> = {};
@@ -65,7 +65,7 @@ export async function timed<T>(kind: Timing['kind'], what: string, job: (parts: 
   } finally {
     running.delete(mine);
     const ms = performance.now() - start;
-    if (ms >= from) logTiming(kind, what, ms, { parts, failed });
+    if (failed || ms >= from) logTiming(kind, what, ms, { parts, failed });
   }
 }
 

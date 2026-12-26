@@ -95,7 +95,7 @@ export const perfMiddleware: MiddlewareHandler = async (c, next) => {
     const ms = performance.now() - start;
     c.header(MS_HEADER, String(Math.round(ms)));
     const route = routePath(c, -1);
-    if (c.req.method !== 'OPTIONS' && (ms >= SLOW_MS || !QUIET.includes(route)))
+    if (c.req.method !== 'OPTIONS' && (ms >= SLOW_MS || c.res.status >= 400 || !QUIET.includes(route)))
       add({ kind: 'route', what: route, ms, ...(Object.keys(request.parts).length && { parts: rounded(request.parts) }), ...(c.res.status >= 400 && { failed: true as const }) });
   }
 };
