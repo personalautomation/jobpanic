@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { type PostProcessed, withArticle } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
-import { onCompanySite, withoutRole } from '../../shared/urls.ts';
+import { onCompanySite, shareable, withoutRole } from '../../shared/urls.ts';
 import { type AuditEntry, isGmail } from '../../shared/mail.ts';
 import { type TelegramChatKind, type TelegramContact, type TelegramSent, telegramUsername } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
@@ -92,11 +92,10 @@ export const vacancyFileText = (folder: string): string => vacancyText(folder) ?
  * The vacancy's address to give in an application: in the company's own system (the user's rule, 2026-12-26: always; the panel
  * says when there is none, and takes one), the main link first; else the main link, else its first one, never a Gmail thread
  * (a vacancy made from a letter offering it: the recruiter's own letter, and the address names the user's mailbox).
- * Without `authuser` (a page of Google's names the user's mailbox in it) and `utm_…`.
  */
 export const vacancyLink = (app: Pick<Application, 'mainUrl' | 'urls'>): string => {
   const links = [app.mainUrl?.url, ...app.urls].filter((u): u is string => !!u && !isGmail(u));
-  return withoutRole(links.find(onCompanySite) ?? links[0] ?? '').replace(/([?&])(?:(?:authuser|utm_\w+)=[^&#]*&?)+/g, '$1').replace(/[?&](?=#|$)/, '');
+  return shareable(withoutRole(links.find(onCompanySite) ?? links[0] ?? ''));
 };
 
 /** The title of the caption and of the e-mail draft: the application's wins (the user may have corrected the model's). */

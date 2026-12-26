@@ -82,10 +82,7 @@ export function replyLetter(processed: PostProcessed, offer: MailOffer, given: s
   const t = templateFor('email-reply.json', processed, 'Hello,\n\nYes, I am interested in the position: {position}.{answers}\n\nPlease find my resume attached.');
   const answers = (processed.result.reply ?? '').trim();
   const text = t.replace('{answers}', () => (answers ? `\n\n${answers}` : ''));
-  // The model's position is shorter than its title ("RED - Project Manager Finance - Remote"); a title the user corrected wins.
-  const title = titleOf(processed, given);
-  const position = (title === titleOf(processed) && processed.result.vacancy.position?.trim()) || title;
-  return { subject: /^re:/i.test(offer.subject) ? offer.subject : `Re: ${offer.subject}`, ...withPosition(text, position, url) };
+  return { subject: /^re:/i.test(offer.subject) ? offer.subject : `Re: ${offer.subject}`, ...withPosition(text, titleOf(processed, given), url) };
 }
 
 /**
@@ -120,8 +117,10 @@ export async function correspondence(addresses: string[], gmail: Gmail, offer?: 
     const letters = (readThread(t) ?? []).sort((a, b) => a.date.localeCompare(b.date));
     if (!letters.length) return [];
     const answered = t.id === offer?.threadId ? letters.filter((l) => l.sent && Date.parse(l.date) > Date.parse(offer.at)).at(-1) : undefined;
+    // The offer's thread, not known to be answered, and not all of it here.
+    const more = t.id === offer?.threadId && !answered && (t.messageCount ?? 0) > letters.length;
     return [{
-      id: t.id, url: t.viewUrl ?? letters[0]!.url, subject: letters[0]!.subject, ...((t.messageCount ?? 0) > letters.length && { more: true as const }), ...(answered && { answeredAt: answered.date }),
+      id: t.id, url: t.viewUrl ?? letters[0]!.url, subject: letters[0]!.subject, ...(more && { more: true as const }), ...(answered && { answeredAt: answered.date }),
       letters: letters.map((l) => ({
         id: l.id, at: l.date, out: !!l.sent, from: l.from,
         // Without the letter quoted under it ("On Mon, Dec 21, 2026 at…").

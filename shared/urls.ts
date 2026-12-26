@@ -333,11 +333,13 @@ export function siteOf(url: string): string {
 /** Sites that show other companies' vacancies: never a company's own site, whatever the model says. */
 const AGGREGATORS = new Set([
   'linkedin', 'indeed', 'glassdoor', 'welcometothejungle', 'djinni', 'himalayas', 'wellfound', 'remoteok', 'google', 'facebook',
-  'hirify', 'lnkd', 't', // t.me
-  'telegram', 'monster', 'ziprecruiter', 'simplyhired', 'jooble', 'adzuna', 'talent', 'jobgether', 'jobleads', 'xing', 'stepstone', 'eurojobs', 'eures',
-  'itjobs', 'net-empregos', 'landing', 'sapo', 'expressoemprego', 'empregosonline', 'teamlyzer', // Portugal
-  'justjoin', 'nofluffjobs', 'remotive', 'weworkremotely', 'dice', 'builtin', 'relocate', 'arc', 'hh', 'habr', 'geekjob',
+  'hirify', 'lnkd', 'telegram', 'ziprecruiter', 'simplyhired', 'jooble', 'adzuna', 'jobgether', 'jobleads', 'xing', 'stepstone', 'eurojobs',
+  'itjobs', 'net-empregos', 'expressoemprego', 'empregosonline', 'teamlyzer', // Portugal
+  'justjoin', 'nofluffjobs', 'remotive', 'weworkremotely', 'habr', 'geekjob',
 ]);
+/** Those whose name is a common word, or a part of another site: by the whole domain (landing.ai is a company). */
+const AGGREGATOR_HOSTS = ['t.me', 'landing.jobs', 'emprego.sapo.pt', 'eures.europa.eu', 'monster.com', 'talent.com', 'dice.com', 'builtin.com', 'relocate.me', 'arc.dev', 'hh.ru'];
+const isAggregator = (url: string): boolean => AGGREGATORS.has(brandOf(url)) || AGGREGATOR_HOSTS.some((h) => `.${hostOf(url)}`.endsWith(`.${h}`));
 
 /** The name in a domain, without subdomains and the ending: jobs.keyrus.pt and keyrus.com -> keyrus, x.acme.co.uk -> acme. */
 function brandOf(url: string): string {
@@ -349,11 +351,21 @@ function brandOf(url: string): string {
 /** Whether the page is on the company's own site, also under another country's domain. */
 export function isCompanySite(pageUrl: string, companyWebsite: string): boolean {
   const brand = brandOf(pageUrl);
-  return !!brand && !AGGREGATORS.has(brand) && brand === brandOf(companyWebsite);
+  return !!brand && !isAggregator(pageUrl) && brand === brandOf(companyWebsite);
 }
 
 /** Whether the address is one vacancy's and may be the employer's own (its site or its ATS): what an application gives as the vacancy's link. */
-export const onCompanySite = (url: string): boolean => isLink(url) && !AGGREGATORS.has(brandOf(url)) && namesOneJob(url);
+export const onCompanySite = (url: string): boolean => isLink(url) && !isAggregator(url) && namesOneJob(url);
+
+/** Names the user or how they came: Google's account, LinkedIn's alert letters, a campaign. */
+const PERSONAL_PARAM = /^(?:authuser|utm_\w+|trk\w*|midtoken|midsig|otptoken|li_fat_id|lipi|licu|lici|trackingid|refid|ebp)$/i;
+/** The address to give to another person: as it is, without what is the user's own in it. */
+export function shareable(url: string): string {
+  const [, page, query, hash = ''] = url.match(/^([^?#]*)\?([^#]*)(#.*)?$/) ?? [];
+  if (query === undefined) return url;
+  const kept = query.split('&').filter((p) => !PERSONAL_PARAM.test(p.split('=')[0]!)).join('&');
+  return `${page}${kept && `?${kept}`}${hash}`;
+}
 
 /**
  * The vacancy's main link, kept in the application (companion/src/main-url.ts): the original posting when it is
