@@ -50,7 +50,9 @@ export interface MailThread {
   url: string;
   subject: string;
   letters: { id: string; at: string; out: boolean; from: string; text: string }[];
-  /** The thread of the letter offering the job, of which Gmail gave only some letters: whether it was answered is not known. */
+  /** Of the letter offering the job. */
+  offer?: true;
+  /** Gmail gave only some of its letters: one of the user's may be missing. */
   more?: true;
   /** When the user answered this very letter offering the job already. */
   answeredAt?: string;

@@ -83,13 +83,14 @@ function Letters({ sessionId }: { sessionId: string }) {
   if (!threads) return <div className="muted small">{tr('Ищу прошлую переписку в Gmail…', 'Looking for earlier letters in Gmail…')}</div>;
   if (!threads.length) return <div className="muted small">{tr('Раньше с этим адресом не переписывались.', 'No earlier letters with this address.')}</div>;
   const answered = threads.find((t) => t.answeredAt);
+  const unknown = !answered && threads.some((t) => t.offer && t.more);
   return (
     <div className="small">
       {answered && <div className="banner warn">⚠ {tr('На это письмо вы уже отвечали', 'You have answered this letter already')}: {fmtDate(answered.answeredAt, 'numeric')}</div>}
-      {threads.some((t) => t.more) && <div className="banner warn">⚠ {tr('Ветка длинная, видны не все письма: проверьте в Gmail, не отвечали ли вы уже', 'A long thread, not all its letters are here: check in Gmail whether you have answered already')}</div>}
+      {unknown && <div className="banner warn">⚠ {tr('Ветка длинная, видны не все письма: проверьте в Gmail, не отвечали ли вы уже', 'A long thread, not all its letters are here: check in Gmail whether you have answered already')}</div>}
       <div className="muted">{tr('Переписка с этим адресом', 'Letters with this address')}: {threads.length}</div>
       {threads.map((t) => (
-        <details key={t.id} open={!!t.answeredAt || t.more}>
+        <details key={t.id} open={t.offer}>
           <summary>{fmtDate(t.letters.at(-1)!.at, 'numeric')} · {t.subject}{t.letters.some((l) => l.out) && ` · ↩ ${tr('вы отвечали', 'you answered')}`}</summary>
           {t.letters.map((l) => (
             <div key={l.id} className={`tg-message ${l.out ? 'out' : 'in'}`}>
@@ -97,6 +98,7 @@ function Letters({ sessionId }: { sessionId: string }) {
               <div className="text">{l.text}</div>
             </div>
           ))}
+          {t.more && <div className="muted">{tr('Здесь не все письма ветки.', 'Not all of the thread’s letters are here.')}</div>}
           <a href={t.url} target="_blank" rel="noreferrer">{tr('Открыть в Gmail', 'Open in Gmail')}</a>
         </details>
       ))}
@@ -186,14 +188,12 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
     };
   }, [sessionId]);
 
-  const [oldDraft, setOldDraft] = useState(false);
   /** Only the texts: who is ticked stays. */
   const relinked = async () => {
     const r = await telegramContacts(await loadSettings(), sessionId);
     setText(r.caption);
     setLetter(r.letter);
     setLink(r.link);
-    setOldDraft(r.drafts.length > 0);
   };
 
   if (error && !contacts) return <div className="muted small">{tr('Контакты для отклика', 'Contacts for the application')}: {error}</div>;
@@ -237,7 +237,6 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
         onChange(r.application);
       } else {
         const r = await emailDraft(s, sessionId, [...mailTicked]);
-        setOldDraft(false);
         setDrafts((d) => [...d, r.draft]);
       }
       setMailTicked(new Set());
@@ -246,7 +245,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
   const linkPart = link !== null && !mailed && !sent.length && !onCompanySite(link) && <CompanyLink sessionId={sessionId} link={link} onAdded={relinked} />;
   const drafted = new Set(drafts.flatMap((d) => d.to));
   // A letter sent is said even when the connector gave no link to it.
-  const letters = drafts.filter((d) => (mailed ? d.sent : d.url)).map((d) => <div key={d.draftId} className="small">{d.url ? <a href={d.url} target="_blank" rel="noreferrer">{d.sent ? `📨 ${tr('Открыть отправленное письмо', 'Open the letter sent')}` : `✉ ${tr('Открыть черновик', 'Open the draft')}`}</a> : `📨 ${tr('Письмо отправлено', 'Letter sent')}`} · {d.to.join(', ')}</div>);
+  const letters = drafts.filter((d) => (mailed ? d.sent : d.url)).map((d) => <div key={d.draftId} className="small">{d.url ? <a href={d.url} target="_blank" rel="noreferrer">{d.sent ? `📨 ${tr('Открыть отправленное письмо', 'Open the letter sent')}` : `✉ ${tr('Открыть черновик', 'Open the draft')}`}</a> : `📨 ${tr('Письмо отправлено', 'Letter sent')}`} · {d.to.join(', ')}{!d.sent && d.link !== undefined && link !== null && d.link !== link && <span className="no"> ⚠ {tr('в черновике другая ссылка на вакансию', 'the draft has another link to the vacancy')}</span>}</div>);
   const emailPart = mailed ? <div className="telegram-send">{letters}</div> : emails.length > 0 && (
     <div className="telegram-send">
       <div className="row">
@@ -270,7 +269,6 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
         </label>
       ))}
       {letters}
-      {oldDraft && <div className="no small">⚠ {tr('Черновик сделан до добавления ссылки: в нём её нет.', 'The draft was made before the link was added: it does not have it.')}</div>}
       <pre className="caption small">{letter}</pre>
       <Letters sessionId={sessionId} />
       {mail.error && <div className="no small">⚠ {mail.error}</div>}

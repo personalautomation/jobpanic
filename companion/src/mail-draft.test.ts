@@ -82,7 +82,7 @@ it('makes one draft with the resume by reference, records it and audits it; a dr
   expect(input).toMatchObject({ to: ['jobs@acme.com', 'press@acme.com'], includeSignature: true, attachments: [{ filename: 'CV.docx' }] });
   // A copy in claude -p's own folder (it attaches only what it may read), named as the resume, removed after the call.
   expect(input.attachments[0].content).toMatch(/^sha256:[0-9a-f]{64}:.*jobpanic-claude\/attach\/[0-9a-f]{64}\/CV\.docx$/);
-  expect(d).toEqual({ to: ['jobs@acme.com', 'press@acme.com'], draftId: 'r-1', url: 'https://mail.google.com/d/r-1', at: '2026-12-02T11:00:00.000Z' });
+  expect(d).toEqual({ to: ['jobs@acme.com', 'press@acme.com'], draftId: 'r-1', link: 'https://acme.com/jobs/1', url: 'https://mail.google.com/d/r-1', at: '2026-12-02T11:00:00.000Z' });
   expect(readApplication(folder)!.emailDrafts).toEqual([d]);
   expect(readApplication(folder)!.status).toBe('ready');
   expect(readAudit()).toMatchObject([{ channel: 'gmail', action: 'draft', ok: true, to: 'jobs@acme.com, press@acme.com', url: d.url, file: 'CV.docx' }]);
@@ -165,7 +165,7 @@ it('gives the letters there are with the addresses, and says that the letter off
   const letter = (id: string, date: string, sent: boolean, snippet: string) => ({ id, date, subject: 'PM', sender: sent ? 'me@gmail.com' : 'a@red.com', snippet, viewUrl: `u-${id}`, labelIds: sent ? ['SENT'] : [] });
   const { gmail, calls } = fake({ data: { threads: [
     { id: 't2', viewUrl: 'u2', messages: [letter('m4', '2026-12-22T08:00:00Z', true, 'My CV. On Mon, Dec 21, 2026 at 2:45 PM A &lt;a@red.com&gt; wrote: Hi'), letter('m3', '2026-12-21T12:00:00Z', false, 'I&#39;m hiring')] },
-    { id: 't1', viewUrl: 'u1', messages: [letter('m1', '2026-04-10T12:00:00Z', false, 'Hi')] },
+    { id: 't1', viewUrl: 'u1', messageCount: 9, messages: [letter('m1', '2026-04-10T12:00:00Z', false, 'Hi')] },
   ] } });
   const threads = await correspondence(['a@red.com'], gmail, offer);
   expect(calls).toEqual([{ tool: 'search_threads', inputs: [{ query: '{from:a@red.com to:a@red.com}', pageSize: 10 }] }]);
@@ -173,6 +173,7 @@ it('gives the letters there are with the addresses, and says that the letter off
     ['t2', '2026-12-22T08:00:00.000Z', [[false, "I'm hiring"], [true, 'My CV.']]],
     ['t1', undefined, [[false, 'Hi']]],
   ]);
+  expect(threads.map((t) => [t.offer, t.more])).toEqual([[true, undefined], [undefined, true]]);
   // Offered again in a thread answered before: not this letter.
   expect((await correspondence(['a@red.com'], gmail, { ...offer, at: '2026-12-24T12:00:00.000Z' }))[0]!.answeredAt).toBeUndefined();
   expect(await correspondence(['a@red.com'], fake({ data: {} }).gmail)).toEqual([]);
@@ -197,6 +198,8 @@ it('gives the vacancy’s link in the company’s own system, whichever is the m
   expect(link('https://acme.com/jobs/pm-1?utm_source=x&utm_medium=y')).toBe('https://acme.com/jobs/pm-1');
   expect(link('https://www.linkedin.com/jobs/view/4111111111/?midToken=a&trkEmail=b&otpToken=c&trk=d')).toBe('https://www.linkedin.com/jobs/view/4111111111/');
   expect(link('https://landing.jobs/at/x/pm-1', 'https://landing.ai/careers/project-manager')).toBe('https://landing.ai/careers/project-manager');
+  expect(link('https://www.linkedin.com/jobs/search/?currentJobId=4111111111&eid=x')).toBe('https://www.linkedin.com/jobs/view/4111111111');
+  expect(link('https://acme.com/careers/apply?refId=4521&utm_source=x')).toBe('https://acme.com/careers/apply?refId=4521');
   const gmail = 'https://mail.google.com/mail/?authuser=me%40gmail.com#all/1a2510457c2aee30';
   expect(link(gmail, gmail)).toBe('');
   expect(link(gmail, gmail, 'https://acme.com/jobs/pm-1')).toBe('https://acme.com/jobs/pm-1');

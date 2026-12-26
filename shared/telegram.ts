@@ -73,6 +73,8 @@ export interface EmailDraft {
   draftId: string;
   url: string;
   at: string;
+  /** The vacancy's link in it ('': none): one added later is not in it. */
+  link?: string;
   sent?: true;
 }
 

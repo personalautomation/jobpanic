@@ -117,10 +117,8 @@ export async function correspondence(addresses: string[], gmail: Gmail, offer?: 
     const letters = (readThread(t) ?? []).sort((a, b) => a.date.localeCompare(b.date));
     if (!letters.length) return [];
     const answered = t.id === offer?.threadId ? letters.filter((l) => l.sent && Date.parse(l.date) > Date.parse(offer.at)).at(-1) : undefined;
-    // The offer's thread, not known to be answered, and not all of it here.
-    const more = t.id === offer?.threadId && !answered && (t.messageCount ?? 0) > letters.length;
     return [{
-      id: t.id, url: t.viewUrl ?? letters[0]!.url, subject: letters[0]!.subject, ...(more && { more: true as const }), ...(answered && { answeredAt: answered.date }),
+      id: t.id, url: t.viewUrl ?? letters[0]!.url, subject: letters[0]!.subject, ...(t.id === offer?.threadId && { offer: true as const }), ...((t.messageCount ?? 0) > letters.length && { more: true as const }), ...(answered && { answeredAt: answered.date }),
       letters: letters.map((l) => ({
         id: l.id, at: l.date, out: !!l.sent, from: l.from,
         // Without the letter quoted under it ("On Mon, Dec 21, 2026 at…").
@@ -163,7 +161,8 @@ export async function makeDraft(ref: ApplicationRef, processed: PostProcessed, t
     return refuse(messageOf(e));
   }
 
-  const letter = offer ? replyLetter(processed, offer, app.title, vacancyLink(app)) : draftLetter(processed, vacancyLink(app), app.title, emails);
+  const link = vacancyLink(app);
+  const letter = offer ? replyLetter(processed, offer, app.title, link) : draftLetter(processed, link, app.title, emails);
   // Claude Code puts the file in by this reference when the call runs: its bytes never pass through the model. It attaches
   // only a file it may read, within its working folder (one on /mnt/c is refused, 2026-12-04): a copy there, for the call.
   const bytes = fs.readFileSync(file); // after `before`: what Word saved
@@ -204,7 +203,7 @@ export async function makeDraft(ref: ApplicationRef, processed: PostProcessed, t
     audit('gmail', [line(error)]);
     throw new Error(error);
   }
-  const draft: EmailDraft = { to: recipients, draftId: data.id, url: data.viewUrl ?? '', at: now().toISOString(), ...(send && { sent: true as const }) };
+  const draft: EmailDraft = { to: recipients, draftId: data.id, url: data.viewUrl ?? '', at: now().toISOString(), link, ...(send && { sent: true as const }) };
   audit('gmail', [{ ...line(), at: draft.at, ok: true, url: draft.url, to: recipients.join(', ') }]);
   try {
     updateApplication(ref.folder, (a) => {
