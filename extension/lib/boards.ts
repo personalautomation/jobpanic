@@ -1,6 +1,6 @@
-import { siteOf } from '../../shared/urls.ts';
 // Step 2 of the search for the original posting: the company's boards on applicant tracking systems (ATS).
 // No model: public APIs, answered within seconds. Runs in the background worker.
+import { siteOf } from '../../shared/urls.ts';
 import { timed } from './perf.ts';
 import { titleSimilarity } from '../../shared/similarity.ts';
 import type { BoardRef } from '../../shared/source.ts';

@@ -325,7 +325,7 @@ const flush = () =>
       }
     }
     await flushRest(s);
-    void oneAtATime(() => postProblems(s)); // after this one: nobody waits for the logs
+    void oneAtATime(() => postProblems(s)); // after this one: the panel's answer does not wait for the logs
     return answers;
   });
 

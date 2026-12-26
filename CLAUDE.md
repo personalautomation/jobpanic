@@ -156,7 +156,7 @@ routes at work and the memory: `companion/src/crash.ts`, its last state in `runn
 `<root>\logs\perf.jsonl` (full at 10 MB: `perf.old.jsonl`), one entry a line, `shared/perf.ts` says the kinds; the summary: `cd companion && npm run perf` (`-- <days> <kind>`).
 Start from `wait` (what the user saw loading, `useWaited`), then what was at work at that time: `ask` → `op` → `request` (its `parts`: `start` waiting for the
 companion, `companion` its own time) → `route` (its slow steps: Claude, PowerShell, Gmail, Telegram), `queue`, `freeze`. The extension keeps its entries in `storage.local` and
-sends them with the queue. New slow work gets `timed(…)` (`extension/lib/perf.ts`, `companion/src/perf.ts`); names are fixed words, routes or sites, never private data.
+sends them with the queue; the companion writes its own once a minute, so the last minute may be missing. New slow work gets `timed(…)` (`extension/lib/perf.ts`, `companion/src/perf.ts`); names are fixed words, routes or sites, never private data.
 
 ## Companion access
 Only our extension may call the companion: the id of the manifest's `key` (`khbiflcjmbkdflllnfkcompiepmgipbo`, docs/config.md)
