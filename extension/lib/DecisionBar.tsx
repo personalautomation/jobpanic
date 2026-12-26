@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
 import { canonicalUrl, namesOneJob } from '../../shared/urls.ts';
 import { decided as isDone, holdTab, releaseTab } from './decision.ts';
-import { USER_MARKS, setOutcome } from './duplicates.ts';
+import { useDataTick } from './changes.ts';
+import { setOutcome } from './duplicates.ts';
 import { OUTCOME } from './stage.ts';
 import { dashboard, history, setMark, storeApplication } from './engine-client.ts';
 import { type Application, addAddress } from './companion.ts';
@@ -13,17 +14,6 @@ import { backAfterSent } from './hirify-back.ts';
 import { logProblem } from './problems.ts';
 import { JoinVacancy } from './JoinVacancy.tsx';
 import type { Likely } from './likely.ts';
-
-/** Counts the changes of the user's marks, wherever they are set: a dependency that reads them again. */
-export function useMarksTick(): number {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    const on = (changes: Record<string, unknown>, area: string) => area === 'local' && USER_MARKS.some((k) => k in changes) && setN((x) => x + 1);
-    browser.storage.onChanged.addListener(on);
-    return () => browser.storage.onChanged.removeListener(on);
-  }, []);
-  return n;
-}
 
 /** What an outcome is kept by: the analyses' ids and only the addresses of one vacancy (a list's would mark every vacancy on it). */
 const outcomeKeys = (ids: string[], urls: string[]) => [...ids, ...urls.filter(namesOneJob).map(canonicalUrl)].filter(Boolean);
@@ -55,8 +45,8 @@ export function useHold({ ids, urls = [], reopen, tabId, site, active, known, ch
     if (!ids.some((id) => shown.current.includes(id))) setLater(false);
     shown.current = ids;
   }, [key]);
-  // A mark set elsewhere (the dashboard, another page) is seen too.
-  const marksTick = useMarksTick();
+  // Decided elsewhere (the dashboard, another page): seen too.
+  const dataTick = useDataTick();
   const keys = outcomeKeys(ids, urls);
   useEffect(() => {
     let gone = false;
@@ -79,7 +69,7 @@ export function useHold({ ids, urls = [], reopen, tabId, site, active, known, ch
       }
     })();
     return () => void (gone = true);
-  }, [key, keys.join(' '), active, known, later, tick, marksTick, changed, tabId, site, reopen]);
+  }, [key, keys.join(' '), active, known, later, tick, dataTick, changed, tabId, site, reopen]);
   // Our own page: "Leave site?" while it is held.
   const held = active && done === false && !later;
   useEffect(() => {

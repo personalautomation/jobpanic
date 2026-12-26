@@ -13,6 +13,8 @@ import * as companion from './companion.ts';
 import { type AnalyzeResponse, type Application, CompanionOffline, type SavedVacancy, type SessionMeta, markNow } from './companion.ts';
 import type { RepeatBy } from '../../shared/match.ts';
 import type { Source } from './dashboard.ts';
+import { oneByOne } from '../../shared/once.ts';
+import type { Revision } from './store.ts';
 import { loadSettings } from './settings.ts';
 import type { PageCapture } from './extract.ts';
 import { logProblem, withDetails } from './problems.ts';
@@ -51,6 +53,8 @@ export interface KnownStatus {
 
 /** Every vacancy, from the browser's copies; the rest as in History. */
 export type Dashboard = Source & Pick<History, 'at' | 'link' | 'waiting'>;
+/** The background's answer: without what the page said it has (`have`). */
+export type DashboardReply = Partial<Dashboard> & Pick<Dashboard, 'at' | 'link'> & { rev: Revision };
 
 export interface ChatState {
   title: string;
@@ -82,7 +86,7 @@ export type EngineRequest =
   | { op: 'ping' }
   | { op: 'problems' }
   | { op: 'history'; refresh: boolean }
-  | { op: 'dashboard'; refresh: boolean }
+  | { op: 'dashboard'; refresh: boolean; have?: Revision }
   | { op: 'status'; id: string }
   | { op: 'mark'; mark: Mark }
   /** Changed by a direct click. */
@@ -164,7 +168,17 @@ export const saveSource = (id: string, result: SourceResult) =>
   ask<void>({ op: 'source', id, result }).catch((e) => logProblem('source not saved', e));
 export const saveForm = (form: SavedForm) => ask<void>({ op: 'form', form });
 export const history = (refresh: boolean) => ask<History>({ op: 'history', refresh });
-export const dashboard = (refresh: boolean) => ask<Dashboard>({ op: 'dashboard', refresh });
+
+/** What this page got last: the background sends only what changed since (it is big, and most of it stays). Never changed by who reads it. */
+let last: (Dashboard & { rev: Revision }) | undefined;
+async function askDashboard(refresh: boolean): Promise<Dashboard> {
+  const had = last;
+  const r = await ask<DashboardReply>({ op: 'dashboard', refresh, have: had?.rev });
+  return (last = { ...had, ...r } as Dashboard & { rev: Revision });
+}
+const reads = oneByOne();
+/** The browser's copy is read one at a time: the parts of a page ask for it together, and all but the first have it then. */
+export const dashboard = (refresh: boolean): Promise<Dashboard> => (refresh ? askDashboard(true) : reads(() => askDashboard(false)));
 export const knownStatus = (id: string) => ask<KnownStatus>({ op: 'status', id });
 export const rememberedVacancy = (id: string) => ask<SavedVacancy | null>({ op: 'vacancy', id });
 export const chatState = (id: string) => ask<ChatState>({ op: 'chat', id });

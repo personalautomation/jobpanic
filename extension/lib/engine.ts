@@ -28,11 +28,12 @@ import { messageOf, withLog } from '../../shared/problems.ts';
 import { type UrlRule, canonicalUrl, hostOf, withRole } from '../../shared/urls.ts';
 import { URL_ID_SCHEMA, type UrlIdAnswer, type UrlIdReply, urlIdPrompt } from '../../shared/url-id.ts';
 import { type AnalyzeResponse, type Application, CompanionOffline, type HistoryData, type SavedVacancy, type SessionMeta, answerFormThere, askUrlIdThere, folders, pushSettings, request } from './companion.ts';
-import type { Analyzed, ChatQuestion, ChatReply, ChatState, Dashboard, Checked, EngineRequest, History, KnownStatus, LocalAnswer, Refused, Saved } from './engine-client.ts';
+import type { Analyzed, ChatQuestion, ChatReply, ChatState, Dashboard, DashboardReply, Checked, EngineRequest, History, KnownStatus, LocalAnswer, Refused, Saved } from './engine-client.ts';
 import type { PageCapture } from './extract.ts';
 import { logProblem, sendProblems, withDetails } from './problems.ts';
 import { type Settings, loadSettings } from './settings.ts';
 import * as store from './store.ts';
+import type { Revision } from './store.ts';
 import { CODE } from './version.ts';
 import { logTiming, sendTimings, timed } from './perf.ts';
 import { noted } from './unfinished.ts';
@@ -558,9 +559,34 @@ async function readHistory(s: Settings, refresh: boolean): Promise<History> {
   return { rows, at: saved?.at ?? '', link, waiting: marks.length };
 }
 
-async function readDashboard(s: Settings, refresh: boolean): Promise<Dashboard> {
+/** The analyses as the dashboard has them, and every id: read and worked out again only when they changed (`Revision`). */
+let analysed: { rev: string; data: Promise<{ rows: Pick<Analysed, 'id' | 'clientId'>[]; analyses: Dashboard['analyses'] }> } | undefined;
+
+function readAnalyses(rev: string) {
+  if (rev && analysed?.rev === rev) return analysed.data;
+  const data = (async () => {
+    const [rows, answers] = await Promise.all([store.listVacancies(), store.listAnswers()]);
+    const answerOf = new Map(answers.map((a) => [a.sessionId, a]));
+    // One made ahead for the Hirify queue and not shown to the user yet is no vacancy of the dashboard yet (the user's decision, 2026-12-09).
+    const analyses = (rows as MemoryEntry[]).flatMap(({ id, clientId, url, apart, createdAt, ahead, shownAt, description }) => {
+      if (ahead && !shownAt) return [];
+      const a = answerOf.get(id);
+      return a ? [{ id, clientId, url, ...(apart && { apart }), createdAt, result: a.result, template: a.template, sourceUrl: a.source?.status === 'found' ? a.source.url : undefined, emails: emailsIn(unmasked(description)) }] : [];
+    });
+    return { rows: rows.map(({ id, clientId }) => ({ id, clientId })), analyses };
+  })();
+  const mine = (analysed = { rev, data });
+  data.catch(() => analysed === mine && (analysed = undefined)); // the next one reads again
+  return data;
+}
+
+/** `have`: what the page has already (lib/engine-client.ts); the parts that are the same are left out. */
+async function readDashboard(s: Settings, refresh: boolean, have?: Revision): Promise<DashboardReply> {
   const link = !refresh ? 'waiting' : (await sync(s)) ? 'ok' : 'offline';
-  const [saved, rows, answers, marks] = await Promise.all([store.getHistory(), store.listVacancies(), store.listAnswers(), store.listMarks()]);
+  // Read first: a change made meanwhile has another one, and is read the next time.
+  const rev = (await store.getRevision()) ?? { id: '', analyses: '', at: '' };
+  if (rev.id && have?.id === rev.id) return { rev, link, at: rev.at };
+  const [saved, { rows, analyses }, marks] = await Promise.all([store.getHistory(), readAnalyses(rev.analyses), store.listMarks()]);
   const applications = (saved?.applications ?? []).map((a) => vacancyState({ rows: [], applications: [a] }, rows, marks, a.sessionIds[0] ?? '') ?? a);
   // Sent, but without a folder until the companion makes it.
   // One for each vacancy, though its marks wait under several ids, and only while the latest says "sent".
@@ -573,15 +599,9 @@ async function readDashboard(s: Settings, refresh: boolean): Promise<Dashboard> 
     added.add(key);
     applications.push({ ...app, sessionIds: [m.id] });
   }
-  const answerOf = new Map(answers.map((a) => [a.sessionId, a]));
-  // One made ahead for the Hirify queue and not shown to the user yet is no vacancy of the dashboard yet (the user's decision, 2026-12-09).
-  const analyses = (rows as MemoryEntry[]).flatMap(({ id, clientId, url, apart, createdAt, ahead, shownAt, description }) => {
-    if (ahead && !shownAt) return [];
-    const a = answerOf.get(id);
-    return a ? [{ id, clientId, url, ...(apart && { apart }), createdAt, result: a.result, template: a.template, sourceUrl: a.source?.status === 'found' ? a.source.url : undefined, emails: emailsIn(unmasked(description)) }] : [];
-  });
   const costs = (saved?.rows ?? []).map(({ id, clientId, costUsd, applicationCostUsd, application, provider }) => ({ id, clientId, costUsd, applicationCostUsd, application, provider }));
-  return { applications, analyses, notes: saved?.notes ?? {}, costs, at: saved?.at ?? '', link, waiting: marks.length };
+  const same = !!rev.analyses && have?.analyses === rev.analyses;
+  return { rev, applications, ...(!same && { analyses }), notes: saved?.notes ?? {}, costs, at: saved?.at ?? '', link, waiting: marks.length };
 }
 
 /**
@@ -812,7 +832,7 @@ async function work(m: EngineRequest): Promise<unknown> {
       case 'check': return check(s, m.page, m.since);
       case 'problems': return oneAtATime(() => postProblems(s));
       case 'history': return readHistory(s, m.refresh);
-      case 'dashboard': return readDashboard(s, m.refresh);
+      case 'dashboard': return readDashboard(s, m.refresh, m.have);
       case 'status': return Promise.all([status(m.id), sentBefore(m.id)]).then(([known, sent]): KnownStatus => ({ ...known, sent }));
       case 'mark': return mark(m.mark);
       // In the queue: a history asked for before the click must not replace it.

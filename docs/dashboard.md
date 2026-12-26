@@ -120,3 +120,9 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   they go into `<sessions>\..\feedback\<date_time>\` (`feedback.md`, `feedback.json` with each analysis's session folder) with a
   `CLAUDE.md` saying how to correct the rules, and Claude opens there as "Продолжить в Claude" does (`continueTarget`); the ones the
   companion got are then forgotten in the browser.
+- The pages open keep in step (the user's request, 2026-12-26; `lib/changes.ts`): every write that changes the vacancies in the browser's memory
+  gives it a new `revision` (`touch` in lib/store.ts, the same transaction) and tells the pages through `storage.local` (`dataChanged`); they, as with the user's marks, read the browser's
+  copy again at once (a hidden page when it is seen again), without the companion: the dashboard, the Hirify window, the panel, the vacancy's page (which asks the companion only when
+  its own application changed). A page says which revision it has (`have`), and the background sends only the parts that changed (the analyses,
+  the big part, have their own); a sync that brought the same history changes nothing. `vacanciesOf` keeps the list worked out from the same data. A new write to a
+  store that `readDashboard` reads must call `touch`, or the pages go on showing the old.

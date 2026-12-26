@@ -68,7 +68,17 @@ function plainName(name: string): string {
 }
 
 /** The name ('' when it may be no name), and its own abbreviation from the brackets: "Boston Consulting Group (BCG)". Other notes there are not names. */
-function namesOf(company: string): { main: string; short?: string } {
+function namesOf(company: string): Names {
+  let names = known.get(company);
+  if (!names) known.set(company, (names = readNames(company)));
+  return names;
+}
+
+type Names = { main: string; short?: string };
+/** Each name is read once: the dashboard compares every company with every other (1.3 s of it for 1200 analyses). */
+const known = new Map<string, Names>();
+
+function readNames(company: string): Names {
   const bare = company.replace(/\([^)]*\)/g, ' ');
   const main = plainName(bare);
   const initials = wordsOf(bare).map((w) => w[0]).join('');

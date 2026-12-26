@@ -23,7 +23,8 @@ import type { HirifyVacancy, Prepared } from '../../../shared/hirify.ts';
 import { type Decision, type Decisions, type QueueItem, elsewhere, hirifyPage, itemKey, keepPassed, mailItem, messageOfKey, pageOf, queueDecisions, readUpTo, undecided } from '../../lib/hirify-queue.ts';
 import type { Later } from '../../../shared/marks.ts';
 import { canonicalUrl } from '../../../shared/urls.ts';
-import { decidedPages, vacancies } from '../../lib/dashboard.ts';
+import { decidedPages, vacanciesOf } from '../../lib/dashboard.ts';
+import { onDataChanged } from '../../lib/changes.ts';
 import { dashboard, prepareFormsNow, rememberedVacancy, syncMemory } from '../../lib/engine-client.ts';
 import { likelyAction, linkedByDuplicate } from '../../lib/likely.ts';
 import { useVacancyStates } from '../../lib/vacancy-state.tsx';
@@ -57,7 +58,7 @@ async function firstShown(key: string): Promise<string> {
 /** The canonical addresses of the vacancies decided anywhere (the dashboard's rule), from the browser's copy. */
 async function pagesDecided(): Promise<Set<string>> {
   const [d, m] = await Promise.all([dashboard(false), userMarks()]);
-  return decidedPages(vacancies({ ...d, ...m }), m.outcomes);
+  return decidedPages(vacanciesOf(d, m), m.outcomes);
 }
 
 interface Entry {
@@ -294,7 +295,9 @@ export function HirifyWindow() {
     };
     document.addEventListener('visibilitychange', again);
     window.addEventListener('focus', again);
+    const stop = onDataChanged(again); // decided in another window while this one is in sight
     return () => {
+      stop();
       document.removeEventListener('visibilitychange', again);
       window.removeEventListener('focus', again);
     };
@@ -614,7 +617,7 @@ function SkippedList({ skipped }: { skipped: HirifySkipped[] }) {
  */
 async function sentOf(ids: string[]): Promise<{ sent: boolean; app?: Application }> {
   const [d, m] = await Promise.all([dashboard(false), userMarks()]);
-  const v = vacancies({ ...d, ...m }).find((x) => ids.some((id) => x.ids.includes(id)));
+  const v = vacanciesOf(d, m).find((x) => ids.some((id) => x.ids.includes(id)));
   return { sent: !!v?.sent, app: v && d.applications.find((a) => a.sessionIds.some((id) => v.ids.includes(id))) };
 }
 

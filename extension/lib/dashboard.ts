@@ -230,6 +230,18 @@ export function vacancies({ applications, analyses, notes, costs = [], outcomes 
   return all;
 }
 
+let made: { data: Source; marks: string; at: number; list: Vacancy[] } | undefined;
+/** `vacancies` of the page's data, not worked out again while nothing changed: the parts of a page ask for it together. Never changed by who reads it. */
+export function vacanciesOf(data: Source, m: Pick<UserMarks, 'outcomes' | 'rounds'>): Vacancy[] {
+  const marks = JSON.stringify([m.outcomes, m.rounds]);
+  const now = Date.now();
+  // A minute: whether an interview is over goes by the clock.
+  if (made?.marks === marks && now - made.at < 60_000 && (['applications', 'analyses', 'notes', 'costs'] as const).every((k) => made!.data[k] === data[k])) return made.list;
+  const list = vacancies({ ...data, outcomes: m.outcomes, rounds: m.rounds }, now);
+  made = { data, marks, at: now, list };
+  return list;
+}
+
 /**
  * The application's cost as the companion counts it (all its analyses, their searches and chats), else the sum of its
  * analyses' own. A manual application without an analysis cost nothing.

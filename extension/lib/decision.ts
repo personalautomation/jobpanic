@@ -4,7 +4,7 @@
 // for. Chrome lets no extension forbid closing a tab, so: the page's own "Leave site?" (its words cannot be changed, and
 // it comes only after a click on the page), and a tab closed all the same opens the vacancy's page (or the Hirify window)
 // again, which asks the same. The model's "not mine at all" needs no answer.
-import { isDecided, vacancies } from './dashboard.ts';
+import { isDecided, vacanciesOf } from './dashboard.ts';
 import type { Dashboard } from './engine-client.ts';
 import { outcomeOf, userMarks } from './duplicates.ts';
 
@@ -26,7 +26,7 @@ export const getHold = async (tabId: number): Promise<Hold | undefined> => (awai
  */
 export async function decided(data: Dashboard, hold: Pick<Hold, 'ids' | 'keys'>): Promise<boolean> {
   const marks = await userMarks();
-  const row = vacancies({ ...data, ...marks }).find((v) => hold.ids.some((id) => id && v.ids.includes(id)));
+  const row = vacanciesOf(data, marks).find((v) => hold.ids.some((id) => id && v.ids.includes(id)));
   return row ? isDecided(row) : !!outcomeOf(marks, hold.keys);
 }
 

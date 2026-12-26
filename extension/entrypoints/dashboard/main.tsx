@@ -7,9 +7,10 @@ import { fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { messageOf } from '../../../shared/problems.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { type Application, hirifyArrivals, hirifyQueue, mailOffers, mailQuestions } from '../../lib/companion.ts';
+import { onDataChanged } from '../../lib/changes.ts';
 import { useCompanionBack } from '../../lib/companion-back.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
-import { type Todo, decidedPages, foundBy, vacancies } from '../../lib/dashboard.ts';
+import { type Todo, decidedPages, foundBy, vacanciesOf } from '../../lib/dashboard.ts';
 import { type Dashboard, dashboard, storeApplication } from '../../lib/engine-client.ts';
 import { useLang } from '../../lib/lang.ts';
 import { Mail, Question } from '../../lib/Mail.tsx';
@@ -67,6 +68,8 @@ function DashboardPage() {
   const list = useRef<HTMLElement>(null);
   // Only the newest answer counts.
   const asked = useRef(0);
+  /** How many times `load` has put its data on the page. */
+  const loaded = useRef(0);
 
   const load = useCallback(async (refresh: boolean) => {
     const n = ++asked.current;
@@ -75,11 +78,12 @@ function DashboardPage() {
       // The Hirify vacancies analysed ahead and not shown yet are not in it (their rows say so: lib/engine.ts).
       const [d, m] = await Promise.all([dashboard(refresh), userMarks()]);
       if (n !== asked.current) return;
+      loaded.current++;
       setMarks(m);
       setData(d);
       setError('');
       if (d.link !== 'ok') return;
-      const vs = vacancies({ ...d, ...m });
+      const vs = vacanciesOf(d, m);
       // What the browser keeps for vacancies that have a folder goes there (lib/outcome.ts).
       if (refresh)
         void moveToFolders(vs)
@@ -112,6 +116,18 @@ function DashboardPage() {
     }
   }, []);
 
+  // Changed in another tab: from the browser's copy at once, whatever `load` is doing; what the companion said of itself stays.
+  useEffect(() => {
+    const show = async (): Promise<void> => {
+      const before = loaded.current;
+      const [d, m] = await Promise.all([dashboard(false), userMarks()]);
+      if (loaded.current !== before) return show();
+      setMarks(m);
+      setData((old) => old && { ...d, link: old.link });
+    };
+    return onDataChanged(() => void show().catch((e) => logProblem('dashboard: changes not read', e)));
+  }, []);
+
   useEffect(() => {
     // The browser's copy at once, the companion's data when it answers; again when the user comes back to the page.
     let last = Date.now();
@@ -141,7 +157,7 @@ function DashboardPage() {
     void load(true);
   }, [load]);
 
-  const all = useMemo(() => (data ? vacancies({ ...data, ...marks }) : []), [data, marks]);
+  const all = useMemo(() => (data ? vacanciesOf(data, marks) : []), [data, marks]);
   const shown = useMemo(() => {
     if (company) return all.filter((v) => sameCompany(v.company, company)).sort(ORDER.applied);
     return all.filter((v) => matches(v, filter) && foundBy(query, v, v.location, v.site, v.note?.text, ...v.links)).sort(ORDER[sort]);

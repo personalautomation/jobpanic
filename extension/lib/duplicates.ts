@@ -49,9 +49,6 @@ export async function setLater(keys: string[], value: Omit<Later, 'at'>, on: boo
   return later;
 }
 
-/** The keys whose change changes them, for `storage.onChanged`. */
-export const USER_MARKS = [MARK_KEYS.outcomes, MARK_KEYS.rounds];
-
 /** On: the outcome on every key, in place of any other; off: taken away from every key that has it. */
 export async function setOutcome(keys: string[], kind: UserOutcome, on: boolean): Promise<void> {
   const { outcomes } = await userMarks();

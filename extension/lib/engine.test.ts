@@ -545,6 +545,34 @@ describe('history and marks', () => {
     expect(await engine.handle({ op: 'vacancy', id: 'unknown' })).toBeNull();
   });
 
+  it('sends a page only what changed since it asked, and tells the pages of a change', async () => {
+    const dashboard = (have?: unknown, refresh = false) => engine.handle({ op: 'dashboard', refresh, have } as any) as Promise<any>;
+    const { data } = await analyze(page('https://a.com/1'));
+    const first = await dashboard();
+    expect(first.analyses).toHaveLength(1);
+    expect(await dashboard(first.rev)).toEqual({ rev: first.rev, link: 'waiting', at: '' });
+    // A mark: the applications, not the analyses again.
+    const told = stored.dataChanged;
+    await engine.handle({ op: 'mark', mark: { id: data.clientId, kind: 'applied', value: true, at: '2027-01-01T00:00:00.000Z' } });
+    expect(stored.dataChanged).not.toBe(told);
+    const marked = await dashboard(first.rev);
+    expect(marked).toMatchObject({ waiting: 1, applications: [{ status: 'applied' }] });
+    expect(marked).not.toHaveProperty('analyses');
+    // Another analysis: both.
+    await analyze(page('https://a.com/2', words('beta')));
+    expect((await dashboard(marked.rev)).analyses).toHaveLength(2);
+    // The same history again: nothing changed but its time.
+    up = true;
+    companion['/history'] = () => ({ rows: [], applications: [], notes: {} });
+    companion['/marks'] = ({ marks }) => ({ settled: marks, applications: [] });
+    await history(true);
+    const synced = await dashboard();
+    await history(true);
+    const again = await dashboard(synced.rev);
+    expect(again).not.toHaveProperty('applications');
+    expect(again.at).not.toBe('');
+  });
+
   it('knows what the companion has just changed, by a waiting mark or a direct click, without a new history', async () => {
     up = true;
     await history(true);

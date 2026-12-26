@@ -36,7 +36,12 @@ it('a move of the extension takes every store and setting along, and the copy is
   fresh(); // another extension: empty storage
   expect(await (await import('./transfer.ts')).restoreAfterMove()).toBe(true);
   store = await import('./store.ts');
-  expect(await store.dumpStores()).toEqual(before);
+  // All but the revision: the pages must read what was put back.
+  const { kv, ...rest } = await store.dumpStores();
+  const { kv: kvBefore, ...restBefore } = before;
+  const data = (list?: [IDBValidKey, unknown][]) => list?.filter(([k]) => k !== 'revision');
+  expect(rest).toEqual(restBefore);
+  expect(data(kv)).toEqual(data(kvBefore));
   expect(local.settings).toEqual({ apiKey: 'k', uiLanguage: 'en' });
   expect(kept).toBeNull();
 

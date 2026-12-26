@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useWaited } from '../../lib/use-waited.ts';
 import { CvUpload } from '../../lib/CvUpload.tsx';
 import type { SavedTurn } from '../../../shared/chat.ts';
@@ -12,7 +12,7 @@ import { type Application, CompanionOffline, analysisIds, type SavedAnalysis, ty
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
 import { useCompanionBack } from '../../lib/companion-back.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
-import { history, prepareCv, prepareFormIn, rememberedVacancy, setMark, storeApplication } from '../../lib/engine-client.ts';
+import { dashboard, history, prepareCv, prepareFormIn, rememberedVacancy, setMark, storeApplication } from '../../lib/engine-client.ts';
 import type { Turn, Vacancy } from '../../lib/dashboard.ts';
 import { type Meeting, meetingEnd } from '../../lib/meetings.ts';
 import { OUTCOME, meetingLabel, meetingTime, reachedLabel, resolutionLabel, stepDetail, turnLabel } from '../../lib/stage.ts';
@@ -41,7 +41,8 @@ import { NewNote, type SaveNote, SavedNote } from './Notes.tsx';
 import { EditVacancy } from './EditVacancy.tsx';
 import { VacancyId } from '../../lib/VacancyId.tsx';
 import { JoinVacancy } from '../../lib/JoinVacancy.tsx';
-import { DecisionBar, useHold, useMarksTick } from '../../lib/DecisionBar.tsx';
+import { DecisionBar, useHold } from '../../lib/DecisionBar.tsx';
+import { onDataChanged, useDataTick } from '../../lib/changes.ts';
 import { TelegramItem, TelegramState, useTelegramThreads } from '../../lib/TelegramThreads.tsx';
 import { ON_PHONE } from '../../lib/platform.ts';
 import { openApplyTab } from '../../lib/source.ts';
@@ -92,6 +93,21 @@ function Vacancy() {
       })
       .catch((e) => (void logProblem('vacancy page', e, { sessionId: ID }), setError(messageOf(e)))), []);
   useEffect(() => void load(), [load]);
+  // Its application changed in another tab: read again (only then: the companion is asked).
+  const idsNow = useRef<string[]>([ID]);
+  useEffect(() => {
+    let was: string | undefined;
+    const check = async (first: boolean) => {
+      const { applications } = await dashboard(false);
+      const app = applications.find((a) => a.sessionIds.some((id) => idsNow.current.includes(id)));
+      const now = app && JSON.stringify(app);
+      if (!first && now && now !== was) void load();
+      was = now;
+    };
+    const run = (first: boolean) => void check(first).catch((e) => logProblem('vacancy page: changes not read', e, { sessionId: ID }));
+    run(true);
+    return onDataChanged(() => run(false));
+  }, [load]);
   // The marks made meanwhile go first (the background sends what waits, then reads the history): the companion's answer has them then.
   const off = useCompanionBack(offline, () => history(true).catch(() => undefined).then(load));
   // Off, the page waits for the companion a while before it says so.
@@ -102,6 +118,7 @@ function Vacancy() {
   const decisionIds = v ? [ID, ...v.analyses.flatMap(analysisIds)].filter(Boolean) : [];
   // All the vacancy's ids: its analyses' and its application's.
   const vacancyIds = [...decisionIds, ...(v?.application?.sessionIds ?? [])];
+  idsNow.current = [ID, ...vacancyIds];
   const hold = useHold({ ids: decisionIds, urls: v ? markLinks(v) : [], reopen: location.href, site: false, active: DECIDE && !!v, known: v?.application?.status === 'applied', changed: v?.application });
   // Its outcome and phase, as the dashboard has them (the browser's copy with the user's marks).
   const stateOf = useVacancyStates(v);
@@ -470,7 +487,7 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
   const outcome = state && state.userOutcome?.kind === last && state.resolution !== last ? undefined : last;
   const key = keys.join(' ');
   // Set elsewhere too (the outcomes above, the dashboard): read again.
-  const marksChanged = useMarksTick();
+  const marksChanged = useDataTick();
   useEffect(() => {
     void userMarks().then((m) => {
       // The newer of the browser's and the folder's.

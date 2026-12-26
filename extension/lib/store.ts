@@ -8,6 +8,7 @@ import type { Analysed } from '../../shared/match.ts';
 import type { Application, HistoryData } from './companion.ts';
 import type { Rules } from '../../shared/prompt.ts';
 import type { SourceResult, WebSearch } from '../../shared/source.ts';
+import { DATA_CHANGED } from './changes.ts';
 import { timed } from './perf.ts';
 import { type PreparedForm, missedLazy, wrongLanguage } from '../../shared/form-prep.ts';
 
@@ -74,7 +75,7 @@ function open(): Promise<IDBDatabase> {
 }
 
 const NAMES = ['vacancies', 'answers', 'outbox', 'kv', 'contexts', 'chats', 'marks', 'searches', 'forms', 'preps'] as const;
-type Stores = Record<(typeof NAMES)[number], IDBObjectStore>;
+type Stores = Record<(typeof NAMES)[number], IDBObjectStore> & { touched?: boolean };
 
 /** One transaction over every store: all of `work`'s writes happen, or none. Resolves with its request's result. A slow one is in the log of times (`what`). */
 const tx = <T>(mode: IDBTransactionMode, work: (s: Stores) => IDBRequest<T> | void, what: string = mode): Promise<T> =>
@@ -84,10 +85,34 @@ async function transact<T>(mode: IDBTransactionMode, work: (s: Stores) => IDBReq
   const db = await open();
   return new Promise<T>((resolve, reject) => {
     const t = db.transaction(NAMES, mode);
-    const req = work(Object.fromEntries(NAMES.map((n) => [n, t.objectStore(n)])) as Stores);
-    t.oncomplete = () => resolve(req?.result as T);
+    const stores = Object.fromEntries(NAMES.map((n) => [n, t.objectStore(n)])) as Record<string, IDBObjectStore> as Stores;
+    const req = work(stores);
+    t.oncomplete = () => {
+      if (stores.touched) void browser.storage.local.set({ [DATA_CHANGED]: crypto.randomUUID() }).catch(() => {}); // the pages read it on focus all the same
+      resolve(req?.result as T);
+    };
     t.onabort = () => reject(t.error);
   });
+}
+
+/**
+ * What the dashboard's data is known by, so that what did not change is neither read nor sent to a page again: `id` changes
+ * with anything in it, `analyses` with the analyses and their answers (the big part). Kept beside the data, in the same
+ * transaction: on the phone each page has an engine of its own. `at`: when the companion last gave the history.
+ */
+export interface Revision {
+  id: string;
+  analyses: string;
+  at: string;
+}
+export const getRevision = () => tx<Revision | undefined>('readonly', (s) => s.kv.get('revision'));
+
+/** Once in a transaction that changes what `readDashboard` (lib/engine.ts) reads: the pages are told after it. */
+function touch(s: Stores, analyses: boolean, at?: string): void {
+  s.touched = true;
+  const id = crypto.randomUUID();
+  then(s.kv.get('revision'), (old?: Revision) =>
+    s.kv.put({ id, analyses: analyses || !old ? id : old.analyses, at: at ?? old?.at ?? '' } satisfies Revision, 'revision'));
 }
 
 /** Every store as [key, value] pairs, for moving the extension (lib/transfer.ts). */
@@ -110,6 +135,7 @@ export const restoreStores = (dump: Record<string, [IDBValidKey, unknown][]>) =>
         else s[n].put(v);
       }
     }
+    touch(s, true);
   });
 
 /** Goes on with the request's result, in the same transaction. */
@@ -147,6 +173,7 @@ export const addAnalysis = (item: Handoff, entry?: MemoryEntry, context?: ChatCo
   tx('readwrite', (s) => {
     s.outbox.put(item);
     if (entry) put(s, entry);
+    if (entry) touch(s, true);
     if (context) s.contexts.put(context, item.clientId);
   });
 
@@ -155,6 +182,7 @@ export const handedOff = (clientId: string, entry?: MemoryEntry) =>
   tx('readwrite', (s) => {
     s.outbox.delete(clientId);
     if (entry) put(s, entry);
+    if (entry) touch(s, true);
   });
 
 /**
@@ -168,6 +196,7 @@ export const addSearch = (id: string, parts: Search['parts']) =>
       const key = row ? stableId(row) : id;
       then(s.searches.get(key), (old?: Search) => s.searches.put({ id: key, rev: crypto.randomUUID(), parts: { ...old?.parts, ...parts } } satisfies Search));
       if (row) then(s.answers.get(row.id), (data?: MemoryEntry['data']) => data && s.answers.put({ ...data, ...parts }, row.id));
+      if (row) touch(s, true);
     }),
   );
 export const listSearches = () => tx<Search[]>('readonly', (s) => s.searches.getAll());
@@ -193,13 +222,19 @@ export const listForms = () => tx<WaitingForm[]>('readonly', (s) => s.forms.getA
 export const dropForm = ({ id, rev }: WaitingForm) =>
   tx('readwrite', (s) => then(s.forms.get(id), (now?: WaitingForm) => now?.rev === rev && s.forms.delete(id)));
 
-export const remember = (entries: MemoryEntry[]) => tx('readwrite', (s) => entries.forEach((e) => put(s, e)));
+export const remember = (entries: MemoryEntry[]) =>
+  tx('readwrite', (s) => {
+    entries.forEach((e) => put(s, e));
+    if (entries.length) touch(s, true);
+  });
 
 /** When the analyses made ahead were shown to the user (the companion's shown.json): an attribute of each row. */
 export const putShown = (shown: Record<string, string>) =>
   tx('readwrite', (s) =>
     then(s.vacancies.getAll(), (rows: MemoryEntry[]) => {
-      for (const row of rows) if (row.ahead && shown[row.id] && row.shownAt !== shown[row.id]) s.vacancies.put({ ...row, shownAt: shown[row.id] });
+      const changed = rows.filter((row) => row.ahead && shown[row.id] && row.shownAt !== shown[row.id]);
+      for (const row of changed) s.vacancies.put({ ...row, shownAt: shown[row.id] });
+      if (changed.length) touch(s, true);
     }),
   );
 
@@ -208,14 +243,16 @@ export async function forget(ids: string[]): Promise<void> {
   if (!ids.length) return;
   const gone = new Set(ids);
   const rows = (await listVacancies()).filter((v) => gone.has(v.id));
-  await tx('readwrite', (s) =>
+  if (!rows.length) return;
+  await tx('readwrite', (s) => {
     rows.forEach((row) => {
       s.vacancies.delete(row.id);
       s.answers.delete(row.id);
       s.contexts.delete(stableId(row));
       s.preps.delete(stableId(row));
-    }),
-  );
+    });
+    touch(s, true);
+  });
 }
 
 /** The analysis by its session id or clientId. */
@@ -234,7 +271,11 @@ export const chatSaved = (id: string, saved: number) =>
   tx('readwrite', (s) => then(s.chats.get(id), (chat?: Chat) => chat && s.chats.put({ ...chat, saved })));
 
 export const listMarks = () => tx<Mark[]>('readonly', (s) => s.marks.getAll());
-export const putMark = (m: Mark) => tx('readwrite', (s) => void s.marks.put(m));
+export const putMark = (m: Mark) =>
+  tx('readwrite', (s) => {
+    s.marks.put(m);
+    touch(s, false);
+  });
 /**
  * Applications as the companion has just changed them, into the copy of the history, and the marks they have out
  * of the queue: in one step, so that a sent application is always known here. Of the marks only those that were
@@ -243,6 +284,7 @@ export const putMark = (m: Mark) => tx('readwrite', (s) => void s.marks.put(m));
 export const putApplications = (changed: Application[], settled: Mark[] = []) =>
   tx('readwrite', (s) => {
     for (const m of settled) then(s.marks.get([m.id, m.kind]), (now?: Mark) => now?.at === m.at && s.marks.delete([m.id, m.kind]));
+    if (changed.length || settled.length) touch(s, false);
     const folders = new Set(changed.map((a) => a.folder));
     if (changed.length)
       then(s.kv.get('history'), (h?: HistoryData) =>
@@ -250,7 +292,17 @@ export const putApplications = (changed: Application[], settled: Mark[] = []) =>
   });
 
 export const getHistory = () => tx<(HistoryData & { at: string }) | undefined>('readonly', (s) => s.kv.get('history'), 'history');
-export const putHistory = (h: HistoryData) => tx('readwrite', (s) => void s.kv.put({ ...h, at: new Date().toISOString() }, 'history'));
+/** Each sync brings it: the same as before changes only its time. */
+export const putHistory = (h: HistoryData) =>
+  tx('readwrite', (s) => {
+    const at = new Date().toISOString();
+    then(s.kv.get('history'), (old?: HistoryData & { at: string }) =>
+      then(s.kv.get('revision'), (rev?: Revision) => {
+        s.kv.put({ ...h, at }, 'history');
+        if (rev && JSON.stringify({ ...h, at: '' }) === JSON.stringify({ ...old, at: '' })) s.kv.put({ ...rev, at }, 'revision');
+        else touch(s, false, at);
+      }));
+  });
 
 /** A form prepared ahead (kept in the browser only). */
 export const listPreps = async () => (await tx<PreparedForm[]>('readonly', (s) => s.preps.getAll())).filter((p) => !wrongLanguage(p) && !missedLazy(p));
