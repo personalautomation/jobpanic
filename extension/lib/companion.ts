@@ -6,7 +6,7 @@ import type { SavedTurn } from '../../shared/chat.ts';
 import type { CvTemplate, PostProcessed } from '../../shared/analysis.ts';
 import type { CvDiff, SentBefore } from '../../shared/company.ts';
 import { LANG_HEADER, type Lang, getLang, tr } from '../../shared/i18n.ts';
-import type { EmailContact, HirifyApplication, HirifyQueue, EmailDraft, TelegramChatLink, TelegramContact, TelegramThread, TelegramLogin, TelegramSent, TelegramStatus } from '../../shared/telegram.ts';
+import type { EmailContact, HirifyApplication, HirifyQueue, EmailDraft, TelegramChatLink, TelegramContact, TelegramThread, TelegramLogin, TelegramSent, TelegramStatus, TextLink } from '../../shared/telegram.ts';
 import type { LetterMeeting, MailAnswer, MailAudit, MailCheck, MailOffer, MailProgress, MailQuestion, MailQuestions, MailRef, MailSearch, MailThread, SavedLetter, VacancyEmail } from '../../shared/mail.ts';
 import type { ManualAdded, ManualApplication, ManualChoice } from '../../shared/manual.ts';
 import type { ApplicationStatus, HandMeeting, Mark, Markable, Outcome, Turn } from '../../shared/marks.ts';
@@ -458,7 +458,7 @@ export const telegramLogout = (s: Settings) => request<TelegramStatus>(s, '/tele
 
 /** The vacancy's Telegram contacts (those in its text, with the kind of each chat when signed in), and those already sent to. */
 export const telegramContacts = (s: Settings, id: string) =>
-  inSession<{ contacts: TelegramContact[]; telegramError: string; sent: TelegramSent[]; caption: string; captionLink?: { offset: number; length: number; url: string }; emails: EmailContact[]; drafts: EmailDraft[]; letter: string; link: string }>(s, id, 'telegram', {}, TELEGRAM_MS);
+  inSession<{ contacts: TelegramContact[]; telegramError: string; sent: TelegramSent[]; caption: string; captionLink?: TextLink; emails: EmailContact[]; drafts: EmailDraft[]; letter: string; link: string }>(s, id, 'telegram', {}, TELEGRAM_MS);
 /** The dashboard's 🗑: the vacancy's folder and every analysis of it move to <root>\\deleted. */
 export const deleteVacancy = (s: Settings, ids: string[]) => request<{ to: string; folder: boolean; sessions: string[] }>(s, '/vacancy/delete', { ...folders(s), ids });
 /** The vacancy's data changed by hand on its page: lists are whole. */

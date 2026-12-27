@@ -10,7 +10,7 @@ import { type PostProcessed, withArticle } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
 import { onCompanySite, shareable, vacancyLinks, withoutRole } from '../../shared/urls.ts';
 import { type AuditEntry, isGmail } from '../../shared/mail.ts';
-import { type TelegramChatKind, type TelegramContact, type TelegramSent, telegramUsername } from '../../shared/telegram.ts';
+import { type TelegramChatKind, type TelegramContact, type TelegramSent, type TextLink, telegramUsername } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
 import { type Application, type ApplicationRef, readApplication, reportedOf, updateApplication, vacancyText } from './applications.ts';
 import { ruleFile } from './config.ts';
@@ -111,7 +111,7 @@ export function templateFor<T>(file: string, processed: PostProcessed, fallback:
 }
 
 /** The caption in the vacancy's language, with the title as a link to the vacancy (offsets in UTF-16 units, as TDLib's). */
-export function caption(processed: PostProcessed, url: string, given = ''): { text: string; entities: { offset: number; length: number; url: string }[] } {
+export function caption(processed: PostProcessed, url: string, given = ''): { text: string; entities: TextLink[] } {
   const raw = templateFor('telegram-message.json', processed, 'Hello,\nI see you are looking for a {position}.\nPlease find my resume attached.');
   const title = titleOf(processed, given);
   const template = withArticle(raw, title);
@@ -125,7 +125,7 @@ export interface TelegramSender {
   /** The chat of a public @username, and its kind. */
   resolve(username: string): Promise<{ chatId: number; title: string; chat: TelegramChatKind }>;
   /** Resolves once Telegram has the message (not only queued); TelegramUnconfirmed when that is not known. */
-  sendDocument(chatId: number, file: string, text: string, entities: { offset: number; length: number; url: string }[]): Promise<{ messageId: number }>;
+  sendDocument(chatId: number, file: string, text: string, entities: TextLink[]): Promise<{ messageId: number }>;
 }
 
 /** Telegram took the message but did not confirm it was sent: it may have been. */

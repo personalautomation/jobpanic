@@ -136,18 +136,15 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
   const [contacts, setContacts] = useState<TelegramContact[] | null>(null);
   const [telegramError, setTelegramError] = useState('');
   const [sent, setSent] = useState<TelegramSent[]>([]);
-  const [text, setText] = useState('');
+  /** The caption, with the vacancy's title in it a link as in the message (the user's request, 2026-12-27), the letter, and the vacancy's link in both. */
+  const [{ caption: text, captionLink: titleLink, letter, link }, setTexts] = useState<Pick<Awaited<ReturnType<typeof telegramContacts>>, 'caption' | 'captionLink' | 'letter' | 'link'>>({ caption: '', letter: '', link: '' });
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [failed, setFailed] = useState<{ to: string; error: string }[]>([]);
   const [error, setError] = useState('');
   const { busy, error: sendError, run } = useAction(sessionId);
   const [emails, setEmails] = useState<EmailContact[]>([]);
   const [drafts, setDrafts] = useState<EmailDraft[]>([]);
-  const [letter, setLetter] = useState('');
   const [mailTicked, setMailTicked] = useState<Set<string>>(new Set());
-  const [link, setLink] = useState('');
-  /** The vacancy's title in the caption: a link in the message, so here too (the user's request, 2026-12-27). */
-  const [titleLink, setTitleLink] = useState<{ offset: number; length: number; url: string }>();
   const mail = useAction(sessionId);
   const [mailing, setMailing] = useState<'draft' | 'send'>('draft');
   // The user may go to another vacancy while it is being sent: a failure is then told by a dialog, there is no place for it here.
@@ -175,13 +172,10 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
         setContacts(r.contacts);
         setTelegramError(r.telegramError);
         setSent(r.sent);
-        setText(r.caption);
-        setTitleLink(r.captionLink);
+        setTexts(r);
         setTicked(new Set(r.contacts.filter((c) => c.apply && c.chat === 'private' && !r.sent.some((s) => isTo(s, c))).map((c) => c.username)));
         setEmails(r.emails);
         setDrafts(r.drafts);
-        setLetter(r.letter);
-        setLink(r.link);
         const drafted = new Set(r.drafts.flatMap((d) => d.to));
         setMailTicked(new Set(r.emails.filter((m) => !drafted.has(m.address)).map((m) => m.address)));
       } catch (e) {
@@ -195,12 +189,12 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
   }, [sessionId]);
 
   /** Only the texts: who is ticked stays. */
-  const relinked = async () => {
-    const r = await telegramContacts(await loadSettings(), sessionId);
-    setText(r.caption);
-    setTitleLink(r.captionLink);
-    setLetter(r.letter);
-    setLink(r.link);
+  const relinked = async () => setTexts(await telegramContacts(await loadSettings(), sessionId));
+  /** After a sending: stored before the Hirify window, back in front, reads it. */
+  const changed = async (app: Application) => {
+    await storeApplication(app);
+    onChange(app);
+    if (app.status === 'applied') void backAfterSent();
   };
 
   if (error && !contacts) return <div className="muted small">{tr('Контакты для отклика', 'Contacts for the application')}: {error}</div>;
@@ -229,11 +223,10 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
       // Sent to some of them: the Hirify window goes on to the next vacancy by itself (`onChange`), so it is told before that.
       const leaves = gone.current || r.application?.status === 'applied';
       const unsure = leaves ? r.sent.filter((s) => s.unconfirmed).map((s) => `${s.to}: ${tr('не подтверждено, проверьте чат', 'not confirmed, check the chat')}`) : [];
-      if (unsure.length || (r.failed.length && (gone.current || r.sent.length))) tell(r.failed.length ? inTelegram : tr('Отклик в Telegram: отправлен не всем наверняка', 'The application in Telegram: not surely sent to all'), text, [...r.failed.map((f) => `${f.to}: ${f.error}`), ...unsure].join('\n'));
+      const told = [...r.failed.map((f) => `${f.to}: ${f.error}`), ...unsure];
+      if (told.length && (gone.current || r.sent.length)) tell(r.failed.length ? inTelegram : tr('Отклик в Telegram: отправлен не всем наверняка', 'The application in Telegram: not surely sent to all'), text, told.join('\n'));
       if (!r.sent.length) return; // nothing changed: the Hirify window stays here, with the error
-      await storeApplication(r.application);
-      onChange(r.application);
-      if (r.application.status === 'applied') void backAfterSent();
+      await changed(r.application);
     }));
   const draft = (how: 'draft' | 'send') => {
     setMailing(how);
@@ -243,9 +236,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
       if (how === 'send') {
         const r = await emailSend(s, sessionId, [...mailTicked]);
         setDrafts((d) => [...d, r.draft]);
-        await storeApplication(r.application);
-        onChange(r.application);
-        if (r.application.status === 'applied') void backAfterSent();
+        await changed(r.application);
       } else {
         const r = await emailDraft(s, sessionId, [...mailTicked]);
         setDrafts((d) => [...d, r.draft]);

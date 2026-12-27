@@ -17,6 +17,9 @@ export type TelegramLogin =
   | { step: 'code'; code: string }
   | { step: 'password'; password: string };
 
+/** A link on a part of a message's text (offsets in UTF-16 units, as TDLib's). */
+export interface TextLink { offset: number; length: number; url: string }
+
 /** An application sent in Telegram: in the application (`telegram.sent`). */
 export interface TelegramSent {
   /** @username as the vacancy names it. */

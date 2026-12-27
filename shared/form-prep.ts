@@ -15,8 +15,11 @@ const PREP_MAX_FIELDS = 80;
 export type Confidence = 'sure' | 'unsure' | 'unknown';
 const ABOUT = ['pay', 'demographic', 'phone_code', 'cover_letter', 'other'] as const;
 
+/** A field of the form as the model is asked about it. */
+type AskedField = Pick<FormField, 'key' | 'section' | 'question' | 'type' | 'required' | 'options' | 'hint'>;
+
 /** A field of the form with the answer prepared for it; null: not known (a file, or the model did not know). */
-export interface PreparedField extends Pick<FormField, 'key' | 'section' | 'question' | 'type' | 'required' | 'options' | 'hint'> {
+export interface PreparedField extends AskedField {
   answer: FormAnswer | null;
   confidence: Confidence;
   /** Why, in the interface language: what the user reads when he checks it. */
@@ -310,7 +313,7 @@ export interface ModelFormAnswer {
 }
 
 /** The fields the model sees, at most PREP_MAX_FIELDS: files too, to name the resume's (their answers are not taken). */
-export const askedFields = <T extends Omit<PreparedField, 'answer' | 'confidence' | 'why' | 'about'>>(fields: T[]): T[] => fields.slice(0, PREP_MAX_FIELDS);
+export const askedFields = <T extends AskedField>(fields: T[]): T[] => fields.slice(0, PREP_MAX_FIELDS);
 
 const LANG_NAME = { ru: 'Russian', en: 'English' } as const;
 
@@ -321,7 +324,7 @@ export function formPrompt(c: {
   vacancy: { company: string; title: string; text: string; url: string; language?: string };
   /** The text of the employer's pages up to the form: the answers' language is told by it. */
   page: string;
-  fields: Omit<PreparedField, 'answer' | 'confidence' | 'why' | 'about'>[];
+  fields: AskedField[];
   /** The form's fields answered by an earlier call: the new answers keep to them. */
   before?: PreparedField[];
   lang: 'ru' | 'en';
@@ -359,7 +362,7 @@ export const inCyrillic = (language: string) => /^(?:ru|uk|be|bg|sr|mk|kk)/i.tes
  * file and every field it did not answer are not known, nor is a Cyrillic text for a page in a language
  * (`language`, ISO 639-1) not written so: the model took the language of `why` for it (Fusion Consulting, 2026-12-22).
  */
-export function readFormAnswers(fields: Omit<PreparedField, 'answer' | 'confidence' | 'why' | 'about'>[], answers: ModelFormAnswer[], language = ''): PreparedField[] {
+export function readFormAnswers(fields: AskedField[], answers: ModelFormAnswer[], language = ''): PreparedField[] {
   const noCyrillic = !!language && !inCyrillic(language);
   const byKey = new Map(answers.map((a) => [a.key, a]));
   return fields.map((field): PreparedField => {
