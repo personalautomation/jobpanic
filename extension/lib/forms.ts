@@ -182,8 +182,8 @@ export function watchForms(
   return Object.assign(stop, {
     fill: (form: PreparedForm, again = false) => {
       if (plan && !again) return; // one form a panel: the first one found for this tab
-      const now = (plan = { fill: form.fields ?? [], resumeField: resumeFieldOf(form) });
-      ports.forEach((port) => send(port, { ...now, lang: getLang(), again }));
+      plan = { fill: form.fields ?? [], resumeField: resumeFieldOf(form) };
+      ports.forEach((port) => send(port, { ...plan!, lang: getLang(), again }));
     },
     onVacancy: (on: boolean) => {
       onVacancy = on;

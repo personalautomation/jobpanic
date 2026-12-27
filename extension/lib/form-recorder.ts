@@ -81,9 +81,8 @@ export function recordForms(): void {
   const filled = new Map<string, SeenField['answer']>();
   /** Of each field tried, how sure its answer is (by its key: one tried again counts once). */
   const marked = new Map<string, Confidence>();
-  /** The resume the user approved, for its prepared field; the file fields marked red before it came, to try again. */
+  /** The resume the user approved, for its prepared field. */
   let resume: ResumeFile | undefined;
-  const redFiles = new Set<string>();
   /** The inputs the resume was put into: emptied when the tab leaves the vacancy. */
   let attached: Found | undefined;
   let filling = false;
@@ -160,7 +159,10 @@ export function recordForms(): void {
   /** Filled in only when asked: any other field that is empty. */
   const onlyAsked = (f: Found) => !always(f) && !hasAnswer(f.field.answer);
 
-  /** What was prepared for the field and not tried yet; nothing for an optional one not known, unless it is the resume's (no mark; not `tried`: it may become required). */
+  /**
+   * The answer prepared for the field, while not tried yet. One not known counts only where it is marked red: a required field or
+   * the resume's. Any other is skipped without being `tried`, as it may become required.
+   */
   const untried = ({ field }: Found) => {
     const p = plan && !tried.has(field.key) ? preparedFor(plan, field) : undefined;
     return p && (p.answer !== null || field.required || p.key === resumeField) ? p : undefined;
@@ -221,7 +223,6 @@ export function recordForms(): void {
           if (p.answer === null) {
             markField(f, 'unknown', p.why);
             marked.set(f.field.key, 'unknown');
-            if (f.field.type === 'file') redFiles.add(f.field.key);
             continue;
           }
           const ok = await fillField(f, p.answer, picked);
@@ -468,7 +469,7 @@ export function recordForms(): void {
           return;
         }
         const { key, data } = resume;
-        if (redFiles.delete(key)) {
+        if (marked.get(key) === 'unknown') {
           // Its field was marked red before the resume came: tried again.
           tried.delete(key);
           marked.delete(key);
