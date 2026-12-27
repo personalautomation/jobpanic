@@ -495,6 +495,17 @@ function prepDeps(s: Settings): PrepDeps {
   };
 }
 
+/**
+ * The page's own form first; when it has none, the one of the analysis the tab was opened for, then of the vacancy's other
+ * analyses (its application's: one form a vacancy, docs/forms.md).
+ */
+async function formPrep(url: string, analysis?: string, openedFor?: string): Promise<PreparedForm | null> {
+  const all = await store.listPreps();
+  if (!analysis) return prepForUrl(all, url) ?? null;
+  const same = (await store.getHistory())?.applications.find((a) => a.sessionIds.includes(analysis))?.sessionIds ?? [];
+  return [analysis, ...(openedFor ? [openedFor] : []), ...same].map((id) => prepForUrl(all, url, id)).find((p) => p) ?? null;
+}
+
 /** In the background, Chrome kept awake meanwhile. */
 function prepLater(s: Settings): void {
   void keepAwake(() => prepareForms(s, prepDeps(s))).catch((e) => logProblem('forms not prepared', e));
@@ -866,8 +877,7 @@ async function work(m: EngineRequest): Promise<unknown> {
       case 'prepFor': return wantPrep(m.id).then(() => prepNow(s));
       case 'prepIn': return keepAwake(() => prepareInTab(m.tabId, m.url, m.id, prepDeps(s))).then(() => undefined, (err) => logProblem('form not prepared in its tab', err instanceof CompanionOffline ? withDetails(err, { expected: true }) : err, { sessionId: m.id }));
       case 'answerIn': return keepAwake(() => answerHere(m.tabId, m.url, m.id, m.others, prepDeps(s)));
-      // The page's own form first: the one of the analysis the tab was opened for only when it has none (docs/forms.md).
-      case 'formPrep': return store.listPreps().then((all) => prepForUrl(all, m.url, m.analysis) ?? (m.analysis && m.openedFor ? prepForUrl(all, m.url, m.openedFor) : undefined) ?? null);
+      case 'formPrep': return formPrep(m.url, m.analysis, m.openedFor);
       case 'urlId': return askUrlId(s, m.url, m.text);
       // Stored, then sent in the background: the panel need not wait for the whole queue.
       case 'source': return store.addSearch(m.id, { source: m.result }).then(flushLater);

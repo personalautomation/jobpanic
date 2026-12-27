@@ -115,7 +115,7 @@ export function jobKey(url: string): string {
 
 /**
  * The prepared form for the page a tab shows: by the job's or the form's address, and, when the analysis shown is known (its
- * session id or clientId), only that analysis's: another vacancy's on the same address is never offered.
+ * session id or clientId), only that analysis's: another vacancy's on the same address is never offered (the vacancy's other analyses: `formPrep` in engine.ts).
  */
 export function prepForUrl(preps: PreparedForm[], url: string, analysis?: string): PreparedForm | undefined {
   const key = postingKey(url);

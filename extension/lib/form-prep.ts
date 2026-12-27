@@ -282,11 +282,11 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
   const rows = (await store.listVacancies()) as Omit<MemoryEntry, 'data'>[];
   const wanted = await wantedIds();
   // The analyses of one application are one vacancy. "Accept all changes" (wherever pressed: Word, the dashboard) is
-  // the user applying, as "Apply" is.
+  // the user applying, as "Apply" is; either, on any of them, counts for all.
   const groupOf = new Map<string, number>();
   const accepted = new Set<string>();
   const closed = new Set<string>();
-  (await deps.applications()).forEach((a, n) => a.ids.forEach((id) => (groupOf.set(id, n), a.accepted && accepted.add(id), a.decided && closed.add(id))));
+  (await deps.applications()).forEach((a, n) => a.ids.forEach((id) => (groupOf.set(id, n), (a.accepted || (!a.decided && a.ids.some((i) => i in wanted))) && accepted.add(id), a.decided && closed.add(id))));
   const idsOf = (row: Omit<MemoryEntry, 'data'>) => [row.id, ...(row.clientId ? [row.clientId] : [])];
   // One form a vacancy: its analyses are one by its application's group or its page (postingKey), and only the newest
   // one that can be prepared is (rows go newest first); none once one of them has its form (status ready).
