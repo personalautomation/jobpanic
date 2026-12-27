@@ -407,8 +407,11 @@ export const resumeNamed = <T extends { question: string }>(files: T[]): T | und
 
 /** By the usual wordings (the forms recorded until 2026-12-27); a general "Message" is none: the model answers it. */
 const LETTER = /cover(?:ing)?\s*(?:letter|note)|motivation(?:al)? letter|letter of motivation|carta de (?:apresenta|motiva|presenta)|lettre de motivation|anschreiben|motivationsschreiben|сопроводительн/i;
-/** Asks for it, not for something in its place ("In lieu of a cover letter, tell us…"). */
-const asksLetter = (question: string) => LETTER.test(question) && !/in lieu of|instead of|in place of|rather than|вместо|em vez d|au lieu d|(?:an)?statt /i.test(question);
+/** A label of the letter's field: begins with its name, has it in brackets at the end, or is short; not one that asks for something else ("In lieu of a cover letter, tell us…"). */
+const asksLetter = (question: string) =>
+  LETTER.test(question) &&
+  (question.trim().split(/\s+/).length <= 6 || new RegExp(`^\\P{L}*(?:${LETTER.source})|\\((?:${LETTER.source})\\)\\P{L}*$`, 'iu').test(question)) &&
+  !/(?<!\p{L})(?:no|not|lieu|instead|besides|without|вместо|кроме|без|não|em vez)(?!\p{L})/iu.test(question);
 /** The field that takes the cover letter: a text one, else a file one that is not (also) the resume's. */
 export function letterFieldOf(prep: PreparedForm): PreparedField | undefined {
   const all = prep.fields ?? [];

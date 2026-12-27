@@ -179,7 +179,9 @@ describe('letterFieldOf', () => {
     for (const x of ['Cover Letter:', 'Your cover letter', 'Paste your cover letter here', 'Message / Cover letter', 'Votre lettre de motivation', 'Cover letter What would you like to say?', 'Why are you a great fit for this job? (Cover Letter)', 'Carta de apresentação']) expect(of(f('textarea', x)), x).toBe(`textarea ${x}`);
     expect(of(f('textarea', 'In lieu of a cover letter, tell us why you want to work here'), f('file', 'Cover Letter'))).toBe('file Cover Letter');
   });
-  it('leaves a question asked in place of the letter, in Russian too', () => {
+  it('leaves a question that only mentions the letter', () => {
+    for (const x of ['Is there anything else you would like us to know that is not in your resume or cover letter?', 'Tell us in 2-3 sentences why you want to join us (no cover letter needed)', 'Why do you want to work here? Please do not paste your cover letter.', 'Anything to add besides your cover letter?'])
+      expect(of(f('textarea', x), f('file', 'Cover Letter')), x).toBe('file Cover Letter');
     expect(of(f('textarea', 'Вместо сопроводительного письма расскажите, почему вы'))).toBeUndefined();
   });
   it('leaves a field that takes the resume too, a choice and a general message', () => {

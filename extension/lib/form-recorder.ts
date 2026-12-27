@@ -164,6 +164,7 @@ export function recordForms(): void {
     if (found.some((f) => !onlyAsked(f) && untried(f))) void fill().catch(failed);
   }
 
+  const letterWhy = () => tr('cover letter из папки вакансии, проверьте', 'the cover letter of the vacancy\'s folder, check it');
   const isLetter = (key: string) => letter?.key === key;
 
   /** Filled in without being asked: what the form marks as required (the user's decision, 2026-12-25), files (the resume goes in), the cover letter, the pay, the gender, race and veteran status (the user's decisions, 2026-12-27). */
@@ -304,7 +305,7 @@ export function recordForms(): void {
       filled.set(at.field.key, letter!.text);
       marked.delete(key);
       marked.set(at.field.key, 'unsure');
-      markField(at, 'unsure', tr('cover letter из папки вакансии, проверьте', 'the cover letter of the vacancy\'s folder, check it'));
+      markField(at, 'unsure', letterWhy());
       tellFilled();
       read();
       return true;
@@ -350,7 +351,7 @@ export function recordForms(): void {
 
   /** The letter is its field's answer: always to be checked by the user. */
   const withLetter = () =>
-    void (plan = given?.map((p) => (isLetter(p.key) ? { ...p, answer: letter!.text, confidence: 'unsure' as const, why: tr('cover letter из папки вакансии, проверьте', 'the cover letter of the vacancy\'s folder, check it') } : p)));
+    void (plan = given?.map((p) => (isLetter(p.key) ? { ...p, answer: letter!.text, confidence: 'unsure' as const, why: letterWhy() } : p)));
 
   /** A press in a form begun: the panel reads the page after it, with the tab's requests. */
   function press(text: string, submit = false) {
@@ -577,6 +578,7 @@ export function recordForms(): void {
         if (plan) void fill().catch(failed);
       } else if ('letter' in m) {
         if (m.letter && m.letter.key === letter?.key && m.letter.text === letter.text) return;
+        const own = letter?.key;
         letter = m.letter ?? undefined;
         letterDeclined = false;
         closeLetter();
@@ -586,9 +588,13 @@ export function recordForms(): void {
           // Edited in the folder, or gone from it: the text typed too, unless the user changed it.
           const { key } = typed.field;
           if (!sameAnswer(typed.field.answer, filled.get(key) ?? '')) return;
-          if (letter) filled.set(key, letter.text);
-          else {
-            letterTyped = undefined;
+          if (letter) {
+            filled.set(key, letter.text);
+            marked.set(key, 'unsure');
+            markField(typed, 'unsure', letterWhy());
+          } else {
+            // The field of "Enter manually" is known only here: kept for the next letter.
+            if (key === own) letterTyped = undefined;
             unmark((typed.box instanceof HTMLElement ? typed.box : typed.els[0]!) as HTMLElement);
             for (const x of [filled, tried, marked]) x.delete(key);
           }

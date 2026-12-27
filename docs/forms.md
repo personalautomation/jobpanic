@@ -130,6 +130,5 @@ application forms"), the rest are answered by the model from the facts, the prof
   A text field gets the text, yellow; one whose `maxlength` is too short, the form's own answer. A file field with a button that gives a text field in its place ("Enter manually" of Greenhouse, "Write it here instead": `asTextButton`): that button is
   pressed, the only one of a form JobPanic ever presses while filling it in, and the text goes there (the user's request, 2026-12-27: as text wherever the form allows it). Any other file field: never without the user having seen it, so a dialog on the page
   (`lib/form-letter.ts`, a closed shadow root, as the buttons) shows the text, to correct too (the correction goes only into the file attached); "Attach" makes a PDF of it (Helvetica; a
-  `.txt`, marked yellow, for Cyrillic, which that font lacks), "Do not attach" or Esc leaves the button «✍ Вставить» there, which opens it again. Asked once. When the tab leaves the vacancy the
-  file goes as the resume's does.
+  `.txt`, marked yellow, for Cyrillic, which that font lacks), "Do not attach" or Esc leaves the button «✍ Вставить» there, which opens it again. Asked once. When the tab leaves the vacancy, or the letter is no longer in the folder (⇄, deleted), it goes from the form: the text unless the user changed it, the file as the resume's does.
 
