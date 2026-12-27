@@ -286,18 +286,18 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
   const rows = (await store.listVacancies()) as Omit<MemoryEntry, 'data'>[];
   const wanted = await wantedIds();
   // The analyses of one application are one vacancy. "Accept all changes" (wherever pressed: Word, the dashboard) is
-  // the user applying, as "Apply" is. A click on one of them (`wanted`) only puts the vacancy's form first: another one is still to pass by its score.
+  // the user applying, as "Apply" and opening the resume (`wanted`) are: each counts for all of them, and the one clicked is tried first.
   const groupOf = new Map<string, number>();
-  const accepted = new Set<string>();
-  const first = new Set<string>();
+  const applying = new Set<string>();
   const closed = new Set<string>();
   (await deps.applications()).forEach((a, n) => {
-    const clicked = a.ids.some((id) => id in wanted);
-    a.ids.forEach((id) => (groupOf.set(id, n), a.accepted && accepted.add(id), a.decided && closed.add(id), clicked && first.add(id)));
+    a.ids.forEach((id) => groupOf.set(id, n));
+    const set = a.decided ? closed : a.accepted || a.ids.some((id) => id in wanted) ? applying : undefined;
+    a.ids.forEach((id) => set?.add(id));
   });
   const idsOf = (row: Omit<MemoryEntry, 'data'>) => [row.id, ...(row.clientId ? [row.clientId] : [])];
   // One form a vacancy: its analyses are one by its application's group or its page (postingKey), and only the newest
-  // one that can be prepared is (rows go newest first); none once one of them has its form (status ready).
+  // one that can be prepared is (rows go newest first, after the one clicked and not tried yet); none once one of them has its form (status ready).
   const keysOf = (row: Omit<MemoryEntry, 'data'>) => [
     // A list's address is no one job's (jobKey ''): two vacancies analysed there stay two; nor is one kept apart (matchAddress).
     ...[jobKey(matchAddress(row))].filter(Boolean),
@@ -309,7 +309,8 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
   const done = new Set(rows.filter((r) => idsOf(r).some((id) => closed.has(id))).flatMap(keysOf));
   let passed: ((url: string) => boolean) | undefined; // asks the companion: only once one passes the score
   const out = [];
-  for (const row of [...rows].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
+  const clicked = (row: Omit<MemoryEntry, 'data'>) => Number(idsOf(row).some((id) => id in wanted) && !statusOf.has(store.stableId(row)));
+  for (const row of [...rows].sort((a, b) => clicked(b) - clicked(a) || b.createdAt.localeCompare(a.createdAt))) {
     const keys = keysOf(row);
     if (keys.some((k) => taken.has(k))) continue;
     // Tried already and no form found: the older analyses of the vacancy are not tried one by one after it.
@@ -319,7 +320,7 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
       if (status !== 'skipped') keys.forEach((k) => taken.add(k));
       continue;
     }
-    const byUser = idsOf(row).some((id) => accepted.has(id) || id in wanted);
+    const byUser = idsOf(row).some((id) => applying.has(id) || id in wanted);
     if (!byUser && keys.some((k) => done.has(k))) continue;
     if (!wantsPrep({ url: row.url, score: byUser ? undefined : await scoreOf(row.id), wanted: byUser })) continue;
     // The user's own "Apply" is no passing over.
@@ -329,9 +330,9 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
     const data = await store.getAnswer(row.id);
     if (!data?.result) continue;
     keys.forEach((k) => taken.add(k));
-    out.push({ row, data, first: byUser || first.has(row.id) });
+    out.push({ row, data, byUser });
   }
-  return out.sort((a, b) => Number(b.first) - Number(a.first));
+  return out.sort((a, b) => Number(b.byUser) - Number(a.byUser));
 }
 
 let running: Promise<void> | undefined;

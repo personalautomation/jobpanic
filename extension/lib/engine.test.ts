@@ -1010,19 +1010,21 @@ it('the forms status: the analyses above the score wait, those prepared are coun
   // Applying again to the one sent before: only that analysis.
   stored.prepWanted = { S1: at, S2: at };
   expect(await engine.handle({ op: 'formsStatus' })).toMatchObject({ waiting: ['S2 · Acme', 'A · Acme'] });
-  // The resume opened from the older analysis of a vacancy: its form goes first, made for the newest one.
+  // The resume opened from the older analysis of a vacancy: that one is tried, and first of all.
   await add('V1', 'https://hirify.me/v/9', 40, '2025-01-01T00:00:00Z');
   await add('V2', 'https://acme.com/jobs/pm-9', 80, '2025-02-01T00:00:00Z');
   await store.putApplications([{ folder: 'g', sessionIds: ['V1', 'V2'], urls: [], status: 'prepared' } as never]);
   stored.prepWanted = { V1: at };
-  // Below the score, the newer one does not take the place of the one clicked.
-  await add('L1', 'https://acme.com/jobs/pm-11', 40, '2025-01-01T00:00:00Z');
-  await add('L2', 'https://acme.com/jobs/pm-12', 40, '2025-02-01T00:00:00Z');
+  expect(await engine.handle({ op: 'formsStatus' })).toMatchObject({ waiting: ['V1 · Acme', 'A · Acme'] });
+  // It has no form: the newer one is tried.
+  await store.putPrep({ id: 'V1', at, status: 'noform', woken: true });
+  expect(await engine.handle({ op: 'formsStatus' })).toMatchObject({ waiting: ['V2 · Acme', 'A · Acme'] });
+  // Clicked on LinkedIn, where no form is read: the vacancy's other analysis is, whatever its score.
+  await add('L1', 'https://www.linkedin.com/jobs/view/123456', 40, '2025-02-01T00:00:00Z');
+  await add('L2', 'https://acme.com/jobs/pm-12', 40, '2025-01-01T00:00:00Z');
   await store.putApplications([{ folder: 'l', sessionIds: ['L1', 'L2'], urls: [], status: 'prepared' } as never]);
   stored.prepWanted = { L1: at };
-  expect(await engine.handle({ op: 'formsStatus' })).toMatchObject({ waiting: ['L1 · Acme', 'A · Acme', 'V2 · Acme'] });
-  stored.prepWanted = { V1: at };
-  expect(await engine.handle({ op: 'formsStatus' })).toMatchObject({ waiting: ['V2 · Acme', 'A · Acme'] });
+  expect(await engine.handle({ op: 'formsStatus' })).toMatchObject({ waiting: ['L2 · Acme', 'A · Acme', 'V2 · Acme'] });
   // Its form is offered for the vacancy's other analysis too, on that page only.
   await store.putPrep({ id: 'V2', at, status: 'ready', startUrl: 'https://acme.com/jobs/pm-9', formUrl: 'https://acme.com/jobs/pm-9' });
   expect(await engine.handle({ op: 'formPrep', url: 'https://acme.com/jobs/pm-9/apply', analysis: 'V1' })).toMatchObject({ id: 'V2' });
