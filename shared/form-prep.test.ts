@@ -181,7 +181,7 @@ describe('the gender, the race and the veteran status', () => {
   it('and the pay are filled in always, as the model tells them, also when not known', () => {
     const f = { key: 'k', section: '', question: 'Gender', type: 'text', required: false };
     const read = (about: PreparedField['about']) => readFormAnswers([f], [{ key: 'k', about, answer: '', choices: [], confidence: 'unknown', why: '' }])[0]!;
-    expect((['demographic', 'pay', 'phone_code', 'education', 'cover_letter', 'other', undefined] as const).map((x) => filledAlways(read(x)))).toEqual([true, true, true, true, false, false, false]);
+    expect((['demographic', 'pay', 'phone_code', 'education', 'cover_letter', 'other', undefined] as const).filter((x) => filledAlways(read(x)))).toEqual(['demographic', 'pay', 'phone_code', 'education']);
   });
   it('the race of Greenhouse is asked ahead, once', () => {
     const f = { key: 'Voluntary | Are you Hispanic/Latino? | combobox', question: 'Are you Hispanic/Latino?', type: 'combobox', required: false, options: ['Yes', 'No'] };

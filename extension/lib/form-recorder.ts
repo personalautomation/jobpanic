@@ -166,7 +166,7 @@ export function recordForms(): void {
 
   const isLetter = (key: string) => letter?.key === key;
 
-  /** Filled in without being asked: what the form marks as required (the user's decision, 2026-12-25), files (the resume goes in), the cover letter, the pay, the phone’s country code, the education (not the school's name), the gender, orientation, race and veteran status (the user's decisions, 2026-12-27). */
+  /** Filled in without being asked: what the form marks as required (the user's decision, 2026-12-25), files (the resume goes in), the cover letter, and what `filledAlways` names. */
   const always = ({ field }: Found) => field.required || field.type === 'file' || isLetter(field.key) || filledAlways(plan && preparedFor(plan, field));
   /** Filled in only when asked: any other field that is empty. */
   const onlyAsked = (f: Found) => !always(f) && !hasAnswer(f.field.answer);

@@ -13,7 +13,9 @@ export const PREP_MIN_SCORE = 50;
 const PREP_MAX_FIELDS = 80;
 
 export type Confidence = 'sure' | 'unsure' | 'unknown';
-const ABOUT = ['pay', 'demographic', 'phone_code', 'education', 'cover_letter', 'other'] as const;
+/** Filled in always, required or not (the user's decisions, 2026-12-27): the pay; the gender, orientation, race and veteran status; the phone's country code (SmartRecruiters does not mark it required); the education, but not the name of the school. Told by the model (`about`). */
+const FILLED_ALWAYS = ['pay', 'demographic', 'phone_code', 'education'] as const;
+const ABOUT = [...FILLED_ALWAYS, 'cover_letter', 'other'] as const;
 
 /** A field of the form as the model is asked about it. */
 type AskedField = Pick<FormField, 'key' | 'section' | 'question' | 'type' | 'required' | 'options' | 'hint'>;
@@ -166,8 +168,7 @@ export function pickOption(options: string[], answer: string): string | undefine
 export const preparedFor = (prepared: PreparedField[], live: Pick<FormField, 'key'>): PreparedField | undefined =>
   prepared.find((p) => p.key === live.key);
 
-/** Filled in always, required or not (the user's decisions, 2026-12-27): the pay; the gender, orientation, race and veteran status; the phone's country code (SmartRecruiters does not mark it required); the education, but not the name of the school. Told by the model (`about`). */
-export const filledAlways = (p?: PreparedField) => p?.about === 'pay' || p?.about === 'demographic' || p?.about === 'phone_code' || p?.about === 'education';
+export const filledAlways = (p?: PreparedField) => FILLED_ALWAYS.some((x) => x === p?.about);
 
 const RACE = 'Please identify your race';
 /** Its options are not seen ahead: Greenhouse's usual ones, for the answer to be worded as they are. */
