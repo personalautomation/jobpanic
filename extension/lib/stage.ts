@@ -18,6 +18,7 @@ export const phaseLabel = (p: Phase, rounds = 0): string =>
 export const resolutionLabel = (r: Resolution): string =>
   ({
     rejected: mailKindLabel('rejected'),
+    silent: `🔇 ${tr('без ответа', 'no answer')}`,
     offer: `🎉 ${tr('оффер', 'offer')}`,
     withdrawn: `↩ ${tr('отказался сам', 'withdrew')}`,
     gone: `🪦 ${tr('снята', 'taken down')}`,
@@ -64,7 +65,7 @@ export function stepDetail(v: Pick<Vacancy, 'todo' | 'meeting' | 'waitingDays' |
   if (v.todo === 'reply') return step;
   if (v.todo === 'draft') return `📄 ${tr('дослать отклик', 'send the application')}`;
   if ((v.turn !== 'them' && v.turn !== 'both') || v.waitingDays === undefined) return undefined;
-  if (v.waitingDays >= QUIET_DAYS) return tr(`молчат ${v.waitingDays} дн.: можно напомнить`, `silent for ${v.waitingDays} d: a reminder may help`);
+  if (v.waitingDays >= QUIET_DAYS && (v.todo === 'quiet' || v.turn === 'both')) return tr(`молчат ${v.waitingDays} дн.: можно напомнить`, `silent for ${v.waitingDays} d: a reminder may help`);
   return v.waitingDays ? tr(`${v.waitingDays} дн.`, `${v.waitingDays} d`) : undefined;
 }
 

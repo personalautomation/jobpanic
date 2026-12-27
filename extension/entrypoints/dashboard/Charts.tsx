@@ -2,21 +2,19 @@ import { Fragment } from 'react';
 import { locale, tr } from '../../../shared/i18n.ts';
 import { templateLabel } from '../../../shared/analysis.ts';
 import type { Outcome } from '../../../shared/marks.ts';
-import { type Resolution, type Share, type Vacancy, DAY, funnel, inContact, isDecided, shares, workByDay } from '../../lib/dashboard.ts';
+import { type Resolution, type Share, type Vacancy, DAY, SILENT_DAYS, funnel, inContact, isDecided, shares, workByDay } from '../../lib/dashboard.ts';
 import { resolutionLabel } from '../../lib/stage.ts';
 import { RESOLUTIONS, focusLabel, percent, siteLabel } from './common.ts';
 
 export const DAYS = 14;
 
-/** An application with no answer for longer than this is drawn as a stop (the user's decision, 2026-12-08). */
-const SILENT_DAYS = 30;
 /** Those sent longer ago than this have mostly had their answer (44 of the first 47 came within it): only their shares say how it goes. */
 const SETTLED_DAYS = 14;
 /** Whole days since it was sent. */
 const silentFor = (v: Vacancy) => Math.floor((Date.now() - Date.parse(v.appliedAt ?? v.last.at)) / DAY);
 
-/** How the ended ones are drawn in the funnel: a refusal red, an offer green, the rest grey. */
-const endColor = (r: Resolution) => (r === 'rejected' ? 'no' : r === 'offer' ? 'yes' : 'other');
+/** How the ended ones are drawn in the funnel: a refusal red, silence hatched, an offer green, the rest grey. */
+const endColor = (r: Resolution) => (r === 'rejected' ? 'no' : r === 'silent' ? 'silent' : r === 'offer' ? 'yes' : 'other');
 
 /** A row of the funnel: what dropped out at it (left of the zero line) and what went on (right). */
 interface Row {
@@ -46,11 +44,9 @@ export function Funnel({ list }: { list: Vacancy[] }) {
   const stopped = (ended: Partial<Record<Resolution, number>>) =>
     RESOLUTIONS.filter((r) => r !== 'offer' && ended[r]).map((r) => ({ cls: endColor(r), n: ended[r]!, what: resolutionLabel(r) }));
   const going = tr('дальше', 'went on');
-  // Of the applications (the user's request, 2026-12-08): no answer for over `SILENT_DAYS` is a stop too (an automatic
-  // "received" is no answer), and of those still waiting, the ones with a "received" are told apart.
+  // Of the applications (the user's request, 2026-12-08): no answer for over `SILENT_DAYS` is an end too (`silent`), and of those still waiting, the ones with a "received" are told apart.
   const waiting = list.filter((v) => v.sent && !v.answered && !v.resolution);
-  const silentAll = waiting.filter((v) => silentFor(v) > SILENT_DAYS).length;
-  const receivedAll = waiting.filter((v) => v.received && silentFor(v) <= SILENT_DAYS).length;
+  const receivedAll = waiting.filter((v) => v.received).length;
   const choice: Row = {
       key: 'in', label: tr('Просмотрено', 'Looked at'), count: input, share: '',
       left: [{ cls: 'other', n: refused.length, what: tr('не стал откликаться', 'decided not to apply') }],
@@ -61,9 +57,8 @@ export function Funnel({ list }: { list: Vacancy[] }) {
       const next = steps[i + 1]?.count ?? 0;
       const offer = ended.offer ?? 0;
       const last = i === steps.length - 1;
-      const silent = step === 'sent' ? silentAll : 0;
       const received = step === 'sent' ? receivedAll : 0;
-      const left = [...stopped(ended), ...(silent ? [{ cls: 'silent', n: silent, what: tr(`молчат больше ${SILENT_DAYS} дней`, `silent over ${SILENT_DAYS} days`) }] : [])];
+      const left = stopped(ended);
       const still = count - next - offer - left.reduce((n, x) => n + x.n, 0) - received;
       const stillWhat = step === 'sent' ? tr('ждут ответа', 'waiting for an answer') : step === 'contact' ? tr('в переписке', 'in touch') : last ? tr('идёт процесс', 'in process') : tr('ждут следующего раунда', 'waiting for the next round');
       return {
@@ -119,16 +114,15 @@ export function Funnel({ list }: { list: Vacancy[] }) {
       </ol>
       {settled.length > 0 && (
         <div className="small">
-          {tr(`Отправлено ${SETTLED_DAYS}+ дней назад`, `Sent ${SETTLED_DAYS}+ days ago`)}: <b>{settled.length}</b>. {tr('Живой контакт', 'Live contact')} <b>{settledShare(inContact)}</b>, {tr('отказ без него', 'refused without it')} <b>{settledShare((v) => !inContact(v) && v.resolution === 'rejected')}</b>, {tr('ни ответа, ни отказа', 'neither an answer nor a refusal')} <b>{settledShare((v) => !v.answered && !v.resolution)}</b>.
+          {tr(`Отправлено ${SETTLED_DAYS}+ дней назад`, `Sent ${SETTLED_DAYS}+ days ago`)}: <b>{settled.length}</b>. {tr('Живой контакт', 'Live contact')} <b>{settledShare(inContact)}</b>, {tr('отказ без него', 'refused without it')} <b>{settledShare((v) => !inContact(v) && v.resolution === 'rejected')}</b>, {tr('ни ответа, ни отказа', 'neither an answer nor a refusal')} <b>{settledShare((v) => !v.answered && (!v.resolution || v.resolution === 'silent'))}</b>.
         </div>
       )}
       <div className="muted small legend">
         <span><span className="swatch on" /> {tr('пошли дальше', 'went on')}</span>
         {drawn.has('wait') && <span><span className="swatch wait" /> {tr('ждут ответа или раунда, в переписке', 'waiting for an answer or a round, in touch')}</span>}
         {drawn.has('got') && <span><span className="swatch got" /> {tr('автоответ «получено»', 'automatic “received”')}</span>}
-        {drawn.has('silent') && <span><span className="swatch silent" /> {tr(`молчат больше ${SILENT_DAYS} дней`, `silent over ${SILENT_DAYS} days`)}</span>}
         {refused.length > 0 && <span><span className="swatch other" /> {tr('не стал откликаться', 'decided not to apply')}</span>}
-        {present.map((r) => <span key={r}><span className={`swatch ${endColor(r)}`} /> {resolutionLabel(r)}</span>)}
+        {present.map((r) => <span key={r}><span className={`swatch ${endColor(r)}`} /> {resolutionLabel(r)}{r === 'silent' && ` ${SILENT_DAYS}+ ${tr('дней', 'days')}`}</span>)}
         {steps.some((s) => s.ended.offer) && <span><span className="swatch yes" /> {resolutionLabel('offer')}</span>}
       </div>
       <div className="muted small">{tr('Слева от нуля — что отпало на этом шаге и как, справа — что пошло дальше. Живой контакт: написал человек (не с отказом) или позвали на собеседование, даже если потом отказали. «Отклики» — доля от просмотренных, остальное — от откликов. У двух частей свой масштаб. На свежие отклики ответить ещё не успели, поэтому судить лучше по отправленным давно.', 'Left of zero: what stopped at this step, and how; right: what went on. A live contact: a person wrote (not to refuse) or invited to an interview, even if a refusal came later. “Applications” is a share of those looked at, the rest of the applications. The two parts have their own scales. The fresh applications had no time to be answered: judge by those sent long ago.')}</div>

@@ -55,7 +55,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
 - A vacancy has a `Phase` (how far it got: fits/unfit, draft, sent, talk, interview with its `rounds`) and at most one `Resolution`
   (how it ended; none = in progress; the user's decision, 2026-12-05): rejected (the company: letter or mark), and the user's own,
   with their time, one per vacancy (a new one replaces the old): notMine, duplicate, gone, broken, offer, withdrawn (the last two once sent,
-  on the vacancy's page). Interview rounds are counted (the user, 2026-12-07): the interviews of its timeline that took place (`lib/meetings.ts`: a letter says so,
+  on the vacancy's page); and `silent` («без ответа», 2026-12-27): only sent, nothing from the company for over `SILENT_DAYS` (30), worked out each time and never kept, so a letter, a mark or "Ждём их" by hand reopens it. Interview rounds are counted (the user, 2026-12-07): the interviews of its timeline that took place (`lib/meetings.ts`: a letter says so,
   or its time passed; a last day does not count), at least one with the mark, at least the `interviewRounds` set by hand before. Both are kept in the folder's
   application (`outcome`, `interviewRounds`; `/sessions/:id/outcome`) when there is a folder and the companion answers
   (`lib/outcome.ts`), else in the browser by the vacancy's keys (`outcomes`, `interviewRounds` in `storage.local`, `lib/duplicates.ts`),
@@ -68,8 +68,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   (`isDecided`), on the right the applications and, lighter, those going on unsent (a draft, a letter, an interview: a `turn`); those not decided yet are not drawn there),
   and what the companies did: sent → a live contact (`inContact`: a person wrote, not to refuse, or invited) → interview, counted once invited, then a step for each round held.
   A refusal is no step but an end, at the step it came at (before 2026-12-27 it was "answered", 44 of 62), and one a person signed is no conversation (the phase `talk`). Under it the shares of those
-  sent 14 days ago or more (`SETTLED_DAYS`: nearly every answer comes within them), as the fresh ones lower the others. In the applications' row (the user's decisions, 2026-12-08) those with no answer and no outcome sent over 30 days ago
-  (`SILENT_DAYS`; an automatic "received" is no answer) are on the left, red, hatched, and of those still waiting the ones with a "received" are amber;
+  sent 14 days ago or more (`SETTLED_DAYS`: nearly every answer comes within them), as the fresh ones lower the others. In the applications' row (the user's decisions, 2026-12-08) those ended by silence (`silent`) are on the left, red, hatched, and of those still waiting the ones with a "received" are amber;
   the lighter part says per row what it waits for (an answer, an interview, the next round; of the last round "in process"). The applications' share is of the vacancies looked at, the other steps' of the applications. The table's
   filter "Не решено" (`undecided`, `isUndecided`: not `isDecided` and no `turn`, the user's decisions, 2026-12-08: what goes on always has whose move it is,
   a draft "me"; a vacancy not known as sent with a person's letter or an interview waits for them as a sent one; another letter is on a draft: "me") is a chip over the table. "Applications by day" (`workByDay`, the user's decisions, 2026-12-08): per day an outline of the vacancies
@@ -81,7 +80,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   and the outcome by date), the side panel's History and its earlier applications to the company (`lib/stage.ts`, `lib/vacancy-state.tsx`).
 - `Todo` = what to do (only while unresolved): meeting (an interview the letters name is ahead: `nextMeeting`), reply (the last letter, but an automatic one that asks for nothing,
   waits for the user's step, the model's `asks`; of letters judged before 2026-12-07 a person's, not a no-reply address; a later letter of the
-  user or a later note ends it), draft, quiet (`QUIET_DAYS`), fits. Otherwise a sent one, or one a person wrote about or with an interview, waits for the company (`waitingDays`):
+  user or a later note ends it), draft, quiet (`QUIET_DAYS`, and there is somebody to remind: a person wrote, or the application has an e-mail address or a Telegram contact; 2026-12-27), fits. Otherwise a sent one, or one a person wrote about or with an interview, waits for the company (`waitingDays`):
   an interview ahead at a time puts the ball in the middle ("🗓 Собес <time>", `turn: 'meeting'`), and right after it, with nothing new
   since, the move is the company's (the user, 2026-12-07); `stepDetail` in `lib/stage.ts` says what the move is about, under the state on the vacancy's page and in the dashboard's row (the user's model,
   2026-12-07: events — sent, interview; outcomes; states — the user's move, waiting, only analysed). Numbers are filters too. Never "mark it as sent" (the user's decision, 2026-12-02):

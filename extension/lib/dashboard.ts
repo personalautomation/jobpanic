@@ -24,14 +24,15 @@ export type Phase = 'fits' | 'unfit' | 'draft' | 'sent' | 'talk' | 'interview';
 /**
  * How it ended, one at most; none = still in progress. rejected: the company's refusal (a letter or the mark); the others the
  * user's (`lib/duplicates.ts`). The newest wins; an interview after it reopens it (but an offer), and so does a sending after
- * "Not mine", "Duplicate" or "Taken down" set before it.
+ * "Not mine", "Duplicate" or "Taken down" set before it. silent: no outcome, but only sent and nothing for over `SILENT_DAYS`
+ * (2026-12-27); worked out each time, never kept, so any letter, mark or "Ждём их" by hand reopens it.
  */
-export type Resolution = 'rejected' | UserOutcome;
+export type Resolution = 'rejected' | 'silent' | UserOutcome;
 /**
  * What the user can do about it. Never "mark it as sent": what proves it was sent marks it (shared/marks.ts sentByProof).
  * meeting: an interview the letters name is ahead (`meeting`); reply: the last letter (but an automatic one that asks for nothing) waits for the user's step (`asks`; of
  * letters judged before it, one of a person), and there is neither an answer (as far as is saved) nor a later note; quiet:
- * nothing for a week. None of them while it waits for the company: `waitingDays`.
+ * nothing for a week, and there is somebody to remind (a person wrote, or a contact is known). None of them while it waits for the company: `waitingDays`.
  */
 export type Todo = 'meeting' | 'reply' | 'draft' | 'mine' | 'quiet' | 'fits';
 /**
@@ -47,6 +48,8 @@ export type Focus = QuestionId;
 /** The filter whose "no" means not mine at all (q1). */
 export const DAY = 86_400_000;
 export const QUIET_DAYS = 7;
+/** An application with nothing from the company for longer than this has ended without an answer (the user's decision for the funnel, 2026-12-08). */
+export const SILENT_DAYS = 30;
 
 export interface Analysis {
   id: string;
@@ -276,7 +279,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const meetings = meetingsOf(mail, app?.meetings);
   const phase: Phase = interviewAt || byHand || meetings.length ? 'interview' : talked ? 'talk' : sent ? 'sent' : app && !app.noFolder ? 'draft' : failed.length ? 'unfit' : 'fits';
   const userOutcome = newest([browserOutcome, app?.outcome].filter((o) => !!o));
-  const resolution = resolve(newest([userOutcome, rejectedAt ? { kind: 'rejected' as const, at: rejectedAt } : undefined].filter((o) => !!o)), sent ? (appliedAt ?? mail[0]?.date) : undefined, invites.at(-1));
+  const outcome = resolve(newest([userOutcome, rejectedAt ? { kind: 'rejected' as const, at: rejectedAt } : undefined].filter((o) => !!o)), sent ? (appliedAt ?? mail[0]?.date) : undefined, invites.at(-1));
   const events: Vacancy['last'][] = [
     ...mail.map((m) => ({ at: m.date, what: m.kind, mine: writerOf(m) === 'me' })),
     // After the letters: of the same moment the mark's letter is named, with who wrote it.
@@ -294,8 +297,8 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const lastLetter = mail.filter((m) => asksOf(m) || !(m.kind === 'received' || robot(m))).at(-1);
   // A person wrote or an interview, even if "sent" is not known: the company's move too (the user's decision, 2026-12-08:
   // what goes on has whose move it is, so it is never "Not decided"; any other letter is on a draft, the user's move).
-  const open = (sent || phase === 'talk' || phase === 'interview') && !resolution;
-  const ahead = resolution ? undefined : nextMeeting(meetings, now);
+  const open = (sent || phase === 'talk' || phase === 'interview') && !outcome;
+  const ahead = outcome ? undefined : nextMeeting(meetings, now);
   const meeting = ahead && { at: ahead.time, ...(ahead.by && { by: true }) };
   // Its own words when the model read them; before, a person's letter was taken to wait for an answer.
   // A receipt only when the model said it asks for a step (a link to click, a questionnaire: the user, 2026-12-08).
@@ -303,20 +306,24 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   // Right after an interview, with nothing new since, the move is the company's (the user, 2026-12-07): what a letter before it asked is done.
   // As an ISO time in UTC, as the letters' dates: compared as text.
   const past = newest(meetings.filter((m) => m.held || meetingEnd(m.time) < now).map((m) => ({ at: new Date(m.held || !m.time ? Date.parse(m.at) : meetingEnd(m.time)).toISOString() })))?.at ?? '';
-  const reply = !resolution && !!lastLetter && asks(lastLetter) && lastLetter.date > past && !(notes[0] && notes[0].at > lastLetter.date);
+  const reply = !outcome && !!lastLetter && asks(lastLetter) && lastLetter.date > past && !(notes[0] && notes[0].at > lastLetter.date);
   const own = meeting ? 'meeting' : reply ? 'reply' : phase === 'draft' ? 'draft' : undefined;
   // The user's word holds until something comes (but such a letter, nor "sent" marked by it) or is marked after it.
   const told = newest([{ at: (app?.appliedBy !== 'letter' && appliedAt) || '' }, { at: interviewAt ?? '' }, { at: rejectedAt ?? '' }, { at: past }, { at: lastLetter?.date ?? '' }])!.at;
   const news = newest([{ at: told }, { at: appliedAt ?? '' }, { at: mail.at(-1)?.date ?? '' }])!.at;
-  const byHandTurn = !resolution && (sent || !!app) && app?.turn && app.turn.at > told ? app.turn.kind : undefined;
-  const turn: Turn | undefined = resolution ? undefined : (byHandTurn ?? (meeting && !meeting.by ? 'meeting' : own ? 'me' : open ? 'them' : undefined));
+  const byHandTurn = !outcome && (sent || !!app) && app?.turn && app.turn.at > told ? app.turn.kind : undefined;
+  const move: Turn | undefined = outcome ? undefined : (byHandTurn ?? (meeting && !meeting.by ? 'meeting' : own ? 'me' : open ? 'them' : undefined));
   const heard = newest([{ at: news }, ...(byHandTurn ? [{ at: app!.turn!.at }] : [])])!.at;
-  const waitingDays = open && (turn === 'them' || turn === 'both') && heard ? Math.max(0, Math.floor((now - Date.parse(heard)) / DAY)) : undefined;
+  const silentDays = open && (move === 'them' || move === 'both') && heard ? Math.max(0, Math.floor((now - Date.parse(heard)) / DAY)) : undefined;
+  const resolution: Resolution | undefined = outcome ?? (phase === 'sent' && !byHandTurn && (silentDays ?? 0) > SILENT_DAYS ? 'silent' : undefined);
+  const turn = resolution ? undefined : move;
+  const waitingDays = resolution ? undefined : silentDays;
+  const contact = phase === 'talk' || phase === 'interview' || !!app?.emails?.length || !!(app?.telegram?.contacts?.length || app?.telegram?.sent?.length || app?.telegram?.chats?.length);
   const todo: Todo | undefined =
     resolution ? undefined
     : turn === 'me' || turn === 'both' ? (own ?? 'mine')
     : turn === 'meeting' ? own
-    : turn === 'them' ? ((waitingDays ?? 0) >= QUIET_DAYS ? 'quiet' : undefined)
+    : turn === 'them' ? ((waitingDays ?? 0) >= QUIET_DAYS && contact ? 'quiet' : undefined)
     : phase === 'fits' ? 'fits' : undefined;
   return {
     id: app?.cvSessionId ?? app?.sessionIds[0] ?? main?.id ?? '',

@@ -51,7 +51,7 @@ it("joins nothing by a list's address: a folder's or another analysis's", () => 
 });
 
 it('says how far a vacancy is, and what can be done', () => {
-  expect(one({})).toMatchObject({ phase: 'sent', todo: 'quiet', waitingDays: 17, answered: false, template: 'pmo', last: { what: 'applied' } });
+  expect(one({})).toMatchObject({ phase: 'sent', todo: undefined, waitingDays: 17, answered: false, template: 'pmo', last: { what: 'applied' } });
   expect(one({ appliedAt: at(14) })).toMatchObject({ phase: 'sent', waitingDays: 6 });
   expect(one({ appliedAt: at(14) }).todo).toBeUndefined();
   expect(one({ status: 'ready', appliedAt: undefined, readyAt: at(4) })).toMatchObject({ phase: 'draft', todo: 'draft', sent: false, last: { what: 'ready' } });
@@ -69,7 +69,7 @@ it('counts an application as sent by its letters, and never asks to mark it', ()
   const ready = { status: 'ready', appliedAt: undefined } as const;
   expect(one({ ...ready, mail: [letter('rejected', 18)], rejectedAt: at(18) })).toMatchObject({ resolution: 'rejected', sent: true, answered: true, todo: undefined });
   expect(one({ ...ready, mail: [letter('other', 5, me), letter('other', 6), letter('other', 7, me)] })).toMatchObject({ phase: 'talk', sent: true, todo: 'quiet', waitingDays: 13 });
-  expect(one({ ...ready, mail: [letter('received', 5, 'no-reply@ats.com')] })).toMatchObject({ phase: 'sent', todo: 'quiet' });
+  expect(one({ ...ready, mail: [letter('received', 5, 'no-reply@ats.com')] })).toMatchObject({ phase: 'sent', todo: undefined });
   // Somebody wrote first.
   expect(one({ ...ready, mail: [letter('other', 6)] })).toMatchObject({ phase: 'talk', sent: false, todo: 'reply' });
 });
@@ -152,6 +152,19 @@ it('costs a vacancy as History does: the whole application, else its analyses; u
   expect(vacancies({ applications: [app({ sessionIds: ['manual-1'], manual: 'manual-1' })], analyses: [], notes: {}, costs: [] }, now)[0]!.costUsd).toBe(0);
 });
 
+it('ends one that is only sent after a month of silence, until something comes; reminds only where there is somebody to remind', () => {
+  const later = (a: Partial<Application>, day: number) => vacancies({ applications: [app(a)], analyses: [analysis('s1')], notes: {} }, Date.parse(at(day)))[0]!;
+  expect(later({}, 33)).toMatchObject({ resolution: undefined, turn: 'them', waitingDays: 30, todo: undefined });
+  expect(later({}, 34)).toMatchObject({ phase: 'sent', resolution: 'silent', waitingDays: undefined, todo: undefined, answered: false });
+  // A letter, a person who wrote, "Ждём их" by hand: still going on.
+  expect(later({ mail: [letter('received', 10, 'no-reply@ats.com')] }, 34)).toMatchObject({ resolution: undefined, waitingDays: 24 });
+  expect(later({ mail: [letter('other', 2, me), letter('other', 3), letter('other', 4, me)] }, 40)).toMatchObject({ phase: 'talk', resolution: undefined, todo: 'quiet' });
+  expect(later({ turn: { kind: 'them', at: at(5) } }, 40)).toMatchObject({ resolution: undefined, turnByHand: true });
+  expect(later({ rejectedAt: at(39) }, 40)).toMatchObject({ resolution: 'rejected' });
+  expect(one({ telegram: { contacts: ['anna'] } }).todo).toBe('quiet');
+  expect(funnel([later({}, 40)])[0]).toMatchObject({ count: 1, ended: { silent: 1 } });
+});
+
 const mark = (kind: string, at = '', ...keys: string[]) => ({ outcomes: Object.fromEntries((keys.length ? keys : ['s1']).map((k) => [k, { kind, at }])) });
 
 it('shows the user\'s outcome, with nothing to do, unless it was sent after it; each outcome counts as decided', () => {
@@ -161,7 +174,7 @@ it('shows the user\'s outcome, with nothing to do, unless it was sent after it; 
     expect(isDecided(loose(mark(kind)))).toBe(true);
     expect(one({ status: 'ready', appliedAt: undefined }, mark(kind))).toMatchObject({ phase: 'draft', resolution: kind, todo: undefined });
     // Sent after it: in progress again; set after the sending, it holds.
-    expect(one({}, mark(kind))).toMatchObject({ phase: 'sent', resolution: undefined, todo: 'quiet' });
+    expect(one({}, mark(kind))).toMatchObject({ phase: 'sent', resolution: undefined, turn: 'them' });
     expect(one({}, mark(kind, at(5)))).toMatchObject({ phase: 'sent', resolution: kind, todo: undefined, waitingDays: undefined });
   }
   // By an address or an analysis's id: a repeat found by its text has another address.

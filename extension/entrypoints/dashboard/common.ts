@@ -8,7 +8,7 @@ import { type Focus, QUIET_DAYS, type Phase, type Resolution, type Turn, type To
 /** The chips of the open ones (the user's decision, 2026-12-07): whose move it is; the phase only of those only analysed. How far each got is the funnel's. */
 export const TURNS: Turn[] = ['me', 'both', 'meeting', 'them'];
 export const PHASES: Phase[] = ['fits', 'unfit'];
-export const RESOLUTIONS: Resolution[] = ['offer', 'rejected', 'withdrawn', 'gone', 'broken', 'duplicate', 'notMine'];
+export const RESOLUTIONS: Resolution[] = ['offer', 'rejected', 'silent', 'withdrawn', 'gone', 'broken', 'duplicate', 'notMine'];
 export const TODOS: Todo[] = ['meeting', 'reply', 'draft', 'mine', 'quiet', 'fits'];
 
 export const todoText = (t: Todo): { label: string; hint: string } =>
@@ -20,7 +20,7 @@ export const todoText = (t: Todo): { label: string; hint: string } =>
     },
     mine: { label: tr('Ждут меня', 'Waiting for me'), hint: tr('Вы отметили, что ход за вами', 'You marked that the move is yours') },
     draft: { label: tr('Дослать отклик', 'Send the application'), hint: tr('Папка или резюме готовы, отклик не отмечен отправленным', 'The folder or the resume is ready, the application is not marked as sent') },
-    quiet: { label: tr(`Молчат ${QUIET_DAYS}+ дней`, `Silent for ${QUIET_DAYS}+ days`), hint: tr('С отклика или последнего письма прошло столько дней: можно напомнить о себе', 'So many days since the application or the last letter: a reminder may help') },
+    quiet: { label: tr(`Молчат ${QUIET_DAYS}+ дней`, `Silent for ${QUIET_DAYS}+ days`), hint: tr('С отклика или последнего письма прошло столько дней, и есть кому напомнить о себе: писал человек или известен контакт', 'So many days since the application or the last letter, and there is somebody to remind: a person wrote, or a contact is known') },
     fits: { label: tr('Подходят, отклика нет', 'Fit, no application'), hint: tr('Прошли все фильтры, но папки отклика нет', 'Passed every filter, but there is no application folder') },
   })[t];
 
