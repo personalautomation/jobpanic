@@ -13,6 +13,7 @@ export const PREP_MIN_SCORE = 50;
 const PREP_MAX_FIELDS = 80;
 
 export type Confidence = 'sure' | 'unsure' | 'unknown';
+const ABOUT = ['pay', 'demographic', 'cover_letter', 'other'] as const;
 
 /** A field of the form with the answer prepared for it; null: not known (a file, or the model did not know). */
 export interface PreparedField extends Pick<FormField, 'key' | 'section' | 'question' | 'type' | 'required' | 'options' | 'hint'> {
@@ -20,6 +21,8 @@ export interface PreparedField extends Pick<FormField, 'key' | 'section' | 'ques
   confidence: Confidence;
   /** Why, in the interface language: what the user reads when he checks it. */
   why: string;
+  /** What the field is about, by the model (the user's decision, 2026-12-27: not by words in the code); none in a form prepared before. */
+  about?: (typeof ABOUT)[number];
 }
 
 /**
@@ -160,25 +163,8 @@ export function pickOption(options: string[], answer: string): string | undefine
 export const preparedFor = (prepared: PreparedField[], live: Pick<FormField, 'key'>): PreparedField | undefined =>
   prepared.find((p) => p.key === live.key);
 
-const PAY = /(?<!\p{L})(?:sal[aá]r\p{L}*|salaires?|compensation|r[eé]mun[eé]ra\p{L}*|wages?|ctc|ote|(?:desired|expected|target)(?: \p{L}+)? (?:pay|income)|(?:desired|expected) rate|pay range|(?:pay|rate|income|financial) (?:expectations?|requirements?)|(?:hourly|daily|day|monthly) rate|зарплат\p{L}*|з\/?п|оклад\p{L}*|вознагражден\p{L}*|(?:ожидаем|желаем)\p{L}* доход\p{L}*|gehalt\p{L}*|wynagrodz\p{L}*)(?!\p{L})/iu;
-const CURRENCY = /^(?:currency|валюта|moeda)(?!\p{L})/iu;
-/** A field that says what it is about only by its heading: "Period" under "Expected salary", a list without a question. */
-const PAY_PART = /^(?:(?:amount|period|frequency|per|сумма|период|valor|período)[\s:]*)?$/iu;
-/** "Describe your experience with compensation systems": about the work, not the candidate's pay. */
-const ABOUT_WORK = /(?<!\p{L})(?:experience|have you|опыт\p{L}*|experiência)(?!\p{L})/iu;
-/**
- * About the candidate's pay (its amount, currency or period): filled in always, required or not (the user's decision, 2026-12-27).
- * By the usual wordings: one it misses has the button «✍ Вставить», so they are not completed ahead. A consent that mentions pay is none.
- */
-export const isPay = ({ section, question, type }: Pick<FormField, 'section' | 'question' | 'type'>) =>
-  !/^(?:checkbox|checkboxes|file)$/.test(type) && !ABOUT_WORK.test(question) && (PAY.test(question) || CURRENCY.test(question) || (PAY_PART.test(question) && PAY.test(section)));
-
-const EEO = /(?<!\p{L})(?:veterans?|races?|racial|ethnic\p{L}*|hispanic|latin[oax]|gender|transgender|lgbt\p{L}*|sex|sexual orientation|g[êé]nero|sexo|raça|raza|etnia|пол|раса)(?!\p{L})/iu;
-/**
- * The candidate's gender (transgender or not), orientation, race or veteran status: filled in always, as the pay (the user's requests, 2026-12-27), from their
- * answers for forms. Disability and pronouns are not: they have the button. Nor a consent (a single checkbox) or a question to write about.
- */
-export const isEeo = ({ question, type }: Pick<FormField, 'question' | 'type'>) => !/^(?:checkbox|file|textarea|editor)$/.test(type) && EEO.test(question) && !ABOUT_WORK.test(question) && !/(?<!\p{L})(?:disabilit\p{L}*|pronouns?)(?!\p{L})/iu.test(question);
+/** Filled in always, required or not (the user's decisions, 2026-12-27): the pay; the gender, orientation, race and veteran status. Told by the model (`about`). */
+export const filledAlways = (p?: PreparedField) => p?.about === 'pay' || p?.about === 'demographic';
 
 const RACE = 'Please identify your race';
 /** Its options are not seen ahead: Greenhouse's usual ones, for the answer to be worded as they are. */
@@ -212,7 +198,14 @@ First give language, ISO 639-1: the one the employer writes in on <form_page>, b
 introduction), not by the labels of the fields, the menus or the buttons. When it holds little text besides those, the
 vacancy's language (given in <vacancy>).
 
-For every field give:
+For every field, one left unknown too, give:
+- about: what the field itself asks for, in whatever language:
+  - pay: the pay the candidate wants or has: its amount, its currency, its period, also when only the section says so. Not a question about their work with pay systems.
+  - demographic: the candidate's gender, sex, being transgender, sexual orientation, race, ethnicity or veteran status. Not a disability, not pronouns,
+    not a question about their work with such groups.
+  - cover_letter: a text field to put the cover letter or motivation letter itself in, also a question the form itself labels so ("Why this job? (Cover letter)"). Not a question to answer in its place or beside it, even when the
+    answer reads like a letter ("In lieu of a cover letter, tell us why…", "Instead of a letter…", "Anything not in your cover letter?"), nor a general message.
+  - other: everything else, and every consent or statement to agree to, whatever it is about.
 - answer: the value to put in, as the field takes it. A choice field (select, radio, combobox with options, buttons):
   exactly one of its options, copied as it is written (a combobox may show only a part of a long list: when the right answer, a school or a city, is plainly
   missing from it, that answer in its own words); a city or place in a combobox without options: "City, Country". checkbox: "yes" or "no". checkboxes: leave answer empty and
@@ -282,9 +275,10 @@ const FORM_SCHEMA = {
       items: {
         type: 'object',
         additionalProperties: false,
-        required: ['key', 'answer', 'choices', 'confidence', 'why'],
+        required: ['key', 'about', 'answer', 'choices', 'confidence', 'why'],
         properties: {
           key: { type: 'string' },
+          about: { type: 'string', enum: ABOUT },
           answer: { type: 'string' },
           choices: { type: 'array', items: { type: 'string' } },
           confidence: { type: 'string', enum: ['sure', 'unsure', 'unknown'] },
@@ -307,6 +301,7 @@ export type FormReply = ModelFormReply & { costUsd: number | null };
 
 export interface ModelFormAnswer {
   key: string;
+  about?: PreparedField['about'];
   answer: string;
   choices: string[];
   confidence: Confidence;
@@ -314,7 +309,7 @@ export interface ModelFormAnswer {
 }
 
 /** The fields the model sees, at most PREP_MAX_FIELDS: files too, to name the resume's (their answers are not taken). */
-export const askedFields = <T extends Omit<PreparedField, 'answer' | 'confidence' | 'why'>>(fields: T[]): T[] => fields.slice(0, PREP_MAX_FIELDS);
+export const askedFields = <T extends Omit<PreparedField, 'answer' | 'confidence' | 'why' | 'about'>>(fields: T[]): T[] => fields.slice(0, PREP_MAX_FIELDS);
 
 const LANG_NAME = { ru: 'Russian', en: 'English' } as const;
 
@@ -325,7 +320,7 @@ export function formPrompt(c: {
   vacancy: { company: string; title: string; text: string; url: string; language?: string };
   /** The text of the employer's pages up to the form: the answers' language is told by it. */
   page: string;
-  fields: Omit<PreparedField, 'answer' | 'confidence' | 'why'>[];
+  fields: Omit<PreparedField, 'answer' | 'confidence' | 'why' | 'about'>[];
   /** The form's fields answered by an earlier call: the new answers keep to them. */
   before?: PreparedField[];
   lang: 'ru' | 'en';
@@ -363,13 +358,14 @@ export const inCyrillic = (language: string) => /^(?:ru|uk|be|bg|sr|mk|kk)/i.tes
  * file and every field it did not answer are not known, nor is a Cyrillic text for a page in a language
  * (`language`, ISO 639-1) not written so: the model took the language of `why` for it (Fusion Consulting, 2026-12-22).
  */
-export function readFormAnswers(fields: Omit<PreparedField, 'answer' | 'confidence' | 'why'>[], answers: ModelFormAnswer[], language = ''): PreparedField[] {
+export function readFormAnswers(fields: Omit<PreparedField, 'answer' | 'confidence' | 'why' | 'about'>[], answers: ModelFormAnswer[], language = ''): PreparedField[] {
   const noCyrillic = !!language && !inCyrillic(language);
   const byKey = new Map(answers.map((a) => [a.key, a]));
-  return fields.map((f): PreparedField => {
+  return fields.map((field): PreparedField => {
+    const a = byKey.get(field.key);
+    const f = a?.about ? { ...field, about: a.about } : field;
     const unknown = (why: string): PreparedField => ({ ...f, answer: null, confidence: 'unknown', why });
     if (f.type === 'file') return unknown(tr('приложите файл сами', 'attach the file yourself'));
-    const a = byKey.get(f.key);
     if (!a) return unknown(tr('модель не ответила', 'the model did not answer'));
     if (a.confidence === 'unknown') return unknown(a.why);
     const confidence = a.confidence === 'sure' ? 'sure' : 'unsure';
@@ -408,18 +404,13 @@ export function resumeFieldOf(prep: PreparedForm): string | undefined {
 export const resumeNamed = <T extends { question: string }>(files: T[]): T | undefined =>
   files.find((f) => /(?<!\p{L})(?:cv|resumes?|résumé|curriculum|currículo|резюме)(?!\p{L})/iu.test(f.question));
 
-/** By the usual wordings (the forms recorded until 2026-12-27); a general "Message" is none: the model answers it. */
+/** By the name: a file field (it asks no questions), and a text one of a form prepared before the model told what a field is about (2026-12-27). */
 const LETTER = /cover(?:ing)?\s*(?:letter|note)|motivation(?:al)? letter|letter of motivation|carta de (?:apresenta|motiva|presenta)|lettre de motivation|anschreiben|motivationsschreiben|сопроводительн/i;
-/** A label of the letter's text field (a file one asks no questions): begins with its name, has it in brackets at the end, or is short; not one that asks for something else ("In lieu of a cover letter, tell us…"). */
-const asksLetter = (question: string) =>
-  LETTER.test(question) &&
-  (question.trim().split(/\s+/).length <= 6 || new RegExp(`^\\P{L}*(?:${LETTER.source})|\\((?:${LETTER.source})\\)\\P{L}*$`, 'iu').test(question)) &&
-  !/(?<!\p{L})(?:no|not|lieu|instead|besides|without|(?:an)?statt|вместо|кроме|без|não|em vez)(?!\p{L})/iu.test(question);
 /** The field that takes the cover letter: a text one, else a file one that is not (also) the resume's. */
 export function letterFieldOf(prep: PreparedForm): PreparedField | undefined {
-  const all = prep.fields ?? [];
+  const all = (prep.fields ?? []).filter((f) => (f.about && f.type !== 'file' ? f.about === 'cover_letter' : LETTER.test(f.question)));
   const resume = resumeFieldOf(prep);
-  return all.find((f) => (f.type === 'textarea' || f.type === 'editor') && asksLetter(f.question)) ?? all.find((f) => f.type === 'file' && LETTER.test(f.question) && f.key !== resume && !resumeNamed([f]));
+  return all.find((f) => f.type === 'textarea' || f.type === 'editor') ?? all.find((f) => f.type === 'file' && f.key !== resume && !resumeNamed([f]));
 }
 
 /** The cover letter of the vacancy's folder for that field. */

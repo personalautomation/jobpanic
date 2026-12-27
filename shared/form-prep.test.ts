@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type PreparedForm, formPrompt, formSchema, inRussian, isEeo, isPay, letterFieldOf, missedLazy, pickOption, postingKey, prepForUrl, preparedFor, readFormAnswers, wantsPrep, withRace, wrongLanguage } from './form-prep.ts';
+import { type PreparedField, type PreparedForm, formPrompt, formSchema, filledAlways, inRussian, letterFieldOf, missedLazy, pickOption, postingKey, prepForUrl, preparedFor, readFormAnswers, wantsPrep, withRace, wrongLanguage } from './form-prep.ts';
 
 describe('wantsPrep', () => {
   it('takes an analysis scoring above half, on a page that may lead to a form', () => {
@@ -156,33 +156,19 @@ it('asks again only for the texts written in Russian for a page in another langu
   expect(inRussian(fields, answers, '')).toEqual([]);
 });
 
-it('knows a field about the pay, which is filled in also when not required', () => {
-  const pay = (question: string, type = 'text', section = '') => isPay({ section, question, type });
-  // As the user's recorded forms have them.
-  for (const x of ['Salary Expectation', 'What are your salary expectations?', 'Compensation Expectations', 'Income expectations', 'Financial expectations (gross)', 'Desired Pay', 'Expected CTC (Per annum)', 'What is your desired hourly rate in USD?', 'What wage are you targeting?', 'Зарплата на руки', 'Ваши зарплатные ожидания?', 'Pretensão salarial', 'Currency', 'Ожидания по з/п', 'Ожидаемый доход', 'Desired annual pay', 'Pay range', 'What OTE (EUR) are you aiming for?', 'Rémunération', 'Salaire souhaité']) expect(pay(x), x).toBe(true);
-  for (const x of ['', 'Period', 'Amount:']) expect([pay(x, 'select', 'Желаемая зарплата'), pay(x, 'select', 'Work history')], x).toEqual([true, false]);
-  for (const x of ['How would you rate your English proficiency?', 'Current Location', 'Why you would like to work for Paymentology?', 'What gross margin did your delivery team run at?', 'Notice period', 'What is your current title?', 'Describe your experience with compensation and benefits systems', 'Have you worked on multi-currency payments?', 'What was your target conversion rate?']) expect(pay(x), x).toBe(false);
-  expect(pay('Email', 'text', 'Schedule and salary')).toBe(false);
-  expect(pay('I agree to the processing of my salary data', 'checkbox')).toBe(false);
-});
-
 describe('letterFieldOf', () => {
-  const f = (type: string, question: string) => ({ key: `${type} ${question}`, section: '', question, type, required: false, answer: null, confidence: 'unknown', why: '' });
-  const of = (...fields: ReturnType<typeof f>[]) => letterFieldOf({ id: 'a', at: '', status: 'ready', resumeKey: 'file Resume/CV', fields } as PreparedForm)?.key;
+  const f = (type: string, question: string): PreparedField => ({ key: `${type} ${question}`, section: '', question, type, required: false, answer: null, confidence: 'unknown', why: '' });
+  const of = (...fields: PreparedField[]) => letterFieldOf({ id: 'a', at: '', status: 'ready', resumeKey: 'file Resume/CV', fields } as PreparedForm)?.key;
   it('takes a text field before a file one, by the wordings seen in forms', () => {
     expect(of(f('file', 'Resume/CV'), f('file', 'Cover Letter'))).toBe('file Cover Letter');
     expect(of(f('file', 'Cover Letter'), f('textarea', 'Cover letter (Optional)'))).toBe('textarea Cover letter (Optional)');
     expect(of(f('file', 'CandidateCoverLetter'))).toBe('file CandidateCoverLetter');
     expect(of(f('editor', 'Сопроводительное письмо'))).toBe('editor Сопроводительное письмо');
   });
-  it('takes a question about the letter, not one that only names it', () => {
-    for (const x of ['Cover Letter:', 'Your cover letter', 'Paste your cover letter here', 'Message / Cover letter', 'Votre lettre de motivation', 'Cover letter What would you like to say?', 'Why are you a great fit for this job? (Cover Letter)', 'Carta de apresentação']) expect(of(f('textarea', x)), x).toBe(`textarea ${x}`);
-    expect(of(f('textarea', 'In lieu of a cover letter, tell us why you want to work here'), f('file', 'Cover Letter'))).toBe('file Cover Letter');
-  });
-  it('leaves a question that only mentions the letter', () => {
-    for (const x of ['Is there anything else you would like us to know that is not in your resume or cover letter?', 'Tell us in 2-3 sentences why you want to join us (no cover letter needed)', 'Why do you want to work here? Please do not paste your cover letter.', 'Anything to add besides your cover letter?'])
-      expect(of(f('textarea', x), f('file', 'Cover Letter')), x).toBe('file Cover Letter');
-    expect(of(f('textarea', 'Вместо сопроводительного письма расскажите, почему вы'))).toBeUndefined();
+  it('goes by what the model said, else by the name', () => {
+    const lieu = 'In lieu of a cover letter, tell us why';
+    expect(of({ ...f('textarea', lieu), about: 'other' }, { ...f('file', 'Cover Letter'), about: 'other' })).toBe('file Cover Letter');
+    expect(of({ ...f('textarea', 'Tell us about yourself'), about: 'cover_letter' }, { ...f('file', 'Cover Letter'), about: 'cover_letter' })).toBe('textarea Tell us about yourself');
   });
   it('leaves a field that takes the resume too, a choice and a general message', () => {
     expect(of(f('file', 'Resume/CV'))).toBeUndefined();
@@ -192,11 +178,10 @@ describe('letterFieldOf', () => {
 });
 
 describe('the gender, the race and the veteran status', () => {
-  const eeo = (question: string, type = 'combobox') => isEeo({ question, type });
-  it('are known by the wordings of the recorded forms', () => {
-    for (const x of ['Gender', 'What is your gender?', 'Please select your sex.', 'Veteran Status', 'Race or Ethnicity', 'Your race:', 'Are you Hispanic/Latino?', 'Please identify your race', 'What is your gender identity?', 'Do you identify as transgender?', 'How do you identify your sexual orientation? Please select all that apply.', 'Which ethnicity(ies) do you identify with?']) expect(eeo(x), x).toBe(true);
-    for (const x of ['Given Name(s) - Latin Script', 'What is your disability status?', 'Pronouns', 'What are your gender pronouns?', 'Have you worked with veterans?', 'Do you have experience with race conditions?', 'Orientation session date']) expect(eeo(x), x).toBe(false);
-    expect(eeo('I consent to storing my gender', 'checkbox')).toBe(false);
+  it('and the pay are filled in always, as the model tells them, also when not known', () => {
+    const f = { key: 'k', section: '', question: 'Gender', type: 'text', required: false };
+    const read = (about: PreparedField['about']) => readFormAnswers([f], [{ key: 'k', about, answer: '', choices: [], confidence: 'unknown', why: '' }])[0]!;
+    expect((['demographic', 'pay', 'cover_letter', 'other', undefined] as const).map((x) => filledAlways(read(x)))).toEqual([true, true, false, false, false]);
   });
   it('the race of Greenhouse is asked ahead, once', () => {
     const f = { key: 'Voluntary | Are you Hispanic/Latino? | combobox', question: 'Are you Hispanic/Latino?', type: 'combobox', required: false, options: ['Yes', 'No'] };

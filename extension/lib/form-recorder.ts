@@ -5,7 +5,7 @@ import { type FormField, type FormFile, type FormPages, type FormPress, type For
 import { GMAIL } from '../../shared/mail.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { DIALOG, NO_ANSWER, type Found, pickedHere, byId, closest, isInside, optionText, pageMarkup, scan, squeeze } from './form-scan.ts';
-import { type Confidence, type PreparedField, type LetterText, type ResumeFile, isEeo, isPay, letterWhy, preparedFor, withLetter } from '../../shared/form-prep.ts';
+import { type Confidence, type PreparedField, type LetterText, type ResumeFile, filledAlways, letterWhy, preparedFor, withLetter } from '../../shared/form-prep.ts';
 import { attachFile, fillField, hasAnswer, keepEmail, markField, markedEl, onUserChange, sleep, unmark, unmarkAll } from './form-fill.ts';
 import { asTextButton, askLetter, closeLetter, letterFile } from './form-letter.ts';
 import { showOffers } from './form-offer.ts';
@@ -167,7 +167,7 @@ export function recordForms(): void {
   const isLetter = (key: string) => letter?.key === key;
 
   /** Filled in without being asked: what the form marks as required (the user's decision, 2026-12-25), files (the resume goes in), the cover letter, the pay, the gender, orientation, race and veteran status (the user's decisions, 2026-12-27). */
-  const always = ({ field }: Found) => field.required || field.type === 'file' || isLetter(field.key) || isPay(field) || isEeo(field);
+  const always = ({ field }: Found) => field.required || field.type === 'file' || isLetter(field.key) || filledAlways(plan && preparedFor(plan, field));
   /** Filled in only when asked: any other field that is empty. */
   const onlyAsked = (f: Found) => !always(f) && !hasAnswer(f.field.answer);
 
