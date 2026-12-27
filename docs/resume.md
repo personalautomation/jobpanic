@@ -30,7 +30,8 @@ and 2nd title. No family word right before the role word (AI Engagement Lead, Sc
 the titles stay as in the master and the panel says so under line 10 (q8) (`titleEditsFor`), unless the role is close to a CTO or an
 engineering manager or lead (`technicalTitles.standard`, the same triggers as below: Engineering Manager, Head of Product Engineering, a Tech Lead):
 then both become "Senior Technical Program Manager"; such a role with a core gets Technical in it when it has no Technical, Tech or IT
-("Engineering Project Manager" -> "Senior Technical Project Manager"; the user, 2026-12-08). For the templates in `technicalTitles` (PMO),
+("Engineering Project Manager" -> "Senior Technical Project Manager"; the user, 2026-12-08), but technology or architecture after the core, in brackets
+or after a dash, comma or colon, is the area and adds none ("Project Manager (Change & Technology Governance)" -> "Senior Project Manager"; `withoutTechArea`; the user, 2026-12-27). For the templates in `technicalTitles` (PMO),
 when the role is close to a CTO, an engineering manager or lead (the position names CTO, chief technology officer, engineering, a tech lead,
 a technical director, technology, an architect or architecture, head/director/VP of tech or R&D; the user, 2026-12-08; a technology or architect role never when commercial:
 sales, presales, partnerships, technology transfer, business development, marketing, account (CTO, engineering, a tech lead, a technical director, head/director/VP of tech or R&D count always); Technology after a domain such as Health or Financial is the domain), the 1st title becomes "CTO" (not CEO) and the 2nd

@@ -509,6 +509,16 @@ function coreTitle(position: string, i: number, technical = false): string | nul
 }
 
 /**
+ * The position without technology and architecture words after its core, in brackets or after a dash, comma or colon: there they
+ * are the area, not the role ("Project Manager (Change & Technology Governance)"; the user, 2026-12-27). Engineering stays.
+ */
+function withoutTechArea(position: string): string {
+  const parts = position.split(/(\s+[-–—|]\s+|[,():])/);
+  const core = parts.findIndex((p) => coreTitle(p, 0));
+  return parts.map((p, k) => (core >= 0 && k > core ? p.replace(/\b(?:technolog(?:y|ies)|architect(?:s|ure|ural)?)\b/gi, '') : p)).join('');
+}
+
+/**
  * Edits of the first job titles, and of the summary's first words for a technical role (`summaryStart`): AI suffixes when the vacancy is about AI (q4), and the rename
  * to the core of the vacancy's position (coreTitle), or for a template in `technicalTitles` (PMO) the given titles when
  * the role is technical: close to a CTO or an engineering manager or lead, or a technology or architect role (with the technical delivery title when it is about delivery too), else in
@@ -543,8 +553,8 @@ export function titleEditsFor(
   let reason: string | undefined;
   const matches = (rule?: { when: string }) => !!rule && !!position && new RegExp(rule.when, 'i').test(position);
   const isDelivery = matches(delivery);
-  const isTechnical = matches(technical);
   const core = count && position ? coreTitle(position, 0) : null;
+  const isTechnical = matches(technical) && (!core || new RegExp(technical!.when, 'i').test(withoutTechArea(position)));
   const summaryStart = isTechnical && !core ? technical!.summaryStart : undefined;
   // A template that renames to the core of the position (standard) takes the technical titles only when it has no core.
   if (isTechnical && !core) {
