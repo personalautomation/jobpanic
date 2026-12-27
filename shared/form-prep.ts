@@ -160,6 +160,11 @@ export function pickOption(options: string[], answer: string): string | undefine
 export const preparedFor = (prepared: PreparedField[], live: Pick<FormField, 'key'>): PreparedField | undefined =>
   prepared.find((p) => p.key === live.key);
 
+const PAY = /(?<!\p{L})(?:sal[aá]r\p{L}*|compensation|remunera\p{L}*|wages?|ctc|(?:desired|expected|target) (?:pay|rate|income)|(?:pay|rate|income|financial) (?:expectations?|requirements?)|(?:hourly|daily|day|monthly) rate|currency|зарплат\p{L}*|зп|оклад\p{L}*|вознагражден\p{L}*|валюта|moeda|gehalt\p{L}*|wynagrodz\p{L}*)(?!\p{L})/iu;
+/** About the pay (its amount, currency or period): filled in always, required or not (the user's decision, 2026-12-27). A list without a question of its own is told by its heading; a consent that mentions pay is none. */
+export const isPay = (f: Pick<FormField, 'section' | 'question' | 'type'>) =>
+  !/^(?:checkbox|checkboxes|file)$/.test(f.type) && PAY.test(f.question || f.section);
+
 // ---- The model
 
 /** How to answer: generic; what is about the candidate is in the configuration (`applicationFacts`, `profile`). */
@@ -199,7 +204,9 @@ For every field give:
 
 Rules:
 - Pay: convert the facts' expectation to the currency and period asked (yearly, monthly, daily, hourly; gross unless
-  said); the answer is unsure when converted.
+  said); the answer is unsure when converted. The amount, its currency and its period may be fields of their own, also
+  under the same question (a list of currencies, a list of Hourly… Yearly): answer each, and all of one and the same
+  expectation (5000, Euro, Monthly; or 60000, Euro, Yearly).
 - Every reasonable consent is "yes", sure, required or not (the candidate's decision): the privacy notice, processing
   of the data for this application, keeping it for future openings or a talent pool, being contacted about other roles,
   sharing it with the company's group or recruiters, a background or reference check, "the information is true",

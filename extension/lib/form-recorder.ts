@@ -5,7 +5,7 @@ import { type FormField, type FormFile, type FormPages, type FormPress, type For
 import { GMAIL } from '../../shared/mail.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { DIALOG, NO_ANSWER, type Found, type Picked, byId, closest, isInside, optionText, pageMarkup, scan, squeeze } from './form-scan.ts';
-import { type Confidence, type PreparedField, type ResumeFile, preparedFor } from '../../shared/form-prep.ts';
+import { type Confidence, type PreparedField, type ResumeFile, isPay, preparedFor } from '../../shared/form-prep.ts';
 import { attachFile, fillField, hasAnswer, keepEmail, markField, onUserChange, sleep, unmark, unmarkAll } from './form-fill.ts';
 import { showOffers } from './form-offer.ts';
 
@@ -153,8 +153,8 @@ export function recordForms(): void {
     if (plan && found.some((f) => !tried.has(f.field.key) && !onlyAsked(f) && preparedFor(plan!, f.field))) void fill().catch(failed);
   }
 
-  /** Filled in only when asked: an empty field the form does not mark as required (the user's decision, 2026-12-25). Files are not among them: the resume goes in. */
-  const onlyAsked = ({ field }: Found) => !field.required && field.type !== 'file' && !hasAnswer(field.answer);
+  /** Filled in only when asked: an empty field the form does not mark as required (the user's decision, 2026-12-25). Not among them: files (the resume goes in) and the pay (always filled in: the user's decision, 2026-12-27). */
+  const onlyAsked = ({ field }: Found) => !field.required && !isPay(field) && field.type !== 'file' && !hasAnswer(field.answer);
 
   /** «✍ Вставить» beside the optional fields that are empty and have an answer. */
   function offer() {
@@ -364,8 +364,9 @@ export function recordForms(): void {
       case 'change': { // now: sites clear a file field as soon as they have read it
         onUserChange(path);
         touch(path, false);
-        read();
         const input = path[0];
+        if (input instanceof HTMLSelectElement) picked.set(input, input.selectedOptions[0]?.text ?? ''); // theirs, also the first option
+        read();
         if (input instanceof HTMLInputElement && input.type === 'file') void addFiles([...(input.files ?? [])]).catch(failed);
         break;
       }

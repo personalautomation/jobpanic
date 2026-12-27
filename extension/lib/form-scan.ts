@@ -331,7 +331,9 @@ function answerOf({ type, els }: Control, box: Element, picked: Picked): FormAns
       return files.length ? files : (picked.get(el) ?? []);
     }
     case 'select': {
-      const { multiple, selectedOptions } = el as HTMLSelectElement;
+      const { multiple, selectedOptions, selectedIndex, options } = el as HTMLSelectElement;
+      // Without an empty option the browser shows the first one (careers-page.com: "Barbados dollar", "Hourly"): nobody chose it.
+      if (!multiple && selectedIndex === 0 && !picked.has(el) && ![...options].some((o) => o.defaultSelected)) return '';
       const texts = [...selectedOptions].map((o) => squeeze(o.text));
       return multiple ? texts : PLACEHOLDER.test(texts[0] ?? '') || !(el as HTMLSelectElement).value ? '' : texts[0]!;
     }
