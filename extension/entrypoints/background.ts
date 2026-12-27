@@ -5,12 +5,14 @@ import type { Dashboard } from '../lib/engine-client.ts';
 import { aboutRequest, handle, serveChat } from '../lib/engine.ts';
 import { logProblem, onProblems, watchErrors } from '../lib/problems.ts';
 import { logUnfinished } from '../lib/unfinished.ts';
+import { restorePlace, updateQuietly } from '../lib/update.ts';
 import { CODE } from '../lib/version.ts';
 import { messageOf } from '../../shared/problems.ts';
 
 export default defineBackground(() => {
   watchErrors();
   void logUnfinished().catch((e) => logProblem('unfinished work not read', e));
+  void restorePlace().catch((e) => logProblem('pages not opened again after the update', e));
   onProblems(() => void handle({ op: 'problems' }));
 
   // The panel is per tab: off by default, enabled only on tabs where the icon was clicked. Switching to
@@ -40,7 +42,11 @@ export default defineBackground(() => {
     // Once: created again by each start of the worker, it would fire a minute after every one.
     void browser.alarms.get('form-prep').then((a) => { if (!a) return browser.alarms.create('form-prep', { periodInMinutes: 10, delayInMinutes: 1 }); });
     browser.alarms.onAlarm.addListener((a) => {
-      if (a.name === 'form-prep') void handle({ op: 'prepForms' }).catch((e) => logProblem('forms not prepared', e));
+      if (a.name !== 'form-prep') return;
+      void updateQuietly()
+        .catch((e) => (logProblem('extension not updated by itself', e), false))
+        .then((reloading) => reloading || handle({ op: 'prepForms' }))
+        .catch((e) => logProblem('forms not prepared', e));
     });
   }
   browser.runtime.onMessage.addListener((m, _sender, reply) => {

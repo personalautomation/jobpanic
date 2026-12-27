@@ -1,3 +1,4 @@
+import { reloadExtension } from './update.ts';
 import { useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
 import { problemLine } from '../../shared/problems.ts';
@@ -30,7 +31,7 @@ export function ErrorBanner({ message, reload, small }: { message: string; reloa
     <div className={small ? 'banner error small' : 'banner error'}>
       {message}
       <div className="sub row">
-        {reload && <button className="primary" onClick={() => browser.runtime.reload()}>⟳ {tr('Обновить', 'Update')}</button>}
+        {reload && <button className="primary" onClick={() => void reloadExtension()}>⟳ {tr('Обновить', 'Update')}</button>}
         <CopyForClaude />
       </div>
     </div>

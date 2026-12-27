@@ -50,6 +50,7 @@ not shown to the user. Only about this vacancy: the context gets nothing from ou
 The details of each part, with the user's decisions, are in `docs/`. Before changing a part, read its document; a change
 that makes it say other than the code does updates it in the same commit, as this file. Reviews read the documents of the parts the change touches.
 - `docs/config.md` — The user's configuration (for other users): its shape, where it lives, the phases (settings screens, wizard, install options, wiki). Code: shared/config.ts, default-config.ts, companion/src/user-config.ts, extension/lib/user-config.ts; moving the extension: extension/lib/transfer.ts, companion/src/transfer.ts.
+- `docs/updates.md` — A new build of the extension: waiting beside the running one, «⟳ Обновить», by itself, the pages brought back. Code: extension/lib/update.ts, BuildBadge.tsx, scripts/copy-win.sh, companion/src/extension-update.ts.
 - `docs/storage.md` — Where the companion keeps its data: the SQLite database (what is in it, what stays in files), its copy in Documents, the analyses synced at each start. Code: companion/src/store.ts, vitest.setup.ts, companion/scripts/export.ts.
 - `docs/vacancies.md` — Same vacancy, repeats, vacancy folders, the main link, status, History (☰). Code: shared/urls.ts, shared/match.ts, companion/src/applications.ts, main-url.ts, cost.ts, extension History.
 - `docs/hirify.md` — Hirify: the API, the original, the queue window, letters offering a job, applications sent there. Code: extension/lib/hirify*.ts, HirifyOriginal.tsx, original-job.ts, entrypoints/hirify, shared/hirify.ts, companion/src/telegram.ts (queue), hirify-prepare.ts, hirify-vacancy.ts and prompt-print.ts (the queue prepared ahead), saved-settings.ts.
@@ -193,7 +194,7 @@ then re-run old vacancies to compare (POST the analysis's text, `cd companion &&
   `~/.config/jobpanic/settings.json`: copy that file before testing and put it back after.
 - The phone (docs/mobile.md): `cd extension && npm run build:web` (build:win does it too); open `https://<node>.ts.net:7878/` on the phone. A user-facing
   string of the extension shows there too; a laptop-only action is hidden with `ON_PHONE`.
-- `cd extension && npx tsc --noEmit && npm run build:win` builds into `<root>\extension`, the root folder set in the settings
+- `cd extension && npx tsc --noEmit && npm run build:win` builds into `<root>\extension-next`, which waits there until the extension takes it (docs/updates.md) and becomes `<root>\extension`; the root folder is the one set in the settings
   (`C:\Users\<user>\Downloads\JobPanic` by default; the user's is `OneDrive\JobPanic`; Chrome loads it unpacked from there: a
   new root means loading it from the new folder, docs/config.md). «⟳ Обновить» only where the code changed (the user's decision, 2026-12-08;
   `lib/BuildBadge.tsx`, `lib/version.ts`, `stamp` in `wxt.config.ts`): after the build each page gets the hash of its HTML,
@@ -201,8 +202,8 @@ then re-run old vacancies to compare (POST the analysis's text, `cd companion &&
   from the disk anew, so it needs no reload), the background the hash of
   background.js and the manifest, written into the pages' `<meta>`, background.js and `build.json`; nothing of it is bundled, so unchanged code
   stays byte for byte (the build is deterministic: never bake a time or a random value into the code). Each page reads
-  `build.json` itself (no companion): the background or the manifest changed = runtime.reload, only this page's code =
-  location.reload, else nothing. `mount` puts the badge (`onlyStale`) in a corner of every page; a page with its own in the header (side panel, dashboard) passes `badge = false`. A page opened after the build is new while the background still runs the old one:
+  `build.json` (its folder's own, and through the companion the waiting one's): the background or the manifest changed = the extension
+  reloaded (`reloadExtension`, its pages brought back), only this page's code = location.reload, else nothing. `mount` puts the badge (`onlyStale`) in a corner of every page; a page with its own in the header (side panel, dashboard) passes `badge = false`. A page can still be newer than the background (a zip unpacked over the folder):
   every message to it carries the background's hash the page was built with, and a mismatch (or no listener) shows
   «⟳ Обновить» too (`OldBackground` in `lib/engine-client.ts`).
   Its manifest is the old one too: the API of a newly added permission is `undefined`, so check it before use (an error

@@ -3,13 +3,13 @@
 import { ON_PHONE } from './platform.ts';
 import { logProblem } from './problems.ts';
 
-const KEY = 'unfinished';
+export const UNFINISHED = 'unfinished';
 const LONG = ['analyze', 'web', 'prepIn', 'answerIn', 'urlId', 'chat answer', 'forms'];
 const running = new Set<{ op: string; since: string }>();
 
 const save = async (): Promise<void> => {
   try {
-    await browser.storage.session.set({ [KEY]: [...running] });
+    await browser.storage.session.set({ [UNFINISHED]: [...running] });
   } catch {} // the work itself must go on
 };
 
@@ -26,9 +26,13 @@ export async function noted<T>(op: string, job: () => Promise<T>): Promise<T> {
   }
 }
 
+const read = async () => ((await browser.storage.session.get(UNFINISHED))[UNFINISHED] ?? []) as { op: string; since: string }[];
+/** Whether the background is at long work, asked from any page: an update waits for it (lib/update.ts). */
+export const isBusy = async (): Promise<boolean> => (await read()).length > 0;
+
 /** At the worker's start, before any work of its own. */
 export async function logUnfinished(): Promise<void> {
-  const left = ((await browser.storage.session.get(KEY))[KEY] ?? []) as { op: string; since: string }[];
+  const left = await read();
   if (!left.length) return;
   await save();
   for (const { op, since } of left) await logProblem(`the background was stopped during: ${op}`, new Error(`began ${since}`));

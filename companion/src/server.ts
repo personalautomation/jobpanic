@@ -30,6 +30,7 @@ import { sourceRoutes } from './routes/source.ts';
 import { vacancyRoutes } from './routes/vacancy.ts';
 import { hirifyRoutes } from './routes/hirify.ts';
 import { formsRoutes } from './routes/forms.ts';
+import { extensionUpdateRoutes } from './extension-update.ts';
 import { transferRoutes } from './transfer.ts';
 import { watchCrashes } from './crash.ts';
 import { perfMiddleware, savePerf, startPerf, timed } from './perf.ts';
@@ -134,6 +135,7 @@ hirifyRoutes(app);
 formsRoutes(app);
 phoneRoutes(app);
 transferRoutes(app);
+extensionUpdateRoutes(app);
 
 /** A problem found at the start, one entry a day (not one a restart); never a vacancy's name. */
 function startProblem(what: string, error: string): void {

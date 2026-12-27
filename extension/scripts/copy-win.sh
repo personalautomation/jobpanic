@@ -9,7 +9,11 @@ let set = '';
 try { set = (JSON.parse(fs.readFileSync(os.homedir() + '/.config/jobpanic/settings.json', 'utf8')).rootDir || '').trim(); } catch {}
 import('../companion/src/config.ts').then((m) => console.log(set ? m.toLinuxPath(set) : m.DEFAULT_ROOT_DIR));
 ")"
-rm -rf "$root/extension"
+# Beside the build Chrome runs, which goes on undisturbed: the extension puts it in place itself (lib/update.ts). The first one: right there.
+to="$root/extension"
+[ -f "$to/build.json" ] && to="$root/extension-next"
 mkdir -p "$root"
-cp -r .output/chrome-mv3 "$root/extension"
-echo "Copied to $root/extension"
+rm -rf "$to" "$to.tmp"
+cp -r .output/chrome-mv3 "$to.tmp"
+mv "$to.tmp" "$to"
+echo "Copied to $to"
