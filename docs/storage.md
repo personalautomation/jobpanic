@@ -6,7 +6,7 @@ from WSL (reading the ~200 vacancy folders' `application.json` took a second a r
 
 - **In the database:** the vacancies' applications (docs/vacancies.md); the mail check's state (the letters seen a row each,
   the rest one document) and the audit journal of every change in Gmail, Telegram and Hirify (docs/mail.md); the user's marks of
-  vacancies without a folder (`user-marks.ts`, docs/dashboard.md); the Hirify queue prepared ahead, an item a row, and the window's
+  vacancies without a folder (`user_mark`, below); the Hirify queue prepared ahead, an item a row, and the window's
   decisions (docs/hirify.md); the letters' texts (`letter_text`, below) and the recorded forms (`form`, docs/forms.md; their pages are files, `<root>\forms\<id>\`);
   the vacancies' texts and the analyses' (`vacancy_text`, `session_text`, below); each analysis's state (`session_doc`, below)
   and the template a vacancy's resume copy was made from (`vacancy_master`); the forms prepared ahead by the laptop's browser,
@@ -44,6 +44,10 @@ How it works:
     draft, the Hirify apply, `/repeat`), `response.json` (the chat's context), `report.md`
     (`/repeat`), `chat.json` (the chat's turns). A removal (docs/dashboard.md) forgets the rows of the analyses
     it moves to `deleted\`. `npm run export` lists them (`sessions`).
+  - `user_mark` (the user's decision, 2026-12-27; `user-marks.ts`): an outcome, interview rounds or "Later" of a vacancy without a folder, by one of the
+    vacancy's keys (a canonical address, an analysis's id) and `what` it is; `value` null when taken away, `seq` the counter the browsers ask after.
+    Before, one document the browser sent and replaced whole. Not rows of `vacancy`: the mail check, the trash and the audit match letters to
+    those, and the hundreds of vacancies the user refused must not be among them. A mark goes to the application once there is a folder (docs/dashboard.md).
   - `vacancy_master` (by the vacancy's id): the template's lines when the copy was made (docs/earlier-applications.md).
   - `letter`: Gmail's message id is the key, so **a letter belongs to one vacancy**; its thread and date as columns, the rest JSON.
   - `letter_text` (the user's decision, 2026-12-16): each letter's text as it is, the .md file of before (its head lines Subject,

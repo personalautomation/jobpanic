@@ -62,6 +62,23 @@ it('moves the addresses of before into the vacancy\'s body', async () => {
   expect(d.prepare("SELECT count(*) AS n FROM sqlite_master WHERE name IN ('vacancy_url', 'vacancy_email')").get()).toEqual({ n: 0 });
 });
 
+it('makes a row of each of the user\'s marks kept whole before', async () => {
+  const { DatabaseSync } = await import('node:sqlite');
+  const { MIGRATIONS } = await import('./store.ts');
+  const d = new DatabaseSync(':memory:');
+  d.exec(MIGRATIONS.slice(0, 5).join(''));
+  const outcome = { kind: 'gone', at: '2026-12-05T10:00:00.000Z' };
+  d.prepare('INSERT INTO doc VALUES (?, ?)').run('user-marks', JSON.stringify({ changedAt: '2026-12-27T10:00:00.000Z', outcomes: { 'https://a.com/1': outcome, s1: { kind: 'notMine', at: '' } }, rounds: { s2: 3 }, later: { s3: { at: 'x', title: 'Ж', url: 'u' } } }));
+  d.exec(MIGRATIONS[5]!);
+  expect((d.prepare('SELECT key, what, at, value FROM user_mark ORDER BY key').all() as { value: string }[]).map((r) => ({ ...r, value: JSON.parse(r.value) }))).toEqual([
+    { key: 'https://a.com/1', what: 'outcomes', at: outcome.at, value: outcome },
+    { key: 's1', what: 'outcomes', at: '', value: { kind: 'notMine', at: '' } },
+    { key: 's2', what: 'rounds', at: '2026-12-27T10:00:00.000Z', value: 3 },
+    { key: 's3', what: 'later', at: 'x', value: { at: 'x', title: 'Ж', url: 'u' } },
+  ]);
+  expect(d.prepare('SELECT * FROM doc').all()).toEqual([{ key: 'user-marks-from', body: '"2026-12-27T10:00:00.000Z"' }]);
+});
+
 it('syncs the analyses at each start: a folder deleted by hand is forgotten, a listing that fails forgets nothing', async () => {
   const { syncSessions, setSessionDoc, setSessionText, sessionText } = await import('./session-docs.ts');
   const sessions = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sync-')), 'sessions');

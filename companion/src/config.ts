@@ -44,13 +44,13 @@ export function toLinuxPath(p: string): string {
   const unc = s.match(/^\\\\wsl(?:\.localhost|\$)\\[^\\]+(\\.*)?$/i);
   if (unc) return (unc[1] ?? '\\').replace(/\\/g, '/');
   const drive = s.match(/^([a-zA-Z]):[\\/](.*)$/);
-  if (drive) return `/mnt/${drive[1].toLowerCase()}/${drive[2].replace(/\\/g, '/')}`;
+  if (drive) return `/mnt/${drive[1]!.toLowerCase()}/${drive[2]!.replace(/\\/g, '/')}`;
   return s;
 }
 
 /** Path to show the user on Windows (for Explorer). */
 export function toWindowsPath(p: string): string {
   const m = p.match(/^\/mnt\/([a-z])\/(.*)$/);
-  if (m) return `${m[1].toUpperCase()}:\\${m[2].replace(/\//g, '\\')}`;
+  if (m) return `${m[1]!.toUpperCase()}:\\${m[2]!.replace(/\//g, '\\')}`;
   return `\\\\wsl.localhost\\${DISTRO}${p.replace(/\//g, '\\')}`;
 }

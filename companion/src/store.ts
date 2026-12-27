@@ -62,6 +62,17 @@ export const MIGRATIONS = [
   // and the database is copied a minute after a change, at most once a minute). No database held any yet (this branch never ran on real data): dropped.
   `DROP TABLE form_page;
    DELETE FROM session_doc WHERE name = 'form-prep.json';`,
+  // The user's marks of vacancies without a folder, a row each (user-marks.ts; the user's decision, 2026-12-27): before, one
+  // document. `value` null: taken away; `seq` counts the changes. The document's last change is kept, for the browsers' first sync.
+  `CREATE TABLE user_mark (key TEXT NOT NULL, what TEXT NOT NULL, at TEXT NOT NULL, value TEXT, seq INTEGER NOT NULL, PRIMARY KEY (key, what));
+   CREATE INDEX user_mark_seq ON user_mark (seq);
+   INSERT INTO user_mark (key, what, at, value, seq)
+     SELECT key, what, at, value, row_number() OVER (ORDER BY what, key) FROM (
+       SELECT j.key AS key, 'outcomes' AS what, coalesce(j.value ->> '$.at', '') AS at, j.value AS value FROM doc, json_each(doc.body, '$.outcomes') j WHERE doc.key = 'user-marks'
+       UNION ALL SELECT j.key, 'rounds', doc.body ->> '$.changedAt', CAST(j.value AS TEXT) FROM doc, json_each(doc.body, '$.rounds') j WHERE doc.key = 'user-marks'
+       UNION ALL SELECT j.key, 'later', coalesce(j.value ->> '$.at', ''), j.value FROM doc, json_each(doc.body, '$.later') j WHERE doc.key = 'user-marks');
+   INSERT INTO doc (key, body) SELECT 'user-marks-from', json_quote(body ->> '$.changedAt') FROM doc WHERE key = 'user-marks';
+   DELETE FROM doc WHERE key = 'user-marks';`,
 ];
 
 let db: DatabaseSync | undefined;

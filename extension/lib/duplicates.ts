@@ -8,8 +8,8 @@
 // set while the companion was off, and those of the decision bar and the Hirify window (which do not know the folder), until
 // the dashboard moves them there.
 import type { Later, Outcome, UserOutcome } from '../../shared/marks.ts';
-import { changed } from './user-data.ts';
-import { MARK_KEYS, type UserMarks, duplicateKey } from './marks-of.ts';
+import { changeMarks, userData } from './user-data.ts';
+import { type UserMarks, duplicateKey } from './marks-of.ts';
 
 export type { Outcome, UserOutcome, UserMarks };
 export { duplicateKey, outcomeOf, roundsOf } from './marks-of.ts';
@@ -21,52 +21,36 @@ const keysOf = (keys: string[]) => [...new Set(keys.map(duplicateKey).filter(Boo
 
 /** All the user's marks, for `vacancies`. */
 export async function userMarks(): Promise<UserMarks> {
-  const got = await browser.storage.local.get([MARK_KEYS.outcomes, MARK_KEYS.rounds, ...Object.keys(OLD)]);
-  const outcomes = { ...((got[MARK_KEYS.outcomes] as Record<string, Outcome> | undefined) ?? {}) };
-  const old = Object.keys(OLD).filter((k) => k in got);
-  if (old.length) {
-    // Older than anything, as they counted: a refusal, an interview or a sending wins over them.
-    for (const k of old) for (const key of (got[k] as string[]) ?? []) outcomes[key] ??= { kind: OLD[k as keyof typeof OLD], at: '' };
-    await browser.storage.local.set({ [MARK_KEYS.outcomes]: outcomes });
-    await browser.storage.local.remove(old);
-    await changed();
-  }
-  return { outcomes, rounds: (got[MARK_KEYS.rounds] as Record<string, number> | undefined) ?? {} };
+  const got = await browser.storage.local.get(Object.keys(OLD));
+  const old = Object.keys(OLD).filter((k) => k in got) as (keyof typeof OLD)[];
+  if (!old.length) return userData();
+  // Older than anything, as they counted: a refusal, an interview or a sending wins over them.
+  const of = new Map(old.toReversed().flatMap((k) => ((got[k] as string[]) ?? []).map((key) => [key, OLD[k]] as const)));
+  const out = await changeMarks((now) => [...of].filter(([key]) => !now.outcomes[key]).map(([key, kind]) => ({ key, what: 'outcomes', value: { kind, at: '' } })));
+  await browser.storage.local.remove(old);
+  return out;
 }
 
-/** "Later" of the Hirify window, by the vacancy's keys (lib/user-data.ts turns the older list into it on the first sync). */
-export async function laterMarks(): Promise<Record<string, Later>> {
-  return ((await browser.storage.local.get(MARK_KEYS.later))[MARK_KEYS.later] as Record<string, Later> | undefined) ?? {};
-}
+/** "Later" of the Hirify window, by the vacancy's keys. */
+export const laterMarks = async (): Promise<Record<string, Later>> => (await userData()).later;
 
 /** On: "Later" on every key of the vacancy; off: taken away from every key of the page `url` it was put off with. */
 export async function setLater(keys: string[], value: Omit<Later, 'at'>, on: boolean): Promise<Record<string, Later>> {
-  const later = await laterMarks();
-  if (on) for (const k of keysOf(keys)) later[k] = { ...value, at: new Date().toISOString() };
-  else for (const [k, l] of Object.entries(later)) if (l.url === value.url || keysOf(keys).includes(k)) delete later[k];
-  await browser.storage.local.set({ [MARK_KEYS.later]: later });
-  await changed();
+  const mine = keysOf(keys);
+  const at = new Date().toISOString();
+  const { later } = await changeMarks((now) =>
+    on ? mine.map((key) => ({ key, what: 'later', value: { ...value, at } }))
+    : Object.entries(now.later).filter(([k, l]) => l.url === value.url || mine.includes(k)).map(([key]) => ({ key, what: 'later', value: null })));
   return later;
 }
 
 /** On: the outcome on every key, in place of any other; off: taken away from every key that has it. */
 export async function setOutcome(keys: string[], kind: UserOutcome, on: boolean): Promise<void> {
-  const { outcomes } = await userMarks();
   const at = new Date().toISOString();
-  for (const k of keysOf(keys)) {
-    if (on) outcomes[k] = { kind, at };
-    else if (outcomes[k]?.kind === kind) delete outcomes[k];
-  }
-  await browser.storage.local.set({ [MARK_KEYS.outcomes]: outcomes });
-  await changed();
+  await changeMarks((now) => keysOf(keys).filter((k) => on || now.outcomes[k]?.kind === kind).map((key) => ({ key, what: 'outcomes', value: on ? { kind, at } : null })));
 }
 
 /** Takes the vacancy's outcome and rounds away from the browser: they are in its folder now. */
 export async function forget(keys: string[]): Promise<void> {
-  const { outcomes, rounds } = await userMarks();
-  const mine = keysOf(keys).filter((k) => k in outcomes || k in rounds);
-  if (!mine.length) return; // nothing kept here: no write, no tick in every open page, no copy to the disk
-  for (const k of mine) delete outcomes[k], delete rounds[k];
-  await browser.storage.local.set({ [MARK_KEYS.outcomes]: outcomes, [MARK_KEYS.rounds]: rounds });
-  await changed();
+  await changeMarks((now) => (['outcomes', 'rounds'] as const).flatMap((what) => keysOf(keys).filter((k) => k in now[what]).map((key) => ({ key, what, value: null }))));
 }

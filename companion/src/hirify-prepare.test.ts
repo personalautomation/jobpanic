@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { promptPrintOf } from './prompt-print.ts';
 import { type Application, writeApplication } from './applications.ts';
 import { syncUserMarks } from './user-marks.ts';
-import type { UserMarks } from '../../shared/marks.ts';
+import type { UserMark, UserMarks } from '../../shared/marks.ts';
 
 const m = vi.hoisted(() => ({
   items: [] as object[], analyze: vi.fn(), read: vi.fn(), rules: { 'questions.md': 'p1', 'ats-text.md': 'a' } as Record<string, string>, root: '',
@@ -54,7 +54,7 @@ it('prepares the vacancy shown and the next 10 only, once, one at a time', async
 });
 
 const page = (slug: string) => `https://hirify.me/jobs/${slug}`;
-const marks = (d: object) => syncUserMarks({ changedAt: new Date().toISOString(), rounds: {}, outcomes: {}, ...d } as UserMarks);
+const marks = (d: Partial<UserMarks>) => syncUserMarks(Object.entries(d).flatMap(([what, of]) => Object.entries(of).map(([key, value]) => ({ key, what, value, at: 'x' }) as UserMark)));
 
 it('without a cursor: from the first one open, never the messages read before; a page of a folder is decided', async () => {
   m.items = m.items.map((i, k) => (k < 3 ? { ...i, read: true } : i));

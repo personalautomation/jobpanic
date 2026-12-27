@@ -12,7 +12,7 @@ import { canonicalUrl, namesOneJob } from '../../../shared/urls.ts';
 import { type SavedTurn, isSavedTurn, savedTurn } from '../../../shared/chat.ts';
 import { type ManualChoice, type VacancyEdit, isManual } from '../../../shared/manual.ts';
 import { syncUserMarks } from '../user-marks.ts';
-import { isHandMeetings, isOutcome, isTurn, isUserMarks } from '../../../shared/marks.ts';
+import { isHandMeetings, isOutcome, isTurn, isUserMark } from '../../../shared/marks.ts';
 import { isNoteChange } from '../../../shared/notes.ts';
 import { MIN_TEXT } from '../../../shared/match.ts';
 import { sumCosts } from '../../../shared/price.ts';
@@ -158,12 +158,13 @@ export function vacancyRoutes(app: Hono) {
     return { application: withWindowsFolder(folder, app) };
   }));
 
-  /** The user's marks of no folder (user-marks.ts): the browser sends its copy, the newer one is kept and given back. */
+  /** The user's marks of no folder (user-marks.ts): the browser sends what it changed and gets what changed after `since`. */
   app.post('/user-marks', jsonOr400(async (c) => {
-    const { settings, data } = await c.req.json<{ settings?: Folders; data?: unknown }>();
-    if (data !== undefined && !isUserMarks(data)) throw new Error(tr('Непонятные отметки.', 'Unknown marks.'));
+    const { settings, changes, since } = await c.req.json<{ settings?: Folders; changes?: unknown; since?: unknown }>();
+    if (!changes) return { data: null }; // a page of the build before 2026-12-27, not reloaded yet: it keeps its own copy
+    if (!Array.isArray(changes) || !changes.every(isUserMark)) throw new Error(tr('Непонятные отметки.', 'Unknown marks.'));
     rootDirOf(settings); // the database's root
-    return { data: syncUserMarks(data) };
+    return syncUserMarks(changes, Number(since) || 0);
   }));
 
   /** The user's outcome, rounds, whose move, interviews added by hand (the extension's `lib/outcome.ts`); each field given replaces the old, null takes it away. */

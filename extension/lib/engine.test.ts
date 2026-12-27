@@ -41,8 +41,9 @@ beforeEach(async () => {
   vi.resetModules(); // as after the background worker is stopped and started
   vi.stubGlobal('indexedDB', new IDBFactory());
   stored = { settings: { provider: 'api', apiKey: 'k', model: 'claude-haiku-5-5', effort: 'low', companionUrl: 'http://companion' } };
+  vi.stubGlobal('navigator', { locks: { request: (_: string, job: () => unknown) => job() } });
   vi.stubGlobal('browser', {
-    storage: { local: { get: async (k: string) => ({ [k]: stored[k] }), set: async (v: object) => void Object.assign(stored, v) } },
+    storage: { local: { get: async (k: string | string[]) => Object.fromEntries([k].flat().filter((x) => x in stored).map((x) => [x, stored[x]])), set: async (v: object) => void Object.assign(stored, v), remove: async (k: string | string[]) => [k].flat().forEach((x) => delete stored[x]) } },
     runtime: { getPlatformInfo: async () => ({}) },
   });
   up = false;
@@ -51,7 +52,7 @@ beforeEach(async () => {
   searches = [];
   apiReply = () => sse(JSON.stringify(ANSWER));
   companion = {
-    '/user-marks': () => ({ data: null }),
+    '/user-marks': () => ({ rows: [], seq: 0, from: '' }),
     '/handoff': ({ item }) => {
       handoffs.push(item);
       const data = { sessionId: `S-${item.page.url}`, sessionPath: 'C:\\s', clientId: item.clientId, model: 'm', result: ANSWER, template: 'standard', warnings: [], report: 'r', source: null };

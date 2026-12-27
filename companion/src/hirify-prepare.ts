@@ -23,7 +23,7 @@ import { savedSessions } from './vacancy-match.ts';
 import { listApplications } from './applications.ts';
 import { vacancyKey } from '../../shared/urls.ts';
 import { isRevealed } from './telegram-send.ts';
-import { syncUserMarks } from './user-marks.ts';
+import { userMarks } from './user-marks.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { put, readDoc, store, write, writeDoc } from './store.ts';
 
@@ -57,16 +57,13 @@ async function queueOf(s: SavedSettings): Promise<QueueItem[]> {
  */
 function decidedNow(s: SavedSettings, items: QueueItem[], prepared: Record<string, Prepared>, pages: Set<string>): Decisions {
   rootDirOf(s); // the database's root
-  let marks: ReturnType<typeof syncUserMarks> = null;
-  try {
-    marks = syncUserMarks();
-  } catch {} // damaged: only what is known otherwise
+  const { outcomes, later } = userMarks();
   const revealed = new Set(items.filter((i) => {
     const id = prepared[itemKey(i)]?.sessionId;
     return !!id && isRevealed(sessionsDirOf(s), id);
   }).map(itemKey));
   const gone = new Set(items.filter((i) => prepared[itemKey(i)]?.status === 'gone').map(itemKey));
-  return decisionsOf(items, { seen: new Set(readDecisions().seen), outcomes: marks?.outcomes ?? {}, later: marks?.later ?? {}, revealed, gone, pages });
+  return decisionsOf(items, { seen: new Set(readDecisions().seen), outcomes, later, revealed, gone, pages });
 }
 
 const isOpen = (decided: Decisions) => (i: QueueItem) => !i.read && !decided[itemKey(i)];

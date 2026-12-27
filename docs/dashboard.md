@@ -60,8 +60,8 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   application (`outcome`, `interviewRounds`; `/sessions/:id/outcome`) when there is a folder and the companion answers
   (`lib/outcome.ts`), else in the browser by the vacancy's keys (`outcomes`, `interviewRounds` in `storage.local`, `lib/duplicates.ts`),
   moved to the folder by the dashboard once there is one (`moveToFolders`); the newer of the two counts. What the browser keeps of
-  no folder (those, and "Later" of the Hirify window, an attribute of the vacancy too) is in the companion's database too (`user-marks.ts`, docs/storage.md) (`lib/user-data.ts`, `/user-marks`,
-  `companion/src/user-marks.ts`): every change and every sync sends the browser's copy, and the newer copy wins whole. The newest wins against the
+  no folder (those, and "Later" of the Hirify window, an attribute of the vacancy too) is a row a mark in the companion's database (`user_mark`, docs/storage.md): a change goes to the
+  browser's copy and a queue (`lib/user-data.ts`), a sync sends the queue and takes the rows changed since the last one; of one mark the later change wins, one taken away is a change too. The newest wins against the
   refusal too; an interview after it reopens it (but an offer), and a sending after notMine/duplicate/gone/broken. The funnel (the user's requests, 2026-12-08
   and 2026-12-27) is drawn around a zero line, on the left what stopped at each step, by how (an offer is no stop: on the right, green), on the right what went
   on to the next step, those still at it lighter; in two parts with scales of their own: the user's choice (every vacancy on the dashboard: on the left those decided without applying

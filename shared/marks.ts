@@ -73,22 +73,37 @@ export interface Later {
 }
 
 /**
- * The user's marks of no folder, kept in the browser and in the companion's database (the extension's lib/user-data.ts, the
- * companion's user-marks.ts): outcomes and rounds by the vacancy's keys (canonical addresses, analysis ids), Hirify's "Later".
+ * The user's marks of no folder, by the vacancy's keys (canonical addresses, analysis ids): outcomes, rounds, Hirify's
+ * "Later". The browser's copy (the extension's lib/user-data.ts) of the companion's table `user_mark` (its user-marks.ts).
  */
 export interface UserMarks {
-  /** When the browser last changed any of it; '' for a copy made before it was kept. */
-  changedAt: string;
   outcomes: Record<string, Outcome>;
   rounds: Record<string, number>;
-  /** By the vacancy's keys (its addresses and analyses), as the outcomes. */
-  later?: Record<string, Later>;
+  later: Record<string, Later>;
 }
 
-export const isUserMarks = (x: unknown): x is UserMarks => {
-  const d = x as UserMarks;
-  return !!d && typeof d.changedAt === 'string' && typeof d.outcomes === 'object' && !!d.outcomes && Object.values(d.outcomes).every(isOutcome) && typeof d.rounds === 'object' && !!d.rounds && (d.later === undefined || (typeof d.later === 'object' && !!d.later));
+/** One of them: a row of that table. What is taken away is a change too (`value` null), or another browser would bring it back. */
+export interface UserMark {
+  key: string;
+  what: keyof UserMarks;
+  /** When it was changed: the later one wins. '' of outcomes made before they had times. */
+  at: string;
+  value: Outcome | number | Later | null;
+}
+
+export const isUserMark = (x: unknown): x is UserMark => {
+  const m = x as UserMark;
+  return !!m && typeof m.key === 'string' && !!m.key && typeof m.at === 'string' && ['outcomes', 'rounds', 'later'].includes(m.what)
+    && (m.value === null || (m.what === 'outcomes' ? isOutcome(m.value) : m.what === 'rounds' ? Number.isInteger(m.value) : typeof (m.value as Later).url === 'string'));
 };
+
+/** What the companion answers: the rows changed after `since` (its counter), and the counter now. */
+export interface UserMarksAnswer {
+  rows: UserMark[];
+  seq: number;
+  /** When the copy of before the table (one document, until 2026-12-27) was last changed. */
+  from: string;
+}
 
 export interface Markable {
   status: ApplicationStatus;
