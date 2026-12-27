@@ -173,12 +173,12 @@ const ABOUT_WORK = /(?<!\p{L})(?:experience|have you|опыт\p{L}*|experiência
 export const isPay = ({ section, question, type }: Pick<FormField, 'section' | 'question' | 'type'>) =>
   !/^(?:checkbox|checkboxes|file)$/.test(type) && !ABOUT_WORK.test(question) && (PAY.test(question) || CURRENCY.test(question) || (PAY_PART.test(question) && PAY.test(section)));
 
-const EEO = /(?<!\p{L})(?:veterans?|races?|racial|ethnic\p{L}*|hispanic|latin[oax]|gender|sex|g[êé]nero|sexo|raça|raza|etnia|пол|раса)(?!\p{L})/iu;
+const EEO = /(?<!\p{L})(?:veterans?|races?|racial|ethnic\p{L}*|hispanic|latin[oax]|gender|transgender|lgbt\p{L}*|sex|sexual orientation|g[êé]nero|sexo|raça|raza|etnia|пол|раса)(?!\p{L})/iu;
 /**
- * The candidate's gender, race or veteran status: filled in always, as the pay (the user's request, 2026-12-27), from their
- * answers for forms. Disability, orientation, pronouns and the like are not: they have the button. Nor a consent (a single checkbox) or a question to write about.
+ * The candidate's gender (transgender or not), orientation, race or veteran status: filled in always, as the pay (the user's requests, 2026-12-27), from their
+ * answers for forms. Disability and pronouns are not: they have the button. Nor a consent (a single checkbox) or a question to write about.
  */
-export const isEeo = ({ question, type }: Pick<FormField, 'question' | 'type'>) => !/^(?:checkbox|file|textarea|editor)$/.test(type) && EEO.test(question) && !ABOUT_WORK.test(question) && !/(?<!\p{L})(?:disabilit\p{L}*|orientation|pronouns?)(?!\p{L})/iu.test(question);
+export const isEeo = ({ question, type }: Pick<FormField, 'question' | 'type'>) => !/^(?:checkbox|file|textarea|editor)$/.test(type) && EEO.test(question) && !ABOUT_WORK.test(question) && !/(?<!\p{L})(?:disabilit\p{L}*|pronouns?)(?!\p{L})/iu.test(question);
 
 const RACE = 'Please identify your race';
 /** Its options are not seen ahead: Greenhouse's usual ones, for the answer to be worded as they are. */

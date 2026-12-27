@@ -192,8 +192,8 @@ describe('letterFieldOf', () => {
 describe('the gender, the race and the veteran status', () => {
   const eeo = (question: string, type = 'combobox') => isEeo({ question, type });
   it('are known by the wordings of the recorded forms', () => {
-    for (const x of ['Gender', 'What is your gender?', 'Please select your sex.', 'Veteran Status', 'Race or Ethnicity', 'Your race:', 'Are you Hispanic/Latino?', 'Please identify your race', 'What is your gender identity?', 'Which ethnicity(ies) do you identify with?']) expect(eeo(x), x).toBe(true);
-    for (const x of ['Given Name(s) - Latin Script', 'What is your disability status?', 'Pronouns', 'What are your gender pronouns?', 'Have you worked with veterans?', 'Do you identify as transgender?', 'Do you have experience with race conditions?', 'Sexual orientation']) expect(eeo(x), x).toBe(false);
+    for (const x of ['Gender', 'What is your gender?', 'Please select your sex.', 'Veteran Status', 'Race or Ethnicity', 'Your race:', 'Are you Hispanic/Latino?', 'Please identify your race', 'What is your gender identity?', 'Do you identify as transgender?', 'How do you identify your sexual orientation? Please select all that apply.', 'Which ethnicity(ies) do you identify with?']) expect(eeo(x), x).toBe(true);
+    for (const x of ['Given Name(s) - Latin Script', 'What is your disability status?', 'Pronouns', 'What are your gender pronouns?', 'Have you worked with veterans?', 'Do you have experience with race conditions?', 'Orientation session date']) expect(eeo(x), x).toBe(false);
     expect(eeo('I consent to storing my gender', 'checkbox')).toBe(false);
   });
   it('the race of Greenhouse is asked ahead, once', () => {

@@ -73,6 +73,6 @@ score, `lib/MyScore.tsx`, wins over the model's while it waits for the review) m
 vacancy the user passes. `/sessions/:id/cover` (`companion/src/cover-letter.ts`): the model of the saved settings writes it from the master resumes (the template
 in use named as chosen), the profile, the vacancy's text and `rules/cover-letter.md` (a `.local` copy wins), into `Cover letter.txt` in the vacancy's folder. A file there
 is never written over: the user edits it there, or deletes it to have it written again. A resume of another template (⇄) sends it to `old\` with the copy it was written for. The panel shows and copies it, read again when the mouse comes to it; the form of the application takes it by itself (docs/forms.md), Telegram and the e-mail do not.
-The style is the user's (2026-12-27): very short, not like an AI's, one line on who the candidate is and two or three "- " items of real things done; their own example, whose facts may be used, is in
-`rules/cover-letter.local.md` (not in git). Nothing the resume does not say: an item made to fit better by an invented circumstance was seen in the first tries.
+The style is the user's (2026-12-27): very short, not like an AI's, one line on who the candidate is and two or three "- " items of real things done; their own letter is in
+`rules/cover-letter.local.md` (not in git): copied whole when the vacancy names AI anywhere, else a model of the voice. PMO is named only for a vacancy about it (the user, 2026-12-27). Nothing the resume does not say: an item made to fit better by an invented circumstance was seen in the first tries.
 Hirify's own letter (docs/hirify.md) shares `writeLetter` and has its own rules.
