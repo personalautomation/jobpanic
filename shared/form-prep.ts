@@ -208,7 +208,7 @@ For every field, one left unknown too, give:
     not a question about their work with such groups.
   - phone_code: the country code of the candidate's phone in a field of its own, beside the number's ("Country code", "Select country dial code"). Not the number, not the country they live in.
   - education: the candidate's own education: its level, the degree, having one, the field of study, the years of study. Not which school or university it was
-    (its name, its place), not certificates or courses, not a consent to a check of the education.
+    (its name, its place; a field that asks for it together with the degree is other), not certificates or courses, not a consent to a check of the education.
   - cover_letter: a text field to put the cover letter or motivation letter itself in, also a question the form itself labels so ("Why this job? (Cover letter)"). Not a question to answer in its place or beside it, even when the
     answer reads like a letter ("In lieu of a cover letter, tell us why…", "Instead of a letter…", "Anything not in your cover letter?"), nor a general message.
   - other: everything else, and every consent or statement to agree to, whatever it is about.
