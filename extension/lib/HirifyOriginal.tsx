@@ -6,6 +6,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { templateLine } from '../../shared/analysis.ts';
+import { config } from '../../shared/config.ts';
+import { profileFor } from '../../shared/hirify.ts';
 import { tr } from '../../shared/i18n.ts';
 import type { PageCapture } from '../../shared/prompt.ts';
 import { telegramUsername } from '../../shared/telegram.ts';
@@ -138,13 +140,13 @@ export function HirifyApply({ id, slug, title, onSent }: { id: string; slug: str
   const { busy, error, run } = useAction(id);
   const [cover, setCover] = useState<Awaited<ReturnType<typeof hirifyCover>>>();
   const [letter, setLetter] = useState<string>();
-  // The profile it goes from: the only one, else the user's last pick for this template (PM, Dir); never guessed.
+  // The profile it goes from: the one of the resume's template (PM, Dir; `profileFor`), else the user's last pick for it.
   const [profile, setProfile] = useState<number>();
   const write = () => run('Hirify cover letter not written', async () => {
     const r = await hirifyCover(await loadSettings(), id);
-    const last = r.profiles.length === 1 ? r.profiles[0]!.id : Number(localStorage.getItem(pickKey(r.template)));
+    const last = Number(localStorage.getItem(pickKey(r.template)));
     setCover(r);
-    setProfile(r.profiles.find((p) => p.id === last)?.id);
+    setProfile((profileFor(r.profiles, r.template === config().templates[0]?.id) ?? r.profiles.find((p) => p.id === last))?.id);
     setLetter(r.letter);
   });
   const send = () => run('Hirify application not sent', async () => {

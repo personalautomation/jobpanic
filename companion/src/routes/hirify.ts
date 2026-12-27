@@ -7,9 +7,10 @@ import type { AuditEntry } from '../../../shared/mail.ts';
 import { HIRIFY_BOT, hirifyArrivals, hirifyQueue, markHirifyRead } from '../telegram.ts';
 import { isRevealed, readHirifyFile } from '../telegram-send.ts';
 import { setSessionDoc } from '../session-docs.ts';
-import { type Folders, type Settings, masterCvDirOf, rootDirOf, sessionsDirOf, jsonOr400, fromTelegram, bodyOf } from './common.ts';
+import { type Folders, type Settings, masterCvDirOf, rootDirOf, sessionsDirOf, jsonOr400, fromTelegram, bodyOf, vacancyById } from './common.ts';
 import { applyOnHirify, coverLetter } from '../hirify-apply.ts';
 import { PASSED_MAX, type Prepared, messageOfKey, slugOfKey } from '../../../shared/hirify.ts';
+import { appTemplate } from '../../../shared/analysis.ts';
 import { canonicalUrl } from '../../../shared/urls.ts';
 import { aheadStatus, prepareHirify, readDecisions, readPrepared, writeDecisions } from '../hirify-prepare.ts';
 import { saveSettings, savedSettings, settingsOrThrow } from '../saved-settings.ts';
@@ -62,7 +63,7 @@ export function hirifyRoutes(app: Hono) {
     const s = settingsOrThrow();
     const dir = findSession(sessionsDirOf(b), c.req.param('id')!);
     if (!dir) throw new Error(tr('Анализ этой вакансии не найден.', 'The analysis of this vacancy was not found.'));
-    return coverLetter(s, dir, masterCvDirOf(b));
+    return coverLetter(s, dir, masterCvDirOf(b), appTemplate(vacancyById(b, c.req.param('id')!).ref?.app, undefined));
   }));
 
   /** Applies on Hirify with the letter the user read (one of Hirify's allowance); journaled. The extension then marks it sent. */

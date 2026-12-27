@@ -178,3 +178,11 @@ export function originalOf(d: Record<string, unknown>): string | null {
 
 /** One of the user's profiles on Hirify: an application goes from it. */
 export interface HirifyProfile { id: number; title: string }
+/**
+ * The profile an application goes from, by the resume it goes with (the user's request, 2026-12-27): for PM (`first`, the first template) the
+ * one titled a project or program manager's, for Dir the other; none when that does not name exactly one.
+ */
+export function profileFor(profiles: HirifyProfile[], first: boolean): HirifyProfile | undefined {
+  const fit = profiles.length === 1 ? profiles : profiles.filter((p) => /(?:project|program(?:me)?|delivery) manager/i.test(p.title) === first);
+  return fit.length === 1 ? fit[0] : undefined;
+}

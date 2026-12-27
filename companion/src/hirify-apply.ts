@@ -28,13 +28,14 @@ async function profiles(): Promise<HirifyProfile[]> {
   return list;
 }
 
-/** The cover letter the model writes for the analysis in `dir`; the user edits it before it goes, and picks the profile (`template`: PM or Dir, whose last pick is offered). */
-export async function coverLetter(s: LlmSettings, dir: string, masterCvDir: string): Promise<{ letter: string; costUsd: number | null; profiles: HirifyProfile[]; template: string }> {
+/** The cover letter the model writes for the analysis in `dir`; the user edits it before it goes, and may pick another profile than the one of `template` (PM or Dir: the resume's copy when there is one, else the analysis's). */
+export async function coverLetter(s: LlmSettings, dir: string, masterCvDir: string, template?: string): Promise<{ letter: string; costUsd: number | null; profiles: HirifyProfile[]; template: string }> {
   const from = await profiles(); // before the paid call
   // Hirify's own advice, as its apply window shows it; without it the letter is still written.
   const guidance = await call(keyOf(), '/application-guidance').then((g) => JSON.stringify(g), (e) => (console.warn(`hirify guidance not read: ${messageOf(e)}`), ''));
   const r = await writeLetter(s, dir, masterCvDir, {
     rules: 'hirify-cover.md',
+    template,
     task: 'You write the cover letter of a job application on Hirify, a job platform, for the candidate below.',
     more: guidance ? [`<hirify_guidance>\n${guidance}\n</hirify_guidance>`] : [],
   });

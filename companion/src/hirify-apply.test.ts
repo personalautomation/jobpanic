@@ -1,3 +1,4 @@
+import { profileFor } from '../../shared/hirify.ts';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -29,4 +30,12 @@ it('applies with the letter the user read, and journals it, done or refused with
   await expect(applyOnHirify('../keys', 'x', '', 2)).rejects.toThrow();
   await expect(applyOnHirify('1581643-it-project-manager-igaming', 'x', '', NaN)).rejects.toThrow(/профиль/);
   expect(readAudit()).toHaveLength(2);
+});
+
+it('takes the profile of the resume it goes with, PM or Dir; none when the titles do not tell', () => {
+  const pm = { id: 1, title: 'Senior Program Manager / Project Manager / Delivery Manager / Head of PMO' };
+  const dir = { id: 2, title: 'Head of PMO' };
+  expect([profileFor([pm, dir], true), profileFor([pm, dir], false)]).toEqual([pm, dir]);
+  expect(profileFor([dir], true)).toBe(dir);
+  expect(profileFor([pm, { ...pm, id: 3 }], true)).toBeUndefined();
 });
