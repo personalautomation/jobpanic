@@ -160,7 +160,7 @@ export function pickOption(options: string[], answer: string): string | undefine
 export const preparedFor = (prepared: PreparedField[], live: Pick<FormField, 'key'>): PreparedField | undefined =>
   prepared.find((p) => p.key === live.key);
 
-const PAY = /(?<!\p{L})(?:sal[aá]r\p{L}*|salaires?|compensation|r[eé]mun[eé]ra\p{L}*|wages?|ctc|ote|(?:desired|expected|target)(?: \p{L}+)? (?:pay|rate|income)|pay range|(?:pay|rate|income|financial) (?:expectations?|requirements?)|(?:hourly|daily|day|monthly) rate|зарплат\p{L}*|з\/?п|оклад\p{L}*|вознагражден\p{L}*|(?:ожидаем|желаем)\p{L}* доход\p{L}*|gehalt\p{L}*|wynagrodz\p{L}*)(?!\p{L})/iu;
+const PAY = /(?<!\p{L})(?:sal[aá]r\p{L}*|salaires?|compensation|r[eé]mun[eé]ra\p{L}*|wages?|ctc|ote|(?:desired|expected|target)(?: \p{L}+)? (?:pay|income)|(?:desired|expected) rate|pay range|(?:pay|rate|income|financial) (?:expectations?|requirements?)|(?:hourly|daily|day|monthly) rate|зарплат\p{L}*|з\/?п|оклад\p{L}*|вознагражден\p{L}*|(?:ожидаем|желаем)\p{L}* доход\p{L}*|gehalt\p{L}*|wynagrodz\p{L}*)(?!\p{L})/iu;
 const CURRENCY = /^(?:currency|валюта|moeda)(?!\p{L})/iu;
 /** A field that says what it is about only by its heading: "Period" under "Expected salary", a list without a question. */
 const PAY_PART = /^(?:(?:amount|period|frequency|per|сумма|период|valor|período)[\s:]*)?$/iu;

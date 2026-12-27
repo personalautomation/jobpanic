@@ -110,6 +110,15 @@ export async function fillField({ field, els }: Found, answer: FormAnswer, picke
       setValue(s, o.value);
       return true;
     }
+    case 'range': {
+      // The browser would take a text for its middle, and a number off its scale for its end.
+      const { min, max } = el as HTMLInputElement;
+      const n = Number(text.replace(/[.,\s](?=\d{3}(?!\d))/g, '').replace(/[^\d.-]/g, '') || NaN);
+      if (!(n >= Number(min || 0) && n <= Number(max || 100))) return false;
+      picked.set(el, text);
+      setValue(el as HTMLInputElement, String(n));
+      return true;
+    }
     case 'combobox':
       return pickFromList(el, text, picked);
     case 'editor':
@@ -119,7 +128,6 @@ export async function fillField({ field, els }: Found, answer: FormAnswer, picke
       return true;
     default:
       if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return false;
-      if (field.type === 'range') picked.set(el, text);
       setValue(el, text);
       return el.value.trim() !== ''; // a site may format it ("+351 931 …")
   }

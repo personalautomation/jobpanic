@@ -175,7 +175,7 @@ export function recordForms(): void {
   /**
    * The prepared answers into the required fields and the pay's on the page now that have none, and the other optional ones asked for (`chosen`): each field once (one the user cleared stays
    * empty until ✍ is pressed), one at a time (a list must close before the next opens). A field it does not know is marked red only when
-   * the form requires it, or it is a file (the resume is the user's to attach).
+   * the form requires it, it is a file (the resume is the user's to attach) or about the pay (an amount must not stand beside a wrong currency unnoticed).
    */
   async function fill() {
     if (!onVacancy) return;
@@ -210,7 +210,7 @@ export function recordForms(): void {
             continue;
           }
           if (p.answer === null) {
-            if (f.field.required || f.field.type === 'file') {
+            if (f.field.required || f.field.type === 'file' || isPay(f.field)) {
               markField(f, 'unknown', p.why);
               marked.set(f.field.key, 'unknown');
               if (f.field.type === 'file') redFiles.add(f.field.key);
@@ -409,7 +409,8 @@ export function recordForms(): void {
 
   function stop() {
     port = undefined;
-    for (const { field, els } of found) if (field.type === 'file') picked.delete(els[0]!); // the resume goes in again with the next panel
+    // Only what a list or a slider does not show itself; the resume goes in again with the next panel.
+    for (const { field, els } of found) if (field.type !== 'select' && field.type !== 'range') picked.delete(els[0]!);
     unmarkAll();
     showOffers([], () => {});
     events.forEach((e) => removeEventListener(e, listener, true));

@@ -447,7 +447,9 @@ export function scan(picked: Picked): Found[] {
       : c.type === 'combobox' ? listOptions(el)
       : [];
     // A slider's ends and what it shows ("250000 €/Year (Gross)"): the answer must be on its scale.
-    const scale = c.type === 'range' ? `${(el as HTMLInputElement).min || 0}–${(el as HTMLInputElement).max || 100} (${el.getAttribute('aria-valuetext') ?? ''}) ` : '';
+    const slider = c.type === 'range' ? (el as HTMLInputElement) : null;
+    const shows = el.getAttribute('aria-valuetext');
+    const scale = slider ? `${slider.min || 0}–${slider.max || 100}${slider.step ? `, step ${slider.step}` : ''}${shows ? ` (${shows})` : ''} ` : '';
     const about = (scale + refText(el, 'aria-describedby', c.els)).trim().slice(0, 300);
     const hint = PLACEHOLDER.test(about) ? '' : about;
     return {
