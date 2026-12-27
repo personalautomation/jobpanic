@@ -3,7 +3,7 @@
 // their addresses go into that application, so every page of it finds that folder and its status. Of two folders (the
 // user's decision, 2026-12-16) the one of the page joined becomes a duplicate of the other (`duplicateOf`, in no list):
 // what is tracked goes to the other (analyses, addresses and letters move; notes, Telegram, marks the other has not; its
-// resume copied when the other has none); its forms and files stay with it. Removing the vacancy moves its duplicates' folders along (remove.ts).
+// resume and cover letter copied when the other has none); its forms and files stay with it. Removing the vacancy moves its duplicates' folders along (remove.ts).
 import { matchAddress } from '../../shared/match.ts';
 import fs from 'node:fs';
 import path from 'node:path';

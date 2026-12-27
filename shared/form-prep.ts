@@ -176,17 +176,19 @@ export const isPay = ({ section, question, type }: Pick<FormField, 'section' | '
 const EEO = /(?<!\p{L})(?:veterans?|races?|racial|ethnic\p{L}*|hispanic|latin[oax]|gender|sex|g[êé]nero|sexo|raça|raza|etnia|пол|раса)(?!\p{L})/iu;
 /**
  * The candidate's gender, race or veteran status: filled in always, as the pay (the user's request, 2026-12-27), from their
- * answers for forms. Disability, orientation and the like are not: they have the button. Nor a consent (a single checkbox).
+ * answers for forms. Disability, orientation, pronouns and the like are not: they have the button. Nor a consent (a single checkbox) or a question to write about.
  */
-export const isEeo = ({ question, type }: Pick<FormField, 'question' | 'type'>) => type !== 'checkbox' && type !== 'file' && EEO.test(question) && !/(?<!\p{L})(?:experience|disabilit\p{L}*|orientation)(?!\p{L})/iu.test(question);
+export const isEeo = ({ question, type }: Pick<FormField, 'question' | 'type'>) => !/^(?:checkbox|file|textarea|editor)$/.test(type) && EEO.test(question) && !ABOUT_WORK.test(question) && !/(?<!\p{L})(?:disabilit\p{L}*|orientation|pronouns?)(?!\p{L})/iu.test(question);
 
 const RACE = 'Please identify your race';
+/** Its options are not seen ahead: Greenhouse's usual ones, for the answer to be worded as they are. */
+const RACES = 'One of: American Indian or Alaskan Native; Asian; Black or African American; White; Native Hawaiian or Other Pacific Islander; Two or More Races; Decline To Self Identify';
 /** Greenhouse asks for the race only after "No" to "Are you Hispanic/Latino?", so the form read ahead does not have it: added, to be answered with the rest. */
-export function withRace<T extends Pick<FormField, 'key' | 'question' | 'type' | 'required' | 'options'>>(fields: T[]): T[] {
+export function withRace<T extends Pick<FormField, 'key' | 'question' | 'type' | 'required' | 'options' | 'hint'>>(fields: T[]): T[] {
   const i = fields.findIndex((f) => f.type === 'combobox' && f.question === 'Are you Hispanic/Latino?');
   if (i < 0 || fields.some((f) => f.question === RACE)) return fields;
   const asked = fields[i]!;
-  return fields.toSpliced(i + 1, 0, { ...asked, key: asked.key.replace(asked.question, RACE), question: RACE, required: false, options: undefined });
+  return fields.toSpliced(i + 1, 0, { ...asked, key: asked.key.replace(asked.question, RACE), question: RACE, required: false, options: undefined, hint: RACES });
 }
 
 // ---- The model
@@ -405,13 +407,13 @@ export const resumeNamed = <T extends { question: string }>(files: T[]): T | und
 
 /** By the usual wordings (the forms recorded until 2026-12-27); a general "Message" is none: the model answers it. */
 const LETTER = /cover(?:ing)?\s*(?:letter|note)|motivation(?:al)? letter|letter of motivation|carta de (?:apresenta|motiva|presenta)|lettre de motivation|anschreiben|motivationsschreiben|сопроводительн/i;
-/** A question's own subject, not only named in it ("In lieu of a cover letter, tell us…"): it begins with it, or has it in brackets at its end. */
-const asksLetter = (question: string) => new RegExp(`^\\W*(?:(?:your|a|an|the|please|add|write|enter|optional)\\W+)*(?:${LETTER.source})|\\((?:${LETTER.source})\\)\\W*$`, 'i').test(question);
+/** Asks for it, not for something in its place ("In lieu of a cover letter, tell us…"). */
+const asksLetter = (question: string) => LETTER.test(question) && !/in lieu of|instead of|in place of|rather than|вместо|em vez d|au lieu d|(?:an)?statt /i.test(question);
 /** The field that takes the cover letter: a text one, else a file one that is not (also) the resume's. */
 export function letterFieldOf(prep: PreparedForm): PreparedField | undefined {
   const all = prep.fields ?? [];
   const resume = resumeFieldOf(prep);
-  return all.find((f) => (f.type === 'textarea' || f.type === 'editor') && asksLetter(f.question)) ?? all.find((f) => f.type === 'file' && LETTER.test(f.question) && f.key !== resume && !resumeNamed([f]));
+  return all.find((f) => (f.type === 'textarea' || f.type === 'editor') && asksLetter(f.question)) ?? all.find((f) => f.type === 'file' && asksLetter(f.question) && f.key !== resume && !resumeNamed([f]));
 }
 
 /** The cover letter of the vacancy's folder for that field. */

@@ -84,9 +84,11 @@ export function useForms() {
     void loadSettings()
       .then((s) => coverLetter(s, p.sessionId ?? p.id, field.required, p.language))
       .then(({ letter: text }) => {
-        if (!text || prepNow.current !== p || !here(p)) return;
-        setLetter({ key: field.key, text });
-        watch.current?.letter({ key: field.key, text });
+        if (prepNow.current !== p || !here(p)) return;
+        // None (any more: ⇄ sent it to old\ with its resume): out of the form too.
+        const now = text ? { key: field.key, text } : undefined;
+        setLetter(now);
+        watch.current?.letter(now);
       })
       .catch((e) => void (!(e instanceof CompanionOffline) && logProblem('cover letter not put into the form', e, { site: prepSite(p) })));
   }, []);

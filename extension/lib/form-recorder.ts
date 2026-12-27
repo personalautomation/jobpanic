@@ -75,7 +75,7 @@ export function recordForms(): void {
   let letter: LetterText | undefined;
   /** The file field the letter was put into: emptied when the tab leaves the vacancy. */
   let letterAt: Found | undefined;
-  /** The text field that "Enter manually" gave for it. */
+  /** The text field it was typed into: its own, or the one "Enter manually" gave. */
   let letterTyped: Found | undefined;
   /** Its file field, when the user did not want it there: a button offers it. */
   let letterDeclined = false;
@@ -197,7 +197,7 @@ export function recordForms(): void {
   }
 
   /**
-   * The prepared answers into the required fields and the pay's on the page now that have none, and the other optional ones asked for (`chosen`): each field once (one the user cleared stays
+   * The prepared answers into the fields on the page now that are filled in `always` and have none, and the other optional ones asked for (`chosen`): each field once (one the user cleared stays
    * empty until ✍ is pressed), one at a time (a list must close before the next opens). A field it does not know is marked red only when
    * the form requires it or it is the resume's (always to be attached): an empty optional one is not marked (the user's decision, 2026-12-27).
    */
@@ -252,6 +252,7 @@ export function recordForms(): void {
           const el = f.els[0] as HTMLInputElement;
           const slid = f.field.type === 'range' && picked.has(el) ? el.value : undefined;
           if (ok || slid) filled.set(f.field.key, slid ?? p.answer);
+          if (ok && isLetter(p.key)) letterTyped = f;
           // Known but not taken by the page (some lists open only for a real key or click, a file): yellow, with the answer to choose.
           const c = ok ? p.confidence : 'unsure';
           const check = slid ? tr(`ползунок округлил до ${slid}, проверьте`, `the slider rounded it to ${slid}, check it`) : tr('выберите сами', 'choose it yourself');
@@ -580,13 +581,18 @@ export function recordForms(): void {
         letterDeclined = false;
         closeLetter();
         withLetter();
-        const typed = letter && letterTyped?.els[0]?.isConnected && scan(picked).find((x) => x.els[0] === letterTyped!.els[0]);
-        if (typed) {
-          // Edited in the folder: the text typed for the file field too, unless the user changed it.
+        const typed = letterTyped?.els[0]?.isConnected && scan(picked).find((x) => x.els[0] === letterTyped!.els[0]);
+        if (typed && typed.field.key !== letter?.key) {
+          // Edited in the folder, or gone from it: the text typed too, unless the user changed it.
           const { key } = typed.field;
           if (!sameAnswer(typed.field.answer, filled.get(key) ?? '')) return;
-          filled.set(key, letter!.text);
-          void fillField(typed, letter!.text, picked).then(() => read()).catch(failed);
+          if (letter) filled.set(key, letter.text);
+          else {
+            letterTyped = undefined;
+            unmark((typed.box instanceof HTMLElement ? typed.box : typed.els[0]!) as HTMLElement);
+            for (const x of [filled, tried, marked]) x.delete(key);
+          }
+          void fillField(typed, letter?.text ?? '', picked).then(() => (tellFilled(), read())).catch(failed);
         } else if (letter) {
           // Answered or marked red before the letter came: tried again (what the user wrote stays).
           tried.delete(letter.key);

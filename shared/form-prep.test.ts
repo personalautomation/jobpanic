@@ -176,8 +176,11 @@ describe('letterFieldOf', () => {
     expect(of(f('editor', 'Сопроводительное письмо'))).toBe('editor Сопроводительное письмо');
   });
   it('takes a question about the letter, not one that only names it', () => {
-    for (const x of ['Cover Letter:', 'Your cover letter', 'Cover letter What would you like to say?', 'Why are you a great fit for this job? (Cover Letter)', 'Carta de apresentação']) expect(of(f('textarea', x)), x).toBe(`textarea ${x}`);
+    for (const x of ['Cover Letter:', 'Your cover letter', 'Paste your cover letter here', 'Message / Cover letter', 'Votre lettre de motivation', 'Cover letter What would you like to say?', 'Why are you a great fit for this job? (Cover Letter)', 'Carta de apresentação']) expect(of(f('textarea', x)), x).toBe(`textarea ${x}`);
     expect(of(f('textarea', 'In lieu of a cover letter, tell us why you want to work here'), f('file', 'Cover Letter'))).toBe('file Cover Letter');
+  });
+  it('leaves a question asked in place of the letter, in Russian too', () => {
+    expect(of(f('textarea', 'Вместо сопроводительного письма расскажите, почему вы'))).toBeUndefined();
   });
   it('leaves a field that takes the resume too, a choice and a general message', () => {
     expect(of(f('file', 'Resume/CV'))).toBeUndefined();
@@ -190,13 +193,13 @@ describe('the gender, the race and the veteran status', () => {
   const eeo = (question: string, type = 'combobox') => isEeo({ question, type });
   it('are known by the wordings of the recorded forms', () => {
     for (const x of ['Gender', 'What is your gender?', 'Please select your sex.', 'Veteran Status', 'Race or Ethnicity', 'Your race:', 'Are you Hispanic/Latino?', 'Please identify your race', 'What is your gender identity?', 'Which ethnicity(ies) do you identify with?']) expect(eeo(x), x).toBe(true);
-    for (const x of ['Given Name(s) - Latin Script', 'What is your disability status?', 'Pronouns', 'Do you identify as transgender?', 'Do you have experience with race conditions?', 'Sexual orientation']) expect(eeo(x), x).toBe(false);
+    for (const x of ['Given Name(s) - Latin Script', 'What is your disability status?', 'Pronouns', 'What are your gender pronouns?', 'Have you worked with veterans?', 'Do you identify as transgender?', 'Do you have experience with race conditions?', 'Sexual orientation']) expect(eeo(x), x).toBe(false);
     expect(eeo('I consent to storing my gender', 'checkbox')).toBe(false);
   });
   it('the race of Greenhouse is asked ahead, once', () => {
     const f = { key: 'Voluntary | Are you Hispanic/Latino? | combobox', question: 'Are you Hispanic/Latino?', type: 'combobox', required: false, options: ['Yes', 'No'] };
     const all = withRace([f]);
-    expect(all[1]).toEqual({ ...f, key: 'Voluntary | Please identify your race | combobox', question: 'Please identify your race', options: undefined });
+    expect(all[1]).toEqual({ ...f, key: 'Voluntary | Please identify your race | combobox', question: 'Please identify your race', options: undefined, hint: expect.stringContaining('Decline To Self Identify') });
     expect(withRace(all)).toBe(all);
   });
 });
