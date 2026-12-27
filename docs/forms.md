@@ -109,7 +109,7 @@ application forms"), the rest are answered by the model from the facts, the prof
   list is typed into and its matching option picked; a select, radios, boxes, buttons by their options). Each is marked
   with an outline: green sure, yellow unsure or not taken by the page, red not known (only required ones and the resume's field: an empty optional one, as a cover letter's file, is not marked; the user's decision, 2026-12-27); a
   title says why. A field the user changes loses its mark; the marks go when the panel closes. No button of the form is
-  ever pressed. The panel shows "✍" with the counts and every prepared answer with its why.
+  ever pressed (but the cover letter's "Enter manually", below). The panel shows "✍" with the counts and every prepared answer with its why.
   The resume (the user's decision, 2026-12-15: approved by the user, so attached): once its changes are accepted
   (`readyAt`, «Принять все правки» wherever pressed: each accept in this browser tells every open panel, `onAccepted`, one on the phone is seen when the panel reads the application again; also while the form is open; while there is no PDF, asked again for about 3 minutes, `RESUME_AGAIN_S`: the companion tries the export again meanwhile, `PDF_AGAIN_S`), the panel gets its PDF from the
   companion (`/sessions/:id/cv/pdf`, by the prepared form's own analysis, never another vacancy's shown in the panel; its folder found as the accept finds it: only that PDF and
@@ -127,7 +127,8 @@ application forms"), the rest are answered by the model from the facts, the prof
   The panel asks for it (`attachLetter` in FormsLine.tsx) whenever it asks for the resume and once the panel has it (`onLetter`); not only after the accept. A form that requires a
   letter has it written whatever the score; before the vacancy has its resume the field has the form's own answer, replaced by the letter unless the user
   changed it. One in the other alphabet than the form's language gets a second letter in that language, `Cover letter (en).txt` (`letterFor`).
-  A text field gets the text, yellow; one whose `maxlength` is too short, the form's own answer. A file field: never without the user having seen it, so a dialog on the page
+  A text field gets the text, yellow; one whose `maxlength` is too short, the form's own answer. A file field with a button that gives a text field in its place ("Enter manually" of Greenhouse, "Write it here instead": `asTextButton`): that button is
+  pressed, the only one of a form JobPanic ever presses while filling it in, and the text goes there (the user's request, 2026-12-27: as text wherever the form allows it). Any other file field: never without the user having seen it, so a dialog on the page
   (`lib/form-letter.ts`, a closed shadow root, as the buttons) shows the text, to correct too (the correction goes only into the file attached); "Attach" makes a PDF of it (Helvetica; a
   `.txt` for Cyrillic, which that font lacks), "Do not attach" or Esc leaves the button «✍ Вставить» there, which opens it again. Asked once. When the tab leaves the vacancy the
   file goes as the resume's does.

@@ -7,7 +7,7 @@ import { canonicalUrl } from '../../shared/urls.ts';
 import { DIALOG, NO_ANSWER, type Found, pickedHere, byId, closest, isInside, optionText, pageMarkup, scan, squeeze } from './form-scan.ts';
 import { type Confidence, type PreparedField, type LetterText, type ResumeFile, isPay, preparedFor } from '../../shared/form-prep.ts';
 import { attachFile, fillField, hasAnswer, keepEmail, markField, onUserChange, sleep, unmark, unmarkAll } from './form-fill.ts';
-import { askLetter, closeLetter, letterFile } from './form-letter.ts';
+import { asTextButton, askLetter, closeLetter, letterFile } from './form-letter.ts';
 import { showOffers } from './form-offer.ts';
 
 export const FORMS_PORT = 'forms';
@@ -284,9 +284,35 @@ export function recordForms(): void {
     markField(f, 'sure', tr('резюме, правки в котором вы приняли', 'the resume whose changes you accepted'));
   }
 
-  /** The letter as a file, once the user has seen it (form-letter.ts). */
+  /** Where the file field offers to write the letter instead ("Enter manually"): its text there (the user's request, 2026-12-27). */
+  async function writeLetter(f: Found): Promise<boolean> {
+    const button = asTextButton(f.els[0]!);
+    if (!button) return false;
+    const { key } = f.field;
+    const before = new Set(scan(picked).map((x) => x.els[0]));
+    button.click();
+    for (let n = 0; n < 10; n++) {
+      await sleep(200);
+      if (!port || !onVacancy || !isLetter(key)) return true;
+      const at = scan(picked).find((x) => (x.field.type === 'textarea' || x.field.type === 'editor') && !before.has(x.els[0]));
+      if (!at) continue;
+      if (!(await fillField(at, letter!.text, picked))) return false;
+      filled.set(at.field.key, letter!.text);
+      marked.delete(key);
+      marked.set(at.field.key, 'unsure');
+      markField(at, 'unsure', tr('cover letter из папки вакансии, проверьте', 'the cover letter of the vacancy\'s folder, check it'));
+      tellFilled();
+      read();
+      return true;
+    }
+    return false;
+  }
+
+  /** The letter as text where the field allows it, else as a file, once the user has seen it (form-letter.ts). */
   async function attachLetter(f: Found) {
     const { key } = f.field;
+    if (await writeLetter(f)) return;
+    if (!letter) return;
     const text = await askLetter(f.box, letter!.text);
     if (text === undefined || !port || !onVacancy || !isLetter(key)) return;
     // The form may have been drawn anew meanwhile.

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { letterPdf } from './form-letter.ts';
+import { isAsText, letterPdf } from './form-letter.ts';
 
 const width = (s: string) => s.length * 6;
 
@@ -17,4 +17,9 @@ it('makes a PDF whose table names where each object is, long lines wrapped', () 
 
 it('gives up on letters its font lacks', () => {
   expect(letterPdf('Здравствуйте', width)).toBeNull();
+});
+
+it('knows the button that gives a text field, not the others beside it', () => {
+  for (const x of ['Enter manually', 'Write it here instead', 'or enter manually', 'Paste', 'Type your cover letter here']) expect(isAsText(x)).toBe(true);
+  for (const x of ['Attach', 'Dropbox', 'Paste resume', 'Submit', 'Enter', 'Write to us', 'Drop files here, paste or']) expect(isAsText(x), x).toBe(false);
 });

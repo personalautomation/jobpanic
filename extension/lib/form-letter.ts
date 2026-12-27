@@ -2,7 +2,22 @@
 // seen it. A dialog on the page shows its text, to correct too; "Attach" makes the file of it. Runs inside the recorder
 // (form-recorder.ts); like the buttons of form-offer.ts it is in a closed shadow root, so it is no part of the form read or saved.
 import { tr } from '../../shared/i18n.ts';
-import { DIALOG, OFFER, closest } from './form-scan.ts';
+import { DIALOG, OFFER, closest, shown, squeeze } from './form-scan.ts';
+
+/** "Enter manually" (Greenhouse), "Write it here instead": the button beside a file field that gives a text field in its place. */
+const AS_TEXT = /^(?:or )?(?:enter (?:it )?manually|paste|(?=\S+ \S)(?:enter|write|type|paste)(?: it| text| your)?(?: cover letter)?(?: here| in)?(?: instead)?|ввести (?:вручную|текст)|написать (?:текст|вручную))$/i;
+
+export const isAsText = (label: string) => AS_TEXT.test(label.trim());
+
+/** That button of this file field, never one that may send the form, nor another file field's. */
+export function asTextButton(input: Element): HTMLElement | undefined {
+  for (let el = input.parentElement, up = 0; el && up < 8; el = el.parentElement, up++) {
+    if (el.querySelectorAll('input[type="file"]').length > 1) return undefined;
+    const b = [...el.querySelectorAll<HTMLElement>('button, [role="button"]')].find((x) => isAsText(squeeze(x.innerText, 60)) && shown(x) && !(x instanceof HTMLButtonElement && x.type === 'submit' && x.form));
+    if (b) return b;
+  }
+  return undefined;
+}
 
 let close: (() => void) | undefined;
 /** The dialog goes, as when the panel closes or the tab leaves the vacancy: nothing was decided. */
