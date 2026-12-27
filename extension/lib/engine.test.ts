@@ -1015,6 +1015,13 @@ it('the forms status: the analyses above the score wait, those prepared are coun
   await add('V2', 'https://acme.com/jobs/pm-9', 80, '2025-02-01T00:00:00Z');
   await store.putApplications([{ folder: 'g', sessionIds: ['V1', 'V2'], urls: [], status: 'prepared' } as never]);
   stored.prepWanted = { V1: at };
+  // Below the score, the newer one does not take the place of the one clicked.
+  await add('L1', 'https://acme.com/jobs/pm-11', 40, '2025-01-01T00:00:00Z');
+  await add('L2', 'https://acme.com/jobs/pm-12', 40, '2025-02-01T00:00:00Z');
+  await store.putApplications([{ folder: 'l', sessionIds: ['L1', 'L2'], urls: [], status: 'prepared' } as never]);
+  stored.prepWanted = { L1: at };
+  expect(await engine.handle({ op: 'formsStatus' })).toMatchObject({ waiting: ['L1 · Acme', 'A · Acme', 'V2 · Acme'] });
+  stored.prepWanted = { V1: at };
   expect(await engine.handle({ op: 'formsStatus' })).toMatchObject({ waiting: ['V2 · Acme', 'A · Acme'] });
   // Its form is offered for the vacancy's other analysis too, on that page only.
   await store.putPrep({ id: 'V2', at, status: 'ready', startUrl: 'https://acme.com/jobs/pm-9', formUrl: 'https://acme.com/jobs/pm-9' });
@@ -1024,4 +1031,7 @@ it('the forms status: the analyses above the score wait, those prepared are coun
   await store.remember([{ id: 'V3', clientId: 'client-V3', url: 'https://hirify.me/v/10', createdAt: at, description: 'x', data: { sessionId: 'V3', clientId: 'client-V3', result: ANSWER } } as never]);
   await store.putApplications([{ folder: 'g', sessionIds: ['V1', 'V2', 'V3'], urls: [], status: 'prepared' } as never]);
   expect(await engine.handle({ op: 'formPrep', url: 'https://acme.com/jobs/pm-9/apply', analysis: 'client-V3' })).toMatchObject({ id: 'V2' });
+  // A form made before its analysis had a session id.
+  await store.putPrep({ id: 'client-V3', at, status: 'ready', startUrl: 'https://acme.com/jobs/pm-10', formUrl: 'https://acme.com/jobs/pm-10' });
+  expect(await engine.handle({ op: 'formPrep', url: 'https://acme.com/jobs/pm-10', analysis: 'V1' })).toMatchObject({ id: 'client-V3', sessionId: 'V3' });
 });

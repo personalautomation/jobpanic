@@ -321,6 +321,12 @@ export const putHistory = (h: HistoryData) =>
       }));
   });
 
-/** A form prepared ahead (kept in the browser only). */
-export const listPreps = async () => (await tx<PreparedForm[]>('readonly', (s) => s.preps.getAll())).filter((p) => !wrongLanguage(p) && !missedLazy(p));
+/**
+ * The forms prepared ahead. One made before its analysis got a session id gets it here: an application names its analyses by it.
+ */
+export const listPreps = async (): Promise<PreparedForm[]> => {
+  const [preps, rows] = await Promise.all([tx<PreparedForm[]>('readonly', (s) => s.preps.getAll()), listVacancies()]);
+  const idOf = new Map(rows.flatMap((r) => (r.clientId && r.clientId !== r.id ? [[r.clientId, r.id] as const] : [])));
+  return preps.filter((p) => !wrongLanguage(p) && !missedLazy(p)).map((p) => (idOf.has(p.id) ? { ...p, sessionId: idOf.get(p.id) } : p));
+};
 export const putPrep = (p: PreparedForm) => tx('readwrite', (s) => void s.preps.put(p));

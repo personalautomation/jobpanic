@@ -186,13 +186,17 @@ async function analysisOf(id: string): Promise<{ row: Omit<MemoryEntry, 'data'>;
 /**
  * «↗ Откликнуться» of the vacancy's page (the user's decision, 2026-12-18): the form is read in the tab the user opened,
  * no window of its own, no reveal, whatever the score; its answers kept for analysis `id`, the one the tab was opened for
- * (`OpenedFrom`), so its panel fills them in. Nothing when that analysis already has this form; kept only when a form is found.
+ * (`OpenedFrom`), so its panel fills them in. Nothing when the vacancy (any analysis of its application) already has this form; kept only when a form is found.
  */
 export async function prepareInTab(tabId: number, start: string, id: string, deps: PrepDeps): Promise<void> {
   if (!scrapable(start)) return;
   const { row, data } = await analysisOf(id);
   await inTurn(async () => {
-    const has = async (url: string) => !!prepForUrl(await store.listPreps(), url, store.stableId(row));
+    const same = (await deps.applications()).find((a) => a.ids.includes(row.id))?.ids ?? [];
+    const has = async (url: string) => {
+      const all = await store.listPreps();
+      return [store.stableId(row), ...same].some((i) => prepForUrl(all, url, i));
+    };
     if (await has(start)) return;
     if ((await browser.tabs.get(tabId)).status !== 'complete') await waitForLoad(tabId, LOAD_MS);
     const form = await findForm(tabId);
@@ -282,14 +286,14 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
   const rows = (await store.listVacancies()) as Omit<MemoryEntry, 'data'>[];
   const wanted = await wantedIds();
   // The analyses of one application are one vacancy. "Accept all changes" (wherever pressed: Word, the dashboard) is
-  // the user applying, as "Apply" is; either, on any of them, counts for all.
+  // the user applying, as "Apply" is. A click on one of them (`wanted`) only puts the vacancy's form first: another one is still to pass by its score.
   const groupOf = new Map<string, number>();
-  const applying = new Set<string>();
+  const accepted = new Set<string>();
+  const first = new Set<string>();
   const closed = new Set<string>();
   (await deps.applications()).forEach((a, n) => {
-    a.ids.forEach((id) => groupOf.set(id, n));
-    const set = a.decided ? closed : a.accepted || a.ids.some((id) => id in wanted) ? applying : undefined;
-    a.ids.forEach((id) => set?.add(id));
+    const clicked = a.ids.some((id) => id in wanted);
+    a.ids.forEach((id) => (groupOf.set(id, n), a.accepted && accepted.add(id), a.decided && closed.add(id), clicked && first.add(id)));
   });
   const idsOf = (row: Omit<MemoryEntry, 'data'>) => [row.id, ...(row.clientId ? [row.clientId] : [])];
   // One form a vacancy: its analyses are one by its application's group or its page (postingKey), and only the newest
@@ -315,7 +319,7 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
       if (status !== 'skipped') keys.forEach((k) => taken.add(k));
       continue;
     }
-    const byUser = idsOf(row).some((id) => applying.has(id) || id in wanted);
+    const byUser = idsOf(row).some((id) => accepted.has(id) || id in wanted);
     if (!byUser && keys.some((k) => done.has(k))) continue;
     if (!wantsPrep({ url: row.url, score: byUser ? undefined : await scoreOf(row.id), wanted: byUser })) continue;
     // The user's own "Apply" is no passing over.
@@ -325,9 +329,9 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
     const data = await store.getAnswer(row.id);
     if (!data?.result) continue;
     keys.forEach((k) => taken.add(k));
-    out.push({ row, data, byUser });
+    out.push({ row, data, first: byUser || first.has(row.id) });
   }
-  return out.sort((a, b) => Number(b.byUser) - Number(a.byUser));
+  return out.sort((a, b) => Number(b.first) - Number(a.first));
 }
 
 let running: Promise<void> | undefined;

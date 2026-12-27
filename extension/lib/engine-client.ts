@@ -160,8 +160,8 @@ export const answerFormIn = (tabId: number, url: string, id: string, others: str
 export const formsStatus = () => ask<FormsStatus>({ op: 'formsStatus' });
 export const prepareFormsNow = () => ask<void>({ op: 'prepForms' }).catch((e) => logProblem('forms not prepared', e));
 /**
- * `analysis`: the session id or clientId of the analysis shown, when known (its own form only); `openedFor`: the analysis the
- * tab was opened for (`OpenedFrom.id`), whose form is taken only when the one shown has none.
+ * `analysis`: the session id or clientId of the analysis shown, when known (its own form, else one of its vacancy's other analyses); `openedFor`: the analysis the
+ * tab was opened for (`OpenedFrom.id`), whose form is taken before those others.
  */
 export const formPrepFor = (url: string, analysis?: string, openedFor?: string) => ask<PreparedForm | null>({ op: 'formPrep', url, analysis, openedFor });
 export const askUrlId = (url: string, text: string) => ask<UrlIdReply>({ op: 'urlId', url, text });
