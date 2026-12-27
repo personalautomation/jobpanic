@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { shortQuestion, templateLabel } from '../../../shared/analysis.ts';
 import { tr } from '../../../shared/i18n.ts';
 import { hostOf } from '../../../shared/urls.ts';
@@ -187,7 +187,19 @@ function Row({ v, online, waiting, onChanged, onCompany }: RowProps & { v: Vacan
   );
 }
 
+/** Rows drawn at first, and added each time the end of them is near: a thousand at once held the page for a second at every change. */
+const ROWS = 100;
+
 export function Table({ list, ...props }: RowProps & { list: Vacancy[] }) {
+  const [rows, setRows] = useState(ROWS);
+  const end = useRef<HTMLTableSectionElement>(null);
+  const more = list.length > rows;
+  useEffect(() => {
+    if (!more) return;
+    const near = new IntersectionObserver((seen) => seen.some((e) => e.isIntersecting) && setRows((n) => n + ROWS), { rootMargin: '1500px' });
+    near.observe(end.current!);
+    return () => near.disconnect();
+  }, [more, rows]); // observed anew after each step: the end may still be in sight
   return (
     <table className="vacancies small">
       <thead>
@@ -199,7 +211,8 @@ export function Table({ list, ...props }: RowProps & { list: Vacancy[] }) {
           <th className="acts-cell">{tr('Действия', 'Actions')}</th>
         </tr>
       </thead>
-      <tbody>{list.map((v) => <Row key={v.id} v={v} {...props} />)}</tbody>
+      <tbody>{list.slice(0, rows).map((v) => <Row key={v.id} v={v} {...props} />)}</tbody>
+      {more && <tbody ref={end} aria-hidden="true"><tr><td colSpan={5}>…</td></tr></tbody>}
     </table>
   );
 }

@@ -7,7 +7,8 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   scroll: the least important columns are hidden on narrower screens, under 720px the rows are blocks), which opens its page. A click on the company
   lists all its vacancies (`sameCompany`), "+N откликов" = the other ones sent to it. Columns include its cost (`costOf`: every analysis its application lists, else its own analyses, by `costs` in the browser's
   copy of `/history`, which has all of them, not only History's newest 50; `?` when any is unknown) and its actions, icons in one column (the three marks, 📂 the folder, 📄 the resume for one
-  without an application, or with only its row, not sent (`noFolder`: docs/vacancies.md); the last two need the companion). Under the list: what the rows shown cost together. An analysis belongs to the application that lists it, else has its address; the
+  without an application, or with only its row, not sent (`noFolder`: docs/vacancies.md); the last two need the companion). Under the list: what the rows shown cost together. The first 100 rows are drawn, the next ones as the end of them comes near
+  (`ROWS` in Table.tsx: a thousand at once held the page for a second at each change); the search, the filters and the sums are over all. An analysis belongs to the application that lists it, else has its address; the
   rest are one vacancy only with the same address and company (an address can be of a list of jobs: none may be hidden), or when one is
   the original posting found from another (its `source.json`, `sourceUrl`).
   The site under the position is the main link's (`links`, the main first; the search looks in them too, and in e-mail addresses (`foundBy`: the vacancy's, those in its analyses' texts, those that wrote its letters; also in «Дубликат»)); the "Site" share keeps where it was found (`site`).
