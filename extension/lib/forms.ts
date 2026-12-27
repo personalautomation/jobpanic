@@ -3,7 +3,7 @@
 import { messageOf, withLog } from '../../shared/problems.ts';
 import { OldBackground } from './engine-client.ts';
 import type { FormAfter, FormRequest } from '../../shared/forms.ts';
-import type { Confidence, PreparedField, ResumeFile } from '../../shared/form-prep.ts';
+import { type Confidence, type PreparedField, type PreparedForm, type ResumeFile, resumeFieldOf } from '../../shared/form-prep.ts';
 import { getLang } from '../../shared/i18n.ts';
 import { FORMS_PORT, type PanelMessage, type RecorderMessage } from './form-recorder.ts';
 import { watchTraffic } from './form-traffic.ts';
@@ -26,7 +26,7 @@ export type OnAfter = (recordId: string, after: FormAfter, network: FormRequest[
 export type OnFilled = (counts: Record<Confidence, number>, resume?: string) => void;
 
 /** Stops the recorders; `fill` gives every frame, later ones too, the prepared answers (`again`, ✍: in place of those before, the empty fields tried once more); `onVacancy`: false when the tab left it, nothing is filled in there. */
-export type FormsWatch = (() => void) & { fill: (fields: PreparedField[], again?: boolean) => void; onVacancy: (on: boolean) => void; attach: (file: ResumeFile | undefined) => void };
+export type FormsWatch = (() => void) & { fill: (form: PreparedForm, again?: boolean) => void; onVacancy: (on: boolean) => void; attach: (file: ResumeFile | undefined) => void };
 
 const NO_WATCH: FormsWatch = Object.assign(() => {}, { fill: () => {}, onVacancy: () => {}, attach: () => {} });
 
@@ -47,7 +47,7 @@ export function watchForms(
     onError(new OldBackground());
     return NO_WATCH;
   }
-  let plan: PreparedField[] | undefined;
+  let plan: { fill: PreparedField[]; resumeField?: string } | undefined;
   let resume: ResumeFile | undefined;
   let onVacancy = true;
   /** Of each document, what it filled in. */
@@ -64,7 +64,7 @@ export function watchForms(
   };
   const give = (port: Port) => {
     if (!onVacancy) send(port, { onVacancy: false });
-    if (plan) send(port, { fill: plan, lang: getLang() });
+    if (plan) send(port, { ...plan, lang: getLang() });
     if (resume) send(port, { attach: resume });
   };
 
@@ -180,10 +180,10 @@ export function watchForms(
     traffic.stop();
   };
   return Object.assign(stop, {
-    fill: (fields: PreparedField[], again = false) => {
+    fill: (form: PreparedForm, again = false) => {
       if (plan && !again) return; // one form a panel: the first one found for this tab
-      plan = fields;
-      ports.forEach((port) => send(port, { fill: fields, lang: getLang(), again }));
+      const now = (plan = { fill: form.fields ?? [], resumeField: resumeFieldOf(form) });
+      ports.forEach((port) => send(port, { ...now, lang: getLang(), again }));
     },
     onVacancy: (on: boolean) => {
       onVacancy = on;

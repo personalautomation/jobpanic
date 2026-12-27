@@ -21,7 +21,7 @@ export type RecorderMessage =
   /** What this frame filled in from the prepared form so far, by how sure each answer is. */
   | { filled: Record<Confidence, number>; resume?: string };
 /** The panel asks for the page as it is now, or gives the answers prepared for the form (shared/form-prep.ts). */
-export type PanelMessage = { snapshot: string } | { fill: PreparedField[]; lang: Lang; again?: boolean } | { onVacancy: boolean } | { attach: ResumeFile | null };
+export type PanelMessage = { snapshot: string } | { fill: PreparedField[]; resumeField?: string; lang: Lang; again?: boolean } | { onVacancy: boolean } | { attach: ResumeFile | null };
 
 /** Kept in the page: the panel can be closed and opened again over a form half filled in. */
 interface Recording {
@@ -69,6 +69,8 @@ export function recordForms(): void {
   let timers: ReturnType<typeof setTimeout>[] = [];
   /** The answers prepared for the form; each field of the page is tried once (`tried`; again on ✍), what was put in is `filled`. */
   let plan: PreparedField[] | undefined;
+  /** The key of the resume's field in it. */
+  let resumeField: string | undefined;
   const tried = new Set<string>();
   /** Optional fields whose «✍ Вставить» was pressed: filled in as the required ones. */
   const chosen = new Set<string>();
@@ -176,7 +178,7 @@ export function recordForms(): void {
   /**
    * The prepared answers into the required fields and the pay's on the page now that have none, and the other optional ones asked for (`chosen`): each field once (one the user cleared stays
    * empty until ✍ is pressed), one at a time (a list must close before the next opens). A field it does not know is marked red only when
-   * the form requires it, it is a file (the resume is the user's to attach) or about the pay (an amount must not stand beside a wrong currency unnoticed).
+   * the form requires it or it is the resume's (always to be attached): an empty optional one is not marked (the user's decision, 2026-12-27).
    */
   async function fill() {
     if (!onVacancy) return;
@@ -203,6 +205,8 @@ export function recordForms(): void {
           if (onlyAsked(f) && !chosen.delete(f.field.key)) continue;
           const p = plan && !tried.has(f.field.key) ? preparedFor(plan, f.field) : undefined;
           if (!p) continue;
+          // Not known, optional: no mark, and not `tried`, as it may become required.
+          if (p.answer === null && !f.field.required && p.key !== resumeField) continue;
           tried.add(f.field.key);
           did = true;
           if (hasAnswer(f.field.answer) && !keepEmail(f, p.answer)) continue; // the site's own, a parsed resume, or the user's
@@ -211,11 +215,9 @@ export function recordForms(): void {
             continue;
           }
           if (p.answer === null) {
-            if (always(f)) {
-              markField(f, 'unknown', p.why);
-              marked.set(f.field.key, 'unknown');
-              if (f.field.type === 'file') redFiles.add(f.field.key);
-            }
+            markField(f, 'unknown', p.why);
+            marked.set(f.field.key, 'unknown');
+            if (f.field.type === 'file') redFiles.add(f.field.key);
             continue;
           }
           const ok = await fillField(f, p.answer, picked);
@@ -498,6 +500,7 @@ export function recordForms(): void {
             if (!filled.has(key)) marked.delete(key); // the user may have answered it since
           }
         plan = m.fill;
+        resumeField = m.resumeField;
         void fill().catch(failed);
       }
     }));

@@ -107,7 +107,7 @@ application forms"), the rest are answered by the model from the facts, the prof
   which fills the required fields and the pay's that are empty (a list that shows its first option only because it has no empty one, "Barbados dollar" of careers-page.com, is empty until someone chooses in it, and a slider until it is moved; not before the page's `load`, at most 5 s: Contact Form 7 on a cached page resets its form then), each once, also those that appear later (a step, a dialog), matched by key only
   (`preparedFor`: section, question, type and number; the same question in another section, as "Name" of a reference, is another field, left for ✍), with `lib/form-fill.ts` (the native setter and the events React listens to; a
   list is typed into and its matching option picked; a select, radios, boxes, buttons by their options). Each is marked
-  with an outline: green sure, yellow unsure or not taken by the page, red not known (only required ones, files and the pay's); a
+  with an outline: green sure, yellow unsure or not taken by the page, red not known (only required ones and the resume's field: an empty optional one, as a cover letter's file, is not marked; the user's decision, 2026-12-27); a
   title says why. A field the user changes loses its mark; the marks go when the panel closes. No button of the form is
   ever pressed. The panel shows "✍" with the counts and every prepared answer with its why.
   The resume (the user's decision, 2026-12-15: approved by the user, so attached): once its changes are accepted

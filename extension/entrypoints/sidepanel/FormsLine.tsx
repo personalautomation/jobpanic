@@ -134,7 +134,7 @@ export function useForms() {
           setPrep((was) => was ?? p);
           prepNow.current ??= p;
           onVacancy.current = here(prepNow.current);
-          watch.current.fill(p.fields);
+          watch.current.fill(p);
           attachResume();
         },
         (e) => logProblem('prepared form not read', e, { site: hostOf(url) }),
@@ -161,7 +161,7 @@ export function useForms() {
       setPrep(p);
       prepNow.current = p;
       onVacancy.current = true;
-      watch.current?.fill(p.fields!, true);
+      watch.current?.fill(p, true);
       watch.current?.onVacancy(true); // after the answers: the page may still have another vacancy's
       if (other) watch.current?.attach(undefined); // not another vacancy's resume, on the same address
       if (other || !resumeAsked.current) attachResume(); // else an accept's tries go on
