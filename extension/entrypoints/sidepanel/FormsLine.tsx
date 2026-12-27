@@ -4,10 +4,11 @@ import { q, tr } from '../../../shared/i18n.ts';
 import { isGmail } from '../../../shared/mail.ts';
 import { logProblem } from '../../lib/problems.ts';
 import { OldBackground, formPrepFor, onAccepted, answerFormIn, saveForm } from '../../lib/engine-client.ts';
-import { CompanionOffline, type LaptopFill, fillOnLaptop, laptopFill, reportLaptopFill, resumePdf } from '../../lib/companion.ts';
+import { CompanionOffline, type LaptopFill, coverLetter, fillOnLaptop, laptopFill, reportLaptopFill, resumePdf } from '../../lib/companion.ts';
 import { loadSettings } from '../../lib/settings.ts';
+import { onLetter } from '../../lib/CoverLetter.tsx';
 import { type FormsWatch, watchForms } from '../../lib/forms.ts';
-import { type Confidence, type PreparedForm, jobKey, prepCounts, postingKey, prepForUrl, prepSite, resumeFieldOf } from '../../../shared/form-prep.ts';
+import { type Confidence, type LetterText, type PreparedForm, jobKey, letterFieldOf, prepCounts, postingKey, prepForUrl, prepSite, resumeFieldOf } from '../../../shared/form-prep.ts';
 import { canonicalUrl, hostOf, isLinkedIn } from '../../../shared/urls.ts';
 import { PHONE_FILL, TAB_ID } from './tab.ts';
 import { messageOf } from '../../../shared/problems.ts';
@@ -40,6 +41,7 @@ export function useForms() {
   const [prep, setPrep] = useState<PreparedForm>();
   const [filled, setFilled] = useState<Record<Confidence, number>>();
   const [resume, setResume] = useState<string>();
+  const [letter, setLetter] = useState<LetterText>();
   const [filling, setFilling] = useState(false);
   const [fillNote, setFillNote] = useState<FillNote>();
   const resumeRun = useRef(0);
@@ -72,11 +74,30 @@ export function useForms() {
   /** The prepared form, while the tab is on its vacancy's page or form (`prepForUrl`). */
   const here = (p?: PreparedForm) => !!p && !!prepForUrl([p], tabRaw.current);
   /**
+   * The cover letter of the vacancy's folder into its field, whenever the resume is looked for and once the panel has the letter
+   * (`onLetter`); a form that requires one has it written, whatever the score. None before the vacancy has its resume.
+   */
+  const attachLetter = useCallback(() => {
+    const p = prepNow.current;
+    const field = p && letterFieldOf(p);
+    if (!p || !field || !here(p)) return;
+    void loadSettings()
+      .then((s) => coverLetter(s, p.sessionId ?? p.id, field.required, p.language))
+      .then(({ letter: text }) => {
+        if (!text || prepNow.current !== p || !here(p)) return;
+        setLetter({ key: field.key, text });
+        watch.current?.letter({ key: field.key, text });
+      })
+      .catch((e) => void (!(e instanceof CompanionOffline) && logProblem('cover letter not put into the form', e, { site: prepSite(p) })));
+  }, []);
+  useEffect(() => (TAB_ID ? onLetter(attachLetter) : undefined), [attachLetter]);
+  /**
    * The resume into its field, once the user has accepted its changes (the user's decision, 2026-12-15: approved, so
    * attached): the PDF of the prepared form's own analysis (never the panel's other vacancy), sent when the tab comes
    * to that vacancy's page and after an accept on any page (`accepted`: then asked again while there is none).
    */
   const attachResume = useCallback((accepted = false) => {
+    attachLetter();
     const run = ++resumeRun.current; // a later call takes over the tries of this one
     const p = prepNow.current;
     const key = p && resumeFieldOf(p);
@@ -113,7 +134,10 @@ export function useForms() {
     if (prepNow.current && on !== onVacancy.current) {
       watch.current?.onVacancy(on);
       if (on) attachResume();
-      else watch.current?.attach(undefined);
+      else {
+        watch.current?.attach(undefined);
+        watch.current?.letter(undefined);
+      }
     }
     onVacancy.current = on;
     if (!/^https?:/.test(url) || asked.current.has(url) || watch.current === undefined) return;
@@ -163,7 +187,12 @@ export function useForms() {
       onVacancy.current = true;
       watch.current?.fill(p, true);
       watch.current?.onVacancy(true); // after the answers: the page may still have another vacancy's
-      if (other) watch.current?.attach(undefined); // not another vacancy's resume, on the same address
+      if (other) {
+        // Not another vacancy's resume or letter, on the same address.
+        watch.current?.attach(undefined);
+        watch.current?.letter(undefined);
+        setLetter(undefined);
+      }
       if (other || !resumeAsked.current) attachResume(); // else an accept's tries go on
     };
     try {
@@ -233,7 +262,7 @@ export function useForms() {
     };
   }, [save, onTabUrl]);
 
-  return { forms, error, onTabUrl, onAnalysis, prep, filled, resume, attachResume, fillNow, filling, fillNote };
+  return { forms, error, onTabUrl, onAnalysis, prep, filled, resume, letter, attachResume, fillNow, filling, fillNote };
 }
 
 const MARKS: Record<Confidence, string> = { sure: '✓', unsure: '?', unknown: '✗' };
@@ -242,7 +271,7 @@ const MARKS: Record<Confidence, string> = { sure: '✓', unsure: '?', unknown: '
  * The form prepared ahead for this vacancy (shared/form-prep.ts): filled in on the page, each field marked by how sure
  * the answer is; the list of the answers, with why, to check them.
  */
-export function PreparedLine({ prep, filled, resume, attach }: { prep?: PreparedForm; filled?: Record<Confidence, number>; resume?: string; attach?: (why: string) => ReactNode }) {
+export function PreparedLine({ prep, filled, resume, letter, attach }: { prep?: PreparedForm; letter?: LetterText; filled?: Record<Confidence, number>; resume?: string; attach?: (why: string) => ReactNode }) {
   if (!prep?.fields) return null;
   const all = prepCounts(prep.fields);
   const resumeField = resumeFieldOf(prep);
@@ -269,7 +298,7 @@ export function PreparedLine({ prep, filled, resume, attach }: { prep?: Prepared
             <FillOnLaptop id={prep.sessionId ?? prep.id} url={(prep.formUrl || prep.startUrl)!} />
           </p>
         )}
-        {prep.fields.map((f) => (
+        {prep.fields.map((f) => (f.key === letter?.key ? { ...f, answer: letter.text, confidence: 'unsure' as const, why: tr('cover letter из папки вакансии', 'the cover letter of the vacancy\'s folder') } : f)).map((f) => (
           <div key={f.key} title={f.why}>
             {MARKS[f.confidence]} {f.question || '?'}: <b>{f.answer === null ? '—' : answerText(f.answer)}</b>{' '}
             {ON_PHONE && f.answer !== null && answerText(f.answer) && <CopyButton className="small" text={answerText(f.answer)} label="📋" doneLabel="✓" />}{' '}

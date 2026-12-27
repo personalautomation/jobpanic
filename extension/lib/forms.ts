@@ -3,7 +3,7 @@
 import { messageOf, withLog } from '../../shared/problems.ts';
 import { OldBackground } from './engine-client.ts';
 import type { FormAfter, FormRequest } from '../../shared/forms.ts';
-import { type Confidence, type PreparedField, type PreparedForm, type ResumeFile, resumeFieldOf } from '../../shared/form-prep.ts';
+import { type Confidence, type PreparedField, type LetterText, type PreparedForm, type ResumeFile, resumeFieldOf } from '../../shared/form-prep.ts';
 import { getLang } from '../../shared/i18n.ts';
 import { FORMS_PORT, type PanelMessage, type RecorderMessage } from './form-recorder.ts';
 import { watchTraffic } from './form-traffic.ts';
@@ -26,9 +26,9 @@ export type OnAfter = (recordId: string, after: FormAfter, network: FormRequest[
 export type OnFilled = (counts: Record<Confidence, number>, resume?: string) => void;
 
 /** Stops the recorders; `fill` gives every frame, later ones too, the prepared answers (`again`, ✍: in place of those before, the empty fields tried once more); `onVacancy`: false when the tab left it, nothing is filled in there. */
-export type FormsWatch = (() => void) & { fill: (form: PreparedForm, again?: boolean) => void; onVacancy: (on: boolean) => void; attach: (file: ResumeFile | undefined) => void };
+export type FormsWatch = (() => void) & { fill: (form: PreparedForm, again?: boolean) => void; onVacancy: (on: boolean) => void; attach: (file: ResumeFile | undefined) => void; letter: (letter: LetterText | undefined) => void };
 
-const NO_WATCH: FormsWatch = Object.assign(() => {}, { fill: () => {}, onVacancy: () => {}, attach: () => {} });
+const NO_WATCH: FormsWatch = Object.assign(() => {}, { fill: () => {}, onVacancy: () => {}, attach: () => {}, letter: () => {} });
 
 type Port = ReturnType<typeof browser.tabs.connect>;
 
@@ -49,6 +49,7 @@ export function watchForms(
   }
   let plan: { fill: PreparedField[]; resumeField?: string } | undefined;
   let resume: ResumeFile | undefined;
+  let letter: LetterText | undefined;
   let onVacancy = true;
   /** Of each document, what it filled in. */
   const filled = new Map<string, { counts: Record<Confidence, number>; resume?: string }>();
@@ -66,6 +67,7 @@ export function watchForms(
     if (!onVacancy) send(port, { onVacancy: false });
     if (plan) send(port, { ...plan, lang: getLang() });
     if (resume) send(port, { attach: resume });
+    if (letter) send(port, { letter });
   };
 
   const ports = new Map<string, Port>();
@@ -193,6 +195,11 @@ export function watchForms(
     attach: (file: ResumeFile | undefined) => {
       resume = file;
       ports.forEach((port) => send(port, { attach: file ?? null }));
+    },
+    /** The cover letter, for its field; undefined as for the resume. */
+    letter: (l: LetterText | undefined) => {
+      letter = l;
+      ports.forEach((port) => send(port, { letter: l ?? null }));
     },
   });
 }

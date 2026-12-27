@@ -134,12 +134,12 @@ export async function fillField({ field, els }: Found, answer: FormAnswer, picke
   }
 }
 
-/** The resume into a file field, as if dropped by the user (a site may read and clear it at once: no check after). */
+/** A file (the resume, the cover letter) into a file field, as if dropped by the user (a site may read and clear it at once: no check after). */
 export function attachFile({ els }: Found, file: { name: string; data: string }, picked: Picked): void {
   const el = els[0] as HTMLInputElement;
   const bytes = Uint8Array.from(atob(file.data), (ch) => ch.charCodeAt(0));
   const dt = new DataTransfer();
-  dt.items.add(new File([bytes], file.name, { type: 'application/pdf' }));
+  dt.items.add(new File([bytes], file.name, { type: /\.txt$/.test(file.name) ? 'text/plain' : 'application/pdf' }));
   el.files = dt.files;
   picked.set(el, [file.name]);
   el.dispatchEvent(new Event('input', { bubbles: true }));

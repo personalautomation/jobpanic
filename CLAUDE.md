@@ -56,7 +56,7 @@ that makes it say other than the code does updates it in the same commit, as thi
 - `docs/dashboard.md` — Dashboard, the vacancy's page, outcomes, phase and todo, notes, manual applications, deletion, editing by hand. Code: extension/lib/dashboard.ts, decision.ts, stage.ts, outcome.ts, entrypoints/dashboard, entrypoints/vacancy, companion/src/manual.ts, remove.ts, edit.ts, join.ts.
 - `docs/earlier-applications.md` — Earlier applications to the same company, resume differences. Code: companion/src/cv-diff.ts, shared/company.ts.
 - `docs/original-posting.md` — Search for the original posting (ATS, boards, web search). Code: extension/lib/source.ts, boards.ts, original-job.ts.
-- `docs/forms.md` — Recorded application forms; forms prepared ahead (score > 50) and filled in. Code: extension/lib/forms.ts, form-recorder.ts, form-scan.ts, form-prep.ts, form-apply.ts, form-fill.ts, form-offer.ts, entrypoints/form-prep.ts, shared/forms.ts, shared/form-prep.ts.
+- `docs/forms.md` — Recorded application forms; forms prepared ahead (score > 50) and filled in. Code: extension/lib/forms.ts, form-recorder.ts, form-scan.ts, form-prep.ts, form-apply.ts, form-fill.ts, form-offer.ts, form-letter.ts, entrypoints/form-prep.ts, shared/forms.ts, shared/form-prep.ts.
 - `docs/mail.md` — Letters in Gmail: the check, matching letters to vacancies, marks, trash and labels, the audit, linking by hand. Code: companion/src/mail*.ts, gmail.ts, audit.ts, shared/mail*.ts, entrypoints/dashboard/Audit.tsx.
 - `docs/resume.md` — Resume tailoring in Word (tracked changes, templates, accept all) and the cover letter beside it. Code: companion/src/cover-letter.ts, extension/lib/CoverLetter.tsx, companion/src/cv.ts, docx-xml.ts, word.ts, pdf-follow.ts, rules/cv-tailoring.json.
 - `docs/mobile.md` — The phone: the extension's pages built as a website (`extension/web/`, `ON_PHONE`), served by the companion at `/app/` through `tailscale serve`, the share target, what the phone does instead of Word, forms and Claude for Windows. Code: extension/web/*, lib/platform.ts, lib/CvUpload.tsx, companion/src/phone.ts, onedrive.ts.
@@ -189,7 +189,8 @@ then re-run old vacancies to compare (POST the analysis's text, `cd companion &&
   (listed in `~/.config/chrome-debug/extensions`; id `khbiflcjmbkdflllnfkcompiepmgipbo` from the manifest's `key` (docs/config.md), pinned in allowed-origins.json).
   `npx wxt build` (build:win does it too), then `node scripts/cdp.mjs load` (Chrome drops the extension when the build replaces its folder) and `reload|open|shot|eval` from `extension/`: the
   chrome-devtools MCP refuses extension pages unless started with `--categoryExtensions`. It talks to the real companion:
-  a click there changes the user's real data (marks, outcomes, folders, Gmail).
+  a click there changes the user's real data (marks, outcomes, folders, Gmail), and any page opened there syncs its own settings, without the user's keys, over
+  `~/.config/jobpanic/settings.json`: copy that file before testing and put it back after.
 - The phone (docs/mobile.md): `cd extension && npm run build:web` (build:win does it too); open `https://<node>.ts.net:7878/` on the phone. A user-facing
   string of the extension shows there too; a laptop-only action is hidden with `ON_PHONE`.
 - `cd extension && npx tsc --noEmit && npm run build:win` builds into `<root>\extension`, the root folder set in the settings

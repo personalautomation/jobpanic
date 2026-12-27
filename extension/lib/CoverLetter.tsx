@@ -6,6 +6,13 @@ import { useMyScore } from './MyScore.tsx';
 import { loadSettings } from './settings.ts';
 import { CopyButton } from '../entrypoints/sidepanel/Lines.tsx';
 
+const listeners = new Set<() => void>();
+/** Calls back when this page has asked for the letter, there or not: the form's field takes it (FormsLine.tsx). */
+export function onLetter(on: () => void): () => void {
+  listeners.add(on);
+  return () => void listeners.delete(on);
+}
+
 /** From this score the letter is written by itself (about one analysis in ten, 2026-12-27). */
 const COVER_MIN_SCORE = 70;
 
@@ -23,6 +30,7 @@ export function CoverLetter({ sessionId, app, value }: { sessionId: string; app:
   const get = (write: boolean) => run('cover letter not written', async () => {
     setLetter((await coverLetter(await loadSettings(), sessionId, write)).letter);
     setRead(true);
+    listeners.forEach((on) => on());
   });
   useEffect(() => {
     if (loaded && letter === null) void get(high);

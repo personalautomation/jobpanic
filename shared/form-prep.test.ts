@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type PreparedForm, formPrompt, formSchema, inRussian, isPay, missedLazy, pickOption, postingKey, prepForUrl, preparedFor, readFormAnswers, wantsPrep, wrongLanguage } from './form-prep.ts';
+import { type PreparedForm, formPrompt, formSchema, inRussian, isPay, letterFieldOf, missedLazy, pickOption, postingKey, prepForUrl, preparedFor, readFormAnswers, wantsPrep, wrongLanguage } from './form-prep.ts';
 
 describe('wantsPrep', () => {
   it('takes an analysis scoring above half, on a page that may lead to a form', () => {
@@ -164,4 +164,20 @@ it('knows a field about the pay, which is filled in also when not required', () 
   for (const x of ['How would you rate your English proficiency?', 'Current Location', 'Why you would like to work for Paymentology?', 'What gross margin did your delivery team run at?', 'Notice period', 'What is your current title?', 'Describe your experience with compensation and benefits systems', 'Have you worked on multi-currency payments?', 'What was your target conversion rate?']) expect(pay(x), x).toBe(false);
   expect(pay('Email', 'text', 'Schedule and salary')).toBe(false);
   expect(pay('I agree to the processing of my salary data', 'checkbox')).toBe(false);
+});
+
+describe('letterFieldOf', () => {
+  const f = (type: string, question: string) => ({ key: `${type} ${question}`, section: '', question, type, required: false, answer: null, confidence: 'unknown', why: '' });
+  const of = (...fields: ReturnType<typeof f>[]) => letterFieldOf({ id: 'a', at: '', status: 'ready', resumeKey: 'file Resume/CV', fields } as PreparedForm)?.key;
+  it('takes a text field before a file one, by the wordings seen in forms', () => {
+    expect(of(f('file', 'Resume/CV'), f('file', 'Cover Letter'))).toBe('file Cover Letter');
+    expect(of(f('file', 'Cover Letter'), f('textarea', 'Cover letter (Optional)'))).toBe('textarea Cover letter (Optional)');
+    expect(of(f('file', 'CandidateCoverLetter'))).toBe('file CandidateCoverLetter');
+    expect(of(f('editor', 'Сопроводительное письмо'))).toBe('editor Сопроводительное письмо');
+  });
+  it('leaves a field that takes the resume too, a choice and a general message', () => {
+    expect(of(f('file', 'Resume/CV'))).toBeUndefined();
+    expect(of(f('file', 'Resume/CV, Cover Letter, Additional Documents'))).toBeUndefined();
+    expect(of(f('radio', 'Cover note'), f('textarea', 'Message'))).toBeUndefined();
+  });
 });

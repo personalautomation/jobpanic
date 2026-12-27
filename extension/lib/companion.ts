@@ -479,8 +479,8 @@ export const telegramThreads = (s: Settings, id: string) => inSession<{ threads:
 export const telegramWith = (s: Settings, id: string, to: string[]) => inSession<{ threads: TelegramThread[] }>(s, id, 'telegram/with', { to }, TELEGRAM_MS);
 /** Hirify's contacts of the analysis: its Telegram ones are linked to the vacancy by themselves. */
 export const saveHirifyContacts = (s: Settings, id: string, revealed: { links: string[]; contacts: string[]; auto?: boolean }) => inSession<{ saved: boolean }>(s, id, 'hirify', revealed, undefined, false); // at once: its tab may close meanwhile
-/** The cover letter in the vacancy's folder; `write`: the model writes it when there is none (slow). */
-export const coverLetter = (s: Settings, id: string, write: boolean) => inSession<{ letter: string | null }>(s, id, 'cover', { write }, 180_000);
+/** The cover letter in the vacancy's folder; `write`: the model writes it when there is none (slow); `language`: of the form it is for (ISO 639-1). */
+export const coverLetter = (s: Settings, id: string, write: boolean, language?: string) => inSession<{ letter: string | null }>(s, id, 'cover', { write, language }, 180_000);
 /** The cover letter of an application on Hirify itself, written by the model (slow: a call of Claude). */
 export const hirifyCover = (s: Settings, id: string) => inSession<{ letter: string; profiles: HirifyProfile[]; template: string }>(s, id, 'hirify/cover', {}, 180_000);
 /** Applies on Hirify with the letter the user read, from the profile they picked; journaled by the companion. */

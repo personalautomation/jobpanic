@@ -77,7 +77,7 @@ export default function App() {
   // A later run owns the panel: what an earlier one still waits for from the companion must not replace it.
   const runNo = useRef(0);
   const analyzedUrl = useRef('');
-  const { forms, error: formsError, onTabUrl, onAnalysis, prep, filled, resume, attachResume, fillNow, filling, fillNote } = useForms();
+  const { forms, error: formsError, onTabUrl, onAnalysis, prep, filled, resume, letter, attachResume, fillNow, filling, fillNote } = useForms();
   // An accept this browser did not make (on the phone): seen when the application is read again.
   const ready = shownApp?.readyAt;
   useEffect(() => {
@@ -352,6 +352,7 @@ export default function App() {
         </div>
       ))}
       <PreparedLine
+        letter={letter}
         prep={prep}
         filled={filled}
         resume={resume}

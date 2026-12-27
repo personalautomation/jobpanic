@@ -223,7 +223,9 @@ Rules:
   (right to work, sponsorship, relocation, travel, notice, past employment) is no consent: answer it from the facts.
 - Demographic and equal-opportunity questions: the facts' answer; without one, the option that declines to answer.
 - A free-text motivation or experience question: two to four sentences from the resumes and the vacancy, in the first
-  person, no greetings, no dashes; unsure. A cover letter or a message to the employer in a text field too. Facts to the last
+  person, no greetings, no dashes; unsure. A message to the employer in a text field too. A cover letter: very short, as a person writes it and
+  not an AI: one line that says who the candidate is, then two or three lines that begin with "- ", each one thing done and
+  what came of it; no greeting, no signature. Facts to the last
   sentence, no courtesy at the end: never an offer or a wish to talk, meet or discuss ("I would welcome the chance to
   discuss how my experience fits your teams"), no thanks, no hopes. A question why the role or the company interests the
   candidate is still answered as asked.
@@ -384,6 +386,22 @@ export function resumeFieldOf(prep: PreparedForm): string | undefined {
 /** Of these file fields, the one named as the resume's. */
 export const resumeNamed = <T extends { question: string }>(files: T[]): T | undefined =>
   files.find((f) => /(?<!\p{L})(?:cv|resumes?|résumé|curriculum|currículo|резюме)(?!\p{L})/iu.test(f.question));
+
+/** By the usual wordings (the forms recorded until 2026-12-27); a general "Message" is none: the model answers it. */
+const LETTER = /cover(?:ing)?\s*(?:letter|note)|motivation(?:al)? letter|letter of motivation|carta de (?:apresenta|motiva|presenta)|lettre de motivation|anschreiben|motivationsschreiben|сопроводительн/i;
+/** The field that takes the cover letter: a text one, else a file one that is not (also) the resume's. */
+export function letterFieldOf(prep: PreparedForm): PreparedField | undefined {
+  const all = (prep.fields ?? []).filter((f) => LETTER.test(f.question));
+  const resume = resumeFieldOf(prep);
+  return all.find((f) => f.type === 'textarea' || f.type === 'editor') ?? all.find((f) => f.type === 'file' && f.key !== resume && !resumeNamed([f]));
+}
+
+/** The cover letter of the vacancy's folder for that field. */
+export interface LetterText {
+  /** The prepared field's key. */
+  key: string;
+  text: string;
+}
 
 /** The resume's PDF for the form, as the companion gives it (base64): only once its changes were accepted. */
 export interface ResumeFile {

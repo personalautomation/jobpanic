@@ -5,8 +5,9 @@ import { type FormField, type FormFile, type FormPages, type FormPress, type For
 import { GMAIL } from '../../shared/mail.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { DIALOG, NO_ANSWER, type Found, pickedHere, byId, closest, isInside, optionText, pageMarkup, scan, squeeze } from './form-scan.ts';
-import { type Confidence, type PreparedField, type ResumeFile, isPay, preparedFor } from '../../shared/form-prep.ts';
+import { type Confidence, type PreparedField, type LetterText, type ResumeFile, isPay, preparedFor } from '../../shared/form-prep.ts';
 import { attachFile, fillField, hasAnswer, keepEmail, markField, onUserChange, sleep, unmark, unmarkAll } from './form-fill.ts';
+import { askLetter, closeLetter, letterFile } from './form-letter.ts';
 import { showOffers } from './form-offer.ts';
 
 export const FORMS_PORT = 'forms';
@@ -21,7 +22,7 @@ export type RecorderMessage =
   /** What this frame filled in from the prepared form so far, by how sure each answer is. */
   | { filled: Record<Confidence, number>; resume?: string };
 /** The panel asks for the page as it is now, or gives the answers prepared for the form (shared/form-prep.ts). */
-export type PanelMessage = { snapshot: string } | { fill: PreparedField[]; resumeField?: string; lang: Lang; again?: boolean } | { onVacancy: boolean } | { attach: ResumeFile | null };
+export type PanelMessage = { snapshot: string } | { fill: PreparedField[]; resumeField?: string; lang: Lang; again?: boolean } | { onVacancy: boolean } | { attach: ResumeFile | null } | { letter: LetterText | null };
 
 /** Kept in the page: the panel can be closed and opened again over a form half filled in. */
 interface Recording {
@@ -69,6 +70,13 @@ export function recordForms(): void {
   let timers: ReturnType<typeof setTimeout>[] = [];
   /** The answers prepared for the form; each field of the page is tried once (`tried`; again on ✍), what was put in is `filled`. */
   let plan: PreparedField[] | undefined;
+  /** The plan as it was given; in `plan` the cover letter is its field's answer. */
+  let given: PreparedField[] | undefined;
+  let letter: LetterText | undefined;
+  /** The file field the letter was put into: emptied when the tab leaves the vacancy. */
+  let letterAt: Found | undefined;
+  /** Its file field, when the user did not want it there: a button offers it. */
+  let letterDeclined = false;
   /** The key of the resume's field in it. */
   let resumeField: string | undefined;
   const tried = new Set<string>();
@@ -154,8 +162,10 @@ export function recordForms(): void {
     if (found.some((f) => !onlyAsked(f) && untried(f))) void fill().catch(failed);
   }
 
-  /** Filled in without being asked: what the form marks as required (the user's decision, 2026-12-25), files (the resume goes in) and the pay (the user's decision, 2026-12-27). */
-  const always = ({ field }: Found) => field.required || field.type === 'file' || isPay(field);
+  const isLetter = (key: string) => letter?.key === key;
+
+  /** Filled in without being asked: what the form marks as required (the user's decision, 2026-12-25), files (the resume goes in), the cover letter and the pay (the user's decision, 2026-12-27). */
+  const always = ({ field }: Found) => field.required || field.type === 'file' || isLetter(field.key) || isPay(field);
   /** Filled in only when asked: any other field that is empty. */
   const onlyAsked = (f: Found) => !always(f) && !hasAnswer(f.field.answer);
 
@@ -172,12 +182,13 @@ export function recordForms(): void {
   function offer() {
     if (!port) return; // the panel was closed meanwhile
     const list = found.flatMap((f) => {
-      const p = plan && onVacancy && onlyAsked(f) ? preparedFor(plan, f.field) : undefined;
+      const p = plan && onVacancy && (onlyAsked(f) || (letterDeclined && isLetter(f.field.key) && !hasAnswer(f.field.answer))) ? preparedFor(plan, f.field) : undefined;
       return p && p.answer !== null && hasAnswer(p.answer) ? [{ f, p }] : []; // a box to leave empty needs no button
     });
     if (list.length && !told && !filling) tellFilled(); // nothing to fill in here, but the form is reached
     showOffers(list, (key) => {
-      chosen.add(key);
+      if (isLetter(key)) letterDeclined = false;
+      else chosen.add(key);
       tried.delete(key);
       void fill().catch(failed);
     });
@@ -194,6 +205,7 @@ export function recordForms(): void {
     filling = true;
     let did = false;
     let focused: Element | null = null;
+    let ask: Found | undefined;
     // Contact Form 7 on a cached page resets its form on `load` (plexusrs.com, 2026-12-15), which empties what was put
     // in without an event: filled only after it, or after LOAD_WAIT_MS when a stuck widget holds it back.
     loaded ??= document.readyState === 'complete'
@@ -211,11 +223,19 @@ export function recordForms(): void {
           if (!port || !onVacancy) return;
           // Not `tried`: another answer may make it required.
           if (onlyAsked(f) && !chosen.delete(f.field.key)) continue;
-          const p = untried(f);
+          let p = untried(f);
           if (!p) continue;
+          // A field with a limit the letter does not fit in: the form's own answer.
+          const max = (f.els[0] as HTMLTextAreaElement).maxLength;
+          if (isLetter(p.key) && f.field.type !== 'file' && max > 0 && letter!.text.length > max) p = preparedFor(given!, f.field)!;
           tried.add(f.field.key);
           did = true;
-          if (hasAnswer(f.field.answer) && !keepEmail(f, p.answer)) continue; // the site's own, a parsed resume, or the user's
+          const ours = isLetter(p.key) && filled.has(p.key) && sameAnswer(f.field.answer, filled.get(p.key)!); // the form's answer, before the letter came
+          if (hasAnswer(f.field.answer) && !ours && !keepEmail(f, p.answer)) continue; // the site's own, a parsed resume, or the user's
+          if (f.field.type === 'file' && isLetter(p.key)) {
+            ask = f;
+            continue;
+          }
           if (f.field.type === 'file' && resume?.key === p.key) {
             putResume(f, resume);
             continue;
@@ -244,6 +264,7 @@ export function recordForms(): void {
     if (document.activeElement !== focused) (document.activeElement as HTMLElement | null)?.blur?.();
     tellFilled();
     read(); // what was put in, with `filled`
+    if (ask) void attachLetter(ask).catch(failed); // last: the filling moves the focus, which the dialog takes
   }
 
   /** What was filled in so far, and the resume while it is in its field. */
@@ -262,6 +283,43 @@ export function recordForms(): void {
     filled.set(f.field.key, [file.name]);
     markField(f, 'sure', tr('резюме, правки в котором вы приняли', 'the resume whose changes you accepted'));
   }
+
+  /** The letter as a file, once the user has seen it (form-letter.ts). */
+  async function attachLetter(f: Found) {
+    const { key } = f.field;
+    const text = await askLetter(f.box, letter!.text);
+    if (text === undefined || !port || !onVacancy || !isLetter(key)) return;
+    // The form may have been drawn anew meanwhile.
+    const at = f.els[0]!.isConnected ? f : scan(picked).find((x) => x.field.type === 'file' && x.field.key === key);
+    if (text === null || !at) {
+      letterDeclined = true;
+      return offer();
+    }
+    const file = letterFile(text);
+    attachFile(at, file, picked);
+    letterAt = at;
+    marked.set(key, 'sure');
+    filled.set(key, [file.name]);
+    markField(at, 'sure', tr('cover letter, который вы посмотрели', 'the cover letter you have seen'));
+    tellFilled();
+    read();
+  }
+
+  /** A one-page board keeps the input for the next vacancy: the file put in goes. */
+  function takeOut({ els, box, field }: Found) {
+    const el = els[0] as HTMLInputElement;
+    el.value = '';
+    picked.delete(el);
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+    unmark((box instanceof HTMLElement ? box : el) as HTMLElement);
+    filled.delete(field.key);
+    tried.delete(field.key);
+    marked.delete(field.key);
+  }
+
+  /** The letter is its field's answer: always to be checked by the user. */
+  const withLetter = () =>
+    void (plan = given?.map((p) => (isLetter(p.key) ? { ...p, answer: letter!.text, confidence: 'unsure' as const, why: tr('cover letter из папки вакансии, проверьте', 'the cover letter of the vacancy\'s folder, check it') } : p)));
 
   /** A press in a form begun: the panel reads the page after it, with the tab's requests. */
   function press(text: string, submit = false) {
@@ -421,6 +479,7 @@ export function recordForms(): void {
 
   function stop() {
     port = undefined;
+    closeLetter();
     // The resume goes in again with the next panel; a list typed into may have been cleared since.
     for (const { field, els } of found) if (field.type === 'file' || field.type === 'combobox') picked.delete(els[0]!);
     unmarkAll();
@@ -452,17 +511,8 @@ export function recordForms(): void {
         const before = resume;
         resume = m.attach ?? undefined;
         if (!resume) {
-          // A one-page board keeps the input for the next vacancy: what was put in goes too.
           if (attached) {
-            const { els, box, field } = attached;
-            const el = els[0] as HTMLInputElement;
-            el.value = '';
-            picked.delete(el);
-            el.dispatchEvent(new Event('change', { bubbles: true }));
-            unmark((box instanceof HTMLElement ? box : el) as HTMLElement);
-            filled.delete(field.key);
-            tried.delete(field.key);
-            marked.delete(field.key);
+            takeOut(attached);
             attached = undefined;
             tellFilled();
           }
@@ -494,6 +544,21 @@ export function recordForms(): void {
           }
         }
         if (plan) void fill().catch(failed);
+      } else if ('letter' in m) {
+        if (m.letter && m.letter.key === letter?.key && m.letter.text === letter.text) return;
+        letter = m.letter ?? undefined;
+        letterDeclined = false;
+        closeLetter();
+        withLetter();
+        if (letter) {
+          // Answered or marked red before the letter came: tried again (what the user wrote stays).
+          tried.delete(letter.key);
+          if (plan) void fill().catch(failed);
+        } else if (letterAt) {
+          takeOut(letterAt);
+          letterAt = undefined;
+          tellFilled();
+        }
       } else if (!plan || m.again) {
         setLang(m.lang);
         told = false;
@@ -504,7 +569,8 @@ export function recordForms(): void {
             tried.delete(key);
             if (!filled.has(key)) marked.delete(key); // the user may have answered it since
           }
-        plan = m.fill;
+        given = m.fill;
+        withLetter();
         resumeField = m.resumeField;
         void fill().catch(failed);
       }

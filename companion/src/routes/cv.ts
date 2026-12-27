@@ -12,10 +12,10 @@ import { toWindowsPath } from '../config.ts';
 import { applicationOf, ensureApplication, locateCv, prepareCv, replaceCv } from '../cv.ts';
 import { acceptAll, openForReview, openInExplorer, showInFolder } from '../word.ts';
 import { sessionDir } from '../sessions.ts';
-import { folderLetter, writeLetter } from '../cover-letter.ts';
+import { letterFor, writeLetter } from '../cover-letter.ts';
 import { savedSettings } from '../saved-settings.ts';
 import { fromPhone } from '../phone.ts';
-import { type Folders, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, takeForms, inFolderOrder, folderOfSession, jsonOr400, withWindowsFolder, bodyOf, sessionIdOf } from './common.ts';
+import { type Folders, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, takeForms, inFolderOrder, folderOfSession, jsonOr400, withWindowsFolder, bodyOf, sessionIdOf, vacancyById } from './common.ts';
 
 /**
  * The resume's PDF the user approved ("Accept all changes", `readyAt`), or '': only one made after the copy's last change
@@ -47,19 +47,22 @@ async function pdfAgain(folder: string, file: string, readyAt: string): Promise<
 export function cvRoutes(app: Hono) {
   /** The cover letter in the vacancy's folder; `write`: made when there is none (cover-letter.ts). */
   app.post('/sessions/:id/cover', jsonOr400(async (c) => {
-    const b = await bodyOf<Folders & { write?: unknown }>(c);
-    const ref = folderOfSession(b, c.req.param('id')!);
-    const write = async () => {
+    const b = await bodyOf<Folders & { write?: unknown; language?: unknown }>(c);
+    // By the extension's id too: a prep made before the session names it.
+    const { id, ref } = vacancyById(b, c.req.param('id')!);
+    if (!ref) return { letter: null };
+    const make = async (language?: string) => {
       const s = savedSettings();
       if (!s) throw new Error(tr('Компаньон не знает настройки: сохраните их ещё раз.', 'The companion does not know the settings: save them again.'));
-      const { letter } = await writeLetter(s, sessionDir(sessionsDirOf(b), c.req.param('id')!), masterCvDirOf(b), {
+      const { letter } = await writeLetter(s, sessionDir(sessionsDirOf(b), id), masterCvDirOf(b), {
         rules: 'cover-letter.md',
         task: 'You write the cover letter of a job application for the candidate below; it goes with the resume named as chosen.',
         template: ref.app.chosenTemplate,
+        language,
       });
       return letter;
     };
-    return { letter: await folderLetter(ref, b.write === true ? write : null) };
+    return { letter: await letterFor(ref, b.write === true, String(b.language ?? ''), make) };
   }));
 
   app.post('/sessions/:id/cv', jsonOr400(async (c) => {

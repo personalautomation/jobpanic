@@ -122,4 +122,13 @@ application forms"), the rest are answered by the model from the facts, the prof
   change, not on each change of the form); a form at an address not tied to the vacancy gets none
   (as every field there: until ✍). Before the accept, the field stays red with the
   copy of the path.
+- The cover letter (the user's request, 2026-12-27): its field is known by its name (`letterFieldOf`: a text field, else a file one that does not take the
+  resume too; a general "Message" is none, the model answers it) and takes the letter of the vacancy's folder (docs/resume.md) by itself, required or not.
+  The panel asks for it (`attachLetter` in FormsLine.tsx) whenever it asks for the resume and once the panel has it (`onLetter`); not only after the accept. A form that requires a
+  letter has it written whatever the score; before the vacancy has its resume the field has the form's own answer, replaced by the letter unless the user
+  changed it. One in the other alphabet than the form's language gets a second letter in that language, `Cover letter (en).txt` (`letterFor`).
+  A text field gets the text, yellow; one whose `maxlength` is too short, the form's own answer. A file field: never without the user having seen it, so a dialog on the page
+  (`lib/form-letter.ts`, a closed shadow root, as the buttons) shows the text, to correct too (the correction goes only into the file attached); "Attach" makes a PDF of it (Helvetica; a
+  `.txt` for Cyrillic, which that font lacks), "Do not attach" or Esc leaves the button «✍ Вставить» there, which opens it again. Asked once. When the tab leaves the vacancy the
+  file goes as the resume's does.
 

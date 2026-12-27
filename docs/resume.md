@@ -72,5 +72,7 @@ Once the vacancy has its copy of the resume and is not sent, a score of 70 or mo
 score, `lib/MyScore.tsx`, wins over the model's while it waits for the review) makes the panel ask for a letter by itself; below it there is a button. So nothing is paid for a
 vacancy the user passes. `/sessions/:id/cover` (`companion/src/cover-letter.ts`): the model of the saved settings writes it from the master resumes (the template
 in use named as chosen), the profile, the vacancy's text and `rules/cover-letter.md` (a `.local` copy wins), into `Cover letter.txt` in the vacancy's folder. A file there
-is never written over: the user edits it there, or deletes it to have it written again. The panel shows and copies it; nothing sends or attaches it.
+is never written over: the user edits it there, or deletes it to have it written again. The panel shows and copies it; the form of the application takes it by itself (docs/forms.md), Telegram and the e-mail do not.
+The style is the user's (2026-12-27): very short, not like an AI's, one line on who the candidate is and two or three "- " items of real things done; their own example, whose facts may be used, is in
+`rules/cover-letter.local.md` (not in git). Nothing the resume does not say: an item made to fit better by an invented circumstance was seen in the first tries.
 Hirify's own letter (docs/hirify.md) shares `writeLetter` and has its own rules.
