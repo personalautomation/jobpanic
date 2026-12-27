@@ -103,8 +103,8 @@ Never judge its API by a headless test: headless Chromium gets ERR_HTTP2_PROTOCO
 A vacancy whose reveal gives no link and no contacts is applied to on Hirify's platform (`can_apply_directly` in its card;
 seen on 1581643-it-project-manager-igaming). In the window, in place of "Hirify gave no link and no contacts", "✍ Apply on
 Hirify" (`HirifyApply` in lib/HirifyOriginal.tsx) asks the companion for a cover letter (`/sessions/:id/hirify/cover`,
-`companion/src/hirify-apply.ts`): the model of the saved settings writes it from the master resumes (the template the analysis
-chose named), the vacancy's text (the session's, `session_text`), the profile, `rules/hirify-cover.md` (style and requirements;
+`companion/src/hirify-apply.ts`): the model of the saved settings writes it from the master resumes (the template
+of the resume's copy named, else the one the analysis chose), the vacancy's text (the session's, `session_text`), the profile, `rules/hirify-cover.md` (style and requirements;
 a `.local` copy wins) and Hirify's own guidance (`/application-guidance`). The letter is shown in a field to edit; only
 "📨 Send the application" applies (`/hirify/apply` → `POST /vacancies/{slug}/apply` with `cover_letter` and `profile_id`, one of Hirify's
 applications; no application is taken without a profile since 2026-12-24: the completed ones, `/profiles`, are in a list beside the

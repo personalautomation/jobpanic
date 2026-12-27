@@ -1,5 +1,5 @@
 // Back to the Hirify window after applying (the user's request, 2026-12-10): "↗ Откликнуться" there opens the original in
-// a tab of its own; once the user marks it sent in that tab's panel, the tab closes itself and the window comes back,
+// a tab of its own; once it is marked sent in that tab's panel (the button, or a sending in Telegram or by e-mail from it), the tab closes itself and the window comes back,
 // which shows that it was sent and goes on to the next vacancy. Only for a tab opened that way.
 import { logProblem } from './problems.ts';
 
@@ -24,7 +24,7 @@ export const keepBack = (tabId: number, back: HirifyBack) =>
   browser.storage.session.set({ [backKey(tabId)]: back }).catch((e) => logProblem('Hirify back not kept', e));
 
 /**
- * After the sent mark is set in this panel: when its tab was opened from the Hirify window, and that window is still
+ * After the application is sent or marked sent in this panel: when its tab was opened from the Hirify window, and that window is still
  * open, the window is told, brought back, and this tab closed. Otherwise nothing.
  */
 export async function backAfterSent(): Promise<void> {

@@ -225,7 +225,9 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
       setFailed(r.failed);
       setTicked(new Set());
       // Sent to some of them: the Hirify window goes on to the next vacancy by itself (`onChange`), so it is told before that.
-      if (r.failed.length && (gone.current || r.sent.length)) tell(inTelegram, text, r.failed.map((f) => `${f.to}: ${f.error}`).join('\n'));
+      const leaves = gone.current || r.application?.status === 'applied';
+      const unsure = leaves ? r.sent.filter((s) => s.unconfirmed).map((s) => `${s.to}: ${tr('не подтверждено, проверьте чат', 'not confirmed, check the chat')}`) : [];
+      if (unsure.length || (r.failed.length && (gone.current || r.sent.length))) tell(inTelegram, text, [...r.failed.map((f) => `${f.to}: ${f.error}`), ...unsure].join('\n'));
       if (!r.sent.length) return; // nothing changed: the Hirify window stays here, with the error
       await storeApplication(r.application);
       onChange(r.application);
