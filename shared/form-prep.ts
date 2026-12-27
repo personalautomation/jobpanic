@@ -13,7 +13,7 @@ export const PREP_MIN_SCORE = 50;
 const PREP_MAX_FIELDS = 80;
 
 export type Confidence = 'sure' | 'unsure' | 'unknown';
-const ABOUT = ['pay', 'demographic', 'cover_letter', 'other'] as const;
+const ABOUT = ['pay', 'demographic', 'phone_code', 'cover_letter', 'other'] as const;
 
 /** A field of the form with the answer prepared for it; null: not known (a file, or the model did not know). */
 export interface PreparedField extends Pick<FormField, 'key' | 'section' | 'question' | 'type' | 'required' | 'options' | 'hint'> {
@@ -163,8 +163,8 @@ export function pickOption(options: string[], answer: string): string | undefine
 export const preparedFor = (prepared: PreparedField[], live: Pick<FormField, 'key'>): PreparedField | undefined =>
   prepared.find((p) => p.key === live.key);
 
-/** Filled in always, required or not (the user's decisions, 2026-12-27): the pay; the gender, orientation, race and veteran status. Told by the model (`about`). */
-export const filledAlways = (p?: PreparedField) => p?.about === 'pay' || p?.about === 'demographic';
+/** Filled in always, required or not (the user's decisions, 2026-12-27): the pay; the gender, orientation, race and veteran status; the phone's country code (SmartRecruiters does not mark it required). Told by the model (`about`). */
+export const filledAlways = (p?: PreparedField) => p?.about === 'pay' || p?.about === 'demographic' || p?.about === 'phone_code';
 
 const RACE = 'Please identify your race';
 /** Its options are not seen ahead: Greenhouse's usual ones, for the answer to be worded as they are. */
@@ -203,6 +203,7 @@ For every field, one left unknown too, give:
   - pay: the pay the candidate wants or has: its amount, its currency, its period, also when only the section says so. Not a question about their work with pay systems.
   - demographic: the candidate's gender, sex, being transgender, sexual orientation, race, ethnicity or veteran status. Not a disability, not pronouns,
     not a question about their work with such groups.
+  - phone_code: the country code of the candidate's phone in a field of its own, beside the number's ("Country code", "Select country dial code"). Not the number, not the country they live in.
   - cover_letter: a text field to put the cover letter or motivation letter itself in, also a question the form itself labels so ("Why this job? (Cover letter)"). Not a question to answer in its place or beside it, even when the
     answer reads like a letter ("In lieu of a cover letter, tell us why…", "Instead of a letter…", "Anything not in your cover letter?"), nor a general message.
   - other: everything else, and every consent or statement to agree to, whatever it is about.
