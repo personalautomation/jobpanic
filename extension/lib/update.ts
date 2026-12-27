@@ -1,6 +1,6 @@
 // A new build of the extension taking the place of the one that runs, with as little lost as Chrome allows: the build waits
 // beside it (companion/src/extension-update.ts), goes in when nothing is at work, and the pages open then come back.
-import { request } from './companion.ts';
+import { folders, request } from './companion.ts';
 import { ON_PHONE } from './platform.ts';
 import { loadSettings } from './settings.ts';
 import { UNFINISHED, isBusy } from './unfinished.ts';
@@ -14,7 +14,7 @@ export interface Latest { build: Build; staged: boolean }
 const ownBuild = async (): Promise<Build> => (await fetch(browser.runtime.getURL('/build.json' as '/sidepanel.html'), { cache: 'no-store' })).json();
 const askThere = async <T>(path: string, build: string, timeoutMs = 15_000): Promise<T> => {
   const s = await loadSettings();
-  return request<T>(s, path, { rootDir: s.rootDir, build }, undefined, timeoutMs, false);
+  return request<T>(s, path, { ...folders(s), build }, undefined, timeoutMs, false);
 };
 
 const code = ({ background, pages }: Build) => JSON.stringify([background, pages]);
@@ -25,12 +25,10 @@ const code = ({ background, pages }: Build) => JSON.stringify([background, pages
  */
 export async function latestBuild(): Promise<Latest> {
   const own = await ownBuild();
-  if (ON_PHONE) return { build: own, staged: false };
-  const { next } = await askThere<{ next: Build | null }>('/extension/next', own.buildId).catch(() => ({ next: null }));
-  if (!next) return { build: own, staged: false };
-  if (code(next) !== code(own)) return { build: next, staged: true };
-  await applyStaged();
-  return { build: next, staged: false };
+  const { next } = ON_PHONE ? { next: null } : await askThere<{ next: Build | null }>('/extension/next', own.buildId).catch(() => ({ next: null }));
+  const staged = !!next && code(next) !== code(own);
+  if (next && !staged) await applyStaged();
+  return { build: next ?? own, staged };
 }
 
 /** The waiting build into the folder Chrome loads. Throws when the companion is off: then all stays as it is. */

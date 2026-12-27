@@ -34,22 +34,22 @@ export function BuildBadge({ onlyStale = false, always = false }: { onlyStale?: 
   const changed = !!build?.background && build.background !== BACKGROUND;
   const extension = always || old || changed;
   const page = !!build?.pages?.[PAGE] && build.pages[PAGE] !== CODE;
-  const update = async (now: boolean) => {
+  const update = async () => {
+    setWaiting(false);
     setFailed('');
     try {
-      if (extension && !now && (await isBusy())) return setWaiting(true);
       if (latest?.staged) await applyStaged();
       if (extension) await reloadExtension();
       else location.reload();
     } catch (e) {
-      setWaiting(false);
       setFailed(messageOf(e));
       void logProblem('extension not updated', e);
     }
   };
+  const click = async () => (extension && !waiting && (await isBusy()) ? setWaiting(true) : update());
   useEffect(() => {
     if (!waiting) return;
-    const t = setInterval(() => void isBusy().then((busy) => busy || (setWaiting(false), void update(true))), 1000);
+    const t = setInterval(() => void isBusy().then((busy) => busy || void update()), 1000);
     return () => clearInterval(t);
   }, [waiting]);
   if (extension || page)
@@ -57,17 +57,18 @@ export function BuildBadge({ onlyStale = false, always = false }: { onlyStale?: 
       <button
         className="stale"
         title={
-          failed || (waiting
+          waiting
             ? tr('Фоновый процесс ещё работает (анализ, чат или формы): обновлю, когда закончит. Нажмите ещё раз, чтобы не ждать.', 'The background is still at work (an analysis, a chat or forms): it is updated when that ends. Click again not to wait.')
-            : old
-            ? tr('Фоновый процесс расширения ещё старый. Нажмите, чтобы перезагрузить расширение.', 'The extension background is still old. Click to reload the extension.')
-            : changed
-              ? tr(`В сборке ${when} изменился фоновый процесс. Нажмите, чтобы перезагрузить расширение.`, `Build ${when} changed the background. Click to reload the extension.`)
-              : extension
-              ? tr('Нажмите, чтобы перезагрузить расширение.', 'Click to reload the extension.')
-              : tr(`В сборке ${when} изменился код этой страницы. Нажмите, чтобы перезагрузить её.`, `Build ${when} changed this page's code. Click to reload it.`))
+            : failed ||
+              (old
+                ? tr('Фоновый процесс расширения ещё старый. Нажмите, чтобы перезагрузить расширение.', 'The extension background is still old. Click to reload the extension.')
+                : changed
+                  ? tr(`В сборке ${when} изменился фоновый процесс. Нажмите, чтобы перезагрузить расширение.`, `Build ${when} changed the background. Click to reload the extension.`)
+                  : extension
+                    ? tr('Нажмите, чтобы перезагрузить расширение.', 'Click to reload the extension.')
+                    : tr(`В сборке ${when} изменился код этой страницы. Нажмите, чтобы перезагрузить её.`, `Build ${when} changed this page's code. Click to reload it.`))
         }
-        onClick={() => void update(waiting)}
+        onClick={() => void click()}
       >
         {mine} · ⟳ {waiting ? tr('Обновлю после работы', 'Updating after the work') : failed ? tr('Не обновилось', 'Not updated') : tr('Обновить', 'Update')}
       </button>
