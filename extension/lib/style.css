@@ -314,6 +314,8 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .funnel .side.left { justify-content: flex-end; }
 .funnel .side.right { border-left: 2px solid var(--fg); margin-left: -6px; }
 .funnel .out { text-align: right; }
+.funnel li.part { display: block; }
+.funnel li.part:hover { background: none; }
 .funnel .bar { display: flex; gap: 2px; min-width: 4px; height: 18px; }
 .funnel .bar > span { flex-basis: 0; min-width: 4px; border-radius: 3px; }
 .funnel .got, .swatch.got { background: var(--maybe); }

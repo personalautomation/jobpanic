@@ -1,7 +1,8 @@
+import { Fragment } from 'react';
 import { locale, tr } from '../../../shared/i18n.ts';
 import { templateLabel } from '../../../shared/analysis.ts';
 import type { Outcome } from '../../../shared/marks.ts';
-import { type Resolution, type Share, type Vacancy, DAY, funnel, isDecided, shares, workByDay } from '../../lib/dashboard.ts';
+import { type Resolution, type Share, type Vacancy, DAY, funnel, inContact, isDecided, shares, workByDay } from '../../lib/dashboard.ts';
 import { resolutionLabel } from '../../lib/stage.ts';
 import { RESOLUTIONS, focusLabel, percent, siteLabel } from './common.ts';
 
@@ -9,6 +10,8 @@ export const DAYS = 14;
 
 /** An application with no answer for longer than this is drawn as a stop (the user's decision, 2026-12-08). */
 const SILENT_DAYS = 30;
+/** Those sent longer ago than this have mostly had their answer (44 of the first 47 came within it): only their shares say how it goes. */
+const SETTLED_DAYS = 14;
 /** Whole days since it was sent. */
 const silentFor = (v: Vacancy) => Math.floor((Date.now() - Date.parse(v.appliedAt ?? v.last.at)) / DAY);
 
@@ -29,17 +32,17 @@ interface Row {
 }
 
 /**
- * How far the vacancies got (the user's requests, 2026-12-08): every vacancy, the applications, the answers, each round;
- * around a zero line, what stopped at each step on the left, by how (of those in: decided not to apply), and what went
- * on on the right, with those still at the step lighter (those not decided yet are the table's filter).
+ * How far the vacancies got (the user's requests, 2026-12-08 and 2026-12-27), around a zero line: what stopped at each step on
+ * the left, by how, and what went on on the right, with those still at the step lighter. Two parts, each with a scale of its
+ * own: the user's choice (every vacancy: applied or not; those not decided yet are the table's filter), and what the companies
+ * did with the applications: a live contact, each round. A refusal is no step: it is an end, at the step it came at.
  */
 export function Funnel({ list }: { list: Vacancy[] }) {
   const steps = funnel(list);
   const input = list.length;
   const sent = steps[0]!.count;
   const refused = list.filter((v) => !v.sent && isDecided(v));
-  const max = Math.max(1, input);
-  const name = { sent: tr('Отклики', 'Applications'), answered: tr('Ответили', 'Answered'), interview: tr('Собеседования', 'Interviews') };
+  const name = { sent: tr('Отклики', 'Applications'), contact: tr('Живой контакт', 'Live contact'), interview: tr('Собеседования', 'Interviews') };
   const stopped = (ended: Partial<Record<Resolution, number>>) =>
     RESOLUTIONS.filter((r) => r !== 'offer' && ended[r]).map((r) => ({ cls: endColor(r), n: ended[r]!, what: resolutionLabel(r) }));
   const going = tr('дальше', 'went on');
@@ -48,14 +51,13 @@ export function Funnel({ list }: { list: Vacancy[] }) {
   const waiting = list.filter((v) => v.sent && !v.answered && !v.resolution);
   const silentAll = waiting.filter((v) => silentFor(v) > SILENT_DAYS).length;
   const receivedAll = waiting.filter((v) => v.received && silentFor(v) <= SILENT_DAYS).length;
-  const rows: Row[] = [
-    {
-      key: 'in', label: tr('На входе', 'In'), count: input, share: '',
+  const choice: Row = {
+      key: 'in', label: tr('Просмотрено', 'Looked at'), count: input, share: '',
       left: [{ cls: 'other', n: refused.length, what: tr('не стал откликаться', 'decided not to apply') }],
       // Not sent but going on (a draft, a letter or an interview: `turn`); the rest, not decided, are the table's filter.
       right: [{ cls: 'on', n: sent, what: tr('откликнулся', 'applied') }, { cls: 'wait', n: list.filter((v) => !isDecided(v) && v.turn).length, what: tr('в работе без отклика', 'going on, not sent') }],
-    },
-    ...steps.map(({ step, round, count, ended }, i): Row => {
+  };
+  const rows: Row[] = steps.map(({ step, round, count, ended }, i): Row => {
       const next = steps[i + 1]?.count ?? 0;
       const offer = ended.offer ?? 0;
       const last = i === steps.length - 1;
@@ -63,7 +65,7 @@ export function Funnel({ list }: { list: Vacancy[] }) {
       const received = step === 'sent' ? receivedAll : 0;
       const left = [...stopped(ended), ...(silent ? [{ cls: 'silent', n: silent, what: tr(`молчат больше ${SILENT_DAYS} дней`, `silent over ${SILENT_DAYS} days`) }] : [])];
       const still = count - next - offer - left.reduce((n, x) => n + x.n, 0) - received;
-      const stillWhat = step === 'sent' ? tr('ждут ответа', 'waiting for an answer') : step === 'answered' ? tr('ждут собеса', 'waiting for an interview') : last ? tr('идёт процесс', 'in process') : tr('ждут следующего раунда', 'waiting for the next round');
+      const stillWhat = step === 'sent' ? tr('ждут ответа', 'waiting for an answer') : step === 'contact' ? tr('в переписке', 'in touch') : last ? tr('идёт процесс', 'in process') : tr('ждут следующего раунда', 'waiting for the next round');
       return {
         key: `${step}${round ?? ''}`,
         label: round && round > 1 ? tr(`${round}-й раунд`, `Round ${round}`) : name[step],
@@ -78,11 +80,12 @@ export function Funnel({ list }: { list: Vacancy[] }) {
           { cls: 'wait', n: still, what: stillWhat },
         ],
       };
-    }),
-  ];
+    });
   const present = RESOLUTIONS.filter((r) => r !== 'offer' && steps.some((s) => s.ended[r]));
-  const drawn = new Set(rows.flatMap((r) => [...r.left, ...r.right]).filter((p) => p.n > 0).map((p) => p.cls));
-  const side = (parts: Row['left'], cls: string) => {
+  const drawn = new Set([choice, ...rows].flatMap((r) => [...r.left, ...r.right]).filter((p) => p.n > 0).map((p) => p.cls));
+  const settled = list.filter((v) => v.sent && silentFor(v) >= SETTLED_DAYS);
+  const settledShare = (f: (v: Vacancy) => boolean) => percent(settled.filter(f).length, settled.length) || '0%';
+  const side = (parts: Row['left'], cls: string, max: number) => {
     const shown = parts.filter((p) => p.n > 0);
     const total = shown.reduce((n, p) => n + p.n, 0);
     return (
@@ -94,30 +97,41 @@ export function Funnel({ list }: { list: Vacancy[] }) {
   return (
     <div className="card">
       <h3>{tr('Воронка', 'Funnel')}</h3>
+      {/* One grid: the zero line is the same for both parts. */}
       <ol className="funnel">
-        {rows.map((r) => {
+      {([[tr('Мой отбор', 'My choice'), [choice], input], [tr('Что ответили компании', 'What the companies answered'), rows, sent]] as const).map(([title, part, most]) => (
+        <Fragment key={title}>
+        <li className="muted small part">{title}</li>
+        {part.map((r) => {
           const text = [`${r.label}: ${r.count}${r.share ? ` (${r.share})` : ''}`, ...[...r.left, ...r.right].filter((p) => p.n > 0).map((p) => `${p.what}: ${p.n}`)].join(', ');
           const out = r.left.reduce((n, p) => n + p.n, 0);
           return (
             <li key={r.key} tabIndex={0} aria-label={text} title={text} className={r.round ? 'round' : undefined}>
               <span className="label">{r.label} <b>{r.count}</b>{r.share && <span className="muted"> · {r.share}</span>}</span>
               <span className="out muted small">{out > 0 ? `−${out}` : ''}</span>
-              {side(r.left, 'left')}
-              {side(r.right, 'right')}
+              {side(r.left, 'left', Math.max(1, most))}
+              {side(r.right, 'right', Math.max(1, most))}
             </li>
           );
         })}
+        </Fragment>
+      ))}
       </ol>
+      {settled.length > 0 && (
+        <div className="small">
+          {tr(`Отправлено ${SETTLED_DAYS}+ дней назад`, `Sent ${SETTLED_DAYS}+ days ago`)}: <b>{settled.length}</b>. {tr('Живой контакт', 'Live contact')} <b>{settledShare(inContact)}</b>, {tr('отказ без него', 'refused without it')} <b>{settledShare((v) => !inContact(v) && v.resolution === 'rejected')}</b>, {tr('ни ответа, ни отказа', 'neither an answer nor a refusal')} <b>{settledShare((v) => !v.answered && !v.resolution)}</b>.
+        </div>
+      )}
       <div className="muted small legend">
         <span><span className="swatch on" /> {tr('пошли дальше', 'went on')}</span>
-        {drawn.has('wait') && <span><span className="swatch wait" /> {tr('ждут ответа, собеса, раунда; в работе', 'waiting: an answer, an interview, a round; going on')}</span>}
+        {drawn.has('wait') && <span><span className="swatch wait" /> {tr('ждут ответа или раунда, в переписке', 'waiting for an answer or a round, in touch')}</span>}
         {drawn.has('got') && <span><span className="swatch got" /> {tr('автоответ «получено»', 'automatic “received”')}</span>}
         {drawn.has('silent') && <span><span className="swatch silent" /> {tr(`молчат больше ${SILENT_DAYS} дней`, `silent over ${SILENT_DAYS} days`)}</span>}
         {refused.length > 0 && <span><span className="swatch other" /> {tr('не стал откликаться', 'decided not to apply')}</span>}
         {present.map((r) => <span key={r}><span className={`swatch ${endColor(r)}`} /> {resolutionLabel(r)}</span>)}
         {steps.some((s) => s.ended.offer) && <span><span className="swatch yes" /> {resolutionLabel('offer')}</span>}
       </div>
-      <div className="muted small">{tr('Слева от нуля — что отпало на этом шаге и как, справа — что пошло дальше. Автоответ «резюме получено» ответом не считается. «Отклики» — доля от входа, остальное — от откликов. Собеседование считается, даже если потом пришёл отказ.', 'Left of zero: what stopped at this step, and how; right: what went on. An automatic “application received” is no answer. “Applications” is a share of those in, the rest of the applications. An interview counts even if a rejection came after it.')}</div>
+      <div className="muted small">{tr('Слева от нуля — что отпало на этом шаге и как, справа — что пошло дальше. Живой контакт: написал человек (не с отказом) или позвали на собеседование, даже если потом отказали. «Отклики» — доля от просмотренных, остальное — от откликов. У двух частей свой масштаб. На свежие отклики ответить ещё не успели, поэтому судить лучше по отправленным давно.', 'Left of zero: what stopped at this step, and how; right: what went on. A live contact: a person wrote (not to refuse) or invited to an interview, even if a refusal came later. “Applications” is a share of those looked at, the rest of the applications. The two parts have their own scales. The fresh applications had no time to be answered: judge by those sent long ago.')}</div>
     </div>
   );
 }
@@ -183,7 +197,7 @@ export function Breakdown({ list }: { list: Vacancy[] }) {
       <h3>{tr('Откуда приходят ответы', 'Where the answers come from')}</h3>
       <table className="small">
         <thead>
-          <tr><th /><th>{tr('откликов', 'sent')}</th><th>{tr('ответили', 'answered')}</th><th>{tr('собес', 'interview')}</th><th>{tr('отказ', 'rejected')}</th></tr>
+          <tr><th /><th>{tr('откликов', 'sent')}</th><th>{tr('контакт', 'contact')}</th><th>{tr('собес', 'interview')}</th><th>{tr('отказ', 'rejected')}</th></tr>
         </thead>
         {groups.map(([name, rows]) => (
           <tbody key={name}>
@@ -191,7 +205,7 @@ export function Breakdown({ list }: { list: Vacancy[] }) {
             {rows.map((r) => (
               <tr key={r.key}>
                 <td>{r.key}</td><td>{r.sent}</td>
-                <td>{r.answered}{r.answered > 0 && <span className="muted"> · {percent(r.answered, r.sent)}</span>}</td>
+                <td>{r.contact}{r.contact > 0 && <span className="muted"> · {percent(r.contact, r.sent)}</span>}</td>
                 <td>{r.interview}</td><td>{r.rejected}</td>
               </tr>
             ))}

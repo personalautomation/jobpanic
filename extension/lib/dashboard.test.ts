@@ -96,8 +96,8 @@ it('counts the other applications to the company, the days and the shares', () =
   }, now);
   expect(list.map((v) => v.sameCompany)).toEqual([1, 1, 2]);
   expect(shares(list, (v) => [String(v.template)])).toEqual([
-    { key: 'pmo', sent: 1, answered: 0, interview: 0, rejected: 0 },
-    { key: 'standard', sent: 1, answered: 1, interview: 1, rejected: 0 },
+    { key: 'pmo', sent: 1, contact: 0, interview: 0, rejected: 0 },
+    { key: 'standard', sent: 1, contact: 1, interview: 1, rejected: 0 },
   ]);
   const days = workByDay([...list, { sent: false, appliedAt: at(4), phase: 'fits', failed: [], keys: [] }], {}, [at(2), at(4, 9), at(4, 11)], 3, new Date(at(4)));
   expect(days.map((d) => d.came)).toEqual([1, 0, 2]);
@@ -121,7 +121,12 @@ it('draws the funnel: a refusal counts at the step it stopped at, an interview o
     ],
     analyses: [], notes: {},
   }, now);
-  expect(funnel(list).map(({ count, ended }) => [count, ended])).toEqual([[5, {}], [4, { rejected: 1 }], [3, { rejected: 1 }]]);
+  expect(funnel(list).map(({ count, ended }) => [count, ended])).toEqual([[5, { rejected: 1 }], [3, {}], [3, { rejected: 1 }]]);
+  // A refusal a person signed is an answer, not a conversation; a word of theirs before it is one.
+  const letter = (id: string, kind: string, day: number) => ({ id, threadId: id, kind, from: 'Ann Lee <ann@acme.com>', url: '', date: at(day), subject: '' });
+  const refused = (...mail: object[]) => vacancies({ applications: [app({ rejectedAt: at(6), mail: mail as never })], analyses: [], notes: {} }, now)[0]!;
+  expect(refused(letter('m1', 'rejected', 6))).toMatchObject({ phase: 'sent', answered: true });
+  expect(refused(letter('m1', 'other', 5), letter('m2', 'rejected', 6))).toMatchObject({ phase: 'talk', answered: true });
   // Each round a step of its own.
   const more = vacancies({ applications: [app({ interviewAt: at(5) }), app({ folder: 'b', sessionIds: ['s2'], interviewAt: at(5), rejectedAt: at(9) })], analyses: [], notes: {}, rounds: { s2: 3 } }, now);
   expect(funnel(more).slice(2).map(({ round, count, ended }) => [round, count, ended])).toEqual([[1, 2, {}], [2, 1, {}], [3, 1, { rejected: 1 }]]);

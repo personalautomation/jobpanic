@@ -62,13 +62,15 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   moved to the folder by the dashboard once there is one (`moveToFolders`); the newer of the two counts. What the browser keeps of
   no folder (those, and "Later" of the Hirify window, an attribute of the vacancy too) is in the companion's database too (`user-marks.ts`, docs/storage.md) (`lib/user-data.ts`, `/user-marks`,
   `companion/src/user-marks.ts`): every change and every sync sends the browser's copy, and the newer copy wins whole. The newest wins against the
-  refusal too; an interview after it reopens it (but an offer), and a sending after notMine/duplicate/gone/broken. The funnel (sent → answered → interview, an interview counted
-  once invited, then a step for each round held) is drawn around a zero line (the user's requests, 2026-12-08): on the left what stopped at each
-  step, by how (an offer is no stop: on the right, green), on the right what went on to the next step, those still at it lighter; on top a row
-  of every vacancy on the dashboard: on the left those decided without applying (`isDecided`), on the right the applications and, lighter, those going on
-  unsent (a draft, a letter, an interview: a `turn`); those not decided yet are not drawn there. In the applications' row (the user's decisions, 2026-12-08) those with no answer and no outcome sent over 30 days ago
+  refusal too; an interview after it reopens it (but an offer), and a sending after notMine/duplicate/gone/broken. The funnel (the user's requests, 2026-12-08
+  and 2026-12-27) is drawn around a zero line, on the left what stopped at each step, by how (an offer is no stop: on the right, green), on the right what went
+  on to the next step, those still at it lighter; in two parts with scales of their own: the user's choice (every vacancy on the dashboard: on the left those decided without applying
+  (`isDecided`), on the right the applications and, lighter, those going on unsent (a draft, a letter, an interview: a `turn`); those not decided yet are not drawn there),
+  and what the companies did: sent → a live contact (`inContact`: a person wrote, not to refuse, or invited) → interview, counted once invited, then a step for each round held.
+  A refusal is no step but an end, at the step it came at (before 2026-12-27 it was "answered", 44 of 62), and one a person signed is no conversation (the phase `talk`). Under it the shares of those
+  sent 14 days ago or more (`SETTLED_DAYS`: nearly every answer comes within them), as the fresh ones lower the others. In the applications' row (the user's decisions, 2026-12-08) those with no answer and no outcome sent over 30 days ago
   (`SILENT_DAYS`; an automatic "received" is no answer) are on the left, red, hatched, and of those still waiting the ones with a "received" are amber;
-  the lighter part says per row what it waits for (an answer, an interview, the next round; of the last round "in process"). The applications' share is of it, the other steps' of the applications. The table's
+  the lighter part says per row what it waits for (an answer, an interview, the next round; of the last round "in process"). The applications' share is of the vacancies looked at, the other steps' of the applications. The table's
   filter "Не решено" (`undecided`, `isUndecided`: not `isDecided` and no `turn`, the user's decisions, 2026-12-08: what goes on always has whose move it is,
   a draft "me"; a vacancy not known as sent with a person's letter or an interview waits for them as a sent one; another letter is on a draft: "me") is a chip over the table. "Applications by day" (`workByDay`, the user's decisions, 2026-12-08): per day an outline of the vacancies
   the Hirify bot brought (`/hirify/arrivals`: only their times, read or not; none without Telegram) and, filled, the user's work, which may be less or

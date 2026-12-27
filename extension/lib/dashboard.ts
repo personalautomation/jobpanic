@@ -266,7 +266,8 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   // Also before the copy has the mark that proof sets (sentByProof).
   const sent = marked || !!rejectedAt || invites.length > 0 || mail.some((m) => m.kind === 'received' || writerOf(m) === 'me');
   const failed = main ? failedFilters(main.result) : [];
-  const talked = mail.some(fromPerson);
+  // A refusal a person signed is no conversation (the user, 2026-12-27: the funnel): it is an answer only.
+  const talked = mail.some((m) => fromPerson(m) && m.kind !== 'rejected');
   /** What the user's marks in the browser are kept by. */
   const keys = [...analyses.flatMap((x) => [matchAddress(x) && vacancyKey(matchAddress(x)), x.id, x.clientId]), ...(app?.urls ?? []).map(vacancyKey), ...(app?.sessionIds ?? [])];
   const browserOutcome = outcomeOf(marks, keys);
@@ -335,8 +336,8 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     pending: browserOutcome || browserRounds ? { outcome: browserOutcome, rounds: browserRounds } : undefined,
     todo,
     sent,
-    // Any interview is an answer too (a robot's invitation, one marked by hand): each round is a step of the funnel after "answered".
-    answered: sent && (talked || phase === 'interview' || invites.length > 0 || !!rejectedAt),
+    // Any interview is an answer too (a robot's invitation, one marked by hand): each round is a step of the funnel after the contact.
+    answered: sent && (mail.some(fromPerson) || phase === 'interview' || invites.length > 0 || !!rejectedAt),
     received: sent && mail.some((m) => m.kind === 'received'),
     interviewAt, rejectedAt, appliedAt,
     ...(meeting && { meeting }),
@@ -409,10 +410,13 @@ export function workByDay(list: WorkFields[], outcomes: Record<string, Outcome>,
   return out;
 }
 
+/** The company is interested: a person wrote (not to refuse) or invited, whatever came after. Of the sent ones. */
+export const inContact = (v: Pick<Vacancy, 'sent' | 'phase'>): boolean => v.sent && (v.phase === 'talk' || v.phase === 'interview');
+
 export interface Share {
   key: string;
   sent: number;
-  answered: number;
+  contact: number;
   interview: number;
   rejected: number;
 }
@@ -422,9 +426,9 @@ export function shares(list: Vacancy[], keysOf: (v: Vacancy) => string[]): Share
   const all = new Map<string, Share>();
   for (const v of list.filter((x) => x.sent))
     for (const key of keysOf(v)) {
-      const s = all.get(key) ?? { key, sent: 0, answered: 0, interview: 0, rejected: 0 };
+      const s = all.get(key) ?? { key, sent: 0, contact: 0, interview: 0, rejected: 0 };
       s.sent++;
-      s.answered += Number(v.answered);
+      s.contact += Number(inContact(v));
       s.interview += Number(v.phase === 'interview');
       s.rejected += Number(v.resolution === 'rejected');
       all.set(key, s);
@@ -433,7 +437,7 @@ export function shares(list: Vacancy[], keysOf: (v: Vacancy) => string[]): Share
 }
 
 export interface FunnelStep {
-  step: 'sent' | 'answered' | 'interview';
+  step: 'sent' | 'contact' | 'interview';
   /** Of an interview: the round, from 1 (the user's decision, 2026-12-05: a step for each). */
   round?: number;
   count: number;
@@ -441,10 +445,10 @@ export interface FunnelStep {
   ended: Partial<Record<Resolution, number>>;
 }
 
-/** How far the vacancies got, each step a part of the one before; an interview counts once held, whatever came after; then each round. */
+/** How far the applications got, each step a part of the one before; a refusal is no step but an end, at the step it came at; an interview counts once held, whatever came after; then each round. */
 export function funnel(list: Vacancy[]): FunnelStep[] {
   const sent = list.filter((v) => v.sent);
-  const answered = sent.filter((v) => v.answered);
+  const contact = sent.filter(inContact);
   const rounds = Math.max(0, ...sent.map((v) => v.rounds));
   const reached = (n: number) => sent.filter((v) => v.rounds >= n);
   const ended = (at: Vacancy[], next: Vacancy[]) => {
@@ -453,8 +457,8 @@ export function funnel(list: Vacancy[]): FunnelStep[] {
     return out;
   };
   return [
-    { step: 'sent', count: sent.length, ended: ended(sent, answered) },
-    { step: 'answered', count: answered.length, ended: ended(answered, reached(1)) },
+    { step: 'sent', count: sent.length, ended: ended(sent, contact) },
+    { step: 'contact', count: contact.length, ended: ended(contact, reached(1)) },
     ...Array.from({ length: Math.max(1, rounds) }, (_, i) => ({ step: 'interview' as const, round: i + 1, count: reached(i + 1).length, ended: ended(reached(i + 1), reached(i + 2)) })),
   ];
 }
