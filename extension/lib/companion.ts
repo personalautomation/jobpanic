@@ -137,8 +137,10 @@ export class CompanionOffline extends Error {
   readonly expected = true; // for the log of problems
 }
 
-/** The logs' own would log themselves again and again; a new build is asked for each minute, with the companion off too. */
-const LOGS = ['/problems', '/perf', '/extension/next'];
+/** The logs' own: they would log themselves again and again. */
+const LOGS = ['/problems', '/perf'];
+/** Not in the log of times: a new build is asked for by every page each minute, with the companion off too. */
+const UNTIMED = [...LOGS, '/extension/next'];
 
 /** For the log: the same for every session, whose id is kept apart. */
 function routeOf(path: string): { route: string; sessionId?: string } {
@@ -207,7 +209,7 @@ const inPage = () => typeof document !== 'undefined';
  */
 export function request<T>(s: Settings, path: string, body?: unknown, lang: Lang = getLang(), timeoutMs?: number, wait = inPage()): Promise<T> {
   const go = (parts: Record<string, number>) => send<T>(s, path, body, lang, timeoutMs, wait, parts);
-  return LOGS.includes(path) ? go({}) : timed('request', routeOf(path).route, go);
+  return UNTIMED.includes(path) ? go({}) : timed('request', routeOf(path).route, go);
 }
 
 /** `parts`, for the log of times: waiting for the companion to run, its own work; the rest is the way there and back. */

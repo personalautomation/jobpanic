@@ -113,4 +113,4 @@ extension's own pages built as a website.
 
 ## Updates
 `npm run build:web` (or `build:win`) is enough: the pages are read anew (no-cache), their scripts are named by content.
-No «⟳ Обновить» there (`build.json` names no page). The companion is restarted only for its own changes.
+No «⟳ Обновить» there (`build.json` names no page), but in the banner of a page that broke, where it reloads the page. The companion is restarted only for its own changes.
