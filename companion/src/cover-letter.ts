@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { cvTemplate, masterFolder, type PostProcessed } from '../../shared/analysis.ts';
 import { config } from '../../shared/config.ts';
+import { inCyrillic } from '../../shared/form-prep.ts';
 import { once } from '../../shared/once.ts';
 import { type ApplicationRef, onDisk } from './applications.ts';
 import { ruleFile } from './config.ts';
@@ -63,7 +64,6 @@ export async function folderLetter(ref: ApplicationRef, write: (() => Promise<st
 export async function letterFor(ref: ApplicationRef, write: boolean, language: string, make: (language?: string) => Promise<string>): Promise<string | null> {
   if (!ref.app.cvFile || ref.app.noFolder) return null; // no folder yet: it comes with the resume
   const letter = await folderLetter(ref, write ? () => make() : null);
-  const cyrillic = /^(?:ru|uk|be|bg|sr|mk|kk)$/.test(language);
-  if (!letter || !/^[a-z]{2}$/.test(language) || cyrillic === /\p{Script=Cyrillic}{3}/u.test(letter)) return letter;
+  if (!letter || !/^[a-z]{2}$/.test(language) || inCyrillic(language) === /\p{Script=Cyrillic}{3}/u.test(letter)) return letter;
   return folderLetter(ref, () => make(language), `Cover letter (${language}).txt`);
 }

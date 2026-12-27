@@ -87,19 +87,14 @@ const [W, H, MARGIN] = [595, 842, 64];
 
 /** The text as a plain PDF (A4, Helvetica) in base64; null when its font lacks a letter (Cyrillic). `width`: of a text, in points. */
 export function letterPdf(text: string, width: (s: string) => number): string | null {
-  const encoded = [...text.replace(/\r/g, '').replace(/[\t\u00a0\u202f]/g, ' ').replace(/[\u2010\u2011\u2212]/g, '-').replace(/→/g, '->')].map((c) => {
-    const n = WIN[c] ?? c.codePointAt(0)!;
-    return c === '\n' || WIN[c] || (n >= 0x20 && n < 0x7f) || (n > 0xa0 && n <= 0xff) ? String.fromCharCode(n) : null;
-  });
-  if (encoded.includes(null)) return null;
-  // Measured as written, printed as encoded: the same number of characters.
-  const byCode = new Map(Object.entries(WIN).map(([c, n]) => [String.fromCharCode(n), c]));
-  const wide = (s: string) => width([...s].map((c) => byCode.get(c) ?? c).join('')) > W - 2 * MARGIN;
-  const lines = encoded.join('').split('\n').flatMap((p) => {
+  const code = (c: string) => WIN[c] ?? c.codePointAt(0)!;
+  const clean = text.replace(/\r/g, '').replace(/[\t\u00a0\u202f]/g, ' ').replace(/[\u2010\u2011\u2212]/g, '-').replace(/→/g, '->');
+  if ([...clean].some((c) => !(c === '\n' || WIN[c] || (code(c) >= 0x20 && code(c) < 0x7f) || (code(c) > 0xa0 && code(c) <= 0xff)))) return null;
+  const lines = clean.split('\n').flatMap((p) => {
     const out = [''];
     for (const word of p.trimEnd().split(' ')) {
       const line = out.at(-1)!;
-      if (line && wide(`${line} ${word}`)) out.push(word);
+      if (line && width(`${line} ${word}`) > W - 2 * MARGIN) out.push(word);
       else out[out.length - 1] = line ? `${line} ${word}` : word;
     }
     return out;
@@ -107,7 +102,7 @@ export function letterPdf(text: string, width: (s: string) => number): string | 
   const perPage = Math.floor((H - 2 * MARGIN) / LEADING);
   const pages: string[] = [];
   for (let i = 0; i < lines.length; i += perPage)
-    pages.push(`BT /F1 ${SIZE} Tf ${LEADING} TL ${MARGIN} ${H - MARGIN} Td\n${lines.slice(i, i + perPage).map((l) => `(${l.replace(/[\\()]/g, '\\$&')}) Tj T*`).join('\n')}\nET`);
+    pages.push(`BT /F1 ${SIZE} Tf ${LEADING} TL ${MARGIN} ${H - MARGIN} Td\n${lines.slice(i, i + perPage).map((l) => `(${[...l].map((c) => String.fromCharCode(code(c))).join('').replace(/[\\()]/g, '\\$&')}) Tj T*`).join('\n')}\nET`);
   const objects = [
     '<< /Type /Catalog /Pages 2 0 R >>',
     `<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${4 + i * 2} 0 R`).join(' ')}] >>`,

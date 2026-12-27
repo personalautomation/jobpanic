@@ -149,8 +149,11 @@ export function attachFile({ els }: Found, file: { name: string; data: string },
 /** What a mark replaced, to put back when the panel closes. */
 const before = new Map<HTMLElement, { outline: string; offset: string; title: string | null }>();
 
-export function markField({ box, els }: Found, confidence: Confidence, why: string): void {
-  const el = (box instanceof HTMLElement ? box : els[0]!) as HTMLElement;
+/** The element that carries a field's mark. */
+export const markedEl = ({ box, els }: Found) => (box instanceof HTMLElement ? box : els[0]!) as HTMLElement;
+
+export function markField(f: Found, confidence: Confidence, why: string): void {
+  const el = markedEl(f);
   if (!before.has(el)) before.set(el, { outline: el.style.outline, offset: el.style.outlineOffset, title: el.getAttribute('title') });
   el.style.outline = `3px solid ${COLORS[confidence]}`;
   el.style.outlineOffset = '2px';

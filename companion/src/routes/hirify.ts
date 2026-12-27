@@ -12,7 +12,7 @@ import { applyOnHirify, coverLetter } from '../hirify-apply.ts';
 import { PASSED_MAX, type Prepared, messageOfKey, slugOfKey } from '../../../shared/hirify.ts';
 import { canonicalUrl } from '../../../shared/urls.ts';
 import { aheadStatus, prepareHirify, readDecisions, readPrepared, writeDecisions } from '../hirify-prepare.ts';
-import { saveSettings, savedSettings } from '../saved-settings.ts';
+import { saveSettings, savedSettings, settingsOrThrow } from '../saved-settings.ts';
 import { markShown } from '../sessions.ts';
 import { findMatches, savedSessions } from '../vacancy-match.ts';
 import { savedResponse } from './analysis.ts';
@@ -59,8 +59,7 @@ export function hirifyRoutes(app: Hono) {
   app.post('/sessions/:id/hirify/cover', jsonOr400(async (c) => {
     const b = await bodyOf<Folders>(c);
     // The model of the settings, as the queue prepared ahead uses them.
-    const s = savedSettings();
-    if (!s) throw new Error(tr('Компаньон не знает настройки: сохраните их ещё раз.', 'The companion does not know the settings: save them again.'));
+    const s = settingsOrThrow();
     const dir = findSession(sessionsDirOf(b), c.req.param('id')!);
     if (!dir) throw new Error(tr('Анализ этой вакансии не найден.', 'The analysis of this vacancy was not found.'));
     return coverLetter(s, dir, masterCvDirOf(b));

@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { type Lang, isLang } from '../../shared/i18n.ts';
+import { type Lang, isLang, tr } from '../../shared/i18n.ts';
 import type { Settings } from './routes/common.ts';
 
 export type SavedSettings = Settings & { uiLanguage: Lang; hirifyKey: string };
@@ -34,4 +34,10 @@ export function savedSettings(): SavedSettings | null {
   } catch {
     return null;
   }
+}
+
+export function settingsOrThrow(): SavedSettings {
+  const s = savedSettings();
+  if (!s) throw new Error(tr('Компаньон не знает настройки: сохраните их ещё раз.', 'The companion does not know the settings: save them again.'));
+  return s;
 }

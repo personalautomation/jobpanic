@@ -8,7 +8,7 @@ import { CompanionOffline, type LaptopFill, coverLetter, fillOnLaptop, laptopFil
 import { loadSettings } from '../../lib/settings.ts';
 import { onLetter } from '../../lib/CoverLetter.tsx';
 import { type FormsWatch, watchForms } from '../../lib/forms.ts';
-import { type Confidence, type LetterText, type PreparedForm, jobKey, letterFieldOf, prepCounts, postingKey, prepForUrl, prepSite, resumeFieldOf } from '../../../shared/form-prep.ts';
+import { type Confidence, type LetterText, type PreparedForm, jobKey, letterFieldOf, prepCounts, postingKey, prepForUrl, prepSite, resumeFieldOf, withLetter } from '../../../shared/form-prep.ts';
 import { canonicalUrl, hostOf, isLinkedIn } from '../../../shared/urls.ts';
 import { PHONE_FILL, TAB_ID } from './tab.ts';
 import { messageOf } from '../../../shared/problems.ts';
@@ -300,7 +300,7 @@ export function PreparedLine({ prep, filled, resume, letter, attach }: { prep?: 
             <FillOnLaptop id={prep.sessionId ?? prep.id} url={(prep.formUrl || prep.startUrl)!} />
           </p>
         )}
-        {prep.fields.map((f) => (f.key === letter?.key ? { ...f, answer: letter.text, confidence: 'unsure' as const, why: tr('cover letter из папки вакансии', 'the cover letter of the vacancy\'s folder') } : f)).map((f) => (
+        {withLetter(prep.fields, letter).map((f) => (
           <div key={f.key} title={f.why}>
             {MARKS[f.confidence]} {f.question || '?'}: <b>{f.answer === null ? '—' : answerText(f.answer)}</b>{' '}
             {ON_PHONE && f.answer !== null && answerText(f.answer) && <CopyButton className="small" text={answerText(f.answer)} label="📋" doneLabel="✓" />}{' '}

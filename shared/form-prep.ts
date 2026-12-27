@@ -355,13 +355,16 @@ export function inRussian<T extends Parameters<typeof readFormAnswers>[0][number
   return fields.filter((_, i) => kept[i]!.answer === null && any[i]!.answer !== null);
 }
 
+/** A language (ISO 639-1) written in Cyrillic. */
+export const inCyrillic = (language: string) => /^(?:ru|uk|be|bg|sr|mk|kk)/i.test(language);
+
 /**
  * The model's answers on the fields: a choice must be one of the options (else not known; in a combobox it stays, to be typed), a checkbox yes or no; a
  * file and every field it did not answer are not known, nor is a Cyrillic text for a page in a language
  * (`language`, ISO 639-1) not written so: the model took the language of `why` for it (Fusion Consulting, 2026-12-22).
  */
 export function readFormAnswers(fields: Omit<PreparedField, 'answer' | 'confidence' | 'why'>[], answers: ModelFormAnswer[], language = ''): PreparedField[] {
-  const noCyrillic = !!language && !/^(?:ru|uk|be|bg|sr|mk|kk)/i.test(language);
+  const noCyrillic = !!language && !inCyrillic(language);
   const byKey = new Map(answers.map((a) => [a.key, a]));
   return fields.map((f): PreparedField => {
     const unknown = (why: string): PreparedField => ({ ...f, answer: null, confidence: 'unknown', why });
@@ -425,6 +428,11 @@ export interface LetterText {
   key: string;
   text: string;
 }
+
+/** The letter as its field's answer: always to be checked by the user. */
+export const withLetter = (fields: PreparedField[], letter?: LetterText): PreparedField[] =>
+  fields.map((f) => (f.key === letter?.key ? { ...f, answer: letter.text, confidence: 'unsure', why: letterWhy() } : f));
+export const letterWhy = () => tr('cover letter из папки вакансии, проверьте', 'the cover letter of the vacancy\'s folder, check it');
 
 /** The resume's PDF for the form, as the companion gives it (base64): only once its changes were accepted. */
 export interface ResumeFile {

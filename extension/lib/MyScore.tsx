@@ -1,4 +1,4 @@
-import { type ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useContext, useEffect, useState } from 'react';
 import { type Feedback, feedbackLabel } from '../../shared/feedback.ts';
 import { tr } from '../../shared/i18n.ts';
 import { messageOf } from '../../shared/problems.ts';
@@ -32,7 +32,6 @@ export function useMyScore(value: number) {
 /** The user's own score in the card, in steps of 10, with an optional reason (the user's request, 2026-12-27). */
 export function MyScore({ value }: { value: number }) {
   const { mine, error, save, choose } = useMyScore(value);
-  const why = useRef<HTMLInputElement>(null);
   return (
     <div className="my-score">
       <div className="muted small">{tr('Мой скоринг, %', 'My score, %')}</div>
@@ -44,7 +43,6 @@ export function MyScore({ value }: { value: number }) {
       {mine && (
         <>
           <input
-            ref={why}
             defaultValue={mine.comment}
             placeholder={tr('Почему (необязательно)', 'Why (optional)')}
             onBlur={(e) => e.target.value.trim() !== mine.comment && void save(mine.mine, e.target.value.trim())}

@@ -24,19 +24,19 @@ const COVER_MIN_SCORE = 70;
 export function CoverLetter({ sessionId, app, value }: { sessionId: string; app: Application; value?: number }) {
   const { mine, loaded } = useMyScore(value ?? 0);
   const { busy, error, run } = useAction(sessionId);
-  const [letter, setLetter] = useState<string | null>(null);
-  const [read, setRead] = useState(false);
+  /** Undefined: not asked yet; null: there is none. */
+  const [letter, setLetter] = useState<string | null>();
   const high = (mine?.mine ?? value ?? 0) >= COVER_MIN_SCORE && app.status !== 'applied';
   const get = (write: boolean) => run('cover letter not written', async () => {
-    setLetter((await coverLetter(await loadSettings(), sessionId, write)).letter);
-    setRead(true);
-    listeners.forEach((on) => on());
+    const now = (await coverLetter(await loadSettings(), sessionId, write)).letter;
+    setLetter(now);
+    if (now !== letter) listeners.forEach((on) => on());
   });
   useEffect(() => {
-    if (loaded && letter === null) void get(high);
+    if (loaded && letter == null) void get(high);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- when the user's own score is known, and when it becomes high
   }, [loaded, high, sessionId]);
-  if (letter !== null)
+  if (letter != null)
     return (
       // The file may have been edited or deleted since: read again before it is copied or opened.
       <details className="cover-letter" onMouseEnter={() => void get(false)}>
@@ -47,7 +47,7 @@ export function CoverLetter({ sessionId, app, value }: { sessionId: string; app:
     );
   return (
     <div className="cover-letter small">
-      {busy ? (high || read) && <span className="muted">{tr('Пишу cover letter…', 'Writing the cover letter…')}</span> : (read || error) && (
+      {busy ? (high || letter === null) && <span className="muted">{tr('Пишу cover letter…', 'Writing the cover letter…')}</span> : (letter === null || error) && (
         <button onClick={() => void get(true)} title={tr('Модель напишет письмо по резюме и вакансии и положит в папку вакансии', 'The model writes the letter from the resume and the vacancy and puts it into the vacancy\'s folder')}>✍ {tr('Написать cover letter', 'Write a cover letter')}</button>
       )}
       {error && <div className="error-text">{error}</div>}

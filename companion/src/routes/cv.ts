@@ -13,7 +13,7 @@ import { applicationOf, ensureApplication, locateCv, prepareCv, replaceCv } from
 import { acceptAll, openForReview, openInExplorer, showInFolder } from '../word.ts';
 import { sessionDir } from '../sessions.ts';
 import { letterFor, writeLetter } from '../cover-letter.ts';
-import { savedSettings } from '../saved-settings.ts';
+import { settingsOrThrow } from '../saved-settings.ts';
 import { fromPhone } from '../phone.ts';
 import { type Folders, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, takeForms, inFolderOrder, folderOfSession, jsonOr400, withWindowsFolder, bodyOf, sessionIdOf, vacancyById } from './common.ts';
 
@@ -52,8 +52,7 @@ export function cvRoutes(app: Hono) {
     const { id, ref } = vacancyById(b, c.req.param('id')!);
     if (!ref) return { letter: null };
     const make = async (language?: string) => {
-      const s = savedSettings();
-      if (!s) throw new Error(tr('Компаньон не знает настройки: сохраните их ещё раз.', 'The companion does not know the settings: save them again.'));
+      const s = settingsOrThrow();
       const { letter } = await writeLetter(s, sessionDir(sessionsDirOf(b), id), masterCvDirOf(b), {
         rules: 'cover-letter.md',
         task: 'You write the cover letter of a job application for the candidate below; it goes with the resume named as chosen.',

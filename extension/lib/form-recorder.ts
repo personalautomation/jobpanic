@@ -5,8 +5,8 @@ import { type FormField, type FormFile, type FormPages, type FormPress, type For
 import { GMAIL } from '../../shared/mail.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { DIALOG, NO_ANSWER, type Found, pickedHere, byId, closest, isInside, optionText, pageMarkup, scan, squeeze } from './form-scan.ts';
-import { type Confidence, type PreparedField, type LetterText, type ResumeFile, isEeo, isPay, preparedFor } from '../../shared/form-prep.ts';
-import { attachFile, fillField, hasAnswer, keepEmail, markField, onUserChange, sleep, unmark, unmarkAll } from './form-fill.ts';
+import { type Confidence, type PreparedField, type LetterText, type ResumeFile, isEeo, isPay, letterWhy, preparedFor, withLetter } from '../../shared/form-prep.ts';
+import { attachFile, fillField, hasAnswer, keepEmail, markField, markedEl, onUserChange, sleep, unmark, unmarkAll } from './form-fill.ts';
 import { asTextButton, askLetter, closeLetter, letterFile } from './form-letter.ts';
 import { showOffers } from './form-offer.ts';
 
@@ -164,7 +164,6 @@ export function recordForms(): void {
     if (found.some((f) => !onlyAsked(f) && untried(f))) void fill().catch(failed);
   }
 
-  const letterWhy = () => tr('cover letter из папки вакансии, проверьте', 'the cover letter of the vacancy\'s folder, check it');
   const isLetter = (key: string) => letter?.key === key;
 
   /** Filled in without being asked: what the form marks as required (the user's decision, 2026-12-25), files (the resume goes in), the cover letter, the pay, the gender, orientation, race and veteran status (the user's decisions, 2026-12-27). */
@@ -244,8 +243,7 @@ export function recordForms(): void {
             continue;
           }
           if (p.answer === null) {
-            markField(f, 'unknown', p.why);
-            marked.set(f.field.key, 'unknown');
+            mark(f, 'unknown', p.why);
             continue;
           }
           const ok = await fillField(f, p.answer, picked);
@@ -257,8 +255,7 @@ export function recordForms(): void {
           // Known but not taken by the page (some lists open only for a real key or click, a file): yellow, with the answer to choose.
           const c = ok ? p.confidence : 'unsure';
           const check = slid ? tr(`ползунок округлил до ${slid}, проверьте`, `the slider rounded it to ${slid}, check it`) : tr('выберите сами', 'choose it yourself');
-          markField(f, c, ok ? p.why : `${check}: ${answerText(p.answer)}. ${p.why}`);
-          marked.set(f.field.key, c);
+          mark(f, c, ok ? p.why : `${check}: ${answerText(p.answer)}. ${p.why}`);
         }
       } while (fillAgain);
     } finally {
@@ -282,10 +279,9 @@ export function recordForms(): void {
   function putResume(f: Found, file: ResumeFile) {
     attachFile(f, file, picked);
     if (attached) marked.delete(attached.field.key);
-    marked.set(f.field.key, 'sure');
     attached = f;
     filled.set(f.field.key, [file.name]);
-    markField(f, 'sure', tr('резюме, правки в котором вы приняли', 'the resume whose changes you accepted'));
+    mark(f, 'sure', tr('резюме, правки в котором вы приняли', 'the resume whose changes you accepted'));
   }
 
   /** Where the file field offers to write the letter instead ("Enter manually"): its text there (the user's request, 2026-12-27). */
@@ -304,8 +300,7 @@ export function recordForms(): void {
       letterTyped = at;
       filled.set(at.field.key, letter!.text);
       marked.delete(key);
-      marked.set(at.field.key, 'unsure');
-      markField(at, 'unsure', letterWhy());
+      mark(at, 'unsure', letterWhy());
       tellFilled();
       read();
       return true;
@@ -330,28 +325,30 @@ export function recordForms(): void {
     attachFile(at, file, picked);
     letterAt = at;
     const c = /\.pdf$/.test(file.name) ? 'sure' : 'unsure'; // a site may refuse a .txt
-    marked.set(key, c);
     filled.set(key, [file.name]);
-    markField(at, c, tr(`cover letter, который вы посмотрели (${file.name})`, `the cover letter you have seen (${file.name})`));
+    mark(at, c, tr(`cover letter, который вы посмотрели (${file.name})`, `the cover letter you have seen (${file.name})`));
     tellFilled();
     read();
   }
 
+  const mark = (f: Found, c: Confidence, why: string) => {
+    marked.set(f.field.key, c);
+    markField(f, c, why);
+  };
+  /** Nothing of ours is in it any more. */
+  const forget = (f: Found) => {
+    unmark(markedEl(f));
+    for (const x of [filled, tried, marked]) x.delete(f.field.key);
+  };
+
   /** A one-page board keeps the input for the next vacancy: the file put in goes. */
-  function takeOut({ els, box, field }: Found) {
-    const el = els[0] as HTMLInputElement;
+  function takeOut(f: Found) {
+    const el = f.els[0] as HTMLInputElement;
     el.value = '';
     picked.delete(el);
     el.dispatchEvent(new Event('change', { bubbles: true }));
-    unmark((box instanceof HTMLElement ? box : el) as HTMLElement);
-    filled.delete(field.key);
-    tried.delete(field.key);
-    marked.delete(field.key);
+    forget(f);
   }
-
-  /** The letter is its field's answer: always to be checked by the user. */
-  const withLetter = () =>
-    void (plan = given?.map((p) => (isLetter(p.key) ? { ...p, answer: letter!.text, confidence: 'unsure' as const, why: letterWhy() } : p)));
 
   /** A press in a form begun: the panel reads the page after it, with the tab's requests. */
   function press(text: string, submit = false) {
@@ -582,7 +579,7 @@ export function recordForms(): void {
         letter = m.letter ?? undefined;
         letterDeclined = false;
         closeLetter();
-        withLetter();
+        plan = given && withLetter(given, letter);
         const typed = letterTyped?.els[0]?.isConnected && scan(picked).find((x) => x.els[0] === letterTyped!.els[0]);
         if (typed && typed.field.key !== letter?.key) {
           // Edited in the folder, or gone from it: the text typed too, unless the user changed it.
@@ -590,13 +587,11 @@ export function recordForms(): void {
           if (!sameAnswer(typed.field.answer, filled.get(key) ?? '')) return;
           if (letter) {
             filled.set(key, letter.text);
-            marked.set(key, 'unsure');
-            markField(typed, 'unsure', letterWhy());
+            mark(typed, 'unsure', letterWhy());
           } else {
             // The field of "Enter manually" is known only here: kept for the next letter.
             if (key === own) letterTyped = undefined;
-            unmark((typed.box instanceof HTMLElement ? typed.box : typed.els[0]!) as HTMLElement);
-            for (const x of [filled, tried, marked]) x.delete(key);
+            forget(typed);
           }
           void fillField(typed, letter?.text ?? '', picked).then(() => (tellFilled(), read())).catch(failed);
         } else if (letter) {
@@ -619,7 +614,7 @@ export function recordForms(): void {
             if (!filled.has(key)) marked.delete(key); // the user may have answered it since
           }
         given = m.fill;
-        withLetter();
+        plan = withLetter(given, letter);
         resumeField = m.resumeField;
         void fill().catch(failed);
       }
