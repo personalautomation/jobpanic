@@ -126,6 +126,8 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
   const r = d.result;
   const failed = failedFilters(r);
   const where = [r.vacancy.company, r.vacancy.location].filter(Boolean).join(' · ');
+  // The master's folder says the template (masterCV\PM, masterCV\Director); a copy's name only in the old flat layout.
+  const current = appTemplate(app, cvTemplate(r));
   // The CV actions sit under line 9 (q8) once the vacancy has its copy of the resume.
   const hasCv = linked && !!app?.cvFile;
   const actions = hasCv ? (
@@ -137,14 +139,12 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
       {/* The companion knows every contact (also those Hirify gave); it shows nothing when there is none. */}
       {app!.readyAt && <TelegramSend key={d.sessionId} sessionId={d.sessionId} onChange={setApp} />}
     </div>
-    <CoverLetter key={`cover ${d.sessionId}`} sessionId={d.sessionId} app={app!} value={r.score && clampPct(r.score.value)} />
+    <CoverLetter key={`cover ${d.sessionId} ${current}`} sessionId={d.sessionId} app={app!} value={r.score && clampPct(r.score.value)} />
     </>
   ) : null;
   // The copy may have been made from another template since the answer came.
   const cvFile = app?.cvFile || d.cvFile;
-  // The master's folder says the template (masterCV\PM, masterCV\Director); a copy's name only in the old flat layout.
   // Of more than two, ⇄ offers the next one (the first after the last).
-  const current = appTemplate(app, cvTemplate(r));
   const ids = config().templates.map((t) => t.id);
   const otherTemplate = ids.length > 1 ? ids[(ids.indexOf(current) + 1) % ids.length] : undefined;
   const notMine = notMineId(config());

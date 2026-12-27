@@ -75,6 +75,8 @@ export function recordForms(): void {
   let letter: LetterText | undefined;
   /** The file field the letter was put into: emptied when the tab leaves the vacancy. */
   let letterAt: Found | undefined;
+  /** The text field that "Enter manually" gave for it. */
+  let letterTyped: Found | undefined;
   /** Its file field, when the user did not want it there: a button offers it. */
   let letterDeclined = false;
   /** The key of the resume's field in it. */
@@ -297,6 +299,7 @@ export function recordForms(): void {
       const at = scan(picked).find((x) => (x.field.type === 'textarea' || x.field.type === 'editor') && !before.has(x.els[0]));
       if (!at) continue;
       if (!(await fillField(at, letter!.text, picked))) return false;
+      letterTyped = at;
       filled.set(at.field.key, letter!.text);
       marked.delete(key);
       marked.set(at.field.key, 'unsure');
@@ -324,9 +327,10 @@ export function recordForms(): void {
     const file = letterFile(text);
     attachFile(at, file, picked);
     letterAt = at;
-    marked.set(key, 'sure');
+    const c = /\.pdf$/.test(file.name) ? 'sure' : 'unsure'; // a site may refuse a .txt
+    marked.set(key, c);
     filled.set(key, [file.name]);
-    markField(at, 'sure', tr('cover letter, который вы посмотрели', 'the cover letter you have seen'));
+    markField(at, c, tr(`cover letter, который вы посмотрели (${file.name})`, `the cover letter you have seen (${file.name})`));
     tellFilled();
     read();
   }
@@ -576,7 +580,14 @@ export function recordForms(): void {
         letterDeclined = false;
         closeLetter();
         withLetter();
-        if (letter) {
+        const typed = letter && letterTyped?.els[0]?.isConnected && scan(picked).find((x) => x.els[0] === letterTyped!.els[0]);
+        if (typed) {
+          // Edited in the folder: the text typed for the file field too, unless the user changed it.
+          const { key } = typed.field;
+          if (!sameAnswer(typed.field.answer, filled.get(key) ?? '')) return;
+          filled.set(key, letter!.text);
+          void fillField(typed, letter!.text, picked).then(() => read()).catch(failed);
+        } else if (letter) {
           // Answered or marked red before the letter came: tried again (what the user wrote stays).
           tried.delete(letter.key);
           if (plan) void fill().catch(failed);

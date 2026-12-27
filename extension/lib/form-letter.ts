@@ -34,7 +34,7 @@ export function askLetter(field: Element, text: string): Promise<string | null |
     const root = host.attachShadow({ mode: 'closed' });
     const style = document.createElement('style');
     style.textContent = `
-      .box { box-sizing: border-box; background: #fff; color: #1d1d1f; border: 1px solid #c7c7cc; border-radius: 10px; padding: 14px 16px;
+      .box { outline: none; box-sizing: border-box; background: #fff; color: #1d1d1f; border: 1px solid #c7c7cc; border-radius: 10px; padding: 14px 16px;
         box-shadow: 0 0 0 100vmax rgba(0,0,0,.35), 0 8px 30px rgba(0,0,0,.3); font: 14px/1.5 system-ui, sans-serif; }
       b { display: block; margin-bottom: 8px; }
       textarea { box-sizing: border-box; width: 100%; height: min(380px, 60vh); padding: 8px; border: 1px solid #c7c7cc; border-radius: 6px; font: inherit; color: inherit; background: #fff; resize: vertical; }
@@ -44,6 +44,7 @@ export function askLetter(field: Element, text: string): Promise<string | null |
     const box = document.createElement('div');
     box.className = 'box';
     box.setAttribute('role', 'dialog');
+    box.tabIndex = -1;
     const title = document.createElement('b');
     title.textContent = `JobPanic: ${tr('приложить это cover letter файлом?', 'attach this cover letter as a file?')}`;
     const area = document.createElement('textarea');
@@ -74,19 +75,19 @@ export function askLetter(field: Element, text: string): Promise<string | null |
     // Outside a modal dialog of the page nothing can be pressed.
     (closest(field, DIALOG) ?? document.documentElement).append(host);
     host.showPopover();
-    attach.focus();
+    box.focus(); // not the button: it may open while the user types, and the next Enter would attach a letter not read
   });
 }
 
 /** What the PDF's own fonts have beyond Latin-1 (WinAnsi). */
-const WIN: Record<string, number> = { '€': 0x80, '‚': 0x82, '„': 0x84, '…': 0x85, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '™': 0x99 };
+const WIN: Record<string, number> = { '€': 0x80, '‚': 0x82, '„': 0x84, '…': 0x85, '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '—': 0x97, '™': 0x99, 'Š': 0x8a, 'Œ': 0x8c, 'Ž': 0x8e, 'š': 0x9a, 'œ': 0x9c, 'ž': 0x9e, 'Ÿ': 0x9f };
 const SIZE = 11;
 const LEADING = 16;
 const [W, H, MARGIN] = [595, 842, 64];
 
 /** The text as a plain PDF (A4, Helvetica) in base64; null when its font lacks a letter (Cyrillic). `width`: of a text, in points. */
 export function letterPdf(text: string, width: (s: string) => number): string | null {
-  const encoded = [...text.replace(/\r/g, '').replace(/[\t\u00a0\u202f]/g, ' ')].map((c) => {
+  const encoded = [...text.replace(/\r/g, '').replace(/[\t\u00a0\u202f]/g, ' ').replace(/[\u2010\u2011\u2212]/g, '-').replace(/→/g, '->')].map((c) => {
     const n = WIN[c] ?? c.codePointAt(0)!;
     return c === '\n' || WIN[c] || (n >= 0x20 && n < 0x7f) || (n > 0xa0 && n <= 0xff) ? String.fromCharCode(n) : null;
   });

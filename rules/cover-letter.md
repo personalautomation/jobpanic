@@ -10,7 +10,7 @@ Copy to cover-letter.local.md to change (and put your own example there). Read b
 - It must read as a person wrote it in five minutes, not an AI: plain words, uneven sentences, the names of real systems and
   companies. Not used: "I am excited", "passionate", "proven track record", "leverage", "aligns with", "directly relevant", "I bring", "dynamic",
   three adjectives in a row, a summary of the vacancy, praise of the company, a sentence saying that the experience fits.
-- Only facts the resume, the profile or the example below states; never invent or round up, never claim a field or a product they do not show.
+- Only facts the resume or the profile states; never invent or round up, never claim a field or a product they do not show.
   Every clause must have its words in the resume: no circumstance, reason, difficulty or result added to make the item fit the vacancy
   or read better ("even when inputs arrived late", "from outside sources"); two facts are not joined into a cause and an effect unless the
   resume joins them. Rather a shorter item. Read it over once more and delete what the resume does not say.

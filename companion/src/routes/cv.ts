@@ -6,7 +6,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { Hono } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
 import { messageOf } from '../../../shared/problems.ts';
-import type { CvTemplate } from '../../../shared/analysis.ts';
+import { type CvTemplate, appTemplate } from '../../../shared/analysis.ts';
 import { listApplications, readApplication, setReady, updateApplication } from '../applications.ts';
 import { toWindowsPath } from '../config.ts';
 import { applicationOf, ensureApplication, locateCv, prepareCv, replaceCv } from '../cv.ts';
@@ -57,7 +57,7 @@ export function cvRoutes(app: Hono) {
       const { letter } = await writeLetter(s, sessionDir(sessionsDirOf(b), id), masterCvDirOf(b), {
         rules: 'cover-letter.md',
         task: 'You write the cover letter of a job application for the candidate below; it goes with the resume named as chosen.',
-        template: ref.app.chosenTemplate,
+        template: appTemplate(ref.app, undefined), // the copy's beside it, whatever a newer analysis says
         language,
       });
       return letter;

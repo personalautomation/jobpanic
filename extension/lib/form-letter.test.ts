@@ -17,6 +17,7 @@ it('makes a PDF whose table names where each object is, long lines wrapped', () 
 
 it('gives up on letters its font lacks', () => {
   expect(letterPdf('Здравствуйте', width)).toBeNull();
+  expect(letterPdf('Škoda: re\u2011plan → done', width)).not.toBeNull();
 });
 
 it('knows the button that gives a text field, not the others beside it', () => {

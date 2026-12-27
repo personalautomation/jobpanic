@@ -10,6 +10,7 @@ import path from 'node:path';
 import { tr } from '../../shared/i18n.ts';
 import { canonicalUrl, sameLink } from '../../shared/urls.ts';
 import { type Application, type ApplicationRef, hasAddress, listing, masterLines, onDisk, setMasterLines, updateApplication, writeApplication } from './applications.ts';
+import { letterFiles } from './cover-letter.ts';
 import { store, write } from './store.ts';
 import { setMainUrl } from './main-url.ts';
 import { savedSessions, vacancyGroup } from './vacancy-match.ts';
@@ -67,6 +68,8 @@ export function joinFolders(main: ApplicationRef, dup: ApplicationRef, sessionsD
   const resume = !main.app.cvFile && dup.app.cvFile ? path.join(dup.folder, dup.app.cvFile) : '';
   const copied = !!resume && fs.existsSync(resume);
   if (copied && !fs.existsSync(path.join(main.folder, dup.app.cvFile!))) fs.copyFileSync(resume, path.join(main.folder, dup.app.cvFile!));
+  // And the cover letter written for it.
+  if (copied) for (const f of letterFiles(dup.folder)) if (!fs.existsSync(path.join(main.folder, f))) fs.copyFileSync(path.join(dup.folder, f), path.join(main.folder, f));
   return write(() => {
     // Its analyses, addresses and letters leave it first: an analysis and a letter belong to one vacancy (store.ts).
     const d = dup.app;

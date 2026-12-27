@@ -86,11 +86,17 @@ For a vacancy whose analysis scores above 50 (not on LinkedIn), its application 
 - **The employer's page** is opened in a background tab, as if you had opened it; its form's questions and
   the text of its page and of those that lead to it are read (its "Apply" button may be pressed to get to the form). Nothing is typed into it and nothing is sent there.
   When you are applying ("Apply", "Accept all changes"), the form is prepared whatever the score; "Apply" on the
-  vacancy's page does it in the tab it opens. ✍ in the panel reads the form on the tab you are on and presses nothing there.
+  vacancy's page does it in the tab it opens. ✍ in the panel reads the form on the tab you are on and presses nothing there, except, when it puts the cover letter in, the button beside its
+  file field that lets it be typed ("Enter manually").
 - **Claude** gets the form's questions and that text (to answer in the page's language) with your "Answers for application forms", your profile and resumes and the
   vacancy, and, for more fields of the same form (✍), its own earlier answers there, and answers them. The answers are kept in the browser on your computer and in the companion's database
   (for the phone, which shows them to copy), and put into the form only when you open it with the panel; the form is
   never sent by JobPanic.
+
+For a vacancy with a resume made from it and a score (yours, else the model's) of 70 or more, or whose form requires one, a cover letter is written:
+
+- **Claude** gets your profile, your resumes and the vacancy. The letter is kept as a text file in the vacancy's folder and put into the form open with the
+  panel: as text, or as a file after you have seen it and pressed "Attach".
 
 ## Permissions
 

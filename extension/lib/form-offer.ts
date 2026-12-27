@@ -1,5 +1,5 @@
 // «✍ Вставить» beside each optional field that has a prepared answer (the user's decision, 2026-12-25: only the required
-// ones and the pay are filled in by themselves, docs/forms.md). Runs inside the recorder (form-recorder.ts). The buttons are not put into the form: the
+// ones and those of `always` in form-recorder.ts are filled in by themselves, docs/forms.md). Runs inside the recorder (form-recorder.ts). The buttons are not put into the form: the
 // site's own scripts draw it anew and its text is read for the questions. Each is over the page, in a closed shadow root, which form-scan.ts does not see.
 import { answerText } from '../../shared/forms.ts';
 import { tr } from '../../shared/i18n.ts';

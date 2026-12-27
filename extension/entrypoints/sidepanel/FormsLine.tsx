@@ -185,12 +185,12 @@ export function useForms() {
       setPrep(p);
       prepNow.current = p;
       onVacancy.current = true;
+      if (other) watch.current?.letter(undefined); // before the answers: it is one of them
       watch.current?.fill(p, true);
       watch.current?.onVacancy(true); // after the answers: the page may still have another vacancy's
       if (other) {
-        // Not another vacancy's resume or letter, on the same address.
+        // Not another vacancy's resume, on the same address.
         watch.current?.attach(undefined);
-        watch.current?.letter(undefined);
         setLetter(undefined);
       }
       if (other || !resumeAsked.current) attachResume(); // else an accept's tries go on
@@ -277,7 +277,7 @@ export function PreparedLine({ prep, filled, resume, letter, attach }: { prep?: 
   const resumeField = resumeFieldOf(prep);
   return (
     <details className="banner small forms info">
-      <summary title={tr('Ответы подготовлены заранее, по вашим «Ответам для форм», профилю и резюме. Зелёные поля — уверен, жёлтые — проверьте, красные — не знаю. Заполняются обязательные поля, зарплата, пол, раса и статус ветерана, у остальных с готовым ответом есть кнопка «✍ Вставить». Форма не отправляется сама.', 'The answers were prepared ahead from your “Answers for application forms”, the profile and the resumes. Green fields: sure; yellow: check them; red: not known. The required fields, the pay, gender, race and veteran status are filled in; the others with an answer have a button “✍ Insert”. The form is never sent by itself.')}>
+      <summary title={tr('Ответы подготовлены заранее, по вашим «Ответам для форм», профилю и резюме. Зелёные поля — уверен, жёлтые — проверьте, красные — не знаю. Заполняются обязательные поля, зарплата, пол, раса, статус ветерана и cover letter, у остальных с готовым ответом есть кнопка «✍ Вставить». Форма не отправляется сама.', 'The answers were prepared ahead from your “Answers for application forms”, the profile and the resumes. Green fields: sure; yellow: check them; red: not known. The required fields, the pay, gender, race, veteran status and the cover letter are filled in; the others with an answer have a button “✍ Insert”. The form is never sent by itself.')}>
         <span className="q">
           ✍ {!filled
             ? ON_PHONE

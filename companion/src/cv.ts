@@ -25,6 +25,7 @@ import {
   vacancyText,
   writeApplication,
 } from './applications.ts';
+import { letterFiles } from './cover-letter.ts';
 import { canonicalUrl, sameLink } from '../../shared/urls.ts';
 import { findMatches, findSession, savedDescription, vacancyGroup } from './vacancy-match.ts';
 import { setMainUrl } from './main-url.ts';
@@ -295,7 +296,8 @@ export async function prepareCv(opts: {
           fs.rmSync(tmp, { force: true });
           return { folder, file: existing, created: false, app: now, note: tr('Отклик уже отправлен: копию не пересобирал, осталась та, что ушла.', 'The application was already sent: the copy was not rebuilt, the one that went out stays.'), open: false };
         }
-        await archiveOld(folder, existing, refresh, app.cvSessionId);
+        // The letter was written for that resume: of another template it goes too, and is written anew.
+        await archiveOld(folder, existing, refresh, app.cvSessionId, ['changes.md', ...(appTemplate(app, template) === template ? [] : letterFiles(folder))]);
       }
     } catch (e) {
       fs.rmSync(tmp, { force: true });
@@ -331,7 +333,7 @@ export async function prepareCv(opts: {
  * built from. The copy goes first (closed in Word before): if Word still holds it, nothing has moved. The
  * others are rewritten anyway (the PDF on the next accept), so a failure to move them is not one.
  */
-async function archiveOld(folder: string, copy: string, withVacancy: boolean, sessionId?: string, withChanges = true): Promise<void> {
+async function archiveOld(folder: string, copy: string, withVacancy: boolean, sessionId?: string, also = ['changes.md']): Promise<void> {
   await closeDocument(copy);
   const old = path.join(folder, 'old');
   fs.mkdirSync(old, { recursive: true });
@@ -348,7 +350,7 @@ async function archiveOld(folder: string, copy: string, withVacancy: boolean, se
     throw new Error(tr(`Не удалось убрать старую копию ${path.basename(copy)} в old\\: её держит Word (например, открыт диалог). Закройте документ и нажмите ещё раз.`, `Could not move the old copy ${path.basename(copy)} to old\\: Word holds it (a dialog may be open). Close the document and press again.`));
   }
   const pdf = path.basename(copy).replace(/\.docx$/i, '.pdf');
-  for (const f of withChanges ? [pdf, 'changes.md'] : [pdf])
+  for (const f of [pdf, ...also])
     try {
       if (fs.existsSync(path.join(folder, f))) move(path.join(folder, f));
     } catch {}
@@ -364,7 +366,7 @@ async function archiveOld(folder: string, copy: string, withVacancy: boolean, se
  * changes.md stays (what the tool changed and why still holds); not accepted until "Accept all changes" again.
  */
 export async function replaceCv(folder: string, copy: string, bytes: Buffer): Promise<Application> {
-  await archiveOld(folder, copy, false, undefined, false);
+  await archiveOld(folder, copy, false, undefined, []);
   fs.writeFileSync(copy, bytes);
   return updateApplication(folder, (app) => {
     delete app.readyAt;

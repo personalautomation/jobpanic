@@ -38,7 +38,8 @@ export function CoverLetter({ sessionId, app, value }: { sessionId: string; app:
   }, [loaded, high, sessionId]);
   if (letter !== null)
     return (
-      <details className="cover-letter">
+      // The file may have been edited or deleted since: read again before it is copied or opened.
+      <details className="cover-letter" onMouseEnter={() => void get(false)}>
         <summary>✉ {tr('Cover letter', 'Cover letter')} <CopyButton className="small" text={letter} label="📋" doneLabel="✓" title={tr('Скопировать письмо', 'Copy the letter')} /></summary>
         <pre className="copytext">{letter}</pre>
         <div className="muted small">{tr('Файл «Cover letter.txt» в папке вакансии: правьте его там; удалите, чтобы написать заново.', 'The file “Cover letter.txt” in the vacancy\'s folder: edit it there; delete it to have it written again.')}</div>

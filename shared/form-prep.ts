@@ -405,11 +405,13 @@ export const resumeNamed = <T extends { question: string }>(files: T[]): T | und
 
 /** By the usual wordings (the forms recorded until 2026-12-27); a general "Message" is none: the model answers it. */
 const LETTER = /cover(?:ing)?\s*(?:letter|note)|motivation(?:al)? letter|letter of motivation|carta de (?:apresenta|motiva|presenta)|lettre de motivation|anschreiben|motivationsschreiben|сопроводительн/i;
+/** A question's own subject, not only named in it ("In lieu of a cover letter, tell us…"): it begins with it, or has it in brackets at its end. */
+const asksLetter = (question: string) => new RegExp(`^\\W*(?:(?:your|a|an|the|please|add|write|enter|optional)\\W+)*(?:${LETTER.source})|\\((?:${LETTER.source})\\)\\W*$`, 'i').test(question);
 /** The field that takes the cover letter: a text one, else a file one that is not (also) the resume's. */
 export function letterFieldOf(prep: PreparedForm): PreparedField | undefined {
-  const all = (prep.fields ?? []).filter((f) => LETTER.test(f.question));
+  const all = prep.fields ?? [];
   const resume = resumeFieldOf(prep);
-  return all.find((f) => f.type === 'textarea' || f.type === 'editor') ?? all.find((f) => f.type === 'file' && f.key !== resume && !resumeNamed([f]));
+  return all.find((f) => (f.type === 'textarea' || f.type === 'editor') && asksLetter(f.question)) ?? all.find((f) => f.type === 'file' && LETTER.test(f.question) && f.key !== resume && !resumeNamed([f]));
 }
 
 /** The cover letter of the vacancy's folder for that field. */

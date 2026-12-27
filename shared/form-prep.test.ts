@@ -175,6 +175,10 @@ describe('letterFieldOf', () => {
     expect(of(f('file', 'CandidateCoverLetter'))).toBe('file CandidateCoverLetter');
     expect(of(f('editor', 'Сопроводительное письмо'))).toBe('editor Сопроводительное письмо');
   });
+  it('takes a question about the letter, not one that only names it', () => {
+    for (const x of ['Cover Letter:', 'Your cover letter', 'Cover letter What would you like to say?', 'Why are you a great fit for this job? (Cover Letter)', 'Carta de apresentação']) expect(of(f('textarea', x)), x).toBe(`textarea ${x}`);
+    expect(of(f('textarea', 'In lieu of a cover letter, tell us why you want to work here'), f('file', 'Cover Letter'))).toBe('file Cover Letter');
+  });
   it('leaves a field that takes the resume too, a choice and a general message', () => {
     expect(of(f('file', 'Resume/CV'))).toBeUndefined();
     expect(of(f('file', 'Resume/CV, Cover Letter, Additional Documents'))).toBeUndefined();

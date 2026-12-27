@@ -1,6 +1,6 @@
 // Fills a form in with the answers prepared ahead (shared/form-prep.ts), in the page, while the panel is open: only
-// required fields and those about the pay that are empty (another optional one on its button: form-offer.ts), each once, and marks each one: green sure, yellow unsure, red not known (the user's decision,
-// 2026-12-15). Never presses a button of the form: sending is the user's. Runs inside the recorder (form-recorder.ts).
+// required fields and those always filled in (`always` in form-recorder.ts) that are empty (another optional one on its button: form-offer.ts), each once, and marks each one: green sure, yellow unsure, red not known (the user's decision,
+// 2026-12-15). Presses no button of the form but the cover letter's "Enter manually" (form-letter.ts): sending is the user's. Runs inside the recorder (form-recorder.ts).
 import type { FormAnswer } from '../../shared/forms.ts';
 import { type Confidence, type PreparedField, pickOption } from '../../shared/form-prep.ts';
 import { closeList, openList } from './form-lists.ts';

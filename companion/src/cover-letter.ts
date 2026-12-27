@@ -6,7 +6,7 @@ import path from 'node:path';
 import { cvTemplate, masterFolder, type PostProcessed } from '../../shared/analysis.ts';
 import { config } from '../../shared/config.ts';
 import { once } from '../../shared/once.ts';
-import type { ApplicationRef } from './applications.ts';
+import { type ApplicationRef, onDisk } from './applications.ts';
 import { ruleFile } from './config.ts';
 import { type LlmSettings, runStructured } from './llm.ts';
 import { readResumes } from './prompt.ts';
@@ -37,6 +37,8 @@ export async function writeLetter(s: LlmSettings, dir: string, masterCvDir: stri
 }
 
 export const COVER_FILE = 'Cover letter.txt';
+/** The letters of a folder, by name: also those in a form's own language (`letterFor`). They belong to the resume beside them. */
+export const letterFiles = (folder: string): string[] => fs.readdirSync(folder).filter((f) => /^Cover letter(?: \([a-z]{2}\))?\.txt$/.test(f));
 
 /** The letter in the vacancy's folder; when there is none, `write` makes it (null: not asked to). One there is never written over. */
 export async function folderLetter(ref: ApplicationRef, write: (() => Promise<string>) | null, name = COVER_FILE): Promise<string | null> {
@@ -45,6 +47,7 @@ export async function folderLetter(ref: ApplicationRef, write: (() => Promise<st
   const there = read();
   if (there !== null || !write) return there;
   return once(['cover-letter', file], async () => {
+    onDisk(ref.folder); // before it is paid for
     const letter = await write();
     if (!letter) throw new Error('empty letter');
     // Put there by hand meanwhile: that one stays.
