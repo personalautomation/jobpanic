@@ -103,7 +103,7 @@ export type EngineRequest =
   | { op: 'prepForms' }
   /** What is prepared, on its way and waiting: the settings page. */
   | { op: 'formsStatus' }
-  /** "↗ Apply" in the Hirify window (id: session id or clientId): its form is prepared whatever its score. */
+  /** "↗ Apply" in the Hirify window, or the resume opened (id: session id or clientId): its form is prepared whatever its score. */
   | { op: 'prepFor'; id: string }
   | { op: 'prepIn'; tabId: number; url: string; id: string }
   | { op: 'answerIn'; tabId: number; url: string; id: string; others: string[] }
@@ -193,11 +193,12 @@ export const storeApplication = (application: Application): Promise<void> =>
  * Hirify window on focus, after accept opened the folder), and without it would go back to the application before.
  */
 export async function prepareCv(...args: Parameters<typeof companion.prepareCv>) {
-  // Opening the resume = the user applies: the form is prepared at once, while they read the changes in Word, whatever the
-  // score (docs/forms.md). The phone opens no tabs: there the accept asks the laptop for it.
-  if (!ON_PHONE) void prepareFormFor(args[1]);
   const r = await companion.prepareCv(...args);
   await storeApplication(r.application);
+  // Opening the resume = the user applies: the form is prepared while they read the changes in Word, whatever the score
+  // (docs/forms.md). After the application is stored: it names the vacancy's other analyses, one of which may have the form.
+  // The phone opens no tabs: the laptop prepares it once it sees the changes accepted.
+  if (!ON_PHONE) void prepareFormFor(args[1]);
   return r;
 }
 export async function acceptCv(...args: Parameters<typeof companion.acceptCv>) {

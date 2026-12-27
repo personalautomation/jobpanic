@@ -79,7 +79,7 @@ On by default, to find a vacancy's original posting (the setting "Look for the o
 - **Candidate pages** (the vacancy's "apply" link, pages from those job lists or from Claude's web search) are opened in
   background tabs and their text is read to compare it with the vacancy, as if you had opened them.
 
-For a vacancy whose analysis scores above 50 (not on LinkedIn), its application form is prepared ahead:
+For a vacancy whose analysis scores above 50, or one you are applying to (not on LinkedIn), its application form is prepared ahead:
 
 - **Hirify**, with its key: the vacancy is revealed (one of the day's reveals) to know where to apply; the reveal is
   kept on your computer.
