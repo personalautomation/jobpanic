@@ -28,9 +28,8 @@ export function CoverLetter({ sessionId, app, value }: { sessionId: string; app:
   const [letter, setLetter] = useState<string | null>();
   const high = (mine?.mine ?? value ?? 0) >= COVER_MIN_SCORE && app.status !== 'applied';
   const get = (write: boolean) => run('cover letter not written', async () => {
-    const now = (await coverLetter(await loadSettings(), sessionId, write)).letter;
-    setLetter(now);
-    if (now !== letter) listeners.forEach((on) => on());
+    setLetter((await coverLetter(await loadSettings(), sessionId, write)).letter);
+    listeners.forEach((on) => on()); // also when it is the same: the form may hold the one in its own language
   });
   useEffect(() => {
     if (loaded && letter == null) void get(high);
