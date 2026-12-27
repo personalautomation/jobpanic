@@ -502,8 +502,12 @@ function prepDeps(s: Settings): PrepDeps {
 async function formPrep(url: string, analysis?: string, openedFor?: string): Promise<PreparedForm | null> {
   const all = await store.listPreps();
   if (!analysis) return prepForUrl(all, url) ?? null;
-  const same = (await store.getHistory())?.applications.find((a) => a.sessionIds.includes(analysis))?.sessionIds ?? [];
-  return [analysis, ...(openedFor ? [openedFor] : []), ...same].map((id) => prepForUrl(all, url, id)).find((p) => p) ?? null;
+  const same = (await status(analysis)).application?.sessionIds ?? [];
+  for (const id of [analysis, openedFor, ...same]) {
+    const p = id && prepForUrl(all, url, id);
+    if (p) return p;
+  }
+  return null;
 }
 
 /** In the background, Chrome kept awake meanwhile. */

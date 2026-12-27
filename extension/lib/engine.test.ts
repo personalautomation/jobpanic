@@ -1020,4 +1020,8 @@ it('the forms status: the analyses above the score wait, those prepared are coun
   await store.putPrep({ id: 'V2', at, status: 'ready', startUrl: 'https://acme.com/jobs/pm-9', formUrl: 'https://acme.com/jobs/pm-9' });
   expect(await engine.handle({ op: 'formPrep', url: 'https://acme.com/jobs/pm-9/apply', analysis: 'V1' })).toMatchObject({ id: 'V2' });
   expect(await engine.handle({ op: 'formPrep', url: 'https://acme.com/jobs/pm-9/apply', analysis: 'A' })).toBeNull();
+  // The panel names an analysis by its clientId, the application by its session id.
+  await store.remember([{ id: 'V3', clientId: 'client-V3', url: 'https://hirify.me/v/10', createdAt: at, description: 'x', data: { sessionId: 'V3', clientId: 'client-V3', result: ANSWER } } as never]);
+  await store.putApplications([{ folder: 'g', sessionIds: ['V1', 'V2', 'V3'], urls: [], status: 'prepared' } as never]);
+  expect(await engine.handle({ op: 'formPrep', url: 'https://acme.com/jobs/pm-9/apply', analysis: 'client-V3' })).toMatchObject({ id: 'V2' });
 });

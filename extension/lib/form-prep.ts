@@ -284,9 +284,13 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
   // The analyses of one application are one vacancy. "Accept all changes" (wherever pressed: Word, the dashboard) is
   // the user applying, as "Apply" is; either, on any of them, counts for all.
   const groupOf = new Map<string, number>();
-  const accepted = new Set<string>();
+  const applying = new Set<string>();
   const closed = new Set<string>();
-  (await deps.applications()).forEach((a, n) => a.ids.forEach((id) => (groupOf.set(id, n), (a.accepted || (!a.decided && a.ids.some((i) => i in wanted))) && accepted.add(id), a.decided && closed.add(id))));
+  (await deps.applications()).forEach((a, n) => {
+    a.ids.forEach((id) => groupOf.set(id, n));
+    const set = a.decided ? closed : a.accepted || a.ids.some((id) => id in wanted) ? applying : undefined;
+    a.ids.forEach((id) => set?.add(id));
+  });
   const idsOf = (row: Omit<MemoryEntry, 'data'>) => [row.id, ...(row.clientId ? [row.clientId] : [])];
   // One form a vacancy: its analyses are one by its application's group or its page (postingKey), and only the newest
   // one that can be prepared is (rows go newest first); none once one of them has its form (status ready).
@@ -311,7 +315,7 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
       if (status !== 'skipped') keys.forEach((k) => taken.add(k));
       continue;
     }
-    const byUser = idsOf(row).some((id) => accepted.has(id) || id in wanted);
+    const byUser = idsOf(row).some((id) => applying.has(id) || id in wanted);
     if (!byUser && keys.some((k) => done.has(k))) continue;
     if (!wantsPrep({ url: row.url, score: byUser ? undefined : await scoreOf(row.id), wanted: byUser })) continue;
     // The user's own "Apply" is no passing over.

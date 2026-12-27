@@ -323,8 +323,8 @@ export default function App() {
           <button title={tr('Настройки', 'Settings')} onClick={() => browser.runtime.openOptionsPage()}>⚙</button>
         </nav>
       </header>
-      {/* Not on the form of the analysis shown (or of the one the tab was opened for), a later step of it too. */}
-      {moved && view === 'analysis' && state.kind === 'done' && !(prep && [state.data.clientId, state.data.sessionId, state.from?.id].some((id) => id && prepForUrl([prep], moved, id))) && (
+      {/* Not on the form of the analysis shown (of the one the tab was opened for, of another of the vacancy: `formPrep` in engine.ts), a later step of it too. */}
+      {moved && view === 'analysis' && state.kind === 'done' && !(prep && [state.data.clientId, state.data.sessionId, state.from?.id, ...(shownApp?.sessionIds ?? [])].some((id) => id && prepForUrl([prep], moved, id))) && (
         <div className="banner warn moved">
           {tr('На вкладке открыта другая страница, анализ ниже относится к', 'This tab shows another page now; the analysis below is for the')}{' '}
           <a
