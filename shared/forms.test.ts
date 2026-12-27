@@ -48,3 +48,9 @@ it('refuses a form whose id or pages could name another file', () => {
   expect(isSavedForm({ record, pages: {}, network: [{ id: '1', url: 'https://x', method: 'GET', kind: 'ping' }] })).toBe(false);
   expect(isSavedForm({ record, pages: {}, after: { '../1': '<p>' } })).toBe(false);
 });
+
+it('keeps what JobPanic put in when the panel is opened again', () => {
+  const field = { key: 'pay', section: '', question: 'Pay', type: 'text', required: false, attrs: {}, answer: '5000', changed: false, now: false, last: false };
+  const first = mergeFields([], [{ ...field, filled: '5000' }]);
+  expect(mergeFields(first, [{ ...field, answer: '6000', changed: true, now: true }])[0]).toMatchObject({ answer: '6000', filled: '5000', byUser: true });
+});

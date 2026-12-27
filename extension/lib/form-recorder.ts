@@ -218,10 +218,12 @@ export function recordForms(): void {
             continue;
           }
           const ok = await fillField(f, p.answer, picked);
-          if (ok) filled.set(f.field.key, f.field.type === 'range' ? (f.els[0] as HTMLInputElement).value : p.answer); // "60 000 €" is 60000 there
+          // A slider: the value it has now ("60 000 €" is 60000 there), also one rounded to its step.
+          const slid = f.field.type === 'range' && picked.has(f.els[0]!) ? (f.els[0] as HTMLInputElement).value : undefined;
+          if (ok || slid !== undefined) filled.set(f.field.key, slid ?? p.answer);
           // Known but not taken by the page (some lists open only for a real key or click, a file): yellow, with the answer to choose.
           const c = ok ? p.confidence : 'unsure';
-          markField(f, c, ok ? p.why : `${tr('выберите сами', 'choose it yourself')}: ${answerText(p.answer)}. ${p.why}`);
+          markField(f, c, ok ? p.why : `${slid !== undefined ? tr(`ползунок округлил до ${slid}, проверьте`, `the slider rounded it to ${slid}, check it`) : tr('выберите сами', 'choose it yourself')}: ${answerText(p.answer)}. ${p.why}`);
           marked.set(f.field.key, c);
         }
       } while (fillAgain);

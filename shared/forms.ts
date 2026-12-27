@@ -138,7 +138,8 @@ export function mergeFields(old: FormField[], seen: SeenField[]): FormField[] {
     // A checkbox the site switched off is the same as a text it cleared.
     const cleared = changed && (isEmpty(f.answer) || (f.answer === false && was.answer === true));
     const keep = cleared && (!isNow || f.type === 'file');
-    return { ...f, ...(options && { options }), answer: changed && !keep ? f.answer : was.answer, byUser: was.byUser || (changed && !keep && (isNow || last)) };
+    // `filled` is known only to the panel that put it in: kept when the next one does not have it.
+    return { ...(was.filled !== undefined && { filled: was.filled }), ...f, ...(options && { options }), answer: changed && !keep ? f.answer : was.answer, byUser: was.byUser || (changed && !keep && (isNow || last)) };
   };
   const known = new Set(old.map((f) => f.key));
   return [
