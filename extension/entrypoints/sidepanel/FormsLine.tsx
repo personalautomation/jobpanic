@@ -277,12 +277,12 @@ export function PreparedLine({ prep, filled, resume, letter, attach }: { prep?: 
   const resumeField = resumeFieldOf(prep);
   return (
     <details className="banner small forms info">
-      <summary title={tr('Ответы подготовлены заранее, по вашим «Ответам для форм», профилю и резюме. Зелёные поля — уверен, жёлтые — проверьте, красные — не знаю. Заполняются обязательные поля и зарплата, у остальных с готовым ответом есть кнопка «✍ Вставить». Форма не отправляется сама.', 'The answers were prepared ahead from your “Answers for application forms”, the profile and the resumes. Green fields: sure; yellow: check them; red: not known. The required fields and the pay are filled in; the others with an answer have a button “✍ Insert”. The form is never sent by itself.')}>
+      <summary title={tr('Ответы подготовлены заранее, по вашим «Ответам для форм», профилю и резюме. Зелёные поля — уверен, жёлтые — проверьте, красные — не знаю. Заполняются обязательные поля, зарплата, пол, раса и статус ветерана, у остальных с готовым ответом есть кнопка «✍ Вставить». Форма не отправляется сама.', 'The answers were prepared ahead from your “Answers for application forms”, the profile and the resumes. Green fields: sure; yellow: check them; red: not known. The required fields, the pay, gender, race and veteran status are filled in; the others with an answer have a button “✍ Insert”. The form is never sent by itself.')}>
         <span className="q">
           ✍ {!filled
             ? ON_PHONE
               ? tr(`Ответы на форму готовы (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Откройте форму и вставьте их.`, `The form’s answers are ready (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Open the form and paste them.`)
-              : tr(`Ответы на форму готовы (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Откройте форму: обязательные поля и зарплату заполню, у остальных будет кнопка «✍ Вставить».`, `The form’s answers are ready (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Open the form: I fill in the required fields and the pay, the others get a button “✍ Insert”.`)
+              : tr(`Ответы на форму готовы (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Откройте форму: обязательные поля, зарплату, пол, расу и статус ветерана заполню, у остальных будет кнопка «✍ Вставить».`, `The form’s answers are ready (${prepSite(prep)}): ✓ ${all.sure}, ? ${all.unsure}, ✗ ${all.unknown}. Open the form: I fill in the required fields, the pay, gender, race and veteran status, the others get a button “✍ Insert”.`)
             : filled.sure + filled.unsure + filled.unknown
             ? tr(`Форма заполнена: ✓ ${filled.sure} уверен, ? ${filled.unsure} проверьте, ✗ ${filled.unknown} не знаю`, `Form filled in: ✓ ${filled.sure} sure, ? ${filled.unsure} to check, ✗ ${filled.unknown} not known`)
             : tr('Сам пока ничего не вписал. Ответы на необязательные поля вставляйте кнопками «✍ Вставить» рядом с ними; если есть пустые обязательные, нажмите ✍ вверху.', 'I have filled in nothing so far. Put the answers to the optional fields in with the buttons “✍ Insert” beside them; if a required one is empty, press ✍ above.')}
@@ -359,7 +359,7 @@ function FillOnLaptop({ id, url }: { id: string; url: string }) {
   if (state.error) return <span className="error">{state.error} <button className="small" onClick={start}>↻</button></span>;
   if (!state.asked)
     return (
-      <button className="small" onClick={start} title={tr('Ноутбук откроет форму в Chrome, заполнит обязательные поля и зарплату и приложит резюме. Отправите вы сами, на ноутбуке.', 'The laptop opens the form in Chrome, fills in the required fields and the pay, and attaches the resume. You send it yourself, on the laptop.')}>
+      <button className="small" onClick={start} title={tr('Ноутбук откроет форму в Chrome, заполнит обязательные поля, зарплату, пол, расу и статус ветерана и приложит резюме. Отправите вы сами, на ноутбуке.', 'The laptop opens the form in Chrome, fills in the required fields, the pay, gender, race and veteran status, and attaches the resume. You send it yourself, on the laptop.')}>
         💻 {tr('Заполнить на компьютере', 'Fill in on the laptop')}
       </button>
     );

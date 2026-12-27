@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type PreparedForm, formPrompt, formSchema, inRussian, isPay, letterFieldOf, missedLazy, pickOption, postingKey, prepForUrl, preparedFor, readFormAnswers, wantsPrep, wrongLanguage } from './form-prep.ts';
+import { type PreparedForm, formPrompt, formSchema, inRussian, isEeo, isPay, letterFieldOf, missedLazy, pickOption, postingKey, prepForUrl, preparedFor, readFormAnswers, wantsPrep, withRace, wrongLanguage } from './form-prep.ts';
 
 describe('wantsPrep', () => {
   it('takes an analysis scoring above half, on a page that may lead to a form', () => {
@@ -179,5 +179,20 @@ describe('letterFieldOf', () => {
     expect(of(f('file', 'Resume/CV'))).toBeUndefined();
     expect(of(f('file', 'Resume/CV, Cover Letter, Additional Documents'))).toBeUndefined();
     expect(of(f('radio', 'Cover note'), f('textarea', 'Message'))).toBeUndefined();
+  });
+});
+
+describe('the gender, the race and the veteran status', () => {
+  const eeo = (question: string, type = 'combobox') => isEeo({ question, type });
+  it('are known by the wordings of the recorded forms', () => {
+    for (const x of ['Gender', 'What is your gender?', 'Please select your sex.', 'Veteran Status', 'Race or Ethnicity', 'Your race:', 'Are you Hispanic/Latino?', 'Please identify your race', 'What is your gender identity?', 'Which ethnicity(ies) do you identify with?']) expect(eeo(x), x).toBe(true);
+    for (const x of ['Given Name(s) - Latin Script', 'What is your disability status?', 'Pronouns', 'Do you identify as transgender?', 'Do you have experience with race conditions?', 'Sexual orientation']) expect(eeo(x), x).toBe(false);
+    expect(eeo('I consent to storing my gender', 'checkbox')).toBe(false);
+  });
+  it('the race of Greenhouse is asked ahead, once', () => {
+    const f = { key: 'Voluntary | Are you Hispanic/Latino? | combobox', question: 'Are you Hispanic/Latino?', type: 'combobox', required: false, options: ['Yes', 'No'] };
+    const all = withRace([f]);
+    expect(all[1]).toEqual({ ...f, key: 'Voluntary | Please identify your race | combobox', question: 'Please identify your race', options: undefined });
+    expect(withRace(all)).toBe(all);
   });
 });

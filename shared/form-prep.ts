@@ -173,6 +173,22 @@ const ABOUT_WORK = /(?<!\p{L})(?:experience|have you|опыт\p{L}*|experiência
 export const isPay = ({ section, question, type }: Pick<FormField, 'section' | 'question' | 'type'>) =>
   !/^(?:checkbox|checkboxes|file)$/.test(type) && !ABOUT_WORK.test(question) && (PAY.test(question) || CURRENCY.test(question) || (PAY_PART.test(question) && PAY.test(section)));
 
+const EEO = /(?<!\p{L})(?:veterans?|races?|racial|ethnic\p{L}*|hispanic|latin[oax]|gender|sex|g[êé]nero|sexo|raça|raza|etnia|пол|раса)(?!\p{L})/iu;
+/**
+ * The candidate's gender, race or veteran status: filled in always, as the pay (the user's request, 2026-12-27), from their
+ * answers for forms. Disability, orientation and the like are not: they have the button. Nor a consent (a single checkbox).
+ */
+export const isEeo = ({ question, type }: Pick<FormField, 'question' | 'type'>) => type !== 'checkbox' && type !== 'file' && EEO.test(question) && !/(?<!\p{L})(?:experience|disabilit\p{L}*|orientation)(?!\p{L})/iu.test(question);
+
+const RACE = 'Please identify your race';
+/** Greenhouse asks for the race only after "No" to "Are you Hispanic/Latino?", so the form read ahead does not have it: added, to be answered with the rest. */
+export function withRace<T extends Pick<FormField, 'key' | 'question' | 'type' | 'required' | 'options'>>(fields: T[]): T[] {
+  const i = fields.findIndex((f) => f.type === 'combobox' && f.question === 'Are you Hispanic/Latino?');
+  if (i < 0 || fields.some((f) => f.question === RACE)) return fields;
+  const asked = fields[i]!;
+  return fields.toSpliced(i + 1, 0, { ...asked, key: asked.key.replace(asked.question, RACE), question: RACE, required: false, options: undefined });
+}
+
 // ---- The model
 
 /** How to answer: generic; what is about the candidate is in the configuration (`applicationFacts`, `profile`). */

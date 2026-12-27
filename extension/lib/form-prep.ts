@@ -3,7 +3,7 @@
 // tab in the back, and has the model answer them. One at a time; each analysis once (a failure is kept, not
 // tried again by itself). Nothing is typed into the page here, and nothing is ever sent to the employer.
 import { oneByOne } from '../../shared/once.ts';
-import { type FormReply, type FormsStatus, type PreparedForm, askedFields, formPrompt, inRussian, jobKey, prepForUrl, postingKey, preparedFor, readFormAnswers, resumeFieldOf, resumeNamed, wantsPrep } from '../../shared/form-prep.ts';
+import { type FormReply, type FormsStatus, type PreparedForm, askedFields, formPrompt, inRussian, jobKey, prepForUrl, postingKey, preparedFor, readFormAnswers, resumeFieldOf, resumeNamed, wantsPrep, withRace } from '../../shared/form-prep.ts';
 import { config } from '../../shared/config.ts';
 import { matchAddress } from '../../shared/match.ts';
 import { getLang, tr } from '../../shared/i18n.ts';
@@ -147,7 +147,7 @@ async function answered(row: Omit<MemoryEntry, 'data'>, data: MemoryEntry['data'
   const rules = await store.getRules().catch(() => undefined);
   const v = data.result.vacancy;
   // The rest is asked for by the next ✍.
-  const fields = askedFields(form.fields).map(({ key, section, question, type, required, options, hint }) => ({ key, section, question, type, required, ...(options && { options }), ...(hint && { hint }) }));
+  const fields = askedFields(withRace(form.fields)).map(({ key, section, question, type, required, options, hint }) => ({ key, section, question, type, required, ...(options && { options }), ...(hint && { hint }) }));
   const ask = (more: Pick<Parameters<typeof formPrompt>[0], 'fields' | 'before' | 'only'>) => formPrompt({
     facts: c.applicationFacts ?? '', profile: c.profile, resumes: rules?.[RESUMES_FILE],
     vacancy: { company: v.company, title: v.position || v.title, text: row.description, url: where.formUrl, language: known?.language || v.language }, page: form.text, lang: getLang(), ...more,
