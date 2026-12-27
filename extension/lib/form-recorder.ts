@@ -218,7 +218,7 @@ export function recordForms(): void {
             continue;
           }
           const ok = await fillField(f, p.answer, picked);
-          if (ok) filled.set(f.field.key, p.answer);
+          if (ok) filled.set(f.field.key, f.field.type === 'range' ? (f.els[0] as HTMLInputElement).value : p.answer); // "60 000 €" is 60000 there
           // Known but not taken by the page (some lists open only for a real key or click, a file): yellow, with the answer to choose.
           const c = ok ? p.confidence : 'unsure';
           markField(f, c, ok ? p.why : `${tr('выберите сами', 'choose it yourself')}: ${answerText(p.answer)}. ${p.why}`);
@@ -409,8 +409,8 @@ export function recordForms(): void {
 
   function stop() {
     port = undefined;
-    // Only what a list or a slider does not show itself; the resume goes in again with the next panel.
-    for (const { field, els } of found) if (field.type !== 'select' && field.type !== 'range') picked.delete(els[0]!);
+    // The resume goes in again with the next panel; a list typed into may have been cleared since.
+    for (const { field, els } of found) if (field.type === 'file' || field.type === 'combobox') picked.delete(els[0]!);
     unmarkAll();
     showOffers([], () => {});
     events.forEach((e) => removeEventListener(e, listener, true));

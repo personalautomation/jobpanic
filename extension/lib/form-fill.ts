@@ -113,11 +113,11 @@ export async function fillField({ field, els }: Found, answer: FormAnswer, picke
     case 'range': {
       // The browser would take a text for its middle, and a number off its scale for its end.
       const { min, max } = el as HTMLInputElement;
-      const n = Number(text.replace(/[.,\s](?=\d{3}(?!\d))/g, '').replace(/[^\d.-]/g, '') || NaN);
+      const n = Number(/^\D*(\d+(?:\.\d+)?)(?!\s*[kк])\D*$/i.exec(text.replace(/(?<=\d)[.,\s](?=\d{3}(?!\d))/g, ''))?.[1] ?? NaN); // one number, not "60k" or "3,5"
       if (!(n >= Number(min || 0) && n <= Number(max || 100))) return false;
       picked.set(el, text);
       setValue(el as HTMLInputElement, String(n));
-      return true;
+      return Number((el as HTMLInputElement).value) === n; // rounded to its step: for the user to check
     }
     case 'combobox':
       return pickFromList(el, text, picked);
