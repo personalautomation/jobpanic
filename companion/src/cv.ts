@@ -509,13 +509,13 @@ function coreTitle(position: string, i: number, technical = false): string | nul
 }
 
 /**
- * The position without technology and architecture words after its core, in brackets or after a dash, comma or colon: there they
+ * A position with a core (coreTitle), without technology and architecture words after its core, in brackets or after a dash, comma or colon: there they
  * are the area, not the role ("Project Manager (Change & Technology Governance)"; the user, 2026-12-27). Engineering and a CTO stay.
  */
 function withoutTechArea(position: string): string {
   const parts = position.split(/(\s+[-–—|]\s+|[,():])/);
   const core = parts.findIndex((p) => coreTitle(p, 0));
-  return parts.map((p, k) => (core >= 0 && k > core ? p.replace(/\b(?:(?<!\bchief )technolog(?:y|ies)|architect(?:s|ure|ural)?)\b/gi, '') : p)).join('');
+  return parts.map((p, k) => (k > core ? p.replace(/\b(?:(?<!\bchief )technolog(?:y|ies)|architect(?:s|ure|ural)?)\b/gi, '') : p)).join('');
 }
 
 /**
@@ -551,10 +551,10 @@ export function titleEditsFor(
   let rename: string[] = [];
   let skipped: string | undefined;
   let reason: string | undefined;
-  const matches = (rule?: { when: string }) => !!rule && !!position && new RegExp(rule.when, 'i').test(position);
+  const matches = (rule?: { when: string }, text = position) => !!rule && !!text && new RegExp(rule.when, 'i').test(text);
   const isDelivery = matches(delivery);
   const core = count && position ? coreTitle(position, 0) : null;
-  const isTechnical = matches(technical) && (!core || new RegExp(technical!.when, 'i').test(withoutTechArea(position)));
+  const isTechnical = matches(technical, core ? withoutTechArea(position) : position);
   const summaryStart = isTechnical && !core ? technical!.summaryStart : undefined;
   // A template that renames to the core of the position (standard) takes the technical titles only when it has no core.
   if (isTechnical && !core) {
