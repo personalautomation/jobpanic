@@ -1,4 +1,5 @@
-// An application the user sent without the extension and adds by hand (the dashboard).
+// What the user writes by hand: an application sent without the extension (the dashboard), a vacancy's data (its page).
+import type { TelegramChatLink } from './telegram.ts';
 
 export interface ManualApplication {
   /** Made in the extension (manual-...): sent twice, it is added once. It is also what its page is opened by, as by an analysis's id. */
@@ -31,4 +32,16 @@ export function isManual(v: any): v is ManualApplication {
     !!v.company.trim() && !!v.title.trim() && (!v.url || /^https?:\/\//i.test(v.url)) &&
     typeof v.appliedAt === 'string' && !Number.isNaN(Date.parse(v.appliedAt))
   );
+}
+
+/** The vacancy's data changed by hand on its page: only what changed, lists whole. */
+export interface VacancyEdit {
+  company?: string;
+  title?: string;
+  position?: string;
+  urls?: string[];
+  description?: string;
+  emails?: string[];
+  telegram?: string[];
+  chats?: TelegramChatLink[];
 }

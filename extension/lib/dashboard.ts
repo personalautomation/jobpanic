@@ -11,7 +11,7 @@ import { asksOf, writerOf, addressKey, emailsIn } from '../../shared/mail-addres
 import { type Note, mergeNotes } from '../../shared/notes.ts';
 import { matchAddress } from '../../shared/match.ts';
 import { hostOf, vacancyKey, vacancyLinks } from '../../shared/urls.ts';
-import { type Application, type SessionMeta, analysisIds } from './companion.ts';
+import type { Application, CostRow } from './companion.ts';
 import { type Outcome, type UserOutcome, handInvitedAt } from '../../shared/marks.ts';
 import { type UserMarks, outcomeOf, roundsOf } from './marks-of.ts';
 
@@ -144,16 +144,13 @@ export interface Vacancy {
   marked: boolean;
 }
 
-/** What the browser's copy of the history knows of an analysis's cost. */
-export type CostRow = Pick<SessionMeta, 'id' | 'clientId' | 'costUsd' | 'applicationCostUsd' | 'application' | 'provider'>;
-
 export interface Source {
   /** With the waiting marks. One without a folder yet has the ids of its analyses. */
   applications: Application[];
   analyses: Analysis[];
   /** Of analyses without a folder, by their ids. */
   notes: Record<string, Note[]>;
-  /** The history's rows, for the costs; older backgrounds send none. */
+  /** What each analysis cost, from the browser's copy of the history. */
   costs?: CostRow[];
   /** The user's outcomes and rounds, by the canonical addresses and analysis ids (`lib/duplicates.ts`). */
   outcomes?: UserMarks['outcomes'];
@@ -185,45 +182,47 @@ const newest = <T extends { at: string }>(list: T[]): T | undefined => [...list]
 /** An analysis belongs to the application that lists it, else has its address. The rest with one address and company are one vacancy. */
 export function vacancies({ applications, analyses, notes, costs = [], outcomes = {}, rounds = {} }: Source, now = Date.now()): Vacancy[] {
   const marks = { outcomes, rounds };
-  // Each address's key found once: the matching below compares every analysis with every vacancy. A list's has none: it joins
-  // nothing (vacancyKey).
-  const known = new Map<string, string>();
-  const canon = (u: string) => known.get(u) ?? known.set(u, vacancyKey(u)).get(u)!;
   // The first application that lists the id, or has the address (as a search in their order would find).
   const byId = new Map<string, number>(); // the index of the first application that lists the id
   const byUrl = new Map<string, Application>();
   applications.forEach((a, i) => {
     for (const id of a.sessionIds) if (!byId.has(id)) byId.set(id, i);
-    for (const u of a.urls ?? []) if (canon(u) && !byUrl.has(canon(u))) byUrl.set(canon(u), a);
+    for (const key of (a.urls ?? []).map(vacancyKey)) if (key && !byUrl.has(key)) byUrl.set(key, a); // a list's address has no key: it joins nothing
   });
   const listing = (id?: string) => (id ? byId.get(id) : undefined) ?? Infinity;
   const groups = new Map<Application, Analysis[]>(applications.map((a) => [a, []]));
   const loose: Analysis[][] = [];
+  // Those without an application by the address of their first analysis: one of a list is of several companies.
+  const looseAt = new Map<string, Analysis[][]>();
   for (const x of [...analyses].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
-    const url = x.apart ? '' : canon(x.url);
+    const url = x.apart ? '' : vacancyKey(x.url);
     const app = applications[Math.min(listing(x.id), listing(x.clientId))] ?? (url ? byUrl.get(url) : undefined);
-    const same = !app && url ? loose.find(([y]) => !y!.apart && canon(y!.url) === url && sameCompany(y!.result.vacancy.company, x.result.vacancy.company)) : undefined;
+    const here = looseAt.get(url) ?? [];
+    const same = !app && url ? here.find(([y]) => sameCompany(y!.result.vacancy.company, x.result.vacancy.company)) : undefined;
     if (app) groups.get(app)!.push(x);
     else if (same) same.push(x);
-    else loose.push([x]);
+    else {
+      const own = [x];
+      loose.push(own);
+      if (url) looseAt.set(url, [...here, own]);
+    }
   }
   // An analysis of an original posting found from another one joins that one's vacancy, also without a folder.
-  const origins = (list: Analysis[]) => list.flatMap((y) => (y.sourceUrl && canon(y.sourceUrl) ? [canon(y.sourceUrl)] : []));
+  const origins = (list: Analysis[]) => list.map((y) => (y.sourceUrl ? vacancyKey(y.sourceUrl) : '')).filter(Boolean);
+  const found = new Set(origins(analyses));
   for (const g of [...loose]) {
-    const home = [...groups.values(), ...loose].find((h) => h !== g && g.some((x) => !x.apart && origins(h).includes(canon(x.url))));
+    const pages = g.filter((x) => !x.apart).map((x) => vacancyKey(x.url)).filter((k) => found.has(k));
+    const home = pages.length ? [...groups.values(), ...loose].find((h) => h !== g && origins(h).some((k) => pages.includes(k))) : undefined;
     if (!home) continue;
     home.push(...g);
     home.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     loose.splice(loose.indexOf(g), 1);
   }
   const notesOf = (list: Analysis[], app?: Application) => mergeNotes(...[...list.map((x) => x.id), ...(app?.sessionIds ?? [])].map((id) => (Object.hasOwn(notes, id) ? notes[id] : [])), app?.notes);
-  // A row by its id or clientId, the first one as a search in their order would find.
-  const rowById = new Map<string, CostRow>();
-  for (const r of costs) for (const k of [r.id, r.clientId]) if (k && !rowById.has(k)) rowById.set(k, r);
-  const rowOf = (id: string) => rowById.get(id);
+  const costById = new Map(costs.map((r) => [r.id, r]));
   const all = [
-    ...[...groups].map(([app, list]) => ({ ...vacancy(list, notesOf(list, app), now, marks, app), ...costOf(rowOf, list, app) })),
-    ...loose.map((list) => ({ ...vacancy(list, notesOf(list), now, marks), ...costOf(rowOf, list) })),
+    ...[...groups].map(([app, list]) => ({ ...vacancy(list, notesOf(list, app), now, marks, app), ...costOf(costById, list, app) })),
+    ...loose.map((list) => ({ ...vacancy(list, notesOf(list), now, marks), ...costOf(costById, list) })),
   ];
   const sent = all.filter((x) => x.sent);
   for (const v of all) v.sameCompany = sent.filter((x) => x !== v && sameCompany(x.company, v.company)).length;
@@ -243,17 +242,13 @@ export function vacanciesOf(data: Source, m: Pick<UserMarks, 'outcomes' | 'round
 }
 
 /**
- * The application's cost as the companion counts it (all its analyses, their searches and chats), else the sum of its
- * analyses' own. A manual application without an analysis cost nothing.
+ * Of a vacancy with a folder every analysis it lists, as History counts it (but its manual id, which cost nothing); else of its
+ * analyses. Each with its search and chat; unknown when any of them is.
  */
-function costOf(rowOf: (id: string) => CostRow | undefined, analyses: Analysis[], app?: Application): Pick<Vacancy, 'costUsd' | 'costApprox'> {
-  const own = [...new Set([...analyses.flatMap(analysisIds), ...(app?.sessionIds ?? [])])].filter(Boolean);
-  const found = own.map(rowOf).filter((r): r is CostRow => !!r);
-  const costApprox = found.some((r) => r.provider === 'subscription');
-  const whole = app?.folder ? found.find((r) => r.application && r.applicationCostUsd != null) : undefined;
-  if (whole) return { costUsd: whole.applicationCostUsd, costApprox };
-  if (!analyses.length) return { costUsd: app?.manual && !found.length ? 0 : null, costApprox };
-  return { costUsd: sumCosts(analyses.map((x) => rowOf(x.id)?.costUsd ?? (x.clientId ? rowOf(x.clientId)?.costUsd : undefined))), costApprox };
+function costOf(known: Map<string, CostRow>, analyses: Analysis[], app?: Application): Pick<Vacancy, 'costUsd' | 'costApprox'> {
+  const ids = app?.folder ? app.sessionIds.filter((id) => id !== app.manual) : analyses.map((x) => x.id);
+  if (!ids.length && !app?.manual) return { costUsd: null, costApprox: false };
+  return { costUsd: sumCosts(ids.map((id) => known.get(id)?.costUsd ?? null)), costApprox: ids.some((id) => !!known.get(id)?.approx) };
 }
 
 function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMarks, app?: Application): Omit<Vacancy, 'costUsd' | 'costApprox'> {

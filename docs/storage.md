@@ -38,10 +38,11 @@ How it works:
     file it was (`session-docs.ts`, by the analysis's id and the file's name, its JSON as it was): `meta.json` (provider,
     model, cost, `clientId`, `ahead`, `prompt`…; written last, with its text, in one transaction: **its row is what makes a
     saved analysis**, a folder without one is an analysis cut off, written over by the next of its name), `shown.json`,
-    `source.json` and `source-web.json` (docs/original-posting.md), `hirify.json` (docs/hirify.md). The rule: what is read back to decide goes here; an immutable record of what the model got and gave
+    `source.json` and `source-web.json` (docs/original-posting.md), `hirify.json` (docs/hirify.md), `cost.json` (the price of its chat, and of
+    a call its meta has none for: `companion/src/cost.ts`; so all the analyses are priced without reading a file). The rule: what is read back to decide goes here; an immutable record of what the model got and gave
     stays a file. Of those files some are read back too, never changed: `result.json` (the resume, Telegram, the e-mail
-    draft, the Hirify apply, `/repeat`), `response.json` (the cost of an older analysis, the chat's context), `report.md`
-    (`/repeat`), `chat.json` (the chat's cost and turns). A removal (docs/dashboard.md) forgets the rows of the analyses
+    draft, the Hirify apply, `/repeat`), `response.json` (the chat's context), `report.md`
+    (`/repeat`), `chat.json` (the chat's turns). A removal (docs/dashboard.md) forgets the rows of the analyses
     it moves to `deleted\`. `npm run export` lists them (`sessions`).
   - `vacancy_master` (by the vacancy's id): the template's lines when the copy was made (docs/earlier-applications.md).
   - `letter`: Gmail's message id is the key, so **a letter belongs to one vacancy**; its thread and date as columns, the rest JSON.

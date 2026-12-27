@@ -15,6 +15,7 @@ import { allFolders, findApplication, listApplications } from './applications.ts
 import { FILE, backupOnExit, ownRoot } from './store.ts';
 import { findMatches } from './vacancy-match.ts';
 import { syncSessions } from './session-docs.ts';
+import { readFileCosts } from './cost.ts';
 import { type Problem, errorStack, errorText, isProblem, mergeProblems, messageOf } from '../../shared/problems.ts';
 import { refreshMainUrl } from './main-url.ts';
 import { EXTENSION_ORIGIN, PORT, toWindowsPath } from './config.ts';
@@ -85,7 +86,7 @@ app.use('*', async (c, next) => {
   await inLang(isLang(h) ? h : 'ru', () => next());
 });
 // The user's configuration (docs/config.md) in effect for every request: read again when its file changed.
-app.use('*', async (c, next) => {
+app.use('*', async (_c, next) => {
   useUserConfig();
   await next();
 });
@@ -163,6 +164,7 @@ serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, (i) => {
   if (mine) {
     if (syncSessions(sessionsDirOf(settings)).other)
       startProblem('analyses not forgotten at the start', 'the sessions folder is not the database\'s: no analysis forgotten (npm run root, if it was moved)');
+    else void readFileCosts(sessionsDirOf(settings)).catch((e) => console.warn(`costs of the older analyses not read: ${errorText(e)}`));
   }
   startPreparing(); // the Hirify queue prepared ahead
   followPdfs(); // the PDF of a copy edited after it was accepted

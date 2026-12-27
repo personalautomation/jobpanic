@@ -30,6 +30,7 @@ import { promptPrint } from '../prompt-print.ts';
 import { VERSION } from '../version.ts';
 import { type Folders, type Settings, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, shownFolder, savedAnswer, sessionIdOf, takeForms, jsonOr400, withWindowsFolder, bodyOf } from './common.ts';
 import { metaOf } from '../session-docs.ts';
+import { setChatCost } from '../cost.ts';
 
 /**
  * What we already know about the vacancy of analysis `id`: earlier analyses (`all` matches), its folder with the application
@@ -399,6 +400,7 @@ export function analysisRoutes(app: Hono) {
       const old: SavedTurn[] = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')).turns : [];
       const all = mergeTurns(old, turns.map(savedTurn));
       fs.writeFileSync(file, JSON.stringify({ turns: all }, null, 2));
+      setChatCost(dir, all);
       fs.writeFileSync(
         path.join(dir, 'chat.md'),
         '# Чат в браузере об этом анализе\n' + all.map((t) => `\n## ${t.at} — вопрос\n\n${t.question}\n\n### Ответ (${t.model})\n\n${t.text}\n`).join(''),

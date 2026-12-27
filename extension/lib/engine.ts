@@ -49,7 +49,7 @@ const companion = <T>(s: Settings, path: string, body?: unknown, lang?: Lang): P
     throw e;
   });
 
-async function recall(s: Settings, page: PageCapture, since?: string): Promise<LocalAnswer | null> {
+async function recall(page: PageCapture, since?: string): Promise<LocalAnswer | null> {
   if (tooShort(page)) return null;
   const rows = await store.listVacancies();
   // Found by its address alone, its text another: analysed, then the titles tell (a collision of ids, shared/collision.ts).
@@ -540,7 +540,7 @@ async function readHistory(s: Settings, refresh: boolean): Promise<History> {
   const [saved, outbox, marks, searches] = await Promise.all([store.getHistory(), store.listOutbox(), store.listMarks(), store.listSearches()]);
   const webOf = new Map(searches.map((x) => [x.id, x.parts.web]));
   const known = new Set((saved?.rows ?? []).map((r) => r.clientId));
-  const rows = [...(saved?.rows ?? []), ...outbox.filter((i) => !known.has(i.clientId)).map((i) => queuedRow(i, webOf.get(i.clientId)))].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const rows = [...(saved?.rows ?? []).map((r) => ({ ...r })), ...outbox.filter((i) => !known.has(i.clientId)).map((i) => queuedRow(i, webOf.get(i.clientId)))].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   for (const row of rows) {
     // Always: the applications can be newer than the rows (putApplications).
     const app = vacancyState(saved, rows, marks, row.id);
@@ -599,17 +599,30 @@ async function readDashboard(s: Settings, refresh: boolean, have?: Revision): Pr
     added.add(key);
     applications.push({ ...app, sessionIds: [m.id] });
   }
-  const costs = (saved?.rows ?? []).map(({ id, clientId, costUsd, applicationCostUsd, application, provider }) => ({ id, clientId, costUsd, applicationCostUsd, application, provider }));
+  const costs = saved?.costs ?? [];
   const same = !!rev.analyses && have?.analyses === rev.analyses;
   return { rev, applications, ...(!same && { analyses }), notes: saved?.notes ?? {}, costs, at: saved?.at ?? '', link, waiting: marks.length };
+}
+
+type AnalysisIds = Pick<Analysed, 'id' | 'clientId'>;
+const indexes = new WeakMap<AnalysisIds[], Map<string, AnalysisIds[]>>();
+/** The analyses by either of their ids, made once a list: `vacancyState` is asked for every application of it. */
+function rowsById(list: AnalysisIds[]): Map<string, AnalysisIds[]> {
+  let index = indexes.get(list);
+  if (!index) {
+    indexes.set(list, (index = new Map()));
+    for (const a of list) for (const x of new Set([a.id, a.clientId])) if (x) index.set(x, [...(index.get(x) ?? []), a]);
+  }
+  return index;
 }
 
 /**
  * An analysis's application with the marks waiting for it: each can wait under any id (a session's, a clientId)
  * of this analysis or of the application's others.
  */
-function vacancyState(h: HistoryData | undefined, analyses: Pick<Analysed, 'id' | 'clientId'>[], marks: Mark[], id: string) {
-  const idsOf = (known: string[]) => [...known, ...analyses.filter((a) => [a.id, a.clientId].some((x) => x && known.includes(x))).flatMap((a) => [a.id, a.clientId])];
+function vacancyState(h: HistoryData | undefined, analyses: AnalysisIds[], marks: Mark[], id: string) {
+  const byId = rowsById(analyses);
+  const idsOf = (known: string[]) => [...known, ...known.flatMap((x) => byId.get(x) ?? []).flatMap((a) => [a.id, a.clientId])];
   const own = idsOf([id]);
   const saved = h?.applications.find((a) => a.sessionIds.some((x) => own.includes(x)));
   const all = [...own, ...idsOf(saved?.sessionIds ?? [])];
@@ -826,7 +839,7 @@ async function work(m: EngineRequest): Promise<unknown> {
   setLang(s.uiLanguage);
   return keepAwake<unknown>(() => {
     switch (m.op) {
-      case 'recall': return recall(s, m.page, m.since);
+      case 'recall': return recall(m.page, m.since);
       case 'analyze': return analyzeOnce(s, m.page, m.sourceOf);
       case 'save': return save(m.clientId);
       case 'check': return check(s, m.page, m.since);

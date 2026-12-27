@@ -427,6 +427,21 @@ describe('the search for the original posting', () => {
   });
 });
 
+it('keeps the big reads in memory only while nothing changed them', async () => {
+  const store = await import('./store.ts');
+  const entry = (id: string) => ({ id, clientId: id, url: '', createdAt: '2026-01-01', description: 'x', data: { sessionId: id } }) as never;
+  await store.remember([entry('K1')]);
+  const first = await store.listVacancies();
+  expect(await store.listVacancies()).toBe(first);
+  await store.remember([entry('K2')]);
+  expect((await store.listVacancies()).map((v) => v.id)).toEqual(expect.arrayContaining(['K1', 'K2']));
+  await store.forget(['K1']);
+  expect((await store.listVacancies()).some((v) => v.id === 'K1')).toBe(false);
+  await store.putHistory({ rows: [], applications: [] });
+  await store.putApplications([{ folder: 'f', sessionIds: ['K2'], urls: [], status: 'ready' } as never]);
+  expect((await store.getHistory())!.applications).toHaveLength(1);
+});
+
 describe('history and marks', () => {
   const app = { folder: 'C:\\F', createdAt: '2026', cvFile: 'cv.docx', sessionIds: ['S1', 'S2'], status: 'ready', readyAt: '2026-01-01T00:00:00.000Z' };
   const row = (id: string, createdAt: string, application: string | null) => ({ id, createdAt, application, url: '', title: id, company: '', status: 'ok', applicationStatus: application && 'ready', interviewAt: null, costUsd: 1, applicationCostUsd: 2 });

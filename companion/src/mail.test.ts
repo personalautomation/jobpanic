@@ -13,7 +13,7 @@ import { readAudit } from './audit.ts';
 import { mailAudit } from './mail-audit.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
 import { addressesIn } from '../../shared/mail-address.ts';
-import { type MailRef, TELEGRAM_LETTER, letterFacts, trashWanted } from '../../shared/mail.ts';
+import { TELEGRAM_LETTER, letterFacts, trashWanted } from '../../shared/mail.ts';
 import { putText } from './test-texts.ts';
 
 let root: string;

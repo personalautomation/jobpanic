@@ -135,9 +135,12 @@ it('knows an empty tab, but not one on its way to a page', () => {
 });
 
 it('costs a vacancy as History does: the whole application, else its analyses; unknown when any part is', () => {
-  const row = (id: string, costUsd: number | null, more = {}) => ({ id, costUsd, applicationCostUsd: null, application: null, ...more });
-  // The application's own sum (its chats and searches too), not this analysis alone.
-  expect(one({}, { costs: [row('s1', 0.1, { application: 'f', applicationCostUsd: 0.35, provider: 'subscription' })] })).toMatchObject({ costUsd: 0.35, costApprox: true, application: true, folder: true, marked: true });
+  const row = (id: string, costUsd: number | null, more = {}) => ({ id, costUsd, ...more });
+  // Every analysis the application lists, also one the browser has not.
+  const whole = one({ sessionIds: ['s1', 's2'] }, { costs: [row('s1', 0.1), row('s2', 0.25, { approx: true })] });
+  expect(whole).toMatchObject({ costApprox: true, application: true, folder: true, marked: true });
+  expect(whole.costUsd).toBeCloseTo(0.35);
+  expect(one({ sessionIds: ['s1', 'gone'] }, { costs: [row('s1', 0.1)] }).costUsd).toBeNull();
   const loose = (costs: object[]) => vacancies({ applications: [], analyses: [analysis('a1', 'X', { url: 'https://jobs.com/z' }), analysis('a2', 'X', { url: 'https://jobs.com/z' })], notes: {}, costs } as any, now)[0]!;
   expect(loose([row('a1', 0.1), row('a2', 0.05)]).costUsd).toBeCloseTo(0.15);
   expect(loose([row('a1', 0.1)])).toMatchObject({ costUsd: null, application: false, folder: false });

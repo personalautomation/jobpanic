@@ -8,7 +8,7 @@ import type { CvDiff, SentBefore } from '../../shared/company.ts';
 import { LANG_HEADER, type Lang, getLang, tr } from '../../shared/i18n.ts';
 import type { EmailContact, HirifyApplication, HirifyQueue, EmailDraft, TelegramChatLink, TelegramContact, TelegramThread, TelegramLogin, TelegramSent, TelegramStatus, TextLink } from '../../shared/telegram.ts';
 import type { LetterMeeting, MailAnswer, MailAudit, MailCheck, MailOffer, MailProgress, MailQuestion, MailQuestions, MailRef, MailSearch, MailThread, SavedLetter, VacancyEmail } from '../../shared/mail.ts';
-import type { ManualAdded, ManualApplication, ManualChoice } from '../../shared/manual.ts';
+import type { ManualAdded, ManualApplication, ManualChoice, VacancyEdit } from '../../shared/manual.ts';
 import type { ApplicationStatus, HandMeeting, Mark, Markable, Outcome, Turn } from '../../shared/marks.ts';
 import type { Note } from '../../shared/notes.ts';
 import type { OpenTarget } from '../../shared/open.ts';
@@ -125,7 +125,12 @@ export interface HistoryData {
   applications: Application[];
   /** Of analyses without a vacancy folder, by their ids. */
   notes?: Record<string, Note[]>;
+  /** Of every analysis (the rows are only the newest); an older copy has none. */
+  costs?: CostRow[];
 }
+
+/** What an analysis cost, with its search and chat; null: unknown. `approx`: claude -p's own estimate. */
+export interface CostRow { id: string; costUsd: number | null; approx?: true }
 
 /** The companion is not running (as opposed to its answer with an error), or its answer was lost on the way. */
 export class CompanionOffline extends Error {
@@ -461,17 +466,6 @@ export const telegramContacts = (s: Settings, id: string) =>
   inSession<{ contacts: TelegramContact[]; telegramError: string; sent: TelegramSent[]; caption: string; captionLink?: TextLink; emails: EmailContact[]; drafts: EmailDraft[]; letter: string; link: string }>(s, id, 'telegram', {}, TELEGRAM_MS);
 /** The dashboard's 🗑: the vacancy's folder and every analysis of it move to <root>\\deleted. */
 export const deleteVacancy = (s: Settings, ids: string[]) => request<{ to: string; folder: boolean; sessions: string[] }>(s, '/vacancy/delete', { ...folders(s), ids });
-/** The vacancy's data changed by hand on its page: lists are whole. */
-export interface VacancyEdit {
-  company?: string;
-  title?: string;
-  position?: string;
-  urls?: string[];
-  description?: string;
-  emails?: string[];
-  telegram?: string[];
-  chats?: TelegramChatLink[];
-}
 export const editVacancy = (s: Settings, id: string, edit: VacancyEdit) => inSession<{ application: Application }>(s, id, 'edit', { edit });
 /** The latest messages of the vacancy's linked chats and contacts. */
 export const telegramThreads = (s: Settings, id: string) => inSession<{ threads: TelegramThread[] }>(s, id, 'telegram/messages', {}, TELEGRAM_MS);

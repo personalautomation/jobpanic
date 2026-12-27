@@ -4,22 +4,12 @@
 // Only its application and its text. The folder's name and the resume stay as they are.
 import { tr } from '../../shared/i18n.ts';
 import { addressKey } from '../../shared/mail-address.ts';
-import { type TelegramChatLink, telegramUsername } from '../../shared/telegram.ts';
+import type { VacancyEdit } from '../../shared/manual.ts';
+import { telegramUsername } from '../../shared/telegram.ts';
 import { type Application, type ApplicationRef, readApplication, setVacancyText, updateApplication, vacancyText } from './applications.ts';
 import { isContact } from './mail-contacts.ts';
 import { refreshMainUrl } from './main-url.ts';
 import { autoTelegram } from './telegram-send.ts';
-
-export interface VacancyEdit {
-  company?: string;
-  title?: string;
-  position?: string;
-  urls?: string[];
-  description?: string;
-  emails?: string[];
-  telegram?: string[];
-  chats?: TelegramChatLink[];
-}
 
 const EMAIL = /^[^\s@<>()"',;:]+@[^\s@<>()"',;:]+\.[A-Za-z]{2,}$/;
 const line = (s: string) => s.replace(/\s+/g, ' ').trim();

@@ -5,12 +5,12 @@ import type { Hono } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
 import { renderReport } from '../../../shared/analysis.ts';
 import { type Application, type ApplicationRef, hasAddress, listApplications, updateApplication, vacancyText } from '../applications.ts';
-import { sessionCost } from '../cost.ts';
+import { sessionCosts } from '../cost.ts';
 import { findSession, parseVacancyMd, vacancyGroup } from '../vacancy-match.ts';
-import { sessionText } from '../session-docs.ts';
+import { allMetas, sessionText } from '../session-docs.ts';
 import { canonicalUrl, namesOneJob } from '../../../shared/urls.ts';
 import { type SavedTurn, isSavedTurn, savedTurn } from '../../../shared/chat.ts';
-import { type ManualChoice, isManual } from '../../../shared/manual.ts';
+import { type ManualChoice, type VacancyEdit, isManual } from '../../../shared/manual.ts';
 import { syncUserMarks } from '../user-marks.ts';
 import { isHandMeetings, isOutcome, isTurn, isUserMarks } from '../../../shared/marks.ts';
 import { isNoteChange } from '../../../shared/notes.ts';
@@ -19,7 +19,7 @@ import { sumCosts } from '../../../shared/price.ts';
 import { mailQuestions } from '../mail.ts';
 import { readLetter } from '../mail-save.ts';
 import { autoTelegram } from '../telegram-send.ts';
-import { type VacancyEdit, editVacancy } from '../edit.ts';
+import { editVacancy } from '../edit.ts';
 import { addAddress, joinFolders, joinVacancy, listingFolder, neitherHasFolder } from '../join.ts';
 import { removeVacancy } from '../remove.ts';
 import { addManual } from '../manual.ts';
@@ -29,7 +29,7 @@ import { sentCvDiff } from '../cv-diff.ts';
 import { openFile, openInExplorer } from '../word.ts';
 import type { OpenTarget } from '../../../shared/open.ts';
 import { openPath } from '../open.ts';
-import { listSessions, isSessionId } from '../sessions.ts';
+import { isSessionId, listSessions } from '../sessions.ts';
 import { type Folders, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, savedAnswer, takeForms, inFolderOrder, jsonOr400, withWindowsFolder, withWindowsFolders, folderOfSession, vacancyById, pageFolder, bodyOf } from './common.ts';
 
 /** Every analysis of the vacancy a page is opened by, the one asked for first: its notes can be under any of them. */
@@ -53,13 +53,9 @@ export function vacancyRoutes(app: Hono) {
     const s = await bodyOf<Folders>(c);
     const dir = sessionsDirOf(s);
     if (!fs.existsSync(dir)) return noSessions(c);
-    const costs = new Map<string, number | null>();
-    const costOf = (id: string, meta?: { costUsd?: number }) => {
-      if (!costs.has(id)) costs.set(id, isSessionId(id) ? sessionCost(path.join(dir, id), meta) : null);
-      return costs.get(id)!;
-    };
+    const costs = sessionCosts();
+    const costOf = (id: string) => costs.get(id) ?? null;
     const sessions = listSessions(dir);
-    for (const m of sessions) costOf(m.id, m);
     const listed = new Set(sessions.map((m) => m.id));
     // The application's cost: every analysis of the vacancy (repeats, the original posting's tab) and its searches;
     // null when any of them is unknown, so a partial sum never passes for the total.
@@ -67,16 +63,18 @@ export function vacancyRoutes(app: Hono) {
     const applications = listApplications(rootDirOf(s));
     for (const { folder, app } of applications) {
       if (!app.sessionIds.some((id) => listed.has(id))) continue; // not shown: not priced
-      const costUsd = sumCosts(app.sessionIds.filter((id) => id !== app.manual).map((id) => costOf(id)));
+      const costUsd = sumCosts(app.sessionIds.filter((id) => id !== app.manual).map(costOf));
       const info = { folder: path.basename(folder), noFolder: app.noFolder, status: app.status, interviewAt: app.interviewAt ?? null, rejectedAt: app.rejectedAt ?? null, mail: app.mail, costUsd };
       for (const id of app.sessionIds) byId.set(id, info);
     }
     return c.json({
       applications: withWindowsFolders(applications),
       notes: looseNotes(rootDirOf(s)),
+      // Of every analysis, for the dashboard: the rows are only the newest.
+      costs: allMetas().map(({ id, provider }) => ({ id, costUsd: costOf(id), ...(provider === 'subscription' && { approx: true }) })),
       rows: sessions.map((m) => {
         const a = byId.get(m.id);
-        return { ...m, costUsd: costOf(m.id, m), application: a?.folder ?? null, noFolder: a?.noFolder, applicationStatus: a?.status ?? null, interviewAt: a?.interviewAt ?? null, rejectedAt: a?.rejectedAt ?? null, mail: a?.mail, applicationCostUsd: a?.costUsd ?? null };
+        return { ...m, costUsd: costOf(m.id), application: a?.folder ?? null, noFolder: a?.noFolder, applicationStatus: a?.status ?? null, interviewAt: a?.interviewAt ?? null, rejectedAt: a?.rejectedAt ?? null, mail: a?.mail, applicationCostUsd: a?.costUsd ?? null };
       }),
     });
   });

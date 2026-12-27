@@ -48,7 +48,7 @@
 - History list (☰ in the panel): an analysis made ahead for the Hirify queue and not shown yet is not listed (docs/hirify.md). Each row shows the cost of the application, i.e. all analyses of the vacancy
   (every session in its application; a new analysis of a vacancy that has a folder joins it at once) plus their web searches for the original posting and chats in the browser (`companion/src/cost.ts`, prices in `shared/price.ts`:
   the API price from the response usage, list prices in the file; `≈` = claude -p's own API-equivalent estimate;
-  saved as `costUsd` in the analysis's meta and web search (docs/storage.md), older sessions priced from response.json; no cost shown when any part is unknown). Button
+  saved as `costUsd` in the analysis's meta and web search (docs/storage.md), of those saved before 2026-12-27 the call without a price and the chats were read once from response.json and chat.json, `cost.json`; no cost shown when any part is unknown). Button
   "🎤 Собес" / "Interview" (rows with status applied, or with the mark already set) sets `interviewAt` in the application.
   Rows with a folder but not sent yet (prepared, ready) show "📨 Отклик отправлен" / "Application sent" instead (same action as in the panel); after the click the row gets "🎤 Собес".
   Sent rows (status applied) also have "📂" (`OpenSentButton`): one click opens Explorer on the resume (`/open-folder`, clipboard untouched,

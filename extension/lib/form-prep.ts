@@ -301,7 +301,7 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
   const done = new Set(rows.filter((r) => idsOf(r).some((id) => closed.has(id))).flatMap(keysOf));
   let passed: ((url: string) => boolean) | undefined; // asks the companion: only once one passes the score
   const out = [];
-  for (const row of rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
+  for (const row of [...rows].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
     const keys = keysOf(row);
     if (keys.some((k) => taken.has(k))) continue;
     // Tried already and no form found: the older analyses of the vacancy are not tried one by one after it.

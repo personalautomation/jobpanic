@@ -8,6 +8,7 @@ import type { PostProcessed } from '../../shared/analysis.ts';
 import { RULES_DIR, WIN_HOME, ruleFile, toWindowsPath } from './config.ts';
 import { type PageCapture, type Rules, isLocalRule } from '../../shared/prompt.ts';
 import { tr } from '../../shared/i18n.ts';
+import { rawCost } from '../../shared/price.ts';
 import { vacancyMd } from './vacancy-match.ts';
 import { allMetas, sessionDoc, setSessionDoc, setSessionText } from './session-docs.ts';
 import { write } from './store.ts';
@@ -118,7 +119,7 @@ export function saveSession(i: SessionInput): { id: string; dir: string } {
     template: i.processed?.template,
     error: i.error,
     sourceOf: i.sourceOf,
-    costUsd: i.costUsd ?? undefined,
+    costUsd: i.costUsd ?? rawCost(i.raw) ?? undefined, // a failed call too, when its answer came
     clientId: i.clientId,
     ...(i.ahead && { ahead: true }),
     ...(i.apart && { apart: true }),

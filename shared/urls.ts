@@ -74,12 +74,35 @@ export const sameLink = (a: string, b: string) => {
 /** The link as sent to people (in the application's message or letter): without the role marker. */
 export const withoutRole = (url: string) => (/^https:\/\/(?:[\w-]+\.)*linkedin\.com\/(?:posts|feed\/update)\//.test(url) ? url.replace(/#role=[^#]*$/, '') : url);
 
+/** `read` of an address, once an address while the user's rules stay the same: it costs regular expressions, and the dashboard,
+ * the marks and the repeats ask for the same few thousand again and again. */
+function onceByRules(read: (url: string) => string): (url: string) => string {
+  const known = new Map<string, string>();
+  let rules: UrlRule[] | undefined;
+  let made = '';
+  return (url) => {
+    const now = config().urlRules;
+    if (now !== rules) {
+      const text = JSON.stringify(now ?? []); // the configuration read again is another object, mostly with the same rules
+      if (text !== made) known.clear();
+      made = text;
+      rules = now;
+    }
+    let key = known.get(url);
+    if (key === undefined) {
+      if (known.size > 20_000) known.clear();
+      known.set(url, (key = read(url)));
+    }
+    return key;
+  };
+}
+
 /**
  * LinkedIn job id when present (search view and job page agree); elsewhere origin + path + the query
  * parameters that identify the job (see jobParams). Its own result gives itself: saved keys, which older
  * rules may have made, are compared by the current ones.
  */
-export function canonicalUrl(url: string): string {
+export const canonicalUrl = onceByRules((url) => {
   if (url.startsWith('linkedin:') || url.startsWith('gmail:')) return url;
   try {
     const u = new URL(url);
@@ -121,7 +144,7 @@ export function canonicalUrl(url: string): string {
     // No usable URL: never equal to anything, so two URL-less vacancies are not "the same".
     return '';
   }
-}
+});
 
 /** The key a rule of the id's place gives (idParam: the path and that parameter; idPath: the path up to that part), else '' (the
  * parameter or the part is not in this address). */
@@ -288,7 +311,7 @@ export function namesOneJob(url: string): boolean {
 
 /** The key that finds a vacancy: the address's canonical key when it names one vacancy, else '' (a list's address is kept in
  * a folder but never finds a repeat, a folder, a group, a row or a Hirify item: it would join every vacancy shown there). */
-export const vacancyKey = (url: string): string => (namesOneJob(url) ? canonicalUrl(url) : '');
+export const vacancyKey = onceByRules((url) => (namesOneJob(url) ? canonicalUrl(url) : ''));
 
 export function hostOf(url: string): string {
   try {

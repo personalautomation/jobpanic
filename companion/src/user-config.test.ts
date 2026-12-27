@@ -3,7 +3,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { config, setConfig } from '../../shared/config.ts';
-import { DEFAULT_CONFIG } from '../../shared/default-config.ts';
 
 const m = vi.hoisted(() => ({ root: '' }));
 vi.mock('./saved-settings.ts', () => ({ savedSettings: () => ({ rootDir: m.root }) }));

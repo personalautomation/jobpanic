@@ -164,7 +164,26 @@ export const listVacancyIds = () => listIds('vacancies');
 export const listOutboxIds = () => listIds('outbox');
 export const listContextIds = () => listIds('contexts');
 
-export const listVacancies = () => tx<Analysed[]>('readonly', (s) => s.vacancies.getAll(), 'analyses');
+/**
+ * A big part of the memory, read again only when it changed (`Revision`): a status, a repeat, a page each ask for it, and
+ * taking it out of the database again costs more than all the rest. One object for all: never changed by who reads it.
+ */
+function kept<T>(what: string, versionOf: (r: Revision) => string, request: (s: Stores) => IDBRequest<T>): () => Promise<T> {
+  let last: { version: string; value: T } | undefined;
+  return async () => {
+    let now: typeof last;
+    await tx('readonly', (s) =>
+      then(s.kv.get('revision'), (r?: Revision) => {
+        const version = r ? versionOf(r) : '';
+        if (version && last?.version === version) now = last;
+        else then(request(s), (value) => (now = { version, value }));
+      }), what);
+    last = now;
+    return now!.value;
+  };
+}
+
+export const listVacancies = kept<Analysed[]>('analyses', (r) => r.analyses, (s) => s.vacancies.getAll());
 export const getAnswer = (id: string) => tx<MemoryEntry['data'] | undefined>('readonly', (s) => s.answers.get(id));
 export const listAnswers = () => tx<MemoryEntry['data'][]>('readonly', (s) => s.answers.getAll(), 'answers');
 export const listOutbox = () => tx<Handoff[]>('readonly', (s) => s.outbox.getAll());
@@ -289,7 +308,7 @@ export const putApplications = (changed: Application[], settled: Mark[] = []) =>
         s.kv.put({ rows: [], at: '', ...h, applications: [...changed, ...(h?.applications ?? []).filter((a) => !folders.has(a.folder))] }, 'history'));
   });
 
-export const getHistory = () => tx<(HistoryData & { at: string }) | undefined>('readonly', (s) => s.kv.get('history'), 'history');
+export const getHistory = kept<(HistoryData & { at: string }) | undefined>('history', (r) => `${r.id} ${r.at}`, (s) => s.kv.get('history'));
 /** Each sync brings it: the same as before changes only its time. */
 export const putHistory = (h: HistoryData) =>
   tx('readwrite', (s) => {

@@ -5,8 +5,8 @@ function, over the engine's `dashboard`: the copies of the applications with the
 the start and when the user comes back, and `/mail/questions` (no check, nothing paid).
 - Every vacancy is one row of a table, two lines at most (the user's decision: neither tall rows nor one column per fact, and never a horizontal
   scroll: the least important columns are hidden on narrower screens, under 720px the rows are blocks), which opens its page. A click on the company
-  lists all its vacancies (`sameCompany`), "+N откликов" = the other ones sent to it. Columns include its cost (`costOf`: the application's `applicationCostUsd` from the browser's
-  copy of `/history`, else the sum of its analyses'; `?` when any is unknown) and its actions, icons in one column (the three marks, 📂 the folder, 📄 the resume for one
+  lists all its vacancies (`sameCompany`), "+N откликов" = the other ones sent to it. Columns include its cost (`costOf`: every analysis its application lists, else its own analyses, by `costs` in the browser's
+  copy of `/history`, which has all of them, not only History's newest 50; `?` when any is unknown) and its actions, icons in one column (the three marks, 📂 the folder, 📄 the resume for one
   without an application, or with only its row, not sent (`noFolder`: docs/vacancies.md); the last two need the companion). Under the list: what the rows shown cost together. An analysis belongs to the application that lists it, else has its address; the
   rest are one vacancy only with the same address and company (an address can be of a list of jobs: none may be hidden), or when one is
   the original posting found from another (its `source.json`, `sourceUrl`).
@@ -131,3 +131,5 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   its own application changed). A page says which revision it has (`have`), and the background sends only the parts that changed (the analyses,
   the big part, have their own); a sync that brought the same history changes nothing. `vacanciesOf` keeps the list worked out from the same data. A new write to a
   store that `readDashboard` reads must call `touch`, or the pages go on showing the old.
+  By the same revision the background keeps the analyses and the history in its memory (`kept` in lib/store.ts), read from
+  IndexedDB again only once it changed: what they return is one object for all who read it, never to be changed (a list is copied before it is sorted).
