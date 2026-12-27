@@ -152,13 +152,19 @@ export function recordForms(): void {
     const starts = !r.startedAt && (start || fields.some((f) => f.byUser));
     if (starts) r.startedAt = new Date().toISOString();
     if (r.startedAt && (changed || starts)) send(r);
-    if (plan && found.some((f) => !tried.has(f.field.key) && !onlyAsked(f) && preparedFor(plan!, f.field))) void fill().catch(failed);
+    if (found.some((f) => !onlyAsked(f) && untried(f))) void fill().catch(failed);
   }
 
   /** Filled in without being asked: what the form marks as required (the user's decision, 2026-12-25), files (the resume goes in) and the pay (the user's decision, 2026-12-27). */
   const always = ({ field }: Found) => field.required || field.type === 'file' || isPay(field);
   /** Filled in only when asked: any other field that is empty. */
   const onlyAsked = (f: Found) => !always(f) && !hasAnswer(f.field.answer);
+
+  /** What was prepared for the field and not tried yet; nothing for an optional one not known, unless it is the resume's (no mark; not `tried`: it may become required). */
+  const untried = ({ field }: Found) => {
+    const p = plan && !tried.has(field.key) ? preparedFor(plan, field) : undefined;
+    return p && (p.answer !== null || field.required || p.key === resumeField) ? p : undefined;
+  };
 
   /** «✍ Вставить» beside the optional fields that are empty and have an answer. */
   function offer() {
@@ -203,10 +209,8 @@ export function recordForms(): void {
           if (!port || !onVacancy) return;
           // Not `tried`: another answer may make it required.
           if (onlyAsked(f) && !chosen.delete(f.field.key)) continue;
-          const p = plan && !tried.has(f.field.key) ? preparedFor(plan, f.field) : undefined;
+          const p = untried(f);
           if (!p) continue;
-          // Not known, optional: no mark, and not `tried`, as it may become required.
-          if (p.answer === null && !f.field.required && p.key !== resumeField) continue;
           tried.add(f.field.key);
           did = true;
           if (hasAnswer(f.field.answer) && !keepEmail(f, p.answer)) continue; // the site's own, a parsed resume, or the user's
