@@ -109,7 +109,7 @@ For a vacancy with a resume made from it and a score (yours, else the model's) o
   a press of a form's button are saved with the form, on your computer (address without query values but an operation's name, method, status, size,
   names of form fields and files; never values or answers), to learn later how each site sends an application. Nothing is changed or blocked.
 - *Side panel, storage, unlimited storage*: to show the analysis and keep its copy in your browser.
-- *Alarms*: every 10 minutes the background looks for new analyses whose form is to be prepared (above).
+- *Alarms*: every 10 minutes the background looks for new analyses whose form is to be prepared (above), and for a newer build of itself in the folder on your computer.
 
 The phone's own app (optional, `android/`, docs/android.md), installed by you from your companion:
 - *Accessibility* (a service you turn on yourself in the phone's settings): it shows ✍ over Chrome; only when you tap it

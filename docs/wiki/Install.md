@@ -59,4 +59,5 @@ Optional, the phone's own app (fills the forms in Chrome on the phone, and says 
 ## Updates
 
 Download the new zip and replace the folder's content (or `git pull` and build again); the panel then shows
-**⟳ Update**. The companion: replace its files and `systemctl --user restart jobpanic-companion`.
+**⟳ Update**. The companion: replace its files and `systemctl --user restart jobpanic-companion`; do it before building
+the extension: a build you make waits in `extension-next` until the running companion puts it in place.

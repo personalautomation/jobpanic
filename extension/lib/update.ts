@@ -1,6 +1,7 @@
 // A new build of the extension taking the place of the one that runs, with as little lost as Chrome allows: the build waits
 // beside it (companion/src/extension-update.ts), goes in when nothing is at work, and the pages open then come back.
 import { request } from './companion.ts';
+import { ON_PHONE } from './platform.ts';
 import { loadSettings } from './settings.ts';
 import { UNFINISHED, isBusy } from './unfinished.ts';
 import { CODE } from './version.ts';
@@ -11,20 +12,29 @@ export interface Build { buildId: string; background: string; pages: Record<stri
 export interface Latest { build: Build; staged: boolean }
 
 const ownBuild = async (): Promise<Build> => (await fetch(browser.runtime.getURL('/build.json' as '/sidepanel.html'), { cache: 'no-store' })).json();
-const askThere = async <T>(path: string, build: string): Promise<T> => {
+const askThere = async <T>(path: string, build: string, timeoutMs = 15_000): Promise<T> => {
   const s = await loadSettings();
-  return request<T>(s, path, { rootDir: s.rootDir, build }, undefined, 15_000, false);
+  return request<T>(s, path, { rootDir: s.rootDir, build }, undefined, timeoutMs, false);
 };
 
-/** The newest build there is; without the companion, the one in the folder. */
+const code = ({ background, pages }: Build) => JSON.stringify([background, pages]);
+
+/**
+ * The newest build there is; without the companion, the one in the folder. One that changed no page nor the background (only
+ * a script put into sites, read from the disk each time) needs no reload: it goes in at once.
+ */
 export async function latestBuild(): Promise<Latest> {
   const own = await ownBuild();
+  if (ON_PHONE) return { build: own, staged: false };
   const { next } = await askThere<{ next: Build | null }>('/extension/next', own.buildId).catch(() => ({ next: null }));
-  return next ? { build: next, staged: true } : { build: own, staged: false };
+  if (!next) return { build: own, staged: false };
+  if (code(next) !== code(own)) return { build: next, staged: true };
+  await applyStaged();
+  return { build: next, staged: false };
 }
 
 /** The waiting build into the folder Chrome loads. Throws when the companion is off: then all stays as it is. */
-export const applyStaged = async (): Promise<void> => void (await askThere('/extension/apply', (await ownBuild()).buildId));
+export const applyStaged = async (): Promise<void> => void (await askThere('/extension/apply', (await ownBuild()).buildId, 60_000));
 
 const PLACE = 'placeBeforeUpdate';
 interface Place { session: Record<string, unknown>; tabs: { id?: number; url: string; windowId: number; index: number; active: boolean; pinned: boolean }[] }

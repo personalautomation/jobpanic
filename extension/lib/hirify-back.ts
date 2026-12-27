@@ -34,12 +34,13 @@ export async function backAfterSent(): Promise<void> {
     const k = backKey(tabId);
     const back = (await browser.storage.session.get(k))[k] as HirifyBack | undefined;
     if (!back) return;
-    const hirify = await browser.tabs.get(back.tabId).catch(() => null);
-    if (!hirify) return; // the window was closed: the tab stays
+    // An update of the extension opens the window again, as another tab (lib/update.ts).
+    const hirify = (await browser.tabs.get(back.tabId).catch(() => null)) ?? (await browser.tabs.query({})).find((t) => t.url?.startsWith(browser.runtime.getURL('/hirify.html')));
+    if (!hirify?.id) return; // the window was closed: the tab stays
     const url = (await browser.tabs.get(tabId).catch(() => null))?.url ?? '';
     await browser.storage.session.remove(k);
     await new Promise((r) => setTimeout(r, 500)); // the button's ✓ seen
-    await browser.tabs.update(back.tabId, { active: true });
+    await browser.tabs.update(hirify.id, { active: true });
     await browser.windows.update(hirify.windowId, { focused: true }).catch((e) => logProblem('Hirify window not focused', e));
     // Told once it is in front: its flash is seen from the start.
     await browser.storage.session.set({ [SENT_BACK]: { slug: back.slug, at: Date.now(), url } satisfies SentBack });

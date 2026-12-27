@@ -16,6 +16,9 @@ it('a new build waits beside the running one and takes its place when asked', ()
   expect(nextBuild(root, '1')).toBeNull();
   put('extension-next', { 'build.json': '{"buildId":"2"}', 'background.js': 'new', 'chunks/a-2.js': 'new' });
   expect(nextBuild(root, '1')).toEqual({ buildId: '2' });
+  put('extension', { 'build.json': '{"buildId":"3"}' });
+  expect(nextBuild(root, '3')).toBeNull(); // an older one is no update
+  put('extension', { 'build.json': '{"buildId":"1"}' });
   // Another folder's extension (the test Chrome) is offered nothing and changes nothing.
   expect(applyNext(root, 'other')).toBe(false);
   expect(fs.readFileSync(path.join(root, 'extension/background.js'), 'utf8')).toBe('old');

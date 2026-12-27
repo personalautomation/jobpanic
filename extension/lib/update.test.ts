@@ -72,6 +72,14 @@ it('updates by itself only with a build waiting, no page open and nothing at wor
   expect(reload).toHaveBeenCalledOnce();
 });
 
+it('a build that changed only a script put into sites goes in at once, without a reload', async () => {
+  const { latestBuild } = await import('./update.ts');
+  next = { buildId: '2', background: 'old', pages: {} };
+  expect(await latestBuild()).toMatchObject({ staged: false, build: { buildId: '2' } });
+  expect(asked).toEqual(['/extension/next', '/extension/apply']);
+  expect(reload).not.toHaveBeenCalled();
+});
+
 it('without the companion the build in the folder is the newest, and nothing is applied', async () => {
   const { applyStaged, latestBuild, updateQuietly } = await import('./update.ts');
   next = 'off';

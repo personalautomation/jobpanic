@@ -13,10 +13,10 @@ const readBuild = (dir: string): { buildId: string } | null => {
   }
 };
 
-/** The build waiting for the extension that runs `running`; an extension loaded from another folder (tests) has none. */
+/** The newer build (the ids are times) waiting for the extension that runs `running`; an extension loaded from another folder (tests) has none. */
 export function nextBuild(root: string, running: string) {
   const next = readBuild(path.join(root, 'extension-next'));
-  return next && next.buildId !== running && readBuild(path.join(root, 'extension'))?.buildId === running ? next : null;
+  return next && next.buildId > running && readBuild(path.join(root, 'extension'))?.buildId === running ? next : null;
 }
 
 /** False: nothing waits. build.json goes last, so a copy cut off is offered and made again. */

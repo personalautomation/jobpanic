@@ -1,4 +1,4 @@
-import { reloadExtension } from './update.ts';
+import { BuildBadge } from './BuildBadge.tsx';
 import { useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
 import { problemLine } from '../../shared/problems.ts';
@@ -31,7 +31,7 @@ export function ErrorBanner({ message, reload, small }: { message: string; reloa
     <div className={small ? 'banner error small' : 'banner error'}>
       {message}
       <div className="sub row">
-        {reload && <button className="primary" onClick={() => void reloadExtension()}>⟳ {tr('Обновить', 'Update')}</button>}
+        {reload && <BuildBadge onlyStale />}
         <CopyForClaude />
       </div>
     </div>
