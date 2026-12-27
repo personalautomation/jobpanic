@@ -41,7 +41,7 @@ const ENDINGS = new Set(
   'inc incorporated llc llp ltd limited plc corp corporation co company gmbh ag kg se sa sas sarl srl spa lda unipessoal bv nv ab as oy aps sl slu group grupo gruppe holding holdings'.split(' '),
 );
 
-const wordsOf = (name: string): string[] =>
+export const wordsOf = (name: string): string[] =>
   name.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[.'’]/g, '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 
 /**
@@ -100,10 +100,15 @@ export function sameCompany(a: string, b: string): boolean {
   return !!x.main && !!y.main && (x.main === y.main || x.short === y.main || x.main === y.short);
 }
 
+/** The last text's words: a letter is asked about every vacancy, one after another, and a long text takes about 0.3 ms. */
+let last = { text: '', words: '  ' };
+
 /** Whether the text has these words in this order, whatever is between them: case, accents and punctuation do not count. */
 export function mentions(text: string, words: string): boolean {
   const wanted = wordsOf(words).join(' ');
-  return !!wanted && ` ${wordsOf(text).join(' ')} `.includes(` ${wanted} `);
+  if (!wanted) return false;
+  if (last.text !== text) last = { text, words: ` ${wordsOf(text).join(' ')} ` };
+  return last.words.includes(` ${wanted} `);
 }
 
 /** "cambium" of Cambium Assessment; '' when it may be no name. Many are ordinary words (Global, First): see companion/src/mail-contacts.ts. */
