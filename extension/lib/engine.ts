@@ -4,7 +4,7 @@
 import { emailsIn, unmasked } from '../../shared/mail-address.ts';
 import { syncUserData } from './user-data.ts';
 import Anthropic from '@anthropic-ai/sdk';
-import { type ModelResult, renderReport, resultSchema } from '../../shared/analysis.ts';
+import { type ModelResult, renderReport, resultSchema, verdictsOf } from '../../shared/analysis.ts';
 import { builtInRule, editRules, keepConfig, loadUserConfig, storedConfig } from './user-config.ts';
 import { config } from '../../shared/config.ts';
 import { boardCandidates } from './boards.ts';
@@ -571,7 +571,7 @@ function readAnalyses(rev: string) {
     const analyses = (rows as MemoryEntry[]).flatMap(({ id, clientId, url, apart, createdAt, ahead, shownAt, description }) => {
       if (ahead && !shownAt) return [];
       const a = answerOf.get(id);
-      return a ? [{ id, clientId, url, ...(apart && { apart }), createdAt, result: a.result, template: a.template, sourceUrl: a.source?.status === 'found' ? a.source.url : undefined, emails: emailsIn(unmasked(description)) }] : [];
+      return a ? [{ id, clientId, url, ...(apart && { apart }), createdAt, result: verdictsOf(a.result), template: a.template, sourceUrl: a.source?.status === 'found' ? a.source.url : undefined, emails: emailsIn(unmasked(description)) }] : [];
     });
     return { rows: rows.map(({ id, clientId }) => ({ id, clientId })), analyses };
   })();

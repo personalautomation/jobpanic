@@ -133,5 +133,6 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   its own application changed). A page says which revision it has (`have`), and the background sends only the parts that changed (the analyses,
   the big part, have their own); a sync that brought the same history changes nothing. `vacanciesOf` keeps the list worked out from the same data. A new write to a
   store that `readDashboard` reads must call `touch`, or the pages go on showing the old.
+  Of each analysis the pages get only the vacancy and the yes or no of its answers (`verdictsOf` in shared/analysis.ts: a tenth of all of it).
   By the same revision the background keeps the analyses and the history in its memory (`kept` in lib/store.ts), read from
   IndexedDB again only once it changed: what they return is one object for all who read it, never to be changed (a list is copied before it is sorted).

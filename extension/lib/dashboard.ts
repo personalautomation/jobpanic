@@ -1,6 +1,6 @@
 // Every vacancy with what is known about it, for the dashboard. Made in the browser from its own copies, so it works
 // without the companion.
-import { type AnalysisResult, type QuestionId, type Template, answerOf, appTemplate, failedFilters, strengthIds } from '../../shared/analysis.ts';
+import { type QuestionId, type Template, type Verdicts, appTemplate, failedFilters, strengthIds } from '../../shared/analysis.ts';
 import { type UserConfig, config, notMineId } from '../../shared/config.ts';
 import { sameCompany } from '../../shared/company.ts';
 import { type MailKind, type MailRef, TELEGRAM_CHAT } from '../../shared/mail.ts';
@@ -58,7 +58,7 @@ export interface Analysis {
   /** Kept apart (a collision of ids): its address groups it with nothing. */
   apart?: boolean;
   createdAt: string;
-  result: AnalysisResult;
+  result: Verdicts;
   template: Template;
   /** The original posting found from it (its `source.json`): an analysis of that page is the same vacancy. */
   sourceUrl?: string;
@@ -360,7 +360,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     analysed: !!main,
     ...(analyses.length && { analysedAt: analyses.map((x) => x.createdAt).sort()[0] }),
     failed,
-    focus: main ? strengthIds().filter((id) => answerOf(main.result, id)?.answer === 'yes') : [],
+    focus: main ? strengthIds().filter((id) => main.result.answers[id]?.answer === 'yes') : [],
     site: hostOf(main?.url.startsWith('linkedin:') ? 'https://linkedin.com' : (main?.url ?? app?.urls?.[0] ?? '')),
     links: vacancyLinks(app, ...analyses.map((x) => x.url)),
     sameCompany: 0,

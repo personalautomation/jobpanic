@@ -93,6 +93,19 @@ const LEGACY: Record<QuestionId, (r: AnalysisResult) => Answer | undefined> = {
 };
 
 /** An answer, also of an older session that kept it elsewhere. */
+/**
+ * What the lists of vacancies need of an analysis: the vacancy and each answer's yes or no, without the justifications and
+ * quotes (a tenth of its size: a page of the dashboard or of the Hirify window gets every analysis there is).
+ */
+export interface Verdicts {
+  vacancy: Pick<AnalysisResult['vacancy'], 'title' | 'company' | 'location'>;
+  answers: Record<QuestionId, Pick<Answer, 'answer'>>;
+}
+export const verdictsOf = (r: AnalysisResult): Verdicts => ({
+  vacancy: { title: r.vacancy.title, company: r.vacancy.company, location: r.vacancy.location },
+  answers: Object.fromEntries(allAnswers(r).map(([id, { answer }]) => [id, { answer }])),
+});
+
 export const answerOf = (r: AnalysisResult, id: QuestionId): Answer | undefined => r.answers[id] ?? LEGACY[id]?.(r);
 
 /** Every answer with its id, those an older session kept elsewhere too (its joined q7 left out). */
@@ -241,7 +254,7 @@ export const templateLabel = (t: Template): string =>
 export const failedText = (failed: QuestionId[]): string => `${tr('Не пройдены фильтры', 'Failed filters')}: ${failed.map(lineNumber).join(', ')}`;
 
 /** The filters that fail the vacancy and said no. */
-export function failedFilters(r: AnalysisResult): QuestionId[] {
+export function failedFilters(r: Pick<Verdicts, 'answers'>): QuestionId[] {
   return config().filters.filter((f) => (f.fails || f.notMine) && r.answers[f.id]?.answer === 'no').map((f) => f.id);
 }
 
