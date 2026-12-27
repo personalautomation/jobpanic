@@ -41,6 +41,7 @@ interface Place { session: Record<string, unknown>; tabs: { id?: number; url: st
 
 /** Reloads the extension. Chrome closes its pages and empties storage.session: both are kept for `restorePlace`. */
 export async function reloadExtension(): Promise<void> {
+  if (ON_PHONE) return browser.runtime.reload(); // the page alone
   const { [UNFINISHED]: _, ...session } = await browser.storage.session.get(null);
   const mine = browser.runtime.getURL('/' as '/sidepanel.html');
   const tabs = (await browser.tabs.query({}))

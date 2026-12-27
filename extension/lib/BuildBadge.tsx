@@ -13,9 +13,10 @@ const PAGE = location.pathname.replace(/^\//, '');
  * This page's code against the newest build (lib/update.ts). "⟳ Update"
  * only when it matters here: the background or the manifest changed (the whole extension is reloaded), or this page's own
  * code did (only the page is). It waits for the background's work to end; a second click does not. A build that changed only other pages offers nothing. `onlyStale`: nothing else is shown
- * (lib/mount.tsx puts it in a corner of every page without a badge of its own).
+ * (lib/mount.tsx puts it in a corner of every page without a badge of its own). `always`: the button whatever the build, to
+ * reload the extension (an error banner: only that helps).
  */
-export function BuildBadge({ onlyStale = false }: { onlyStale?: boolean }) {
+export function BuildBadge({ onlyStale = false, always = false }: { onlyStale?: boolean; always?: boolean }) {
   const [latest, setLatest] = useState<Latest | null | undefined>(undefined);
   const [waiting, setWaiting] = useState(false);
   const [failed, setFailed] = useState('');
@@ -30,7 +31,8 @@ export function BuildBadge({ onlyStale = false }: { onlyStale?: boolean }) {
   const mine = buildTime(BUILD_ID);
   const build = latest?.build;
   const when = build ? buildTime(build.buildId) : '';
-  const extension = old || (!!build?.background && build.background !== BACKGROUND);
+  const changed = !!build?.background && build.background !== BACKGROUND;
+  const extension = always || old || changed;
   const page = !!build?.pages?.[PAGE] && build.pages[PAGE] !== CODE;
   const update = async (now: boolean) => {
     setFailed('');
@@ -59,8 +61,10 @@ export function BuildBadge({ onlyStale = false }: { onlyStale?: boolean }) {
             ? tr('Фоновый процесс ещё работает (анализ, чат или формы): обновлю, когда закончит. Нажмите ещё раз, чтобы не ждать.', 'The background is still at work (an analysis, a chat or forms): it is updated when that ends. Click again not to wait.')
             : old
             ? tr('Фоновый процесс расширения ещё старый. Нажмите, чтобы перезагрузить расширение.', 'The extension background is still old. Click to reload the extension.')
-            : extension
+            : changed
               ? tr(`В сборке ${when} изменился фоновый процесс. Нажмите, чтобы перезагрузить расширение.`, `Build ${when} changed the background. Click to reload the extension.`)
+              : extension
+              ? tr('Нажмите, чтобы перезагрузить расширение.', 'Click to reload the extension.')
               : tr(`В сборке ${when} изменился код этой страницы. Нажмите, чтобы перезагрузить её.`, `Build ${when} changed this page's code. Click to reload it.`))
         }
         onClick={() => void update(waiting)}

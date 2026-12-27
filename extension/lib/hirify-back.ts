@@ -24,8 +24,8 @@ export const keepBack = (tabId: number, back: HirifyBack) =>
   browser.storage.session.set({ [backKey(tabId)]: back }).catch((e) => logProblem('Hirify back not kept', e));
 
 /**
- * After the application is sent or marked sent in this panel: when its tab was opened from the Hirify window, and that window is still
- * open, the window is told, brought back, and this tab closed. Otherwise nothing.
+ * After the application is sent or marked sent in this panel: when its tab was opened from the Hirify window, and that window (or another
+ * Hirify one) is open, the window is told, brought back, and this tab closed. Otherwise nothing.
  */
 export async function backAfterSent(): Promise<void> {
   const tabId = Number(new URLSearchParams(location.search).get('tabId')) || undefined;

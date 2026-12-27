@@ -137,8 +137,8 @@ export class CompanionOffline extends Error {
   readonly expected = true; // for the log of problems
 }
 
-/** The logs' own: they would log themselves again and again. */
-const LOGS = ['/problems', '/perf'];
+/** The logs' own would log themselves again and again; a new build is asked for each minute, with the companion off too. */
+const LOGS = ['/problems', '/perf', '/extension/next'];
 
 /** For the log: the same for every session, whose id is kept apart. */
 function routeOf(path: string): { route: string; sessionId?: string } {

@@ -31,7 +31,7 @@ export function ErrorBanner({ message, reload, small }: { message: string; reloa
     <div className={small ? 'banner error small' : 'banner error'}>
       {message}
       <div className="sub row">
-        {reload && <BuildBadge onlyStale />}
+        {reload && <BuildBadge always />}
         <CopyForClaude />
       </div>
     </div>

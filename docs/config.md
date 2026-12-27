@@ -18,7 +18,7 @@ installing it again) is another extension with empty storage: «Сохранит
 leaves everything of `storage.local` and IndexedDB with the companion (`~/.config/jobpanic/browser-backup.json`, 600, never in
 the synced root), and the new one takes it back at its install and deletes the file (`lib/transfer.ts`; no wizard then).
 The companion always lets that id in (`OUR_ORIGIN` in server.ts), besides those in `allowed-origins.json`; `JOBPANIC_EXTENSION_IDS`, when set, replaces both (tests). `scripts/copy-win.sh` copies the
-build into the root folder set in the settings (into `extension-next`, docs/updates.md): a new root means loading the extension from its `extension` folder.
+build into the root folder set in the settings (into `extension` the first time, then into `extension-next`: docs/updates.md): a new root means loading the extension from its `extension` folder.
 
 What stays in `rules/*.md`: how to answer (format of a justification, quotes, the score, red flags and unique fit,
 step A–E): generic, the same for everybody. What leaves `rules/`: everything about this one candidate (profile, what roles
