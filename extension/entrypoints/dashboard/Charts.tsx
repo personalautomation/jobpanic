@@ -10,11 +10,13 @@ export const DAYS = 14;
 
 /** Those sent longer ago than this have mostly had their answer (44 of the first 47 came within it): only their shares say how it goes. */
 const SETTLED_DAYS = 14;
-/** Whole days since it was sent. */
-const silentFor = (v: Vacancy) => Math.floor((Date.now() - Date.parse(v.appliedAt ?? v.last.at)) / DAY);
 
 /** How the ended ones are drawn in the funnel: a refusal red, silence hatched, an offer green, the rest grey. */
 const endColor = (r: Resolution) => (r === 'rejected' ? 'no' : r === 'silent' ? 'silent' : r === 'offer' ? 'yes' : 'other');
+
+/** A part of a row's bar: its colour, how many and what they are. */
+interface Part { cls: string; n: number; what: string }
+const total = (parts: Part[]) => parts.reduce((n, p) => n + p.n, 0);
 
 /** A row of the funnel: what dropped out at it (left of the zero line) and what went on (right). */
 interface Row {
@@ -24,9 +26,9 @@ interface Row {
   share: string;
   round?: boolean;
   /** Left: those that stopped here, by how (an offer is no stop: it is on the right, in green). */
-  left: { cls: string; n: number; what: string }[];
+  left: Part[];
   /** Right: those that went on to the next row, an offer, and those still here (lighter). */
-  right: { cls: string; n: number; what: string }[];
+  right: Part[];
 }
 
 /**
@@ -45,8 +47,7 @@ export function Funnel({ list }: { list: Vacancy[] }) {
     RESOLUTIONS.filter((r) => r !== 'offer' && ended[r]).map((r) => ({ cls: endColor(r), n: ended[r]!, what: resolutionLabel(r) }));
   const going = tr('дальше', 'went on');
   // Of the applications (the user's request, 2026-12-08): no answer for over `SILENT_DAYS` is an end too (`silent`), and of those still waiting, the ones with a "received" are told apart.
-  const waiting = list.filter((v) => v.sent && !v.answered && !v.resolution);
-  const receivedAll = waiting.filter((v) => v.received).length;
+  const receivedAll = list.filter((v) => v.sent && !v.answered && !v.resolution && v.received).length;
   const choice: Row = {
       key: 'in', label: tr('Просмотрено', 'Looked at'), count: input, share: '',
       left: [{ cls: 'other', n: refused.length, what: tr('не стал откликаться', 'decided not to apply') }],
@@ -59,7 +60,7 @@ export function Funnel({ list }: { list: Vacancy[] }) {
       const last = i === steps.length - 1;
       const received = step === 'sent' ? receivedAll : 0;
       const left = stopped(ended);
-      const still = count - next - offer - left.reduce((n, x) => n + x.n, 0) - received;
+      const still = count - next - offer - total(left) - received;
       const stillWhat = step === 'sent' ? tr('ждут ответа', 'waiting for an answer') : step === 'contact' ? tr('в переписке', 'in touch') : last ? tr('идёт процесс', 'in process') : tr('ждут следующего раунда', 'waiting for the next round');
       return {
         key: `${step}${round ?? ''}`,
@@ -78,14 +79,14 @@ export function Funnel({ list }: { list: Vacancy[] }) {
     });
   const present = RESOLUTIONS.filter((r) => r !== 'offer' && steps.some((s) => s.ended[r]));
   const drawn = new Set([choice, ...rows].flatMap((r) => [...r.left, ...r.right]).filter((p) => p.n > 0).map((p) => p.cls));
-  const settled = list.filter((v) => v.sent && silentFor(v) >= SETTLED_DAYS);
+  const settled = list.filter((v) => v.sent && Date.now() - Date.parse(v.appliedAt ?? v.last.at) >= SETTLED_DAYS * DAY);
   const settledShare = (f: (v: Vacancy) => boolean) => percent(settled.filter(f).length, settled.length) || '0%';
-  const side = (parts: Row['left'], cls: string, max: number) => {
+  const side = (parts: Part[], cls: string, max: number) => {
     const shown = parts.filter((p) => p.n > 0);
-    const total = shown.reduce((n, p) => n + p.n, 0);
+    const sum = total(shown);
     return (
       <span className={`side ${cls}`}>
-        {total > 0 && <span className="bar" style={{ width: `${(100 * total) / max}%` }}>{shown.map((p) => <span key={p.what} className={p.cls} style={{ flexGrow: p.n }} />)}</span>}
+        {sum > 0 && <span className="bar" style={{ width: `${(100 * sum) / max}%` }}>{shown.map((p) => <span key={p.what} className={p.cls} style={{ flexGrow: p.n }} />)}</span>}
       </span>
     );
   };
@@ -99,13 +100,13 @@ export function Funnel({ list }: { list: Vacancy[] }) {
         <li className="muted small part">{title}</li>
         {part.map((r) => {
           const text = [`${r.label}: ${r.count}${r.share ? ` (${r.share})` : ''}`, ...[...r.left, ...r.right].filter((p) => p.n > 0).map((p) => `${p.what}: ${p.n}`)].join(', ');
-          const out = r.left.reduce((n, p) => n + p.n, 0);
+          const out = total(r.left);
           return (
             <li key={r.key} tabIndex={0} aria-label={text} title={text} className={r.round ? 'round' : undefined}>
               <span className="label">{r.label} <b>{r.count}</b>{r.share && <span className="muted"> · {r.share}</span>}</span>
               <span className="out muted small">{out > 0 ? `−${out}` : ''}</span>
-              {side(r.left, 'left', Math.max(1, most))}
-              {side(r.right, 'right', Math.max(1, most))}
+              {side(r.left, 'left', most)}
+              {side(r.right, 'right', most)}
             </li>
           );
         })}
@@ -114,7 +115,7 @@ export function Funnel({ list }: { list: Vacancy[] }) {
       </ol>
       {settled.length > 0 && (
         <div className="small">
-          {tr(`Отправлено ${SETTLED_DAYS}+ дней назад`, `Sent ${SETTLED_DAYS}+ days ago`)}: <b>{settled.length}</b>. {tr('Живой контакт', 'Live contact')} <b>{settledShare(inContact)}</b>, {tr('отказ без него', 'refused without it')} <b>{settledShare((v) => !inContact(v) && v.resolution === 'rejected')}</b>, {tr('ни ответа, ни отказа', 'neither an answer nor a refusal')} <b>{settledShare((v) => !v.answered && (!v.resolution || v.resolution === 'silent'))}</b>.
+          {tr(`Отправлено ${SETTLED_DAYS}+ дней назад`, `Sent ${SETTLED_DAYS}+ days ago`)}: <b>{settled.length}</b>. {tr('Живой контакт', 'Live contact')} <b>{settledShare(inContact)}</b>, {tr('отказ без него', 'refused without it')} <b>{settledShare((v) => !inContact(v) && v.resolution === 'rejected')}</b>, {tr('ни ответа, ни отказа', 'neither an answer nor a refusal')} <b>{settledShare((v) => !v.answered && !v.outcome)}</b>.
         </div>
       )}
       <div className="muted small legend">

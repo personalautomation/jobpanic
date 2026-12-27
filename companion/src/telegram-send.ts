@@ -10,7 +10,7 @@ import { type PostProcessed, withArticle } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
 import { onCompanySite, shareable, vacancyLinks, withoutRole } from '../../shared/urls.ts';
 import { type AuditEntry, isGmail } from '../../shared/mail.ts';
-import { type TelegramChatKind, type TelegramContact, type TelegramSent, type TextLink, telegramUsername } from '../../shared/telegram.ts';
+import { type TelegramChatKind, type TelegramContact, type TelegramSent, type TextLink, telegramToApply, telegramUsername } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
 import { type Application, type ApplicationRef, readApplication, reportedOf, updateApplication, vacancyText } from './applications.ts';
 import { ruleFile } from './config.ts';
@@ -52,10 +52,7 @@ export function autoTelegram(app: Application, folder: string, sessionsDir: stri
     const dir = path.join(sessionsDir, path.basename(id));
     try {
       const { result } = JSON.parse(fs.readFileSync(path.join(dir, 'result.json'), 'utf8')) as PostProcessed;
-      for (const c of result.contacts ?? []) {
-        const username = c.kind === 'telegram' && c.purpose === 'apply' ? telegramUsername(c.value) : null;
-        if (username && inText(text, username)) add(username, 'vacancy');
-      }
+      for (const username of telegramToApply(result.contacts)) if (inText(text, username)) add(username, 'vacancy');
     } catch {} // no answer saved (an error session): nothing to link
     for (const username of hirifyTelegram(dir)) add(username, 'hirify');
   }

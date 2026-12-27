@@ -103,15 +103,18 @@ export function resetStore(): void {
   db = undefined;
 }
 
-/** In one transaction (or in the one already open); a change is copied to Documents later. */
+const changes = () => (db!.prepare('SELECT total_changes() AS n').get() as { n: number }).n;
+
+/** In one transaction (or in the one already open); a change is copied to Documents later (nothing changed: no copy). */
 export function write<T>(change: () => T): T {
   const d = store();
   if (d.isTransaction) return change();
+  const before = changes();
   d.exec('BEGIN IMMEDIATE');
   try {
     const out = change();
     d.exec('COMMIT');
-    backupSoon();
+    if (changes() !== before) backupSoon();
     return out;
   } catch (e) {
     d.exec('ROLLBACK');
@@ -139,7 +142,11 @@ export function readDoc<T>(key: string): T | undefined {
   return row && (JSON.parse(row.body) as T);
 }
 
-export const writeDoc = (key: string, value: unknown) => put('doc', { key, body: JSON.stringify(value) });
+/** The same again is no change (each sync sends the prepared forms): no copy to Documents for it. */
+export function writeDoc(key: string, value: unknown): void {
+  const body = JSON.stringify(value);
+  if (!store().prepare('SELECT 1 FROM doc WHERE key = ? AND body = ?').get(key, body)) put('doc', { key, body });
+}
 
 // The copy in Documents. Not in tests, nor in a companion with a database of its own (JOBPANIC_DB).
 const backups = FILE !== ':memory:' && !process.env.JOBPANIC_DB;

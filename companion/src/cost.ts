@@ -9,16 +9,17 @@ import { isMissing, readDoc, store, write, writeDoc } from './store.ts';
 interface FileCosts { analysis?: number | null; chat?: number | null }
 
 type Turns = { costUsd: number | null }[];
+const chatCost = (turns: Turns) => sumCosts(turns.map((t) => t.costUsd));
 
 /** After the chat was written. */
 export const setChatCost = (dir: string, turns: Turns): void =>
-  setSessionDoc(dir, 'cost.json', { ...sessionDoc<FileCosts>(dir, 'cost.json'), chat: sumCosts(turns.map((t) => t.costUsd)) });
+  setSessionDoc(dir, 'cost.json', { ...sessionDoc<FileCosts>(dir, 'cost.json'), chat: chatCost(turns) });
 
 /**
  * What each saved analysis cost: the call, the web search for its original posting and the chat in the browser. Null when any
  * part is unknown (a model missing from PRICES, a failed call without a response). From the database alone.
  */
-export function sessionCosts(): Map<string, number | null> {
+export function sessionCosts(metas = allMetas()): Map<string, number | null> {
   const files = new Map<string, FileCosts>();
   const web = new Map<string, number | null>();
   // The search's answer is big: only its price, and the answer itself where it has none.
@@ -29,7 +30,7 @@ export function sessionCosts(): Map<string, number | null> {
     if (r.name === 'cost.json') files.set(r.id, JSON.parse(r.body!));
     else web.set(r.id, r.usd ?? rawCost(JSON.parse(r.body!).raw));
   }
-  return new Map(allMetas().map((m) => {
+  return new Map(metas.map((m) => {
     const f = files.get(m.id);
     return [m.id, sumCosts([m.costUsd ?? f?.analysis ?? null, web.has(m.id) ? web.get(m.id)! : 0, f?.chat === undefined ? 0 : f.chat])];
   }));
@@ -53,7 +54,7 @@ export async function readFileCosts(sessionsDir: string): Promise<void> {
     await Promise.all(metas.slice(i, i + 16).map(async ({ id, costUsd }) => {
       const turns = (await json(id, 'chat.json'))?.turns as Turns | undefined;
       const analysis = costUsd == null ? rawCost(await json(id, 'response.json')) : undefined;
-      if (turns || analysis != null) found.push([id, { ...(analysis != null && { analysis }), ...(turns && { chat: sumCosts(turns.map((t) => t.costUsd)) }) }]);
+      if (turns || analysis != null) found.push([id, { analysis, chat: turns && chatCost(turns) }]);
     }));
   write(() => {
     // A chat saved meanwhile has its price already.

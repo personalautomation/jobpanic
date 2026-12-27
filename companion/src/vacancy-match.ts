@@ -91,10 +91,8 @@ export function findSession(sessionsDir: string, id: string): string | null {
  * (the user's decision: the application goes to the same page). `ids` has the deleted ones that are still named too. Texts are not compared (slow).
  */
 export function vacancyGroup(sessionsDir: string, ids: string[]): { sessions: SavedSession[]; ids: string[] } {
-  const keyOf = new Map<string, string>(); // a key costs regular expressions: once an address
-  const key = (url: string) => keyOf.get(url) ?? keyOf.set(url, vacancyKey(url)).get(url)!;
   // A list's address joins none; by the rules in effect, from the address as captured.
-  const keysOf = (s: SavedSession) => [s.id, s.sourceOf, matchAddress(s) && key(matchAddress(s))].filter((k) => !!k) as string[];
+  const keysOf = (s: SavedSession) => [s.id, s.sourceOf, matchAddress(s) && vacancyKey(matchAddress(s))].filter((k) => !!k) as string[];
   const keys = new Set(ids);
   const sessions: SavedSession[] = [];
   let left = savedSessions(sessionsDir).filter((s) => s.ok);

@@ -22,8 +22,7 @@ export const linkedByDuplicate = (d: AnalyzeResponse, url: string): boolean =>
  * rest, unless it was sent (its process may go on). Null: nothing to suggest.
  */
 export function likelyAction(d: AnalyzeResponse, v: Vacancy | null | undefined, app: Application | null, shownAt = '', archived = false): Likely | null {
-  // An application never answered (`silent`) is one sent before.
-  if (v?.resolution && v.resolution !== 'silent') return v.resolution === 'notMine' || v.resolution === 'duplicate' || v.resolution === 'gone' || v.resolution === 'broken' ? v.resolution : null;
+  if (v?.outcome) return v.outcome === 'notMine' || v.outcome === 'duplicate' || v.outcome === 'gone' || v.outcome === 'broken' ? v.outcome : null;
   const sent = v?.sent || app?.status === 'applied';
   // Sent since it was shown (e.g. from the original opened from the Hirify window, then back to it; the time of the click or
   // of the waiting mark), or this very page was applied to (a repeat by its address): no duplicate, nothing to do (the user,

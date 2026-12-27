@@ -53,7 +53,8 @@ export function vacancyRoutes(app: Hono) {
     const s = await bodyOf<Folders>(c);
     const dir = sessionsDirOf(s);
     if (!fs.existsSync(dir)) return noSessions(c);
-    const costs = sessionCosts();
+    const metas = allMetas(); // each read parses them all
+    const costs = sessionCosts(metas);
     const costOf = (id: string) => costs.get(id) ?? null;
     const sessions = listSessions(dir);
     const listed = new Set(sessions.map((m) => m.id));
@@ -71,7 +72,7 @@ export function vacancyRoutes(app: Hono) {
       applications: withWindowsFolders(applications),
       notes: looseNotes(rootDirOf(s)),
       // Of every analysis, for the dashboard: the rows are only the newest.
-      costs: allMetas().map(({ id, provider }) => ({ id, costUsd: costOf(id), ...(provider === 'subscription' && { approx: true }) })),
+      costs: metas.map(({ id, provider }) => ({ id, costUsd: costOf(id), ...(provider === 'subscription' && { approx: true }) })),
       rows: sessions.map((m) => {
         const a = byId.get(m.id);
         return { ...m, costUsd: costOf(m.id), application: a?.folder ?? null, noFolder: a?.noFolder, applicationStatus: a?.status ?? null, interviewAt: a?.interviewAt ?? null, rejectedAt: a?.rejectedAt ?? null, mail: a?.mail, applicationCostUsd: a?.costUsd ?? null };

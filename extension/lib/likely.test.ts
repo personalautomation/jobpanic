@@ -10,10 +10,10 @@ const d = (o: { no?: string; cached?: boolean; sameUrl?: boolean } = {}) =>
 const v = (o: Partial<Vacancy>) => ({ sent: false, ...o }) as Vacancy;
 
 it('suggests the outcome it has, then Дубль when sent or analysed before, Не моё on a failed filter, else applying', () => {
-  expect(likelyAction(d({ cached: true, sameUrl: true }), v({ resolution: 'notMine' }), null)).toBe('notMine');
-  expect(likelyAction(d(), v({ resolution: 'duplicate' }), null)).toBe('duplicate');
-  expect(likelyAction(d(), v({ resolution: 'gone' }), null)).toBe('gone');
-  expect(likelyAction(d(), v({ resolution: 'rejected' }), null)).toBeNull();
+  expect(likelyAction(d({ cached: true, sameUrl: true }), v({ outcome: 'notMine' }), null)).toBe('notMine');
+  expect(likelyAction(d(), v({ outcome: 'duplicate' }), null)).toBe('duplicate');
+  expect(likelyAction(d(), v({ outcome: 'gone' }), null)).toBe('gone');
+  expect(likelyAction(d(), v({ outcome: 'rejected' }), null)).toBeNull();
   // Sent over a month ago and never answered: still sent before.
   expect(likelyAction(d(), v({ resolution: 'silent', sent: true }), null)).toBe('duplicate');
   expect(likelyAction(d({ cached: true, sameUrl: true }), v({ resolution: 'silent', sent: true }), null)).toBe('next');
@@ -47,7 +47,7 @@ it('suggests the outcome it has, then Дубль when sent or analysed before, �
   expect(likelyAction(d({ cached: true }), null, null, '', true)).toBe('gone');
   expect(likelyAction(d({ no: 'q2' }), null, null, '', true)).toBe('gone');
   expect(likelyAction(d({ cached: true, sameUrl: false }), v({ sent: true }), null, '', true)).toBe('duplicate');
-  expect(likelyAction(d(), v({ resolution: 'offer' }), null, '', true)).toBeNull();
+  expect(likelyAction(d(), v({ outcome: 'offer' }), null, '', true)).toBeNull();
   expect(likelyAction(d(), v({ sent: true, appliedAt: '2026-12-08T10:05:00.000Z' }), null, '2026-12-08T10:00:00.000Z', true)).toBe('next');
   expect(likelyAction(d({ cached: true, sameUrl: true }), v({}), { status: 'prepared' } as Application, '', true)).toBe('gone');
 });

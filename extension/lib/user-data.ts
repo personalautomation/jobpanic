@@ -38,11 +38,11 @@ const put = (copy: UserMarks, m: UserMark) => {
 const stored = (copy: UserMarks) => Object.fromEntries(WHATS.map((w) => [MARK_KEYS[w], copy[w]]));
 
 /** Changes the copy by what `make` says of it now, and sends it when the companion answers. Returns the copy after it. */
-export async function changeMarks(make: (now: UserMarks) => Omit<UserMark, 'at'>[]): Promise<UserMarks> {
-  const { copy, any } = await locked(async () => {
+export const changeMarks = (make: (now: UserMarks) => Omit<UserMark, 'at'>[]): Promise<UserMarks> =>
+  locked(async () => {
     const copy = await userData();
     const changes = make(copy);
-    if (!changes.length) return { copy, any: false };
+    if (!changes.length) return copy;
     const queue = ((await browser.storage.local.get(QUEUE))[QUEUE] as Queue | undefined) ?? {};
     const now = new Date().toISOString();
     for (const c of changes) {
@@ -51,14 +51,12 @@ export async function changeMarks(make: (now: UserMarks) => Omit<UserMark, 'at'>
       queue[`${m.what} ${m.key}`] = m;
     }
     await browser.storage.local.set({ ...stored(copy), [QUEUE]: queue });
-    return { copy, any: true };
-  });
-  if (any)
+    // Not waited for: its own writing comes after this one (`locked`).
     void loadSettings()
       .then(syncUserData)
       .catch((e) => logProblem('marks not saved to the disk', e));
-  return copy;
-}
+    return copy;
+  });
 
 /** The older builds' list "Later" as attributes of the vacancies: by its page and its analysis. */
 async function takeOldLater(): Promise<void> {
@@ -94,13 +92,12 @@ export async function syncUserData(s: Settings): Promise<boolean> {
     }
     await locked(async () => {
       const queue = ((await browser.storage.local.get(QUEUE))[QUEUE] as Queue | undefined) ?? {};
-      for (const [k, m] of Object.entries(sent)) if (queue[k]?.at === m.at && JSON.stringify(queue[k]) === JSON.stringify(m)) delete queue[k];
+      for (const [k, m] of Object.entries(sent)) if (JSON.stringify(queue[k]) === JSON.stringify(m)) delete queue[k];
       const copy = await userData();
       const before = JSON.stringify(copy);
       if (first && got[OLD_SYNCED]) for (const w of WHATS) copy[w] = {}; // the disk's rows are all of them
-      // One changed again meanwhile is the browser's: it goes with the next sync.
-      for (const m of answer.rows) if (!queue[`${m.what} ${m.key}`]) put(copy, m);
-      for (const m of Object.values(queue)) put(copy, m);
+      // The queue last: one changed again meanwhile is the browser's, and goes with the next sync.
+      for (const m of [...answer.rows, ...Object.values(queue)]) put(copy, m);
       // The pages read the lists again when they change (lib/changes.ts): not for nothing.
       await browser.storage.local.set({ ...(JSON.stringify(copy) !== before && stored(copy)), [QUEUE]: queue, [SEQ]: answer.seq });
       if (first) await browser.storage.local.remove([OLD_SYNCED, OLD_CHANGED]);

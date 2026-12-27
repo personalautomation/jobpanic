@@ -577,7 +577,7 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
             toggle={() => setMarkTo('applied', true)}
           />
         )}
-        {sent && (!state?.resolution || state.resolution === 'silent') && app?.folder && here && (['them', 'me'] as const).map((side) => (
+        {sent && !state?.outcome && app?.folder && here && (['them', 'me'] as const).map((side) => (
           <button
             key={side}
             className={waits[side] ? 'active' : ''}

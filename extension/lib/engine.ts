@@ -2,7 +2,7 @@
 // The analysis itself needs no companion (Ubuntu): the rules and the earlier analyses are kept here, the
 // model is called directly. The companion gets every analysis afterwards, when it is running.
 import { emailsIn, unmasked } from '../../shared/mail-address.ts';
-import { telegramUsername } from '../../shared/telegram.ts';
+import { telegramToApply } from '../../shared/telegram.ts';
 import { syncUserData } from './user-data.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { type ModelResult, renderReport, resultSchema, verdictsOf } from '../../shared/analysis.ts';
@@ -28,7 +28,7 @@ import { WEB_SCHEMA, WEB_SYSTEM, type WebAnswer, type WebSearch, type WebVacancy
 import { messageOf, withLog } from '../../shared/problems.ts';
 import { type UrlRule, canonicalUrl, hostOf, withRole } from '../../shared/urls.ts';
 import { URL_ID_SCHEMA, type UrlIdAnswer, type UrlIdReply, urlIdPrompt } from '../../shared/url-id.ts';
-import { type AnalyzeResponse, type Application, CompanionOffline, type HistoryData, type SavedVacancy, type SessionMeta, answerFormThere, askUrlIdThere, folders, pushSettings, request } from './companion.ts';
+import { analysisIds, type AnalyzeResponse, type Application, CompanionOffline, type HistoryData, type SavedVacancy, type SessionMeta, answerFormThere, askUrlIdThere, folders, pushSettings, request } from './companion.ts';
 import type { Analyzed, ChatQuestion, ChatReply, ChatState, Dashboard, DashboardReply, Checked, EngineRequest, History, KnownStatus, LocalAnswer, Refused, Saved } from './engine-client.ts';
 import type { PageCapture } from './extract.ts';
 import { logProblem, sendProblems, withDetails } from './problems.ts';
@@ -572,7 +572,7 @@ function readAnalyses(rev: string) {
     const analyses = (rows as MemoryEntry[]).flatMap(({ id, clientId, url, apart, createdAt, ahead, shownAt, description }) => {
       if (ahead && !shownAt) return [];
       const a = answerOf.get(id);
-      const telegram = (a?.result.contacts ?? []).flatMap((c) => (c.kind === 'telegram' && c.purpose === 'apply' && telegramUsername(c.value)) || []);
+      const telegram = telegramToApply(a?.result.contacts);
       return a ? [{ id, clientId, url, ...(apart && { apart }), createdAt, result: verdictsOf(a.result), template: a.template, sourceUrl: a.source?.status === 'found' ? a.source.url : undefined, emails: emailsIn(unmasked(description)), ...(telegram.length && { telegram }) }] : [];
     });
     return { rows: rows.map(({ id, clientId }) => ({ id, clientId })), analyses };
@@ -613,7 +613,7 @@ function rowsById(list: AnalysisIds[]): Map<string, AnalysisIds[]> {
   let index = indexes.get(list);
   if (!index) {
     indexes.set(list, (index = new Map()));
-    for (const a of list) for (const x of new Set([a.id, a.clientId])) if (x) index.set(x, [...(index.get(x) ?? []), a]);
+    for (const a of list) for (const x of new Set(analysisIds(a))) index.set(x, [...(index.get(x) ?? []), a]);
   }
   return index;
 }
@@ -624,7 +624,7 @@ function rowsById(list: AnalysisIds[]): Map<string, AnalysisIds[]> {
  */
 function vacancyState(h: HistoryData | undefined, analyses: AnalysisIds[], marks: Mark[], id: string) {
   const byId = rowsById(analyses);
-  const idsOf = (known: string[]) => [...known, ...known.flatMap((x) => byId.get(x) ?? []).flatMap((a) => [a.id, a.clientId])];
+  const idsOf = (known: string[]) => [...known, ...known.flatMap((x) => byId.get(x) ?? []).flatMap(analysisIds)];
   const own = idsOf([id]);
   const saved = h?.applications.find((a) => a.sessionIds.some((x) => own.includes(x)));
   const all = [...own, ...idsOf(saved?.sessionIds ?? [])];
@@ -687,7 +687,8 @@ async function mark(m: Mark): Promise<Application | null> {
 
 /** The vacancy from the memory, for its page. */
 async function vacancy(id: string): Promise<SavedVacancy | null> {
-  const [row, { application, at }, saved] = await Promise.all([store.findRow(id), status(id), store.getHistory()]);
+  const { application, at } = await status(id); // first: the others then have what it read (`kept`)
+  const [row, saved] = await Promise.all([store.findRow(id), store.getHistory()]);
   const data = row && (await store.getAnswer(row.id));
   const loose = saved?.notes ?? {};
   const notes = mergeNotes(...[id, row?.id ?? '', ...(application?.sessionIds ?? [])].map((x) => (Object.hasOwn(loose, x) ? loose[x] : [])), application?.notes);

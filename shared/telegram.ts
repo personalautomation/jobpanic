@@ -1,4 +1,5 @@
 // What the companion and the extension share about Telegram (companion/src/telegram.ts).
+import type { VacancyContact } from './analysis.ts';
 
 /** Where the login to Telegram is. */
 export type TelegramStatus =
@@ -51,6 +52,10 @@ export function telegramUsername(value: string): string | null {
   const m = v.match(/^(?:https?:\/\/)?(?:www\.)?(?:t|telegram)\.me\/([A-Za-z][A-Za-z0-9_]{3,31})\/?$/i) ?? v.match(/^@?([A-Za-z][A-Za-z0-9_]{3,31})$/);
   return m && !SERVICE_PATHS.has(m[1]!.toLowerCase()) ? m[1]! : null;
 }
+
+/** The names an analysis says to apply to. */
+export const telegramToApply = (contacts: VacancyContact[] = []): string[] =>
+  contacts.flatMap((c) => (c.kind === 'telegram' && c.purpose === 'apply' ? (telegramUsername(c.value) ?? []) : []));
 
 /** t.me paths that are no account. */
 const SERVICE_PATHS = new Set(['joinchat', 'share', 'addstickers', 'addemoji', 'addlist', 'proxy', 'socks', 'boost', 'setlanguage', 'login', 'invoice']);

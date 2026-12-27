@@ -27,7 +27,8 @@ export type Phase = 'fits' | 'unfit' | 'draft' | 'sent' | 'talk' | 'interview';
  * "Not mine", "Duplicate" or "Taken down" set before it. silent: no outcome, but only sent and nothing for over `SILENT_DAYS`
  * (2026-12-27); worked out each time, never kept, so any letter, mark or "Ждём их" by hand reopens it.
  */
-export type Resolution = 'rejected' | 'silent' | UserOutcome;
+type Decided = 'rejected' | UserOutcome;
+export type Resolution = Decided | 'silent';
 /**
  * What the user can do about it. Never "mark it as sent": what proves it was sent marks it (shared/marks.ts sentByProof).
  * meeting: an interview the letters name is ahead (`meeting`); reply: the last letter (but an automatic one that asks for nothing) waits for the user's step (`asks`; of
@@ -77,6 +78,8 @@ export interface Vacancy {
   title: string;
   phase: Phase;
   resolution?: Resolution;
+  /** The same, but only what somebody decided: never `silent`, which is still a sent application. */
+  outcome?: Decided;
   /** Interview rounds: those that took place in its timeline (lib/meetings.ts), at least one when invited, at least those set by hand before. */
   rounds: number;
   /** Whose move it is; none when it ended or was only analysed. */
@@ -335,6 +338,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     title: app?.title || about?.title || '',
     phase,
     resolution,
+    outcome,
     rounds: phase === 'interview' ? Math.max(1, byHand, meetings.filter((m) => tookPlace(m, now)).length) : 0,
     ...(turn && { turn }),
     ...(reply && { reply }),
@@ -477,7 +481,7 @@ export function funnel(list: Vacancy[]): FunnelStep[] {
  * The newest outcome, if it is still in effect: an interview after it takes it back (not an offer), and so does a sending after an
  * outcome that is no answer to one ("Not mine", "Duplicate", "Taken down", "Does not work": the user applied after all).
  */
-function resolve(last: { kind: Resolution; at: string } | undefined, sentAt?: string, interviewAt?: string): Resolution | undefined {
+function resolve(last: { kind: Decided; at: string } | undefined, sentAt?: string, interviewAt?: string): Decided | undefined {
   if (!last) return undefined;
   if (last.kind !== 'offer' && interviewAt && interviewAt > last.at) return undefined;
   if ((last.kind === 'notMine' || last.kind === 'duplicate' || last.kind === 'gone' || last.kind === 'broken') && sentAt && sentAt > last.at) return undefined;
