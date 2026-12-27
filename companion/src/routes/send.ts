@@ -9,7 +9,7 @@ import { offerAt } from '../mail-state.ts';
 import type { MailOffer } from '../../../shared/mail.ts';
 import type { TelegramLogin } from '../../../shared/telegram.ts';
 import { TelegramError, telegramChats, telegramLogin, telegramThreads, telegramLogout, telegramSender, telegramStatus } from '../telegram.ts';
-import { autoTelegram, caption, linkedUsernames, sendApplication, telegramContacts, vacancyFileText } from '../telegram-send.ts';
+import { autoTelegram, caption, linkedUsernames, sendApplication, telegramContacts, vacancyFileText, vacancyLink } from '../telegram-send.ts';
 import { correspondence, letterOf, makeDraft, vacancyEmails } from '../mail-draft.ts';
 import { gmail } from '../gmail.ts';
 import { applicationOf } from '../cv.ts';
@@ -65,7 +65,7 @@ export function sendRoutes(app: Hono) {
   app.post('/sessions/:id/telegram', jsonOr400(async (c) => {
     const s = await bodyOf<Folders>(c);
     const { ref, processed, offer } = telegramTarget(s, c.req.param('id')!);
-    const text = caption(processed, '', ref.app.title).text; // the link is only in the entities
+    const { text, entities } = caption(processed, vacancyLink(ref.app), ref.app.title); // as it is sent: the title a link
     const vacancyText = vacancyFileText(ref.folder);
     const contacts = telegramContacts(processed, vacancyText, ref.app, autoTelegram(ref.app, ref.folder, sessionsDirOf(s)));
     // Why the kinds of chat are unknown (not signed in, not built, Telegram unreachable): shown in the panel.
@@ -79,7 +79,7 @@ export function sendRoutes(app: Hono) {
     const emails = vacancyEmails(processed, vacancyText, ref.app, offer);
     const letter = letterOf(processed, ref.app, emails, offer);
     return {
-      contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text,
+      contacts, telegramError, sent: ref.app.telegram?.sent ?? [], caption: text, captionLink: entities[0],
       emails, drafts: ref.app.emailDrafts ?? [], letter: `${letter.subject}\n\n${letter.body}`, link: letter.link,
     };
   }));

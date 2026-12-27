@@ -458,7 +458,7 @@ export const telegramLogout = (s: Settings) => request<TelegramStatus>(s, '/tele
 
 /** The vacancy's Telegram contacts (those in its text, with the kind of each chat when signed in), and those already sent to. */
 export const telegramContacts = (s: Settings, id: string) =>
-  inSession<{ contacts: TelegramContact[]; telegramError: string; sent: TelegramSent[]; caption: string; emails: EmailContact[]; drafts: EmailDraft[]; letter: string; link: string }>(s, id, 'telegram', {}, TELEGRAM_MS);
+  inSession<{ contacts: TelegramContact[]; telegramError: string; sent: TelegramSent[]; caption: string; captionLink?: { offset: number; length: number; url: string }; emails: EmailContact[]; drafts: EmailDraft[]; letter: string; link: string }>(s, id, 'telegram', {}, TELEGRAM_MS);
 /** The dashboard's 🗑: the vacancy's folder and every analysis of it move to <root>\\deleted. */
 export const deleteVacancy = (s: Settings, ids: string[]) => request<{ to: string; folder: boolean; sessions: string[] }>(s, '/vacancy/delete', { ...folders(s), ids });
 /** The vacancy's data changed by hand on its page: lists are whole. */

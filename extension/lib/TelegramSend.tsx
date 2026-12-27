@@ -145,6 +145,8 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
   const [letter, setLetter] = useState('');
   const [mailTicked, setMailTicked] = useState<Set<string>>(new Set());
   const [link, setLink] = useState('');
+  /** The vacancy's title in the caption: a link in the message, so here too (the user's request, 2026-12-27). */
+  const [titleLink, setTitleLink] = useState<{ offset: number; length: number; url: string }>();
   const mail = useAction(sessionId);
   const [mailing, setMailing] = useState<'draft' | 'send'>('draft');
   // The user may go to another vacancy while it is being sent: a failure is then told by a dialog, there is no place for it here.
@@ -171,6 +173,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
         setTelegramError(r.telegramError);
         setSent(r.sent);
         setText(r.caption);
+        setTitleLink(r.captionLink);
         setTicked(new Set(r.contacts.filter((c) => c.apply && c.chat === 'private' && !r.sent.some((s) => isTo(s, c))).map((c) => c.username)));
         setEmails(r.emails);
         setDrafts(r.drafts);
@@ -192,6 +195,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
   const relinked = async () => {
     const r = await telegramContacts(await loadSettings(), sessionId);
     setText(r.caption);
+    setTitleLink(r.captionLink);
     setLetter(r.letter);
     setLink(r.link);
   };
@@ -306,7 +310,11 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
         </label>
         );
       })}
-      <pre className="caption small">{text}</pre>
+      <pre className="caption small">
+        {titleLink
+          ? <>{text.slice(0, titleLink.offset)}<a href={titleLink.url} title={titleLink.url} target="_blank" rel="noreferrer">{text.slice(titleLink.offset, titleLink.offset + titleLink.length)}</a>{text.slice(titleLink.offset + titleLink.length)}</>
+          : text}
+      </pre>
       {failed.map((f) => <div key={f.to} className="no small">⚠ {f.to}: {f.error}</div>)}
       {sendError && <div className="no small">⚠ {sendError}</div>}
       {people.length > 0 && <Correspondence sessionId={sessionId} people={people} sent={sent.length} />}
