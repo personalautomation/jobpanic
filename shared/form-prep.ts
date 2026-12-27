@@ -243,7 +243,7 @@ Rules:
 - A free-text motivation or experience question: two to four sentences from the resumes and the vacancy, in the first
   person, no greetings, no dashes; unsure. A message to the employer in a text field too. A cover letter: very short, as a person writes it and
   not an AI: one line that says who the candidate is, then two or three lines that begin with "- ", each one thing done and
-  what came of it; no greeting, no signature. Facts to the last
+  what came of it; no greeting, no signature; no experience the vacancy does not ask for, however senior (a PMO only for a vacancy about one). Facts to the last
   sentence, no courtesy at the end: never an offer or a wish to talk, meet or discuss ("I would welcome the chance to
   discuss how my experience fits your teams"), no thanks, no hopes. A question why the role or the company interests the
   candidate is still answered as asked.
@@ -407,16 +407,16 @@ export const resumeNamed = <T extends { question: string }>(files: T[]): T | und
 
 /** By the usual wordings (the forms recorded until 2026-12-27); a general "Message" is none: the model answers it. */
 const LETTER = /cover(?:ing)?\s*(?:letter|note)|motivation(?:al)? letter|letter of motivation|carta de (?:apresenta|motiva|presenta)|lettre de motivation|anschreiben|motivationsschreiben|сопроводительн/i;
-/** A label of the letter's field: begins with its name, has it in brackets at the end, or is short; not one that asks for something else ("In lieu of a cover letter, tell us…"). */
+/** A label of the letter's text field (a file one asks no questions): begins with its name, has it in brackets at the end, or is short; not one that asks for something else ("In lieu of a cover letter, tell us…"). */
 const asksLetter = (question: string) =>
   LETTER.test(question) &&
   (question.trim().split(/\s+/).length <= 6 || new RegExp(`^\\P{L}*(?:${LETTER.source})|\\((?:${LETTER.source})\\)\\P{L}*$`, 'iu').test(question)) &&
-  !/(?<!\p{L})(?:no|not|lieu|instead|besides|without|вместо|кроме|без|não|em vez)(?!\p{L})/iu.test(question);
+  !/(?<!\p{L})(?:no|not|lieu|instead|besides|without|(?:an)?statt|вместо|кроме|без|não|em vez)(?!\p{L})/iu.test(question);
 /** The field that takes the cover letter: a text one, else a file one that is not (also) the resume's. */
 export function letterFieldOf(prep: PreparedForm): PreparedField | undefined {
   const all = prep.fields ?? [];
   const resume = resumeFieldOf(prep);
-  return all.find((f) => (f.type === 'textarea' || f.type === 'editor') && asksLetter(f.question)) ?? all.find((f) => f.type === 'file' && asksLetter(f.question) && f.key !== resume && !resumeNamed([f]));
+  return all.find((f) => (f.type === 'textarea' || f.type === 'editor') && asksLetter(f.question)) ?? all.find((f) => f.type === 'file' && LETTER.test(f.question) && f.key !== resume && !resumeNamed([f]));
 }
 
 /** The cover letter of the vacancy's folder for that field. */
