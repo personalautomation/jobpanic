@@ -119,6 +119,7 @@ export async function fillField({ field, els }: Found, answer: FormAnswer, picke
       return true;
     default:
       if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return false;
+      if (field.type === 'range') picked.set(el, text);
       setValue(el, text);
       return el.value.trim() !== ''; // a site may format it ("+351 931 …")
   }

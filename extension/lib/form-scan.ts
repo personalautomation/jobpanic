@@ -333,10 +333,11 @@ function answerOf({ type, els }: Control, box: Element, picked: Picked): FormAns
     case 'select': {
       const { multiple, selectedOptions, selectedIndex, options } = el as HTMLSelectElement;
       // Without an empty option the browser shows the first one (careers-page.com: "Barbados dollar", "Hourly"): nobody chose it.
-      if (!multiple && selectedIndex === 0 && !picked.has(el) && ![...options].some((o) => o.defaultSelected)) return '';
+      if (!multiple && !picked.has(el) && selectedIndex === [...options].findIndex((o) => !o.disabled) && ![...options].some((o) => o.defaultSelected)) return '';
       const texts = [...selectedOptions].map((o) => squeeze(o.text));
       return multiple ? texts : PLACEHOLDER.test(texts[0] ?? '') || !(el as HTMLSelectElement).value ? '' : texts[0]!;
     }
+    case 'range': return picked.has(el) ? (el as HTMLInputElement).value : ''; // it stands somewhere always: no answer until moved
     case 'combobox': return comboAnswer(el, box, picked);
     case 'editor': return el.innerText.trim();
     default: return (el as HTMLInputElement).value;
@@ -445,7 +446,9 @@ export function scan(picked: Picked): Found[] {
       : c.type === 'select' ? [...(el as HTMLSelectElement).options].slice(0, 300).map((o) => squeeze(o.text)).filter((t) => !PLACEHOLDER.test(t))
       : c.type === 'combobox' ? listOptions(el)
       : [];
-    const about = refText(el, 'aria-describedby', c.els).slice(0, 300);
+    // A slider's ends and what it shows ("250000 €/Year (Gross)"): the answer must be on its scale.
+    const scale = c.type === 'range' ? `${(el as HTMLInputElement).min || 0}–${(el as HTMLInputElement).max || 100} (${el.getAttribute('aria-valuetext') ?? ''}) ` : '';
+    const about = (scale + refText(el, 'aria-describedby', c.els)).trim().slice(0, 300);
     const hint = PLACEHOLDER.test(about) ? '' : about;
     return {
       els: c.els,

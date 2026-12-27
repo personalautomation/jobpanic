@@ -160,10 +160,18 @@ export function pickOption(options: string[], answer: string): string | undefine
 export const preparedFor = (prepared: PreparedField[], live: Pick<FormField, 'key'>): PreparedField | undefined =>
   prepared.find((p) => p.key === live.key);
 
-const PAY = /(?<!\p{L})(?:sal[aá]r\p{L}*|compensation|remunera\p{L}*|wages?|ctc|(?:desired|expected|target) (?:pay|rate|income)|(?:pay|rate|income|financial) (?:expectations?|requirements?)|(?:hourly|daily|day|monthly) rate|currency|зарплат\p{L}*|зп|оклад\p{L}*|вознагражден\p{L}*|валюта|moeda|gehalt\p{L}*|wynagrodz\p{L}*)(?!\p{L})/iu;
-/** About the pay (its amount, currency or period): filled in always, required or not (the user's decision, 2026-12-27). A list without a question of its own is told by its heading; a consent that mentions pay is none. */
-export const isPay = (f: Pick<FormField, 'section' | 'question' | 'type'>) =>
-  !/^(?:checkbox|checkboxes|file)$/.test(f.type) && PAY.test(f.question || f.section);
+const PAY = /(?<!\p{L})(?:sal[aá]r\p{L}*|salaires?|compensation|r[eé]mun[eé]ra\p{L}*|wages?|ctc|ote|(?:desired|expected|target)(?: \p{L}+)? (?:pay|rate|income)|pay range|(?:pay|rate|income|financial) (?:expectations?|requirements?)|(?:hourly|daily|day|monthly) rate|зарплат\p{L}*|з\/?п|оклад\p{L}*|вознагражден\p{L}*|(?:ожидаем|желаем)\p{L}* доход\p{L}*|gehalt\p{L}*|wynagrodz\p{L}*)(?!\p{L})/iu;
+const CURRENCY = /^(?:currency|валюта|moeda)(?!\p{L})/iu;
+/** A field that says what it is about only by its heading: "Period" under "Expected salary", a list without a question. */
+const PAY_PART = /^(?:(?:amount|period|frequency|per|сумма|период|valor|período)[\s:]*)?$/iu;
+/** "Describe your experience with compensation systems": about the work, not the candidate's pay. */
+const ABOUT_WORK = /(?<!\p{L})(?:experience|have you|опыт\p{L}*|experiência)(?!\p{L})/iu;
+/**
+ * About the candidate's pay (its amount, currency or period): filled in always, required or not (the user's decision, 2026-12-27).
+ * By the usual wordings: one it misses has the button «✍ Вставить», so they are not completed ahead. A consent that mentions pay is none.
+ */
+export const isPay = ({ section, question, type }: Pick<FormField, 'section' | 'question' | 'type'>) =>
+  !/^(?:checkbox|checkboxes|file)$/.test(type) && !ABOUT_WORK.test(question) && (PAY.test(question) || CURRENCY.test(question) || (PAY_PART.test(question) && PAY.test(section)));
 
 // ---- The model
 

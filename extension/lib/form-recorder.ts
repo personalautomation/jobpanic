@@ -55,12 +55,13 @@ const here = () => canonicalUrl(location.href) || location.href;
 export function recordForms(): void {
   if (/captcha|turnstile/i.test(location.host + location.pathname)) return; // a frame of its own
   if ([location.origin, ...location.ancestorOrigins].includes(GMAIL)) return; // the panel works with the mail there: a letter being written is no form
-  const page = globalThis as { jobpanicForms?: { active: boolean; recording?: Recording } };
+  const page = globalThis as { jobpanicForms?: { active: boolean; recording?: Recording; picked?: Picked } };
   const state = (page.jobpanicForms ??= { active: false });
   if (state.active) return;
   state.active = true;
 
-  const picked: Picked = new WeakMap();
+  /** Kept on the page as the recording is: what the user chose is still theirs when the panel is opened again. */
+  const picked: Picked = (state.picked ??= new WeakMap());
   const recent = new Map<string, number>();
   const failures = new Set<string>();
   let port: ReturnType<typeof browser.runtime.connect> | undefined;
@@ -172,7 +173,7 @@ export function recordForms(): void {
   }
 
   /**
-   * The prepared answers into the required fields on the page now that have none, and the optional ones asked for (`chosen`): each field once (one the user cleared stays
+   * The prepared answers into the required fields and the pay's on the page now that have none, and the other optional ones asked for (`chosen`): each field once (one the user cleared stays
    * empty until ✍ is pressed), one at a time (a list must close before the next opens). A field it does not know is marked red only when
    * the form requires it, or it is a file (the resume is the user's to attach).
    */
@@ -365,7 +366,8 @@ export function recordForms(): void {
         onUserChange(path);
         touch(path, false);
         const input = path[0];
-        if (input instanceof HTMLSelectElement) picked.set(input, input.selectedOptions[0]?.text ?? ''); // theirs, also the first option
+        // Theirs, also the first option, or a slider where it stood.
+        if (input instanceof HTMLSelectElement || (input instanceof HTMLInputElement && input.type === 'range')) picked.set(input, input.value);
         read();
         if (input instanceof HTMLInputElement && input.type === 'file') void addFiles([...(input.files ?? [])]).catch(failed);
         break;
@@ -407,6 +409,7 @@ export function recordForms(): void {
 
   function stop() {
     port = undefined;
+    for (const { field, els } of found) if (field.type === 'file') picked.delete(els[0]!); // the resume goes in again with the next panel
     unmarkAll();
     showOffers([], () => {});
     events.forEach((e) => removeEventListener(e, listener, true));

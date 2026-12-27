@@ -159,9 +159,9 @@ it('asks again only for the texts written in Russian for a page in another langu
 it('knows a field about the pay, which is filled in also when not required', () => {
   const pay = (question: string, type = 'text', section = '') => isPay({ section, question, type });
   // As the user's recorded forms have them.
-  for (const x of ['Salary Expectation', 'What are your salary expectations?', 'Compensation Expectations', 'Income expectations', 'Financial expectations (gross)', 'Desired Pay', 'Expected CTC (Per annum)', 'What is your desired hourly rate in USD?', 'What wage are you targeting?', 'Зарплата на руки', 'Ваши зарплатные ожидания?', 'Pretensão salarial', 'Currency']) expect(pay(x), x).toBe(true);
-  expect(pay('', 'select', 'Желаемая зарплата')).toBe(true);
-  for (const x of ['How would you rate your English proficiency?', 'Current Location', 'Why you would like to work for Paymentology?', 'What gross margin did your delivery team run at?', 'Notice period', 'What is your current title?']) expect(pay(x), x).toBe(false);
+  for (const x of ['Salary Expectation', 'What are your salary expectations?', 'Compensation Expectations', 'Income expectations', 'Financial expectations (gross)', 'Desired Pay', 'Expected CTC (Per annum)', 'What is your desired hourly rate in USD?', 'What wage are you targeting?', 'Зарплата на руки', 'Ваши зарплатные ожидания?', 'Pretensão salarial', 'Currency', 'Ожидания по з/п', 'Ожидаемый доход', 'Desired annual pay', 'Pay range', 'What OTE (EUR) are you aiming for?', 'Rémunération', 'Salaire souhaité']) expect(pay(x), x).toBe(true);
+  for (const x of ['', 'Period', 'Amount:']) expect([pay(x, 'select', 'Желаемая зарплата'), pay(x, 'select', 'Work history')], x).toEqual([true, false]);
+  for (const x of ['How would you rate your English proficiency?', 'Current Location', 'Why you would like to work for Paymentology?', 'What gross margin did your delivery team run at?', 'Notice period', 'What is your current title?', 'Describe your experience with compensation and benefits systems', 'Have you worked on multi-currency payments?']) expect(pay(x), x).toBe(false);
   expect(pay('Email', 'text', 'Schedule and salary')).toBe(false);
   expect(pay('I agree to the processing of my salary data', 'checkbox')).toBe(false);
 });
