@@ -286,7 +286,7 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
   const rows = (await store.listVacancies()) as Omit<MemoryEntry, 'data'>[];
   const wanted = await wantedIds();
   // The analyses of one application are one vacancy. "Accept all changes" (wherever pressed: Word, the dashboard) is
-  // the user applying, as "Apply" and opening the resume (`wanted`) are: each counts for all of them, and the one clicked is tried first.
+  // the user applying, as "Apply" and opening the resume (`wanted`) are: the accept and the resume count for all of them, and the one clicked is tried first.
   const groupOf = new Map<string, number>();
   const applying = new Set<string>();
   const closed = new Set<string>();
@@ -313,7 +313,7 @@ async function todo(s: Settings, deps: PrepDeps): Promise<{ row: Omit<MemoryEntr
   for (const row of [...rows].sort((a, b) => clicked(b) - clicked(a) || b.createdAt.localeCompare(a.createdAt))) {
     const keys = keysOf(row);
     if (keys.some((k) => taken.has(k))) continue;
-    // Tried already and no form found: the older analyses of the vacancy are not tried one by one after it.
+    // Tried already and no form found: the older analyses of the vacancy are not tried one by one after it (one clicked on came before).
     // Skipped looked at no page (no Hirify key, LinkedIn): it holds no other analysis back.
     const status = statusOf.get(store.stableId(row));
     if (status) {
