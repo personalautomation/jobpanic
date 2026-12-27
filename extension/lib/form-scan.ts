@@ -12,6 +12,8 @@ export interface Found {
 
 /** What the page does not show in its own field: the option the user picked, the files they dropped. */
 export type Picked = WeakMap<Element, FormAnswer>;
+/** Kept on the page: what the user chose is still theirs when the panel is opened again, and ✍ (form-apply.ts, a script of its own) reads by it too. */
+export const pickedHere = (): Picked => ((globalThis as { jobpanicPicked?: Picked }).jobpanicPicked ??= new WeakMap());
 
 type Control = { type: string; els: HTMLElement[]; headings: string[] };
 
@@ -447,9 +449,9 @@ export function scan(picked: Picked): Found[] {
       : c.type === 'combobox' ? listOptions(el)
       : [];
     // A slider's ends and what it shows ("250000 €/Year (Gross)"): the answer must be on its scale.
-    const slider = c.type === 'range' ? (el as HTMLInputElement) : null;
+    const { min, max, step } = el as HTMLInputElement;
     const shows = el.getAttribute('aria-valuetext');
-    const scale = slider ? `${slider.min || 0}–${slider.max || 100}${slider.step ? `, step ${slider.step}` : ''}${shows ? ` (${shows})` : ''} ` : '';
+    const scale = c.type === 'range' ? `${min || 0}–${max || 100}${step && `, step ${step}`}${shows ? ` (${shows})` : ''} ` : '';
     const about = (scale + refText(el, 'aria-describedby', c.els)).trim().slice(0, 300);
     const hint = PLACEHOLDER.test(about) ? '' : about;
     return {

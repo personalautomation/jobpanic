@@ -112,12 +112,13 @@ export async function fillField({ field, els }: Found, answer: FormAnswer, picke
     }
     case 'range': {
       // The browser would take a text for its middle, and a number off its scale for its end.
-      const { min, max } = el as HTMLInputElement;
-      const n = Number(/^\D*(\d+(?:\.\d+)?)(?!\s*[kк](?!\p{L}))\D*$/iu.exec(text.replace(/(?<=\d)[.,'’\s](?=\d{3}(?!\d))/g, ''))?.[1] ?? NaN); // one number, not "60k" or "3,5"
-      if (!(n >= Number(min || 0) && n <= Number(max || 100))) return false;
-      picked.set(el, text);
-      setValue(el as HTMLInputElement, String(n));
-      return Number((el as HTMLInputElement).value) === n; // rounded to its step: for the user to check
+      const s = el as HTMLInputElement;
+      const plain = text.replace(/(?<=\d)[.,'’\s](?=\d{3}(?!\d))/g, ''); // "60 000" is 60000
+      const n = Number(/^\D*(\d+(?:\.\d+)?)(?!\s*[kк](?!\p{L}))\D*$/iu.exec(plain)?.[1]); // one number, not "60k" or "3,5"
+      if (!(n >= Number(s.min || 0) && n <= Number(s.max || 100))) return false;
+      picked.set(s, text);
+      setValue(s, String(n));
+      return Number(s.value) === n; // rounded to its step: for the user to check
     }
     case 'combobox':
       return pickFromList(el, text, picked);

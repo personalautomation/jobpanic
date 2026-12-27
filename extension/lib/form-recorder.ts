@@ -4,7 +4,7 @@ import { type Lang, setLang, tr } from '../../shared/i18n.ts';
 import { type FormField, type FormFile, type FormPages, type FormPress, type FormRecord, type SeenField, answerText, isEmpty, mergeFields, sameAnswer } from '../../shared/forms.ts';
 import { GMAIL } from '../../shared/mail.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
-import { DIALOG, NO_ANSWER, type Found, type Picked, byId, closest, isInside, optionText, pageMarkup, scan, squeeze } from './form-scan.ts';
+import { DIALOG, NO_ANSWER, type Found, pickedHere, byId, closest, isInside, optionText, pageMarkup, scan, squeeze } from './form-scan.ts';
 import { type Confidence, type PreparedField, type ResumeFile, isPay, preparedFor } from '../../shared/form-prep.ts';
 import { attachFile, fillField, hasAnswer, keepEmail, markField, onUserChange, sleep, unmark, unmarkAll } from './form-fill.ts';
 import { showOffers } from './form-offer.ts';
@@ -55,13 +55,12 @@ const here = () => canonicalUrl(location.href) || location.href;
 export function recordForms(): void {
   if (/captcha|turnstile/i.test(location.host + location.pathname)) return; // a frame of its own
   if ([location.origin, ...location.ancestorOrigins].includes(GMAIL)) return; // the panel works with the mail there: a letter being written is no form
-  const page = globalThis as { jobpanicForms?: { active: boolean; recording?: Recording; picked?: Picked } };
+  const page = globalThis as { jobpanicForms?: { active: boolean; recording?: Recording } };
   const state = (page.jobpanicForms ??= { active: false });
   if (state.active) return;
   state.active = true;
 
-  /** Kept on the page as the recording is: what the user chose is still theirs when the panel is opened again. */
-  const picked: Picked = (state.picked ??= new WeakMap());
+  const picked = pickedHere();
   const recent = new Map<string, number>();
   const failures = new Set<string>();
   let port: ReturnType<typeof browser.runtime.connect> | undefined;
@@ -154,8 +153,10 @@ export function recordForms(): void {
     if (plan && found.some((f) => !tried.has(f.field.key) && !onlyAsked(f) && preparedFor(plan!, f.field))) void fill().catch(failed);
   }
 
-  /** Filled in only when asked: an empty field the form does not mark as required (the user's decision, 2026-12-25). Not among them: files (the resume goes in) and the pay (always filled in: the user's decision, 2026-12-27). */
-  const onlyAsked = ({ field }: Found) => !field.required && !isPay(field) && field.type !== 'file' && !hasAnswer(field.answer);
+  /** Filled in without being asked: what the form marks as required (the user's decision, 2026-12-25), files (the resume goes in) and the pay (the user's decision, 2026-12-27). */
+  const always = ({ field }: Found) => field.required || field.type === 'file' || isPay(field);
+  /** Filled in only when asked: any other field that is empty. */
+  const onlyAsked = (f: Found) => !always(f) && !hasAnswer(f.field.answer);
 
   /** «✍ Вставить» beside the optional fields that are empty and have an answer. */
   function offer() {
@@ -210,7 +211,7 @@ export function recordForms(): void {
             continue;
           }
           if (p.answer === null) {
-            if (f.field.required || f.field.type === 'file' || isPay(f.field)) {
+            if (always(f)) {
               markField(f, 'unknown', p.why);
               marked.set(f.field.key, 'unknown');
               if (f.field.type === 'file') redFiles.add(f.field.key);
@@ -219,11 +220,13 @@ export function recordForms(): void {
           }
           const ok = await fillField(f, p.answer, picked);
           // A slider: the value it has now ("60 000 €" is 60000 there), also one rounded to its step.
-          const slid = f.field.type === 'range' && picked.has(f.els[0]!) ? (f.els[0] as HTMLInputElement).value : undefined;
-          if (ok || slid !== undefined) filled.set(f.field.key, slid ?? p.answer);
+          const el = f.els[0] as HTMLInputElement;
+          const slid = f.field.type === 'range' && picked.has(el) ? el.value : undefined;
+          if (ok || slid) filled.set(f.field.key, slid ?? p.answer);
           // Known but not taken by the page (some lists open only for a real key or click, a file): yellow, with the answer to choose.
           const c = ok ? p.confidence : 'unsure';
-          markField(f, c, ok ? p.why : `${slid !== undefined ? tr(`ползунок округлил до ${slid}, проверьте`, `the slider rounded it to ${slid}, check it`) : tr('выберите сами', 'choose it yourself')}: ${answerText(p.answer)}. ${p.why}`);
+          const check = slid ? tr(`ползунок округлил до ${slid}, проверьте`, `the slider rounded it to ${slid}, check it`) : tr('выберите сами', 'choose it yourself');
+          markField(f, c, ok ? p.why : `${check}: ${answerText(p.answer)}. ${p.why}`);
           marked.set(f.field.key, c);
         }
       } while (fillAgain);
