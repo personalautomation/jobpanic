@@ -78,8 +78,8 @@ interface PrepCandidate {
   url: string;
   score?: number;
   /**
-   * The user is applying: pressed "↗ Apply" in the Hirify window or "Accept all changes" (the user's decision,
-   * 2026-12-15): prepared whatever the score.
+   * The user is applying: pressed "↗ Apply" in the Hirify window, opened the resume (the user's request, 2026-12-27) or
+   * "Accept all changes" (the user's decision, 2026-12-15): prepared whatever the score.
    */
   wanted?: boolean;
 }

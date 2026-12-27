@@ -206,7 +206,7 @@ export function AcceptButton({ sessionId, app, onChange }: { sessionId: string; 
           try {
             const r = await acceptCv(await loadSettings(), sessionId);
             onChange(r.application);
-            // Accepted = the user applies: the form is prepared whatever the score (`accepted` in PrepDeps, docs/forms.md).
+            // Mostly prepared since the resume was opened (`prepareCv`); here for one opened on the phone or before (`accepted` in PrepDeps, docs/forms.md).
             void prepareFormsNow();
             const errs: string[] = [];
             if (!r.pdf) {

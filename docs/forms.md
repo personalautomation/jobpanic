@@ -48,7 +48,9 @@ application forms"), the rest are answered by the model from the facts, the prof
 - Which: an analysis scoring more than 50 (`PREP_MIN_SCORE`, the user's "more than half"), however old (the user's
   decision, 2026-12-24: no limit of days any more), or, whatever its score, one the user applies to (the user's decision,
   2026-12-15; not checked against the Hirify window's `passed`): «↗ Откликнуться» in the Hirify window (`prepFor` →
-  `wantPrep`, `prepWanted` in storage.local) or «Принять все правки», wherever pressed (`readyAt` in the
+  `wantPrep`, `prepWanted` in storage.local), a click that makes or opens the resume in Word, on any page of the laptop (`prepareCv` in
+  engine-client.ts, the same `prepFor`, not waiting for Word; the user's request, 2026-12-27: the form is ready by the time the changes are accepted), or, for a resume
+  opened on the phone or before that, «Принять все правки», wherever pressed (`readyAt` in the
   browser's copy of the applications, `accepted` of `applications` in PrepDeps); one form a vacancy: its analyses
   are one by their application, any application, accepted or not (its `sessionIds`; the user's decision, 2026-12-15), or by their page (`jobKey`: `postingKey` when the posting's address names one job, `namesOneJob`), and only the newest that can be prepared is, none once
   one of them has its form (ready: a failed or formless try lets a newer analysis try again, never an older one; a skipped one holds none back); neither sent nor with an outcome (its other analyses of the same page neither, unless the user applies again with one not in that application; else ✍), nor "Later", nor left in the Hirify window
