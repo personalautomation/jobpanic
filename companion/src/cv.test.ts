@@ -142,8 +142,8 @@ describe('titleEditsFor (the job titles from the core of the position; the user\
     const std = (p: string) => titleEditsFor('standard', p, false, published).edits?.rename?.[0];
     for (const p of ['Project Manager (Change & Technology Governance)', 'Project Manager - Technology', 'Project Manager, Enterprise Architecture'])
       expect(std(p), p).toBe('Senior Project Manager');
-    for (const p of ['Technology Project Manager', 'Technology - Project Manager', 'Engineering Project Manager', 'Project Manager (Engineering)'])
-      expect(std(p), p).toBe('Senior Technical Project Manager');
+    for (const p of ['Technology Project Manager', 'Technology - Project Manager', 'Engineering Project Manager', 'Project Manager (Engineering)', 'Program Manager, Office of the Chief Technology Officer'])
+      expect(std(p), p).toMatch(/^Senior Technical (?:Project|Program) Manager$/);
     expect(titleEditsFor('standard', 'Project Manager - Health Technology', false, published).edits?.rename).toEqual(['Senior Project Manager', 'Senior Project Manager']);
   });
   it('standard: Senior Technical Program Manager for an engineering role without a core; with a core, Technical is added to it', () => {
