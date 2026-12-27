@@ -119,7 +119,7 @@ export function Funnel({ list }: { list: Vacancy[] }) {
       )}
       <div className="muted small legend">
         <span><span className="swatch on" /> {tr('пошли дальше', 'went on')}</span>
-        {drawn.has('wait') && <span><span className="swatch wait" /> {tr('ждут ответа или раунда, в переписке', 'waiting for an answer or a round, in touch')}</span>}
+        {drawn.has('wait') && <span><span className="swatch wait" /> {tr('ждут ответа или раунда, в переписке, в работе', 'waiting for an answer or a round, in touch, going on')}</span>}
         {drawn.has('got') && <span><span className="swatch got" /> {tr('автоответ «получено»', 'automatic “received”')}</span>}
         {refused.length > 0 && <span><span className="swatch other" /> {tr('не стал откликаться', 'decided not to apply')}</span>}
         {present.map((r) => <span key={r}><span className={`swatch ${endColor(r)}`} /> {resolutionLabel(r)}{r === 'silent' && ` ${SILENT_DAYS}+ ${tr('дней', 'days')}`}</span>)}

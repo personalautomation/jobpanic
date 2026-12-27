@@ -4,7 +4,7 @@ import { canonicalUrl } from '../../shared/urls.ts';
 
 export type UserMarks = Pick<Kept, 'outcomes' | 'rounds'>;
 
-/** Where the user's marks are kept in storage.local, by their fields (lib/duplicates.ts writes them, lib/user-data.ts copies them to the disk). */
+/** Where the user's marks are kept in storage.local, by their fields (lib/user-data.ts writes them and syncs them with the companion's table). */
 export const MARK_KEYS = { outcomes: 'outcomes', rounds: 'interviewRounds', later: 'later' } as const;
 
 /** Set in storage.local by lib/store.ts after each write that changes what `dashboard` gives (lib/changes.ts; here, as the background has no React). */

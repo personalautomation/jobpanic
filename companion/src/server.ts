@@ -32,7 +32,7 @@ import { hirifyRoutes } from './routes/hirify.ts';
 import { formsRoutes } from './routes/forms.ts';
 import { transferRoutes } from './transfer.ts';
 import { watchCrashes } from './crash.ts';
-import { perfMiddleware, savePerf, startPerf } from './perf.ts';
+import { perfMiddleware, savePerf, startPerf, timed } from './perf.ts';
 import { MS_HEADER, isTiming } from '../../shared/perf.ts';
 import { phoneAllowed, phoneRoutes, viaTailnet } from './phone.ts';
 
@@ -164,7 +164,7 @@ serve({ fetch: app.fetch, port: PORT, hostname: '127.0.0.1' }, (i) => {
   if (mine) {
     if (syncSessions(sessionsDirOf(settings)).other)
       startProblem('analyses not forgotten at the start', 'the sessions folder is not the database\'s: no analysis forgotten (npm run root, if it was moved)');
-    else void readFileCosts(sessionsDirOf(settings)).catch((e) => console.warn(`costs of the older analyses not read: ${errorText(e)}`));
+    else void timed('costs of the older analyses', () => readFileCosts(sessionsDirOf(settings))).catch((e) => console.warn(`costs of the older analyses not read: ${errorText(e)}`));
   }
   startPreparing(); // the Hirify queue prepared ahead
   followPdfs(); // the PDF of a copy edited after it was accepted

@@ -58,9 +58,11 @@ export function matches(v: Vacancy, f: Filter): boolean {
 
 export type Sort = 'recent' | 'waiting' | 'applied' | 'company' | 'cost';
 
+const waited = (v: Vacancy) => (v.resolution === 'silent' ? Infinity : (v.waitingDays ?? -1));
 export const ORDER: Record<Sort, (a: Vacancy, b: Vacancy) => number> = {
   recent: (a, b) => b.last.at.localeCompare(a.last.at),
-  waiting: (a, b) => (b.waitingDays ?? -1) - (a.waitingDays ?? -1) || (a.appliedAt ?? '9').localeCompare(b.appliedAt ?? '9'),
+  // Those ended by silence first: they waited the longest (NaN of two of them goes on to the date).
+  waiting: (a, b) => waited(b) - waited(a) || (a.appliedAt ?? '9').localeCompare(b.appliedAt ?? '9'),
   applied: (a, b) => (b.appliedAt ?? '').localeCompare(a.appliedAt ?? ''),
   company: (a, b) => a.company.localeCompare(b.company, locale()),
   cost: (a, b) => (b.costUsd ?? -1) - (a.costUsd ?? -1),

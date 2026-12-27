@@ -14,6 +14,9 @@ it('suggests the outcome it has, then Дубль when sent or analysed before, �
   expect(likelyAction(d(), v({ resolution: 'duplicate' }), null)).toBe('duplicate');
   expect(likelyAction(d(), v({ resolution: 'gone' }), null)).toBe('gone');
   expect(likelyAction(d(), v({ resolution: 'rejected' }), null)).toBeNull();
+  // Sent over a month ago and never answered: still sent before.
+  expect(likelyAction(d(), v({ resolution: 'silent', sent: true }), null)).toBe('duplicate');
+  expect(likelyAction(d({ cached: true, sameUrl: true }), v({ resolution: 'silent', sent: true }), null)).toBe('next');
   expect(likelyAction(d({ no: 'q2', cached: true }), v({ sent: true }), null)).toBe('duplicate');
   expect(likelyAction(d({ cached: true }), null, { status: 'applied' } as Application)).toBe('duplicate');
   // Sent since it was shown (back in the Hirify window after applying): no duplicate; sent before it was shown, also to a fresh

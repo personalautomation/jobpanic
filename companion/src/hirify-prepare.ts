@@ -51,7 +51,7 @@ async function queueOf(s: SavedSettings): Promise<QueueItem[]> {
 
 /**
  * The decisions of the items, from the vacancies' attributes as the companion has them (`decisionsOf`): the window's "read",
- * the outcomes and "Later" of vacancies without a folder (user-marks.ts, the browser's copy), the reveal (hirify.json of
+ * the outcomes and "Later" of vacancies without a folder (user-marks.ts), the reveal (hirify.json of
  * the analysis), taken down, and a page of any folder (it was sent, set an outcome or opened a resume: decided here, even
  * though the extension may count it not decided; then the window shows it, prepared when it is on the screen).
  */

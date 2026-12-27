@@ -92,7 +92,6 @@ const LEGACY: Record<QuestionId, (r: AnalysisResult) => Answer | undefined> = {
   qs_far: (r) => r.payFar,
 };
 
-/** An answer, also of an older session that kept it elsewhere. */
 /**
  * What the lists of vacancies need of an analysis: the vacancy and each answer's yes or no, without the justifications and
  * quotes (a tenth of its size: a page of the dashboard or of the Hirify window gets every analysis there is).
@@ -106,6 +105,7 @@ export const verdictsOf = (r: AnalysisResult): Verdicts => ({
   answers: Object.fromEntries(allAnswers(r).map(([id, { answer }]) => [id, { answer }])),
 });
 
+/** An answer, also of an older session that kept it elsewhere. */
 export const answerOf = (r: AnalysisResult, id: QuestionId): Answer | undefined => r.answers[id] ?? LEGACY[id]?.(r);
 
 /** Every answer with its id, those an older session kept elsewhere too (its joined q7 left out). */
