@@ -7,7 +7,7 @@
 // Letters offering a job, found by the mail check, are vacancies of the queue too (the user's decision, 2026-12-07): the
 // letter on the left, analysed as any vacancy; decided, it leaves the companion's list. The reply (short: yes, interested,
 // answers to its questions, the resume) is made as any application by e-mail, after "Accept all changes" (mail-draft.ts).
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useWaited } from '../../lib/use-waited.ts';
 import type { AnalysisResult } from '../../../shared/analysis.ts';
 import { locale, tr } from '../../../shared/i18n.ts';
@@ -70,6 +70,20 @@ interface Entry {
   archived?: boolean;
   state: State;
 }
+
+/** Shown over the window for `ms` before it goes on to the next vacancy; its colour is the tone's (style.css). */
+interface Flash {
+  tone: 'sent' | 'no' | 'duplicate' | 'gone' | 'later';
+  icon: string;
+  words: string;
+  ms: number;
+}
+const flashOf = (kind: Decision): Flash | null =>
+  kind === 'no' ? { tone: kind, icon: '✕', words: tr('Не моё', 'Not mine'), ms: 800 }
+  : kind === 'duplicate' ? { tone: kind, icon: '⧉', words: tr('Дубль', 'Duplicate'), ms: 800 }
+  : kind === 'gone' ? { tone: kind, icon: '🪦', words: tr('Снята', 'Taken down'), ms: 800 }
+  : kind === 'later' ? { tone: kind, icon: '⏸', words: tr('Позже', 'Later'), ms: 800 }
+  : null;
 
 /** The phone's tabs (docs/mobile.md). */
 type Tab = 'panel' | 'vacancy' | 'apply';
@@ -309,25 +323,39 @@ export function HirifyWindow() {
   // request, 2026-12-10): a green flash with a tick, then on to the next vacancy not decided. When the browser's copy does not
   // have the vacancy shown sent (the original's page was not confirmed as its, or the tab moved on to another job), the
   // window asks instead (the user's decision, 2026-12-10: pessimistic, as letters): "yes" counts it read and goes on, nothing is linked.
-  const [sentFlash, setSentFlash] = useState(false);
+  // So for one sent from here (Telegram, a letter, the mark), and, shorter and in its own colour, for a decision (the user's request, 2026-12-27).
+  const [flash, setFlash] = useState<Flash | null>(null);
+  const flashing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** Shows it, then the next vacancy not decided, unless the user has gone to another one meanwhile. */
+  const goOn = (item: QueueItem, next: Decisions, f: Flash) => {
+    setFlash(f);
+    clearTimeout(flashing.current);
+    flashing.current = setTimeout(() => {
+      setFlash(null);
+      const after = shown.findIndex((i, n) => n > at && !next[itemKey(i)] && !i.read);
+      if (after >= 0 && current.current === itemKey(item)) setAt(after);
+    }, f.ms);
+  };
   const [askSent, setAskSent] = useState('');
   const flashAndGo = (item: QueueItem, kind: Decision) => {
     setAskSent('');
     // Back in focus first: `again` may have decided it already, and marked its message read. "Apply" decided it `revealed`: replaced.
     const was = now.current.decided[itemKey(item)];
     const next = (was && was !== 'revealed') || item.read ? now.current.decided : record([item], kind);
-    setSentFlash(true);
-    setTimeout(() => {
-      setSentFlash(false);
-      const after = shown.findIndex((i, n) => n > at && !next[itemKey(i)] && !i.read);
-      if (after >= 0) setAt(after);
-    }, 1400);
+    goOn(item, next, { tone: 'sent', icon: '✓', words: tr('Отклик отправлен', 'Application sent'), ms: 1400 });
   };
   // Applied on Hirify itself from this window (lib/HirifyOriginal.tsx): marked sent there, so as one sent in the original's tab.
   const sentHere = (app: Application | null) => {
     const st = item && entries[itemKey(item)]?.state;
     if (app && st?.kind === 'done') setLiveMap((m) => ({ ...m, [st.data.sessionId]: app }));
     if (item) flashAndGo(item, 'elsewhere');
+  };
+  /** The panel's change of the vacancy shown: just sent from it, on to the next one. */
+  const changedHere = (id: string, a: Application | null) => {
+    const st = item && entries[itemKey(item)]?.state;
+    const before = st?.kind === 'done' && st.data.sessionId === id ? appOf(st, live) : undefined;
+    setLiveMap((m) => ({ ...m, [id]: a }));
+    if (item && before !== undefined && a?.status === 'applied' && before?.status !== 'applied' && current.current === itemKey(item)) flashAndGo(item, 'elsewhere');
   };
   const sentBack = useRef<(slug: string, url: string) => Promise<void>>(async () => {});
   sentBack.current = async (slug, url) => {
@@ -379,10 +407,8 @@ export function HirifyWindow() {
         .then(setLaterState)
         .catch((e) => logProblem('Hirify later not saved', e));
     }
-    if (kind !== 'revealed') {
-      const after = shown.findIndex((i, n) => n > at && !next[itemKey(i)] && !i.read);
-      if (after >= 0) setAt(after);
-    }
+    const f = flashOf(kind);
+    if (f) goOn(item, next, f);
   };
 
   // The vacancy shown, analysed and not decided here (a view is no outcome), holds the window (lib/decision.ts).
@@ -494,10 +520,10 @@ export function HirifyWindow() {
           <button aria-pressed={tab === 'apply'} className={likely === 'apply' && tab !== 'apply' ? 'pulse' : undefined} onClick={() => switchTab('apply')}>{tr('Отклик', 'Apply')}</button>
         </nav>
       )}
-      {sentFlash && (
-        <div className="sent-flash" role="status">
-          <div className="sent-tick">✓</div>
-          <div className="sent-words">{tr('Отклик отправлен', 'Application sent')}</div>
+      {flash && (
+        <div key={flash.tone} className={`sent-flash ${flash.tone}`} style={{ '--ms': `${flash.ms}ms` } as CSSProperties} role="status">
+          <div className="sent-tick">{flash.icon}</div>
+          <div className="sent-words">{flash.words}</div>
         </div>
       )}
       {/* The score's card goes here: over the vacancy's top right corner (the user's decision, 2026-12-10); on the phone under the tabs (docs/mobile.md). */}
@@ -578,7 +604,7 @@ export function HirifyWindow() {
             state={entry.state}
             onForce={() => void analyse(item!, true)}
             live={live}
-            setLive={(id, a) => setLiveMap((m) => ({ ...m, [id]: a }))}
+            setLive={changedHere}
             stateOf={stateOf}
             noOriginal
             archived={entry.archived}

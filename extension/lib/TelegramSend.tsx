@@ -4,6 +4,7 @@ import type { MailThread } from '../../shared/mail.ts';
 import type { EmailContact, EmailDraft, TelegramContact, TelegramSent, TelegramThread } from '../../shared/telegram.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { hostOf, onCompanySite } from '../../shared/urls.ts';
+import { backAfterSent } from './hirify-back.ts';
 import { useAction } from './action.ts';
 import { fmtDate } from './ApplicationInfo.tsx';
 import { type Application, addAddress, emailDraft, emailSend, emailWith, telegramContacts, telegramSend } from './companion.ts';
@@ -226,8 +227,9 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
       // Sent to some of them: the Hirify window goes on to the next vacancy by itself (`onChange`), so it is told before that.
       if (r.failed.length && (gone.current || r.sent.length)) tell(inTelegram, text, r.failed.map((f) => `${f.to}: ${f.error}`).join('\n'));
       if (!r.sent.length) return; // nothing changed: the Hirify window stays here, with the error
-      void storeApplication(r.application);
+      await storeApplication(r.application);
       onChange(r.application);
+      if (r.application.status === 'applied') void backAfterSent();
     }));
   const draft = (how: 'draft' | 'send') => {
     setMailing(how);
@@ -237,8 +239,9 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
       if (how === 'send') {
         const r = await emailSend(s, sessionId, [...mailTicked]);
         setDrafts((d) => [...d, r.draft]);
-        void storeApplication(r.application);
+        await storeApplication(r.application);
         onChange(r.application);
+        if (r.application.status === 'applied') void backAfterSent();
       } else {
         const r = await emailDraft(s, sessionId, [...mailTicked]);
         setDrafts((d) => [...d, r.draft]);

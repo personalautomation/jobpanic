@@ -110,4 +110,6 @@ a `.local` copy wins) and Hirify's own guidance (`/application-guidance`). The l
 applications; no application is taken without a profile since 2026-12-24: the completed ones, `/profiles`, are in a list beside the
 button, the only one or the user's last pick for PM or Dir chosen, never guessed; Hirify's own reason of a refusal, "already applied", is shown), journaled (channel hirify, done or failed), then
 the vacancy is marked sent (`setMark`) and the window flashes "Application sent" and goes on, as after a tab's "sent".
+So too (the user's request, 2026-12-27) once it is sent from the window's own panel: in Telegram, by a letter, or marked with the button (`changedHere`); one sent in Telegram or by a letter from
+the panel of a tab the window opened brings the window back, as the mark there does (`backAfterSent`). A decision («Не моё», «Дубль», «Снята», «Позже») has its own shorter flash (0.8 s, `flashOf`), then the next vacancy.
 Needs the companion (the model, the key from the saved settings, the journal).
