@@ -133,7 +133,7 @@ export function put(table: string, row: Record<string, SQLInputValue>, keys = 1)
 /** Whether the file is not there (as opposed to one that cannot be read now). */
 export const isMissing = (e: unknown) => ['ENOENT', 'ENOTDIR'].includes((e as NodeJS.ErrnoException).code ?? '');
 
-/** A document kept whole (the mail check's state, the user's marks, the Hirify queue): undefined when there is none. */
+/** A document kept whole (the mail check's state, the Hirify window's decisions): undefined when there is none. */
 export function readDoc<T>(key: string): T | undefined {
   const row = store().prepare('SELECT body FROM doc WHERE key = ?').get(key) as { body: string } | undefined;
   return row && (JSON.parse(row.body) as T);

@@ -44,9 +44,9 @@ export const stateLabel = (v: Pick<Vacancy, 'phase' | 'resolution' | 'rounds' | 
 /** Its colour: green what is good news, red a refusal. */
 export const stateClass = (v: Pick<Vacancy, 'phase' | 'resolution' | 'turn'>): string | undefined =>
   v.resolution ? (v.resolution === 'rejected' ? 'no' : v.resolution === 'offer' ? 'yes' : undefined) : v.turn && v.turn !== 'them' ? 'yes' : undefined;
-/** How far a sent one got, when the state does not say it. */
+/** How far a sent one got, when the state does not say it (`silent` does: no further than sent). */
 export const reachedLabel = (v: Pick<Vacancy, 'phase' | 'rounds' | 'sent' | 'turn' | 'resolution'>): string | undefined =>
-  v.sent && (v.turn || v.resolution) ? `${tr('дошла до', 'got to')}: ${phaseLabel(v.phase, v.rounds)}` : undefined;
+  v.sent && (v.turn || v.resolution) && v.resolution !== 'silent' ? `${tr('дошла до', 'got to')}: ${phaseLabel(v.phase, v.rounds)}` : undefined;
 
 /** A meeting's time: a day alone without a time (a last day, or no time named). */
 export const meetingTime = (at: string): string =>

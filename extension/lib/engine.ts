@@ -2,6 +2,7 @@
 // The analysis itself needs no companion (Ubuntu): the rules and the earlier analyses are kept here, the
 // model is called directly. The companion gets every analysis afterwards, when it is running.
 import { emailsIn, unmasked } from '../../shared/mail-address.ts';
+import { telegramUsername } from '../../shared/telegram.ts';
 import { syncUserData } from './user-data.ts';
 import Anthropic from '@anthropic-ai/sdk';
 import { type ModelResult, renderReport, resultSchema, verdictsOf } from '../../shared/analysis.ts';
@@ -571,7 +572,8 @@ function readAnalyses(rev: string) {
     const analyses = (rows as MemoryEntry[]).flatMap(({ id, clientId, url, apart, createdAt, ahead, shownAt, description }) => {
       if (ahead && !shownAt) return [];
       const a = answerOf.get(id);
-      return a ? [{ id, clientId, url, ...(apart && { apart }), createdAt, result: verdictsOf(a.result), template: a.template, sourceUrl: a.source?.status === 'found' ? a.source.url : undefined, emails: emailsIn(unmasked(description)) }] : [];
+      const telegram = (a?.result.contacts ?? []).flatMap((c) => (c.kind === 'telegram' && c.purpose === 'apply' && telegramUsername(c.value)) || []);
+      return a ? [{ id, clientId, url, ...(apart && { apart }), createdAt, result: verdictsOf(a.result), template: a.template, sourceUrl: a.source?.status === 'found' ? a.source.url : undefined, emails: emailsIn(unmasked(description)), ...(telegram.length && { telegram }) }] : [];
     });
     return { rows: rows.map(({ id, clientId }) => ({ id, clientId })), analyses };
   })();

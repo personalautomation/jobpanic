@@ -17,7 +17,7 @@ import { type UserMarks, outcomeOf, roundsOf } from './marks-of.ts';
 
 /**
  * How far a vacancy got (the user's decision, 2026-12-05: the step and the outcome apart). fits, unfit: only analysed (unfit: a
- * filter failed); draft: a folder, not sent; sent: no answer but an automatic one; talk: somebody wrote; interview: invited, once
+ * filter failed); draft: a folder, not sent; sent: no answer but an automatic one or a refusal; talk: a person wrote, not only to refuse; interview: invited, once
  * at least (`rounds`).
  */
 export type Phase = 'fits' | 'unfit' | 'draft' | 'sent' | 'talk' | 'interview';
@@ -64,6 +64,8 @@ export interface Analysis {
   sourceUrl?: string;
   /** The e-mail addresses in the vacancy's text. */
   emails?: string[];
+  /** The Telegram names it says to apply to. */
+  telegram?: string[];
 }
 
 export interface Vacancy {
@@ -269,8 +271,9 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   // Also before the copy has the mark that proof sets (sentByProof).
   const sent = marked || !!rejectedAt || invites.length > 0 || mail.some((m) => m.kind === 'received' || writerOf(m) === 'me');
   const failed = main ? failedFilters(main.result) : [];
-  // A refusal a person signed is no conversation (the user, 2026-12-27: the funnel): it is an answer only.
-  const talked = mail.some((m) => fromPerson(m) && m.kind !== 'rejected');
+  // A refusal a person signed is no conversation (the user, 2026-12-27: the funnel): it is an answer only. But one whose mark
+  // the user took back was no refusal: a person's letter as any.
+  const talked = mail.some((m) => fromPerson(m) && !(m.kind === 'rejected' && rejectedAt));
   /** What the user's marks in the browser are kept by. */
   const keys = [...analyses.flatMap((x) => [matchAddress(x) && vacancyKey(matchAddress(x)), x.id, x.clientId]), ...(app?.urls ?? []).map(vacancyKey), ...(app?.sessionIds ?? [])];
   const browserOutcome = outcomeOf(marks, keys);
@@ -318,7 +321,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const resolution: Resolution | undefined = outcome ?? (phase === 'sent' && !byHandTurn && (silentDays ?? 0) > SILENT_DAYS ? 'silent' : undefined);
   const turn = resolution ? undefined : move;
   const waitingDays = resolution ? undefined : silentDays;
-  const contact = phase === 'talk' || phase === 'interview' || !!app?.emails?.length || !!(app?.telegram?.contacts?.length || app?.telegram?.sent?.length || app?.telegram?.chats?.length);
+  const contact = phase === 'talk' || phase === 'interview' || !!app?.emails?.length || analyses.some((x) => x.telegram?.some((u) => !app?.telegram?.removed?.includes(u.toLowerCase()))) || !!(app?.telegram?.contacts?.length || app?.telegram?.sent?.length || app?.telegram?.chats?.length);
   const todo: Todo | undefined =
     resolution ? undefined
     : turn === 'me' || turn === 'both' ? (own ?? 'mine')

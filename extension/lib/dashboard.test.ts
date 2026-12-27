@@ -162,6 +162,12 @@ it('ends one that is only sent after a month of silence, until something comes; 
   expect(later({ turn: { kind: 'them', at: at(5) } }, 40)).toMatchObject({ resolution: undefined, turnByHand: true });
   expect(later({ rejectedAt: at(39) }, 40)).toMatchObject({ resolution: 'rejected' });
   expect(one({ telegram: { contacts: ['anna'] } }).todo).toBe('quiet');
+  // Named in the vacancy's text; unlinked by hand.
+  const named = { analyses: [analysis('s1', 'Acme', { telegram: ['Anna_HR'] })] };
+  expect(one({}, named).todo).toBe('quiet');
+  expect(one({ telegram: { removed: ['anna_hr'] } }, named).todo).toBeUndefined();
+  // A refusal misread and its mark taken back: a person wrote.
+  expect(later({ mail: [{ ...letter('rejected', 5), asks: false }] }, 50)).toMatchObject({ phase: 'talk', resolution: undefined, todo: 'quiet' });
   expect(funnel([later({}, 40)])[0]).toMatchObject({ count: 1, ended: { silent: 1 } });
 });
 
