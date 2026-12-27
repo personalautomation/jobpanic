@@ -159,10 +159,16 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
   /** `what` failed, of the message `shown` (it names the position). */
   const tell = (what: string, shown: string, why: string) => alert(`⚠ ${what}\n\n${shown}\n\n${why}`);
   const inTelegram = tr('Отклик в Telegram: ошибка', 'The application in Telegram: an error');
-  const telling = (what: string, shown: string, job: () => Promise<void>) => () => job().catch((e) => {
-    if (gone.current) tell(what, shown, messageOf(e));
-    throw e;
-  });
+  /** Telegram's and the e-mail's work under way: the tab goes back to the Hirify window with the last one, so that its failure has a place. */
+  const working = useRef(0);
+  const back = (app: Application) => void (app.status === 'applied' && working.current === 1 && backAfterSent());
+  const telling = (what: string, shown: string, job: () => Promise<void>) => () => {
+    working.current++;
+    return job().catch((e) => {
+      if (gone.current) tell(what, shown, messageOf(e));
+      throw e;
+    }).finally(() => void working.current--);
+  };
 
   useEffect(() => {
     let live = true;
@@ -227,11 +233,11 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
       // Sent to some of them: the Hirify window goes on to the next vacancy by itself (`onChange`), so it is told before that.
       const leaves = gone.current || r.application?.status === 'applied';
       const unsure = leaves ? r.sent.filter((s) => s.unconfirmed).map((s) => `${s.to}: ${tr('не подтверждено, проверьте чат', 'not confirmed, check the chat')}`) : [];
-      if (unsure.length || (r.failed.length && (gone.current || r.sent.length))) tell(inTelegram, text, [...r.failed.map((f) => `${f.to}: ${f.error}`), ...unsure].join('\n'));
+      if (unsure.length || (r.failed.length && (gone.current || r.sent.length))) tell(r.failed.length ? inTelegram : tr('Отклик в Telegram: отправлен не всем наверняка', 'The application in Telegram: not surely sent to all'), text, [...r.failed.map((f) => `${f.to}: ${f.error}`), ...unsure].join('\n'));
       if (!r.sent.length) return; // nothing changed: the Hirify window stays here, with the error
       await storeApplication(r.application);
       onChange(r.application);
-      if (r.application.status === 'applied') void backAfterSent();
+      back(r.application);
     }));
   const draft = (how: 'draft' | 'send') => {
     setMailing(how);
@@ -243,7 +249,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
         setDrafts((d) => [...d, r.draft]);
         await storeApplication(r.application);
         onChange(r.application);
-        if (r.application.status === 'applied') void backAfterSent();
+        back(r.application);
       } else {
         const r = await emailDraft(s, sessionId, [...mailTicked]);
         setDrafts((d) => [...d, r.draft]);
