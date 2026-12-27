@@ -114,7 +114,7 @@ export function write<T>(change: () => T): T {
   try {
     const out = change();
     d.exec('COMMIT');
-    if (changes() !== before) backupSoon();
+    if (dirty || changes() !== before) backupSoon();
     return out;
   } catch (e) {
     d.exec('ROLLBACK');
@@ -212,8 +212,8 @@ async function backupInBackground(): Promise<void> {
 }
 
 let timer: NodeJS.Timeout | undefined;
-/** Changed since the last copy made (a change during a copy waits for the next one). */
-let dirty = false;
+/** Changed since the last copy made (a change during a copy waits for the next one); at the start too: the process before may have been killed before its copy. */
+let dirty = true;
 /** A copy on its way: never two at once. */
 let copying = false;
 function backupSoon(): void {
@@ -228,7 +228,7 @@ function backupSoon(): void {
     dirty = false;
     backupInBackground()
       .catch((e) => {
-        dirty = true; // tried again with the next change
+        dirty = true; // tried again with the next write
         console.warn(`database not copied to Documents: ${(e as Error)?.message}`);
       })
       .finally(() => (copying = false));
