@@ -67,7 +67,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   on to the next step, those still at it lighter; in two parts with scales of their own: the user's choice (every vacancy on the dashboard: on the left those decided without applying
   (`isDecided`), on the right the applications and, lighter, those going on unsent (a draft, a letter, an interview: a `turn`); those not decided yet are not drawn there),
   and what the companies did: sent → a live contact (`inContact`: a person wrote, not to refuse, or invited) → interview, counted once invited, then a step for each round held.
-  A refusal is no step but an end, at the step it came at (before 2026-12-27 it was "answered", 44 of 62), and one a person signed is no conversation (the phase `talk`). Under it the shares of those
+  A refusal is no step but an end, at the step it came at (before 2026-12-27 it was "answered", 44 of 62), and one a person signed is no conversation (the phase `talk`), unless the user took its mark back. Under it the shares of those
   sent 14 days ago or more (`SETTLED_DAYS`: nearly every answer comes within them), as the fresh ones lower the others. In the applications' row (the user's decisions, 2026-12-08) those ended by silence (`silent`) are on the left, red, hatched, and of those still waiting the ones with a "received" are amber;
   the lighter part says per row what it waits for (an answer, "in touch", the next round; of the last round "in process"). The applications' share is of the vacancies looked at, the other steps' of the applications. The table's
   filter "Не решено" (`undecided`, `isUndecided`: not `isDecided` and no `turn`, the user's decisions, 2026-12-08: what goes on always has whose move it is,
@@ -133,6 +133,6 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   its own application changed). A page says which revision it has (`have`), and the background sends only the parts that changed (the analyses,
   the big part, have their own); a sync that brought the same history changes nothing. `vacanciesOf` keeps the list worked out from the same data. A new write to a
   store that `readDashboard` reads must call `touch`, or the pages go on showing the old.
-  Of each analysis the pages get only the vacancy and the yes or no of its answers (`verdictsOf` in shared/analysis.ts: a tenth of all of it).
+  Of each analysis the pages get only the vacancy and the yes or no of its answers (`verdictsOf` in shared/analysis.ts: a tenth of all of it), with the e-mail addresses of its text and the Telegram names to apply to.
   By the same revision the background keeps the analyses and the history in its memory (`kept` in lib/store.ts), read from
   IndexedDB again only once it changed: what they return is one object for all who read it, never to be changed (a list is copied before it is sorted).
