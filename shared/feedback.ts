@@ -19,6 +19,8 @@ export interface Feedback {
   label: string;
   /** The score, when the part is the score. */
   value?: number;
+  /** The user's own score, in steps of 10 (lib/MyScore.tsx): then no text is selected (`quote` empty), the comment is optional. */
+  mine?: number;
   /** The text selected. */
   quote: string;
   /** One of the part's ready answers (feedbackPresets), in the language it was given in. */

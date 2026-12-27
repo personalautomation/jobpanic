@@ -13,6 +13,12 @@ export async function addFeedback(f: Feedback): Promise<number> {
   return all.length;
 }
 
+/** The user's own score of an analysis: one waits at most, a new one takes its place; undefined takes it back. */
+export async function setMyScore(id: string, f: Feedback | undefined): Promise<void> {
+  const others = (await feedbackList()).filter((x) => x.id !== id || x.mine === undefined);
+  await browser.storage.local.set({ [KEY]: f ? [...others, f] : others });
+}
+
 /** After the review got them: those added meanwhile stay. */
 export async function forgetFeedback(sent: Feedback[]): Promise<void> {
   const gone = new Set(sent.map((f) => `${f.id} ${f.at}`));

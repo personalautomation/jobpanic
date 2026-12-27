@@ -66,3 +66,11 @@ customUI part to the copy: Word keeps it on save, and it would be a trace.
 Retrospective: the rules were checked against the user's real applications on 2026-12-08 (107 applications: the proposed
 edits kept, the titles changed by hand), again on 2026-12-24 (applications from 2026-12-08 on; the score and the forms too). The next one,
 about 2027-01-24: the employers' answers by template (PM, Director), the score, the Position section.
+
+## The cover letter (the user's request, 2026-12-27; GitHub issue 3)
+Once the vacancy has its copy of the resume and is not sent, a score of 70 or more (`COVER_MIN_SCORE` in `extension/lib/CoverLetter.tsx`; the user's own
+score, `lib/MyScore.tsx`, wins over the model's while it waits for the review) makes the panel ask for a letter by itself; below it there is a button. So nothing is paid for a
+vacancy the user passes. `/sessions/:id/cover` (`companion/src/cover-letter.ts`): the model of the saved settings writes it from the master resumes (the template
+in use named as chosen), the profile, the vacancy's text and `rules/cover-letter.md` (a `.local` copy wins), into `Cover letter.txt` in the vacancy's folder. A file there
+is never written over: the user edits it there, or deletes it to have it written again. The panel shows and copies it; nothing sends or attaches it.
+Hirify's own letter (docs/hirify.md) shares `writeLetter` and has its own rules.

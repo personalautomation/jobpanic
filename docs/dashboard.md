@@ -120,6 +120,11 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   they go into `<sessions>\..\feedback\<date_time>\` (`feedback.md`, `feedback.json` with each analysis's session folder) with a
   `CLAUDE.md` saying how to correct the rules, and Claude opens there as "Продолжить в Claude" does (`continueTarget`); the ones the
   companion got are then forgotten in the browser.
+  The user's own score (the user's request, 2026-12-27; `lib/MyScore.tsx`): a rim around the model's ring as a clock's face
+  (`ScoreDial`), ten parts, a click on one gives 10–100, shown under the model's number («я 70»); a click on the centre opens the card as before, with
+  0–100 in steps of 10 and an optional reason on top (always there on the vacancy's page). Saved at the click; the same number again takes it back. It is a `Feedback` with
+  `mine` beside the model's `value`, one per analysis (`setMyScore`), reviewed with the rest; after the review the card no longer shows it (it stays
+  in that review's `feedback.json`). Not on the phone, whose feedback does not reach the dashboard's button.
 - The pages open keep in step (the user's request, 2026-12-26; `lib/changes.ts`): every write that changes the vacancies in the browser's memory
   gives it a new `revision` (`touch` in lib/store.ts, the same transaction) and tells the pages through `storage.local` (`dataChanged`); they, as with the user's marks, read the browser's
   copy again at once (a hidden page when it is seen again), without the companion: the dashboard, the Hirify window, the panel, the vacancy's page (which asks the companion only when

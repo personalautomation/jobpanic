@@ -36,6 +36,7 @@ Everything is kept in `<applications root>\config\jobpanic.json` and in the brow
 4. Mark "Application sent": the vacancy goes to the dashboard (the JobPanic icon on an empty tab; ☰ in the panel is the
    history of analyses), and the mail check finds its letters.
 5. Disagree with the model? Select the text and right-click: the disputes are collected to improve the rules.
+   Click the rim around the ring to give your own score, in steps of 10; the ring itself opens the breakdown.
 
 ## Русский
 
@@ -71,3 +72,4 @@ JobPanic сравнивает вакансию с вашим профилем, �
 4. Отметьте «Отклик отправлен»: вакансия попадёт на дашборд (значок JobPanic на пустой вкладке; ☰ в панели — история
    анализов), проверка почты найдёт письма о ней.
 5. Не согласны с моделью? Выделите текст и нажмите правую кнопку: несогласия копятся для улучшения правил.
+   Нажмите на деление ободка вокруг кольца, чтобы поставить свою оценку с шагом 10; само кольцо открывает расшифровку.

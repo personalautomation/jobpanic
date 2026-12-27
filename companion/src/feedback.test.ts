@@ -23,6 +23,15 @@ describe('the review of the disagreements with the model', () => {
     expect(md).toContain('Готовый ответ: Этот фактор не влияет');
   });
 
+  it("writes the user's own score beside the model's, without a selected text", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'jp-feedback-'));
+    const dir = writeReview(path.join(root, 'sessions'), [{ id: 'C1', title: 'PM', field: 'score', label: 'Скоринг', value: 78, mine: 0, quote: '', comment: '', at: '2026-12-27T10:00:00Z' }], () => undefined);
+    expect(JSON.parse(fs.readFileSync(path.join(dir, 'feedback.json'), 'utf8'))[0]).toMatchObject({ value: 78, mine: 0 });
+    const md = fs.readFileSync(path.join(dir, 'feedback.md'), 'utf8');
+    expect(md).toContain('Оценка пользователя: 0 (модель: 78)');
+    expect(md).not.toContain('Выделенный текст');
+  });
+
   it('refuses an empty list', () => {
     expect(() => writeReview(os.tmpdir(), [], () => undefined)).toThrow();
   });

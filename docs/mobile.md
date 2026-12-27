@@ -109,7 +109,7 @@ extension's own pages built as a website.
   3 s for 3 minutes and shows it. Nothing is sent: the user sends it on the laptop (the user's decision, 2026-12-20: a
   «Отправить» from the phone maybe later). The answers are the laptop's browser's own (its IndexedDB), as the phone's list.
 - Disputing a text: a long press selects it, «✍ Не согласен» under it opens the form.
-- Not on the phone: «Продолжить в Claude», «Разобрать фидбек», the folder (📂), opening files on the laptop, the path to copy.
+- Not on the phone: «Продолжить в Claude», «Разобрать фидбек», the user's own score, the folder (📂), opening files on the laptop, the path to copy.
 
 ## Updates
 `npm run build:web` (or `build:win`) is enough: the pages are read anew (no-cache), their scripts are named by content.

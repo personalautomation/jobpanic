@@ -24,8 +24,8 @@ export function writeReview(sessionsDir: string, items: unknown[], folderOf: (id
   fs.mkdirSync(dir, { recursive: true });
   const rows = list.map((f) => {
     const folder = folderOf(f.id);
-    const { id, title, company, field, label, value, quote, preset, comment, at } = f;
-    return { id, title, company, field, label, value, quote, preset, comment, at, session: folder && toWindowsPath(folder) };
+    const { id, title, company, field, label, value, mine, quote, preset, comment, at } = f;
+    return { id, title, company, field, label, value, mine, quote, preset, comment, at, session: folder && toWindowsPath(folder) };
   });
   fs.writeFileSync(path.join(dir, 'feedback.json'), JSON.stringify(rows, null, 2));
   fs.writeFileSync(
@@ -37,7 +37,9 @@ export function writeReview(sessionsDir: string, items: unknown[], folderOf: (id
             `\n## ${i + 1}. ${f.title}${f.company ? ` — ${f.company}` : ''}\n\n` +
             `- Поле: ${f.label} (${f.field}${typeof f.value === 'number' ? `, скоринг ${f.value}` : ''})\n` +
             `- Когда: ${f.at}\n- Сессия анализа: ${f.session ?? `не найдена (id ${f.id}): удалена или ещё не сохранена`}\n\n` +
-            `Выделенный текст:\n\n> ${f.quote.replace(/\n/g, '\n> ')}\n\n` +
+            (typeof f.mine === 'number'
+              ? `Оценка пользователя: ${f.mine} (модель: ${f.value ?? 'нет'})\n\n`
+              : `Выделенный текст:\n\n> ${f.quote.replace(/\n/g, '\n> ')}\n\n`) +
             (f.preset ? `Готовый ответ: ${f.preset}\n\n` : '') +
             (f.comment ? `Комментарий:\n\n${f.comment}\n` : ''),
         )
@@ -52,7 +54,9 @@ export function reviewInstructions(dir: string): string {
 Пользователь в расширении JobPanic выделял текст в анализе вакансии и отмечал, с чем не согласен: в карточке скоринга
 (общая оценка 0–100: пункты «что подняло и что опустило» и расшифровка расчёта, поле score), в обосновании ответа на
 вопрос (q1–q10, qs) или в «Что они ищут» (looking_for). К каждому — один из трёх готовых ответов поля (обычно в какую
-сторону модель ошиблась: «этот фактор не влияет», «влияет в другую сторону»…) и/или комментарий. Здесь всё это с прошлого
+сторону модель ошиблась: «этот фактор не влияет», «влияет в другую сторону»…) и/или комментарий. Ещё он
+ставит вакансии свой скоринг с шагом 10 (в feedback.md «Оценка пользователя», в feedback.json поле mine рядом с value
+модели), комментарий к нему необязателен. Здесь всё это с прошлого
 разбора. Задача: поправить правила так, чтобы модель отвечала и считала, как считает пользователь.
 
 Файлы:
@@ -69,6 +73,10 @@ export function reviewInstructions(dir: string): string {
 
 В начале разговора: прочитай feedback.md, затем по каждому несогласию result.json и prompt-user.md его сессии (каждый файл
 отдельно инструментом Read; если вывод обрезан, дочитай), затем действующие правила тех полей, о которых они.
+Оценки пользователя разбирай все вместе: разница до 5 — согласие (шаг 10), и такие оценки тоже нужны, правка не должна их
+сломать. Ищи общее в расхождениях (модель завышает или занижает всё, или вакансии с одним признаком); где причина не ясна
+из комментария, предположи её по result.json и спроси пользователя. Оценки прошлых разборов — в feedback.json соседних
+папок: сверяй с ними и новую правку.
 Сгруппируй несогласия по причине и для каждой группы кратко скажи: что модель ответила, что хочет пользователь, какое
 правило это даёт. Предложи конкретные правки действующих правил и вноси их только после
 согласия пользователя. Не подгоняй правило под одну вакансию: формулируй общее правило.

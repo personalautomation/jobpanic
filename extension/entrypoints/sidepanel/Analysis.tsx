@@ -42,6 +42,8 @@ import { SourceBar } from './SourceBar.tsx';
 import { TAB_ID } from './tab.ts';
 import { onScoreDisputed, scoreOnPage } from '../../lib/score-on-page.ts';
 import { Disputable, FeedbackAbout } from '../../lib/Disputable.tsx';
+import { CoverLetter } from '../../lib/CoverLetter.tsx';
+import { MyScore, ScoreDial } from '../../lib/MyScore.tsx';
 import { ON_PHONE } from '../../lib/platform.ts';
 
 /** What an analysis is doing. companion: it asks Claude (with a key only when the API refused the browser). */
@@ -127,6 +129,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
   // The CV actions sit under line 9 (q8) once the vacancy has its copy of the resume.
   const hasCv = linked && !!app?.cvFile;
   const actions = hasCv ? (
+    <>
     <div className="accept-row">
       <AcceptButton sessionId={d.sessionId} app={app!} onChange={setApp} />
       {app!.readyAt && !ON_PHONE && <CopyCvPathButton app={app!} />}
@@ -134,6 +137,8 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
       {/* The companion knows every contact (also those Hirify gave); it shows nothing when there is none. */}
       {app!.readyAt && <TelegramSend key={d.sessionId} sessionId={d.sessionId} onChange={setApp} />}
     </div>
+    <CoverLetter key={`cover ${d.sessionId}`} sessionId={d.sessionId} app={app!} value={r.score && clampPct(r.score.value)} />
+    </>
   ) : null;
   // The copy may have been made from another template since the answer came.
   const cvFile = app?.cvFile || d.cvFile;
@@ -339,16 +344,20 @@ const toneOf = (value: number) => (value >= 60 ? 'yes' : value >= 40 ? 'maybe' :
 export function ScoreSummary({ score, failed }: { score: Score; failed: boolean }) {
   const value = clampPct(score.value);
   const points = pointsOf(score);
+  const ring = (
+    <div className={`score-ring bare ${toneOf(value)}`}>
+      <Ring value={value} failed={failed} />
+      <span>{value}</span>
+    </div>
+  );
   return (
     <section className="score-summary">
       <div className="score-head">
-        <div className={`score-ring bare ${toneOf(value)}`}>
-          <Ring value={value} failed={failed} />
-          <span>{value}</span>
-        </div>
+        {CAN_RATE ? <ScoreDial value={value}>{ring}</ScoreDial> : ring}
         <b>{tr('Скоринг', 'Score')}</b>
         {failed && <span className="no small">{tr('фильтры не пройдены', 'filters failed')}</span>}
       </div>
+      {CAN_RATE && <MyScore value={value} />}
       {(points.length > 0 || !!score.calculation?.length) && (
         <div className="score-why inline">
           <ScoreBody score={score} points={points} />
@@ -358,6 +367,8 @@ export function ScoreSummary({ score, failed }: { score: Score; failed: boolean 
   );
 }
 
+/** The user's own score is given on the laptop only: the phone's feedback does not reach the review on the dashboard. */
+const CAN_RATE = !ON_PHONE;
 /** How long the score's card stays open when the analysis is shown (the user's decision, 2026-12-10). */
 const SCORE_OPEN_MS = 40_000;
 /** How long the card stays after the mouse left the ring and the card. */
@@ -368,7 +379,8 @@ type ShownPoint = Pick<ScorePoint, 'text'> & Partial<ScorePoint>;
  * The overall score as a ring beside the title; a red dot on it: the filters that failed (their banner is gone). Its card
  * is open for SCORE_OPEN_MS when the analysis is shown (unless `decided`), then on hover; it closes LEAVE_MS after the mouse left both the ring
  * and the card (the mouse needs that to get to the card, far from the ring in the Hirify window). A click on the ring, or
- * a press in the card (selecting its text too), keeps it open until ✕.
+ * a press in the card (selecting its text too), keeps it open until ✕. The user's own score is given on the
+ * rim around the ring (ScoreDial) or, with a reason, in the card (MyScore).
  */
 function ScoreRing({ url, score, failed, slot, decided }: { url: string; score: Score; failed: QuestionId[]; slot?: HTMLElement | null; decided?: boolean }) {
   const { id } = useContext(FeedbackAbout)!;
@@ -405,7 +417,9 @@ function ScoreRing({ url, score, failed, slot, decided }: { url: string; score: 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, when the analysis is shown (the ring is keyed by it)
   }, []);
   useEffect(() => (onPage ? onScoreDisputed(TAB_ID!, id, (text) => setPinned({ text })) : undefined), [onPage, id]);
-  const card = (shown || hover || pinned) && has && (
+  // An older analysis without a breakdown: only a click opens it, for the user's own score.
+  const opens = has || CAN_RATE;
+  const card = (pinned || ((shown || hover) && has)) && (
     <ScoreCard
       quoted={typeof pinned === 'object' ? pinned : undefined}
       score={score}
@@ -415,19 +429,20 @@ function ScoreRing({ url, score, failed, slot, decided }: { url: string; score: 
       onClose={() => (setPinned(false), setShown(false), setHover(false))}
     />
   );
-  return (
+  const ring = (
     <div
-      className={`score-ring ${tone}${has ? '' : ' bare'}`}
-      onClick={() => has && setPinned(!pinned)}
+      className={`score-ring ${tone}${opens ? '' : ' bare'}`}
+      onClick={() => opens && setPinned(!pinned)}
       onMouseEnter={() => onHover(true)}
       onMouseLeave={() => onHover(false)}
     >
       <Ring value={value} failed={failed.length > 0} />
       {/* On the number, which covers the ring, not on the ring: the card under it in the side panel would show it too. */}
-      <span title={has && !pinned ? tr('Нажмите, чтобы закрепить расшифровку', 'Click to keep the breakdown open') : undefined}>{value}</span>
+      <span title={opens && !pinned ? tr('Скоринг модели. Нажмите, чтобы закрепить расшифровку', 'The model\'s score. Click to keep the breakdown open') : undefined}>{value}</span>
       {card && (slot ? createPortal(card, slot) : card)}
     </div>
   );
+  return CAN_RATE ? <ScoreDial value={value}>{ring}</ScoreDial> : ring;
 }
 
 /**
@@ -454,7 +469,8 @@ function ScoreCard({ quoted, score, points, onHover, onPin, onClose }: {
       onMouseLeave={() => onHover(false)}
     >
       <button className="linklike close" title={tr('Закрыть', 'Close')} onClick={onClose}>✕</button>
-      <ScoreBody score={score} points={points} quoted={quoted} />
+      {CAN_RATE && <MyScore value={clampPct(score.value)} />}
+      {(points.length > 0 || !!score.calculation?.length) && <ScoreBody score={score} points={points} quoted={quoted} />}
     </div>
   );
 }
