@@ -487,7 +487,7 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
   const { keys, online: here } = target;
   // The folder's at once; the browser's, when newer, once read.
   const [last, setOutcome] = useState<UserOutcome | undefined>(app?.outcome?.kind);
-  // Not one its row says is over ("Taken down", then applied after all: `resolve` in lib/dashboard.ts).
+  // Not one its row says is over ("Taken down", then applied after all: `outcomeNow` in shared/marks.ts).
   const outcome = state && state.userOutcome?.kind === last && state.resolution !== last ? undefined : last;
   const key = keys.join(' ');
   // Set elsewhere too (the outcomes above, the dashboard): read again.
