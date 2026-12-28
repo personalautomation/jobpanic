@@ -297,7 +297,7 @@ export interface OpenedFrom {
    * an analysis of a text under 200 characters gives way to the page's fuller one (matchAnalysed).
    */
   sameText?: boolean;
-  /** The address of the analysis it was found from: with `sameText`, the repeat is looked up by it. */
+  /** The address of the analysis it was found from: with `sameText`, the repeat is looked up by it (and by that analysis's text). */
   page?: string;
   /** Hirify gave its link, but the texts did not match: the vacancy's page, not a confirmed original. */
   byLink?: boolean;

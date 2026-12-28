@@ -98,6 +98,14 @@ afterEach(async () => {
 const problems = async () => (await import('./problems.ts')).listProblems();
 
 describe('without the companion', () => {
+  it("finds an analysis of a text selected in LinkedIn's feed by its own text, for the page it was applied on", async () => {
+    const feed = 'https://www.linkedin.com/feed/';
+    const { data } = await analyze(page(feed));
+    const { description } = (await engine.handle({ op: 'vacancy', id: data.clientId })) as any;
+    expect(await recall(page(feed, words('other')))).toBeNull();
+    expect((await recall({ ...page(feed, words('other')), description })).sessionId).toBe(data.clientId);
+  });
+
   it('analyses with the built-in rules, and finds the repeat by URL and by text', async () => {
     const { data } = await analyze(page('https://a.com/1'));
     expect(data.result.answers.q7_crypto.answer).toBe('yes');

@@ -10,7 +10,7 @@ import { type AnalyzeResponse, type Application, analyze, analysisIds, insteadOf
 import { whenBack } from '../../lib/companion-back.ts';
 import { logProblem, withDetails } from '../../lib/problems.ts';
 import { type PageCapture, capturePage } from '../../lib/extract.ts';
-import { type Checked, OldBackground, analyzeDirect, recall, syncMemory } from '../../lib/engine-client.ts';
+import { type Checked, OldBackground, analyzeDirect, recall, rememberedVacancy, syncMemory } from '../../lib/engine-client.ts';
 import { type OpenedFrom, openedFrom, originalJob } from '../../lib/source.ts';
 import { type OriginalOutcome, doneOriginalJob, runOriginalJob } from '../../lib/original-job.ts';
 import { hirifySlug } from '../../lib/hirify.ts';
@@ -21,7 +21,7 @@ import { Mail } from '../../lib/Mail.tsx';
 import { DecisionBar, useHold } from '../../lib/DecisionBar.tsx';
 import { decidePage } from '../../lib/decision.ts';
 import { canonicalUrl, hostOf, isLinkedIn, postJobLink, sameLink } from '../../../shared/urls.ts';
-import { ownLinks, tooShort } from '../../../shared/match.ts';
+import { MIN_TEXT, ownLinks, tooShort } from '../../../shared/match.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { Analysis, type LoadingStep, type Link, type State, type StateOf, appOf } from './Analysis.tsx';
 import { FormsLine, PreparedLine, useForms } from './FormsLine.tsx';
@@ -229,10 +229,12 @@ export default function App() {
       // 1. A repeat, found in the browser: shown at once, the companion adds its status when it answers.
       // On the original posting one made before its tab was opened is not enough: its text may be newer than the
       // aggregator's, and only a new analysis is linked to that one. Once made, it is a repeat as any other.
-      // Found from an analysis of the employer's own text: that one is the repeat, looked up by its own address (Hirify
-      // says they are one; the texts may differ), and Claude is not asked again.
+      // Found from an analysis of the employer's own text: that one is the repeat, looked up by its own address and text (Hirify
+      // says they are one; this page's text may differ, and LinkedIn's feed is no address to find it by), and Claude is not asked
+      // again. A text too short to tell vacancies apart gives way to this page's (matchAnalysed).
       const since = from?.sameText ? undefined : from?.at;
-      const asked = from?.sameText && from.page ? { ...page, url: from.page } : page;
+      const own = from?.sameText && !force ? (await rememberedVacancy(from.id).catch(() => null))?.description : undefined;
+      const asked = from?.sameText && from.page ? { ...page, url: from.page, description: own && own.length >= MIN_TEXT ? own : page.description } : page;
       if (!force) step('repeat');
       const known = force ? null : await recall(asked, since);
       if (known) {
