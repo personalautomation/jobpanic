@@ -151,6 +151,11 @@ export default function App() {
         if ('answer' in back && (!made || back.answer.clientId === made)) show(hirifyPage, back.answer, 'ok');
         return;
       }
+      // A tab just opened by us has no address yet while a slow site is only asked for.
+      if (tab?.id && !tab.url?.startsWith('http') && tab.pendingUrl?.startsWith('http')) {
+        await waitTabComplete(tab.id);
+        tab = await browser.tabs.get(tab.id);
+      }
       if (!tab?.id || !tab.url?.startsWith('http')) throw withDetails(new Error(tr('Откройте страницу вакансии и нажмите на иконку ещё раз.', 'Open a job page and click the icon again.')), { expected: true });
       analyzedUrl.current = tab.url;
       onAnalysis(tab.url); // first: the form is asked for with this page's analysis, not the one before

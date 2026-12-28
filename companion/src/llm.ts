@@ -99,11 +99,18 @@ function runSubscription<T>(s: LlmSettings, system: string, user: string, schema
   });
 }
 
+/**
+ * Without IPv6 of this computer's own (WSL), only IPv4 addresses are looked up: with two kinds claude gives each a fraction of a
+ * second to connect, so on a slow network it could not read the list of connectors and started without Gmail (measured 2026-12-28).
+ */
+const ipv4Only = (): Record<string, string> =>
+  Object.values(os.networkInterfaces()).flat().some((a) => a?.family === 'IPv6' && /^[23]/.test(a.address)) ? {} : { RES_OPTIONS: 'no-aaaa' };
+
 /** Runs claude in the empty folder with this input; its output is for the caller to read. */
 export function runClaude(args: string[], input: string, timeoutMs = 300_000, env: Record<string, string> = {}): Promise<{ code: number | null; out: string; err: string }> {
   fs.mkdirSync(CLI_WORKDIR, { recursive: true });
   return new Promise((resolve, reject) => {
-    const child = spawn(CLAUDE_BIN, args, { cwd: CLI_WORKDIR, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...env } });
+    const child = spawn(CLAUDE_BIN, args, { cwd: CLI_WORKDIR, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, ...ipv4Only(), ...env } });
     let out = '';
     let err = '';
     const timer = setTimeout(() => {

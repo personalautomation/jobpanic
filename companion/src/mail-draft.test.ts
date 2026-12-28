@@ -203,5 +203,7 @@ it('gives the vacancy’s link in the company’s own system, whichever is the m
   expect(link('https://acme.com/careers/apply?refId=4521&utm_source=x')).toBe('https://acme.com/careers/apply?refId=4521');
   const gmail = 'https://mail.google.com/mail/?authuser=me%40gmail.com#all/1a2510457c2aee30';
   expect(link(gmail, gmail)).toBe('');
+  expect(link('https://www.linkedin.com/feed/')).toBe('');
+  expect(link('https://www.linkedin.com/feed/', 'https://acme.com/jobs/pm-1')).toBe('https://acme.com/jobs/pm-1');
   expect(link(gmail, gmail, 'https://acme.com/jobs/pm-1')).toBe('https://acme.com/jobs/pm-1');
 });

@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { type PostProcessed, withArticle } from '../../shared/analysis.ts';
 import { tr } from '../../shared/i18n.ts';
-import { onCompanySite, shareable, vacancyLinks, withoutRole } from '../../shared/urls.ts';
+import { isLinkedInList, onCompanySite, shareable, vacancyLinks, withoutRole } from '../../shared/urls.ts';
 import { type AuditEntry, isGmail } from '../../shared/mail.ts';
 import { type TelegramChatKind, type TelegramContact, type TelegramSent, type TextLink, telegramToApply, telegramUsername } from '../../shared/telegram.ts';
 import { audit } from './audit.ts';
@@ -88,10 +88,10 @@ export const vacancyFileText = (folder: string): string => vacancyText(folder) ?
 /**
  * The vacancy's address to give in an application: in the company's own system (the user's rule, 2026-12-26: always; the panel
  * says when there is none, and takes one), the main link first; else the main link, else its first one, never a Gmail thread
- * (a vacancy made from a letter offering it: the recruiter's own letter, and the address names the user's mailbox).
+ * (a vacancy made from a letter offering it: the recruiter's own letter, and the address names the user's mailbox) nor LinkedIn's feed.
  */
 export const vacancyLink = (app: Pick<Application, 'mainUrl' | 'urls'>): string => {
-  const links = vacancyLinks(app).filter((u) => !isGmail(u));
+  const links = vacancyLinks(app).filter((u) => !isGmail(u) && !isLinkedInList(u));
   return shareable(withoutRole(links.find(onCompanySite) ?? links[0] ?? ''));
 };
 

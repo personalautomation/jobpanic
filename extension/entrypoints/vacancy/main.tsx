@@ -34,7 +34,7 @@ import { mount } from '../../lib/mount.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { timeline } from '../../lib/timeline.ts';
-import { type MainUrl, hostOf, namesOneJob, sameLink, vacancyLinks } from '../../../shared/urls.ts';
+import { type MainUrl, hostOf, isLinkedInList, namesOneJob, sameLink, vacancyLinks } from '../../../shared/urls.ts';
 import { ownLinks } from '../../../shared/match.ts';
 import { LinkLetters, type OnLinked, Unlink } from './LinkLetters.tsx';
 import { NewNote, type SaveNote, SavedNote } from './Notes.tsx';
@@ -526,7 +526,7 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
   const original = fromHirify && !fromHirify.sourceFound && v.analyses.every((x) => x.url && hirifySlug(x.url)) && app?.status !== 'applied';
   // The page to apply on, once known (the user's decision, 2026-12-18): its first link that is not Hirify's (the main one first), opened
   // in a new tab with its panel, where its form is read and filled in (lib/form-prep.ts prepareInTab). No reveal is spent. Not once it ended without applying.
-  const applyAt = !original && !sent && !(outcome && OPEN_OUTCOMES.includes(outcome)) ? vacancyLinks(app, v.url).find((u) => !hirifySlug(u)) : undefined;
+  const applyAt = !original && !sent && !(outcome && OPEN_OUTCOMES.includes(outcome)) ? vacancyLinks(app, v.url).find((u) => !hirifySlug(u) && !isLinkedInList(u)) : undefined;
   return (
     <div className="vp-actions">
       <div className="group next">

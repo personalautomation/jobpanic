@@ -37,7 +37,7 @@ recipients it really used (to, cc, bcc), any other as unasked. Listed as `emailD
 (a letter sent with `sent: true`); audited (channel gmail, action draft or send, done or failed or refused). A draft marks nothing: the
 letter the user sends from it is found by the mail check.
 The link in the caption and the letter (`vacancyLink`) is the vacancy's in the company's own system (its site or ATS, `onCompanySite`; the user's rule,
-2026-12-26: always), whichever link is the main one; without one the panel warns above the buttons, says what goes instead (Hirify's, LinkedIn's; nothing for a letter offering the job)
+2026-12-26: always), whichever link is the main one; without one the panel warns above the buttons, says what goes instead (Hirify's, LinkedIn's; nothing for a letter offering the job, or for LinkedIn's feed or another list of it, `isLinkedInList`)
 and takes a link, kept among the vacancy's addresses (refused when another vacancy has it). The link goes without what is the user's own
 (`shareable`: the Google account, `utm_…`, all of LinkedIn's but the job); a draft keeps the link it was made with (`link`), and one with another is said.
 Under the letter the panel shows the letters there are already with the vacancy's addresses, whatever vacancy they were about (the user's

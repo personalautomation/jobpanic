@@ -414,6 +414,9 @@ export function vacancyLinks(app: { urls?: string[]; mainUrl?: MainUrl } | null 
   return links;
 }
 
+/** A LinkedIn page of no vacancy: the feed, saved items, a search (a text selected in a post whose address the page does not tell). Never opened to apply, nor sent. */
+export const isLinkedInList = (url: string): boolean => isLinkedIn(url) && !canonicalUrl(url);
+
 /** LinkedIn's own address, its short links (lnkd.in) too. */
 export const isLinkedIn = (url: string): boolean => {
   const host = hostOf(url);
