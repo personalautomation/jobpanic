@@ -205,7 +205,7 @@ export async function makeDraft(ref: ApplicationRef, processed: PostProcessed, t
   if (!data?.id) {
     const note = returned && 'data' in returned && typeof returned.data === 'string' ? returned.data.slice(0, 300) : '';
     const error = returned && 'error' in returned ? returned.error : note ? tr(`Gmail ответил без ${send ? 'письма' : 'черновика'}: ${note}`, `Gmail answered without a ${send ? 'letter' : 'draft'}: ${note}`) : tr(`Gmail не вернул ${send ? 'письмо' : 'черновик'}.`, `Gmail returned no ${send ? 'letter' : 'draft'}.`);
-    audit('gmail', [line(error)]);
+    audit('gmail', [{ ...line(error), to: recipients.join(', ') }]);
     throw new Error(error);
   }
   const draft: EmailDraft = { to: recipients, draftId: data.id, url: data.viewUrl ?? '', at: now().toISOString(), link: letter.link, ...(send && { sent: true as const }) };

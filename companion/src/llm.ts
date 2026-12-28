@@ -106,7 +106,7 @@ function runSubscription<T>(s: LlmSettings, system: string, user: string, schema
 const ipv4Only = (): Record<string, string> =>
   Object.values(os.networkInterfaces()).flat().some((a) => a?.family === 'IPv6' && /^[23]/.test(a.address)) ? {} : { RES_OPTIONS: 'no-aaaa' };
 
-/** Runs claude in the empty folder with this input; its output is for the caller to read. */
+/** Runs claude in the empty folder with this input; its output is for the caller to read (at the time limit, what there is of it: `out` of the error). */
 export function runClaude(args: string[], input: string, timeoutMs = 300_000, env: Record<string, string> = {}): Promise<{ code: number | null; out: string; err: string }> {
   fs.mkdirSync(CLI_WORKDIR, { recursive: true });
   return new Promise((resolve, reject) => {
@@ -115,7 +115,7 @@ export function runClaude(args: string[], input: string, timeoutMs = 300_000, en
     let err = '';
     const timer = setTimeout(() => {
       child.kill('SIGTERM');
-      reject(new Error(tr(`claude -p не ответил за ${Math.round(timeoutMs / 1000)} с.`, `claude -p did not answer within ${Math.round(timeoutMs / 1000)} s.`)));
+      reject(Object.assign(new Error(tr(`claude -p не ответил за ${Math.round(timeoutMs / 1000)} с.`, `claude -p did not answer within ${Math.round(timeoutMs / 1000)} s.`)), { out }));
     }, timeoutMs);
     child.stdout.setEncoding('utf8'); // a letter can be cut in two by the pieces
     child.stderr.setEncoding('utf8');

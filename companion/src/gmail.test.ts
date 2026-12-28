@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from 'vitest';
-import { gmail } from './gmail.ts';
+import { gmail, readCalls } from './gmail.ts';
 import { runClaude } from './llm.ts';
 
 vi.mock('./llm.ts', () => ({ CLI_WORKDIR: '/tmp/none', runClaude: vi.fn() }));
@@ -63,4 +63,35 @@ it('a letter whose run was cut off after the call is never said to be not sent, 
   runs.mockResolvedValue({ ...run, out: run.out.split('\n').slice(0, 2).join('\n') });
   expect((await gmail('send_message', [input])).results).toEqual([{ error: expect.stringContaining('вызов сделан') }]);
   expect(runs).toHaveBeenCalledTimes(1);
+});
+
+it('at the time limit, what a run did in Gmail until then is still read', async () => {
+  const { out } = output('send_message', true, false);
+  runs.mockRejectedValue(Object.assign(new Error('300 s'), { out: out.split('\n').slice(0, 2).join('\n') }));
+  expect((await gmail('send_message', [input])).results).toEqual([{ error: expect.stringContaining('вызов сделан') }]);
+  runs.mockRejectedValue(Object.assign(new Error('300 s'), { out: out.split('\n')[0] }));
+  await expect(gmail('send_message', [input])).rejects.toThrow('300 s');
+});
+
+const T = 'mcp__claude_ai_Gmail__';
+const lines = (tool: string, ...made: [string, object, boolean][]) => [
+  { type: 'system', subtype: 'init', tools: [T + tool] },
+  ...made.flatMap(([id, input, done]) => [
+    { type: 'assistant', message: { content: [{ type: 'tool_use', id, name: T + tool, input }] } },
+    ...(done ? [{ type: 'user', message: { content: [{ type: 'tool_result', tool_use_id: id, content: '{}' }] } }] : []),
+  ]),
+].map((l) => JSON.stringify(l)).join('\n');
+const [A, B, C, X] = ['A', 'B', 'C', 'X'].map((messageId) => ({ messageId })) as [typeof input, typeof input, typeof input, typeof input];
+const lost = { error: expect.stringContaining('вызов сделан') };
+const notMade = { error: expect.stringContaining('вызов не сделан') };
+
+it('a run cut off: only the calls made are said to be made, one nobody asked for by its own input', () => {
+  expect(readCalls(lines('trash_message', ['1', A, true], ['2', B, false]), `${T}trash_message`, [A, B, C])).toMatchObject({ results: [{ data: {} }, lost, notMade], unasked: [] });
+  expect(readCalls(lines('trash_message', ['1', X, false]), `${T}trash_message`, [A])).toMatchObject({ results: [notMade], unasked: [{ input: X, result: lost }] });
+  expect(readCalls(lines('search_threads', ['1', A, false]), `${T}search_threads`, [A])).toMatchObject({ results: [notMade], unasked: [] }); // changes nothing
+});
+
+it('the same letter sent twice in a run is journaled, the same trash is not', () => {
+  expect(readCalls(lines('send_message', ['1', A, true], ['2', A, true]), `${T}send_message`, [A]).unasked).toEqual([{ input: A, result: { data: {} } }]);
+  expect(readCalls(lines('trash_message', ['1', A, true], ['2', A, true]), `${T}trash_message`, [A]).unasked).toEqual([]);
 });

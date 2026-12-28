@@ -32,6 +32,9 @@ export type Gmail = (tool: GmailTool, inputs: Input[]) => Promise<GmailRun>;
 export const GMAIL_MODEL = 'claude-haiku-5-5';
 const PREFIX = 'mcp__claude_ai_Gmail__';
 
+/** The tools that change nothing in Gmail. */
+const READS = new Set(['search_threads', 'get_thread', 'list_labels', 'download_gmail_attachment']);
+
 /** The input asked for, exactly. */
 const sameCall = (input: Input, call: unknown): boolean => isDeepStrictEqual(input, call);
 
@@ -39,6 +42,15 @@ const sameCall = (input: Input, call: unknown): boolean => isDeepStrictEqual(inp
 export function readCalls(output: string, tool: string, inputs: Input[]): GmailRun & { hasTool: boolean; idle: boolean } {
   const calls = new Map<string, unknown>();
   const answered = new Set<string>();
+  const name = tool.replace(PREFIX, '');
+  /** What a call with this input returned: to the one asked for that has no result yet, else unasked. */
+  const put = (call: unknown, result: Returned) => {
+    const i = inputs.findIndex((input, n) => !(results[n] && 'data' in results[n]) && sameCall(input, call));
+    // A repeat of a trash or a label asked for and done changes nothing more; a repeated draft or letter is a second one.
+    const repeat = name !== 'create_draft' && name !== 'send_message' && inputs.some((input) => sameCall(input, call));
+    if (i >= 0) results[i] = result;
+    else if (!repeat) unasked.push({ input: call, result });
+  };
   const results: (Returned | undefined)[] = inputs.map(() => undefined);
   const unasked: { input: unknown; result: Returned }[] = [];
   let hasTool = false;
@@ -61,7 +73,6 @@ export function readCalls(output: string, tool: string, inputs: Input[]): GmailR
       if (m.type === 'assistant' && c.type === 'tool_use' && c.name === tool) calls.set(c.id, c.input);
       if (m.type !== 'user' || c.type !== 'tool_result' || !calls.has(c.tool_use_id)) continue;
       answered.add(c.tool_use_id);
-      const i = inputs.findIndex((input, n) => !(results[n] && 'data' in results[n]) && sameCall(input, calls.get(c.tool_use_id)));
       // The model gets only the beginning of a long result (50 KB): the whole one is beside it.
       const whole = content.length === 1 ? m.tool_use_result?.content : undefined;
       const returned = c.is_error ? c.content : (whole ?? c.content);
@@ -75,18 +86,18 @@ export function readCalls(output: string, tool: string, inputs: Input[]): GmailR
           result = { data: text }; // a note instead of a result: the caller looks for what it needs
         }
       if (!c.is_error) hasTool = true; // connected after the start: what it did is never thrown away
-      // A repeat of a trash or a label asked for and done changes nothing more; a repeated draft or letter is a second one.
-      const repeat = tool !== 'create_draft' && tool !== 'send_message' && inputs.some((input) => sameCall(input, calls.get(c.tool_use_id)));
-      if (i >= 0) results[i] = result;
-      else if (!repeat) unasked.push({ input: calls.get(c.tool_use_id), result });
+      put(calls.get(c.tool_use_id), result);
     }
   }
-  // A run cut off after a call: Gmail may have done it, so neither "not made" nor "no connector" would be true.
-  const cut = answered.size < calls.size;
-  if (cut) hasTool = true;
-  const none = cut ? tr('вызов сделан, ответа Gmail нет: проверьте в Gmail, выполнен ли он', 'the call was made, Gmail’s answer is missing: check in Gmail whether it was done') : tr('вызов не сделан', 'the call was not made');
+  // A run cut off after a call that changes Gmail: it may be done, so neither "not made" nor "no connector" would be true.
+  if (!READS.has(name))
+    for (const [id, call] of calls)
+      if (!answered.has(id)) {
+        hasTool = true;
+        put(call, { error: tr('вызов сделан, ответа Gmail нет: проверьте в Gmail, выполнен ли он', 'the call was made, Gmail’s answer is missing: check in Gmail whether it was done') });
+      }
   // `idle`: the run came to its end and never called the tool, so it changed nothing.
-  return { hasTool, idle: finished && !calls.size, costUsd, unasked, results: results.map((r) => r ?? { error: none }) };
+  return { hasTool, idle: finished && !calls.size, costUsd, unasked, results: results.map((r) => r ?? { error: tr('вызов не сделан', 'the call was not made') }) };
 }
 
 /** Where claude -p saved a downloaded attachment: only a file of its own tool results (the text before it names the file, written by strangers). */
@@ -146,7 +157,11 @@ async function runGmail(name: GmailTool, inputs: Input[]): Promise<ReturnType<ty
       MCP_CONNECTION_NONBLOCKING: '0',
       MCP_CONNECT_TIMEOUT_MS: '30000',
     },
-  );
+  ).catch((e: Error & { out?: string }) => {
+    // Stopped at the time limit: what it did in Gmail until then is journaled.
+    if (READS.has(name) || !e.out?.includes('"tool_use"')) throw e;
+    return { code: null, out: e.out, err: '' };
+  });
   const run = readCalls(out, tool, inputs);
   if (download) {
     run.results = run.results.map(readSaved);
