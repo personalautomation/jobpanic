@@ -1,5 +1,6 @@
 // URL helpers shared by the companion and the extension.
 import { config } from './config.ts';
+import { isGmail } from './mail.ts';
 
 const TRACKING = new Set([
   'ref', 'refid', 'referrer', 'src', 'trk', 'trkinfo', 'from', 'tk', 'gh_src', 'fbclid', 'gclid', 'msclkid', 'mc_cid',
@@ -416,7 +417,7 @@ export function vacancyLinks(app: { urls?: string[]; mainUrl?: MainUrl } | null 
 
 /** An address a vacancy was analysed at that is no page of it: the user's own letter in Gmail, LinkedIn's feed, saved items or a search (a text
  * selected in a post whose address the page does not tell). Never opened to apply, nor sent. */
-export const isNoPosting = (url: string): boolean => hostOf(url) === 'mail.google.com' || (isLinkedIn(url) && !canonicalUrl(url));
+export const isNoPosting = (url: string): boolean => isGmail(url) || (isLinkedIn(url) && !canonicalUrl(url));
 
 /** LinkedIn's own address, its short links (lnkd.in) too. */
 export const isLinkedIn = (url: string): boolean => {

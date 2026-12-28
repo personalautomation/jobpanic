@@ -519,14 +519,16 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
     void saveTurn({ kind: next.them && next.me ? 'both' : next.them ? 'them' : next.me ? 'me' : 'meeting', at: new Date().toISOString() });
   };
   const [main] = v.analyses;
-  const hirifyUrl = vacancyLinks(app, v.url).find((u) => hirifySlug(u));
-  // "Open the original" with the analysis made from Hirify's page, while no other page of the vacancy is known (LinkedIn's feed and a letter in Gmail are none) and its
+  const links = vacancyLinks(app, v.url);
+  const isPage = (u: string) => !hirifySlug(u) && !isNoPosting(u);
+  const hirifyUrl = links.find((u) => hirifySlug(u));
+  // "Open the original" with the analysis made from Hirify's page, while no other page of the vacancy is known and its
   // original was not found: then the original is known, and a reveal would be spent for nothing.
   const fromHirify = v.analyses.find((x) => x.url && hirifySlug(x.url));
-  const original = fromHirify && !fromHirify.sourceFound && [...v.analyses.map((x) => x.url ?? ''), ...vacancyLinks(app, v.url)].every((u) => hirifySlug(u) || isNoPosting(u)) && app?.status !== 'applied';
-  // The page to apply on, once known (the user's decision, 2026-12-18): its first link that is not Hirify's nor no posting's, isNoPosting (the main one first), opened
+  const original = fromHirify && !fromHirify.sourceFound && v.analyses.every((x) => x.url && !isPage(x.url)) && !links.some(isPage) && app?.status !== 'applied';
+  // The page to apply on, once known (the user's decision, 2026-12-18): its first link that is one (the main one first), opened
   // in a new tab with its panel, where its form is read and filled in (lib/form-prep.ts prepareInTab). No reveal is spent. Not once it ended without applying.
-  const applyAt = !original && !sent && !(outcome && OPEN_OUTCOMES.includes(outcome)) ? vacancyLinks(app, v.url).find((u) => !hirifySlug(u) && !isNoPosting(u)) : undefined;
+  const applyAt = !original && !sent && !(outcome && OPEN_OUTCOMES.includes(outcome)) ? links.find(isPage) : undefined;
   return (
     <div className="vp-actions">
       <div className="group next">

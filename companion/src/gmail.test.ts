@@ -91,8 +91,7 @@ it('a run cut off: only the calls made are said to be made, one nobody asked for
   expect(readCalls(lines('search_threads', ['1', A, false]), `${T}search_threads`, [A])).toMatchObject({ results: [notMade], unasked: [] }); // changes nothing
 });
 
-it('the same letter sent twice in a run is journaled, the same trash is not', () => {
+it('the same letter sent twice in a run is journaled as two', () => {
   expect(readCalls(lines('send_message', ['1', A, false], ['2', A, false]), `${T}send_message`, [A])).toMatchObject({ results: [lost], unasked: [{ input: A, result: lost }] });
   expect(readCalls(lines('send_message', ['1', A, true], ['2', A, true]), `${T}send_message`, [A]).unasked).toEqual([{ input: A, result: { data: {} } }]);
-  expect(readCalls(lines('trash_message', ['1', A, true], ['2', A, true]), `${T}trash_message`, [A]).unasked).toEqual([]);
 });

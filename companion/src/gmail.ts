@@ -34,6 +34,8 @@ const PREFIX = 'mcp__claude_ai_Gmail__';
 
 /** The tools that change nothing in Gmail. */
 const READS = new Set(['search_threads', 'get_thread', 'list_labels', 'download_gmail_attachment']);
+/** Each call makes one more: never repeated by us, and a repeat is journaled. */
+const ONE_EACH = new Set(['create_draft', 'send_message']);
 
 /** The input asked for, exactly. */
 const sameCall = (input: Input, call: unknown): boolean => isDeepStrictEqual(input, call);
@@ -44,13 +46,12 @@ export function readCalls(output: string, tool: string, inputs: Input[]): GmailR
   const answered = new Set<string>();
   const name = tool.replace(PREFIX, '');
   // A repeat of a trash or a label asked for changes nothing more; each call of a draft or a letter is one of its own.
-  const own = name === 'create_draft' || name === 'send_message';
+  const own = ONE_EACH.has(name);
   /** What a call with this input returned: to the one asked for that has no result yet, else unasked. */
   const put = (call: unknown, result: Returned) => {
     const i = inputs.findIndex((input, n) => (own ? !results[n] : !(results[n] && 'data' in results[n])) && sameCall(input, call));
-    const repeat = !own && inputs.some((input) => sameCall(input, call));
     if (i >= 0) results[i] = result;
-    else if (!repeat) unasked.push({ input: call, result });
+    else if (own || !inputs.some((input) => sameCall(input, call))) unasked.push({ input: call, result });
   };
   const results: (Returned | undefined)[] = inputs.map(() => undefined);
   const unasked: { input: unknown; result: Returned }[] = [];
@@ -123,7 +124,7 @@ export const gmail: Gmail = async (name, inputs) => {
   const run = () => timed(`Gmail ${name}`, () => runGmail(name, inputs));
   const first = await run();
   if (first.hasTool) return first;
-  if (first.idle || (name !== 'create_draft' && name !== 'send_message')) {
+  if (first.idle || !ONE_EACH.has(name)) {
     console.warn(`gmail: ${name}: no connector in this run, tried again`);
     const second = await run();
     if (second.hasTool) return { ...second, costUsd: sumCosts([first.costUsd, second.costUsd]) };

@@ -145,7 +145,8 @@ export async function makeDraft(ref: ApplicationRef, processed: PostProcessed, t
   const action = send ? 'send' : 'draft';
   const app = readApplication(ref.folder);
   const wanted = [...new Set(to.map((a) => a.trim().toLowerCase()))];
-  const line = (error?: string): AuditEntry => ({ at: now().toISOString(), action, ok: false, to: wanted.join(', '), ...(app && { vacancy: reportedOf(app), file: app.cvFile }), ...(error && { error }) });
+  let recipients = wanted; // those of the call made, once there is one
+  const line = (error?: string): AuditEntry => ({ at: now().toISOString(), action, ok: false, to: recipients.join(', '), ...(app && { vacancy: reportedOf(app), file: app.cvFile }), ...(error && { error }) });
   const refuse = (error: string): never => {
     audit('gmail', [line(error)]);
     throw new Error(error);
@@ -187,7 +188,6 @@ export async function makeDraft(ref: ApplicationRef, processed: PostProcessed, t
   // One draft is asked for, so every create_draft call of the run is it, whatever the model retyped (the user's decision):
   // the one that made a draft (else one that may have: its answer never came), journaled with the recipients it really used; any other is journaled as unasked.
   let returned: Returned | undefined;
-  let recipients = wanted;
   try {
     const run = await gmail(send ? 'send_message' : 'create_draft', [input]);
     const calls = [...run.results.flatMap((result) => ('data' in result || result.lost ? [{ input: input as unknown, result }] : [])), ...(run.unasked ?? [])];
@@ -205,11 +205,11 @@ export async function makeDraft(ref: ApplicationRef, processed: PostProcessed, t
   if (!data?.id) {
     const note = returned && 'data' in returned && typeof returned.data === 'string' ? returned.data.slice(0, 300) : '';
     const error = returned && 'error' in returned ? returned.error : note ? tr(`Gmail ответил без ${send ? 'письма' : 'черновика'}: ${note}`, `Gmail answered without a ${send ? 'letter' : 'draft'}: ${note}`) : tr(`Gmail не вернул ${send ? 'письмо' : 'черновик'}.`, `Gmail returned no ${send ? 'letter' : 'draft'}.`);
-    audit('gmail', [{ ...line(error), to: recipients.join(', ') }]);
+    audit('gmail', [line(error)]);
     throw new Error(error);
   }
   const draft: EmailDraft = { to: recipients, draftId: data.id, url: data.viewUrl ?? '', at: now().toISOString(), link: letter.link, ...(send && { sent: true as const }) };
-  audit('gmail', [{ ...line(), at: draft.at, ok: true, url: draft.url, to: recipients.join(', ') }]);
+  audit('gmail', [{ ...line(), at: draft.at, ok: true, url: draft.url }]);
   try {
     updateApplication(ref.folder, (a) => {
       a.emailDrafts = [...(a.emailDrafts ?? []), draft];
