@@ -145,21 +145,24 @@ type Marked = Pick<Markable, 'outcome' | 'rejectedAt' | 'appliedAt' | 'interview
  * When the company last refused or invited: a mark keeps its first letter's date, but the last letter decides between the two (invited,
  * refused, invited again: the user's decision, 2026-12-28), so it is read from the letters. '' without the mark (none, or taken back).
  */
-const lastOf = (a: Marked, kind: 'rejected' | 'interview'): string =>
-  [a[`${kind}At`] ?? '', ...(a[`${kind}At`] ? (a.mail ?? []).filter((m) => m.kind === kind).map((m) => m.date) : [])].sort().at(-1)!;
-export const lastRefusal = (a: Marked): string => lastOf(a, 'rejected');
+function lastOf(a: Marked, kind: 'rejected' | 'interview'): string {
+  const first = a[`${kind}At`];
+  return first ? [first, ...(a.mail ?? []).filter((m) => m.kind === kind).map((m) => m.date)].sort().at(-1)! : '';
+}
 /** Interviews added by hand too. */
 export const lastInvite = (a: Marked): string => [lastOf(a, 'interview'), ...(a.meetings ?? []).map(handInvitedAt)].sort().at(-1)!;
 
 /** Refused, and not invited after it: the mark as its button shows it (a click on one a later invitation took back sets it anew). */
-export const refusedNow = (a: Marked): boolean => !!a.rejectedAt && lastInvite(a) <= lastRefusal(a);
+export const refusedNow = (a: Marked): boolean => !!a.rejectedAt && lastInvite(a) <= lastOf(a, 'rejected');
 
-/** Whether the application is over, as the dashboard says it: its newest outcome, a refusal too, is still in effect (`takenBack`). */
-export function isClosed(a: Marked): boolean {
-  const refusal = { kind: 'rejected', at: lastRefusal(a) };
-  const last = refusal.at && !(a.outcome && a.outcome.at > refusal.at) ? refusal : a.outcome;
-  return !!last && !takenBack(last, a.appliedAt, lastInvite(a));
+/** The newest outcome, a refusal too, while it is in effect (`takenBack`). The dashboard gives the outcome kept in the browser and the sending it knows of. */
+export function outcomeNow(a: Marked, user = a.outcome, sentAt = a.appliedAt): UserOutcome | 'rejected' | undefined {
+  const refusedAt = lastOf(a, 'rejected');
+  const last = refusedAt && !(user && user.at > refusedAt) ? { kind: 'rejected' as const, at: refusedAt } : user;
+  return last && !takenBack(last, sentAt, lastInvite(a)) ? last.kind : undefined;
 }
+/** Whether the application is over: the mail check no longer follows it. */
+export const isClosed = (a: Marked): boolean => !!outcomeNow(a);
 
 /** A mark that waited: applied unless a later change is there already; returns whether it was applied. */
 export function applyMark(app: Markable, m: Pick<Mark, 'kind' | 'value' | 'at'>): boolean {

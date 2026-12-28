@@ -102,12 +102,14 @@ export const refreshed = (list: LinkedLetter[], apps: ApplicationRef[]): LinkedL
 /** Whether a letter not certain would change the status: its mark is not set, or the vacancy is over only with it or only without it; `sure`: the letters saved with it. */
 function changes(a: Application, l: JudgedLetter, sure: JudgedLetter[]): boolean {
   if (!isStatus(l.kind)) return false;
-  const closedWith = (letters: JudgedLetter[]) => {
-    const b = { ...a, mail: [...(a.mail ?? []), ...letters] };
-    for (const { kind, date } of letters) if (isStatus(kind)) b[`${kind}At`] ??= date;
-    return isClosed(b);
-  };
-  return !(a[`${l.kind}At`] || sure.some((x) => x.kind === l.kind)) || closedWith(sure) !== closedWith([...sure, l]);
+  const before = withLetters(a, sure);
+  return !before[`${l.kind}At`] || isClosed(before) !== isClosed(withLetters(before, [l]));
+}
+
+function withLetters(a: Application, letters: JudgedLetter[]): Application {
+  const b = { ...a, mail: [...(a.mail ?? []), ...letters] };
+  for (const { kind, date } of letters) if (isStatus(kind)) b[`${kind}At`] ??= date;
+  return b;
 }
 
 /**

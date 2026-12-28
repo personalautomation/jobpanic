@@ -318,7 +318,7 @@ export async function openedFrom(tabId: number | undefined, url: string): Promis
   const from = (await browser.storage.session.get(key))[key] as OpenedFrom | undefined;
   // A LinkedIn post is read without the role its analysis's address names.
   // Its form to apply ("…/apply") is the same posting: the user often goes on to it before the panel analyses.
-  return from && (canonicalUrl(withoutRole(from.url)) === canonicalUrl(withoutRole(url)) || (!!jobKey(from.url) && jobKey(from.url) === postingKey(url))) ? from : undefined;
+  return from && (canonicalUrl(withoutRole(from.url)) === canonicalUrl(url) || (!!jobKey(from.url) && jobKey(from.url) === postingKey(url))) ? from : undefined;
 }
 
 const setOpenedFrom = (tabId: number, from: OpenedFrom) => browser.storage.session.set({ [openedKey(tabId)]: from });

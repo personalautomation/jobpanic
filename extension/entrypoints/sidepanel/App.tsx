@@ -235,15 +235,16 @@ export default function App() {
       // says they are one; this page's text may differ, and LinkedIn's feed is no address to find it by), and Claude is not asked
       // again. A text too short to tell vacancies apart gives way to this page's (matchAnalysed). Not so once this page itself was
       // analysed since the tab was opened («Проанализировать заново»: that one is shown), nor for a text the user selected on it.
-      const anew = !!from?.sameText && !force && !selected && !!(await recall(page, from.at));
-      const opener = from?.sameText && !force && !selected && !anew ? from : undefined;
+      const same = from?.sameText && !force && !selected ? from : undefined;
+      const anew = same && (await recall(page, same.at));
+      const opener = anew ? undefined : same;
       const since = from?.sameText && !anew ? undefined : from?.at;
       const own = opener && (await rememberedVacancy(opener.id).catch(() => null))?.description;
       const asked = opener?.page ? { ...page, url: opener.page, description: own && own.length >= MIN_TEXT ? own : page.description } : page;
       // The analysis the tab was opened from is of this page, not a repeat from another source (never suggested as «Дубль»).
-      const itself = (a: AnalyzeResponse): AnalyzeResponse => (from?.sameText && [a.sessionId, a.clientId].includes(from.id) ? { ...a, cachedBy: { sameUrl: true, similarity: 100 } } : a);
+      const itself = (a: AnalyzeResponse): AnalyzeResponse => (from?.sameText && analysisIds(a).includes(from.id) ? { ...a, cachedBy: { sameUrl: true, similarity: 100 } } : a);
       if (!force) step('repeat');
-      const found = force ? null : await recall(asked, since);
+      const found = force ? null : (anew ?? (await recall(asked, since)));
       if (found) {
         const known = itself(fromLocal(found));
         show(page, known, 'waiting');

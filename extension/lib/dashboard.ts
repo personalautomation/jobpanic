@@ -12,7 +12,7 @@ import { type Note, mergeNotes } from '../../shared/notes.ts';
 import { matchAddress } from '../../shared/match.ts';
 import { hostOf, vacancyKey, vacancyLinks } from '../../shared/urls.ts';
 import type { Application, CostRow } from './companion.ts';
-import { type Outcome, type UserOutcome, handInvitedAt, lastInvite, lastRefusal, refusedNow, takenBack } from '../../shared/marks.ts';
+import { type Outcome, type UserOutcome, lastInvite, outcomeNow, refusedNow } from '../../shared/marks.ts';
 import { type UserMarks, outcomeOf, roundsOf } from './marks-of.ts';
 
 /**
@@ -269,12 +269,12 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const person = (m: MailRef) => writerOf(m) === 'person' || m.id.startsWith(TELEGRAM_CHAT);
   const fromPerson = (m: MailRef) => m.kind !== 'received' && person(m);
   const { interviewAt, rejectedAt, appliedAt } = app ?? {};
-  // An interview added by hand is an invitation too, from when it was added (shared/marks.ts handInvitedAt): it proves the sending,
+  // An interview added by hand is an invitation too, from when it was added (shared/marks.ts lastInvite): it proves the sending,
   // is an answer and reopens an outcome set before it.
-  const invites = [interviewAt, ...(app?.meetings ?? []).map(handInvitedAt)].filter((x): x is string => !!x);
+  const invited = !!app && !!lastInvite(app);
   const marked = app?.status === 'applied';
   // Also before the copy has the mark that proof sets (sentByProof).
-  const sent = marked || !!rejectedAt || invites.length > 0 || mail.some((m) => m.kind === 'received' || writerOf(m) === 'me');
+  const sent = marked || !!rejectedAt || invited || mail.some((m) => m.kind === 'received' || writerOf(m) === 'me');
   const failed = main ? failedFilters(main.result) : [];
   // A refusal a person signed is no conversation (the user, 2026-12-27: the funnel): it is an answer only. But one whose mark
   // the user took back was no refusal: a person's letter as any.
@@ -287,7 +287,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const meetings = meetingsOf(mail, app?.meetings);
   const phase: Phase = interviewAt || byHand || meetings.length ? 'interview' : talked ? 'talk' : sent ? 'sent' : app && !app.noFolder ? 'draft' : failed.length ? 'unfit' : 'fits';
   const userOutcome = newest([browserOutcome, app?.outcome].filter((o) => !!o));
-  const outcome = resolve(newest([userOutcome, app && rejectedAt ? { kind: 'rejected' as const, at: lastRefusal(app) } : undefined].filter((o) => !!o)), sent ? (appliedAt ?? mail[0]?.date) : undefined, app && lastInvite(app));
+  const outcome = outcomeNow(app ?? {}, userOutcome, sent ? (appliedAt ?? mail[0]?.date) : undefined);
   const events: Vacancy['last'][] = [
     ...mail.map((m) => ({ at: m.date, what: m.kind, mine: writerOf(m) === 'me' })),
     // After the letters: of the same moment the mark's letter is named, with who wrote it.
@@ -353,7 +353,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     todo,
     sent,
     // Any interview is an answer too (a robot's invitation, one marked by hand): each round is a step of the funnel after the contact.
-    answered: sent && (mail.some(fromPerson) || phase === 'interview' || invites.length > 0 || !!rejectedAt),
+    answered: sent && (mail.some(fromPerson) || phase === 'interview' || invited || !!rejectedAt),
     received: sent && mail.some((m) => m.kind === 'received'),
     interviewAt, rejectedAt, refused: !!app && refusedNow(app), appliedAt,
     ...(meeting && { meeting }),
@@ -478,10 +478,6 @@ export function funnel(list: Vacancy[]): FunnelStep[] {
     ...Array.from({ length: Math.max(1, rounds) }, (_, i) => ({ step: 'interview' as const, round: i + 1, count: reached(i + 1).length, ended: ended(reached(i + 1), reached(i + 2)) })),
   ];
 }
-
-/** The newest outcome, if it is still in effect (`takenBack`). */
-const resolve = (last: { kind: Decided; at: string } | undefined, sentAt?: string, interviewAt?: string): Decided | undefined =>
-  last && !takenBack(last, sentAt, interviewAt) ? last.kind : undefined;
 
 /** The search by words over vacancies, by e-mail addresses too: with the dots before the @ or without (`addressKey`; Gmail's list leaves them out). */
 export const foundBy = (query: string, v: Pick<Vacancy, 'company' | 'title' | 'emails'>, ...more: (string | undefined)[]): boolean =>
