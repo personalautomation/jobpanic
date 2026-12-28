@@ -5,6 +5,7 @@ import { runClaude } from './llm.ts';
 vi.mock('./llm.ts', () => ({ CLI_WORKDIR: '/tmp/none', runClaude: vi.fn() }));
 
 const input = { messageId: 'A' };
+const lost = { lost: true, error: expect.stringContaining('вызов сделан') };
 /** The output of one run of claude -p, with or without the connector at its start, whose only call got this result. */
 const output = (name: string, atStart: boolean, isError: boolean) => {
   const tool = `mcp__claude_ai_Gmail__${name}`;
@@ -61,14 +62,14 @@ it('sends a letter in a second run only when the first came to its end without a
 it('a letter whose run was cut off after the call is never said to be not sent, nor sent again', async () => {
   const run = output('send_message', false, false);
   runs.mockResolvedValue({ ...run, out: run.out.split('\n').slice(0, 2).join('\n') });
-  expect((await gmail('send_message', [input])).results).toEqual([{ error: expect.stringContaining('вызов сделан') }]);
+  expect((await gmail('send_message', [input])).results).toEqual([lost]);
   expect(runs).toHaveBeenCalledTimes(1);
 });
 
 it('at the time limit, what a run did in Gmail until then is still read', async () => {
   const { out } = output('send_message', true, false);
   runs.mockRejectedValue(Object.assign(new Error('300 s'), { out: out.split('\n').slice(0, 2).join('\n') }));
-  expect((await gmail('send_message', [input])).results).toEqual([{ error: expect.stringContaining('вызов сделан') }]);
+  expect((await gmail('send_message', [input])).results).toEqual([lost]);
   runs.mockRejectedValue(Object.assign(new Error('300 s'), { out: out.split('\n')[0] }));
   await expect(gmail('send_message', [input])).rejects.toThrow('300 s');
 });
@@ -82,7 +83,6 @@ const lines = (tool: string, ...made: [string, object, boolean][]) => [
   ]),
 ].map((l) => JSON.stringify(l)).join('\n');
 const [A, B, C, X] = ['A', 'B', 'C', 'X'].map((messageId) => ({ messageId })) as [typeof input, typeof input, typeof input, typeof input];
-const lost = { error: expect.stringContaining('вызов сделан') };
 const notMade = { error: expect.stringContaining('вызов не сделан') };
 
 it('a run cut off: only the calls made are said to be made, one nobody asked for by its own input', () => {
@@ -92,6 +92,7 @@ it('a run cut off: only the calls made are said to be made, one nobody asked for
 });
 
 it('the same letter sent twice in a run is journaled, the same trash is not', () => {
+  expect(readCalls(lines('send_message', ['1', A, false], ['2', A, false]), `${T}send_message`, [A])).toMatchObject({ results: [lost], unasked: [{ input: A, result: lost }] });
   expect(readCalls(lines('send_message', ['1', A, true], ['2', A, true]), `${T}send_message`, [A]).unasked).toEqual([{ input: A, result: { data: {} } }]);
   expect(readCalls(lines('trash_message', ['1', A, true], ['2', A, true]), `${T}trash_message`, [A]).unasked).toEqual([]);
 });

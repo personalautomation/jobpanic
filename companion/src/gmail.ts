@@ -18,8 +18,8 @@ import { CLI_WORKDIR, runClaude } from './llm.ts';
 
 type GmailTool = 'search_threads' | 'get_thread' | 'trash_message' | 'list_labels' | 'create_label' | 'label_message' | 'create_draft' | 'send_message' | 'download_gmail_attachment';
 type Input = Record<string, string | number | boolean | string[] | Record<string, string>[]>;
-/** One call's result: what the tool returned, or why there is none. */
-export type Returned = { data: any } | { error: string };
+/** One call's result: what the tool returned, or why there is none (`lost`: the call was made, its answer never came: it may be done). */
+export type Returned = { data: any } | { error: string; lost?: true };
 interface GmailRun {
   /** In the order of the inputs. */
   results: Returned[];
@@ -43,11 +43,12 @@ export function readCalls(output: string, tool: string, inputs: Input[]): GmailR
   const calls = new Map<string, unknown>();
   const answered = new Set<string>();
   const name = tool.replace(PREFIX, '');
+  // A repeat of a trash or a label asked for changes nothing more; each call of a draft or a letter is one of its own.
+  const own = name === 'create_draft' || name === 'send_message';
   /** What a call with this input returned: to the one asked for that has no result yet, else unasked. */
   const put = (call: unknown, result: Returned) => {
-    const i = inputs.findIndex((input, n) => !(results[n] && 'data' in results[n]) && sameCall(input, call));
-    // A repeat of a trash or a label asked for and done changes nothing more; a repeated draft or letter is a second one.
-    const repeat = name !== 'create_draft' && name !== 'send_message' && inputs.some((input) => sameCall(input, call));
+    const i = inputs.findIndex((input, n) => (own ? !results[n] : !(results[n] && 'data' in results[n])) && sameCall(input, call));
+    const repeat = !own && inputs.some((input) => sameCall(input, call));
     if (i >= 0) results[i] = result;
     else if (!repeat) unasked.push({ input: call, result });
   };
@@ -94,7 +95,7 @@ export function readCalls(output: string, tool: string, inputs: Input[]): GmailR
     for (const [id, call] of calls)
       if (!answered.has(id)) {
         hasTool = true;
-        put(call, { error: tr('вызов сделан, ответа Gmail нет: проверьте в Gmail, выполнен ли он', 'the call was made, Gmail’s answer is missing: check in Gmail whether it was done') });
+        put(call, { lost: true, error: tr('вызов сделан, ответа Gmail нет: проверьте в Gmail, выполнен ли он', 'the call was made, Gmail’s answer is missing: check in Gmail whether it was done') });
       }
   // `idle`: the run came to its end and never called the tool, so it changed nothing.
   return { hasTool, idle: finished && !calls.size, costUsd, unasked, results: results.map((r) => r ?? { error: tr('вызов не сделан', 'the call was not made') }) };
@@ -160,6 +161,7 @@ async function runGmail(name: GmailTool, inputs: Input[]): Promise<ReturnType<ty
   ).catch((e: Error & { out?: string }) => {
     // Stopped at the time limit: what it did in Gmail until then is journaled.
     if (READS.has(name) || !e.out?.includes('"tool_use"')) throw e;
+    console.warn(`gmail: ${name}: ${e.message}`);
     return { code: null, out: e.out, err: '' };
   });
   const run = readCalls(out, tool, inputs);

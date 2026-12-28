@@ -185,13 +185,13 @@ export async function makeDraft(ref: ApplicationRef, processed: PostProcessed, t
     attachments: [{ content: `sha256:${sha}:${copy}`, filename: app.cvFile, mimeType: DOCX }],
   };
   // One draft is asked for, so every create_draft call of the run is it, whatever the model retyped (the user's decision):
-  // the one that made a draft, journaled with the recipients it really used; any other is journaled as unasked.
+  // the one that made a draft (else one that may have: its answer never came), journaled with the recipients it really used; any other is journaled as unasked.
   let returned: Returned | undefined;
   let recipients = wanted;
   try {
     const run = await gmail(send ? 'send_message' : 'create_draft', [input]);
-    const calls = [...run.results.flatMap((result) => ('data' in result ? [{ input: input as unknown, result }] : [])), ...(run.unasked ?? [])];
-    const made = calls.find((c) => 'data' in c.result && typeof c.result.data === 'object' && c.result.data?.id) ?? calls[0];
+    const calls = [...run.results.flatMap((result) => ('data' in result || result.lost ? [{ input: input as unknown, result }] : [])), ...(run.unasked ?? [])];
+    const made = calls.find((c) => 'data' in c.result && typeof c.result.data === 'object' && c.result.data?.id) ?? calls.find((c) => 'lost' in c.result) ?? calls[0];
     returned = made?.result ?? run.results[0];
     if (made) recipients = recipientsOf(made.input);
     audit('gmail', unaskedLines({ ...run, unasked: calls.filter((c) => c !== made) }, action, now().toISOString()).map((l) => ({ ...l, vacancy: reportedOf(app), file: app.cvFile })));

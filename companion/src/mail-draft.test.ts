@@ -207,3 +207,11 @@ it('gives the vacancy’s link in the company’s own system, whichever is the m
   expect(link('https://www.linkedin.com/feed/', 'https://acme.com/jobs/pm-1')).toBe('https://acme.com/jobs/pm-1');
   expect(link(gmail, gmail, 'https://acme.com/jobs/pm-1')).toBe('https://acme.com/jobs/pm-1');
 });
+
+it('a letter that may have gone is told and journaled, before a call Gmail refused', async () => {
+  const lost = { error: 'no answer', lost: true as const };
+  const gmail: Gmail = async (_tool, inputs) => ({ results: [lost], costUsd: 0, unasked: [{ input: { ...inputs[0], body: 'retyped' }, result: { error: 'refused' } }] });
+  const ref = { folder, app: readApplication(folder)! };
+  await expect(makeDraft(ref, processed([email('jobs@acme.com')]), ['jobs@acme.com'], gmail, { send: true })).rejects.toThrow('no answer');
+  expect(readAudit().map((e) => e.error).sort()).toEqual(['no answer', 'refused']);
+});

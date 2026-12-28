@@ -520,10 +520,10 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
   };
   const [main] = v.analyses;
   const hirifyUrl = vacancyLinks(app, v.url).find((u) => hirifySlug(u));
-  // "Open the original" with the analysis made from Hirify's page, while no other page of the vacancy was analysed and its
+  // "Open the original" with the analysis made from Hirify's page, while no other page of the vacancy is known (LinkedIn's feed is none) and its
   // original was not found: then the original is known, and a reveal would be spent for nothing.
   const fromHirify = v.analyses.find((x) => x.url && hirifySlug(x.url));
-  const original = fromHirify && !fromHirify.sourceFound && v.analyses.every((x) => x.url && (hirifySlug(x.url) || isLinkedInList(x.url))) && app?.status !== 'applied';
+  const original = fromHirify && !fromHirify.sourceFound && [...v.analyses.map((x) => x.url ?? ''), ...vacancyLinks(app, v.url)].every((u) => hirifySlug(u) || isLinkedInList(u)) && app?.status !== 'applied';
   // The page to apply on, once known (the user's decision, 2026-12-18): its first link that is not Hirify's nor a LinkedIn list's (the main one first), opened
   // in a new tab with its panel, where its form is read and filled in (lib/form-prep.ts prepareInTab). No reveal is spent. Not once it ended without applying.
   const applyAt = !original && !sent && !(outcome && OPEN_OUTCOMES.includes(outcome)) ? vacancyLinks(app, v.url).find((u) => !hirifySlug(u) && !isLinkedInList(u)) : undefined;
