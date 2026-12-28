@@ -107,7 +107,7 @@ function changes(a: Application, l: JudgedLetter, sure: JudgedLetter[]): boolean
     for (const { kind, date } of letters) if (isStatus(kind)) b[`${kind}At`] ??= date;
     return isClosed(b);
   };
-  return !a[`${l.kind}At`] || closedWith(sure) !== closedWith([...sure, l]);
+  return !(a[`${l.kind}At`] || sure.some((x) => x.kind === l.kind)) || closedWith(sure) !== closedWith([...sure, l]);
 }
 
 /**
