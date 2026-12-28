@@ -183,7 +183,7 @@ export const recipientsOf = (input: unknown): string[] => {
 };
 
 /**
- * The calls of a write the model made with an input nobody asked for: they may have changed Gmail, so they are journaled
+ * The calls of a write the model made nobody asked for (`unasked` of GmailRun): they may have changed Gmail, so they are journaled
  * too, with what they changed from their own input (recipients, label); the body is left out of the line.
  */
 export const unaskedLines = (run: GmailRun, action: AuditEntry['action'], at: string, labelName = (id: string) => id): AuditEntry[] =>
