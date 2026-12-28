@@ -527,8 +527,9 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
   const fromHirify = v.analyses.find((x) => x.url && hirifySlug(x.url));
   const original = fromHirify && !fromHirify.sourceFound && v.analyses.every((x) => x.url && !isPage(x.url)) && !links.some(isPage) && app?.status !== 'applied';
   // The page to apply on, once known (the user's decision, 2026-12-18): its first link that is one (the main one first), opened
-  // in a new tab with its panel, where its form is read and filled in (lib/form-prep.ts prepareInTab). No reveal is spent. Not once it ended without applying.
-  const applyAt = !original && !sent && !(outcome && OPEN_OUTCOMES.includes(outcome)) ? links.find(isPage) : undefined;
+  // in a new tab with its panel, where its form is read and filled in (lib/form-prep.ts prepareInTab). No reveal is spent. Both buttons stay after an
+  // outcome without applying: the user may apply at any stage (their decision, 2026-12-28).
+  const applyAt = !original && !sent ? links.find(isPage) : undefined;
   return (
     <div className="vp-actions">
       <div className="group next">
@@ -546,7 +547,6 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
             }}
           />
         )}
-        {/* Also after an outcome without applying: the user may apply at any stage (their decision, 2026-12-28). */}
         {original && (
           <HirifyOriginal
             d={{ sessionId: fromHirify.id, clientId: fromHirify.clientId, result: { vacancy: { title: app?.title || v.title } } }}
