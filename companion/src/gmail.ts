@@ -23,7 +23,7 @@ export type Returned = { data: any } | { error: string; lost?: true };
 interface GmailRun {
   /** In the order of the inputs. */
   results: Returned[];
-  /** Calls of the tool with an input nobody asked for: they may have changed Gmail, so a write journals them (unasked). */
+  /** Calls of the tool nobody asked for (another input; for a draft or a letter also the same one again): they may have changed Gmail, so a write journals them (unasked). */
   unasked?: { input: unknown; result: Returned }[];
   costUsd: number | null;
 }

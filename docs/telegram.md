@@ -33,11 +33,11 @@ attached by a file reference (`sha256:<hash>:<path>`, filled in by Claude Code: 
 claude -p's own folder is attached, so a copy goes there for the call), the
 text of `rules/email-message.json` by `vacancy.language` (the title as in the caption; a letter offering the job is answered in its thread, `rules/email-reply.json`, see docs/hirify.md), the user's signature. The subject is the one the vacancy asks for (`contacts[].subject`, step C; the user's decision, 2026-12-22) when the addresses offered have one between them, not by the ticks, so that what the panel shows is what goes; else the template's; a reply to an offer keeps "Re: …". One draft is asked for, so
 every `create_draft` call of the run is it (the user's decision: the model retypes the text): the one that made it is journaled with the
-recipients it really used (to, cc, bcc), any other as unasked. Listed as `emailDrafts` in the application
+recipients it really used (to, cc, bcc), any other as unasked; when none made it, one whose answer never came (it may have gone) before a refused one. Listed as `emailDrafts` in the application
 (a letter sent with `sent: true`); audited (channel gmail, action draft or send, done or failed or refused). A draft marks nothing: the
 letter the user sends from it is found by the mail check.
 The link in the caption and the letter (`vacancyLink`) is the vacancy's in the company's own system (its site or ATS, `onCompanySite`; the user's rule,
-2026-12-26: always), whichever link is the main one; without one the panel warns above the buttons, says what goes instead (Hirify's, LinkedIn's; nothing for a letter offering the job, or for LinkedIn's feed or another list of it, `isLinkedInList`)
+2026-12-26: always), whichever link is the main one; without one the panel warns above the buttons, says what goes instead (Hirify's, LinkedIn's; nothing for a letter offering the job, or for LinkedIn's feed or another list of it, `isNoPosting`)
 and takes a link, kept among the vacancy's addresses (refused when another vacancy has it). The link goes without what is the user's own
 (`shareable`: the Google account, `utm_…`, all of LinkedIn's but the job); a draft keeps the link it was made with (`link`), and one with another is said.
 Under the letter the panel shows the letters there are already with the vacancy's addresses, whatever vacancy they were about (the user's

@@ -70,7 +70,7 @@ page it has read, before anything is sent (a tab still loading has its old addre
    step and the time (`LoadingStep`), no share: how long Claude takes is not known. Both use `Progress.tsx`.
 7. Audit (the dashboard's «🔍 Аудит», `#audit`, `entrypoints/dashboard/Audit.tsx`, `/audit`, `companion/src/mail-audit.ts`): every
    call that changes Gmail (`trash_message`, `label_message`, `create_label`, `create_draft`, `send_message`), done or failed, and one the model made with
-   an input nobody asked for (`unasked`: it may have changed Gmail all the same; the user's decision, 2026-12-02), is a row of the shared journal, the `audit` table of the companion's database
+   an input nobody asked for, or a second time for a letter or a draft (`unasked`: it may have changed Gmail all the same; the user's decision, 2026-12-02), is a row of the shared journal, the `audit` table of the companion's database
    (`companion/src/audit.ts`: `audit(channel, …)`; the database refuses to change or delete a row, docs/storage.md; `channel` gmail, telegram (docs/telegram.md)
    or hirify); what was done before it is restored from the trash times in the application and the last report's labels (↺).
    Tabs: the changes in Gmail and the sendings in Telegram (with what waits for the next check), the linked letters, the vacancies' addresses, the unlinked letters and the no's.
