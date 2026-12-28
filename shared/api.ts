@@ -15,6 +15,9 @@ interface ApiCall {
   web?: boolean;
 }
 
+/** The API refuses a request with half a character in it: a text cut to a length in the middle of an emoji (each half becomes "�"). */
+const wellFormed = <T>(x: T): T => JSON.parse(JSON.stringify(x), (_, v) => (typeof v === 'string' ? v.toWellFormed() : v));
+
 /**
  * The rules are the same in every request: cached, a repeat within 5 minutes reads them at 1/10 of the price or less. The
  * resumes before them (RESUMES_END) change rarely: cached for an hour on their own (a write costs 2x, not 1.25x).
@@ -32,14 +35,14 @@ const base = (c: { model: string; system: string }) => ({
   max_tokens: 16000,
   betas: ['server-side-fallback-2026-07-01'],
   fallbacks: 'default',
-  system: systemBlocks(c.system),
+  system: wellFormed(systemBlocks(c.system)),
 });
 
 /** A chat turn: the whole conversation, cached up to its end for the next question. Plain text, no schema. */
 export const chatParams = (c: { model: string; effort: string; system: string; messages: unknown[] }) => ({
   ...base(c),
   cache_control: { type: 'ephemeral' },
-  messages: c.messages,
+  messages: wellFormed(c.messages),
   output_config: { effort: c.effort },
 });
 
@@ -87,7 +90,7 @@ const webTools = (model: string) => {
  * round's message; `costUsd` covers every round. An answer that cannot be read throws with `raw` attached.
  */
 export async function callApi<T>(send: (params: any) => Promise<any>, c: ApiCall): Promise<{ result: T; raw: any; costUsd: number | null }> {
-  const messages: unknown[] = [{ role: 'user', content: c.user }];
+  const messages: unknown[] = [{ role: 'user', content: wellFormed(c.user) }];
   let cost: number | null = 0;
   let resent = false;
   // Server tools may pause a long turn (pause_turn): send the partial answer back to let it continue.

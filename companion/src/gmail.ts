@@ -36,11 +36,12 @@ const PREFIX = 'mcp__claude_ai_Gmail__';
 const sameCall = (input: Input, call: unknown): boolean => isDeepStrictEqual(input, call);
 
 /** The results of these calls in the output of `claude -p --output-format stream-json`. */
-export function readCalls(output: string, tool: string, inputs: Input[]): GmailRun & { hasTool: boolean } {
+export function readCalls(output: string, tool: string, inputs: Input[]): GmailRun & { hasTool: boolean; idle: boolean } {
   const calls = new Map<string, unknown>();
   const results: (Returned | undefined)[] = inputs.map(() => undefined);
   const unasked: { input: unknown; result: Returned }[] = [];
   let hasTool = false;
+  let finished = false;
   let costUsd: number | null = null;
   for (const line of output.split('\n')) {
     let m: any;
@@ -50,7 +51,10 @@ export function readCalls(output: string, tool: string, inputs: Input[]): GmailR
       continue;
     }
     if (m.type === 'system' && m.subtype === 'init') hasTool = !!m.tools?.includes(tool);
-    if (m.type === 'result') costUsd = rawCost(m);
+    if (m.type === 'result') {
+      finished = true;
+      costUsd = rawCost(m);
+    }
     const content = Array.isArray(m.message?.content) ? m.message.content : [];
     for (const c of content) {
       if (m.type === 'assistant' && c.type === 'tool_use' && c.name === tool) calls.set(c.id, c.input);
@@ -75,7 +79,8 @@ export function readCalls(output: string, tool: string, inputs: Input[]): GmailR
       else if (!repeat) unasked.push({ input: calls.get(c.tool_use_id), result });
     }
   }
-  return { hasTool, costUsd, unasked, results: results.map((r) => r ?? { error: tr('вызов не сделан', 'the call was not made') }) };
+  // `idle`: the run came to its end and never called the tool, so it changed nothing.
+  return { hasTool, idle: finished && !calls.size, costUsd, unasked, results: results.map((r) => r ?? { error: tr('вызов не сделан', 'the call was not made') }) };
 }
 
 /** Where claude -p saved a downloaded attachment: only a file of its own tool results (the text before it names the file, written by strangers). */
@@ -95,12 +100,12 @@ export function readSaved(r: Returned): Returned {
   }
 }
 
-/** Now and then one run of claude -p starts without the connector while those around it have it: tried once more (never a draft or a letter: no second one). */
+/** Now and then one run of claude -p starts without the connector while those around it have it: tried once more (a draft or a letter only when the run made no call at all: never a second one). */
 export const gmail: Gmail = async (name, inputs) => {
   const run = () => timed(`Gmail ${name}`, () => runGmail(name, inputs));
   const first = await run();
   if (first.hasTool) return first;
-  if (name !== 'create_draft' && name !== 'send_message') {
+  if (first.idle || (name !== 'create_draft' && name !== 'send_message')) {
     console.warn(`gmail: ${name}: no connector in this run, tried again`);
     const second = await run();
     if (second.hasTool) return { ...second, costUsd: sumCosts([first.costUsd, second.costUsd]) };

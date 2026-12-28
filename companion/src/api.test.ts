@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { callApi } from '../../shared/api.ts';
+import { callApi, chatParams } from '../../shared/api.ts';
 
 const message = (stop_reason: string, text: string) => ({
   model: 'claude-sonnet-5-6', stop_reason, content: [{ type: 'thinking', thinking: '', signature: 's' }, { type: 'text', text }],
@@ -24,4 +24,13 @@ describe('callApi: an answer that did not match the schema', () => {
     expect(out).toBeInstanceOf(Error);
     expect(out.raw.stop_reason).toBe('schema_enforcement_failed');
   });
+});
+
+it('half an emoji, left by a cut text, never goes to the API', async () => {
+  const cut = 'Join us 🚀'.slice(0, -1);
+  const sent: any[] = [];
+  await callApi(async (p) => (sent.push(p), message('end_turn', '{}')), { model: 'claude-sonnet-5-6', effort: 'low', system: cut, user: `${cut} 🚀`, schema: {} });
+  sent.push(chatParams({ model: 'claude-sonnet-5-6', effort: 'low', system: 's', messages: [{ role: 'user', content: cut }] }));
+  expect(JSON.stringify(sent)).not.toMatch(/\\ud[89a-f]/i);
+  expect(sent[0].messages[0].content).toBe('Join us � 🚀');
 });

@@ -32,12 +32,28 @@ it('tries once more when a run started without the connector', async () => {
   expect(runs).toHaveBeenCalledTimes(2);
 });
 
-it('never repeats a run that did something, nor a letter', async () => {
+it('never repeats a run that did something, nor a letter whose call was made', async () => {
   runs.mockResolvedValue(output('trash_message', false, false));
   expect(await gmail('trash_message', [input])).toMatchObject({ results: [{ data: {} }], costUsd: 0.5 });
   expect(runs).toHaveBeenCalledTimes(1);
 
   runs.mockReset().mockResolvedValue(output('send_message', false, true));
+  await expect(gmail('send_message', [input])).rejects.toThrow('Gmail');
+  expect(runs).toHaveBeenCalledTimes(1);
+});
+
+it('sends a letter in a second run only when the first came to its end without a call', async () => {
+  const without = (type: string) => {
+    const run = output('send_message', false, true);
+    return { ...run, out: run.out.split('\n').filter((l) => JSON.parse(l).type !== type).join('\n') };
+  };
+  const idle = without('assistant');
+  runs.mockResolvedValueOnce(idle).mockResolvedValueOnce(output('send_message', true, false));
+  expect(await gmail('send_message', [input])).toMatchObject({ results: [{ data: {} }], costUsd: 1 });
+  expect(runs).toHaveBeenCalledTimes(2);
+
+  // Cut off before its end: what it did is not known.
+  runs.mockReset().mockResolvedValue({ ...idle, out: idle.out.split('\n').slice(0, -1).join('\n') });
   await expect(gmail('send_message', [input])).rejects.toThrow('Gmail');
   expect(runs).toHaveBeenCalledTimes(1);
 });

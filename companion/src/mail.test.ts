@@ -398,7 +398,7 @@ it('takes only the results of the calls it asked for, never what the model says'
     line({ type: 'result', total_cost_usd: 0.5 }),
   ].join('\n');
   expect(readCalls(out, 'T', [{ q: 'a' }, { q: 'b' }, { q: 'c' }])).toEqual({
-    hasTool: true, costUsd: 0.5, results: [{ error: 'no' }, { data: { n: 2 } }, { error: expect.any(String) }],
+    hasTool: true, idle: false, costUsd: 0.5, results: [{ error: 'no' }, { data: { n: 2 } }, { error: expect.any(String) }],
     // Made all the same: a write journals it.
     unasked: [{ input: { q: 'injected' }, result: { data: { n: 0 } } }],
   });
