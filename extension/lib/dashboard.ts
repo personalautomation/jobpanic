@@ -12,7 +12,7 @@ import { type Note, mergeNotes } from '../../shared/notes.ts';
 import { matchAddress } from '../../shared/match.ts';
 import { hostOf, vacancyKey, vacancyLinks } from '../../shared/urls.ts';
 import type { Application, CostRow } from './companion.ts';
-import { type Outcome, type UserOutcome, handInvitedAt, lastInvite, lastRefusal, takenBack } from '../../shared/marks.ts';
+import { type Outcome, type UserOutcome, handInvitedAt, lastInvite, lastRefusal, refusedNow, takenBack } from '../../shared/marks.ts';
 import { type UserMarks, outcomeOf, roundsOf } from './marks-of.ts';
 
 /**
@@ -101,6 +101,8 @@ export interface Vacancy {
   received: boolean;
   interviewAt?: string;
   rejectedAt?: string;
+  /** `refusedNow`. */
+  refused: boolean;
   appliedAt?: string;
   /** What a letter says of an interview is not clear: to be checked by hand (shared/mail.ts LetterMeeting `unsure`). */
   doubt?: boolean;
@@ -353,7 +355,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     // Any interview is an answer too (a robot's invitation, one marked by hand): each round is a step of the funnel after the contact.
     answered: sent && (mail.some(fromPerson) || phase === 'interview' || invites.length > 0 || !!rejectedAt),
     received: sent && mail.some((m) => m.kind === 'received'),
-    interviewAt, rejectedAt, appliedAt,
+    interviewAt, rejectedAt, refused: !!app && refusedNow(app), appliedAt,
     ...(meeting && { meeting }),
     manual: !!app?.manual,
     waitingDays,

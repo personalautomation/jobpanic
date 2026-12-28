@@ -1,6 +1,6 @@
 import { type LinkedLetter, type MailBrief, type MailKind, type MailRef, type SavedLetter, trashable } from '../../shared/mail.ts';
 import { addressesIn } from '../../shared/mail-address.ts';
-import { applyClick, applyMark, lastInvite, lastRefusal } from '../../shared/marks.ts';
+import { applyClick, applyMark, isClosed } from '../../shared/marks.ts';
 import { type Application, type ApplicationRef, shownSession, updateApplication } from './applications.ts';
 import { addEmails } from './mail-contacts.ts';
 import { store, write } from './store.ts';
@@ -10,7 +10,7 @@ import { type JudgedLetter, type Question, type State, briefly, changeState, own
 
 export const isStatus = (k: MailKind): k is 'rejected' | 'interview' => k === 'rejected' || k === 'interview';
 
-/** The mark of a letter, by its date: a later click of the user wins, unless they have just `confirmed` it. The first letter's date stays (the last one's: `lastRefusal`, `lastInvite`). */
+/** The mark of a letter, by its date: a later click of the user wins, unless they have just `confirmed` it. The first letter's date stays (the last one decides the status: `isClosed`). */
 function setMark(a: Application, { kind, date: at }: JudgedLetter, confirmed: boolean): boolean {
   if (!isStatus(kind) || a[`${kind}At`]) return false;
   const mark = { kind, value: true, at };
@@ -99,11 +99,15 @@ export const refreshed = (list: LinkedLetter[], apps: ApplicationRef[]): LinkedL
   return list.map((x) => ({ ...x, ...now.get(x.letter.id) }));
 };
 
-/** Whether a letter of this kind would change the status: its mark is not set, or the opposite one came between (`isClosed`). */
-function changes(a: Application, { kind, date }: JudgedLetter): boolean {
-  if (!isStatus(kind)) return false;
-  const [own, opposite] = kind === 'rejected' ? [lastRefusal(a), lastInvite(a)] : [lastInvite(a), lastRefusal(a)];
-  return !a[`${kind}At`] || (own < opposite && opposite < date);
+/** Whether a letter not certain would change the status: its mark is not set, or the vacancy is over only with it or only without it; `sure`: the letters saved with it. */
+function changes(a: Application, l: JudgedLetter, sure: JudgedLetter[]): boolean {
+  if (!isStatus(l.kind)) return false;
+  const closedWith = (letters: JudgedLetter[]) => {
+    const b = { ...a, mail: [...(a.mail ?? []), ...letters] };
+    for (const { kind, date } of letters) if (isStatus(kind)) b[`${kind}At`] ??= date;
+    return isClosed(b);
+  };
+  return !a[`${l.kind}At`] || closedWith(sure) !== closedWith([...sure, l]);
 }
 
 /**
@@ -116,7 +120,7 @@ export function settle(threadId: string, thread: number, decided: { ref: Applica
     const application = decided.ref.app.sessionIds[0]!;
     if (!decided.certain) questions.push({ id: threadId, application, linked: false, letters: decided.letters });
     // Not when it changes no status: the answer would change nothing (the user's decision: never ask what is known).
-    else for (const l of decided.letters) if (!l.sure && changes(decided.ref.app, l)) questions.push({ id: l.id, application, linked: true, letters: [l] });
+    else for (const l of decided.letters) if (!l.sure && changes(decided.ref.app, l, decided.letters.filter((x) => x.sure))) questions.push({ id: l.id, application, linked: true, letters: [l] });
   }
   changeState((s) => {
     if (decided && !asked) s.toLabel = toLabel(s, decided.letters.map(briefly)); // an asked one got it when it was asked

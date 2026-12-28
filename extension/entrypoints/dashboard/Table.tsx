@@ -45,7 +45,7 @@ const markName = (k: Mark['kind']) => ({ applied: tr('Отклик отправ�
 
 /** What can be done with a vacancy right from its row: the marks, its folder, its resume. */
 function Actions({ v, online, waiting, onChanged }: { v: Vacancy; online: boolean; waiting: boolean; onChanged: (apps: Application[]) => void }) {
-  const on = { applied: v.marked, interview: !!v.interviewAt, rejected: !!v.rejectedAt };
+  const on = { applied: v.marked, interview: !!v.interviewAt, rejected: v.refused };
   // Only "sent" makes the application the others need.
   const closed = !v.sent && !!v.resolution; // "Not mine", "Duplicate", "Taken down" before sending
   const kinds: Mark['kind'][] = closed ? [] : v.application ? ['applied', 'interview', 'rejected'] : v.phase === 'unfit' ? [] : ['applied'];

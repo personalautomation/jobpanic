@@ -151,6 +151,9 @@ export const lastRefusal = (a: Marked): string => lastOf(a, 'rejected');
 /** Interviews added by hand too. */
 export const lastInvite = (a: Marked): string => [lastOf(a, 'interview'), ...(a.meetings ?? []).map(handInvitedAt)].sort().at(-1)!;
 
+/** Refused, and not invited after it: the mark as its button shows it (a click on one a later invitation took back sets it anew). */
+export const refusedNow = (a: Marked): boolean => !!a.rejectedAt && lastInvite(a) <= lastRefusal(a);
+
 /** Whether the application is over, as the dashboard says it: its newest outcome, a refusal too, is still in effect (`takenBack`). */
 export function isClosed(a: Marked): boolean {
   const refusal = { kind: 'rejected', at: lastRefusal(a) };

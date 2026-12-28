@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Markable, applyClick, applyMark, handInvitedAt, isClosed, inOrder, sentByProof, takenBack } from './marks.ts';
+import { type Markable, applyClick, applyMark, handInvitedAt, isClosed, refusedNow, inOrder, sentByProof, takenBack } from './marks.ts';
 import { mergeTurns } from './chat.ts';
 
 const at = (n: number) => `2026-01-0${n}T00:00:00.000Z`;
@@ -142,6 +142,8 @@ it('takes the last letter as the last word between a refusal and an interview, w
   const [d10, d12] = ['2026-12-10T10:00:00.000Z', '2026-12-12T10:00:00.000Z'];
   expect(isClosed({ interviewAt: d10, rejectedAt: d12, mail: mail(['interview', 10], ['interview', 20], ['rejected', 12]) })).toBe(false);
   expect(isClosed({ rejectedAt: d10, interviewAt: d12, mail: mail(['rejected', 10], ['rejected', 20], ['interview', 12]) })).toBe(true);
+  expect(refusedNow({ interviewAt: d10, rejectedAt: d12, mail: mail(['interview', 20]) })).toBe(false);
+  expect(refusedNow({ interviewAt: d10, rejectedAt: d12 })).toBe(true);
   // A mark the user took back stays so.
   expect(isClosed({ mail: mail(['rejected', 10]) })).toBe(false);
 });

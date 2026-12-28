@@ -1327,7 +1327,7 @@ it("finds a Hirify letter's vacancy by its page only when the page names one vac
   expect(find('https://acme.com/careers')).toBeUndefined();
 });
 
-it('asks about an unsure second invitation only when a refusal came between', async () => {
+it('asks about an unsure second invitation only when it would reopen the vacancy', async () => {
   const folder = application('Bain', 'Consultant');
   const at = '2026-11-01T10:00:00.000Z';
   updateApplication(folder, (a) => void Object.assign(a, { interviewAt: at }));
@@ -1338,4 +1338,9 @@ it('asks about an unsure second invitation only when a refusal came between', as
   box.t2 = [{ id: 't2', from: 'x@bain.com', subject: 'Update 2', text: 'Bain would like to talk again' }];
   says.t2 = { application: 'Bain', letters: [{ kind: 'interview', quote: 'not in the letter' }] };
   expect((await checkMail(root, deps)).questions).toHaveLength(1);
+  // Closed by an outcome of the user's own.
+  updateApplication(folder, (a) => void (delete a.rejectedAt, (a.outcome = { kind: 'withdrawn', at: '2026-11-02T10:00:00.000Z' })));
+  box.t3 = [{ id: 't3', from: 'x@bain.com', subject: 'Update 3', text: 'Bain would like to talk again' }];
+  says.t3 = says.t2;
+  expect((await checkMail(root, deps)).questions).toHaveLength(2);
 });
