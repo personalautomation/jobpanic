@@ -74,6 +74,10 @@ it('remembers what a tab was opened from whatever the panel\'s path, and only fo
   await openSourceTab(job, 'S2', 64, 'https://www.linkedin.com/jobs/view/5');
   expect(await openedFrom(7, `${job}/apply`)).toMatchObject({ id: 'S2' });
   expect(await openedFrom(7, 'https://jobs.lever.co/acme/22b04629-1dec-43a1-9e93-ff0fb218a93a/apply')).toBeUndefined();
+  // A LinkedIn post: the page read has no role in its address, the analysis has.
+  const post = 'https://www.linkedin.com/feed/update/urn:li:activity:7300000000000000001/';
+  await openSourceTab(`${post}#role=pm`, 'S3', 64, 'https://www.linkedin.com/jobs/view/5');
+  expect(await openedFrom(7, post)).toMatchObject({ id: 'S3' });
 });
 
 it('opens the tab with its panel and its job, then leads it to the page Hirify names, linked only when its text is confirmed', async () => {

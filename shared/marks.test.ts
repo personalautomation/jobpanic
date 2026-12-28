@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Markable, applyClick, applyMark, handInvitedAt, inOrder, sentByProof } from './marks.ts';
+import { type Markable, applyClick, applyMark, handInvitedAt, inOrder, sentByProof, undoneBySending } from './marks.ts';
 import { mergeTurns } from './chat.ts';
 
 const at = (n: number) => `2026-01-0${n}T00:00:00.000Z`;
@@ -119,4 +119,12 @@ it('dates an interview added by hand by when it was added, for everything', () =
   const app: Markable = { status: 'ready', meetings: [{ id: 'h', at: '2999-01-01T10:00:00Z', addedAt: '2026-12-01T09:00:00.000Z' }] };
   expect(sentByProof(app)).toBe(true);
   expect(app).toMatchObject({ status: 'applied', appliedAt: '2026-12-01T09:00:00.000Z', appliedBy: 'mark' });
+});
+
+it('takes an outcome without applying back by a later sending only', () => {
+  const at = '2026-12-28T10:00:00Z';
+  expect(undoneBySending({ kind: 'notMine', at }, '2026-12-28T11:00:00Z')).toBe(true);
+  expect(undoneBySending({ kind: 'notMine', at }, '2026-12-28T09:00:00Z')).toBe(false);
+  expect(undoneBySending({ kind: 'notMine', at })).toBe(false);
+  expect(undoneBySending({ kind: 'withdrawn', at }, '2026-12-28T11:00:00Z')).toBe(false);
 });

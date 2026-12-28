@@ -4,6 +4,7 @@
 // reading only (no "read" marks). A chat of one vacancy is its thread; one of several vacancies is never linked by itself:
 // each message is asked about (the user's decision).
 import { type TelegramChatLink, type TelegramThread, telegramUsername } from '../../shared/telegram.ts';
+import { undoneBySending } from '../../shared/marks.ts';
 import { chatLetterId, chatThreadId, telegramChatUrl } from '../../shared/mail.ts';
 import type { ApplicationRef } from './applications.ts';
 import type { Letter } from './mail-state.ts';
@@ -24,8 +25,8 @@ function chatsOf({ app, folder }: ApplicationRef, sessionsDir: string): { ids: T
 
 /** How old a vacancy's folder may be for its chats to be read. */
 const FRESH_DAYS = 90;
-/** Its chats are read (the user's decision, 2026-12-16: fewer lookups in Telegram): no refusal, no outcome, a folder of the last 90 days. */
-const isOpen = ({ app }: ApplicationRef, now: Date) => !app.rejectedAt && !app.outcome && now.getTime() - Date.parse(app.createdAt) <= FRESH_DAYS * 86_400_000;
+/** Its chats are read (the user's decision, 2026-12-16: fewer lookups in Telegram): no refusal, no outcome (but one the user applied after), a folder of the last 90 days. */
+const isOpen = ({ app }: ApplicationRef, now: Date) => !app.rejectedAt && (!app.outcome || undoneBySending(app.outcome, app.appliedAt)) && now.getTime() - Date.parse(app.createdAt) <= FRESH_DAYS * 86_400_000;
 
 /** What to read: the chats of the open vacancies; and which vacancies, any of them, a chat read is of (a closed one too makes it a question). */
 export function vacancyChats(apps: ApplicationRef[], sessionsDir: string, now: Date) {

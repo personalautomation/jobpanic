@@ -184,11 +184,11 @@ export default function App() {
       let [inj] = await browser.scripting.executeScript({ target: { tabId: tab.id }, func: capturePage, args: [true] });
       // A LinkedIn post that names one vacancy by its link: the tab goes there and the vacancy's own page is analysed,
       // the post never (the user's decision, 2026-12-08; a text selected in the post is analysed as before). A post
-      // analysed earlier stays that analysis (its folder, status, marks); a link that ends on a LinkedIn page other than a
+      // analysed earlier (or opened from its analysis) stays that analysis (its folder, status, marks); a link that ends on a LinkedIn page other than a
       // job brings the tab back and the post is analysed as before.
       const post = inj?.result;
       const jobLink = postJobLink(post?.postLinks);
-      if (post && jobLink && (force || !(await recall(post)))) {
+      if (post && jobLink && (force || !((await recall(post)) || (await openedFrom(tab.id, post.url))?.sameText))) {
         const id = tab.id;
         step('follow');
         await browser.tabs.update(id, { url: jobLink });
@@ -239,8 +239,8 @@ export default function App() {
       const since = from?.sameText && !anew ? undefined : from?.at;
       const own = opener && (await rememberedVacancy(opener.id).catch(() => null))?.description;
       const asked = opener?.page ? { ...page, url: opener.page, description: own && own.length >= MIN_TEXT ? own : page.description } : page;
-      // Opened from the vacancy itself: its analysis is of this page, not a repeat from another source (never suggested as «Дубль»).
-      const itself = (a: AnalyzeResponse): AnalyzeResponse => (opener ? { ...a, cachedBy: { sameUrl: true, similarity: 100 } } : a);
+      // The analysis the tab was opened from is of this page, not a repeat from another source (never suggested as «Дубль»).
+      const itself = (a: AnalyzeResponse): AnalyzeResponse => (from?.sameText && [a.sessionId, a.clientId].includes(from.id) ? { ...a, cachedBy: { sameUrl: true, similarity: 100 } } : a);
       if (!force) step('repeat');
       const found = force ? null : await recall(asked, since);
       if (found) {

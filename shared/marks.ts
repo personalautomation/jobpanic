@@ -24,6 +24,10 @@ export interface Outcome {
   at: string;
 }
 
+/** A sending after an outcome that is no answer to one ("Not mine", "Duplicate", "Taken down", "Does not work") takes it back: the user applied after all. */
+export const undoneBySending = (o: { kind: string; at: string }, sentAt?: string): boolean =>
+  ['notMine', 'duplicate', 'gone', 'broken'].includes(o.kind) && !!sentAt && sentAt > o.at;
+
 /**
  * Whose move it is, set by hand (the user's decisions, 2026-12-07: "Ждём их" and "Ждём меня" are two switches, so both is
  * waiting for each other and neither an interview ahead): in effect until a letter (but an automatic one that asks for nothing) or a mark after it (the extension's lib/dashboard.ts).
