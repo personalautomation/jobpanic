@@ -527,13 +527,13 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
   const fromHirify = v.analyses.find((x) => x.url && hirifySlug(x.url));
   const original = fromHirify && !fromHirify.sourceFound && v.analyses.every((x) => x.url && !isPage(x.url)) && !links.some(isPage) && app?.status !== 'applied';
   // The page to apply on, once known (the user's decision, 2026-12-18): its first link that is one (the main one first), opened
-  // in a new tab with its panel, where its form is read and filled in (lib/form-prep.ts prepareInTab). No reveal is spent. Both buttons stay after an
-  // outcome without applying: the user may apply at any stage (their decision, 2026-12-28).
+  // in a new tab with its panel, where its form is read and filled in (lib/form-prep.ts prepareInTab). No reveal is spent. Both buttons, 📄 and 📨 stay
+  // after an outcome without applying: the user may apply at any stage (their decision, 2026-12-28).
   const applyAt = !original && !sent ? links.find(isPage) : undefined;
   return (
     <div className="vp-actions">
       <div className="group next">
-        {(!app?.folder || (app.noFolder && !sent)) && main && here && outcome !== 'notMine' && outcome !== 'duplicate' && (
+        {(!app?.folder || (app.noFolder && !sent)) && main && here && (
           <MarkButton
             id={ID}
             failed="resume not prepared"
@@ -569,7 +569,7 @@ function Marks({ v, state, target, onChange, reload, setMarkTo, join }: { v: Sav
           </button>
         )}
         {/* The user's decision, 2026-12-17: the sent mark as a button too, until it is set; its date and ✕ in the timeline. */}
-        {!sent && main && outcome !== 'notMine' && outcome !== 'duplicate' && (
+        {!sent && main && (
           <MarkButton
             id={ID}
             failed="sent mark not set"

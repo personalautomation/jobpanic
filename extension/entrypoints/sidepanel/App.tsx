@@ -235,13 +235,16 @@ export default function App() {
       const since = from?.sameText ? undefined : from?.at;
       const own = from?.sameText && !force ? (await rememberedVacancy(from.id).catch(() => null))?.description : undefined;
       const asked = from?.sameText && from.page ? { ...page, url: from.page, description: own && own.length >= MIN_TEXT ? own : page.description } : page;
+      // Opened from the vacancy itself: its analysis is of this page, not a repeat from another source (never suggested as «Дубль»).
+      const itself = (a: AnalyzeResponse): AnalyzeResponse => (from?.sameText ? { ...a, cachedBy: { sameUrl: true, similarity: 100 } } : a);
       if (!force) step('repeat');
-      const known = force ? null : await recall(asked, since);
-      if (known) {
-        show(page, fromLocal(known), 'waiting');
+      const found = force ? null : await recall(asked, since);
+      if (found) {
+        const known = itself(fromLocal(found));
+        show(page, known, 'waiting');
         busy.current = false; // ↻ works while the companion checks
-        const repeat = await whenUp(() => checked(asked, since), page, fromLocal(known));
-        if ('answer' in repeat) return show(page, repeat.answer, 'ok');
+        const repeat = await whenUp(() => checked(asked, since), page, known);
+        if ('answer' in repeat) return show(page, itself(repeat.answer), 'ok');
         // Another run owns the panel (the companion still off); else deleted from the log meanwhile: analysed again, as before.
         if (no !== runNo.current) return;
         busy.current = true;
