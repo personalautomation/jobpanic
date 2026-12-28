@@ -231,12 +231,16 @@ export default function App() {
       // aggregator's, and only a new analysis is linked to that one. Once made, it is a repeat as any other.
       // Found from an analysis of the employer's own text: that one is the repeat, looked up by its own address and text (Hirify
       // says they are one; this page's text may differ, and LinkedIn's feed is no address to find it by), and Claude is not asked
-      // again. A text too short to tell vacancies apart gives way to this page's (matchAnalysed).
-      const since = from?.sameText ? undefined : from?.at;
-      const own = from?.sameText && !force ? (await rememberedVacancy(from.id).catch(() => null))?.description : undefined;
-      const asked = from?.sameText && from.page ? { ...page, url: from.page, description: own && own.length >= MIN_TEXT ? own : page.description } : page;
+      // again. A text too short to tell vacancies apart gives way to this page's (matchAnalysed). Not so once this page itself was
+      // analysed since the tab was opened («Проанализировать заново»: that one is shown), nor for a text the user selected on it.
+      const selected = page.source === 'selection';
+      const anew = !!from?.sameText && !force && !selected && !!(await recall(page, from.at));
+      const opener = from?.sameText && !force && !selected && !anew ? from : undefined;
+      const since = from?.sameText && !anew ? undefined : from?.at;
+      const own = opener && (await rememberedVacancy(opener.id).catch(() => null))?.description;
+      const asked = opener?.page ? { ...page, url: opener.page, description: own && own.length >= MIN_TEXT ? own : page.description } : page;
       // Opened from the vacancy itself: its analysis is of this page, not a repeat from another source (never suggested as «Дубль»).
-      const itself = (a: AnalyzeResponse): AnalyzeResponse => (from?.sameText ? { ...a, cachedBy: { sameUrl: true, similarity: 100 } } : a);
+      const itself = (a: AnalyzeResponse): AnalyzeResponse => (opener ? { ...a, cachedBy: { sameUrl: true, similarity: 100 } } : a);
       if (!force) step('repeat');
       const found = force ? null : await recall(asked, since);
       if (found) {
