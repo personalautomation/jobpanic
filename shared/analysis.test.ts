@@ -203,6 +203,18 @@ describe('answersFromList', () => {
     expect(of(['Старт 50: IT', 'офис далеко', 'cap 25: Jira', '= 25']).value).toBe(25);
     expect(of(['Старт 70: PM', 'cap 40: SAP', '= 40'], {}, 40).value).toBe(40);
   });
+  it('caps the score of a failed filter that the model left higher', () => {
+    const of = (value: number, over: Record<string, Answer>) => {
+      const s = sample();
+      return postProcess({ ...s, answers: { ...s.answers, ...over }, score: { value, points: [], calculation: ['Старт 60: PM', `= ${value}`] } }).result.score!;
+    };
+    const sure = { ...no(), confidence: 92 };
+    expect(of(60, { q2: sure })).toMatchObject({ value: 15, calculation: ['Старт 60: PM', '= 60', 'потолок 15: точно не из Португалии', '= 15'] });
+    expect(of(60, { q2: { ...no(), confidence: 60 } }).value).toBe(30);
+    expect(of(60, { q3: sure }).value).toBe(30);
+    expect(of(12, { q2: sure })).toMatchObject({ value: 12, calculation: ['Старт 60: PM', '= 12'] });
+    expect(of(60, { q2: yes() }).value).toBe(60);
+  });
   it('crypto and banking are two lines (8 and 9); an older session shows its two parts as them', () => {
     const r = answersFromList(list('yes', 'no')).result;
     expect(visibleQuestions(r)).toEqual(expect.arrayContaining(['q7_crypto', 'q7_banking']));

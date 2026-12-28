@@ -170,8 +170,8 @@ export const notMineId = (c = config()): string | undefined => c.filters.find((f
 // The pay's hidden questions: the same for everybody.
 const PAY_STATED = `Does the vacancy state the pay as an amount or a range (a salary, a daily or hourly rate)? "Competitive
   salary", "attractive package" or a bonus alone are no amount: answer no. Quote the amount.`;
-const payFar = (id: string) => `Is the stated pay far below the minimum: the top of the range, converted as in ${id}, under two thirds of the
-  minimum? Not shown, it only colours ${id}. When the pay is not stated or reaches the minimum, the answer is no. Answer it once.`;
+const payFar = (id: string) => `Is the stated pay far below the minimum: the top of the range, converted as in ${id}, under three quarters of the
+  minimum? Not shown, it only colours ${id}. When the pay is not stated, reaches the minimum or has only its floor stated ("from X", its top unknown), the answer is no. Answer it once.`;
 
 const item = (id: string, rule: string) => `- ${id} ${rule.trim()}`;
 

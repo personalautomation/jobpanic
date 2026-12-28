@@ -472,12 +472,27 @@ export function withoutUnfoundedCap(r: AnalysisResult): AnalysisResult {
   return { ...r, score: { ...r.score, value, calculation: known ? before : [...before, `= ${value}`] } };
 }
 
+/**
+ * The caps of a failed filter, which the model at times forgets (29 of 348 analyses with one, 2026-12-17 to 28; the user's decision,
+ * 2026-12-28): 15 when it is sure the job cannot be done from Portugal (q2 no, 90 or more), 30 for any other filter failed.
+ */
+export function withFilterCap(r: AnalysisResult): AnalysisResult {
+  const failed = failedFilters(r);
+  if (!r.score || !failed.length) return r;
+  const far = failed.includes('q2') && clampPct(r.answers.q2!.confidence) >= 90;
+  const cap = far ? 15 : 30;
+  if (r.score.value <= cap) return r;
+  const why = far ? tr('точно не из Португалии', 'surely not from Portugal') : tr('не пройден фильтр', 'a failed filter');
+  const step = tr(`потолок ${cap}: ${why}`, `cap ${cap}: ${why}`);
+  return { ...r, score: { ...r.score, value: cap, calculation: [...(r.score.calculation ?? []), step, `= ${cap}`] } };
+}
+
 export function postProcess(raw: AnalysisResult, warnings: string[] = []): PostProcessed {
   const looking_for = cleanLookingFor(raw.looking_for);
   if (!looking_for.startsWith(B_PREFIX)) warnings.push(tr(`Текст не начинается с ${q(B_PREFIX)}.`, `The text does not start with ${q(B_PREFIX)}.`));
   const missing = missingKeywords(looking_for, raw.keywords);
   if (missing.length) warnings.push(tr(`В текст не вошли ключевые слова: ${missing.join(', ')}`, `Keywords missing from the text: ${missing.join(', ')}`));
-  const result = withoutUnfoundedCap({ ...raw, looking_for });
+  const result = withFilterCap(withoutUnfoundedCap({ ...raw, looking_for }));
   return { result, template: pickTemplate(result), warnings };
 }
 
