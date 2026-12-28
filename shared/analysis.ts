@@ -474,7 +474,7 @@ export function withoutUnfoundedCap(r: AnalysisResult): AnalysisResult {
 
 /**
  * The caps of a failed filter, which the model at times forgets (29 of 348 analyses with one, 2026-12-17 to 28; the user's decision,
- * 2026-12-28): 15 when it is sure the job cannot be done from Portugal (q2 no, 90 or more), 30 for any other filter failed.
+ * 2026-12-28): 15 when it is sure of the location's no (q2, 90 or more), 30 for any other filter failed.
  */
 export function withFilterCap(r: AnalysisResult): AnalysisResult {
   const failed = failedFilters(r);
@@ -482,8 +482,8 @@ export function withFilterCap(r: AnalysisResult): AnalysisResult {
   const far = failed.includes('q2') && clampPct(r.answers.q2!.confidence) >= 90;
   const cap = far ? 15 : 30;
   if (r.score.value <= cap) return r;
-  const why = far ? tr('точно не из Португалии', 'surely not from Portugal') : tr('не пройден фильтр', 'a failed filter');
-  const step = tr(`потолок ${cap}: ${why}`, `cap ${cap}: ${why}`);
+  const why = (far ? ['q2'] : failed).map((id) => q(shortLabel(id))).join(', ');
+  const step = tr(`потолок ${cap}: не пройден фильтр ${why}`, `cap ${cap}: failed filter ${why}`);
   return { ...r, score: { ...r.score, value: cap, calculation: [...(r.score.calculation ?? []), step, `= ${cap}`] } };
 }
 

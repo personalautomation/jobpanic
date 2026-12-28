@@ -92,7 +92,7 @@ Fixed groups, the number of items in each is the user's. Each text that the user
   Added by the user, or by itself after a collision of ids (`collision: { costUsd }`, never in place of the user's own rule of that scope: docs/vacancies.md); they go
   before the built-in exceptions. A rule that decides a page is named beside its
   id with «✕ убрать», which removes it. Saving the settings page keeps the rules added in the panel meanwhile.
-- **Thresholds** stay in the code (70% open, 50% clause, 2/3 far below; the 15 missing keywords for the Position section are a setting, `positionMinKeywords`): none is personal.
+- **Thresholds** stay in the code (70% open, 50% clause, pay far below under 3/4 of the minimum; the score's caps of a failed filter: 15 when the location's, the id `q2`, is no at 90% or more, else 30; the 15 missing keywords for the Position section are a setting, `positionMinKeywords`): none is personal.
 
 ## The first configuration
 The companion, finding no `config\jobpanic.json` (and the root folder there), writes one (`firstConfig`):
