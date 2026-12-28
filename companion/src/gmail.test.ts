@@ -57,3 +57,10 @@ it('sends a letter in a second run only when the first came to its end without a
   await expect(gmail('send_message', [input])).rejects.toThrow('Gmail');
   expect(runs).toHaveBeenCalledTimes(1);
 });
+
+it('a letter whose run was cut off after the call is never said to be not sent, nor sent again', async () => {
+  const run = output('send_message', false, false);
+  runs.mockResolvedValue({ ...run, out: run.out.split('\n').slice(0, 2).join('\n') });
+  expect((await gmail('send_message', [input])).results).toEqual([{ error: expect.stringContaining('вызов сделан') }]);
+  expect(runs).toHaveBeenCalledTimes(1);
+});

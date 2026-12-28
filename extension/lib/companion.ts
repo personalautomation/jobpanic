@@ -522,8 +522,8 @@ export const setTitle = (s: Settings, id: string, title: string) => inSession<{ 
 /** The user's outcome and interview rounds in the application: a field given replaces the old, null takes it away. */
 export const setOutcomeIn = (s: Settings, id: string, change: { outcome?: Outcome | null; rounds?: number | null; turn?: Turn | null; meetings?: HandMeeting[] }) =>
   inSession<{ application: Application }>(s, id, 'outcome', change);
-/** One Gmail draft of the application (the resume attached) to the ticked addresses; never sent. */
-export const emailDraft = (s: Settings, id: string, to: string[]) => inSession<{ draft: EmailDraft }>(s, id, 'email/draft', { to }, 300_000);
+/** One Gmail draft of the application (the resume attached) to the ticked addresses; never sent. No time limit, as `emailSend`: another click would make a second one. */
+export const emailDraft = (s: Settings, id: string, to: string[]) => inSession<{ draft: EmailDraft }>(s, id, 'email/draft', { to });
 /** The letters there are with the vacancy's e-mail addresses (a run of Claude: seconds). */
 export const emailWith = (s: Settings, id: string) => inSession<{ threads: MailThread[] }>(s, id, 'email/with', {}, 300_000);
 /** The letter itself, sent at once; marks the application sent. */

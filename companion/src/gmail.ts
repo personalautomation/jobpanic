@@ -38,6 +38,7 @@ const sameCall = (input: Input, call: unknown): boolean => isDeepStrictEqual(inp
 /** The results of these calls in the output of `claude -p --output-format stream-json`. */
 export function readCalls(output: string, tool: string, inputs: Input[]): GmailRun & { hasTool: boolean; idle: boolean } {
   const calls = new Map<string, unknown>();
+  const answered = new Set<string>();
   const results: (Returned | undefined)[] = inputs.map(() => undefined);
   const unasked: { input: unknown; result: Returned }[] = [];
   let hasTool = false;
@@ -59,6 +60,7 @@ export function readCalls(output: string, tool: string, inputs: Input[]): GmailR
     for (const c of content) {
       if (m.type === 'assistant' && c.type === 'tool_use' && c.name === tool) calls.set(c.id, c.input);
       if (m.type !== 'user' || c.type !== 'tool_result' || !calls.has(c.tool_use_id)) continue;
+      answered.add(c.tool_use_id);
       const i = inputs.findIndex((input, n) => !(results[n] && 'data' in results[n]) && sameCall(input, calls.get(c.tool_use_id)));
       // The model gets only the beginning of a long result (50 KB): the whole one is beside it.
       const whole = content.length === 1 ? m.tool_use_result?.content : undefined;
@@ -79,8 +81,12 @@ export function readCalls(output: string, tool: string, inputs: Input[]): GmailR
       else if (!repeat) unasked.push({ input: calls.get(c.tool_use_id), result });
     }
   }
+  // A run cut off after a call: Gmail may have done it, so neither "not made" nor "no connector" would be true.
+  const cut = answered.size < calls.size;
+  if (cut) hasTool = true;
+  const none = cut ? tr('вызов сделан, ответа Gmail нет: проверьте в Gmail, выполнен ли он', 'the call was made, Gmail’s answer is missing: check in Gmail whether it was done') : tr('вызов не сделан', 'the call was not made');
   // `idle`: the run came to its end and never called the tool, so it changed nothing.
-  return { hasTool, idle: finished && !calls.size, costUsd, unasked, results: results.map((r) => r ?? { error: tr('вызов не сделан', 'the call was not made') }) };
+  return { hasTool, idle: finished && !calls.size, costUsd, unasked, results: results.map((r) => r ?? { error: none }) };
 }
 
 /** Where claude -p saved a downloaded attachment: only a file of its own tool results (the text before it names the file, written by strangers). */
