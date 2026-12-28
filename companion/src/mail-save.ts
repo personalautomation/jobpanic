@@ -1,6 +1,6 @@
 import { type LinkedLetter, type MailBrief, type MailKind, type MailRef, type SavedLetter, trashable } from '../../shared/mail.ts';
 import { addressesIn } from '../../shared/mail-address.ts';
-import { applyClick, applyMark } from '../../shared/marks.ts';
+import { applyClick, applyMark, lastInvite, lastRefusal } from '../../shared/marks.ts';
 import { type Application, type ApplicationRef, shownSession, updateApplication } from './applications.ts';
 import { addEmails } from './mail-contacts.ts';
 import { store, write } from './store.ts';
@@ -10,16 +10,9 @@ import { type JudgedLetter, type Question, type State, briefly, changeState, own
 
 export const isStatus = (k: MailKind): k is 'rejected' | 'interview' => k === 'rejected' || k === 'interview';
 
-/**
- * The mark of a letter, by its date: a later click of the user wins, unless they have just `confirmed` it. The first letter's date
- * stays, unless the opposite mark is between it and this letter (invited, refused, invited again): the last word is the status
- * (the user's decision, 2026-12-28).
- */
-export function markByLetter(a: Application, { kind, date: at }: Pick<MailRef, 'kind' | 'date'>, confirmed = false): boolean {
-  if (!isStatus(kind)) return false;
-  const first = a[`${kind}At`];
-  const opposite = a[kind === 'rejected' ? 'interviewAt' : 'rejectedAt'];
-  if (first && !(opposite && first < opposite && opposite < at)) return false;
+/** The mark of a letter, by its date: a later click of the user wins, unless they have just `confirmed` it. The first letter's date stays (the last one's: `lastRefusal`, `lastInvite`). */
+function setMark(a: Application, { kind, date: at }: JudgedLetter, confirmed: boolean): boolean {
+  if (!isStatus(kind) || a[`${kind}At`]) return false;
   const mark = { kind, value: true, at };
   if (!confirmed) return applyMark(a, mark);
   applyClick(a, mark);
@@ -45,7 +38,7 @@ export function saveLetters(ref: ApplicationRef, letters: JudgedLetter[], thread
         if (toTrash(l, thread) && !saved.trash) saved.trash = 'wanted';
       } else mail.push(writeLetter(l, toTrash(l, thread)));
       changed.add(l.id);
-      if (markByLetter(a, l, confirmed)) marked.add(l.id);
+      if (setMark(a, l, confirmed)) marked.add(l.id);
     }
     a.mail = mail.sort((x, y) => x.date.localeCompare(y.date));
     const saved = letters.filter((l) => changed.has(l.id));
@@ -106,6 +99,13 @@ export const refreshed = (list: LinkedLetter[], apps: ApplicationRef[]): LinkedL
   return list.map((x) => ({ ...x, ...now.get(x.letter.id) }));
 };
 
+/** Whether a letter of this kind would change the status: its mark is not set, or the opposite one came between (`isClosed`). */
+function changes(a: Application, { kind, date }: JudgedLetter): boolean {
+  if (!isStatus(kind)) return false;
+  const [own, opposite] = kind === 'rejected' ? [lastRefusal(a), lastInvite(a)] : [lastInvite(a), lastRefusal(a)];
+  return !a[`${kind}At`] || (own < opposite && opposite < date);
+}
+
 /**
  * Asks about what is not certain, then saves what is (in this order: a saved letter is not looked at again).
  * `thread`: how many letters it has; `asked`: the user has just said which vacancy it is (its letters are labelled already).
@@ -115,8 +115,8 @@ export function settle(threadId: string, thread: number, decided: { ref: Applica
   if (decided) {
     const application = decided.ref.app.sessionIds[0]!;
     if (!decided.certain) questions.push({ id: threadId, application, linked: false, letters: decided.letters });
-    // Not when that mark is set already: the answer would change nothing (the user's decision: never ask what is known).
-    else for (const l of decided.letters) if (!l.sure && isStatus(l.kind) && !decided.ref.app[`${l.kind}At`]) questions.push({ id: l.id, application, linked: true, letters: [l] });
+    // Not when it changes no status: the answer would change nothing (the user's decision: never ask what is known).
+    else for (const l of decided.letters) if (!l.sure && changes(decided.ref.app, l)) questions.push({ id: l.id, application, linked: true, letters: [l] });
   }
   changeState((s) => {
     if (decided && !asked) s.toLabel = toLabel(s, decided.letters.map(briefly)); // an asked one got it when it was asked
@@ -125,7 +125,7 @@ export function settle(threadId: string, thread: number, decided: { ref: Applica
     s.questions = [...s.questions.filter((q) => (q.linked || q.id !== threadId) && !questions.some((x) => x.id === q.id)), ...questions.filter((q) => !refused(q))];
   });
   // A kind that is not certain is not written down before the answer.
-  // Unsure (its quote is not in it): 'other', never moved to the trash; asked about only when its mark is not set yet.
+  // Unsure (its quote is not in it): 'other', never moved to the trash; asked about only when it would change the status.
   return decided?.certain ? saveLetters(decided.ref, decided.letters.map((l) => (l.sure ? l : { ...l, kind: 'other' as const })), thread) : [];
 }
 

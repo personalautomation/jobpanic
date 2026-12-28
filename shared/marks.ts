@@ -1,7 +1,8 @@
 // The marks on a vacancy ("Application sent", "Interview", "Rejected"): the user's clicks, and for the last two also
-// letters (companion/src/mail-save.ts markByLetter: a letter's date is its time, so a later click wins). Clicks can be made without the companion:
+// letters (companion/src/mail-save.ts setMark: a letter's date is its time, so a later click wins). Clicks can be made without the companion:
 // the extension keeps them and sends them later. For those the later change wins, by the same rule on both sides.
 // "Application sent" is also set by what proves it (sentByProof: letters, a refusal, an interview), until the user clicks it either way.
+import type { MailRef } from './mail.ts';
 import { writerOf } from './mail-address.ts';
 
 export type ApplicationStatus = 'prepared' | 'ready' | 'applied';
@@ -138,11 +139,23 @@ export interface Markable {
   meetings?: HandMeeting[];
 }
 
+type Marked = Pick<Markable, 'outcome' | 'rejectedAt' | 'appliedAt' | 'interviewAt' | 'meetings'> & { mail?: Pick<MailRef, 'kind' | 'date'>[] };
+
+/**
+ * When the company last refused or invited: a mark keeps its first letter's date, but the last letter decides between the two (invited,
+ * refused, invited again: the user's decision, 2026-12-28), so it is read from the letters. '' without the mark (none, or taken back).
+ */
+const lastOf = (a: Marked, kind: 'rejected' | 'interview'): string =>
+  [a[`${kind}At`] ?? '', ...(a[`${kind}At`] ? (a.mail ?? []).filter((m) => m.kind === kind).map((m) => m.date) : [])].sort().at(-1)!;
+export const lastRefusal = (a: Marked): string => lastOf(a, 'rejected');
+/** Interviews added by hand too. */
+export const lastInvite = (a: Marked): string => [lastOf(a, 'interview'), ...(a.meetings ?? []).map(handInvitedAt)].sort().at(-1)!;
+
 /** Whether the application is over, as the dashboard says it: its newest outcome, a refusal too, is still in effect (`takenBack`). */
-export function isClosed(a: Pick<Markable, 'outcome' | 'rejectedAt' | 'appliedAt' | 'interviewAt' | 'meetings'>): boolean {
-  const refusal = a.rejectedAt ? { kind: 'rejected', at: a.rejectedAt } : undefined;
-  const last = refusal && !(a.outcome && a.outcome.at > refusal.at) ? refusal : a.outcome;
-  return !!last && !takenBack(last, a.appliedAt, [a.interviewAt ?? '', ...(a.meetings ?? []).map(handInvitedAt)].sort().at(-1));
+export function isClosed(a: Marked): boolean {
+  const refusal = { kind: 'rejected', at: lastRefusal(a) };
+  const last = refusal.at && !(a.outcome && a.outcome.at > refusal.at) ? refusal : a.outcome;
+  return !!last && !takenBack(last, a.appliedAt, lastInvite(a));
 }
 
 /** A mark that waited: applied unless a later change is there already; returns whether it was applied. */

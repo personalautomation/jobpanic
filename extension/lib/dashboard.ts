@@ -12,7 +12,7 @@ import { type Note, mergeNotes } from '../../shared/notes.ts';
 import { matchAddress } from '../../shared/match.ts';
 import { hostOf, vacancyKey, vacancyLinks } from '../../shared/urls.ts';
 import type { Application, CostRow } from './companion.ts';
-import { type Outcome, type UserOutcome, handInvitedAt, takenBack } from '../../shared/marks.ts';
+import { type Outcome, type UserOutcome, handInvitedAt, lastInvite, lastRefusal, takenBack } from '../../shared/marks.ts';
 import { type UserMarks, outcomeOf, roundsOf } from './marks-of.ts';
 
 /**
@@ -269,7 +269,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const { interviewAt, rejectedAt, appliedAt } = app ?? {};
   // An interview added by hand is an invitation too, from when it was added (shared/marks.ts handInvitedAt): it proves the sending,
   // is an answer and reopens an outcome set before it.
-  const invites = [interviewAt, ...(app?.meetings ?? []).map(handInvitedAt)].filter((x): x is string => !!x).sort();
+  const invites = [interviewAt, ...(app?.meetings ?? []).map(handInvitedAt)].filter((x): x is string => !!x);
   const marked = app?.status === 'applied';
   // Also before the copy has the mark that proof sets (sentByProof).
   const sent = marked || !!rejectedAt || invites.length > 0 || mail.some((m) => m.kind === 'received' || writerOf(m) === 'me');
@@ -285,7 +285,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const meetings = meetingsOf(mail, app?.meetings);
   const phase: Phase = interviewAt || byHand || meetings.length ? 'interview' : talked ? 'talk' : sent ? 'sent' : app && !app.noFolder ? 'draft' : failed.length ? 'unfit' : 'fits';
   const userOutcome = newest([browserOutcome, app?.outcome].filter((o) => !!o));
-  const outcome = resolve(newest([userOutcome, rejectedAt ? { kind: 'rejected' as const, at: rejectedAt } : undefined].filter((o) => !!o)), sent ? (appliedAt ?? mail[0]?.date) : undefined, invites.at(-1));
+  const outcome = resolve(newest([userOutcome, app && rejectedAt ? { kind: 'rejected' as const, at: lastRefusal(app) } : undefined].filter((o) => !!o)), sent ? (appliedAt ?? mail[0]?.date) : undefined, app && lastInvite(app));
   const events: Vacancy['last'][] = [
     ...mail.map((m) => ({ at: m.date, what: m.kind, mine: writerOf(m) === 'me' })),
     // After the letters: of the same moment the mark's letter is named, with who wrote it.

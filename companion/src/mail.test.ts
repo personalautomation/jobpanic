@@ -8,7 +8,7 @@ import { answerMail, checkMail, mailProgress } from './mail.ts';
 import { type Judgement, type MailDeps, changeState, decideOffer, mailOffers, ownOf, readState, offerOf } from './mail-state.ts';
 import { store } from './store.ts';
 import { daySearches, inviteLine } from './mail-read.ts';
-import { markByLetter, readLetter } from './mail-save.ts';
+import { readLetter } from './mail-save.ts';
 import { readAudit } from './audit.ts';
 import { mailAudit } from './mail-audit.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
@@ -1327,13 +1327,15 @@ it("finds a Hirify letter's vacancy by its page only when the page names one vac
   expect(find('https://acme.com/careers')).toBeUndefined();
 });
 
-it('keeps the first date of a refusal or an interview, but a letter after the opposite one is the last word', () => {
-  const after = (...letters: ['rejected' | 'interview', number][]) => {
-    const app = {} as Application;
-    for (const [kind, day] of letters) markByLetter(app, { kind, date: `2026-12-${day}T10:00:00.000Z` });
-    return [app.rejectedAt?.slice(8, 10), app.interviewAt?.slice(8, 10)];
-  };
-  expect(after(['rejected', 10], ['rejected', 12])).toEqual(['10', undefined]);
-  expect(after(['interview', 10], ['rejected', 12], ['interview', 20])).toEqual(['12', '20']);
-  expect(after(['rejected', 10], ['interview', 12], ['rejected', 20], ['rejected', 21])).toEqual(['20', '12']);
+it('asks about an unsure second invitation only when a refusal came between', async () => {
+  const folder = application('Bain', 'Consultant');
+  const at = '2026-11-01T10:00:00.000Z';
+  updateApplication(folder, (a) => void Object.assign(a, { interviewAt: at }));
+  box.t1 = [{ id: 't1', from: 'x@bain.com', subject: 'Update', text: 'Bain would like to talk again' }];
+  says.t1 = { application: 'Bain', letters: [{ kind: 'interview', quote: 'not in the letter' }] };
+  expect((await checkMail(root, deps)).questions).toEqual([]);
+  updateApplication(folder, (a) => void Object.assign(a, { rejectedAt: '2026-11-02T10:00:00.000Z' }));
+  box.t2 = [{ id: 't2', from: 'x@bain.com', subject: 'Update 2', text: 'Bain would like to talk again' }];
+  says.t2 = { application: 'Bain', letters: [{ kind: 'interview', quote: 'not in the letter' }] };
+  expect((await checkMail(root, deps)).questions).toHaveLength(1);
 });

@@ -136,3 +136,12 @@ it('takes an outcome back by a later interview, one without applying by a later 
   expect(isClosed({ rejectedAt: at, interviewAt: '2026-12-28T09:00:00Z' })).toBe(true);
   expect(isClosed({ rejectedAt: at, interviewAt: '2026-12-28T11:00:00Z' })).toBe(false);
 });
+
+it('takes the last letter as the last word between a refusal and an interview, whatever order they were saved in', () => {
+  const mail = (...list: ['rejected' | 'interview', number][]) => list.map(([kind, day]) => ({ kind, date: `2026-12-${day}T10:00:00.000Z` }));
+  const [d10, d12] = ['2026-12-10T10:00:00.000Z', '2026-12-12T10:00:00.000Z'];
+  expect(isClosed({ interviewAt: d10, rejectedAt: d12, mail: mail(['interview', 10], ['interview', 20], ['rejected', 12]) })).toBe(false);
+  expect(isClosed({ rejectedAt: d10, interviewAt: d12, mail: mail(['rejected', 10], ['rejected', 20], ['interview', 12]) })).toBe(true);
+  // A mark the user took back stays so.
+  expect(isClosed({ mail: mail(['rejected', 10]) })).toBe(false);
+});

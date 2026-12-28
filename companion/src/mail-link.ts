@@ -2,6 +2,7 @@
 // moved from another vacancy, or taken away. The user's choice is certain; only what each letter means is judged as in a check.
 import { tr } from '../../shared/i18n.ts';
 import { type FoundThread, gmailUrl, type LinkedLetter, type MailAnswer, type MailRef, type MailSearch, addLinked, inTelegram, trashWanted } from '../../shared/mail.ts';
+import { applyMark } from '../../shared/marks.ts';
 import { once } from '../../shared/once.ts';
 import { errorText, messageOf } from '../../shared/problems.ts';
 import { type Application, type ApplicationRef, listApplications, onDisk, shownSession, updateApplication } from './applications.ts';
@@ -9,7 +10,7 @@ import { write } from './store.ts';
 import { type Letter, type MailDeps, changeState, pair, readState, shown, knownMailbox, ownOf } from './mail-state.ts';
 import { addInvites, readThread } from './mail-read.ts';
 import { decide, judge, linkedTo } from './mail-judge.ts';
-import { addLetterEmails, addUnlinked, linkedLetters, markByLetter, refreshed, savedText, settle } from './mail-save.ts';
+import { addLetterEmails, addUnlinked, isStatus, linkedLetters, refreshed, savedText, settle } from './mail-save.ts';
 import { trashReceipts } from './mail-trash.ts';
 import { contactsIn, keepEmails } from './mail-contacts.ts';
 
@@ -78,7 +79,7 @@ function putIn(ref: ApplicationRef, letters: MailRef[]): LinkedLetter[] {
   ref.app = updateApplication(ref.folder, (a) => {
     const added = letters.filter((l) => !a.mail?.some((m) => m.id === l.id));
     a.mail = [...(a.mail ?? []), ...added].sort((x, y) => x.date.localeCompare(y.date));
-    for (const l of added) if (markByLetter(a, l)) marked.add(l.id);
+    for (const l of added) if (isStatus(l.kind) && !a[`${l.kind}At`] && applyMark(a, { kind: l.kind, value: true, at: l.date })) marked.add(l.id);
     addLetterEmails(a, added.map(savedText), ownOf(added.map((m) => m.url)));
   });
   return linkedLetters(ref, new Set(letters.map((l) => l.id)), marked);
@@ -98,7 +99,8 @@ function takeOut(ref: ApplicationRef, threadId: string): MailRef[] {
       if (!at || (a[`${kind}ChangedAt`] ?? at) !== at || !taken.some((l) => l.kind === kind && l.date === at)) continue;
       delete a[`${kind}At`];
       delete a[`${kind}ChangedAt`];
-      for (const l of a.mail) if (l.kind === kind) markByLetter(a, l);
+      const other = a.mail.find((l) => l.kind === kind);
+      if (other) applyMark(a, { kind, value: true, at: other.date });
     }
     if (a.emails) a.emails = keepEmails(a.emails, taken.map(savedText).join('\n'), a.mail.map(savedText).join('\n'));
   });
