@@ -12,7 +12,7 @@ import { type Note, mergeNotes } from '../../shared/notes.ts';
 import { matchAddress } from '../../shared/match.ts';
 import { hostOf, vacancyKey, vacancyLinks } from '../../shared/urls.ts';
 import type { Application, CostRow } from './companion.ts';
-import { type Outcome, type UserOutcome, handInvitedAt, undoneBySending } from '../../shared/marks.ts';
+import { type Outcome, type UserOutcome, handInvitedAt, takenBack } from '../../shared/marks.ts';
 import { type UserMarks, outcomeOf, roundsOf } from './marks-of.ts';
 
 /**
@@ -477,16 +477,9 @@ export function funnel(list: Vacancy[]): FunnelStep[] {
   ];
 }
 
-/**
- * The newest outcome, if it is still in effect: an interview after it takes it back (not an offer), and so may a sending
- * (`undoneBySending`).
- */
-function resolve(last: { kind: Decided; at: string } | undefined, sentAt?: string, interviewAt?: string): Decided | undefined {
-  if (!last) return undefined;
-  if (last.kind !== 'offer' && interviewAt && interviewAt > last.at) return undefined;
-  if (undoneBySending(last, sentAt)) return undefined;
-  return last.kind;
-}
+/** The newest outcome, if it is still in effect (`takenBack`). */
+const resolve = (last: { kind: Decided; at: string } | undefined, sentAt?: string, interviewAt?: string): Decided | undefined =>
+  last && !takenBack(last, sentAt, interviewAt) ? last.kind : undefined;
 
 /** The search by words over vacancies, by e-mail addresses too: with the dots before the @ or without (`addressKey`; Gmail's list leaves them out). */
 export const foundBy = (query: string, v: Pick<Vacancy, 'company' | 'title' | 'emails'>, ...more: (string | undefined)[]): boolean =>

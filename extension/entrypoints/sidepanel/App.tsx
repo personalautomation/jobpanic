@@ -20,7 +20,7 @@ import { BuildBadge } from '../../lib/BuildBadge.tsx';
 import { Mail } from '../../lib/Mail.tsx';
 import { DecisionBar, useHold } from '../../lib/DecisionBar.tsx';
 import { decidePage } from '../../lib/decision.ts';
-import { canonicalUrl, hostOf, isLinkedIn, postJobLink, sameLink } from '../../../shared/urls.ts';
+import { canonicalUrl, hostOf, isLinkedIn, postJobLink, sameLink, withoutRole } from '../../../shared/urls.ts';
 import { MIN_TEXT, ownLinks, tooShort } from '../../../shared/match.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { Analysis, type LoadingStep, type Link, type State, type StateOf, appOf } from './Analysis.tsx';
@@ -104,7 +104,9 @@ export default function App() {
       if (no !== runNo.current) return;
       // A new answer carries the companion's current status; what this panel changed before is stale now.
       setLiveMap({});
-      setState({ kind: 'done', data, page, link, from, at: new Date().toISOString(), tabUrl: analyzedUrl.current });
+      // The very page its analysis was made on (a LinkedIn job or post) is no original found from it.
+      const original = from?.page && canonicalUrl(withoutRole(from.page)) === canonicalUrl(page.url) ? undefined : from;
+      setState({ kind: 'done', data, page, link, from: original, at: new Date().toISOString(), tabUrl: analyzedUrl.current });
       const { company, title } = data.result.vacancy;
       onAnalysis(analyzedUrl.current, { id: data.clientId ?? data.sessionId, company, title }, from?.id);
     };
@@ -224,7 +226,9 @@ export default function App() {
       const settings = await loadSettings();
       from = await openedFrom(tab.id, page.url); // the page that was read
       // Not for ↻: a re-analysis must be able to rebuild the resume made from the aggregator's one (prepareCv).
-      const sourceOf = force ? undefined : from?.id;
+      // Nor for a text selected in a post opened from one of its roles: it may be another role, another vacancy (withRole).
+      const selected = page.source === 'selection';
+      const sourceOf = force || (selected && from && withoutRole(from.url) !== from.url) ? undefined : from?.id;
 
       // 1. A repeat, found in the browser: shown at once, the companion adds its status when it answers.
       // On the original posting one made before its tab was opened is not enough: its text may be newer than the
@@ -233,7 +237,6 @@ export default function App() {
       // says they are one; this page's text may differ, and LinkedIn's feed is no address to find it by), and Claude is not asked
       // again. A text too short to tell vacancies apart gives way to this page's (matchAnalysed). Not so once this page itself was
       // analysed since the tab was opened («Проанализировать заново»: that one is shown), nor for a text the user selected on it.
-      const selected = page.source === 'selection';
       const anew = !!from?.sameText && !force && !selected && !!(await recall(page, from.at));
       const opener = from?.sameText && !force && !selected && !anew ? from : undefined;
       const since = from?.sameText && !anew ? undefined : from?.at;

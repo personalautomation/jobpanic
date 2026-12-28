@@ -3,7 +3,7 @@ Before any analysis: a LinkedIn post's own page (`/posts/`, `/feed/update/`) tha
 analysed; the panel takes the tab there and analyses the vacancy's page (the user's decision, 2026-12-08). The links: those of
 the post itself, its text and link card (LinkedIn's redirect decoded; never the comments or the page around); of them the one
 to an ATS, else the only one (often lnkd.in, followed to the page itself). Any other mix, a selected text, or a post analysed
-earlier (recalled: it keeps its folder, status, marks) and the post is analysed as before; so is it when the link stops on
+earlier (recalled, or the tab opened from its analysis by «↗ Откликнуться», compared without the role in its address: it keeps its folder, status, marks) and the post is analysed as before; so is it when the link stops on
 any LinkedIn page that is not a job (lnkd.in, the page before an outside link, a login: the tab comes back). `postLinks` in extract.ts, `postJobLink` in shared/urls.ts.
 After each new analysis (setting `findSource`), right after the answer is shown and without waiting for the companion to save it (a repeat: only once the companion says it was not searched), `extension/lib/source.ts`: step 0 ATS host = already the
 source (`shared/urls.ts` isAtsHost); step 1 LinkedIn external apply link (`extract.ts` applyUrl);

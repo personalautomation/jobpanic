@@ -24,9 +24,12 @@ export interface Outcome {
   at: string;
 }
 
-/** A sending after an outcome that is no answer to one ("Not mine", "Duplicate", "Taken down", "Does not work") takes it back: the user applied after all. */
-export const undoneBySending = (o: { kind: string; at: string }, sentAt?: string): boolean =>
-  ['notMine', 'duplicate', 'gone', 'broken'].includes(o.kind) && !!sentAt && sentAt > o.at;
+/**
+ * An outcome no longer in effect: an interview after it takes it back (not an offer), and so does a sending after an outcome that
+ * is no answer to one ("Not mine", "Duplicate", "Taken down", "Does not work": the user applied after all).
+ */
+export const takenBack = (o: { kind: string; at: string }, sentAt = '', interviewAt = ''): boolean =>
+  (o.kind !== 'offer' && interviewAt > o.at) || (['notMine', 'duplicate', 'gone', 'broken'].includes(o.kind) && sentAt > o.at);
 
 /**
  * Whose move it is, set by hand (the user's decisions, 2026-12-07: "Ждём их" and "Ждём меня" are two switches, so both is
@@ -134,6 +137,10 @@ export interface Markable {
   /** Interviews added by hand. */
   meetings?: HandMeeting[];
 }
+
+/** Whether the application has an outcome in effect. */
+export const hasOutcome = (a: Pick<Markable, 'outcome' | 'appliedAt' | 'interviewAt' | 'meetings'>): boolean =>
+  !!a.outcome && !takenBack(a.outcome, a.appliedAt, [a.interviewAt ?? '', ...(a.meetings ?? []).map(handInvitedAt)].sort().at(-1));
 
 /** A mark that waited: applied unless a later change is there already; returns whether it was applied. */
 export function applyMark(app: Markable, m: Pick<Mark, 'kind' | 'value' | 'at'>): boolean {
