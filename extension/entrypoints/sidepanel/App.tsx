@@ -104,9 +104,7 @@ export default function App() {
       if (no !== runNo.current) return;
       // A new answer carries the companion's current status; what this panel changed before is stale now.
       setLiveMap({});
-      // The very page its analysis was made on (a LinkedIn job or post) is no original found from it.
-      const original = from?.page && canonicalUrl(withoutRole(from.page)) === canonicalUrl(page.url) ? undefined : from;
-      setState({ kind: 'done', data, page, link, from: original, at: new Date().toISOString(), tabUrl: analyzedUrl.current });
+      setState({ kind: 'done', data, page, link, from, at: new Date().toISOString(), tabUrl: analyzedUrl.current });
       const { company, title } = data.result.vacancy;
       onAnalysis(analyzedUrl.current, { id: data.clientId ?? data.sessionId, company, title }, from?.id);
     };

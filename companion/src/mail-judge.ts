@@ -3,7 +3,7 @@ import { mentions, mentionsCompany, sameCompany } from '../../shared/company.ts'
 import { tr } from '../../shared/i18n.ts';
 import { type MailRef, MAIL_KINDS, inTelegram, letterFacts } from '../../shared/mail.ts';
 import { addressKey, addressesIn, ownAddresses, asksOf } from '../../shared/mail-address.ts';
-import { hasOutcome } from '../../shared/marks.ts';
+import { isClosed } from '../../shared/marks.ts';
 import { errorText } from '../../shared/problems.ts';
 import { type Application, type ApplicationRef, updateApplication } from './applications.ts';
 import { type Contacts, withAddress } from './mail-contacts.ts';
@@ -259,7 +259,7 @@ const OLD_FACTS_PER_CHECK = 30;
 export async function readOldFacts(apps: ApplicationRef[], d: MailDeps): Promise<{ changed: ApplicationRef[]; costs: (number | null)[]; problems: string[] }> {
   const out = { changed: [] as ApplicationRef[], costs: [] as (number | null)[], problems: [] as string[] };
   // The user's own letters need no call: they wait for nothing.
-  const lacking = (m: MailRef, a: Application) => (m.asks === undefined || (m.asks && m.step === undefined && !a.rejectedAt && !hasOutcome(a))) && !inTelegram(m.id) && !writerIsMe(m);
+  const lacking = (m: MailRef, a: Application) => (m.asks === undefined || (m.asks && m.step === undefined && !isClosed(a))) && !inTelegram(m.id) && !writerIsMe(m);
   for (const ref of apps.filter((a) => a.app.mail?.some((m) => lacking(m, a.app))).slice(0, OLD_FACTS_PER_CHECK)) {
     const mail = [...ref.app.mail!].sort((a, b) => a.date.localeCompare(b.date));
     const texts = mail.map(readLetter);

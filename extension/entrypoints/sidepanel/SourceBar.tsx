@@ -10,7 +10,7 @@ import { saveSource } from '../../lib/engine-client.ts';
 import { type OpenedFrom, findSource, openSourceTab } from '../../lib/source.ts';
 import { hirifySlug } from '../../lib/hirify.ts';
 import { TAB_ID } from './tab.ts';
-import { hostOf } from '../../../shared/urls.ts';
+import { canonicalUrl, hostOf, withoutRole } from '../../../shared/urls.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import type { Link } from './Analysis.tsx';
 import { messageOf } from '../../../shared/problems.ts';
@@ -75,7 +75,8 @@ export function SourceBar({ d, page, link, from }: { d: AnalyzeResponse; page: P
         📍 <a href={from.url} onClick={(e) => toTab(e, from.url)}>{tr('Ссылка этой вакансии', 'The link of this vacancy')}</a> {tr(`из ${from.via}; текст на странице другой. Анализ этой страницы привязан к той же вакансии.`, `from ${from.via}; the page's text differs. The analysis of this page is linked to the same vacancy.`)}
       </div>
     );
-  if (from)
+  // The very page its analysis was made on (a LinkedIn job or post) is no original found from it.
+  if (from && !(from.page && canonicalUrl(withoutRole(from.page)) === canonicalUrl(page.url)))
     return (
       <div className="banner source">
         📍 {tr('Первоисточник вакансии', 'The original posting')}

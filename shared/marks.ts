@@ -138,9 +138,12 @@ export interface Markable {
   meetings?: HandMeeting[];
 }
 
-/** Whether the application has an outcome in effect. */
-export const hasOutcome = (a: Pick<Markable, 'outcome' | 'appliedAt' | 'interviewAt' | 'meetings'>): boolean =>
-  !!a.outcome && !takenBack(a.outcome, a.appliedAt, [a.interviewAt ?? '', ...(a.meetings ?? []).map(handInvitedAt)].sort().at(-1));
+/** Whether the application is over, as the dashboard says it: its newest outcome, a refusal too, is still in effect (`takenBack`). */
+export function isClosed(a: Pick<Markable, 'outcome' | 'rejectedAt' | 'appliedAt' | 'interviewAt' | 'meetings'>): boolean {
+  const refusal = a.rejectedAt ? { kind: 'rejected', at: a.rejectedAt } : undefined;
+  const last = refusal && !(a.outcome && a.outcome.at > refusal.at) ? refusal : a.outcome;
+  return !!last && !takenBack(last, a.appliedAt, [a.interviewAt ?? '', ...(a.meetings ?? []).map(handInvitedAt)].sort().at(-1));
+}
 
 /** A mark that waited: applied unless a later change is there already; returns whether it was applied. */
 export function applyMark(app: Markable, m: Pick<Mark, 'kind' | 'value' | 'at'>): boolean {

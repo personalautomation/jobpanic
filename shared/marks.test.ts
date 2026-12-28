@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type Markable, applyClick, applyMark, handInvitedAt, hasOutcome, inOrder, sentByProof, takenBack } from './marks.ts';
+import { type Markable, applyClick, applyMark, handInvitedAt, isClosed, inOrder, sentByProof, takenBack } from './marks.ts';
 import { mergeTurns } from './chat.ts';
 
 const at = (n: number) => `2026-01-0${n}T00:00:00.000Z`;
@@ -129,7 +129,10 @@ it('takes an outcome back by a later interview, one without applying by a later 
   expect(takenBack({ kind: 'withdrawn', at }, '2026-12-28T11:00:00Z')).toBe(false);
   expect(takenBack({ kind: 'withdrawn', at }, undefined, '2026-12-28T11:00:00Z')).toBe(true);
   expect(takenBack({ kind: 'offer', at }, undefined, '2026-12-28T11:00:00Z')).toBe(false);
-  expect(hasOutcome({})).toBe(false);
-  expect(hasOutcome({ outcome: { kind: 'gone', at }, appliedAt: '2026-12-28T09:00:00Z' })).toBe(true);
-  expect(hasOutcome({ outcome: { kind: 'gone', at }, meetings: [{ id: '1', at: '2026-12-30T09:00:00Z', addedAt: '2026-12-28T11:00:00Z' }] })).toBe(false);
+  expect(isClosed({})).toBe(false);
+  expect(isClosed({ outcome: { kind: 'gone', at }, appliedAt: '2026-12-28T09:00:00Z' })).toBe(true);
+  expect(isClosed({ outcome: { kind: 'gone', at }, meetings: [{ id: '1', at: '2026-12-30T09:00:00Z', addedAt: '2026-12-28T11:00:00Z' }] })).toBe(false);
+  expect(isClosed({ rejectedAt: at })).toBe(true);
+  expect(isClosed({ rejectedAt: at, interviewAt: '2026-12-28T09:00:00Z' })).toBe(true);
+  expect(isClosed({ rejectedAt: at, interviewAt: '2026-12-28T11:00:00Z' })).toBe(false);
 });
