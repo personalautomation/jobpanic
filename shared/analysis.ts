@@ -483,7 +483,7 @@ export function withFilterCap(r: AnalysisResult): AnalysisResult {
   const cap = far ? 15 : 30;
   if (r.score.value <= cap) return r;
   const why = (far ? ['q2'] : failed).map((id) => q(shortLabel(id))).join(', ');
-  const step = tr(`потолок ${cap}: не пройден фильтр ${why}`, `cap ${cap}: failed filter ${why}`);
+  const step = tr(`потолок ${cap}: ${far ? 'уверенное ' : ''}${q('Нет')} в ${why}`, `cap ${cap}: ${far ? 'a sure ' : ''}${q('No')} to ${why}`);
   return { ...r, score: { ...r.score, value: cap, calculation: [...(r.score.calculation ?? []), step, `= ${cap}`] } };
 }
 

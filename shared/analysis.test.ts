@@ -209,9 +209,9 @@ describe('answersFromList', () => {
       return postProcess({ ...s, answers: { ...s.answers, ...over }, score: { value, points: [], calculation: ['Старт 60: PM', `= ${value}`] } }).result.score!;
     };
     const sure = { ...no(), confidence: 92 };
-    expect(of(60, { q2: sure })).toMatchObject({ value: 15, calculation: ['Старт 60: PM', '= 60', 'потолок 15: не пройден фильтр «Remote из PT / Лиссабон»', '= 15'] });
+    expect(of(60, { q2: sure })).toMatchObject({ value: 15, calculation: ['Старт 60: PM', '= 60', 'потолок 15: уверенное «Нет» в «Remote из PT / Лиссабон»', '= 15'] });
     expect(of(60, { q2: { ...no(), confidence: 60 } }).value).toBe(30);
-    expect(of(60, { q3: sure }).value).toBe(30);
+    expect(of(60, { q1: sure, q3: sure })).toMatchObject({ value: 30, calculation: ['Старт 60: PM', '= 60', 'потолок 30: «Нет» в «IT-вакансия», «Только EN/RU/PT обязательны»', '= 30'] });
     expect(of(12, { q2: sure })).toMatchObject({ value: 12, calculation: ['Старт 60: PM', '= 12'] });
     expect(of(60, { q2: yes() }).value).toBe(60);
   });
