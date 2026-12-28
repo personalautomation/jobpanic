@@ -10,9 +10,16 @@ import { type JudgedLetter, type Question, type State, briefly, changeState, own
 
 export const isStatus = (k: MailKind): k is 'rejected' | 'interview' => k === 'rejected' || k === 'interview';
 
-/** The mark of a letter, by its date: a later click of the user wins, unless they have just `confirmed` it. The first letter's date stays. */
-function setMark(a: Application, { kind, date: at }: JudgedLetter, confirmed: boolean): boolean {
-  if (!isStatus(kind) || a[`${kind}At`]) return false;
+/**
+ * The mark of a letter, by its date: a later click of the user wins, unless they have just `confirmed` it. The first letter's date
+ * stays, unless the opposite mark is between it and this letter (invited, refused, invited again): the last word is the status
+ * (the user's decision, 2026-12-28).
+ */
+export function markByLetter(a: Application, { kind, date: at }: Pick<MailRef, 'kind' | 'date'>, confirmed = false): boolean {
+  if (!isStatus(kind)) return false;
+  const first = a[`${kind}At`];
+  const opposite = a[kind === 'rejected' ? 'interviewAt' : 'rejectedAt'];
+  if (first && !(opposite && first < opposite && opposite < at)) return false;
   const mark = { kind, value: true, at };
   if (!confirmed) return applyMark(a, mark);
   applyClick(a, mark);
@@ -38,7 +45,7 @@ export function saveLetters(ref: ApplicationRef, letters: JudgedLetter[], thread
         if (toTrash(l, thread) && !saved.trash) saved.trash = 'wanted';
       } else mail.push(writeLetter(l, toTrash(l, thread)));
       changed.add(l.id);
-      if (setMark(a, l, confirmed)) marked.add(l.id);
+      if (markByLetter(a, l, confirmed)) marked.add(l.id);
     }
     a.mail = mail.sort((x, y) => x.date.localeCompare(y.date));
     const saved = letters.filter((l) => changed.has(l.id));

@@ -8,7 +8,7 @@ import { answerMail, checkMail, mailProgress } from './mail.ts';
 import { type Judgement, type MailDeps, changeState, decideOffer, mailOffers, ownOf, readState, offerOf } from './mail-state.ts';
 import { store } from './store.ts';
 import { daySearches, inviteLine } from './mail-read.ts';
-import { readLetter } from './mail-save.ts';
+import { markByLetter, readLetter } from './mail-save.ts';
 import { readAudit } from './audit.ts';
 import { mailAudit } from './mail-audit.ts';
 import { linkThread, searchMail, unlinkThread } from './mail-link.ts';
@@ -1325,4 +1325,15 @@ it("finds a Hirify letter's vacancy by its page only when the page names one vac
   const find = (url: string) => hirifyOf(letters, [{ applicationId: 11, company: 'Acme', url, stage: 'Rejected', appliedAt: '' }])?.ref([ref(url)]);
   expect(find('https://acme.com/careers/pm')).toBeDefined();
   expect(find('https://acme.com/careers')).toBeUndefined();
+});
+
+it('keeps the first date of a refusal or an interview, but a letter after the opposite one is the last word', () => {
+  const after = (...letters: ['rejected' | 'interview', number][]) => {
+    const app = {} as Application;
+    for (const [kind, day] of letters) markByLetter(app, { kind, date: `2026-12-${day}T10:00:00.000Z` });
+    return [app.rejectedAt?.slice(8, 10), app.interviewAt?.slice(8, 10)];
+  };
+  expect(after(['rejected', 10], ['rejected', 12])).toEqual(['10', undefined]);
+  expect(after(['interview', 10], ['rejected', 12], ['interview', 20])).toEqual(['12', '20']);
+  expect(after(['rejected', 10], ['interview', 12], ['rejected', 20], ['rejected', 21])).toEqual(['20', '12']);
 });
