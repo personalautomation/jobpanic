@@ -479,8 +479,8 @@ export const saveHirifyContacts = (s: Settings, id: string, revealed: { links: s
 export const coverLetter = (s: Settings, id: string, write: boolean, language?: string) => inSession<{ letter: string | null }>(s, id, 'cover', { write, language }, 180_000);
 /** The cover letter of an application on Hirify itself, written by the model (slow: a call of Claude). */
 export const hirifyCover = (s: Settings, id: string) => inSession<{ letter: string; profiles: HirifyProfile[]; template: string }>(s, id, 'hirify/cover', {}, 180_000);
-/** Applies on Hirify with the letter the user read, from the profile they picked; journaled by the companion. */
-export const hirifyApply = (s: Settings, slug: string, letter: string, title: string, profileId: number) => request<{ at: string }>(s, '/hirify/apply', { ...folders(s), slug, letter, title, profileId }, getLang(), 30_000);
+/** Applies on Hirify with the letter the user read, from the profile they picked; journaled by the companion (it waits for Hirify 30 s itself). */
+export const hirifyApply = (s: Settings, slug: string, letter: string, title: string, profileId: number) => request<{ at: string }>(s, '/hirify/apply', { ...folders(s), slug, letter, title, profileId }, getLang(), 45_000);
 /** What the reveal gave for the analysis, as the companion keeps it (null: not revealed, or it did not get it). */
 export const readHirifyReveal = (s: Settings, id: string) => inSession<{ revealed: { links: string[]; contacts: string[] } | null }>(s, id, 'hirify/read', {});
 

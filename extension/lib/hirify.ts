@@ -27,7 +27,10 @@ async function call(key: string, path: string, method: 'GET' | 'POST' = 'GET'): 
       credentials: 'omit',
       signal: AbortSignal.timeout(30_000), // it can be slow: 10-15 s an answer (seen 2026-12-29)
     }));
-    d = await r.json().catch(() => null);
+    d = await r.json().catch((e: Error) => {
+      if (e.name === 'TimeoutError') throw e; // cut off while it was read
+      return null;
+    });
   } catch (e) {
     throw (e as Error).name === 'TimeoutError'
       ? fail(tr('Hirify не ответил за 30 с.', 'Hirify did not answer in 30 s.'), 'not in time')

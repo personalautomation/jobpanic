@@ -62,7 +62,7 @@ function queueLines(d: QueueStatus): ReactNode[] {
         ? `⏳ ${d.now.status === 'reading' ? tr('Читаю', 'Reading') : tr('Анализирую', 'Analysing')}: ${q(d.now.title)}`
         : tr('Сейчас ничего не анализируется.', 'Nothing is being analysed now.'),
     d.readAt && tr(`Готово впереди: ${d.ready} из ${d.next}. Всего не разобрано вами: ${d.open}.`, `Ready ahead: ${d.ready} of ${d.next}. Not decided by you in all: ${d.open}.`),
-    d.failed > 0 && tr(`С ошибкой: ${d.failed} (повтор, когда окно Hirify покажет вакансию).`, `Failed: ${d.failed} (tried again when the Hirify window shows the vacancy).`),
+    d.failed > 0 && tr(`С ошибкой: ${d.failed} (ближайшие пробуются снова сами, до 4 раз, остальные — когда окно Hirify покажет вакансию).`, `Failed: ${d.failed} (the next ones are tried again by themselves, up to 4 times, the others when the Hirify window shows the vacancy).`),
     <span className="hint">
       {tr(`Когда впереди остаётся ${AHEAD_LOW} готовых (с ошибкой тоже считаются), анализируется следующая пачка, до ${AHEAD}.`, `Once ${AHEAD_LOW} ready ones (failed ones count too) are left ahead, the next batch is analysed, up to ${AHEAD}.`)}
       {d.readAt && ` ${tr('Очередь прочитана в', 'The queue was read at')} ${time(d.readAt)}.`}

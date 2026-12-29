@@ -96,7 +96,7 @@ it('a new prompt: what was made ahead and not decided is analysed again (never a
   expect(m.read).toHaveBeenCalledTimes(11); // what Hirify gave is kept
 });
 
-it('a failure is not tried again by itself; the window showing it tries again, ↻ with force', async () => {
+it('a failure is not tried again by itself at once; the window showing it tries again, ↻ with force', async () => {
   m.items = [item(1, '1-job')];
   m.analyze.mockResolvedValue({ status: 500, body: { error: 'overloaded', sessionId: 'e1' } });
   await prepareHirify('1:1-job');
@@ -142,5 +142,36 @@ it('a failed one of the next is tried again by itself: not at once, and not for 
   expect(tried()).toBe(4);
   await prepareHirify('3:3-job'); // shown: always
   expect(tried()).toBe(5);
+  clock.mockRestore();
+});
+
+it('an analysis made again that failed is made again by the timer, never answered by the old one, and not for ever', async () => {
+  const at = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(at);
+  m.items = [item(1, '1-job')];
+  await prepareHirify('1:1-job');
+  const old = m.sessions[0]!.id;
+  m.analyze.mockClear();
+  // As analyzeVacancy: without `force` the old analysis is the answer.
+  m.analyze.mockImplementation(async (_p: unknown, _s: unknown, o: { force?: boolean }) =>
+    o.force ? { status: 500, body: { error: 'overloaded' } } : { status: 200, body: { sessionId: old, cached: true } });
+  m.rules = { 'questions.md': 'p2', 'ats-text.md': 'a' };
+  for (let i = 0; i <= 8; i++) {
+    clock.mockReturnValue(at + i * 15 * 60_000);
+    await prepareHirify();
+  }
+  expect(m.analyze.mock.calls.map((c) => c[2].force)).toEqual([true, true, true, true]);
+  clock.mockRestore();
+});
+
+it('a text too short is not tried again by itself', async () => {
+  const at = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(at);
+  m.items = [item(1, '1-job')];
+  m.analyze.mockResolvedValue({ status: 400, body: { error: 'short', sessionId: 'e1' } });
+  await prepareHirify('1:1-job');
+  clock.mockReturnValue(at + 15 * 60_000);
+  await prepareHirify();
+  expect(m.analyze).toHaveBeenCalledTimes(1);
   clock.mockRestore();
 });

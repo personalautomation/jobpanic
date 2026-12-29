@@ -112,7 +112,7 @@ export function phoneRoutes(app: Hono): void {
     let method = b.method ?? 'GET';
     let body = b.body;
     const headers: Record<string, string> = { 'user-agent': UA, 'accept-language': 'en-US,en;q=0.9', ...b.headers };
-    const signal = AbortSignal.timeout(20_000);
+    const signal = AbortSignal.timeout(30_000);
     try {
       if (!(await outside(url))) return refused();
       // Redirects one by one: each address is checked before it is asked (fetch's own would ask first).

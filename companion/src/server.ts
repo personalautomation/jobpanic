@@ -40,7 +40,7 @@ import { phoneAllowed, phoneRoutes, viaTailnet } from './phone.ts';
 
 // Node gives each address of a host with several (api.anthropic.com: IPv4 and IPv6) half a second to connect: on a slow
 // network every call failed at once as "timed out" (seen 2026-12-29).
-net.setDefaultAutoSelectFamilyAttemptTimeout(10_000);
+net.setDefaultAutoSelectFamilyAttemptTimeout(5_000);
 
 const app = new Hono();
 

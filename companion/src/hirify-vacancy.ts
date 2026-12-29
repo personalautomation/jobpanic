@@ -33,7 +33,10 @@ export async function call(key: string, path: string, body?: object): Promise<an
   try {
     const post = body && { method: 'POST', body: JSON.stringify(body) };
     r = await timed('Hirify API', () => fetch(API + path, { headers: { authorization: `Bearer ${key}`, accept: 'application/json', ...(post && { 'content-type': 'application/json' }) }, ...post, signal: AbortSignal.timeout(WAIT_MS) }));
-    d = await r.json().catch(() => null);
+    d = await r.json().catch((e: Error) => {
+      if (e.name === 'TimeoutError') throw e; // cut off while it was read
+      return null;
+    });
   } catch (e) {
     throw new HirifyError((e as Error).name === 'TimeoutError' ? tr('Hirify не ответил за 30 с.', 'Hirify did not answer in 30 s.') : tr('Нет связи с Hirify.', 'No connection to Hirify.'));
   }

@@ -76,7 +76,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   What belongs to the queue's item before it has an analysis is a row of the companion's database (`hirify_item`, docs/storage.md; by `itemKey`, the bot's
   Telegram message id and the slug: what Hirify gave, the status, the analysis's session, the error); the window's "read"
   until its message is marked read, and the cursor, in a document of it (`hirify-decisions`); every other decision is the vacancy's attribute (above).
-  Each item is done once: done or taken down, it is not done again by itself; a failed one among the next 10 is tried again by the 15-minute timer (`isRetry`: 10 minutes after the failure, up to 4 failures in a row; the user's request, 2026-12-29: a vacancy not read on a slow network was closed by the time it was shown), and any when the
+  Each item is done once: done or taken down, it is not done again by itself; a failed one among the next 10 is tried again by the 15-minute timer (`isRetry`: 10 minutes after the failure, up to 4 failures in a row, a text too short never; one made again, by ↻ or for a new prompt, is made again, `again`; the user's request, 2026-12-29: a vacancy not read on a slow network was closed by the time it was shown), and any when the
   window shows it, and ↻ in the window (also beside an error) analyses it again (`force`, `requeue`). When the prompt of now is another one than an analysis made ahead was made with, every such vacancy not decided
   yet is analysed again, with `force`, wherever it is in the queue; a repeat of an analysis made elsewhere is kept as it is.
   The window never analyses: it asks the companion, shows the item's state (`/hirify/item`, every 1.5 s) and then the

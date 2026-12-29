@@ -94,7 +94,7 @@ function nearOf(items: QueueItem[], d: { decided: Decisions; cursor?: string }):
 export function plan(items: QueueItem[], d: { decided: Decisions; cursor?: string }, prepared: Record<string, Prepared>, stale: (p: Prepared | undefined) => boolean, forced: Set<string>, batch: { on: boolean }): QueueItem[] {
   const open = isOpen(d.decided);
   const { shown, next } = nearOf(items, d);
-  // How many are ready one after another from the one shown (a failed one counts: it is tried again when shown); -1: all.
+  // How many are ready one after another from the one shown (a failed one counts: `isRetry`); -1: all.
   const ready = next.findIndex((i) => isNew(prepared[itemKey(i)]));
   batch.on = ready >= 0 && (batch.on || ready <= AHEAD_LOW);
   const near = [...(shown ? [shown] : []), ...next];
@@ -114,7 +114,7 @@ export function plan(items: QueueItem[], d: { decided: Decisions; cursor?: strin
  */
 function requeue(key: string): void {
   const p = readPrepared()[key];
-  if (p && p.status !== 'reading' && p.status !== 'analysing') update(key, { messageId: p.messageId, slug: p.slug, status: 'waiting', error: undefined });
+  if (p && p.status !== 'reading' && p.status !== 'analysing') update(key, { messageId: p.messageId, slug: p.slug, status: 'waiting', error: undefined, again: undefined });
 }
 
 /** One item: read, then analysed (a repeat of an earlier analysis costs nothing; `again`: never a repeat). */
@@ -122,6 +122,7 @@ async function prepare(s: SavedSettings, i: QueueItem, again: boolean): Promise<
   rootDirOf(s); // the database's root
   const key = itemKey(i);
   const tag = { messageId: i.messageId, slug: i.slug };
+  let hopeless = false;
   try {
     let read = readPrepared()[key]?.read;
     if (!read) {
@@ -131,14 +132,15 @@ async function prepare(s: SavedSettings, i: QueueItem, again: boolean): Promise<
     // Said here, not where it is read: an item kept from before it was said is analysed too. Kept so for the window and what it opens.
     if (!i.mail) read = { ...read, page: { ...read.page, source: 'hirify' } };
     update(key, { ...tag, status: 'analysing', read, error: undefined });
-    const { body } = await analyzeVacancy(read.page, s, { force: again, ahead: true });
+    const { status, body } = await analyzeVacancy(read.page, s, { force: again, ahead: true });
+    hopeless = status === 400; // the text is too short, and it is kept
     if (body.error || !body.sessionId) throw new Error(body.error ?? tr('Анализ не сохранился.', 'The analysis was not saved.'));
-    update(key, { ...tag, status: 'done', sessionId: body.sessionId, tries: undefined, failedAt: undefined });
+    update(key, { ...tag, status: 'done', sessionId: body.sessionId, tries: undefined, failedAt: undefined, again: undefined });
   } catch (e) {
     if (e instanceof HirifyGone) return update(key, { ...tag, status: 'gone' });
     // Only its kind in the journal: an analysis's error can quote the page or the model (its cause is in the session's error.txt).
     console.warn(`hirify prepare ${key}: failed (${(e as Error)?.name ?? 'error'})`);
-    update(key, { ...tag, status: 'failed', error: messageOf(e), tries: (readPrepared()[key]?.tries ?? 0) + 1, failedAt: new Date().toISOString() });
+    update(key, { ...tag, status: 'failed', error: messageOf(e), tries: hopeless ? RETRIES : (readPrepared()[key]?.tries ?? 0) + 1, failedAt: new Date().toISOString(), again });
   }
 }
 
@@ -250,7 +252,7 @@ async function run(): Promise<void> {
       if (!next) return;
       const k = itemKey(next);
       tried.add(k); // once per run: a failure of the model does not loop
-      await prepare(s, next, forced.delete(k) || stale(now[k]));
+      await prepare(s, next, forced.delete(k) || stale(now[k]) || !!now[k]?.again);
     }
   });
 }
