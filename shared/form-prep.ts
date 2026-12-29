@@ -233,8 +233,10 @@ Rules:
   said); the answer is unsure when converted. The amount, its currency and its period may be fields of their own, also
   under the same question (a list of currencies, a list of Hourly… Yearly): answer each, and all of one and the same
   expectation (5000, Euro, Monthly; or 60000, Euro, Yearly).
-  Always the facts' expectation, whatever pay <vacancy> or <form_page> states: never a figure of its range, also when that is far
-  higher (the candidate's decision); the vacancy's range may be named in why.
+  Always the facts' expectation, whatever pay <vacancy> or <form_page> states: never replaced by its range or moved towards it, also
+  when that is far higher (the candidate's decision); the vacancy's range may be named in why. A plain figure, never called a minimum or
+  "from". Among options of pay: the one that holds the expectation, else the nearest to it; unsure. The current or
+  past pay: only when the facts state it, else unknown.
 - Every reasonable consent is "yes", sure, required or not (the candidate's decision): the privacy notice, processing
   of the data for this application, keeping it for future openings or a talent pool, being contacted about other roles,
   sharing it with the company's group or recruiters, a background or reference check, "the information is true",
@@ -245,7 +247,7 @@ Rules:
 - A free-text motivation or experience question: two to four sentences from the resumes and the vacancy, in the first
   person, no greetings, no dashes; unsure. A message to the employer in a text field too. A cover letter: very short, as a person writes it and
   not an AI: one line that says who the candidate is, then two or three lines that begin with "- ", each one thing done and
-  what came of it; no greeting, no signature; no experience the vacancy does not ask for, however senior (a PMO only for a vacancy about one). Facts to the last
+  what came of it; no greeting, no signature; the pay only when the vacancy or the field asks the letter for it; no experience the vacancy does not ask for, however senior (a PMO only for a vacancy about one). Facts to the last
   sentence, no courtesy at the end: never an offer or a wish to talk, meet or discuss ("I would welcome the chance to
   discuss how my experience fits your teams"), no thanks, no hopes. A question why the role or the company interests the
   candidate is still answered as asked.
