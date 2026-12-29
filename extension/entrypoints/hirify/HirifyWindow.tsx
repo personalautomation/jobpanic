@@ -327,7 +327,7 @@ export function HirifyWindow() {
   // So for one sent from here (Telegram, a letter, the mark), and, shorter and in its own colour, for a decision (the user's request, 2026-12-27).
   const [flash, setFlash] = useState<Flash | null>(null);
   const flashing = useRef<ReturnType<typeof setTimeout>>(undefined);
-  /** The vacancy revealed and neither sent nor passed yet: its decision `revealed` goes once its message is marked read. */
+  /** The vacancy revealed, until this window goes on from it (its decision `revealed` goes once its message is marked read). */
   const [applyingTo, setApplyingTo] = useState('');
   /** Shows it, then the next vacancy not decided, unless the user has gone to another one meanwhile; after the last one, that all is done. */
   const goOn = (item: QueueItem, next: Decisions, f: Flash) => {
@@ -607,7 +607,7 @@ export function HirifyWindow() {
           </div>
         )}
         {/* Applying is under way after a reveal: not done until it is sent or passed, here or elsewhere. */}
-        {!left && !error && (applyingTo !== shownKey || shownVacancy?.sent || chosen) && <div className="banner source">🎉 {allDone()}</div>}
+        {!left && !error && (applyingTo !== shownKey || shownVacancy?.sent || shownVacancy?.resolution) && <div className="banner source">🎉 {allDone()}</div>}
         {error && <ErrorBanner small message={`${tr('Очередь Hirify не прочитана, показаны только письма', 'The Hirify queue was not read, only the letters are shown')}: ${error}`} />}
         {markError && <ErrorBanner small message={`${tr('Telegram не пометил прочитанным', 'Telegram did not mark it read')}: ${markError}`} />}
         {entry && (
