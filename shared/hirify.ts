@@ -120,7 +120,7 @@ export interface Prepared {
   /** Failures in a row, and the last one's time: the next ones are tried again by themselves a few times. */
   tries?: number;
   failedAt?: string;
-  /** What failed was an analysis made again (↻, a new prompt): tried by itself again it is no repeat of the old one. */
+  /** What failed was an analysis made again (↻, a new prompt): tried again it is no repeat of the old one. */
   again?: boolean;
 }
 

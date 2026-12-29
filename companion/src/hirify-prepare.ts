@@ -114,7 +114,7 @@ export function plan(items: QueueItem[], d: { decided: Decisions; cursor?: strin
  */
 function requeue(key: string): void {
   const p = readPrepared()[key];
-  if (p && p.status !== 'reading' && p.status !== 'analysing') update(key, { messageId: p.messageId, slug: p.slug, status: 'waiting', error: undefined, again: undefined });
+  if (p && p.status !== 'reading' && p.status !== 'analysing') update(key, { messageId: p.messageId, slug: p.slug, status: 'waiting', error: undefined });
 }
 
 /** One item: read, then analysed (a repeat of an earlier analysis costs nothing; `again`: never a repeat). */
@@ -203,7 +203,7 @@ export function prepareHirify(key?: string, force = false): Promise<void> {
     if (force) {
       forced.add(key);
       requeue(key);
-    } else if (readPrepared()[key]?.status === 'failed') requeue(key); // on the screen: tried again (once a run), as a repeat if it can be
+    } else if (readPrepared()[key]?.status === 'failed') requeue(key); // on the screen: tried again (once a run), as a repeat if it can be, unless it was being made again
   }
   moved = true;
   if (running) return running;

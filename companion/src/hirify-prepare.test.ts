@@ -161,6 +161,8 @@ it('an analysis made again that failed is made again by the timer, never answere
     await prepareHirify();
   }
   expect(m.analyze.mock.calls.map((c) => c[2].force)).toEqual([true, true, true, true]);
+  await prepareHirify('1:1-job'); // shown: the old one is not the answer either
+  expect(m.analyze.mock.calls.at(-1)![2].force).toBe(true);
   clock.mockRestore();
 });
 

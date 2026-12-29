@@ -137,7 +137,7 @@ export function phoneRoutes(app: Hono): void {
         return c.json({ status: r.status, url: url.href, contentType: r.headers.get('content-type') ?? '', body: decoded(await r.arrayBuffer(), r.headers.get('content-type')) });
       }
     } catch (e) {
-      return c.json({ failed: (e as Error).name === 'TimeoutError' ? tr('сайт не ответил за 20 с', 'the site did not answer in 20 s') : tr('нет связи с сайтом', 'no connection to the site') });
+      return c.json({ failed: (e as Error).name === 'TimeoutError' ? tr('сайт не ответил за 30 с', 'the site did not answer in 30 s') : tr('нет связи с сайтом', 'no connection to the site') });
     }
   });
 
