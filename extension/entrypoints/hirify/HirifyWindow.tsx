@@ -606,8 +606,8 @@ export function HirifyWindow() {
             <button onClick={() => setAskSent('')}>{tr('Нет', 'No')}</button>
           </div>
         )}
-        {/* Applying is under way after a reveal: not done until it is sent or passed. */}
-        {!left && !error && (applyingTo !== shownKey || shownVacancy?.sent) && <div className="banner source">🎉 {allDone()}</div>}
+        {/* Applying is under way after a reveal: not done until it is sent or passed, here or elsewhere. */}
+        {!left && !error && (applyingTo !== shownKey || shownVacancy?.sent || chosen) && <div className="banner source">🎉 {allDone()}</div>}
         {error && <ErrorBanner small message={`${tr('Очередь Hirify не прочитана, показаны только письма', 'The Hirify queue was not read, only the letters are shown')}: ${error}`} />}
         {markError && <ErrorBanner small message={`${tr('Telegram не пометил прочитанным', 'Telegram did not mark it read')}: ${markError}`} />}
         {entry && (
