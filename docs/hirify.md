@@ -59,7 +59,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
 - The queue prepared ahead (the user's decisions, 2026-12-09; `companion/src/hirify-prepare.ts`): the companion reads and
   analyses the vacancy the window shows and the next `AHEAD` (10) not decided (Hirify's and the letters), one at a time, so
   the window shows each one ready. In batches (the user's decision, 2026-12-24): the next ones are prepared only once `AHEAD_LOW` (5) or
-  fewer are ready ahead (a failed one counts too: it is tried again only when shown), then up to 10 again; the one shown, ↻ and a changed prompt do not wait for a batch. Not the whole queue: the prompt may be tuned meanwhile. The window moves that part: each
+  fewer are ready ahead (a failed one counts too: it is tried again apart from the batches, below), then up to 10 again; the one shown, ↻ and a changed prompt do not wait for a batch. Not the whole queue: the prompt may be tuned meanwhile. The window moves that part: each
   vacancy it shows is the `cursor` (`/hirify/prepare`), and going on prepares the next batch when it is due. Also a minute after the companion's
   start, every 15 minutes and when the settings come, with the cursor saved (without one, or one that left the queue: from
   the first vacancy open, never the messages read before), also with Chrome closed. It keeps the extension's
@@ -76,7 +76,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   What belongs to the queue's item before it has an analysis is a row of the companion's database (`hirify_item`, docs/storage.md; by `itemKey`, the bot's
   Telegram message id and the slug: what Hirify gave, the status, the analysis's session, the error); the window's "read"
   until its message is marked read, and the cursor, in a document of it (`hirify-decisions`); every other decision is the vacancy's attribute (above).
-  Each item is done once: done, failed or taken down, it is not done again by itself; a failed one is tried again when the
+  Each item is done once: done or taken down, it is not done again by itself; a failed one among the next 10 is tried again by the 15-minute timer (`isRetry`: 10 minutes after the failure, up to 4 failures in a row; the user's request, 2026-12-29: a vacancy not read on a slow network was closed by the time it was shown), and any when the
   window shows it, and ↻ in the window (also beside an error) analyses it again (`force`, `requeue`). When the prompt of now is another one than an analysis made ahead was made with, every such vacancy not decided
   yet is analysed again, with `force`, wherever it is in the queue; a repeat of an analysis made elsewhere is kept as it is.
   The window never analyses: it asks the companion, shows the item's state (`/hirify/item`, every 1.5 s) and then the

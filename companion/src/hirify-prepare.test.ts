@@ -122,3 +122,25 @@ it('a repeat of an earlier analysis is kept as it is, also after a new prompt', 
   await prepareHirify();
   expect(m.analyze).toHaveBeenCalledTimes(1);
 });
+
+it('a failed one of the next is tried again by itself: not at once, and not for ever', async () => {
+  const at = Date.now();
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(at);
+  const tried = () => m.read.mock.calls.filter((c) => c[1] === '3-job').length;
+  const ok = m.read.getMockImplementation()!;
+  m.read.mockImplementation(async (k: string, slug: string) => {
+    if (slug === '3-job') throw new Error('slow');
+    return ok(k, slug);
+  });
+  await prepareHirify('1:1-job');
+  await prepareHirify();
+  expect(tried()).toBe(1);
+  for (let i = 1; i <= 6; i++) {
+    clock.mockReturnValue(at + i * 15 * 60_000);
+    await prepareHirify();
+  }
+  expect(tried()).toBe(4);
+  await prepareHirify('3:3-job'); // shown: always
+  expect(tried()).toBe(5);
+  clock.mockRestore();
+});

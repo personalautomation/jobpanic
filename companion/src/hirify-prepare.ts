@@ -2,7 +2,8 @@
 // the next AHEAD ones not decided are read and analysed, one at a time, so the window shows each one ready; going on in
 // the window moves that part of the queue (`cursor`), filled again in batches: once AHEAD_LOW or fewer are ready ahead.
 // Not the whole queue: the prompt may change meanwhile. Each is done
-// once: done, failed or taken down, it is not done again by itself (a failed one is tried again when the window shows it);
+// once: done or taken down, it is not done again by itself; a failed one of these is tried again by the timer, up to
+// RETRIES times in all (a slow network or Hirify; the user's request, 2026-12-29), and whenever the window shows it;
 // an analysis made here (`ahead` in its meta) whose prompt is not the one of now (`prompt`) is made again for every vacancy not decided yet. Nothing is decided by it: the vacancy
 // stays unread in Telegram and in the queue, and its analysis is no repeat of itself and stays off the dashboard until
 // the window has shown it (`shown.json` of session-docs.ts). The master copy is the database (store.ts: an item a row,
@@ -70,6 +71,10 @@ const isOpen = (decided: Decisions) => (i: QueueItem) => !i.read && !decided[ite
 /** Never done, or to do again. */
 const isNew = (p: Prepared | undefined) => !p || p.status === 'waiting';
 
+const RETRIES = 4;
+/** Failed a while ago and not too often: worth another try by itself. */
+const isRetry = (p: Prepared | undefined) => p?.status === 'failed' && (p.tries ?? 0) < RETRIES && Date.now() - Date.parse(p.failedAt ?? '1970-01-01') > 10 * 60_000;
+
 /** The item the window shows and the next AHEAD ones not decided. */
 function nearOf(items: QueueItem[], d: { decided: Decisions; cursor?: string }): { shown?: QueueItem; next: QueueItem[] } {
   const open = isOpen(d.decided);
@@ -82,7 +87,7 @@ function nearOf(items: QueueItem[], d: { decided: Decisions; cursor?: string }):
 }
 
 /**
- * What to work on, in order: the item shown and the next AHEAD ones not decided (never done, or asked again), then
+ * What to work on, in order: the item shown and the next AHEAD ones not decided (never done, asked again, or failed a while ago), then
  * every item not decided whose analysis made here has another prompt than now. The next ones never done only as a batch:
  * once AHEAD_LOW or fewer are ready ahead, or while a batch begun is not finished (`batch.on`, kept by the caller).
  */
@@ -96,7 +101,7 @@ export function plan(items: QueueItem[], d: { decided: Decisions; cursor?: strin
   // The one shown is prepared even when read or decided (it is on the screen); analysed again for a new prompt only when not decided.
   const needs = (i: QueueItem) => {
     const p = prepared[itemKey(i)];
-    return forced.has(itemKey(i)) || (isNew(p) && (i === shown || batch.on)) || (open(i) && stale(p));
+    return forced.has(itemKey(i)) || (isNew(p) && (i === shown || batch.on)) || (open(i) && isRetry(p)) || (open(i) && stale(p));
   };
   const later = items.filter((i) => open(i) && !near.includes(i) && stale(prepared[itemKey(i)]));
   return [...near.filter(needs), ...later];
@@ -128,12 +133,12 @@ async function prepare(s: SavedSettings, i: QueueItem, again: boolean): Promise<
     update(key, { ...tag, status: 'analysing', read, error: undefined });
     const { body } = await analyzeVacancy(read.page, s, { force: again, ahead: true });
     if (body.error || !body.sessionId) throw new Error(body.error ?? tr('Анализ не сохранился.', 'The analysis was not saved.'));
-    update(key, { ...tag, status: 'done', sessionId: body.sessionId });
+    update(key, { ...tag, status: 'done', sessionId: body.sessionId, tries: undefined, failedAt: undefined });
   } catch (e) {
     if (e instanceof HirifyGone) return update(key, { ...tag, status: 'gone' });
     // Only its kind in the journal: an analysis's error can quote the page or the model (its cause is in the session's error.txt).
     console.warn(`hirify prepare ${key}: failed (${(e as Error)?.name ?? 'error'})`);
-    update(key, { ...tag, status: 'failed', error: messageOf(e) });
+    update(key, { ...tag, status: 'failed', error: messageOf(e), tries: (readPrepared()[key]?.tries ?? 0) + 1, failedAt: new Date().toISOString() });
   }
 }
 

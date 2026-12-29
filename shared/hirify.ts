@@ -117,6 +117,9 @@ export interface Prepared {
   /** The analysis: made here, or an earlier one this vacancy repeats. */
   sessionId?: string;
   error?: string;
+  /** Failures in a row, and the last one's time: the next ones are tried again by themselves a few times. */
+  tries?: number;
+  failedAt?: string;
 }
 
 /** The address of a vacancy's page on Hirify. */
