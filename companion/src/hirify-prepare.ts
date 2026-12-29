@@ -98,7 +98,7 @@ export function plan(items: QueueItem[], d: { decided: Decisions; cursor?: strin
   const ready = next.findIndex((i) => isNew(prepared[itemKey(i)]));
   batch.on = ready >= 0 && (batch.on || ready <= AHEAD_LOW);
   const near = [...(shown ? [shown] : []), ...next];
-  // The one shown is prepared even when read or decided (it is on the screen); analysed again for a new prompt only when not decided.
+  // The one shown is prepared even when read or decided (it is on the screen); analysed again for a new prompt only when not decided, or when that analysis had failed.
   const needs = (i: QueueItem) => {
     const p = prepared[itemKey(i)];
     return forced.has(itemKey(i)) || (isNew(p) && (i === shown || batch.on)) || (open(i) && isRetry(p)) || (open(i) && stale(p));
