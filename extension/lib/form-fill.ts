@@ -146,7 +146,7 @@ export function attachFile({ els }: Found, file: { name: string; data: string },
   el.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-/** What a mark replaced, to put back when the panel closes. */
+/** What a mark replaced, to put back when the mark goes. */
 const before = new Map<HTMLElement, { outline: string; offset: string; title: string | null }>();
 
 /** The element that carries a field's mark. */
@@ -178,7 +178,7 @@ export function onUserChange(path: EventTarget[]): void {
   if (marked) unmark(marked);
 }
 
-/** The panel closed: every mark goes. */
+/** The panel closed, or the form was sent or refused: every mark goes. */
 export const unmarkAll = () => [...before.keys()].forEach(unmark);
 
 /** Already answered on the page (by the site, a parsed resume, or the user): left as it is. */

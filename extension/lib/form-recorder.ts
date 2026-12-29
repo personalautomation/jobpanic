@@ -67,8 +67,8 @@ export function recordForms(): void {
   let port: ReturnType<typeof browser.runtime.connect> | undefined;
   let found: Found[] = [];
   let lastKey = '';
-  /** When a button was last pressed: an error of the page after it is its answer to the press. */
-  let pressedAt = -Infinity;
+  /** The last press that may send the form (a button, Enter in a field), and the fields the site called wrong before it: a new error after it is the site's answer. */
+  let sending = { at: -Infinity, wrong: new Set<string>() };
   let timers: ReturnType<typeof setTimeout>[] = [];
   /** The answers prepared for the form; each field of the page is tried once (`tried`; again on ✍), what was put in is `filled`. */
   let plan: PreparedField[] | undefined;
@@ -364,7 +364,7 @@ export function recordForms(): void {
 
   /** A button pressed, once the page is read (before the page handles it: "Next" takes the fields away); one of a form the site filled in begins it. */
   function pressed(button: Element) {
-    pressedAt = Date.now();
+    maySend();
     if (isFilledForm(button)) read(true);
     press((button as HTMLElement).innerText || button.getAttribute('aria-label') || (button as HTMLInputElement).value || '');
   }
@@ -383,7 +383,10 @@ export function recordForms(): void {
     if (state.recording === r) send(r);
   }
 
-  const justPressed = () => Date.now() - pressedAt < RECENT_MS;
+  /** The fields the site calls wrong, by themselves or as a group. */
+  const wrongNow = () => found.filter((f) => f.els.some((el) => closest(el, '[aria-invalid="true"]')));
+  const maySend = () => void (sending = { at: Date.now(), wrong: new Set(wrongNow().map((f) => f.field.key)) });
+  const justPressed = () => Date.now() - sending.at < RECENT_MS;
 
   /** Once the page has reacted; the second time for what it loads. */
   function readLater() {
@@ -392,8 +395,10 @@ export function recordForms(): void {
       setTimeout(
         guard(() => {
           read();
-          // Refused by the page's own script, with no submit: its errors are to be seen, not our marks.
-          if (justPressed() && found.some((f) => f.els.some((el) => el.getAttribute('aria-invalid') === 'true'))) unmarkAll();
+          // Its error is to be seen, not our mark; a new one after a press: refused by the page's own script, with no submit.
+          const wrong = wrongNow();
+          if (justPressed() && wrong.some((f) => !sending.wrong.has(f.field.key))) unmarkAll();
+          else wrong.forEach((f) => unmark(markedEl(f)));
         }),
         ms,
       ),
@@ -455,6 +460,7 @@ export function recordForms(): void {
         if (button && !fieldAt(path)) pressed(button);
         if (key === 'Enter') {
           const el = path[0];
+          if (el instanceof HTMLInputElement) maySend();
           const id = el instanceof Element && el.getAttribute('aria-activedescendant');
           if (id) pick(byId(el as Element, id));
         }
