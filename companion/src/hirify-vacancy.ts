@@ -7,6 +7,8 @@ import { tr } from '../../shared/i18n.ts';
 import { type HirifyRead, type HirifyVacancy, hirifyPage, originalOf, plain } from '../../shared/hirify.ts';
 
 const API = 'https://api.hirify.me/api/agent';
+/** Hirify can be slow (10-15 s an answer, seen 2026-12-29). */
+const WAIT_MS = 30_000;
 
 /** The vacancy was taken down: the API does not know it, and its page on Hirify says so. */
 export class HirifyGone extends Error {
@@ -30,10 +32,10 @@ export async function call(key: string, path: string, body?: object): Promise<an
   let d: any;
   try {
     const post = body && { method: 'POST', body: JSON.stringify(body) };
-    r = await timed('Hirify API', () => fetch(API + path, { headers: { authorization: `Bearer ${key}`, accept: 'application/json', ...(post && { 'content-type': 'application/json' }) }, ...post, signal: AbortSignal.timeout(15_000) }));
+    r = await timed('Hirify API', () => fetch(API + path, { headers: { authorization: `Bearer ${key}`, accept: 'application/json', ...(post && { 'content-type': 'application/json' }) }, ...post, signal: AbortSignal.timeout(WAIT_MS) }));
     d = await r.json().catch(() => null);
   } catch (e) {
-    throw new HirifyError((e as Error).name === 'TimeoutError' ? tr('Hirify не ответил за 15 с.', 'Hirify did not answer in 15 s.') : tr('Нет связи с Hirify.', 'No connection to Hirify.'));
+    throw new HirifyError((e as Error).name === 'TimeoutError' ? tr('Hirify не ответил за 30 с.', 'Hirify did not answer in 30 s.') : tr('Нет связи с Hirify.', 'No connection to Hirify.'));
   }
   if (r.ok && d?.ok === true) return d.data ?? {};
   if (r.status === 401) throw new HirifyError(tr('Hirify не принимает ключ: он неверный или отозван.', 'Hirify does not accept the key: it is wrong or revoked.'), 401);
@@ -64,14 +66,21 @@ export function textOfPage(html: string): { title: string; text: string } {
  * "Job no longer available" about this very vacancy, or the page's banner); any other failure may be Hirify broken.
  */
 async function fromSite(slug: string): Promise<HirifyRead> {
-  const r = await timed('Hirify page', () => fetch(hirifyPage(slug), { signal: AbortSignal.timeout(15_000) })).catch(() => null);
+  // Its text too: it can be cut off after the answer began.
+  const r = await timed('Hirify page', async () => {
+    const page = await fetch(hirifyPage(slug), { signal: AbortSignal.timeout(WAIT_MS) });
+    return { status: page.status, body: await page.text() };
+  }).catch(() => null);
   const status = r?.status ?? 0;
   if (status === 410) {
-    const body = (await r!.json().catch(() => null)) as { statusMessage?: string; data?: { vacancy_id?: number } } | null;
+    let body: { statusMessage?: string; data?: { vacancy_id?: number } } | null = null;
+    try {
+      body = JSON.parse(r!.body);
+    } catch { /* not Hirify's own word */ }
     if (/no longer available/i.test(body?.statusMessage ?? '') && String(body?.data?.vacancy_id) === slug.match(/^\d+/)?.[0]) throw new HirifyGone();
   }
   if (status === 200) {
-    const { title, text } = textOfPage(await r!.text());
+    const { title, text } = textOfPage(r!.body);
     if (TAKEN_DOWN.test(text)) throw new HirifyGone();
     if (text.length >= 200) return { page: { url: hirifyPage(slug), pageTitle: title, title, company: '', header: title, description: text, source: 'page' }, archived: ARCHIVED.test(text) };
   }

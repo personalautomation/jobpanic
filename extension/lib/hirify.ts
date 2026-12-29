@@ -25,12 +25,12 @@ async function call(key: string, path: string, method: 'GET' | 'POST' = 'GET'): 
       method,
       headers: { authorization: `Bearer ${key}`, accept: 'application/json' },
       credentials: 'omit',
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(30_000), // it can be slow: 10-15 s an answer (seen 2026-12-29)
     }));
     d = await r.json().catch(() => null);
   } catch (e) {
     throw (e as Error).name === 'TimeoutError'
-      ? fail(tr('Hirify не ответил за 10 с.', 'Hirify did not answer in 10 s.'), 'not in time')
+      ? fail(tr('Hirify не ответил за 30 с.', 'Hirify did not answer in 30 s.'), 'not in time')
       : fail(tr('Нет связи с Hirify.', 'No connection to Hirify.'), 'no connection');
   }
   if (r.ok && d?.ok === true) return d.data ?? {};
