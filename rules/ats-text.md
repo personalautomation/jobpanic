@@ -65,3 +65,19 @@ copied as step A has it. All of them, not only the main ones: they are counted. 
 why: one short sentence in the output language: what the resume lacks most, or that it lacks nothing specific. A Position section at the end of
 the resume is left from another vacancy and goes away: do not count its words. That resume block
 not given: every specific keyword is missing.
+
+# Step F: the message to the author of a LinkedIn post (internal, the candidate sends it by hand)
+
+direct_message: written when the vacancy's url is on linkedin.com but is no job page (no /jobs/ in it), and the post gives no other way to
+apply than writing to its author on LinkedIn. Another way is an e-mail address, Telegram, a phone, a link to the vacancy or to a form, a
+job card ("View job"): then empty, as for every other url. "Send your CV via DM", "send me a message", "comment below", or nothing said at all, is no other way:
+write it. Nor is the company's name or home page (Acme.com). Only the post itself counts, not the comments and the site around it.
+Written whatever the answers and the score are.
+- In the language of the vacancy text, from the candidate, in the first person, to the person who wrote the post.
+- Under 280 characters, spaces and line breaks counted: LinkedIn cuts a note at 300. Count them; when over, drop a fact.
+- Three short sentences: a greeting and the position it is about; the one or two facts of the resume or the profile this vacancy needs
+  most (years, a certificate, a domain, a real thing done); an offer to send the resume.
+- The author's name only when the text shows who wrote it. No placeholders, no signature, no link.
+- Only facts the resume or the profile states, never invented or rounded up. The pay is not named. The word PMO is not in it unless the vacancy itself names a PMO.
+- Plain words, as a person types it in a minute: no "excited", "passionate", "perfect fit", no praise, no long dashes, no emoji, no markdown.
+  When the post asks to begin with a word or to answer a question in the message, do it.

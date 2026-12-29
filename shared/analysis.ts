@@ -61,7 +61,15 @@ export interface AnalysisResult {
    * candidate, one per line, in the letter's language: they go into the reply (mail-draft.ts). Empty otherwise; older sessions have none.
    */
   reply?: string;
+  /**
+   * Step F: of a LinkedIn post that names no way to apply (no contact, no link), the message to its author, in the post's language,
+   * within DIRECT_MESSAGE_MAX (the user's request, 2026-12-29). Empty otherwise; older sessions have none.
+   */
+  direct_message?: string;
 }
+
+/** LinkedIn's limit for the note of a request to connect, the only way to write to a person one is not connected with. */
+export const DIRECT_MESSAGE_MAX = 300;
 
 export interface Score {
   value: number;
@@ -399,8 +407,9 @@ const RESULT_SCHEMA_BASE = {
       additionalProperties: false,
     },
     reply: { type: 'string', description: 'Step D: short answers to the questions a letter asks the candidate, one per line; empty when none' },
+    direct_message: { type: 'string', description: 'Step F: the message to the author of a LinkedIn post that names no way to apply, under 280 characters; else empty' },
   },
-  required: ['vacancy', 'answers', 'contacts', 'keywords', 'looking_for', 'position_section', 'score', 'reply'],
+  required: ['vacancy', 'answers', 'contacts', 'keywords', 'looking_for', 'position_section', 'score', 'reply', 'direct_message'],
   additionalProperties: false,
 };
 

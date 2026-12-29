@@ -44,3 +44,8 @@ Under the letter the panel shows the letters there are already with the vacancy'
 request, 2026-12-26; `correspondence` in mail-draft.ts, `/sessions/:id/email/with`: a search only, nothing saved), and warns when the user has answered
 this very letter offering the job: a recruiter sends the same one again and again. Gmail gives up to 5 letters a thread: when the offer's has more, the panel says that an answer may be missing. It does not hold up the sending.
 Chats are linked by hand and their latest messages shown on the vacancy's page (docs/dashboard.md); the mail check reads the vacancies' chats for refusals and interviews (docs/mail.md). Next (the plan): saving them to the folder.
+A LinkedIn post without any way to apply (no contact, no link to the vacancy or a form): its author is written to by hand, so the panel shows
+«Сообщение автору поста» under the answers, with a copy button and its length (the user's request, 2026-12-29). The analysis writes it
+(`direct_message`, step F in `rules/ats-text.md`), at no extra call and without the companion: in the post's language, under 280 characters,
+for LinkedIn's 300 of the note in a request to connect (`DIRECT_MESSAGE_MAX`; a longer one is shown whole, its length in red). Not shown
+when the role is not mine; an analysis made before has none until ↻. JobPanic sends nothing on LinkedIn.

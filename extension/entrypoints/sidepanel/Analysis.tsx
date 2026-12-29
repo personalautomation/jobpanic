@@ -10,6 +10,7 @@ import {
   type QuestionId,
   type Score,
   type ScorePoint,
+  DIRECT_MESSAGE_MAX,
   answerOf,
   clampPct,
   cvTemplate,
@@ -27,6 +28,7 @@ import {
 } from '../../../shared/analysis.ts';
 import { config, notMineId } from '../../../shared/config.ts';
 import { tr } from '../../../shared/i18n.ts';
+import { isLinkedIn } from '../../../shared/urls.ts';
 import { type AnalyzeResponse, type Application } from '../../lib/companion.ts';
 import { useLate } from '../../lib/companion-back.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
@@ -240,6 +242,20 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
       <section>
         <Answers r={r} templateLine={templateLine} />
       </section>
+
+      {/* A LinkedIn post without a contact or a link: its author is written to by hand (the user's request, 2026-12-29). */}
+      {!!r.direct_message && isLinkedIn(state.page.url) && d.template !== 'not_mine' && (
+        <section>
+          <div className="row">
+            <h3>{tr('Сообщение автору поста', 'Message to the post\'s author')}</h3>
+            <CopyButton text={r.direct_message} label={tr('Копировать', 'Copy')} />
+          </div>
+          <pre className="copytext">{r.direct_message}</pre>
+          <p className={`small ${r.direct_message.length > DIRECT_MESSAGE_MAX ? 'no' : 'muted'}`}>
+            {tr(`${r.direct_message.length} из ${DIRECT_MESSAGE_MAX} символов`, `${r.direct_message.length} of ${DIRECT_MESSAGE_MAX} characters`)}
+          </p>
+        </section>
+      )}
 
       <section>
         <div className="row">

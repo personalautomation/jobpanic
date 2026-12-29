@@ -62,7 +62,7 @@ that makes it say other than the code does updates it in the same commit, as thi
 - `docs/resume.md` — Resume tailoring in Word (tracked changes, templates, accept all) and the cover letter beside it. Code: companion/src/cover-letter.ts, extension/lib/CoverLetter.tsx, companion/src/cv.ts, docx-xml.ts, word.ts, pdf-follow.ts, rules/cv-tailoring.json.
 - `docs/mobile.md` — The phone: the extension's pages built as a website (`extension/web/`, `ON_PHONE`), served by the companion at `/app/` through `tailscale serve`, the share target, what the phone does instead of Word, forms and Claude for Windows. Code: extension/web/*, lib/platform.ts, lib/CvUpload.tsx, companion/src/phone.ts, onedrive.ts.
 - `docs/android.md` — The phone's own app: the icon checking Tailscale and the laptop, ✍ filling forms in Chrome through accessibility, the form link through it; the WebView planned. Code: android/ (build.sh), companion/src/phone.ts (`/app/jobpanic.apk`, `/android/dump`), FormsLine.tsx `formLink`.
-- `docs/telegram.md` — Telegram: the bridge, login, sending the resume, the e-mail draft and sending. Code: companion/tg-bridge, companion/src/telegram*.ts, mail-draft.ts, extension/lib/TelegramSend.tsx.
+- `docs/telegram.md` — Telegram: the bridge, login, sending the resume, the e-mail draft and sending, the message to a LinkedIn post's author. Code: companion/tg-bridge, companion/src/telegram*.ts, mail-draft.ts, extension/lib/TelegramSend.tsx.
 
 ## Interface language: two versions, always (Russian and English)
 Setting `uiLanguage` (ru default / en) on the options page. Every user-facing string must exist in both
