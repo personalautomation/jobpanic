@@ -363,7 +363,9 @@ export function recordForms(): void {
   }
 
   /** A button pressed, once the page is read (before the page handles it: "Next" takes the fields away); one of a form the site filled in begins it. */
-  function pressed(button: Element) {
+  function pressed(button: Element, at?: Found) {
+    if (!at?.els.includes(button as HTMLElement)) maySend(); // not an answer of a field; its box may hold "Submit" too
+    if (at) return;
     if (isFilledForm(button)) read(true);
     press((button as HTMLElement).innerText || button.getAttribute('aria-label') || (button as HTMLInputElement).value || '');
   }
@@ -440,8 +442,7 @@ export function recordForms(): void {
         // Before the page handles it: "Next" takes the fields away.
         const button = path.find((n): n is Element => n instanceof Element && n.matches(BUTTON));
         read();
-        if (button && !fieldAt(path)?.els.includes(button as HTMLElement)) maySend(); // a field's box may hold "Submit" too
-        if (button && !fieldAt(path)) pressed(button);
+        if (button) pressed(button, fieldAt(path));
         touch(path, true);
         break;
       }
@@ -457,8 +458,7 @@ export function recordForms(): void {
         // A button pressed from the keyboard, as by the pointer: no pointerdown, and no submit when it is not a form's.
         const button = (key === 'Enter' || key === ' ') && !(ev as KeyboardEvent).repeat && path[0] instanceof Element && path[0].matches(BUTTON) ? path[0] : undefined;
         if (!found.length || button || key === 'Enter') read();
-        if (button && !fieldAt(path)?.els.includes(button as HTMLElement)) maySend(); // a field's box may hold "Submit" too
-        if (button && !fieldAt(path)) pressed(button);
+        if (button) pressed(button, fieldAt(path));
         if (key === 'Enter') {
           const el = path[0];
           const id = el instanceof Element && el.getAttribute('aria-activedescendant');
