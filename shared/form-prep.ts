@@ -233,6 +233,8 @@ Rules:
   said); the answer is unsure when converted. The amount, its currency and its period may be fields of their own, also
   under the same question (a list of currencies, a list of Hourly… Yearly): answer each, and all of one and the same
   expectation (5000, Euro, Monthly; or 60000, Euro, Yearly).
+  Always the facts' expectation, whatever pay <vacancy> or <form_page> states: never a figure of its range, also when that is far
+  higher (the candidate's decision); the vacancy's range may be named in why.
 - Every reasonable consent is "yes", sure, required or not (the candidate's decision): the privacy notice, processing
   of the data for this application, keeping it for future openings or a talent pool, being contacted about other roles,
   sharing it with the company's group or recruiters, a background or reference check, "the information is true",
