@@ -73,7 +73,7 @@ interface Entry {
 
 /** Shown over the window for `ms` before it goes on to the next vacancy; its colour is the tone's (style.css). */
 interface Flash {
-  tone: 'sent' | 'no' | 'duplicate' | 'gone' | 'later';
+  tone: 'sent' | 'no' | 'duplicate' | 'gone' | 'later' | 'done';
   icon: string;
   words: string;
   ms: number;
@@ -84,6 +84,7 @@ const flashOf = (kind: Decision): Flash | null =>
   : kind === 'gone' ? { tone: kind, icon: '🪦', words: tr('Снята', 'Taken down'), ms: 800 }
   : kind === 'later' ? { tone: kind, icon: '⏸', words: tr('Позже', 'Later'), ms: 800 }
   : null;
+const allDone = () => tr('Всё разобрано, поздравляю!', 'All done, congrats!');
 
 /** The phone's tabs (docs/mobile.md). */
 type Tab = 'panel' | 'vacancy' | 'apply';
@@ -326,14 +327,18 @@ export function HirifyWindow() {
   // So for one sent from here (Telegram, a letter, the mark), and, shorter and in its own colour, for a decision (the user's request, 2026-12-27).
   const [flash, setFlash] = useState<Flash | null>(null);
   const flashing = useRef<ReturnType<typeof setTimeout>>(undefined);
-  /** Shows it, then the next vacancy not decided, unless the user has gone to another one meanwhile. */
+  /** Shows it, then the next vacancy not decided, unless the user has gone to another one meanwhile; after the last one, that all is done. */
   const goOn = (item: QueueItem, next: Decisions, f: Flash) => {
     setFlash(f);
     clearTimeout(flashing.current);
     flashing.current = setTimeout(() => {
       setFlash(null);
       const after = shown.findIndex((i, n) => n > at && !next[itemKey(i)] && !i.read);
-      if (after >= 0 && current.current === itemKey(item)) setAt(after);
+      if (current.current !== itemKey(item)) return;
+      if (after >= 0) return setAt(after);
+      if (error || undecided(now.current.items ?? [], now.current.decided).length) return;
+      setFlash({ tone: 'done', icon: '🎉', words: allDone(), ms: 2500 });
+      flashing.current = setTimeout(() => setFlash(null), 2500);
     }, f.ms);
   };
   const [askSent, setAskSent] = useState('');
@@ -474,7 +479,7 @@ export function HirifyWindow() {
   }, [tab, !!applying, shownKey]);
   if (error && !items?.length) return <main className="app"><ErrorBanner message={error} /></main>;
   if (!items) return <main className="app"><p className="muted">{tr('Читаю очередь Hirify в Telegram…', 'Reading the Hirify queue in Telegram…')}</p></main>;
-  if (!shown.length) return <main className="app"><p>{tr('В очереди Hirify ничего нет: все сообщения бота прочитаны.', 'The Hirify queue is empty: every message of the bot is read.')}</p><SkippedList skipped={skipped} /><LaterList later={later} setLater={setLaterState} /></main>;
+  if (!shown.length) return <main className="app"><p>{!error && <b>🎉 {allDone()} </b>}{tr('В очереди Hirify ничего нет: все сообщения бота прочитаны.', 'The Hirify queue is empty: every message of the bot is read.')}</p><SkippedList skipped={skipped} /><LaterList later={later} setLater={setLaterState} /></main>;
 
   const entry = item && entries[itemKey(item)];
   // Whether its message is read in Telegram is not shown: the read ones are just the earlier part of the queue (the user, 2026-12-08).
@@ -597,6 +602,8 @@ export function HirifyWindow() {
             <button onClick={() => setAskSent('')}>{tr('Нет', 'No')}</button>
           </div>
         )}
+        {/* Applying is under way after a reveal: not done until it is sent or passed. */}
+        {!left && !error && !(decision === 'revealed' && !shownVacancy?.sent) && <div className="banner source">🎉 {allDone()}</div>}
         {error && <ErrorBanner small message={`${tr('Очередь Hirify не прочитана, показаны только письма', 'The Hirify queue was not read, only the letters are shown')}: ${error}`} />}
         {markError && <ErrorBanner small message={`${tr('Telegram не пометил прочитанным', 'Telegram did not mark it read')}: ${markError}`} />}
         {entry && (
