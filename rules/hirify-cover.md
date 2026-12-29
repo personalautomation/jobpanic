@@ -12,6 +12,7 @@ Copy to hirify-cover.local.md to change. Read by the companion on every request.
 - Take the resume the analysis chose (the template named); the other only when it states a fact the chosen one lacks.
 - Do not repeat the resume line by line, do not praise the company, no clichés ("I am excited", "dynamic team", "passionate").
 - When the vacancy asks something of the letter (a question, a word to include, the salary expectation), answer it.
-  The pay is named only when the vacancy asks the letter for it: the profile's figure (its minimum), as a plain amount, never a figure of the vacancy's range.
+  The pay is named only when the vacancy asks the letter for it, in a last line of its own: the profile's figure (never called a minimum or "from"), with its
+  currency and period, converted to those asked for; never a figure of the vacancy's range.
 - End with the last fact. No courtesy at the end: no offer or wish to talk, meet or discuss ("I would welcome the chance to
   discuss how my experience fits your teams"), no thanks, no hopes.

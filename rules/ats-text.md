@@ -48,7 +48,8 @@ for every other contact.
 reply: only when the text is a letter written to the candidate personally (it starts with "From:")
 and asks them questions (availability, start date, rate or salary expectations, notice period,
 location, work permit, ...): a short answer to each, one per line, in the language of the letter,
-plain text, from the profile. Leave out what the profile does not tell; never make it up. Not the
+plain text, from the profile. The pay asked for is the profile's figure (never called a minimum or "from"), in the currency
+and period asked, whatever budget the letter names. Leave out what the profile does not tell; never make it up. Not the
 greeting, not "I am interested", not the resume: they are added by themselves. An invitation such as
 "get in touch if you are interested" is no question. Otherwise empty.
 

@@ -235,7 +235,7 @@ Rules:
   expectation (5000, Euro, Monthly; or 60000, Euro, Yearly).
   Always the facts' expectation, whatever pay <vacancy> or <form_page> states: never replaced by its range or moved towards it, also
   when that is far higher (the candidate's decision); the vacancy's range may be named in why. A plain figure, never called a minimum or
-  "from". Among options of pay: the one that holds the expectation, else the nearest to it; unsure. The current or
+  "from". Among options of pay: the one that holds the expectation, else the nearest to it, unsure. The current or
   past pay: only when the facts state it, else unknown.
 - Every reasonable consent is "yes", sure, required or not (the candidate's decision): the privacy notice, processing
   of the data for this application, keeping it for future openings or a talent pool, being contacted about other roles,
