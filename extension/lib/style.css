@@ -464,7 +464,7 @@ a.pulse { display: inline-block; border-radius: 4px; padding: 0 3px; }
 .event-tools { margin-left: 4px; }
 .event-tools form.inline { display: inline-flex; gap: 4px; margin-left: 6px; }
 
-/* The Hirify window before it goes on to the next vacancy: a flash and a sign, green for one sent, each decision in its own colour. */
+/* The Hirify window before it goes on to the next vacancy: a flash and a sign, green for one sent, each decision in its own colour, green too when nothing is left. */
 .sent-flash { --c: 34 197 94; --dark: 22 163 74; --words: #15803d; position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; pointer-events: none; animation: sent-flash var(--ms) ease-out forwards; }
 .sent-flash.no { --c: 239 68 68; --dark: 220 38 38; --words: #b91c1c; }
 .sent-flash.duplicate { --c: 59 130 246; --dark: 37 99 235; --words: #1d4ed8; }

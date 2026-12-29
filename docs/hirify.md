@@ -44,8 +44,9 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   anywhere else (`isDecided`: sent, an outcome, q1 no; `decidedPages`; a vacancy sent says so in green at the top of the window, «📨 Отклик отправлен» with its date, in place of any decision's label («✓ решена вне окна»…) and the message's date: the user's request, 2026-12-17) is decided in the queue too (`elsewhere`, the user's decision
   2026-12-05), when the window opens, when it is shown again, and at once while it is in sight (then not the vacancy shown). The bot's unread messages without a vacancy are shown whole under
   the window (`skipped`), so that one the code missed is seen.
-  When nothing is left to decide the window says «🎉 Всё разобрано, поздравляю!» (the user's request, 2026-12-29): a flash after the last decision,
-  then a banner that stays; not while the vacancy shown is only revealed (it is being applied to), nor when Telegram's queue was not read.
+  When nothing is left to decide the window says «🎉 Всё разобрано, поздравляю!» (the user's request, 2026-12-29): a banner that stays, and a flash
+  after a decision by a button or a sending (also one corrected later); not while the vacancy shown was just revealed and is neither sent nor passed
+  (it is being applied to), nor when Telegram's queue was not read.
 - Letters offering a job are vacancies of the same queue (the user's decision, 2026-12-07): the mail check's model says `offer` (a person
   offers one job they did not apply to) of a thread linked to no application; `offerOf` keeps its newest letter of a person (not the
   user's, not no-reply) in `offers` of the mail state (`MailOffer`: its text with From:/Subject: lines; once per thread), `/mail/offers`

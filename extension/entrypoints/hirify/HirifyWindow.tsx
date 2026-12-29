@@ -71,7 +71,7 @@ interface Entry {
   state: State;
 }
 
-/** Shown over the window for `ms` before it goes on to the next vacancy; its colour is the tone's (style.css). */
+/** Shown over the window for `ms` before it goes on to the next vacancy (`done`: after the last one); its colour is the tone's (style.css). */
 interface Flash {
   tone: 'sent' | 'no' | 'duplicate' | 'gone' | 'later' | 'done';
   icon: string;
@@ -327,8 +327,11 @@ export function HirifyWindow() {
   // So for one sent from here (Telegram, a letter, the mark), and, shorter and in its own colour, for a decision (the user's request, 2026-12-27).
   const [flash, setFlash] = useState<Flash | null>(null);
   const flashing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  /** The vacancy revealed and neither sent nor passed yet: its decision `revealed` goes once its message is marked read. */
+  const [applyingTo, setApplyingTo] = useState('');
   /** Shows it, then the next vacancy not decided, unless the user has gone to another one meanwhile; after the last one, that all is done. */
   const goOn = (item: QueueItem, next: Decisions, f: Flash) => {
+    setApplyingTo('');
     setFlash(f);
     clearTimeout(flashing.current);
     flashing.current = setTimeout(() => {
@@ -392,6 +395,7 @@ export function HirifyWindow() {
   const decide = (kind: Decision) => {
     if (!item || !items) return;
     const next = record([item], kind);
+    if (kind === 'revealed') setApplyingTo(itemKey(item));
     // Shown on the dashboard and the vacancy's page too (stage "Duplicate", or "unfit").
     const st = entries[itemKey(item)]?.state;
     const page = pageOf(item);
@@ -603,7 +607,7 @@ export function HirifyWindow() {
           </div>
         )}
         {/* Applying is under way after a reveal: not done until it is sent or passed. */}
-        {!left && !error && !(decision === 'revealed' && !shownVacancy?.sent) && <div className="banner source">🎉 {allDone()}</div>}
+        {!left && !error && (applyingTo !== shownKey || shownVacancy?.sent) && <div className="banner source">🎉 {allDone()}</div>}
         {error && <ErrorBanner small message={`${tr('Очередь Hirify не прочитана, показаны только письма', 'The Hirify queue was not read, only the letters are shown')}: ${error}`} />}
         {markError && <ErrorBanner small message={`${tr('Telegram не пометил прочитанным', 'Telegram did not mark it read')}: ${markError}`} />}
         {entry && (
