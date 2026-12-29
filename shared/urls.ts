@@ -338,13 +338,13 @@ export function sharedAtsHost(url: string): boolean {
 
 /**
  * The vacancy a LinkedIn post names by its link, to be analysed instead of the post (the user's decision, 2026-12-08):
- * the one link to an ATS, else the post's only outside link (often lnkd.in). Pessimistic: two ATS links, or several
- * without one, leave the post to be analysed.
+ * the one link to an ATS, else the post's only outside link (often lnkd.in). Pessimistic: two ATS links, several
+ * without one, or a site's home page, leave the post to be analysed.
  */
 export function postJobLink(links: string[] | undefined): string | undefined {
   const ats = (links ?? []).filter(isAtsHost);
   if (ats.length) return ats.length === 1 ? ats[0] : undefined;
-  return links?.length === 1 ? links[0] : undefined;
+  return links?.length === 1 && !/^https?:\/\/[^/?#]+\/?$/.test(links[0]!) ? links[0] : undefined;
 }
 
 /** Registrable-ish domain for "same site" checks: last two labels (three for co.uk-style). */

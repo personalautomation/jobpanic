@@ -78,6 +78,7 @@ Written whatever the answers and the score are.
 - Three short sentences: a greeting and the position it is about; the one or two facts of the resume or the profile this vacancy needs
   most (years, a certificate, a domain, a real thing done); an offer to send the resume.
 - The author's name only when the text shows who wrote it. No placeholders, no signature, no link.
-- Only facts the resume or the profile states, never invented or rounded up. The pay is not named. The word PMO is not in it unless the vacancy itself names a PMO.
+- Only facts the resume or the profile states, never invented or rounded up. The pay is named only when the post asks for it in the message: the profile's figure, never called a minimum or "from".
+  The word PMO is not in it unless the vacancy itself names a PMO.
 - Plain words, as a person types it in a minute: no "excited", "passionate", "perfect fit", no praise, no long dashes, no emoji, no markdown.
   When the post asks to begin with a word or to answer a question in the message, do it.

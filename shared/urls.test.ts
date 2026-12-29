@@ -282,6 +282,7 @@ describe('postJobLink', () => {
   it('leaves the post when it is not sure', () => {
     expect(postJobLink([gh, 'https://jobs.lever.co/acme/123'])).toBeUndefined();
     expect(postJobLink(['https://lnkd.in/a', 'https://acme.com/careers'])).toBeUndefined();
+    expect(postJobLink(['https://acme.com'])).toBeUndefined(); // the company's home page
     expect(postJobLink([])).toBeUndefined();
     expect(postJobLink(undefined)).toBeUndefined();
   });
