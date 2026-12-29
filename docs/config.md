@@ -21,7 +21,7 @@ The companion always lets that id in (`OUR_ORIGIN` in server.ts), besides those 
 build into the root folder set in the settings (into `extension` the first time, then into `extension-next`: docs/updates.md): a new root means loading the extension from its `extension` folder.
 
 What stays in `rules/*.md`: how to answer (format of a justification, quotes, the score, red flags and unique fit,
-step A–E): generic, the same for everybody. What leaves `rules/`: everything about this one candidate (profile, what roles
+step A–F): generic, the same for everybody. What leaves `rules/`: everything about this one candidate (profile, what roles
 are "mine", the text of each question). `rules/*.local.*` stay for those who edit prompts by hand.
 
 ## Shape

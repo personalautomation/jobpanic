@@ -251,8 +251,8 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
             <CopyButton text={r.direct_message} label={tr('Копировать', 'Copy')} />
           </div>
           <pre className="copytext">{r.direct_message}</pre>
-          <p className={`small ${r.direct_message.length > DIRECT_MESSAGE_MAX ? 'no' : 'muted'}`}>
-            {tr(`${r.direct_message.length} из ${DIRECT_MESSAGE_MAX} символов`, `${r.direct_message.length} of ${DIRECT_MESSAGE_MAX} characters`)}
+          <p className="muted small">
+            <b className={r.direct_message.length > DIRECT_MESSAGE_MAX ? 'no' : undefined}>{r.direct_message.length}</b> {tr(`из ${DIRECT_MESSAGE_MAX} символов`, `of ${DIRECT_MESSAGE_MAX} characters`)}
           </p>
         </section>
       )}

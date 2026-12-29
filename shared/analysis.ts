@@ -68,7 +68,7 @@ export interface AnalysisResult {
   direct_message?: string;
 }
 
-/** LinkedIn's limit for the note of a request to connect, the only way to write to a person one is not connected with. */
+/** LinkedIn's limit for the note of a request to connect (with Premium, as the user has; other accounts may get less), the only way to write to a person one is not connected with. */
 export const DIRECT_MESSAGE_MAX = 300;
 
 export interface Score {
