@@ -3,6 +3,7 @@ import { tr } from '../../../shared/i18n.ts';
 import type { Note } from '../../../shared/notes.ts';
 import { fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { useAction } from '../../lib/action.ts';
+import { textLinks } from '../../lib/text-links.ts';
 
 /** Saves the note; an empty text deletes it. */
 export type SaveNote = (note: Pick<Note, 'id' | 'text'>) => Promise<void>;
@@ -59,7 +60,9 @@ export function SavedNote({ note, save }: { note: Note; save?: SaveNote }) {
       {mode === 'edit' && save ? (
         <Editor id={note.id} text={note.text} save={save} onClose={() => setMode('read')} />
       ) : (
-        <div className="note-text">{note.text}</div>
+        <div className="note-text">
+          {textLinks(note.text, (path) => `${browser.runtime.getURL('/')}${path.slice(1)}`).map((p, i) => (p.href ? <a key={i} href={p.href} target="_blank" rel="noreferrer">{p.text}</a> : p.text))}
+        </div>
       )}
       {save && mode !== 'edit' && (
         <div className="row small">

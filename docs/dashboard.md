@@ -92,6 +92,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
 - Notes (`shared/notes.ts`, `/sessions/:id/notes`, on the page of every vacancy): `notes` in the application. A note makes no folder: without
   one it is in `<root>\notes.json` under the analysis's id, and stays there (`notesOf` reads both; a change is made where the note is). A note's
   id is made in the page, so it is saved once. `/history` gives notes.json to the browser's copy. They are part of what to learn from.
+  Addresses in a note are links (`lib/text-links.ts`; the user's request, 2026-12-30), to the extension's own pages too, also on the phone.
 - "Добавить отклик вручную" (`companion/src/manual.ts`, `/manual`): a vacancy folder as any other, without a resume. `manual` = its id
   (`manual-...`, made in the form, so it is added once). Without an analysis this id is in `sessionIds` and stands for one
   everywhere (page, marks, letters, notes), but is never a session: not priced, not in ☰. An analysed vacancy without
