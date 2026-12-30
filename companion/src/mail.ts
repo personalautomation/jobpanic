@@ -1,5 +1,5 @@
 // The letters about the applications (the ✉ button of the panel): every new letter of every folder of Gmail but the
-// trash is listed, those about an application are saved to its vacancy folder (`mail`, and in the application), and
+// trash and spam is listed, those about an application are saved to its vacancy folder (`mail`, and in the application), and
 // a refusal or an invitation sets its mark. What is not certain is asked (the user's decision), so the model's word is
 // checked here. An automatic "we got your application" goes to the trash in Gmail once it is saved (the user's
 // decision), no other letter does. In the mail state (mail-state.ts, the database): what was seen, and the questions with their letters.

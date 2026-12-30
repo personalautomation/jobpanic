@@ -39,8 +39,8 @@ it('is taken with the provider api, the connector with the subscription', () => 
   expect(gmailOf()).toBe(gmail);
 });
 
-it('reads a thread as the check needs it, without its letters in the trash and its drafts', async () => {
-  answer = () => json({ messages: [letter('a'), letter('b', { labelIds: ['TRASH'] }), letter('c', { labelIds: ['DRAFT'] })] });
+it('reads a thread as the check needs it, without its letters in the trash or spam and its drafts', async () => {
+  answer = () => json({ messages: [letter('a'), letter('b', { labelIds: ['TRASH'] }), letter('c', { labelIds: ['DRAFT'] }), letter('d', { labelIds: ['SPAM'] })] });
   const { results, costUsd } = await gmailApi('get_thread', [{ threadId: 't' }]);
   expect(costUsd).toBe(0);
   expect(readThread((results[0] as any).data)).toEqual([{
@@ -69,7 +69,7 @@ it('gives a search the newest letters of each thread and their number', async ()
   const { results } = await gmailApi('search_threads', [{ query: 'after:2026/12/01', pageSize: 50 }]);
   const [t] = (results[0] as any).data.threads;
   expect([t.id, t.messageCount, t.messages.map((m: any) => m.id)]).toEqual(['t', 6, ['2', '3', '4', '5', '6']]);
-  expect(new URLSearchParams(asked[0]!.url.split('?')[1]).get('q')).toBe('-in:trash -in:drafts after:2026/12/01');
+  expect(new URLSearchParams(asked[0]!.url.split('?')[1]).get('q')).toBe('-in:drafts after:2026/12/01');
 });
 
 it('keeps the results in order, a refused one an error of its own', async () => {

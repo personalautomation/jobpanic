@@ -144,12 +144,12 @@ const letterOf = (m: Message, whole: boolean) => ({
   ...(whole && { plaintextBody: bodyOf(m), attachments: attachmentsOf(m) }),
 });
 
-/** Letters in the trash and drafts are not there, as with the connector: a draft is no letter, and must mark nothing. */
-const alive = (t: { messages?: Message[] }): Message[] => (t.messages ?? []).filter((m) => !m.labelIds?.some((l) => l === 'TRASH' || l === 'DRAFT'));
+/** Letters in the trash and in spam (the user's decision, 2026-12-30) and drafts are not there, as with the connector: a draft is no letter, and must mark nothing. */
+const alive = (t: { messages?: Message[] }): Message[] => (t.messages ?? []).filter((m) => !m.labelIds?.some((l) => ['TRASH', 'SPAM', 'DRAFT'].includes(l)));
 const METADATA = `format=metadata&${['From', 'To', 'Cc', 'Subject'].map((h) => `metadataHeaders=${h}`).join('&')}`;
 
 async function search({ query, pageSize }: Input) {
-  const params = new URLSearchParams({ q: `-in:trash -in:drafts ${query}`, maxResults: String(pageSize ?? 50), includeSpamTrash: 'true' });
+  const params = new URLSearchParams({ q: `-in:drafts ${query}`, maxResults: String(pageSize ?? 50) }); // without spam and the trash by itself
   const found = ((await call(`/threads?${params}`)).threads ?? []) as { id: string }[];
   const threads = await inTurn(found, AT_ONCE, async ({ id }) => {
     const messages = alive(await call(`/threads/${id}?${METADATA}`));

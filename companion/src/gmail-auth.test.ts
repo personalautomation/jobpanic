@@ -9,8 +9,8 @@ vi.mock('node:os', async (original) => {
   home.dir ||= `${real.tmpdir()}/jp-gmail-auth-${process.pid}`;
   return { ...real, default: { ...real, homedir: () => home.dir } };
 });
-const box = vi.hoisted(() => ({ mailbox: '' }));
-vi.mock('./mail-state.ts', () => ({ readState: () => box }));
+const box = vi.hoisted(() => ({ mailbox: '' } as { mailbox: string; until?: string; workLabel?: string }));
+vi.mock('./mail-state.ts', () => ({ readState: () => box, changeState: (f: (s: typeof box) => void) => f(box) }));
 
 const { accessToken, finishLogin, gmailStatus, startLogin } = await import('./gmail-auth.ts');
 const file = path.join(home.dir, '.config', 'jobpanic', 'gmail.json');
@@ -39,6 +39,15 @@ it('connects the mailbox of the letters, whatever its dots, and refuses another'
   expect(await accessToken()).toBe('a');
   box.mailbox = 'other@gmail.com';
   await expect(login()).rejects.toThrow('other@gmail.com');
+});
+
+it('reads the mailbox from the start when nothing says which one was checked before', async () => {
+  Object.assign(box, { until: 'x', workLabel: 'L' });
+  await login();
+  expect(box).toEqual({ mailbox: '' });
+  Object.assign(box, { mailbox: email, until: 'x', workLabel: 'L' });
+  await login();
+  expect(box).toEqual({ mailbox: email, until: 'x', workLabel: 'L' });
 });
 
 it('keeps a working access until another client has connected', async () => {

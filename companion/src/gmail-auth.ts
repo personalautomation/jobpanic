@@ -9,7 +9,7 @@ import { type GmailStatus, gmailPlace } from '../../shared/gmail.ts';
 import { type Lang, getLang, tr } from '../../shared/i18n.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { PORT } from './config.ts';
-import { readState } from './mail-state.ts';
+import { changeState, readState } from './mail-state.ts';
 
 const FILE = path.join(os.homedir(), '.config', 'jobpanic', 'gmail.json');
 /** Reading, labels, the trash, drafts and sending; no deleting for good. */
@@ -103,6 +103,8 @@ export async function finishLogin(query: { state?: string; code?: string; error?
   const known = readState().mailbox;
   if (known && sameBox(known) !== sameBox(email)) throw new Error(tr(`Вы вошли как ${email}, а письма вакансий — из ящика ${known}: подключите ещё раз и выберите его.`, `You signed in as ${email}, but the vacancies’ letters are of the mailbox ${known}: connect again and pick it.`));
   keep({ clientId: k.clientId, clientSecret: k.clientSecret, refreshToken: body.refresh_token, email });
+  // Nothing linked yet, so the mailbox checked before is not known: this one is read from the start.
+  if (!known) changeState((s) => { delete s.until; delete s.workLabel; });
   return email;
 }
 
