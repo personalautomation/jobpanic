@@ -12,7 +12,7 @@ import { boardCandidates } from './boards.ts';
 import { type ModelFormReply, type PreparedForm, formSchema, prepForUrl } from '../../shared/form-prep.ts';
 import { ON_PHONE } from './platform.ts';
 import { type PrepDeps, answerHere, formsStatus, prepareForms, prepareInTab, wantPrep } from './form-prep.ts';
-import { namesGiven, type SentBefore, isNamed, sentTo } from '../../shared/company.ts';
+import { namesGiven, type SentBefore, sentTo } from '../../shared/company.ts';
 import { callApi, chatParams, checkRefusal } from '../../shared/api.ts';
 import { type Block, type Chat, type ChatContext, type ChatTurn, chatIntro, chatMessages, hasThinking, savedTurn } from '../../shared/chat.ts';
 import { type Mark, applyMark, inOrder, sentByProof } from '../../shared/marks.ts';
@@ -688,7 +688,7 @@ async function sentBefore(id: string): Promise<SentBefore[]> {
     const other = await vacancyOf(m.id);
     if (app && !app.folder && other.row !== own && other.vacancy) apps.push({ ...app, sessionIds: [m.id], company: other.vacancy.company, title: other.vacancy.title });
   }
-  return sentTo(apps, { company: isNamed(vacancy.company) ? vacancy.company : ownApp?.company, companies: ownApp ? namesGiven(ownApp) : [] }).map(({ sessionIds, folder, noFolder, company, title, appliedAt, interviewAt, rejectedAt }) => ({
+  return sentTo(apps, { company: vacancy.company, companies: namesGiven(ownApp ?? {}) }).map(({ sessionIds, folder, noFolder, company, title, appliedAt, interviewAt, rejectedAt }) => ({
     // One that is in the memory: its page opens without the companion.
     id: sessionIds.find((x) => analyses.some((a) => a.id === x || a.clientId === x)) ?? sessionIds[0] ?? '', folder: noFolder ? '' : folder, company, title, appliedAt, interviewAt, rejectedAt }));
 }

@@ -8,6 +8,7 @@ import { editVacancy, withDescription } from './edit.ts';
 import { emailContacts, userEmails } from './mail-draft.ts';
 import { addLetterEmails } from './mail-save.ts';
 import { addEmails } from './mail-contacts.ts';
+import { vacancyLinks } from '../../shared/urls.ts';
 import { addressKey } from '../../shared/mail-address.ts';
 import { telegramContacts } from './telegram-send.ts';
 
@@ -33,9 +34,12 @@ it('changes the data and the text, keeping the head of it', () => {
 it('keeps the other names of the company, the location and the main link picked by hand', () => {
   const sessions = path.join(root, 'sessions');
   const app = editVacancy(ref(), sessions, { companies: [' alteos.com ', '', 'Alteos', 'Alteos'], location: ' Berlin ', urls: ['https://acme.com/jobs/1', 'https://other.com/x'], mainUrl: 'https://other.com/x' });
-  expect(app).toMatchObject({ company: 'Acme', companies: ['alteos.com', 'Alteos'], location: 'Berlin', mainUrl: { url: 'https://other.com/x', why: 'user' } });
-  expect(editVacancy(ref(), sessions, { urls: ['https://acme.com/jobs/1', 'https://other.com/x', 'https://acme.com/jobs/2'] }).mainUrl?.why).toBe('user');
-  expect(editVacancy(ref(), sessions, { mainUrl: '' }).mainUrl).toEqual({ url: 'https://acme.com/jobs/1', why: 'first' });
+  expect(app).toMatchObject({ company: 'Acme', companies: ['alteos.com', 'Alteos'], location: 'Berlin', pickedUrl: 'https://other.com/x', mainUrl: { url: 'https://acme.com/jobs/1', why: 'first' } });
+  expect(vacancyLinks(app)[0]).toBe('https://other.com/x');
+  expect(editVacancy(ref(), sessions, { urls: ['https://acme.com/jobs/1', 'https://other.com/x', 'https://acme.com/jobs/2'] }).pickedUrl).toBe('https://other.com/x');
+  expect(editVacancy(ref(), sessions, { urls: ['https://acme.com/jobs/1'] }).pickedUrl).toBeUndefined();
+  editVacancy(ref(), sessions, { urls: ['https://acme.com/jobs/1', 'https://acme.com/jobs/2'], mainUrl: 'https://acme.com/jobs/2' });
+  expect(editVacancy(ref(), sessions, { mainUrl: '' }).pickedUrl).toBeUndefined();
   expect(() => editVacancy(ref(), sessions, { mainUrl: 'https://nowhere.com/' })).toThrow();
   expect(() => editVacancy(ref(), sessions, { companies: ['Our client'] })).toThrow(/Our client/);
   expect(() => editVacancy(ref(), sessions, { companies: ['https://boards.greenhouse.io/acme'] })).toThrow(/greenhouse/);

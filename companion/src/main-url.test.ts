@@ -15,20 +15,6 @@ const ATS = 'https://jobs.lever.co/acme/1';
 const app = (urls: string[]) => ({ urls });
 const form = (url: string, startedAt: string) => ({ url, startedAt });
 
-it('the user\'s pick stays, an original confirmed later is only listed, one taken out by hand never comes back', () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'aa-pick-'));
-  const a = { urls: [LI, HIRIFY], sessionIds: [], mainUrl: { url: LI, why: 'user' } } as unknown as Application;
-  const at = path.join(root, 'Acme (PM)');
-  setMainUrl(at, a, root);
-  expect(a.mainUrl).toEqual({ url: LI, why: 'user', original: '' });
-  a.urls.push(ATS);
-  setMainUrl(at, a, root);
-  expect(a.mainUrl).toEqual({ url: LI, why: 'user', original: ATS });
-  a.urls = [HIRIFY];
-  setMainUrl(at, a, root);
-  expect(a.mainUrl).toEqual({ url: HIRIFY, why: 'first' });
-});
-
 it('the original posting: the page opened from an aggregator, a confirmed search, an ATS page', () => {
   const pages = [{ id: 'A', url: LI }, { id: 'B', url: OWN, sourceOf: 'A' }];
   expect(chooseMainUrl(app([LI, OWN]), pages, [form(LI, '2026-12-01')])).toEqual({ url: OWN, why: 'original' });

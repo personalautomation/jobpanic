@@ -65,7 +65,7 @@ export function EditVacancy({ id, v, app, onSaved }: { id: string; v: SavedVacan
 
 function Fields({ v, app, save, busy }: { v: SavedVacancy; app: Application; save: Save; busy: boolean }) {
   const [open, setOpen] = useState(false);
-  const initial = { company: app.company, title: app.title, position: app.position ?? '', location: app.location ?? v.analyses[0]?.result?.vacancy.location ?? '', urls: (app.urls ?? []).join('\n'), mainUrl: app.mainUrl?.why === 'user' ? app.mainUrl.url : '', description: v.description };
+  const initial = { company: app.company, title: app.title, position: app.position ?? '', location: app.location ?? v.analyses[0]?.result?.vacancy.location ?? '', urls: (app.urls ?? []).join('\n'), mainUrl: app.pickedUrl ?? '', description: v.description };
   const [f, setF] = useState(initial);
   const field = (k: keyof typeof f, label: string, rows = 0) => (
     <label className="field">
@@ -77,8 +77,9 @@ function Fields({ v, app, save, busy }: { v: SavedVacancy; app: Application; sav
   // A picked link taken out of the list is picked no more.
   const main = urls.includes(f.mainUrl) ? f.mainUrl : '';
   if (!open) return <button onClick={() => (setF(initial), setOpen(true))}>✎ {tr('Изменить данные вакансии', 'Edit the vacancy’s data')}</button>;
+  const now = { ...f, mainUrl: main };
   const changed: VacancyEdit = Object.fromEntries(
-    (Object.keys(f) as (keyof typeof f)[]).filter((k) => (k === 'mainUrl' ? main : f[k]) !== initial[k]).map((k) => [k, k === 'urls' ? urls : k === 'mainUrl' ? main : f[k]]),
+    (Object.keys(now) as (keyof typeof now)[]).filter((k) => now[k] !== initial[k]).map((k) => [k, k === 'urls' ? urls : now[k]]),
   );
   return (
     <form

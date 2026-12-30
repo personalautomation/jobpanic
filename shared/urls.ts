@@ -402,18 +402,15 @@ export function shareable(url: string): string {
  */
 export interface MainUrl {
   url: string;
-  /** user: picked on the vacancy's page, kept while it is among the addresses. */
-  why: 'original' | 'applied' | 'first' | 'user';
-  /** Of the user's pick: the confirmed original known then ('' = none); a later one is listed among the addresses. */
-  original?: string;
+  why: 'original' | 'applied' | 'first';
 }
 
 export const isLink = (url?: string): url is string => !!url && /^https?:\/\//i.test(url);
 
 /** Every link of a vacancy, the main one first, then its other pages and `own` (a page without an application has only those). */
-export function vacancyLinks(app: { urls?: string[]; mainUrl?: MainUrl } | null | undefined, ...own: string[]): string[] {
+export function vacancyLinks(app: { urls?: string[]; mainUrl?: MainUrl; pickedUrl?: string } | null | undefined, ...own: string[]): string[] {
   const links: string[] = [];
-  for (const url of [app?.mainUrl?.url ?? '', ...(app?.urls ?? []), ...own])
+  for (const url of [app?.pickedUrl ?? app?.mainUrl?.url ?? '', ...(app?.urls ?? []), ...own])
     if (isLink(url) && !links.some((x) => sameLink(x, url))) links.push(url);
   return links;
 }

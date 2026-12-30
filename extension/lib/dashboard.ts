@@ -2,7 +2,7 @@
 // without the companion.
 import { type QuestionId, type Template, type Verdicts, appTemplate, failedFilters, strengthIds } from '../../shared/analysis.ts';
 import { type UserConfig, config, notMineId } from '../../shared/config.ts';
-import { sameCompany, shareCompany } from '../../shared/company.ts';
+import { type Companies, namesGiven, sameCompany, shareCompany } from '../../shared/company.ts';
 import { type MailKind, type MailRef, TELEGRAM_CHAT } from '../../shared/mail.ts';
 import { meetingEnd, meetingsOf, nextMeeting, tookPlace } from './meetings.ts';
 import { sumCosts } from '../../shared/price.ts';
@@ -69,7 +69,7 @@ export interface Analysis {
   telegram?: string[];
 }
 
-export interface Vacancy {
+export interface Vacancy extends Companies {
   /** Its page is opened by it. */
   id: string;
   /** Every analysis of it and its application's ids: removing it removes them all. */
@@ -138,8 +138,6 @@ export interface Vacancy {
   site: string;
   /** Its pages, the main one first (shared/urls.ts vacancyLinks). */
   links: string[];
-  /** The company's other names, by hand. */
-  companies?: string[];
   /** Other applications sent to the company. */
   sameCompany: number;
   /** USD spent on it: every analysis, the original posting search and the chats (as in History); null when any part is unknown. */
@@ -484,4 +482,4 @@ export function funnel(list: Vacancy[]): FunnelStep[] {
 
 /** The search by words over vacancies, by e-mail addresses too: with the dots before the @ or without (`addressKey`; Gmail's list leaves them out). */
 export const foundBy = (query: string, v: Pick<Vacancy, 'company' | 'companies' | 'title' | 'emails'>, ...more: (string | undefined)[]): boolean =>
-  query.split(/\s+/).every((w) => hasWords(w, v.company, ...(v.companies ?? []), v.title, ...v.emails, ...more) || (w.includes('@') && hasWords(addressKey(w), ...v.emails.map(addressKey))));
+  query.split(/\s+/).every((w) => hasWords(w, ...namesGiven(v), v.title, ...v.emails, ...more) || (w.includes('@') && hasWords(addressKey(w), ...v.emails.map(addressKey))));

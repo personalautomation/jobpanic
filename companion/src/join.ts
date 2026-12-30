@@ -93,8 +93,8 @@ export function joinFolders(main: ApplicationRef, dup: ApplicationRef, sessionsD
       a.manual ??= d.manual;
       if (a.manual === undefined) delete a.manual;
       a.sessionIds = joined(a.sessionIds, d.sessionIds)!;
-      if (a.location === undefined && d.location !== undefined) a.location = d.location;
-      if (d.mainUrl?.why === 'user' && a.mainUrl?.why !== 'user') a.mainUrl = d.mainUrl;
+      a.location ??= d.location;
+      a.pickedUrl ??= d.pickedUrl;
       for (const c of namesGiven(d)) addName(a, c);
       a.urls = joined(a.urls, d.urls, (u) => canonicalUrl(u) || u)!;
       a.mail = joined(a.mail, d.mail, (m) => m.id)?.sort((x, y) => x.date.localeCompare(y.date));
@@ -119,7 +119,7 @@ export function joinFolders(main: ApplicationRef, dup: ApplicationRef, sessionsD
       a.outcome ??= d.outcome;
       a.turn ??= d.turn;
       a.interviewRounds ??= d.interviewRounds;
-      for (const k of ['mail', 'emails', 'emailsRemoved', 'notes', 'emailDrafts', 'meetings'] as const) if (a[k] === undefined) delete a[k];
+      for (const k of ['location', 'pickedUrl', 'mail', 'emails', 'emailsRemoved', 'notes', 'emailDrafts', 'meetings'] as const) if (a[k] === undefined) delete a[k];
       setMainUrl(main.folder, a, sessionsDir);
     });
   });

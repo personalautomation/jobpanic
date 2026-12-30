@@ -90,7 +90,7 @@ export const vacancyFileText = (folder: string): string => vacancyText(folder) ?
  * says when there is none, and takes one), the main link first; else the main link, else its first one, never a Gmail thread
  * (a vacancy made from a letter offering it: the recruiter's own letter, and the address names the user's mailbox) nor LinkedIn's feed.
  */
-export const vacancyLink = (app: Pick<Application, 'mainUrl' | 'urls'>): string => {
+export const vacancyLink = (app: Pick<Application, 'pickedUrl' | 'mainUrl' | 'urls'>): string => {
   const links = vacancyLinks(app).filter((u) => !isNoPosting(u));
   return shareable(withoutRole(links.find(onCompanySite) ?? links[0] ?? ''));
 };

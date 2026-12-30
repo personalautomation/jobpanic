@@ -35,10 +35,10 @@
   is made on the disk with the resume (`prepareCv`; the analysis it is made from decides the template, and the position unless the user edited it); till then no path, 📂 or "folder created" is shown, 📄 Резюме is offered until it is sent, and the dashboard has it as an analysed one
   (not a draft), unless its letters say more. "Sent" does not make the folder.
 - One link of the vacancy is the main one, shown everywhere its link is (the user's decision, 2026-12-02): `mainUrl` in the application
-  (`companion/src/main-url.ts`, `{ url, why }`): the one the user picked in «✎ Данные» (`user`, while it is among the addresses), else the confirmed original posting (`original`: the page of an analysis with `sourceOf`, not one another
+  (`companion/src/main-url.ts`, `{ url, why }`; over it the one the user picked in «✎ Данные», `pickedUrl`, while it is among the addresses): the confirmed original posting (`original`: the page of an analysis with `sourceOf`, not one another
   original was found from; a session's `source.json` found / already_source; a page on an ATS; only an address that names the job, never a list's such as an ATS company's board), else the page of the newest recorded form
   when it is one of `urls` (`applied`; a form's frame or step address is not), else the first of `urls` (`first`); for these two an address that names the job before a list's (a closed job's link that led to a board), a list's only when there is no other. Never an unconfirmed candidate. A confirmed original is also one of `urls`
-  (`listOriginal`: when it becomes the main link, or is confirmed after the user's pick; the folders made before were listed once, by hand, 2026-12-16): that page, opened in any way (not from the panel)
+  (`listOriginal`: when it becomes the main link; the folders made before were listed once, by hand, 2026-12-16): that page, opened in any way (not from the panel)
   and analysed again under another company name or with a text under 85% alike, joins this folder instead of making a second one. Not when another
   folder has that address (two folders of one vacancy: the user joins them or marks one Дубль), and a link the user took out by hand stays out. Its inputs are too many files
   for every list, so it is made again for one folder where they change: `ensureApplication`, a `/sessions/:id/source` result (written only when

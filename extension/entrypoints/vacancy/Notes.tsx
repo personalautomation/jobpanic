@@ -61,7 +61,7 @@ export function SavedNote({ note, save }: { note: Note; save?: SaveNote }) {
         <Editor id={note.id} text={note.text} save={save} onClose={() => setMode('read')} />
       ) : (
         <div className="note-text">
-          {textLinks(note.text, (path) => `${browser.runtime.getURL('/')}${path.slice(1)}`).map((p, i) => (p.href ? <a key={i} href={p.href} target="_blank" rel="noreferrer">{p.text}</a> : p.text))}
+          {textLinks(note.text, (path) => browser.runtime.getURL(path as '/vacancy.html')).map((p, i) => (p.href ? <a key={i} href={p.href} target="_blank" rel="noreferrer">{p.text}</a> : p.text))}
         </div>
       )}
       {save && mode !== 'edit' && (

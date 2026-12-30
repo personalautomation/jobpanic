@@ -1,3 +1,4 @@
+import type { Companies } from '../../shared/company.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { CvTemplate } from '../../shared/analysis.ts';
@@ -13,13 +14,11 @@ import { put, store, write } from './store.ts';
 import { tr } from '../../shared/i18n.ts';
 
 /** A vacancy folder's application: a row of the database (store.ts). */
-export interface Application extends Markable {
+export interface Application extends Markable, Companies {
   createdAt: string;
   /** Only this row so far (a letter linked by hand): its folder is not on the disk until the resume is made (`prepareCv`). */
   noFolder?: true;
   company: string;
-  /** Its other names, given on the vacancy's page (`companiesOf`, shared/company.ts). */
-  companies?: string[];
   /** By hand; without it, the analysis's. */
   location?: string;
   title: string;
@@ -27,6 +26,8 @@ export interface Application extends Markable {
   urls: string[];
   /** The one shown everywhere, see main-url.ts; made again where its inputs change, at the start for folders without it. */
   mainUrl?: MainUrl;
+  /** One of `urls` the user picked over it (edit.ts). */
+  pickedUrl?: string;
   sessionIds: string[];
   /** Name of the tailored copy in the folder (ends with "_" when it has the Position section). */
   cvFile: string;

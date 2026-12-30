@@ -1,4 +1,5 @@
 // What became of a vacancy analysed (lib/decision.ts): asked in the panel and on the vacancy's page opened again, until answered.
+import type { Companies } from '../../shared/company.ts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
 import { canonicalUrl, namesOneJob } from '../../shared/urls.ts';
@@ -102,12 +103,11 @@ export async function duplicateOfRepeat(keys: string[], id: string, url: string,
 }
 
 /** The outcomes, while it is held. `urls`: the vacancy's pages, by which the browser's marks are kept too. */
-export function DecisionBar({ id, ids, urls, company, companies, online, canSend = true, onApp, hold, repeat, likely }: {
+export function DecisionBar({ id, ids, urls, names, online, canSend = true, onApp, hold, repeat, likely }: {
   id: string;
   ids: string[];
   urls: string[];
-  company: string;
-  companies?: string[];
+  names: Companies;
   /** The companion answers: "the same as…" needs it. */
   online: boolean;
   /** The sent mark may be set here: in the panel, once the companion has the analysis, or while it is off. */
@@ -153,7 +153,7 @@ export function DecisionBar({ id, ids, urls, company, companies, online, canSend
           );
         })}
         <button disabled={busy} title={tr('Решу потом: в следующий раз спросит снова', 'Decide later: asked again next time')} onClick={hold.later}>⏸ {tr('Позже', 'Later')}</button>
-        {online && <JoinVacancy id={id} ids={ids} company={company} companies={companies} short onJoined={async (a) => (await storeApplication(a), onApp(a), hold.later())} />}
+        {online && <JoinVacancy id={id} ids={ids} names={names} short onJoined={async (a) => (await storeApplication(a), onApp(a), hold.later())} />}
       </div>
       {error && <div className="small">{error}</div>}
     </div>

@@ -62,11 +62,11 @@ export function editVacancy(ref: ApplicationRef, sessionsDir: string, e: Vacancy
       if (!companies.length) delete a.companies;
     }
     if (e.location !== undefined) a.location = line(e.location); // '' too: the analysis's was wrong
-    if (e.mainUrl) a.mainUrl = { url: e.mainUrl, why: 'user' };
-    else if (e.mainUrl === '') delete a.mainUrl;
     if (e.title !== undefined) a.title = line(e.title);
     if (e.position !== undefined) a.position = line(e.position);
     if (urls) a.urls = [...new Set(urls)];
+    if (e.mainUrl !== undefined) a.pickedUrl = e.mainUrl;
+    if (!a.urls.includes(a.pickedUrl ?? '')) delete a.pickedUrl; // '' = by the code again, or taken out of the list
     if (emails) {
       const keys = new Set(emails.map(addressKey));
       const kept = (a.emails ?? []).filter((x) => keys.has(addressKey(x.address)));
@@ -92,7 +92,7 @@ export function editVacancy(ref: ApplicationRef, sessionsDir: string, e: Vacancy
       if (e.chats) a.telegram.chats = [...new Map(e.chats.map((c) => [c.chatId, { chatId: Number(c.chatId), title: line(String(c.title)), chat: c.chat }])).values()];
     }
   });
-  if (!urls && e.mainUrl === undefined) return app;
+  if (!urls) return app;
   refreshMainUrl(ref.folder, sessionsDir);
   return readApplication(ref.folder) ?? app;
 }

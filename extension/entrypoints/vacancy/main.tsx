@@ -253,7 +253,7 @@ function Vacancy() {
         <div className="vp-state">{status}</div>
       </header>
       <section className="vp-meta">
-        <Links links={links} why={a?.mainUrl?.why} />
+        <Links links={links} why={a?.pickedUrl ? 'user' : a?.mainUrl?.why} />
         {links[0] && <VacancyId key={links[0]} url={links[0]} text={[v.header, v.description].filter(Boolean).join('\n\n')} />}
         {a?.folder && !a.noFolder && <div className="small"><span className="muted">{tr('Папка', 'Folder')}:</span> <CopyPath path={a.folder} /></div>}
         {!!a?.emails?.length && (
@@ -270,9 +270,9 @@ function Vacancy() {
       </section>
       {/* At the top, as in the Hirify window (the user's decision, 2026-12-03); in three groups (2026-12-17). */}
       <Marks v={v} state={state} target={target} onChange={(application) => (setV({ ...v, application }), here && void load())} reload={() => void load()} setMarkTo={setMarkTo}
-        join={here && !hold.held ? <JoinVacancy id={ID} ids={vacancyIds} company={v.company} companies={a?.companies} short onJoined={async (application) => (storeApplication(application), await load())} /> : null} />
+        join={here && !hold.held ? <JoinVacancy id={ID} ids={vacancyIds} names={{ company: v.company, companies: a?.companies }} short onJoined={async (application) => (storeApplication(application), await load())} /> : null} />
       {DECIDE && (
-        <DecisionBar id={ID} ids={vacancyIds} urls={markLinks(v)} company={v.company} companies={a?.companies} online={here} onApp={() => void load()} hold={hold} />
+        <DecisionBar id={ID} ids={vacancyIds} urls={markLinks(v)} names={{ company: v.company, companies: a?.companies }} online={here} onApp={() => void load()} hold={hold} />
       )}
       {DECIDE && hold.free && <div className="banner small">{tr('Ответ есть: эту вкладку можно закрыть.', 'Answered: this tab can be closed.')}</div>}
       {error && (!offline || off) && <ErrorBanner message={error} />}
@@ -424,7 +424,7 @@ type Tool = { key: string; label: string; title?: string; off?: string; body: ()
 const Report = ({ text }: { text: string }) => <div className="text report">{text.split('**').map((t, i) => (i % 2 ? <b key={i}>{t}</b> : t))}</div>;
 
 /** Every page of the vacancy (they may be gone), the main one first, larger, with why it is the main one. */
-function Links({ links, why }: { links: string[]; why?: MainUrl['why'] }) {
+function Links({ links, why }: { links: string[]; why?: MainUrl['why'] | 'user' }) {
   const [main, ...rest] = links;
   if (!main) return null;
   const note = why === 'original' ? tr('оригинал вакансии', 'the original posting') : why === 'user' ? tr('выбрана вами', 'picked by you') : why === 'applied' ? tr('с неё отправлен отклик', 'the application was sent from it') : '';

@@ -5,7 +5,7 @@ import type { FormReply } from '../../shared/form-prep.ts';
 import { keepConfig, storedConfig } from './user-config.ts';
 import type { SavedTurn } from '../../shared/chat.ts';
 import type { CvTemplate, PostProcessed } from '../../shared/analysis.ts';
-import type { CvDiff, SentBefore } from '../../shared/company.ts';
+import type { Companies, CvDiff, SentBefore } from '../../shared/company.ts';
 import { LANG_HEADER, type Lang, getLang, tr } from '../../shared/i18n.ts';
 import type { EmailContact, HirifyApplication, HirifyQueue, EmailDraft, TelegramChatLink, TelegramContact, TelegramThread, TelegramLogin, TelegramSent, TelegramStatus, TextLink } from '../../shared/telegram.ts';
 import type { LetterMeeting, MailAnswer, MailAudit, MailCheck, MailOffer, MailProgress, MailQuestion, MailQuestions, MailRef, MailSearch, MailThread, SavedLetter, VacancyEmail } from '../../shared/mail.ts';
@@ -50,14 +50,12 @@ export interface AnalyzeResponse extends PostProcessed {
   apart?: string;
 }
 
-export interface Application extends Markable {
+export interface Application extends Markable, Companies {
   folder: string;
   /** The folder is not on the disk yet: made with the resume. */
   noFolder?: true;
   createdAt: string;
   company: string;
-  /** Its other names, by hand (`companiesOf`, shared/company.ts). */
-  companies?: string[];
   /** By hand; without it, the analysis's. */
   location?: string;
   title: string;
@@ -77,6 +75,8 @@ export interface Application extends Markable {
   urls?: string[];
   /** The one shown everywhere; older copies and a waiting "sent" mark have none (then the first of `urls`). */
   mainUrl?: MainUrl;
+  /** One of `urls` the user picked over it. */
+  pickedUrl?: string;
   /** The analysis the resume was made from. */
   cvSessionId?: string;
   notes?: Note[];

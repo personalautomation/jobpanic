@@ -66,14 +66,7 @@ export function setMainUrl(folder: string, app: Application, sessionsDir: string
   const pages = savedSessions(sessionsDir)
     .filter((s) => app.sessionIds.includes(s.id))
     .map((s) => ({ id: s.id, url: s.address, sourceOf: s.sourceOf, source: readSource(path.join(sessionsDir, s.id)), apart: s.apart }));
-  let main = chooseMainUrl(app, pages, formsOf(folder));
-  // The user's pick stays, while it is one of the vacancy's addresses; an original confirmed after it is listed all the same.
-  const picked = app.mainUrl?.why === 'user' && app.urls.includes(app.mainUrl.url) ? app.mainUrl : null;
-  if (picked) {
-    const original = main?.why === 'original' ? main.url : '';
-    if (original && picked.original !== undefined && picked.original !== original) listOriginal(folder, app, original);
-    main = { url: picked.url, why: 'user', original };
-  }
+  const main = chooseMainUrl(app, pages, formsOf(folder));
   if (JSON.stringify(main) === JSON.stringify(app.mainUrl)) return false;
   if (main) app.mainUrl = main;
   else delete app.mainUrl;

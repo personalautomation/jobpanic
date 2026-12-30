@@ -2,7 +2,7 @@
 // and the one without a folder joins the other's (`/sessions/:id/join`). The list is the dashboard's, from the browser.
 import { ErrorBanner } from './CopyForClaude.tsx';
 import { useState } from 'react';
-import { shareCompany } from '../../shared/company.ts';
+import { type Companies, shareCompany } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
 import { hostOf } from '../../shared/urls.ts';
 import { fmtDate, statusLabel } from './ApplicationInfo.tsx';
@@ -13,7 +13,7 @@ import { dashboard } from './engine-client.ts';
 import { loadSettings } from './settings.ts';
 
 /** `short`: a chip among the outcomes. */
-export function JoinVacancy({ id, ids, company, companies, short, onJoined }: { id: string; ids: string[]; company: string; companies?: string[]; short?: boolean; onJoined: (a: Application) => Promise<void> }) {
+export function JoinVacancy({ id, ids, names, short, onJoined }: { id: string; ids: string[]; names: Companies; short?: boolean; onJoined: (a: Application) => Promise<void> }) {
   const [all, setAll] = useState<Vacancy[] | null>(null);
   const [query, setQuery] = useState('');
   const load = useAction();
@@ -22,7 +22,7 @@ export function JoinVacancy({ id, ids, company, companies, short, onJoined }: { 
   const others = (all ?? []).filter((v) => !v.ids.some((x) => mine.has(x)) && v.id !== id);
   const searching = !!query.trim();
   const shown = others
-    .filter((v) => (searching ? foundBy(query, v) : shareCompany(v, { company, companies })))
+    .filter((v) => (searching ? foundBy(query, v) : shareCompany(v, names)))
     .slice(0, 30);
   if (!all)
     return (

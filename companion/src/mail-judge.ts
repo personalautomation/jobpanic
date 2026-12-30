@@ -1,5 +1,5 @@
 import { config } from '../../shared/config.ts';
-import { mentions, mentionsAnyName, namesGiven, shareCompany } from '../../shared/company.ts';
+import { mentions, mentionsCompany, namesGiven, shareCompany } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
 import { type MailRef, MAIL_KINDS, inTelegram, letterFacts } from '../../shared/mail.ts';
 import { addressKey, addressesIn, emailsIn, ownAddresses, asksOf } from '../../shared/mail-address.ts';
@@ -134,7 +134,7 @@ const sitesOf = (address: string) => emailsIn(address).flatMap((a) => {
 });
 const textOf = (letters: Letter[]) => letters.map((l) => [l.subject, l.text, ...[l.from, ...l.to].flatMap((a) => [a.replace(/[@.]/g, ' '), ...sitesOf(a)])].join('\n')).join('\n');
 const namesPosition = (text: string, { app }: ApplicationRef) => [app.title, app.position].some((t) => !!t && mentions(text, t));
-const namesCompany = (text: string, ref: ApplicationRef, words: Known['words']) => mentionsAnyName(text, ref.app) || mentions(text, words.get(ref) ?? '');
+const namesCompany = (text: string, ref: ApplicationRef, words: Known['words']) => mentionsCompany(text, ref.app) || mentions(text, words.get(ref) ?? '');
 const rivalsOf = (ref: ApplicationRef, apps: ApplicationRef[], sameAddress: ApplicationRef[]) =>
   apps.filter((a) => a !== ref && (sameAddress.includes(a) || shareCompany(a.app, ref.app)));
 

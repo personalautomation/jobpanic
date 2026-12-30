@@ -115,6 +115,7 @@ export const companiesOf = (of: Companies): string[] =>
 
 /** Whether two vacancies are of one company, by any of their names. */
 export const shareCompany = (a: Companies, b: Companies): boolean => {
+  if (!a.companies && !b.companies) return sameCompany(a.company ?? '', b.company ?? ''); // nearly every pair of the dashboard's: no lists made
   const names = companiesOf(b);
   return companiesOf(a).some((x) => names.some((y) => sameCompany(x, y)));
 };
@@ -133,17 +134,12 @@ export function mentions(text: string, words: string): boolean {
 /** "cambium" of Cambium Assessment; '' when it may be no name. Many are ordinary words (Global, First): see companion/src/mail-contacts.ts. */
 export const firstWord = (company: string): string => namesOf(company).main.split(' ')[0]!;
 
-/** Whether the text names the company, by its whole name without legal forms, or by its own abbreviation. */
-export function mentionsCompany(text: string, company: string): boolean {
-  const { main, short } = namesOf(company);
-  return mentions(text, main) || (!!short && mentions(text, short));
-}
-
 /**
- * Whether the text names the vacancy's company by any name given, each whole: of a site ("booking.com") never its first word,
- * which is in letters of every company.
+ * Whether the text names the company: by any name given, whole (without legal forms), or its own abbreviation. Of a site
+ * ("booking.com") never by its first word, which is in letters of every company.
  */
-export const mentionsAnyName = (text: string, of: Companies): boolean => namesGiven(of).some((c) => mentionsCompany(text, c));
+export const mentionsCompany = (text: string, of: Companies): boolean =>
+  namesGiven(of).map(namesOf).some(({ main, short }) => mentions(text, main) || (!!short && mentions(text, short)));
 
 /**
  * The applications sent to this company, the newest first; also those of these analyses (of the same vacancy in
