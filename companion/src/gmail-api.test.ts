@@ -132,5 +132,6 @@ it('lets no header be added through a subject', () => {
 
 it('reads an HTML letter with the addresses of its links', () => {
   expect(htmlText('<style>p{}</style><p>Your&nbsp;application</p><a class="b" href="https://hirify.me/applications/5">See&#33;</a>')).toBe('Your application\nSee! (https://hirify.me/applications/5)');
+  expect(htmlText('<p>candidatura n&atilde;o &Aacute;rea Dep&oacute;sitos &ccedil; &foo;</p>')).toBe('candidatura não Área Depósitos ç &foo;');
   expect(addresses('"Doe, Jane" <jane@acme.com>, b@c.de')).toEqual(['jane@acme.com', 'b@c.de']);
 });

@@ -79,7 +79,9 @@ function decode(data: string, type = ''): string {
   }
 }
 
-const ENTITIES: Record<string, string> = { nbsp: ' ', lt: '<', gt: '>', quot: '"', apos: "'", amp: '&', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', hellip: '…' };
+/** An entity of a letter with a mark: &atilde; = a + its mark. */
+const MARKS: Record<string, string> = { grave: '\u0300', acute: '\u0301', circ: '\u0302', tilde: '\u0303', uml: '\u0308', ring: '\u030a', caron: '\u030c', cedil: '\u0327' };
+const ENTITIES: Record<string, string> = { nbsp: ' ', lt: '<', gt: '>', quot: '"', apos: "'", amp: '&', ndash: '–', mdash: '—', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”', hellip: '…', bull: '•', middot: '·', euro: '€', pound: '£', ordf: 'ª', ordm: 'º', laquo: '«', raquo: '»', szlig: 'ß', copy: '©', reg: '®', trade: '™', zwnj: '', shy: '' };
 
 /** The text of an HTML letter, each link's address after its words (a letter's application is often named only there). */
 export const htmlText = (html: string): string =>
@@ -90,7 +92,10 @@ export const htmlText = (html: string): string =>
     .replace(/<(?:br|\/p|\/div|\/tr|\/li|\/h\d)\b[^>]*>/gi, '\n')
     .replace(/<[^>]+>/g, ' ')
     .replace(/&(?:#(\d+)|#x([\da-f]+)|(\w+));/gi, (e, d, x, name) => {
-      if (name) return ENTITIES[name.toLowerCase()] ?? e;
+      if (name) {
+        const [, base, mark] = name.match(/^([a-z])(grave|acute|circ|tilde|uml|ring|caron|cedil)$/i) ?? [];
+        return base ? (base + MARKS[mark.toLowerCase()]).normalize('NFC') : (ENTITIES[name.toLowerCase()] ?? e);
+      }
       const code = d ? Number(d) : parseInt(x, 16);
       return code <= 0x10ffff ? String.fromCodePoint(code) : e;
     })

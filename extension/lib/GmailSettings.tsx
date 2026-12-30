@@ -64,7 +64,7 @@ export function GmailSettings() {
         <li>{link('https://console.cloud.google.com/apis/library/gmail.googleapis.com', tr('Включите в нём Gmail API', 'Enable the Gmail API in it'))}.</li>
         <li>
           {link('https://console.cloud.google.com/auth/overview', tr('Настройте Google Auth Platform', 'Set up the Google Auth Platform'))}
-          {tr(': Audience «External», затем Audience → Publish app. Без публикации доступ пропадает каждые 7 дней. Проверка Google для себя не нужна.', ': Audience “External”, then Audience → Publish app. Unpublished, the access is lost every 7 days. For yourself Google’s verification is not needed.')}
+          {tr(': Audience «External», затем Audience → Publish app. Без публикации Google не пустит («Access blocked», 403), пока ваш адрес не добавлен там же в Test users, и доступ будет пропадать каждые 7 дней. Проверка Google (verification) для себя не нужна.', ': Audience “External”, then Audience → Publish app. Unpublished, Google refuses the login (“Access blocked”, 403) until your address is added there under Test users, and the access is lost every 7 days. For yourself Google’s verification is not needed.')}
         </li>
         <li>{link('https://console.cloud.google.com/auth/clients', tr('Создайте клиент', 'Create a client'))}{tr(' типа «Desktop app» и вставьте его Client ID и Client secret.', ' of the type “Desktop app” and paste its Client ID and Client secret.')}</li>
         <li>{tr('Google предупредит, что приложение не проверено: это ваше приложение, Advanced → Go to…, и отметьте доступ к Gmail.', 'Google will warn that the app is not verified: it is your own, Advanced → Go to…, and tick the access to Gmail.')}</li>
