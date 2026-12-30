@@ -101,7 +101,7 @@ export async function finishLogin(query: { state?: string; code?: string; error?
   const known = readState().mailbox;
   if (known && addressKey(known) !== addressKey(email)) throw new Error(tr(`Вы вошли как ${email}, а письма вакансий — из ящика ${known}: подключите ещё раз и выберите его.`, `You signed in as ${email}, but the vacancies’ letters are of the mailbox ${known}: connect again and pick it.`));
   keep({ clientId: k.clientId, clientSecret: k.clientSecret, refreshToken: body.refresh_token, email });
-  // No check has named the mailbox yet (it does from the letters linked before it): this one is read from the start.
+  // No check has named the mailbox yet (it does from the Gmail links known before it): this one is read from the start.
   if (!known) changeState((s) => { delete s.until; delete s.workLabel; });
   return email;
 }
