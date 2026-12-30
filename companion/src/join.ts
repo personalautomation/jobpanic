@@ -2,7 +2,7 @@
 // page, a recruiter's post) joined by hand. The one without a folder joins the folder of the other: its analyses and
 // their addresses go into that application, so every page of it finds that folder and its status. Of two folders (the
 // user's decision, 2026-12-16) the one of the page joined becomes a duplicate of the other (`duplicateOf`, in no list):
-// what is tracked goes to the other (analyses, addresses and letters move; notes, Telegram, marks the other has not; its
+// what is tracked goes to the other (analyses, addresses and letters move; notes, Telegram, the company's names; marks, a location and a main link by hand the other has not; its
 // resume and cover letter copied when the other has none); its forms and files stay with it. Removing the vacancy moves its duplicates' folders along (remove.ts).
 import { isNamed, namesGiven, sameCompany } from '../../shared/company.ts';
 import { matchAddress } from '../../shared/match.ts';
@@ -95,8 +95,7 @@ export function joinFolders(main: ApplicationRef, dup: ApplicationRef, sessionsD
       a.sessionIds = joined(a.sessionIds, d.sessionIds)!;
       if (a.location === undefined && d.location !== undefined) a.location = d.location;
       if (d.mainUrl?.why === 'user' && a.mainUrl?.why !== 'user') a.mainUrl = d.mainUrl;
-      a.companies = joined(a.companies, d.companies);
-      addName(a, d.company);
+      for (const c of namesGiven(d)) addName(a, c);
       a.urls = joined(a.urls, d.urls, (u) => canonicalUrl(u) || u)!;
       a.mail = joined(a.mail, d.mail, (m) => m.id)?.sort((x, y) => x.date.localeCompare(y.date));
       a.emails = joined(a.emails, d.emails, (e) => e.address.toLowerCase());
@@ -120,7 +119,7 @@ export function joinFolders(main: ApplicationRef, dup: ApplicationRef, sessionsD
       a.outcome ??= d.outcome;
       a.turn ??= d.turn;
       a.interviewRounds ??= d.interviewRounds;
-      for (const k of ['companies', 'mail', 'emails', 'emailsRemoved', 'notes', 'emailDrafts', 'meetings'] as const) if (a[k] === undefined) delete a[k];
+      for (const k of ['mail', 'emails', 'emailsRemoved', 'notes', 'emailDrafts', 'meetings'] as const) if (a[k] === undefined) delete a[k];
       setMainUrl(main.folder, a, sessionsDir);
     });
   });

@@ -272,7 +272,7 @@ function Vacancy() {
       <Marks v={v} state={state} target={target} onChange={(application) => (setV({ ...v, application }), here && void load())} reload={() => void load()} setMarkTo={setMarkTo}
         join={here && !hold.held ? <JoinVacancy id={ID} ids={vacancyIds} company={v.company} companies={a?.companies} short onJoined={async (application) => (storeApplication(application), await load())} /> : null} />
       {DECIDE && (
-        <DecisionBar id={ID} ids={vacancyIds} urls={markLinks(v)} company={v.company} online={here} onApp={() => void load()} hold={hold} />
+        <DecisionBar id={ID} ids={vacancyIds} urls={markLinks(v)} company={v.company} companies={a?.companies} online={here} onApp={() => void load()} hold={hold} />
       )}
       {DECIDE && hold.free && <div className="banner small">{tr('Ответ есть: эту вкладку можно закрыть.', 'Answered: this tab can be closed.')}</div>}
       {error && (!offline || off) && <ErrorBanner message={error} />}

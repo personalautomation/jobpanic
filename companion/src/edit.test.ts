@@ -39,7 +39,8 @@ it('keeps the other names of the company, the location and the main link picked 
   expect(() => editVacancy(ref(), sessions, { mainUrl: 'https://nowhere.com/' })).toThrow();
   expect(() => editVacancy(ref(), sessions, { companies: ['Our client'] })).toThrow(/Our client/);
   expect(() => editVacancy(ref(), sessions, { companies: ['https://boards.greenhouse.io/acme'] })).toThrow(/greenhouse/);
-  expect(editVacancy(ref(), sessions, { companies: ['https://jobs.alteos.com/en', 'Booking.com'] }).companies).toEqual(['alteos.com', 'Booking.com']);
+  expect(() => editVacancy(ref(), sessions, { companies: ['hirify.me/jobs/1'] })).toThrow(/hirify/);
+  expect(editVacancy(ref(), sessions, { companies: ['www.alteos.com', 'J.P.Morgan', 'visma.no'] }).companies).toEqual(['alteos.com', 'J.P.Morgan', 'visma.no']);
   expect(editVacancy(ref(), sessions, { companies: [] }).companies).toBeUndefined();
 });
 

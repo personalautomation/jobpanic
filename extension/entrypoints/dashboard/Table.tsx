@@ -164,8 +164,13 @@ function Row({ v, online, waiting, onChanged, onCompany }: RowProps & { v: Vacan
       </td>
       <td className="company">
         <button className="linklike" title={tr('Показать все вакансии этой компании', 'Show all vacancies of this company')} onClick={() => onCompany(v)}>{v.company || '—'}</button>
-        {v.companies && <div className="muted sub">{v.companies.join(', ')}</div>}
-        {v.sameCompany > 0 && <div className="sub"><button className="linklike more" title={tr('Другие отклики в эту компанию', 'Other applications to this company')} onClick={() => onCompany(v)}>{applications(v.sameCompany)}</button></div>}
+        {(v.companies || v.sameCompany > 0) && (
+          <div className="muted sub">
+            {v.companies?.join(', ')}
+            {v.companies && v.sameCompany > 0 && ' · '}
+            {v.sameCompany > 0 && <button className="linklike more" title={tr('Другие отклики в эту компанию', 'Other applications to this company')} onClick={() => onCompany(v)}>{applications(v.sameCompany)}</button>}
+          </div>
+        )}
       </td>
       {/* One column (the user's decision, 2026-12-05): how it ended, else where it is; then what to do and the last event. */}
       <td className="state" title={stateHint(v)}>

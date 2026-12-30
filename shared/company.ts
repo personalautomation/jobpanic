@@ -51,7 +51,7 @@ export const wordsOf = (name: string): string[] =>
  * one is added only when it is met in a real vacancy. "& Company" is part of a name (McKinsey).
  */
 const UNSURE = new RegExp(
-  `(?<!\\p{L})(?:${[
+  `(?<!\\p{L}\\.?)(?:${[
     'не|нет|без|нда|наш\\p{L}*|(?:указан|назван|неизвестн|неназванн|скрыт|конфиденциал|аноним)\\p{L}*',
     '(?:компани|клиент|заказчик|работодател|фирм|стартап|агентств|крупн|ведущ|международн)\\p{L}*',
     'not|no|non|nda|n/a|our|via|behalf|undisclosed|unspecified|unnamed|unknown|confidential|anonymous|hidden|withheld|stealth',
@@ -109,15 +109,9 @@ export interface Companies {
 /** As given. */
 export const namesGiven = ({ company, companies = [] }: Companies): string[] => [company ?? '', ...companies].filter(Boolean);
 
-/** The site's own domain of a name that is a site's address, whatever its page or subdomain: "alteos.com" of https://jobs.alteos.com/en; else ''. */
-export function siteOf(name: string): string {
-  const parts = /^(?:https?:\/\/)?((?:[\p{L}\p{N}-]+\.)+\p{L}{2,})(?:[/?#:]\S*)?$/iu.exec(name.trim())?.[1]!.toLowerCase().split('.') ?? [];
-  return parts.slice(/^(?:com?|org|net)$/.test(parts.at(-2) ?? '') && parts.length > 2 ? -3 : -2).join('.');
-}
-
 /** Every name to compare with another company's whole name: a site among the user's is "alteos" too (not a short one: "x" of x.ai). */
 export const companiesOf = (of: Companies): string[] =>
-  [...namesGiven(of), ...(of.companies ?? []).map((c) => siteOf(c).split('.')[0]!).filter((x) => x.length >= 4)];
+  [...namesGiven(of), ...(of.companies ?? []).flatMap((c) => /^([\p{L}\p{N}-]{4,})\.(?:(?:com?|org|net)\.)?\p{L}{2,}$/iu.exec(c)?.[1] ?? [])];
 
 /** Whether two vacancies are of one company, by any of their names. */
 export const shareCompany = (a: Companies, b: Companies): boolean => {
@@ -146,11 +140,10 @@ export function mentionsCompany(text: string, company: string): boolean {
 }
 
 /**
- * Whether the text names the vacancy's company by any name given. A site only whole ("alteos com": the addresses in a letter are
- * read with spaces), never by its first word: "booking" of booking.com is in letters of every company.
+ * Whether the text names the vacancy's company by any name given, each whole: of a site ("booking.com") never its first word,
+ * which is in letters of every company.
  */
-export const mentionsAnyName = (text: string, of: Companies): boolean =>
-  namesGiven(of).some((c) => mentionsCompany(text, c)) || (of.companies ?? []).some((c) => mentions(text, siteOf(c).replaceAll('.', ' ')));
+export const mentionsAnyName = (text: string, of: Companies): boolean => namesGiven(of).some((c) => mentionsCompany(text, c));
 
 /**
  * The applications sent to this company, the newest first; also those of these analyses (of the same vacancy in

@@ -2,7 +2,7 @@ import { config } from '../../shared/config.ts';
 import { mentions, mentionsAnyName, namesGiven, shareCompany } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
 import { type MailRef, MAIL_KINDS, inTelegram, letterFacts } from '../../shared/mail.ts';
-import { addressKey, addressesIn, ownAddresses, asksOf } from '../../shared/mail-address.ts';
+import { addressKey, addressesIn, emailsIn, ownAddresses, asksOf } from '../../shared/mail-address.ts';
 import { isClosed } from '../../shared/marks.ts';
 import { errorText } from '../../shared/problems.ts';
 import { type Application, type ApplicationRef, updateApplication } from './applications.ts';
@@ -127,7 +127,12 @@ function judgePrompt(threads: Letter[][], apps: ApplicationRef[], known: Known, 
   return `APPLICATIONS\n${list.join('\n')}\n\n${texts.join('\n\n')}`;
 }
 
-const textOf = (letters: Letter[]) => letters.map((l) => [l.subject, l.text, ...[l.from, ...l.to].map((a) => a.replace(/[@.]/g, ' '))].join('\n')).join('\n');
+/** "mail.alteos.com" and "alteos.com" of anna@mail.alteos.com: a site is a company's name too. */
+const sitesOf = (address: string) => emailsIn(address).flatMap((a) => {
+  const parts = a.split('@')[1]!.split('.');
+  return parts.slice(1).map((_, i) => parts.slice(i).join('.'));
+});
+const textOf = (letters: Letter[]) => letters.map((l) => [l.subject, l.text, ...[l.from, ...l.to].flatMap((a) => [a.replace(/[@.]/g, ' '), ...sitesOf(a)])].join('\n')).join('\n');
 const namesPosition = (text: string, { app }: ApplicationRef) => [app.title, app.position].some((t) => !!t && mentions(text, t));
 const namesCompany = (text: string, ref: ApplicationRef, words: Known['words']) => mentionsAnyName(text, ref.app) || mentions(text, words.get(ref) ?? '');
 const rivalsOf = (ref: ApplicationRef, apps: ApplicationRef[], sameAddress: ApplicationRef[]) =>
