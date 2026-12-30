@@ -11,12 +11,14 @@ import type { TelegramLogin } from '../../../shared/telegram.ts';
 import { TelegramError, telegramChats, telegramLogin, telegramThreads, telegramLogout, telegramSender, telegramStatus } from '../telegram.ts';
 import { autoTelegram, caption, linkedUsernames, sendApplication, telegramContacts, vacancyFileText, vacancyLink } from '../telegram-send.ts';
 import { correspondence, letterOf, makeDraft, vacancyEmails } from '../mail-draft.ts';
-import { gmail } from '../gmail.ts';
+import { gmailOf } from '../gmail.ts';
+import { finishLogin, gmailStatus, loginLang, logoutGmail, startLogin } from '../gmail-auth.ts';
+import { inLang } from '../lang.ts';
 import { applicationOf } from '../cv.ts';
 import { saveAndCloseDocument } from '../word.ts';
 import { sessionDir } from '../sessions.ts';
-import { type Folders, rootDirOf, sessionsDirOf, inFolderOrder, closeSent, jsonOr400, fromTelegram, pageFolder, withWindowsFolder, bodyOf } from './common.ts';
-import { messageOf } from '../../../shared/problems.ts';
+import { type Folders, providerOf, rootDirOf, sessionsDirOf, inFolderOrder, closeSent, jsonOr400, fromTelegram, pageFolder, withWindowsFolder, bodyOf } from './common.ts';
+import { errorText, messageOf } from '../../../shared/problems.ts';
 import { metaOf } from '../session-docs.ts';
 
 /** The ticked recipients of a sending, its folder and the analysis's answer (telegramTarget). */
@@ -90,17 +92,18 @@ export function sendRoutes(app: Hono) {
    */
   for (const send of [false, true]) {
     app.post(`/sessions/:id/email/${send ? 'send' : 'draft'}`, jsonOr400(async (c) => {
-      const { to, ref, processed, offer } = await sending(c, tr('Не выбран ни один адрес.', 'No address is ticked.'));
-      const draft = await inFolderOrder(ref.folder, () => makeDraft(ref, processed, to, gmail, { send, before: () => saveAndClose(ref), offer }));
+      const { s, to, ref, processed, offer } = await sending(c, tr('Не выбран ни один адрес.', 'No address is ticked.'));
+      const draft = await inFolderOrder(ref.folder, () => makeDraft(ref, processed, to, gmailOf(providerOf(s)), { send, before: () => saveAndClose(ref), offer }));
       return send ? { draft, application: markSent(ref, draft.at) } : { draft };
     }));
   }
 
   /** The letters there are with the vacancy's e-mail addresses, shown under the "Send" button (reading only, nothing saved). */
   app.post('/sessions/:id/email/with', jsonOr400(async (c) => {
-    const { ref, processed, offer } = telegramTarget(await bodyOf<Folders>(c), c.req.param('id')!);
+    const s = await bodyOf<Folders>(c);
+    const { ref, processed, offer } = telegramTarget(s, c.req.param('id')!);
     const emails = vacancyEmails(processed, vacancyFileText(ref.folder), ref.app, offer).map((e) => e.address);
-    return { threads: emails.length ? await correspondence(emails, gmail, offer) : [] };
+    return { threads: emails.length ? await correspondence(emails, gmailOf(providerOf(s)), offer) : [] };
   }));
 
   /** Sends the application in Telegram to the ticked contacts; one that went out (confirmed) marks it sent, as its button. */
@@ -114,6 +117,22 @@ export function sendRoutes(app: Hono) {
   app.post('/telegram/status', jsonOr400(() => telegramStatus()));
   app.post('/telegram/login', jsonOr400(async (c) => telegramLogin((await c.req.json<{ login: TelegramLogin }>()).login)));
   app.post('/telegram/logout', jsonOr400(() => telegramLogout()));
+
+  /** The user's own access to Gmail (gmail-auth.ts, the settings): its state, the address of Google's login page, the end of it. */
+  app.post('/gmail/status', jsonOr400(async () => gmailStatus()));
+  app.post('/gmail/login', jsonOr400(async (c) => startLogin(await c.req.json())));
+  app.post('/gmail/logout', jsonOr400(() => logoutGmail()));
+  /** Google comes back here in the user's browser: a page for them to read. Its `state` says the login is ours. */
+  app.get('/gmail/callback', (c) => inLang(loginLang(), async () => {
+    const page = (text: string) => `<!doctype html><meta charset="utf-8"><title>JobPanic</title><body style="font:16px system-ui;margin:3em">${text.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</body>`;
+    try {
+      const email = await finishLogin(c.req.query());
+      return c.html(page(tr(`✅ Gmail подключён: ${email}. Вкладку можно закрыть.`, `✅ Gmail is connected: ${email}. You can close this tab.`)));
+    } catch (e) {
+      console.warn(`gmail: not connected: ${errorText(e)}`);
+      return c.html(page(messageOf(e)), 400);
+    }
+  }));
 
   /** The latest messages with those of the vacancy's contacts named in `to`, shown under the "Send" button (reading only, nothing saved). */
   app.post('/sessions/:id/telegram/with', jsonOr400(async (c) => {

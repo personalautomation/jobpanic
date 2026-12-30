@@ -9,7 +9,7 @@ import type { Settings } from './routes/common.ts';
 
 export type SavedSettings = Settings & { uiLanguage: Lang; hirifyKey: string };
 
-const FILE = path.join(os.homedir(), '.config', 'jobpanic', 'settings.json');
+export const FILE = path.join(os.homedir(), '.config', 'jobpanic', 'settings.json');
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 
 /** Only what the work here needs. */

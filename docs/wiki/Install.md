@@ -34,8 +34,8 @@ Without the companion the resume, Word, Gmail and Telegram buttons stay unavaila
    `C:\Users\<you>\Downloads\JobPanic\extension`).
 5. In the wizard choose the key or **Subscription**, check the companion. Put each master resume into its folder:
    `Downloads\JobPanic\masterCV\<template folder>\` (one `.docx` in each).
-6. The Gmail check runs Claude Code in WSL with your Claude's Gmail connector: Claude Code must be logged in with your
-   claude.ai account (the connector is not there with a Console API key), even when the extension uses an API key.
+6. Gmail (optional). With an API key: connect it on the settings' Access tab with a Google client of your own (the steps are there).
+   With the subscription: the check runs Claude Code in WSL with your Claude's Gmail connector, logged in with your claude.ai account.
 7. Telegram (optional) needs its bridge built once: `companion/tg-bridge/build.sh` (apt packages and 20–40 minutes, see
    [docs/telegram.md](https://github.com/personalautomation/jobpanic/blob/main/docs/telegram.md)); then log in on the settings' Access tab.
 

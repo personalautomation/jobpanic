@@ -13,7 +13,7 @@ import { once } from '../../shared/once.ts';
 import { sumCosts } from '../../shared/price.ts';
 import { errorText, messageOf } from '../../shared/problems.ts';
 import { type ApplicationRef, readApplication, listApplications, shownSession, updateApplication } from './applications.ts';
-import { GMAIL_MODEL, gmail } from './gmail.ts';
+import { GMAIL_MODEL, gmailOf } from './gmail.ts';
 import { type LlmSettings, runStructured } from './llm.ts';
 import { contactsIn, ownWords, readTexts, saveEmails, withAddress } from './mail-contacts.ts';
 import { type Judgement, type Letter, type MailDeps, addOffer, briefly, changeState, knownMailbox, offerOf, ownOf, pair, readState, shown, toLabel, workAddresses } from './mail-state.ts';
@@ -35,7 +35,7 @@ const THREADS_PER_RUN = 6;
 const RULES = 3;
 
 export const mailDeps = (s: LlmSettings, sessionsDir: string): MailDeps => ({
-  gmail,
+  gmail: gmailOf(s.provider),
   sessionsDir,
   ask: (system, user, schema) => runStructured({ ...s, model: GMAIL_MODEL }, system, user, schema, { effort: 'medium' }),
   now: () => new Date(),

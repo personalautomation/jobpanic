@@ -1,4 +1,5 @@
-// Gmail through its connector in Claude (MCP): the companion has no access to Gmail of its own. `claude -p` only makes
+// Gmail through its connector in Claude (MCP), with the provider `subscription`; with `api` Gmail's own API (gmail-api.ts), `gmailOf`
+// says which. Here the companion has no access to Gmail of its own. `claude -p` only makes
 // the calls it is told to. What they return is taken from the tool results in its output, never from the model's
 // words: without the tool it makes up calls and answers. Letters are written by strangers, so each run is given
 // one tool (an agent's list is the only one that also removes the tools of the other connectors, as sending mail),
@@ -14,10 +15,11 @@ import type { AuditEntry } from '../../shared/mail.ts';
 import { withLog } from '../../shared/problems.ts';
 import { rawCost, sumCosts } from '../../shared/price.ts';
 import { timed } from './perf.ts';
-import { CLI_WORKDIR, runClaude } from './llm.ts';
+import { gmailApi } from './gmail-api.ts';
+import { CLI_WORKDIR, type LlmSettings, runClaude } from './llm.ts';
 
-type GmailTool = 'search_threads' | 'get_thread' | 'trash_message' | 'list_labels' | 'create_label' | 'label_message' | 'create_draft' | 'send_message' | 'download_gmail_attachment';
-type Input = Record<string, string | number | boolean | string[] | Record<string, string>[]>;
+export type GmailTool = 'search_threads' | 'get_thread' | 'trash_message' | 'list_labels' | 'create_label' | 'label_message' | 'create_draft' | 'send_message' | 'download_gmail_attachment';
+export type Input = Record<string, string | number | boolean | string[] | Record<string, string>[]>;
 /** One call's result: what the tool returned, or why there is none (`lost`: the call was made, its answer never came: it may be done). */
 export type Returned = { data: any } | { error: string; lost?: true };
 interface GmailRun {
@@ -175,6 +177,9 @@ async function runGmail(name: GmailTool, inputs: Input[]): Promise<ReturnType<ty
   if (!run.hasTool && !out.includes('"init"')) throw withLog(new Error(tr(`claude -p завершился с кодом ${code}: ${err.slice(0, 500)}`, `claude -p exited with code ${code}: ${err.slice(0, 500)}`)), `claude -p exited with code ${code}`);
   return run;
 }
+
+/** The user's choice "How to call Claude" holds for Gmail too (the user's decision, 2026-12-30): with `api` never the subscription, not even when Gmail is not connected. */
+export const gmailOf = (provider?: LlmSettings['provider']): Gmail => (provider === 'api' ? gmailApi : gmail);
 
 /** The recipients a call's input names (to, cc, bcc), in lower case, each once. */
 export const recipientsOf = (input: unknown): string[] => {

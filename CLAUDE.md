@@ -58,7 +58,7 @@ that makes it say other than the code does updates it in the same commit, as thi
 - `docs/earlier-applications.md` — Earlier applications to the same company, resume differences. Code: companion/src/cv-diff.ts, shared/company.ts.
 - `docs/original-posting.md` — Search for the original posting (ATS, boards, web search). Code: extension/lib/source.ts, boards.ts, original-job.ts.
 - `docs/forms.md` — Recorded application forms; forms prepared ahead (score > 50) and filled in. Code: extension/lib/forms.ts, form-recorder.ts, form-scan.ts, form-prep.ts, form-apply.ts, form-fill.ts, form-offer.ts, form-letter.ts, entrypoints/form-prep.ts, shared/forms.ts, shared/form-prep.ts.
-- `docs/mail.md` — Letters in Gmail: the check, matching letters to vacancies, marks, trash and labels, the audit, linking by hand. Code: companion/src/mail*.ts, gmail.ts, audit.ts, shared/mail*.ts, entrypoints/dashboard/Audit.tsx.
+- `docs/mail.md` — Letters in Gmail: the check, matching letters to vacancies, marks, trash and labels, the audit, linking by hand. Code: companion/src/mail*.ts, gmail.ts (by the subscription), gmail-api.ts and gmail-auth.ts (with an API key), audit.ts, shared/mail*.ts, entrypoints/dashboard/Audit.tsx.
 - `docs/resume.md` — Resume tailoring in Word (tracked changes, templates, accept all) and the cover letter beside it. Code: companion/src/cover-letter.ts, extension/lib/CoverLetter.tsx, companion/src/cv.ts, docx-xml.ts, word.ts, pdf-follow.ts, rules/cv-tailoring.json.
 - `docs/mobile.md` — The phone: the extension's pages built as a website (`extension/web/`, `ON_PHONE`), served by the companion at `/app/` through `tailscale serve`, the share target, what the phone does instead of Word, forms and Claude for Windows. Code: extension/web/*, lib/platform.ts, lib/CvUpload.tsx, companion/src/phone.ts, onedrive.ts.
 - `docs/android.md` — The phone's own app: the icon checking Tailscale and the laptop, ✍ filling forms in Chrome through accessibility, the form link through it; the WebView planned. Code: android/ (build.sh), companion/src/phone.ts (`/app/jobpanic.apk`, `/android/dump`), FormsLine.tsx `formLink`.
@@ -173,7 +173,7 @@ Through Tailscale (the phone, docs/mobile.md) only the pinned login (`~/.config/
 companion's database (`session_text`: `cd companion && npm run export -- text <session id>`).
 The analysis's state is in the database too (`session_doc`, `npm run export`'s `sessions`): its meta (with `effort`; `durationMs` is the model call only;
 `prompt` its fingerprint, `ahead` made for the Hirify queue), `shown.json` (when one made ahead was shown to the user), the original posting found
-(`source.json`, `source-web.json`), Hirify's reveal (`hirify.json`). Follow-up chats run in Claude for Windows (the `claude://code/new?folder=C:\...` link; it ignores
+(`source.json`, `source-web.json`), Hirify's reveal (`hirify.json`). Follow-up chats run, with the provider `api`, in Claude Code in the terminal with the user's key (`launch.ts`), else in Claude for Windows (the `claude://code/new?folder=C:\...` link; it ignores
 `\\wsl.localhost` folders; no `q=` prompt, since a prompt makes Desktop ask "Trust this workspace?" every time:
 the folder's `CLAUDE.md`, rewritten from the template on each click, says what to read first and where earlier chats are;
 opened through PowerShell `Process.Start`, not explorer.exe). Their transcripts: `/mnt/c/Users/<user>/.claude/projects/C--Users-<user>-OneDrive-JobPanic-sessions-<folder name (before 2026-12-18: -Downloads-) with non-alphanumerics as ->/*.jsonl`

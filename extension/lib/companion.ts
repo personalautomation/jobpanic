@@ -1,5 +1,6 @@
 import { MS_HEADER } from '../../shared/perf.ts';
 import { timed } from './perf.ts';
+import type { GmailStatus } from '../../shared/gmail.ts';
 import type { FormReply } from '../../shared/form-prep.ts';
 import { keepConfig, storedConfig } from './user-config.ts';
 import type { SavedTurn } from '../../shared/chat.ts';
@@ -281,7 +282,7 @@ export const folders = (s: Settings) => ({
 });
 
 const inSession = <T>(s: Settings, id: string, action: string, more: object = {}, timeoutMs?: number, wait?: boolean) =>
-  request<T>(s, `/sessions/${encodeURIComponent(id)}/${action}`, { ...folders(s), ...more }, getLang(), timeoutMs, wait);
+  request<T>(s, `/sessions/${encodeURIComponent(id)}/${action}`, { ...folders(s), provider: s.provider, ...more }, getLang(), timeoutMs, wait);
 
 /** A call the API refused to the browser (`reason`), made by the companion; when it is off, the user sees why it is needed. */
 export const insteadOfBrowser = <T>(reason: string | undefined, call: Promise<T>): Promise<T> =>
@@ -463,6 +464,11 @@ export const telegramStatus = (s: Settings) => request<TelegramStatus>(s, '/tele
 export const telegramLogin = (s: Settings, login: TelegramLogin) => request<TelegramStatus>(s, '/telegram/login', { login }, getLang(), TELEGRAM_MS);
 export const telegramLogout = (s: Settings) => request<TelegramStatus>(s, '/telegram/logout', {}, getLang(), TELEGRAM_MS);
 
+/** The user's own access to Gmail with the provider `api`, kept by the companion: its state, the address of Google's login page, the end of it. */
+export const gmailStatus = (s: Settings) => request<GmailStatus>(s, '/gmail/status', {}, getLang(), 15_000);
+export const gmailLogin = (s: Settings, client: { clientId?: string; clientSecret?: string }) => request<{ url: string }>(s, '/gmail/login', client, getLang(), 15_000);
+export const gmailLogout = (s: Settings) => request<GmailStatus>(s, '/gmail/logout', {}, getLang(), 30_000);
+
 /** The vacancy's Telegram contacts (those in its text, with the kind of each chat when signed in), and those already sent to. */
 export const telegramContacts = (s: Settings, id: string) =>
   inSession<{ contacts: TelegramContact[]; telegramError: string; sent: TelegramSent[]; caption: string; captionLink?: TextLink; emails: EmailContact[]; drafts: EmailDraft[]; letter: string; link: string }>(s, id, 'telegram', {}, TELEGRAM_MS);
@@ -536,7 +542,7 @@ export const telegramSend = (s: Settings, id: string, to: string[]) =>
 
 /** The disagreements with the model sent for review: the companion writes them into a folder of their own and opens Claude there. */
 export const reviewFeedback = (s: Settings, items: Feedback[]) =>
-  request<{ how: string; folder: string }>(s, '/feedback/review', { ...folders(s), items, target: s.continueTarget });
+  request<{ how: string; folder: string }>(s, '/feedback/review', { ...folders(s), provider: s.provider, items, target: s.continueTarget });
 
 /** A form the phone asked the laptop to fill in (companion/src/phone.ts `LaptopFill`). */
 export interface LaptopFill {

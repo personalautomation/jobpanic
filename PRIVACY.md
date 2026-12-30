@@ -18,6 +18,8 @@ On your own computer only:
   readable only by your user;
 - in WSL, when you sign in to Telegram: the session (`~/.local/share/jobpanic/tdlib`) and your app's api_id and api_hash
   (`~/.config/jobpanic/telegram.json`), readable only by your user. Never in the browser;
+- in WSL, when you connect Gmail with an API key: your Google client's id and secret, the access Google gave it and the mailbox's
+  address (`~/.config/jobpanic/gmail.json`), readable only by your user. Never in the browser; "Disconnect" revokes and deletes the access;
 - in WSL, the companion's database (`~/.local/state/jobpanic/jobpanic.db`): each vacancy's application (its links,
   analyses, status, notes) and text, the text of each analysed vacancy, the vacancies you removed (kept, hidden), the letters linked to vacancies or kept to be linked (their texts too), the recorded
   application forms (their pages' markup as files in the folder, `forms\`), the state of the letters' check and the journal of changes
@@ -53,7 +55,8 @@ To services you set up yourself:
   this computer. The Telegram contacts Hirify gives for a vacancy are kept with its analysis on your computer.
 - **Gmail**, only when you ask for it (✉, or the extension's icon or ↻ on a Gmail page), and, once a resume is accepted, a search
   of your earlier letters with the e-mail address the vacancy gives, to show them before you send: through your own Claude's
-  Gmail connector. JobPanic sends a letter only on your click: the application (your resume attached, the text shown
+  Gmail connector (with the subscription), or directly through Google's Gmail API with your own Google login (with an API key: the
+  companion asks Google itself, access `gmail.modify`; it also reads your name and signature there for the letters it writes). JobPanic sends a letter only on your click: the application (your resume attached, the text shown
   to you first) as a draft for you to send, or sent at once with "Send". Every change made in your mailbox (a label, a
   move to the trash, a draft, a letter sent) is written to a local journal you can read (🔍 Audit).
 - **Telegram**, only when you sign in to it in the settings: directly, with Telegram's own library (TDLib), as your own

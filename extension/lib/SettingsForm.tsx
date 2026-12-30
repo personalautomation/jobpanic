@@ -10,6 +10,7 @@ import { type Settings, loadSettings, saveSettings } from './settings.ts';
 import { companionUp, configFromCompanion, pushSettings } from './companion.ts';
 import { syncMemory } from './engine-client.ts';
 import { AheadStatus } from './AheadStatus.tsx';
+import { GmailSettings } from './GmailSettings.tsx';
 import { TelegramSettings } from './TelegramSettings.tsx';
 import { BUILT_IN_CONFIG, loadUserConfig, saveUserConfig, storedConfig } from './user-config.ts';
 import { Field, Flag, MailEditor, ProfileEditor, ResumesEditor } from './ConfigEditor.tsx';
@@ -288,8 +289,8 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
         </Field>
         <p className="hint">
           {tr(
-            'JobPanic ничего не собирает: нет аналитики, счётчиков и своих серверов. Всё хранится на вашем компьютере: в браузере и в корневой папке подач. Текст вакансии уходит только в Claude (по вашему ключу API или подписке), ключ Hirify только в Hirify и вашему companion на этом компьютере, письма Gmail читает ваш Claude, отклик в Telegram уходит только по вашей кнопке. Поиск первоисточника (вкладка «Почта и подачи») спрашивает открытые списки вакансий сайтов подбора по названию компании и открывает страницы-кандидаты в фоновых вкладках. Для вакансий с баллом выше 50 и тех, на которые вы откликаетесь (не LinkedIn), форма отклика готовится заранее: страница работодателя открывается в фоновой вкладке, её текст и вопросы формы с вашими «Ответами для форм», профилем и резюме уходят в Claude; форма заполняется, только когда вы откроете её с панелью, и никогда не отправляется сама.',
-            'JobPanic collects nothing: no analytics, no counters, no servers of its own. Everything is stored on your computer: in the browser and in the applications root folder. The vacancy text goes only to Claude (with your API key or subscription), the Hirify key only to Hirify and to your companion on this computer, Gmail letters are read by your own Claude, and an application in Telegram goes only on your click. The original posting search (tab “Mail and applications”) asks the public job lists of job sites by the company’s name and opens candidate pages in background tabs. For vacancies scoring above 50 and those you are applying to (not LinkedIn) the application form is prepared ahead: the employer’s page is opened in a background tab, its text and the form’s questions go to Claude with your “Answers for application forms”, profile and resumes; the form is filled in only when you open it with the panel, and never sent by itself.',
+            'JobPanic ничего не собирает: нет аналитики, счётчиков и своих серверов. Всё хранится на вашем компьютере: в браузере и в корневой папке подач. Текст вакансии уходит только в Claude (по вашему ключу API или подписке), ключ Hirify только в Hirify и вашему companion на этом компьютере, письма Gmail читает ваш Claude (с ключом API их берёт ваш companion через ваш вход в Google), отклик в Telegram уходит только по вашей кнопке. Поиск первоисточника (вкладка «Почта и подачи») спрашивает открытые списки вакансий сайтов подбора по названию компании и открывает страницы-кандидаты в фоновых вкладках. Для вакансий с баллом выше 50 и тех, на которые вы откликаетесь (не LinkedIn), форма отклика готовится заранее: страница работодателя открывается в фоновой вкладке, её текст и вопросы формы с вашими «Ответами для форм», профилем и резюме уходят в Claude; форма заполняется, только когда вы откроете её с панелью, и никогда не отправляется сама.',
+            'JobPanic collects nothing: no analytics, no counters, no servers of its own. Everything is stored on your computer: in the browser and in the applications root folder. The vacancy text goes only to Claude (with your API key or subscription), the Hirify key only to Hirify and to your companion on this computer, Gmail letters are read by your own Claude (with an API key your companion fetches them with your Google login), and an application in Telegram goes only on your click. The original posting search (tab “Mail and applications”) asks the public job lists of job sites by the company’s name and opens candidate pages in background tabs. For vacancies scoring above 50 and those you are applying to (not LinkedIn) the application form is prepared ahead: the employer’s page is opened in a background tab, its text and the form’s questions go to Claude with your “Answers for application forms”, profile and resumes; the form is filled in only when you open it with the panel, and never sent by itself.',
           )}
         </p>
       </>
@@ -299,8 +300,8 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
         <Field
           label={tr('Как вызывать Claude', 'How to call Claude')}
           help={tr(
-            'Ключ API: анализ работает и без companion, оплата за токены. Подписка: анализ делает companion через claude -p, без отдельной оплаты.',
-            'API key: the analysis works without the companion, paid per token. Subscription: the companion makes the analysis with claude -p, at no extra cost.',
+            'Ключ API: всё идёт по ключу, подписка не используется; анализ работает и без companion, оплата за токены. Почте нужен свой вход в Google (ниже). Подписка: анализ и почту делает companion через claude -p, без отдельной оплаты.',
+            'API key: everything goes by the key, the subscription is not used; the analysis works without the companion, paid per token. Mail needs its own Google login (below). Subscription: the companion does the analysis and the mail with claude -p, at no extra cost.',
           )}
         >
           <select value={s.provider} onChange={(e) => set('provider', e.target.value as Settings['provider'])}>
@@ -339,12 +340,16 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
             </button>
           </div>
         </Field>
-        <Field label={tr('Где продолжать диалог', 'Where to continue the chat')} help={tr('Куда открывается «Продолжить в Claude» для правки правил по анализу.', 'Where “Continue in Claude” opens, to change the rules after an analysis.')}>
-          <select value={s.continueTarget} onChange={(e) => set('continueTarget', e.target.value as Settings['continueTarget'])}>
-            <option value="desktop">{tr('Claude для Windows (вкладка Code)', 'Claude for Windows (Code tab)')}</option>
-            <option value="terminal">{tr('Windows Terminal (Claude Code в WSL)', 'Windows Terminal (Claude Code in WSL)')}</option>
-          </select>
-        </Field>
+        {s.provider === 'api' ? (
+          <p className="hint">{tr('«Продолжить в Claude» открывает Claude Code в Windows Terminal с этим ключом: Claude для Windows работает только по подписке.', '“Continue in Claude” opens Claude Code in Windows Terminal with this key: Claude for Windows works only by the subscription.')}</p>
+        ) : (
+          <Field label={tr('Где продолжать диалог', 'Where to continue the chat')} help={tr('Куда открывается «Продолжить в Claude» для правки правил по анализу.', 'Where “Continue in Claude” opens, to change the rules after an analysis.')}>
+            <select value={s.continueTarget} onChange={(e) => set('continueTarget', e.target.value as Settings['continueTarget'])}>
+              <option value="desktop">{tr('Claude для Windows (вкладка Code)', 'Claude for Windows (Code tab)')}</option>
+              <option value="terminal">{tr('Windows Terminal (Claude Code в WSL)', 'Windows Terminal (Claude Code in WSL)')}</option>
+            </select>
+          </Field>
+        )}
         <Field
           label={tr('API-ключ Hirify', 'Hirify API key')}
           help={
@@ -453,6 +458,9 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
     ),
   };
 
+  // Google's login comes back to the companion on the laptop: not from the phone.
+  const gmail = s.provider === 'api' && !ON_PHONE && <GmailSettings />;
+
   if (wizard) {
     const steps: [title: string, body: ReactNode][] = [
       [tr('Язык', 'Language'), <>{language}<p className="hint">{tr('Мастер проведёт по главному: как вызывать Claude, кто вы, ваши вопросы к вакансии и ваши резюме. Всё можно поменять потом в настройках.', 'The wizard walks through the essentials: how to call Claude, who you are, your questions to a vacancy and your resumes. All of it can be changed later in the settings.')}</p></>],
@@ -510,6 +518,7 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
             </ul>
           )}
         </form>
+        {step === 1 && gmail}
         {step === 1 && <TelegramSettings />}
       </div>
     );
@@ -546,6 +555,7 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
         )}
       </form>
       {/* Its own buttons act at once, outside the form's Save. */}
+      {tab === 'access' && gmail}
       {tab === 'access' && <TelegramSettings />}
     </div>
   );

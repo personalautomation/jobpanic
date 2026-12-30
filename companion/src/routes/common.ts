@@ -18,6 +18,7 @@ import { DEFAULT_ROOT_DIR, DEFAULT_SESSIONS_DIR, toLinuxPath, toWindowsPath } fr
 import { applicationOf, ensureApplication } from '../cv.ts';
 import { closeDocument, closeFolderWindows } from '../word.ts';
 import type { LlmSettings } from '../llm.ts';
+import { savedSettings } from '../saved-settings.ts';
 import { isSessionId } from '../sessions.ts';
 import { metaOf } from '../session-docs.ts';
 
@@ -26,9 +27,12 @@ export interface Folders {
   rootDir?: string;
   masterCvDir?: string;
   positionMinKeywords?: number;
+  /** How Claude is called, for what depends on it beside the model: Gmail, the chat in Claude. */
+  provider?: LlmSettings['provider'];
 }
 
-export interface Settings extends LlmSettings, Folders {
+export interface Settings extends Folders, LlmSettings {
+  provider: LlmSettings['provider'];
   /** Model for the web search step (falls back to `model`). */
   sourceModel?: string;
 }
@@ -38,6 +42,9 @@ export const minKeywordsOf = (s?: Folders) => {
   const n = Number(s?.positionMinKeywords);
   return s?.positionMinKeywords != null && Number.isFinite(n) ? n : 15;
 };
+
+/** The provider of the request; a page of an older build names none: the settings kept. */
+export const providerOf = (s?: Folders) => s?.provider ?? savedSettings()?.provider;
 
 /** The root of the request, which must be the database's (store.ts, `ownRoot`). */
 export const rootDirOf = (s?: Folders) => ownRoot(rootPathOf(s));
