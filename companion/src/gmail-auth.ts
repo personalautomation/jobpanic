@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { type GmailStatus, gmailPlace } from '../../shared/gmail.ts';
 import { type Lang, getLang, tr } from '../../shared/i18n.ts';
+import { messageOf } from '../../shared/problems.ts';
 import { PORT } from './config.ts';
 
 const FILE = path.join(os.homedir(), '.config', 'jobpanic', 'gmail.json');
@@ -46,21 +47,21 @@ const notConnected = () =>
 
 // ---- The login
 
-let login: { state: string; verifier: string; lang: Lang; at: number } | null = null;
+let login: { client: Kept; state: string; verifier: string; lang: Lang; at: number } | null = null;
 
-/** Keeps the client when one is given; the address of Google's page to open. */
+/** The address of Google's page to open, for the client given, else the one kept. A given one replaces a working access only once its login succeeds. */
 export function startLogin(given: { clientId?: unknown; clientSecret?: unknown }): { url: string } {
   const clientId = typeof given.clientId === 'string' ? given.clientId.trim() : '';
   const clientSecret = typeof given.clientSecret === 'string' ? given.clientSecret.trim() : '';
   if (clientId) {
     if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(clientId)) throw new Error(tr('Это не Client ID: он кончается на .apps.googleusercontent.com.', 'This is not a Client ID: it ends in .apps.googleusercontent.com.'));
     if (!clientSecret) throw new Error(tr('Нужен и Client secret.', 'The Client secret is needed too.'));
-    keep({ clientId, clientSecret });
+    if (!kept()?.refreshToken) keep({ clientId, clientSecret });
   }
-  const k = kept();
+  const k = clientId ? { clientId, clientSecret } : kept();
   if (!k) throw notConnected();
   const verifier = crypto.randomBytes(48).toString('base64url');
-  login = { state: crypto.randomBytes(24).toString('base64url'), verifier, lang: getLang(), at: Date.now() };
+  login = { client: k, state: crypto.randomBytes(24).toString('base64url'), verifier, lang: getLang(), at: Date.now() };
   const url = new URL('https://accounts.google.com/o/oauth2/v2/auth');
   url.search = new URLSearchParams({
     client_id: k.clientId, redirect_uri: REDIRECT, response_type: 'code', scope: SCOPE, state: login.state,
@@ -74,7 +75,9 @@ export function startLogin(given: { clientId?: unknown; clientSecret?: unknown }
 export const loginLang = (): Lang => login?.lang ?? 'ru';
 
 async function token(params: Record<string, string>): Promise<{ status: number; body: any }> {
-  const r = await fetch(TOKEN_URL, { method: 'POST', body: new URLSearchParams(params), signal: AbortSignal.timeout(30_000) });
+  const r = await fetch(TOKEN_URL, { method: 'POST', body: new URLSearchParams(params), signal: AbortSignal.timeout(30_000) }).catch((e) => {
+    throw new Error(tr(`Google не отвечает: ${messageOf(e)}`, `Google does not answer: ${messageOf(e)}`));
+  });
   return { status: r.status, body: await r.json().catch(() => ({})) };
 }
 
@@ -84,15 +87,15 @@ export async function finishLogin(query: { state?: string; code?: string; error?
   if (!mine || !query.state || query.state !== mine.state || Date.now() - mine.at > LOGIN_MS)
     throw new Error(tr('Этот вход не начат из настроек JobPanic или устарел: нажмите «Подключить Gmail» ещё раз.', 'This login was not started from JobPanic’s settings, or is too old: press “Connect Gmail” again.'));
   login = null;
-  const k = kept();
-  if (!k || !query.code) throw new Error(tr('Google не дал доступ', 'Google gave no access') + (query.error ? ` (${query.error.slice(0, 60)})` : '') + '.');
+  const k = mine.client;
+  if (!query.code) throw new Error(tr('Google не дал доступ', 'Google gave no access') + (query.error ? ` (${query.error.slice(0, 60)})` : '') + '.');
   const { status, body } = await token({ client_id: k.clientId, client_secret: k.clientSecret, code: query.code, code_verifier: mine.verifier, grant_type: 'authorization_code', redirect_uri: REDIRECT });
   if (!body.refresh_token || !body.access_token) throw new Error(tr('Google не выдал доступ', 'Google issued no access') + `: ${status} ${String(body.error ?? '')}`);
   if (!String(body.scope ?? '').split(' ').includes(SCOPE)) throw new Error(tr('Не отмечен доступ к Gmail на странице Google: подключите ещё раз и отметьте его.', 'Access to Gmail was not ticked on Google’s page: connect again and tick it.'));
   const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/profile', { headers: { authorization: `Bearer ${body.access_token}` }, signal: AbortSignal.timeout(30_000) });
   if (!r.ok) throw new Error(tr(`Gmail API не отвечает (${r.status}): включите Gmail API в проекте Google Cloud и подключите ещё раз.`, `Gmail API does not answer (${r.status}): enable the Gmail API in the Google Cloud project and connect again.`));
   const email = String(((await r.json()) as { emailAddress?: string }).emailAddress ?? '');
-  keep({ ...k, refreshToken: body.refresh_token, email });
+  keep({ clientId: k.clientId, clientSecret: k.clientSecret, refreshToken: body.refresh_token, email });
   return email;
 }
 

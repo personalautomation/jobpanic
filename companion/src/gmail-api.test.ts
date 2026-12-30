@@ -39,8 +39,8 @@ it('is taken with the provider api, the connector with the subscription', () => 
   expect(gmailOf()).toBe(gmail);
 });
 
-it('reads a thread as the check needs it, without its letters in the trash', async () => {
-  answer = () => json({ messages: [letter('a'), letter('b', { labelIds: ['TRASH'] })] });
+it('reads a thread as the check needs it, without its letters in the trash and its drafts', async () => {
+  answer = () => json({ messages: [letter('a'), letter('b', { labelIds: ['TRASH'] }), letter('c', { labelIds: ['DRAFT'] })] });
   const { results, costUsd } = await gmailApi('get_thread', [{ threadId: 't' }]);
   expect(costUsd).toBe(0);
   expect(readThread((results[0] as any).data)).toEqual([{
@@ -50,12 +50,26 @@ it('reads a thread as the check needs it, without its letters in the trash', asy
   }]);
 });
 
+it('reads a long text that comes apart from its letter', async () => {
+  answer = (url) => (url.includes('/attachments/') ? json({ data: b64('Long') }) : json({ messages: [letter('a', { payload: { mimeType: 'text/plain', body: { attachmentId: 'T1' } } })] }));
+  expect((await gmailApi('get_thread', [{ threadId: 't' }])).results).toMatchObject([{ data: { messages: [{ plaintextBody: 'Long' }] } }]);
+});
+
+it('waits out Gmail’s limit of a minute', async () => {
+  vi.useFakeTimers();
+  answer = (_, n) => (n <= 7 ? json({ error: { message: 'User Rate Limit Exceeded', errors: [{ reason: 'userRateLimitExceeded' }] } }, 403) : json({ labels: [] }));
+  const run = gmailApi('list_labels', [{}]);
+  await vi.runAllTimersAsync();
+  vi.useRealTimers();
+  expect((await run).results).toEqual([{ data: { labels: [] } }]);
+});
+
 it('gives a search the newest letters of each thread and their number', async () => {
   answer = (url) => (url.startsWith('/threads?') ? json({ threads: [{ id: 't' }] }) : json({ messages: ['1', '2', '3', '4', '5', '6'].map((i) => letter(i)) }));
   const { results } = await gmailApi('search_threads', [{ query: 'after:2026/12/01', pageSize: 50 }]);
   const [t] = (results[0] as any).data.threads;
   expect([t.id, t.messageCount, t.messages.map((m: any) => m.id)]).toEqual(['t', 6, ['2', '3', '4', '5', '6']]);
-  expect(new URLSearchParams(asked[0]!.url.split('?')[1]).get('q')).toBe('-in:trash after:2026/12/01');
+  expect(new URLSearchParams(asked[0]!.url.split('?')[1]).get('q')).toBe('-in:trash -in:drafts after:2026/12/01');
 });
 
 it('keeps the results in order, a refused one an error of its own', async () => {

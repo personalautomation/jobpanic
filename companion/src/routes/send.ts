@@ -93,8 +93,11 @@ export function sendRoutes(app: Hono) {
   for (const send of [false, true]) {
     app.post(`/sessions/:id/email/${send ? 'send' : 'draft'}`, jsonOr400(async (c) => {
       const { s, to, ref, processed, offer } = await sending(c, tr('Не выбран ни один адрес.', 'No address is ticked.'));
-      if (providerOf(s) === 'api') await accessToken(); // not connected: said before Word saves and closes the resume
-      const draft = await inFolderOrder(ref.folder, () => makeDraft(ref, processed, to, gmailOf(providerOf(s)), { send, before: () => saveAndClose(ref), offer }));
+      const before = async () => {
+        if (providerOf(s) === 'api') await accessToken(); // not connected: said (and journaled) before Word saves and closes the resume
+        await saveAndClose(ref);
+      };
+      const draft = await inFolderOrder(ref.folder, () => makeDraft(ref, processed, to, gmailOf(providerOf(s)), { send, before, offer }));
       return send ? { draft, application: markSent(ref, draft.at) } : { draft };
     }));
   }

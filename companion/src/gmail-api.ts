@@ -15,13 +15,15 @@ const API = 'https://gmail.googleapis.com/gmail/v1/users/me';
 const IN_LIST = 5;
 const AT_ONCE = 5;
 const RETRIES = 4;
+/** Gmail's limit is of a minute (6000 units; a thread's list line is 40, a thread read whole 120): a long check waits it out, 2 minutes at most. */
+const LIMIT_RETRIES = 8;
 
 /** The request may have been carried out, its answer never came. */
 class Lost extends Error {}
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-/** `once`: a draft or a letter, never repeated unless Gmail refused it (each makes one more). */
+/** `once`: a draft, a letter or a new label, never repeated unless Gmail refused it (each makes one more). */
 async function call(where: string, body?: object, once = false): Promise<any> {
   for (let n = 0, renewed = false; ; n++) {
     const token = await accessToken(renewed && n === 1);
@@ -44,7 +46,7 @@ async function call(where: string, body?: object, once = false): Promise<any> {
     if (r.ok) return text ? JSON.parse(text) : {};
     if (r.status === 401 && !renewed) { renewed = true; n = 0; continue; }
     const limited = r.status === 429 || (r.status === 403 && /rateLimitExceeded|RATE_LIMIT_EXCEEDED/i.test(text));
-    if (n < RETRIES && (limited || (r.status >= 500 && !once))) { await pause(1000 * 2 ** n); continue; }
+    if (limited ? n < LIMIT_RETRIES : n < RETRIES && r.status >= 500 && !once) { await pause(Math.min(1000 * 2 ** n, 30_000)); continue; }
     let message = '';
     try {
       message = String(JSON.parse(text).error?.message ?? '');
@@ -97,6 +99,14 @@ export const htmlText = (html: string): string =>
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 
+/** A long text comes apart from its letter, as a file does: put in its place. */
+async function withTexts(m: Message): Promise<Message> {
+  for (const p of parts(m.payload))
+    if (/^text\/(plain|html)$/.test(p.mimeType ?? '') && !p.filename && p.body?.attachmentId && !p.body.data)
+      p.body.data = (await call(`/messages/${m.id}/attachments/${encodeURIComponent(p.body.attachmentId)}`)).data;
+  return m;
+}
+
 /** The letter's words: the plain text, else the HTML's. */
 function bodyOf(m: Message): string {
   const texts = (type: string) => parts(m.payload).filter((p) => p.mimeType === type && !p.filename && p.body?.data).map((p) => decode(p.body!.data!, header(p, 'Content-Type')));
@@ -129,18 +139,18 @@ const letterOf = (m: Message, whole: boolean) => ({
   ...(whole && { plaintextBody: bodyOf(m), attachments: attachmentsOf(m) }),
 });
 
-/** Letters in the trash are not there, as with the connector. */
-const alive = (t: { messages?: Message[] }): Message[] => (t.messages ?? []).filter((m) => !m.labelIds?.includes('TRASH'));
+/** Letters in the trash and drafts are not there, as with the connector: a draft is no letter, and must mark nothing. */
+const alive = (t: { messages?: Message[] }): Message[] => (t.messages ?? []).filter((m) => !m.labelIds?.some((l) => l === 'TRASH' || l === 'DRAFT'));
 const METADATA = `format=metadata&${['From', 'To', 'Cc', 'Subject'].map((h) => `metadataHeaders=${h}`).join('&')}`;
 
 async function search({ query, pageSize }: Input) {
-  const params = new URLSearchParams({ q: `-in:trash ${query}`, maxResults: String(pageSize ?? 50), includeSpamTrash: 'true' });
+  const params = new URLSearchParams({ q: `-in:trash -in:drafts ${query}`, maxResults: String(pageSize ?? 50), includeSpamTrash: 'true' });
   const found = ((await call(`/threads?${params}`)).threads ?? []) as { id: string }[];
   const threads = await inTurn(found, AT_ONCE, async ({ id }) => {
     const messages = alive(await call(`/threads/${id}?${METADATA}`));
     return { id, viewUrl: linkTo(id), messageCount: messages.length, messages: messages.slice(-IN_LIST).map((m) => letterOf(m, false)) };
   });
-  return { threads };
+  return { threads: threads.filter((t) => t.messageCount) };
 }
 
 async function attachment({ messageId, attachmentId }: Input): Promise<string> {
@@ -208,7 +218,7 @@ export function mimeOf(input: Input, { from = '', signature = '', answered }: { 
 
 async function write(input: Input, send: boolean) {
   const own = (((await call('/settings/sendAs')).sendAs ?? []) as { sendAsEmail: string; displayName?: string; signature?: string; isDefault?: boolean }[]).find((s) => s.isDefault);
-  const answered = input.replyToMessageId ? ((await call(`/messages/${input.replyToMessageId}?format=full`)) as Message) : undefined;
+  const answered = input.replyToMessageId ? await withTexts(await call(`/messages/${input.replyToMessageId}?format=full`)) : undefined;
   const from = own ? (own.displayName ? `${/^[\x20-\x7e]*$/.test(own.displayName) ? `"${own.displayName.replace(/["\\]/g, '')}"` : encoded(own.displayName)} <${own.sendAsEmail}>` : own.sendAsEmail) : '';
   const raw = Buffer.from(mimeOf(input, { from, signature: input.includeSignature ? own?.signature : '', answered })).toString('base64url');
   const message = { raw, ...(answered && { threadId: answered.threadId }) };
@@ -226,10 +236,10 @@ const labelled = (l: { id: string; name: string }) => ({ labelId: l.id, name: l.
 
 const TOOLS: Record<GmailTool, (i: Input) => Promise<unknown>> = {
   search_threads: search,
-  get_thread: async ({ threadId }) => ({ messages: alive(await call(`/threads/${threadId}?format=full`)).map((m) => letterOf(m, true)) }),
+  get_thread: async ({ threadId }) => ({ messages: (await inTurn(alive(await call(`/threads/${threadId}?format=full`)), 1, withTexts)).map((m) => letterOf(m, true)) }),
   download_gmail_attachment: attachment,
   list_labels: async () => ({ labels: ((await call('/labels')).labels ?? []).map(labelled) }),
-  create_label: async ({ displayName }) => labelled(await call('/labels', { name: displayName })),
+  create_label: async ({ displayName }) => labelled(await call('/labels', { name: displayName }, true)),
   label_message: ({ messageId, labelIds }) => call(`/messages/${messageId}/modify`, { addLabelIds: labelIds }),
   trash_message: ({ messageId }) => call(`/messages/${messageId}/trash`, {}),
   create_draft: (i) => write(i, false),

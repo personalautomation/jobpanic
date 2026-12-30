@@ -24,8 +24,8 @@ Without the companion the resume, Word, Gmail and Telegram buttons stay unavaila
 
 ## 2. Extension and the companion in WSL (Windows)
 
-1. Install WSL with Ubuntu (`wsl --install` in PowerShell) and, in Ubuntu, Node 22.18 or newer (it runs the TypeScript sources itself). For the subscription also
-   install Claude Code and log in (`claude`).
+1. Install WSL with Ubuntu (`wsl --install` in PowerShell) and, in Ubuntu, Node 22.18 or newer (it runs the TypeScript sources itself). Also install
+   Claude Code: for the subscription log in (`claude`); with an API key only “Continue in Claude” needs it.
 2. Download `jobpanic-companion-<version>.zip` from the [releases](https://github.com/personalautomation/jobpanic/releases)
    (or `git clone https://github.com/personalautomation/jobpanic`), unzip it in your Ubuntu home.
 3. In the unzipped folder: `npm install`, then `cd companion && npm install && npm run service:install`. The companion now

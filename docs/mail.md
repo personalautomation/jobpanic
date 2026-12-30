@@ -102,8 +102,8 @@ without the connector all the same is tried once more; a draft or a letter only 
 With the provider `api` none of that: `gmailOf` (gmail.ts) gives `companion/src/gmail-api.ts`, Gmail's own API with the user's Google login
 (the user's decision, 2026-12-30: with `api` nothing goes by the subscription, so an unconnected Gmail is an error, never a quiet fall back to it; wherever it shows, `MailError` of GmailHint.tsx puts the button «Подключить Gmail» beside it, known by `needsGmail`). Same calls, same answers, so
 the check, the audit and mail-draft.ts are the same; the ids are the same too. No model makes the calls: nothing is `unasked`, nothing costs. Reads, labels and the trash are
-tried again after a network error, a limit or a 5xx; a draft or a letter only when Gmail refused it (401, limit), and one without an answer is `lost`. It does itself what the connector did: up to 5 letters
-a thread in a search, no trash, the signature, the letter answered quoted. Login (`gmail-auth.ts`, `/gmail/*`, `GmailSettings.tsx`): a Google client of the
+tried again after a network error, a 5xx or Gmail's limit of a minute (6000 units, about 150 threads listed or 50 read whole: waited out, up to 2 minutes a request); a draft, a letter or a new label only when Gmail refused it (401, limit), and one without an answer is `lost`. It does itself what the connector did: up to 5 letters
+a thread in a search, no trash, no drafts, the signature, the letter answered quoted. Login (`gmail-auth.ts`, `/gmail/*`, `GmailSettings.tsx`): a Google client of the
 user's, type Desktop, PKCE, back to `http://localhost:7878/gmail/callback`; kept in `~/.config/jobpanic/gmail.json`. An app left in "Testing" loses the access every 7 days.
 Checked 2026-12-01 on a week of the real mailbox: 123 letters, 130 s, $0.05; again: 31 s, $0.01. To try changes, run `checkMail` with a copy of
 the database (`JOBPANIC_DB`, docs/storage.md) and a `gmail` that refuses `trash_message`. /mail/* errors are not in the journal in words (they can quote letters).

@@ -120,7 +120,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   the analysis's id, title, the part and its name, the score of the score's, the text selected, the answer, the comment) it is kept in
   `storage.local` (`lib/feedback.ts`, no companion needed). The button sends them all to `/feedback/review` (`companion/src/feedback.ts`):
   they go into `<sessions>\..\feedback\<date_time>\` (`feedback.md`, `feedback.json` with each analysis's session folder) with a
-  `CLAUDE.md` saying how to correct the rules, and Claude opens there as "Продолжить в Claude" does (`continueTarget`); the ones the
+  `CLAUDE.md` saying how to correct the rules, and Claude opens there as "Продолжить в Claude" does (`continueTarget`; with an API key the terminal); the ones the
   companion got are then forgotten in the browser.
   The user's own score (the user's request, 2026-12-27; `lib/MyScore.tsx`): a rim around the model's ring as a clock's face
   (`ScoreDial`), ten parts, a click on one gives 10–100, shown under the model's number («я 70»); a click on the centre opens the card as before, with
