@@ -1,4 +1,5 @@
 import { notMineAtAll } from '../../../shared/analysis.ts';
+import { namesGiven } from '../../../shared/company.ts';
 import { onDataChanged } from '../../lib/changes.ts';
 import { sentOf, useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { likelyAction, linkedByDuplicate } from '../../lib/likely.ts';
@@ -401,6 +402,6 @@ function PanelHold({ tabId, state, app, setLive, stateOf }: { tabId: number; sta
   // The model's "not mine at all" (q1 no) needs no answer, also before the browser has its row.
   const hold = useHold({ ids, urls, reopen: decidePage(d.sessionId), tabId, site, active: !notMineAtAll(d.result), known: app?.status === 'applied', changed: app });
   return (
-    <DecisionBar id={d.sessionId} ids={ids} urls={urls} company={d.result.vacancy.company} companies={app?.companies} online={state.link === 'ok'} canSend={state.link === 'ok' || state.link === 'offline'} onApp={(a) => setLive(d.sessionId, a)} hold={hold} repeat={linkedByDuplicate(d, state.page.url)} likely={likelyAction(d, stateOf(d.sessionId, d.clientId), app, state.at)} />
+    <DecisionBar id={d.sessionId} ids={ids} urls={urls} company={d.result.vacancy.company} companies={app ? namesGiven(app) : undefined} online={state.link === 'ok'} canSend={state.link === 'ok' || state.link === 'offline'} onApp={(a) => setLive(d.sessionId, a)} hold={hold} repeat={linkedByDuplicate(d, state.page.url)} likely={likelyAction(d, stateOf(d.sessionId, d.clientId), app, state.at)} />
   );
 }
