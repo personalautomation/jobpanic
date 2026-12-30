@@ -10,7 +10,7 @@ page it has read, before anything is sent (a tab still loading has its old addre
    (the address for applications, the user's decision 2026-12-15), not a list of new jobs, skips that: it is read, and labelled as about work even when it is linked to
    nothing; it decides no vacancy by itself (it is the user's own address, `ownOf`). jobs-noreply@linkedin.com is not a digest: it also answers applications.
 3. Haiku (the provider of the settings, no tools, letters as data) names the application and each letter's kind: received, rejected,
-   interview, other. Its choice is weighed by code (`weigh`, all the user's decisions). The company must be named: its whole name, or its first word when
+   interview, other. Its choice is weighed by code (`weigh`, all the user's decisions). The company must be named: its whole name (or another one the user gave it, `companies`, docs/dashboard.md), or its first word when
    no vacancy of another company has that word (`ownWords`: "cambium", but not "global" or "siemens"; no list of words to keep), in the letters or
    their addresses; then the model's "sure" or the time is enough (the position instead is not: a short, common one, "Project Manager", is named by other openings of the company and recruiters' offers too; the user's decision 2026-12-08). Time (`isNear`): the thread began from 5 minutes before to 10 minutes after "sent" was clicked
    (5 of the first 7 letters came up to a minute before the click). 56 of 72 applications were sent within 10 minutes of another one, so

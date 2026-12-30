@@ -7,7 +7,8 @@ user's decision); renamed job titles are shown. The template's lines at the time
 was edited after the copy. A resume that cannot be compared gives its reason, never an error of the analysis.
 Same company = `sameCompany` in `shared/company.ts`: the whole name without legal forms and "Group" at the end,
 or the other's abbreviation in brackets (BCG); never a part of the name, never a name that may be no name (`UNSURE`,
-a short list of words, not to be grown: when a match is not certain there must be none, the user's decision). When the
+a short list of words, not to be grown: when a match is not certain there must be none, the user's decision). The other names
+the user gave a vacancy (`companies`, docs/dashboard.md) count as its name (`shareCompany`). When the
 analysis does not name the company, the name in the vacancy's own application counts; the original posting's
 analysis sets it there (never an aggregator's: an agency). Without the companion
 (`link: 'offline'`): the same list from the last copy of `/history` and the waiting marks, without the resume changes.

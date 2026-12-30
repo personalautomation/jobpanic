@@ -18,6 +18,10 @@ export interface Application extends Markable {
   /** Only this row so far (a letter linked by hand): its folder is not on the disk until the resume is made (`prepareCv`). */
   noFolder?: true;
   company: string;
+  /** Its other names, given on the vacancy's page (`companiesOf`, shared/company.ts). */
+  companies?: string[];
+  /** By hand; without it, the analysis's. */
+  location?: string;
   title: string;
   position: string;
   urls: string[];

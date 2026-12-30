@@ -100,6 +100,22 @@ export function sameCompany(a: string, b: string): boolean {
   return !!x.main && !!y.main && (x.main === y.main || x.short === y.main || x.main === y.short);
 }
 
+/** A vacancy's company, and its other names the user gave (a platform or an agency and the employer: WhyBrilliant and alteos.com). */
+export interface Companies {
+  company?: string;
+  companies?: string[];
+}
+
+/** Every name it is known by. A site's address among the user's is the company's name too: "alteos" of alteos.com. */
+export const companiesOf = ({ company, companies = [] }: Companies): string[] =>
+  [company ?? '', ...companies, ...companies.flatMap((c) => /^(?:https?:\/\/)?(?:www\.)?([\p{L}\p{N}-]+)\.(?:(?:com?|org|net)\.)?\p{L}{2,}\/?$/iu.exec(c.trim())?.[1] ?? [])].filter(Boolean);
+
+/** Whether two vacancies are of one company, by any of their names. */
+export const shareCompany = (a: Companies, b: Companies): boolean => {
+  const names = companiesOf(b);
+  return companiesOf(a).some((x) => names.some((y) => sameCompany(x, y)));
+};
+
 /** The last text's words: a letter is asked about every vacancy, one after another, and a long text takes about 0.3 ms. */
 let last = { text: '', words: '  ' };
 
@@ -124,7 +140,7 @@ export function mentionsCompany(text: string, company: string): boolean {
  * The applications sent to this company, the newest first; also those of these analyses (of the same vacancy in
  * another folder), whatever the company: a sent application must be shown somewhere.
  */
-export const sentTo = <T extends Markable & { company: string; sessionIds?: string[] }>(apps: T[], company: string, ids: string[] = []): T[] =>
+export const sentTo = <T extends Markable & Companies & { sessionIds?: string[] }>(apps: T[], company: Companies, ids: string[] = []): T[] =>
   apps
-    .filter((a) => a.status === 'applied' && (sameCompany(a.company ?? '', company ?? '') || a.sessionIds?.some((id) => ids.includes(id))))
+    .filter((a) => a.status === 'applied' && (shareCompany(a, company) || a.sessionIds?.some((id) => ids.includes(id))))
     .sort((a, b) => (b.appliedAt ?? '').localeCompare(a.appliedAt ?? ''));

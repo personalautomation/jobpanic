@@ -37,6 +37,11 @@ export function isManual(v: any): v is ManualApplication {
 /** The vacancy's data changed by hand on its page: only what changed, lists whole. */
 export interface VacancyEdit {
   company?: string;
+  /** Its other names (`companiesOf`, shared/company.ts). */
+  companies?: string[];
+  location?: string;
+  /** The main link picked by hand, one of `urls`; '' = chosen by the code again. */
+  mainUrl?: string;
   title?: string;
   position?: string;
   urls?: string[];

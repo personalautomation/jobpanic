@@ -2,7 +2,7 @@
 // without the companion.
 import { type QuestionId, type Template, type Verdicts, appTemplate, failedFilters, strengthIds } from '../../shared/analysis.ts';
 import { type UserConfig, config, notMineId } from '../../shared/config.ts';
-import { sameCompany } from '../../shared/company.ts';
+import { sameCompany, shareCompany } from '../../shared/company.ts';
 import { type MailKind, type MailRef, TELEGRAM_CHAT } from '../../shared/mail.ts';
 import { meetingEnd, meetingsOf, nextMeeting, tookPlace } from './meetings.ts';
 import { sumCosts } from '../../shared/price.ts';
@@ -138,6 +138,8 @@ export interface Vacancy {
   site: string;
   /** Its pages, the main one first (shared/urls.ts vacancyLinks). */
   links: string[];
+  /** The company's other names, by hand. */
+  companies?: string[];
   /** Other applications sent to the company. */
   sameCompany: number;
   /** USD spent on it: every analysis, the original posting search and the chats (as in History); null when any part is unknown. */
@@ -235,7 +237,7 @@ export function vacancies({ applications, analyses, notes, costs = [], outcomes 
     ...loose.map((list) => ({ ...vacancy(list, notesOf(list), now, marks), ...costOf(costById, list) })),
   ];
   const sent = all.filter((x) => x.sent);
-  for (const v of all) v.sameCompany = sent.filter((x) => x !== v && sameCompany(x.company, v.company)).length;
+  for (const v of all) v.sameCompany = sent.filter((x) => x !== v && shareCompany(x, v)).length;
   return all;
 }
 
@@ -337,6 +339,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     id: app?.cvSessionId ?? app?.sessionIds[0] ?? main?.id ?? '',
     ids: [...new Set([...analyses.map((x) => x.id), ...(app?.sessionIds ?? [])])],
     company: app?.company || about?.company || '',
+    ...(app?.companies && { companies: app.companies }),
     title: app?.title || about?.title || '',
     phase,
     resolution,
@@ -364,7 +367,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     note: notes[0],
     notes: notes.length,
     emails: [...new Set([...(app?.emails ?? []).map((e) => e.address), ...analyses.flatMap((x) => x.emails ?? []), ...mail.filter((m) => writerOf(m) !== 'me').flatMap((m) => emailsIn(m.from))])],
-    location: about?.location ?? '',
+    location: app?.location ?? about?.location ?? '',
     template: appTemplate(app, main?.template),
     analysed: !!main,
     ...(analyses.length && { analysedAt: analyses.map((x) => x.createdAt).sort()[0] }),
@@ -480,5 +483,5 @@ export function funnel(list: Vacancy[]): FunnelStep[] {
 }
 
 /** The search by words over vacancies, by e-mail addresses too: with the dots before the @ or without (`addressKey`; Gmail's list leaves them out). */
-export const foundBy = (query: string, v: Pick<Vacancy, 'company' | 'title' | 'emails'>, ...more: (string | undefined)[]): boolean =>
-  query.split(/\s+/).every((w) => hasWords(w, v.company, v.title, ...v.emails, ...more) || (w.includes('@') && hasWords(addressKey(w), ...v.emails.map(addressKey))));
+export const foundBy = (query: string, v: Pick<Vacancy, 'company' | 'companies' | 'title' | 'emails'>, ...more: (string | undefined)[]): boolean =>
+  query.split(/\s+/).every((w) => hasWords(w, v.company, ...(v.companies ?? []), v.title, ...v.emails, ...more) || (w.includes('@') && hasWords(addressKey(w), ...v.emails.map(addressKey))));

@@ -63,6 +63,8 @@ export function listOriginal(folder: string, app: Application, url: string, apps
  * when it becomes the main link: one the user took out of the addresses stays out. Reads a file per analysis and per form.
  */
 export function setMainUrl(folder: string, app: Application, sessionsDir: string): boolean {
+  // The user's pick stays, while it is one of the vacancy's addresses.
+  if (app.mainUrl?.why === 'user' && app.urls.includes(app.mainUrl.url)) return false;
   const pages = savedSessions(sessionsDir)
     .filter((s) => app.sessionIds.includes(s.id))
     .map((s) => ({ id: s.id, url: s.address, sourceOf: s.sourceOf, source: readSource(path.join(sessionsDir, s.id)), apart: s.apart }));

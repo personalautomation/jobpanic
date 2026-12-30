@@ -2,7 +2,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useWaited } from '../../lib/use-waited.ts';
 import { tr } from '../../../shared/i18n.ts';
 import type { MailQuestions } from '../../../shared/mail.ts';
-import { sameCompany } from '../../../shared/company.ts';
+import { type Companies, shareCompany } from '../../../shared/company.ts';
 import { fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { messageOf } from '../../../shared/problems.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
@@ -55,7 +55,7 @@ function DashboardPage() {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('recent');
   /** A click on a company: all its vacancies, whatever the other filters. */
-  const [company, setCompany] = useState('');
+  const [company, setCompany] = useState<Companies | null>(null);
   const [adding, setAdding] = useState(false);
   // The audit and the settings have their own addresses (#audit, #settings), to come back to them.
   const [page, setPage] = useState<Page>(pageOf(location.hash));
@@ -159,11 +159,11 @@ function DashboardPage() {
 
   const all = useMemo(() => (data ? vacanciesOf(data, marks) : []), [data, marks]);
   const shown = useMemo(() => {
-    if (company) return all.filter((v) => sameCompany(v.company, company)).sort(ORDER.applied);
+    if (company) return all.filter((v) => shareCompany(v, company)).sort(ORDER.applied);
     return all.filter((v) => matches(v, filter) && foundBy(query, v, v.location, v.site, v.note?.text, ...v.links)).sort(ORDER[sort]);
   }, [all, filter, query, sort, company]);
-  const byCompany = useCallback((name: string) => {
-    setCompany((c) => (c === name ? '' : name));
+  const byCompany = useCallback((of: Companies) => {
+    setCompany((c) => (!of.company || c?.company === of.company ? null : of));
     list.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
 
@@ -313,8 +313,8 @@ function DashboardPage() {
         </div>
         {company && (
           <div className="banner small">
-            {tr('Все вакансии компании', 'All vacancies of the company')} <b>{company}</b>, {tr('по дате отклика', 'by application date')}.{' '}
-            <button className="linklike" onClick={() => setCompany('')}>✕ {tr('Показать все', 'Show all')}</button>
+            {tr('Все вакансии компании', 'All vacancies of the company')} <b>{[company.company, ...(company.companies ?? [])].join(', ')}</b>, {tr('по дате отклика', 'by application date')}.{' '}
+            <button className="linklike" onClick={() => setCompany(null)}>✕ {tr('Показать все', 'Show all')}</button>
           </div>
         )}
         <div className="muted small" role="status">

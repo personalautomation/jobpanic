@@ -107,7 +107,8 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   the browser forgets them by the next sync. Gmail and Telegram are not touched.
   ✎ next to the position (rows with an application, `noFolder` too): the application's `title` by hand (`/sessions/:id/title`); the folder's name stays.
 - The vacancy's page edits it by hand (the user's decision, 2026-12-02; `companion/src/edit.ts`, `/sessions/:id/edit`, `EditVacancy.tsx`), only
-  with an application (`noFolder` too): company, title, position, `urls` (the main link is made again) and the description of the vacancy's text (`vacancy_text`,
+  with an application (`noFolder` too): company, its other names (`companies`: the employer behind a platform or an agency, a name or a site, "alteos.com" is "alteos" too; the user's request, 2026-12-30; `companiesOf` and `shareCompany` in shared/company.ts:
+  used by the letters, the earlier applications, "Same as…", the search and the company's filter; a joined folder brings its own), title, position, location (over the analysis's), `urls` (the main link is made again, unless the user picked it: `why: 'user'`) and the description of the vacancy's text (`vacancy_text`,
   the head kept; the page shows the text under «Вакансия» and this one form edits it: there is no file to open); and what it is linked to, each list whole: `emails` (`source: 'user'`, as certain as one in the text, offered for
   the draft; no-reply and service addresses refused; any can be unlinked, and is then kept in `emailsRemoved`, never added again from
   the text or letters until linked by hand: the user's decision), `telegram.contacts` (offered for the application in Telegram), `telegram.chats` (picked from the newest 100, `/telegram/chats`,

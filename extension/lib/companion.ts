@@ -56,6 +56,10 @@ export interface Application extends Markable {
   noFolder?: true;
   createdAt: string;
   company: string;
+  /** Its other names, by hand (`companiesOf`, shared/company.ts). */
+  companies?: string[];
+  /** By hand; without it, the analysis's. */
+  location?: string;
   title: string;
   /** The position for the resume (the title is as in the vacancy). */
   position?: string;

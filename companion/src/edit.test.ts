@@ -30,6 +30,17 @@ it('changes the data and the text, keeping the head of it', () => {
   expect(withDescription(null, 'x', { title: 'T', company: 'C', urls: [] })).toBe('# T\n\nC\n\nURL: \n\n## Описание\n\nx\n');
 });
 
+it('keeps the other names of the company, the location and the main link picked by hand', () => {
+  const sessions = path.join(root, 'sessions');
+  const app = editVacancy(ref(), sessions, { companies: [' alteos.com ', '', 'Alteos', 'Alteos'], location: ' Berlin ', urls: ['https://acme.com/jobs/1', 'https://other.com/x'], mainUrl: 'https://other.com/x' });
+  expect(app).toMatchObject({ company: 'Acme', companies: ['alteos.com', 'Alteos'], location: 'Berlin', mainUrl: { url: 'https://other.com/x', why: 'user' } });
+  expect(editVacancy(ref(), sessions, { urls: ['https://acme.com/jobs/1', 'https://other.com/x', 'https://acme.com/jobs/2'] }).mainUrl?.why).toBe('user');
+  expect(editVacancy(ref(), sessions, { mainUrl: '' }).mainUrl).toEqual({ url: 'https://acme.com/jobs/1', why: 'first' });
+  expect(() => editVacancy(ref(), sessions, { mainUrl: 'https://nowhere.com/' })).toThrow();
+  expect(() => editVacancy(ref(), sessions, { companies: ['Our client'] })).toThrow(/Our client/);
+  expect(editVacancy(ref(), sessions, { companies: [] }).companies).toBeUndefined();
+});
+
 it('links and unlinks addresses, Telegram contacts and chats; those linked are offered for the application', () => {
   const app = editVacancy(ref(), '', { emails: ['jobs@acme.com', 'hr@acme.com'], telegram: ['@anna_hr', 't.me/Anna_HR', 'acme_jobs'], chats: [{ chatId: 5, title: 'Anna', chat: 'private' }] });
   expect(app.emails).toEqual([{ address: 'hr@acme.com', source: 'vacancy' }, { address: 'jobs@acme.com', source: 'user' }]);

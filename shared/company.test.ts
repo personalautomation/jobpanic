@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isNamed, sameCompany, sentTo } from './company.ts';
+import { companiesOf, isNamed, sameCompany, sentTo, shareCompany } from './company.ts';
 
 describe('sameCompany', () => {
   it.each([
@@ -34,8 +34,18 @@ describe('sameCompany', () => {
     expect(isNamed(x)).toBe(true));
 });
 
+it('a vacancy is of a company by any of its names, a site among those by hand too', () => {
+  const v = { company: 'WhyBrilliant', companies: ['alteos.com'] };
+  expect(companiesOf(v)).toEqual(['WhyBrilliant', 'alteos.com', 'alteos']);
+  expect(companiesOf({ company: 'X', companies: ['www.acme.co.uk', 'Acme Inc.', 'jobs.acme.com'] }).slice(4)).toEqual(['acme']);
+  expect(shareCompany(v, { company: 'Alteos GmbH' })).toBe(true);
+  expect(shareCompany({ company: 'whybrilliant' }, v)).toBe(true);
+  expect(shareCompany(v, { company: 'Alteos Energy' })).toBe(false);
+  expect(sentTo([{ ...v, status: 'applied' as const }], { company: 'Alteos' })).toHaveLength(1);
+});
+
 it('sentTo: only what was sent, the newest first', () => {
   const app = (title: string, status: 'ready' | 'applied', appliedAt?: string) => ({ company: 'Acme', title, status, appliedAt });
   const apps = [app('a', 'applied', '2026-01-01'), app('b', 'ready'), app('c', 'applied', '2026-01-02'), { ...app('d', 'applied'), company: 'Other' }];
-  expect(sentTo(apps, 'ACME Ltd.').map((a) => a.title)).toEqual(['c', 'a']);
+  expect(sentTo(apps, { company: 'ACME Ltd.' }).map((a) => a.title)).toEqual(['c', 'a']);
 });

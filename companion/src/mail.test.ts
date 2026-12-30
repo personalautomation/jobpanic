@@ -340,6 +340,16 @@ it('keeps a thread in one vacancy when a question about it is answered during a 
   expect(readApplication(perle)!.mail).toBeUndefined();
 });
 
+it('links a letter that names only another name of the company, given by hand', async () => {
+  const folder = application('WhyBrilliant', 'Technical PM');
+  box.t1 = [{ id: 't1', from: 'anna@alteos.com', subject: 'Next steps', text: 'We would like to talk to you.' }];
+  says.t1 = { application: 'WhyBrilliant', letters: [{}] };
+  writeApplication(folder, { ...readApplication(folder)!, companies: ['alteos.com'] });
+  const r = await checkMail(root, deps);
+  expect(prompts.some((p) => p.includes('WhyBrilliant / alteos.com | Technical PM'))).toBe(true);
+  expect(r.report.linked.map((l) => l.letter.id)).toEqual(['t1']);
+});
+
 it('needs the position when there are several applications to the company', async () => {
   application('BCG', 'BI Product Manager');
   application('BCG', 'People Projects Manager');

@@ -236,7 +236,7 @@ function Vacancy() {
         {
           key: 'edit',
           label: `✎ ${tr('Данные', 'Data')}`,
-          title: tr('Компания, позиция, ссылки и текст вакансии; её e-mail, Telegram-контакты и чаты', 'The company, position, links and text of the vacancy; its e-mail addresses, Telegram contacts and chats'),
+          title: tr('Компания и другие её названия, позиция, место, ссылки и текст вакансии; её e-mail, Telegram-контакты и чаты', 'The company and its other names, the position, location, links and text of the vacancy; its e-mail addresses, Telegram contacts and chats'),
           off: a?.folder ? undefined : noFolder,
           body: () => <EditVacancy id={ID} v={v} app={a!} onSaved={async (application) => (storeApplication(application), await load())} />,
         },
@@ -248,7 +248,7 @@ function Vacancy() {
       <header className="vp-head">
         <div className="vp-title">
           <h1>{v.title}</h1>
-          <div className="muted">{v.company}</div>
+          <div className="muted">{[[v.company, ...(a?.companies ?? [])].join(', '), a?.location ?? v.analyses[0]?.result?.vacancy.location].filter(Boolean).join(' · ')}</div>
         </div>
         <div className="vp-state">{status}</div>
       </header>
@@ -270,7 +270,7 @@ function Vacancy() {
       </section>
       {/* At the top, as in the Hirify window (the user's decision, 2026-12-03); in three groups (2026-12-17). */}
       <Marks v={v} state={state} target={target} onChange={(application) => (setV({ ...v, application }), here && void load())} reload={() => void load()} setMarkTo={setMarkTo}
-        join={here && !hold.held ? <JoinVacancy id={ID} ids={vacancyIds} company={v.company} short onJoined={async (application) => (storeApplication(application), await load())} /> : null} />
+        join={here && !hold.held ? <JoinVacancy id={ID} ids={vacancyIds} company={v.company} companies={a?.companies} short onJoined={async (application) => (storeApplication(application), await load())} /> : null} />
       {DECIDE && (
         <DecisionBar id={ID} ids={vacancyIds} urls={markLinks(v)} company={v.company} online={here} onApp={() => void load()} hold={hold} />
       )}
@@ -427,7 +427,7 @@ const Report = ({ text }: { text: string }) => <div className="text report">{tex
 function Links({ links, why }: { links: string[]; why?: MainUrl['why'] }) {
   const [main, ...rest] = links;
   if (!main) return null;
-  const note = why === 'original' ? tr('оригинал вакансии', 'the original posting') : why === 'applied' ? tr('с неё отправлен отклик', 'the application was sent from it') : '';
+  const note = why === 'original' ? tr('оригинал вакансии', 'the original posting') : why === 'user' ? tr('выбрана вами', 'picked by you') : why === 'applied' ? tr('с неё отправлен отклик', 'the application was sent from it') : '';
   return (
     <div className="links">
       <div className="main-link">

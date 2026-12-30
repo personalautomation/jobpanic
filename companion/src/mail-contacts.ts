@@ -3,7 +3,7 @@
 // words that only one company has: Cambium Learning writes about a vacancy of Cambium Assessment.
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { firstWord, wordsOf } from '../../shared/company.ts';
+import { companiesOf, firstWord, wordsOf } from '../../shared/company.ts';
 import type { VacancyEmail } from '../../shared/mail.ts';
 import { NOBODY, addressKey, addressesIn, emailsIn, unmasked } from '../../shared/mail-address.ts';
 import { isAtsHost } from '../../shared/urls.ts';
@@ -105,7 +105,7 @@ export function ownWords(texts: Map<ApplicationRef, string>): Map<ApplicationRef
   const firsts = new Map([...texts.keys()].map((ref) => [ref, firstWord(ref.app.company)] as const).filter(([, word]) => word.length >= 4));
   // Each text is read once (every company against every text held the companion for 40 s at 344 vacancies): the companies whose vacancies have the word.
   const companies = new Map([...firsts.values()].map((word) => [word, new Set<string>()]));
-  for (const [{ app }, text] of texts) for (const word of new Set(wordsOf(`${app.company}\n${text}`))) companies.get(word)?.add(app.company);
+  for (const [{ app }, text] of texts) for (const word of new Set(wordsOf(`${companiesOf(app).join('\n')}\n${text}`))) companies.get(word)?.add(app.company);
   return new Map([...firsts].filter(([ref, word]) => [...companies.get(word)!].every((c) => c === ref.app.company)));
 }
 

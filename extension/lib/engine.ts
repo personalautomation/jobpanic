@@ -688,7 +688,7 @@ async function sentBefore(id: string): Promise<SentBefore[]> {
     const other = await vacancyOf(m.id);
     if (app && !app.folder && other.row !== own && other.vacancy) apps.push({ ...app, sessionIds: [m.id], company: other.vacancy.company, title: other.vacancy.title });
   }
-  return sentTo(apps, isNamed(vacancy.company) ? vacancy.company : (ownApp?.company ?? '')).map(({ sessionIds, folder, noFolder, company, title, appliedAt, interviewAt, rejectedAt }) => ({
+  return sentTo(apps, { company: isNamed(vacancy.company) ? vacancy.company : ownApp?.company, companies: ownApp?.companies }).map(({ sessionIds, folder, noFolder, company, title, appliedAt, interviewAt, rejectedAt }) => ({
     // One that is in the memory: its page opens without the companion.
     id: sessionIds.find((x) => analyses.some((a) => a.id === x || a.clientId === x)) ?? sessionIds[0] ?? '', folder: noFolder ? '' : folder, company, title, appliedAt, interviewAt, rejectedAt }));
 }
@@ -710,7 +710,8 @@ async function vacancy(id: string): Promise<SavedVacancy | null> {
   // Added by hand, without an analysis.
   if (!row || !data) return !application?.folder ? null : { company: application.company, title: application.title, url: application.urls?.[0] ?? '', header: '', description: '', analyses: [], notes, application, statusAt: at };
   const { company, title } = data.result.vacancy;
-  return { company, title, url: row.url, header: '', description: row.description, analyses: [{ id: row.id, clientId: row.clientId, createdAt: row.createdAt, url: row.url, ...(row.apart && { apart: apartAddress(row) }), sourceFound: data.source?.status === 'found', report: renderReport(data), result: data.result, template: data.template }], notes, application, statusAt: at };
+  // As changed by hand, the companion's way (an application made of a waiting mark names nothing).
+  return { company: application?.company || company, title: application?.title || title, url: row.url, header: '', description: row.description, analyses: [{ id: row.id, clientId: row.clientId, createdAt: row.createdAt, url: row.url, ...(row.apart && { apart: apartAddress(row) }), sourceFound: data.source?.status === 'found', report: renderReport(data), result: data.result, template: data.template }], notes, application, statusAt: at };
 }
 
 // ---- Chat

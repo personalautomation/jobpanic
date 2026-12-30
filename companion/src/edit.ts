@@ -1,7 +1,8 @@
-// The vacancy's data changed by hand on its page (the user's decision, 2026-12-02): its company, title, position, links and
-// text, and what it is linked to: e-mail addresses (as certain as one in its text: letters from them are its letters),
+// The vacancy's data changed by hand on its page (the user's decision, 2026-12-02): its company (and its other names), title,
+// position, location, links (the main one too) and text, and what it is linked to: e-mail addresses (as certain as one in its text: letters from them are its letters),
 // Telegram contacts (offered for the application as those of the analysis) and Telegram chats (its correspondence).
 // Only its application and its text. The folder's name and the resume stay as they are.
+import { isNamed } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
 import { addressKey } from '../../shared/mail-address.ts';
 import type { VacancyEdit } from '../../shared/manual.ts';
@@ -30,6 +31,11 @@ export function editVacancy(ref: ApplicationRef, sessionsDir: string, e: Vacancy
   const urls = e.urls?.map((u) => u.trim()).filter(Boolean);
   const bad = urls?.find((u) => !/^https?:\/\/\S+$/.test(u));
   if (bad) throw new Error(tr(`Это не адрес страницы: ${bad}`, `This is not a page address: ${bad}`));
+  // A name that may be no name ("our client") matches nothing: said, not kept in vain.
+  const companies = e.companies && [...new Set(e.companies.map(line).filter(Boolean))];
+  const noName = companies?.find((c) => !isNamed(c));
+  if (noName) throw new Error(tr(`Не похоже на название компании: ${noName}`, `This does not look like a company's name: ${noName}`));
+  if (e.mainUrl && !(urls ?? ref.app.urls).includes(e.mainUrl)) throw new Error(tr('Главной может быть только одна из ссылок вакансии.', 'Only one of the vacancy’s links can be the main one.'));
   const emails = e.emails?.map((a) => a.trim().replace(/^mailto:/i, '').toLowerCase()).filter(Boolean);
   // Only those added now: one saved from a letter may look odd and must still be unlinkable.
   const added = emails?.filter((a) => !ref.app.emails?.some((x) => x.address.toLowerCase() === a));
@@ -49,6 +55,13 @@ export function editVacancy(ref: ApplicationRef, sessionsDir: string, e: Vacancy
   const auto = usernames && sessionsDir ? autoTelegram(ref.app, ref.folder, sessionsDir).map((x) => x.username.toLowerCase()) : [];
   const app = updateApplication(ref.folder, (a) => {
     if (e.company !== undefined) a.company = line(e.company);
+    if (companies) {
+      a.companies = companies;
+      if (!companies.length) delete a.companies;
+    }
+    if (e.location !== undefined) a.location = line(e.location); // '' too: the analysis's was wrong
+    if (e.mainUrl) a.mainUrl = { url: e.mainUrl, why: 'user' };
+    else if (e.mainUrl === '') delete a.mainUrl;
     if (e.title !== undefined) a.title = line(e.title);
     if (e.position !== undefined) a.position = line(e.position);
     if (urls) a.urls = [...new Set(urls)];
@@ -77,7 +90,7 @@ export function editVacancy(ref: ApplicationRef, sessionsDir: string, e: Vacancy
       if (e.chats) a.telegram.chats = [...new Map(e.chats.map((c) => [c.chatId, { chatId: Number(c.chatId), title: line(String(c.title)), chat: c.chat }])).values()];
     }
   });
-  if (!urls) return app;
+  if (!urls && e.mainUrl === undefined) return app;
   refreshMainUrl(ref.folder, sessionsDir);
   return readApplication(ref.folder) ?? app;
 }

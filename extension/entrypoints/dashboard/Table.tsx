@@ -1,3 +1,4 @@
+import type { Companies } from '../../../shared/company.ts';
 import { useEffect, useRef, useState } from 'react';
 import { shortQuestion, templateLabel } from '../../../shared/analysis.ts';
 import { tr } from '../../../shared/i18n.ts';
@@ -117,7 +118,7 @@ const stateHint = (v: Vacancy): string =>
 
 const applications = (n: number) => tr(`+${n} ${n % 10 === 1 && n % 100 !== 11 ? 'отклик' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'отклика' : 'откликов'}`, `+${n} application${n === 1 ? '' : 's'}`);
 
-type RowProps = { online: boolean; waiting: boolean; onChanged: (apps: Application[]) => void; onCompany: (company: string) => void };
+type RowProps = { online: boolean; waiting: boolean; onChanged: (apps: Application[]) => void; onCompany: (of: Companies) => void };
 
 /**
  * A vacancy in one row, two lines at most: the less important facts are under the main ones, and the columns of the
@@ -162,8 +163,9 @@ function Row({ v, online, waiting, onChanged, onCompany }: RowProps & { v: Vacan
         <div className="muted sub">{details}</div>
       </td>
       <td className="company">
-        <button className="linklike" title={tr('Показать все вакансии этой компании', 'Show all vacancies of this company')} onClick={() => onCompany(v.company)}>{v.company || '—'}</button>
-        {v.sameCompany > 0 && <div className="sub"><button className="linklike more" title={tr('Другие отклики в эту компанию', 'Other applications to this company')} onClick={() => onCompany(v.company)}>{applications(v.sameCompany)}</button></div>}
+        <button className="linklike" title={tr('Показать все вакансии этой компании', 'Show all vacancies of this company')} onClick={() => onCompany(v)}>{v.company || '—'}</button>
+        {v.companies && <div className="muted sub">{v.companies.join(', ')}</div>}
+        {v.sameCompany > 0 && <div className="sub"><button className="linklike more" title={tr('Другие отклики в эту компанию', 'Other applications to this company')} onClick={() => onCompany(v)}>{applications(v.sameCompany)}</button></div>}
       </td>
       {/* One column (the user's decision, 2026-12-05): how it ended, else where it is; then what to do and the last event. */}
       <td className="state" title={stateHint(v)}>

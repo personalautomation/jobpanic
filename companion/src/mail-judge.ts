@@ -1,5 +1,5 @@
 import { config } from '../../shared/config.ts';
-import { mentions, mentionsCompany, sameCompany } from '../../shared/company.ts';
+import { mentions, companiesOf, mentionsCompany, shareCompany } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
 import { type MailRef, MAIL_KINDS, inTelegram, letterFacts } from '../../shared/mail.ts';
 import { addressKey, addressesIn, ownAddresses, asksOf } from '../../shared/mail-address.ts';
@@ -111,7 +111,7 @@ export const linkedTo = (apps: ApplicationRef[], threadId: string) => apps.find(
 
 /** `given`: the vacancy the user chose for these threads, here and in `decide`. */
 function judgePrompt(threads: Letter[][], apps: ApplicationRef[], known: Known, given?: ApplicationRef): string {
-  const list = apps.map(({ app }, i) => `${i + 1}. ${app.company} | ${app.title}${clickedAt(app) ? ` | sent ${clickedAt(app)}` : ''}`);
+  const list = apps.map(({ app }, i) => `${i + 1}. ${[app.company, ...(app.companies ?? [])].join(' / ')} | ${app.title}${clickedAt(app) ? ` | sent ${clickedAt(app)}` : ''}`);
   const texts = threads.map((letters, t) => {
     const linked = linkedTo(apps, letters[0]!.threadId) ?? given;
     const address = byAddress(letters, apps, known);
@@ -129,9 +129,9 @@ function judgePrompt(threads: Letter[][], apps: ApplicationRef[], known: Known, 
 
 const textOf = (letters: Letter[]) => letters.map((l) => [l.subject, l.text, ...[l.from, ...l.to].map((a) => a.replace(/[@.]/g, ' '))].join('\n')).join('\n');
 const namesPosition = (text: string, { app }: ApplicationRef) => [app.title, app.position].some((t) => !!t && mentions(text, t));
-const namesCompany = (text: string, ref: ApplicationRef, words: Known['words']) => mentionsCompany(text, ref.app.company) || mentions(text, words.get(ref) ?? '');
+const namesCompany = (text: string, ref: ApplicationRef, words: Known['words']) => companiesOf(ref.app).some((c) => mentionsCompany(text, c)) || mentions(text, words.get(ref) ?? '');
 const rivalsOf = (ref: ApplicationRef, apps: ApplicationRef[], sameAddress: ApplicationRef[]) =>
-  apps.filter((a) => a !== ref && (sameAddress.includes(a) || sameCompany(a.app.company, ref.app.company)));
+  apps.filter((a) => a !== ref && (sameAddress.includes(a) || shareCompany(a.app, ref.app)));
 
 /**
  * The applications (`all`) with an address that wrote a letter of the thread, or that the user wrote to. `ref`: the only
@@ -190,12 +190,12 @@ function weigh(letters: Letter[], ref: ApplicationRef, sure: boolean, apps: Appl
   const text = textOf(letters);
   const near = isNear(letters, ref);
   const position = namesPosition(text, ref);
-  const named = sameAddress.some((a) => a === ref || sameCompany(a.app.company, ref.app.company)) || namesCompany(text, ref, known.words);
+  const named = sameAddress.some((a) => a === ref || shareCompany(a.app, ref.app)) || namesCompany(text, ref, known.words);
   if (!named && !near) return 'none';
   if (known.refused(letters[0]!.threadId, ref)) return 'ask'; // which is not asked again
   // One with the same address is no rival when only this one's company is named.
   const byName = namesCompany(text, ref, known.words);
-  const rivals = rivalsOf(ref, apps, sameAddress).filter((a) => !byName || sameCompany(a.app.company, ref.app.company) || namesCompany(text, a, known.words));
+  const rivals = rivalsOf(ref, apps, sameAddress).filter((a) => !byName || shareCompany(a.app, ref.app) || namesCompany(text, a, known.words));
   if (rivals.some((a) => namesPosition(text, a))) return 'ask';
   if (rivals.length && !position && !(near && !rivals.some((a) => isNear(letters, a)))) return 'ask';
   if (named) return sure || near ? 'certain' : 'ask';

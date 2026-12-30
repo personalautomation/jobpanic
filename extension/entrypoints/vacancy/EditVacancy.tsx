@@ -31,6 +31,14 @@ export function EditVacancy({ id, v, app, onSaved }: { id: string; v: SavedVacan
     <section className="edit-vacancy">
       <Fields v={v} app={app} save={save} busy={action.busy} />
       <List
+        label={tr('Другие названия компании', 'Other names of the company')}
+        hint={tr('Например, работодатель, если вакансия пришла через агентство или платформу: название или сайт. По ним находятся письма, другие отклики в эту компанию и сама вакансия в поиске.', 'The employer, say, when the vacancy came through an agency or a platform: a name or a site. Letters, other applications to the company and the vacancy itself in the search are found by them.')}
+        placeholder="alteos.com"
+        items={(app.companies ?? []).map((c) => ({ key: c, text: c }))}
+        onChange={(companies) => save({ companies })}
+        busy={action.busy}
+      />
+      <List
         label={tr('E-mail вакансии', 'E-mail addresses of the vacancy')}
         hint={tr('Письма с этих адресов и на них привязываются к вакансии; привязанный вручную адрес предлагается для черновика отклика. Отвязанный адрес больше не добавится из текста или писем.', 'Letters from and to them are linked to the vacancy; one linked by hand is offered for the application draft. An unlinked address is never added again from the text or the letters.')}
         placeholder="name@company.com"
@@ -57,7 +65,7 @@ export function EditVacancy({ id, v, app, onSaved }: { id: string; v: SavedVacan
 
 function Fields({ v, app, save, busy }: { v: SavedVacancy; app: Application; save: Save; busy: boolean }) {
   const [open, setOpen] = useState(false);
-  const initial = { company: app.company, title: app.title, position: app.position ?? '', urls: (app.urls ?? []).join('\n'), description: v.description };
+  const initial = { company: app.company, title: app.title, position: app.position ?? '', location: app.location ?? v.analyses[0]?.result?.vacancy.location ?? '', urls: (app.urls ?? []).join('\n'), mainUrl: app.mainUrl?.why === 'user' ? app.mainUrl.url : '', description: v.description };
   const [f, setF] = useState(initial);
   const field = (k: keyof typeof f, label: string, rows = 0) => (
     <label className="field">
@@ -65,9 +73,12 @@ function Fields({ v, app, save, busy }: { v: SavedVacancy; app: Application; sav
       {rows ? <textarea rows={rows} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /> : <input value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} />}
     </label>
   );
+  const urls = f.urls.split('\n').map((u) => u.trim()).filter(Boolean);
+  // A picked link taken out of the list is picked no more.
+  const main = urls.includes(f.mainUrl) ? f.mainUrl : '';
   if (!open) return <button onClick={() => (setF(initial), setOpen(true))}>✎ {tr('Изменить данные вакансии', 'Edit the vacancy’s data')}</button>;
   const changed: VacancyEdit = Object.fromEntries(
-    (Object.keys(f) as (keyof typeof f)[]).filter((k) => f[k] !== initial[k]).map((k) => [k, k === 'urls' ? f.urls.split('\n') : f[k]]),
+    (Object.keys(f) as (keyof typeof f)[]).filter((k) => (k === 'mainUrl' ? main : f[k]) !== initial[k]).map((k) => [k, k === 'urls' ? urls : k === 'mainUrl' ? main : f[k]]),
   );
   return (
     <form
@@ -80,7 +91,17 @@ function Fields({ v, app, save, busy }: { v: SavedVacancy; app: Application; sav
       {field('company', tr('Компания', 'Company'))}
       {field('title', tr('Позиция (как в вакансии)', 'Title (as in the vacancy)'))}
       {field('position', tr('Должность для резюме', 'Position for the resume'))}
+      {field('location', tr('Место', 'Location'))}
       {field('urls', tr('Ссылки на вакансию, по одной в строке', 'Links to the vacancy, one per line'), 3)}
+      {urls.length > 1 && (
+        <label className="field">
+          <span className="small muted">{tr('Главная ссылка', 'Main link')}</span>
+          <select value={main} onChange={(e) => setF({ ...f, mainUrl: e.target.value })}>
+            <option value="">{tr('Выбирать автоматически', 'Chosen automatically')}</option>
+            {[...new Set(urls)].map((u) => <option key={u} value={u}>{u}</option>)}
+          </select>
+        </label>
+      )}
       {field('description', tr('Описание вакансии', 'Description of the vacancy'), 14)}
       <div className="muted small">{tr('Папка и уже сделанное резюме не меняются.', 'The folder and the resume already made do not change.')}</div>
       <div className="row">

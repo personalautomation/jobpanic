@@ -402,7 +402,8 @@ export function shareable(url: string): string {
  */
 export interface MainUrl {
   url: string;
-  why: 'original' | 'applied' | 'first';
+  /** user: picked on the vacancy's page, kept while it is among the addresses. */
+  why: 'original' | 'applied' | 'first' | 'user';
 }
 
 export const isLink = (url?: string): url is string => !!url && /^https?:\/\//i.test(url);

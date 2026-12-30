@@ -2,7 +2,7 @@
 // vacancy was analysed, it gets the folder of that analysis. Otherwise its own id stands for an analysis's
 // (`sessionIds`): everything finds a folder by those (its page, marks, letters, notes).
 import path from 'node:path';
-import { sameCompany } from '../../shared/company.ts';
+import { shareCompany } from '../../shared/company.ts';
 import type { ManualAdded, ManualApplication, ManualChoice } from '../../shared/manual.ts';
 import { applyClick } from '../../shared/marks.ts';
 import { type Application, type ApplicationRef, applicationFolderName, findApplication, makeFolder, listApplications, setVacancyText, updateApplication, writeApplication } from './applications.ts';
@@ -37,7 +37,7 @@ export function addManual(o: { rootDir: string; sessionsDir: string; masterCvDir
     findApplication(o.rootDir, { sessionIds: [], ...page }, apps) ??
     (sessionDir ? applicationOf(sessionDir, o.rootDir, apps) : null) ??
     // Only asked about, so a name that may be no name (see sameCompany) counts too when it is written the same.
-    apps.find((a) => (sameCompany(a.app.company, company) || line(a.app.company).toLowerCase() === company.toLowerCase()) && line(a.app.title).toLowerCase() === title.toLowerCase());
+    apps.find((a) => (shareCompany(a.app, { company }) || line(a.app.company).toLowerCase() === company.toLowerCase()) && line(a.app.title).toLowerCase() === title.toLowerCase());
   if (existing && !choice) return { exists: existing };
   const ref =
     existing && choice === 'existing' ? existing
