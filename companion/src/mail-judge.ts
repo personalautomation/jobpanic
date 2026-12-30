@@ -34,7 +34,7 @@ const factsRules = () => `- asks: true when the letter waits for a step of the j
 - meeting: when an interview or a call with the company that this letter names (sets, confirms, moves, reminds of, cancels) is or was, as ISO 8601 with the offset the letter gives (the candidate's time, ${config().timezone}, when it gives none), or only the date YYYY-MM-DD when no time is named. For an interview done at any time before a day (a recorded video), that day. Empty when the letter names no time of one. A line "Calendar invitation attached" under a letter is the invitation it carries: its start is the meeting's time (write its time zone as the offset of that date).
 - deadline: true when meeting is such a last day, not the interview's own time.
 - held: true when the letter says an interview or a call took place or was completed.
-- cancelled: true when the letter cancels an interview or a call (then meeting is its time, empty when the letter does not name it).
+- cancelled: true when the letter cancels an interview or a call (then meeting is its time, empty when the letter does not name it). Only the job seeker's own one: a meeting between others (a recruiter's catch-up with the company) is none of these, neither cancelled nor held nor meeting.
 - unsure: true when you are not sure what the letter says of an interview: it speaks of two (one that took place and the next one), it names only the day of one named before with a time, it cancels or moves one you cannot tell, or the time is unclear. The user then checks it by hand.`;
 
 const FACT_PROPS = { asks: { type: 'boolean' }, step: { type: 'string' }, meeting: { type: 'string' }, deadline: { type: 'boolean' }, held: { type: 'boolean' }, cancelled: { type: 'boolean' }, unsure: { type: 'boolean' } };
