@@ -7,7 +7,8 @@ import { addresses, encoded, gmailApi, htmlText, mimeOf } from './gmail-api.ts';
 import { gmail, gmailOf } from './gmail.ts';
 import { readThread } from './mail-read.ts';
 
-vi.mock('./gmail-auth.ts', () => ({ accessToken: vi.fn(async (anew?: boolean) => (anew ? 'new' : 'old')), mailboxAddress: () => 'me@gmail.com' }));
+const token = vi.hoisted(() => ({ now: 'old' }));
+vi.mock('./gmail-auth.ts', () => ({ accessToken: async (anew?: boolean) => (anew ? (token.now = 'new') : token.now), mailboxAddress: () => 'me@gmail.com' }));
 
 const b64 = (s: string) => Buffer.from(s).toString('base64url');
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
@@ -16,6 +17,7 @@ let answer: (url: string, n: number) => Response;
 
 beforeEach(() => {
   asked.length = 0;
+  token.now = 'old';
   vi.stubGlobal('fetch', async (url: string, o: any) => {
     asked.push({ url: url.replace(/^.*\/users\/me/, ''), method: o.method, body: o.body && JSON.parse(o.body), token: o.headers.authorization });
     return answer(asked.at(-1)!.url, asked.length);

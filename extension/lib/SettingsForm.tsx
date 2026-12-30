@@ -459,7 +459,7 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
   };
 
   // Google's login comes back to the companion on the laptop: not from the phone.
-  const gmail = s.provider === 'api' && !ON_PHONE && <GmailSettings />;
+  const logins = <>{s.provider === 'api' && !ON_PHONE && <GmailSettings />}<TelegramSettings /></>;
 
   if (wizard) {
     const steps: [title: string, body: ReactNode][] = [
@@ -518,8 +518,7 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
             </ul>
           )}
         </form>
-        {step === 1 && gmail}
-        {step === 1 && <TelegramSettings />}
+        {step === 1 && logins}
       </div>
     );
   }
@@ -555,8 +554,7 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
         )}
       </form>
       {/* Its own buttons act at once, outside the form's Save. */}
-      {tab === 'access' && gmail}
-      {tab === 'access' && <TelegramSettings />}
+      {tab === 'access' && logins}
     </div>
   );
 }

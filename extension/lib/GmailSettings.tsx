@@ -22,12 +22,11 @@ export function GmailSettings() {
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
 
-  const run = useCallback(async (call: () => Promise<GmailStatus | void>, failed: string) => {
+  const run = useCallback(async (call: () => Promise<GmailStatus>, failed: string) => {
     setBusy(true);
     setError('');
     try {
-      const s = await call();
-      if (s) setStatus(s);
+      setStatus(await call());
       setOffline(false);
     } catch (e) {
       setOffline(e instanceof CompanionOffline);

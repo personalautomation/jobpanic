@@ -17,6 +17,7 @@ import { ownRoot } from '../store.ts';
 import { DEFAULT_ROOT_DIR, DEFAULT_SESSIONS_DIR, toLinuxPath, toWindowsPath } from '../config.ts';
 import { applicationOf, ensureApplication } from '../cv.ts';
 import { closeDocument, closeFolderWindows } from '../word.ts';
+import type { ContinueTarget } from '../launch.ts';
 import type { LlmSettings } from '../llm.ts';
 import { savedSettings } from '../saved-settings.ts';
 import { isSessionId } from '../sessions.ts';
@@ -45,6 +46,9 @@ export const minKeywordsOf = (s?: Folders) => {
 
 /** The provider of the request; a page of an older build names none: the settings kept. */
 export const providerOf = (s?: Folders) => s?.provider ?? savedSettings()?.provider;
+
+/** Where the chat in Claude opens: with `api` never by the subscription. */
+export const claudeTarget = (s: Folders & { target?: ContinueTarget }) => (providerOf(s) === 'api' ? 'api' : (s.target ?? 'desktop'));
 
 /** The root of the request, which must be the database's (store.ts, `ownRoot`). */
 export const rootDirOf = (s?: Folders) => ownRoot(rootPathOf(s));

@@ -276,13 +276,13 @@ const phoneOffline = (): string =>
     ),
   })[phoneCause];
 
-/** Only the fields the companion needs to find its folders; not the API key. */
+/** Only the fields the companion needs to find its folders, and how Claude is called (Gmail, the chat in Claude); not the API key. */
 export const folders = (s: Settings) => ({
-  rootDir: s.rootDir, sessionsDir: s.sessionsDir, masterCvDir: s.masterCvDir, positionMinKeywords: s.positionMinKeywords,
+  rootDir: s.rootDir, sessionsDir: s.sessionsDir, masterCvDir: s.masterCvDir, positionMinKeywords: s.positionMinKeywords, provider: s.provider,
 });
 
 const inSession = <T>(s: Settings, id: string, action: string, more: object = {}, timeoutMs?: number, wait?: boolean) =>
-  request<T>(s, `/sessions/${encodeURIComponent(id)}/${action}`, { ...folders(s), provider: s.provider, ...more }, getLang(), timeoutMs, wait);
+  request<T>(s, `/sessions/${encodeURIComponent(id)}/${action}`, { ...folders(s), ...more }, getLang(), timeoutMs, wait);
 
 /** A call the API refused to the browser (`reason`), made by the companion; when it is off, the user sees why it is needed. */
 export const insteadOfBrowser = <T>(reason: string | undefined, call: Promise<T>): Promise<T> =>
@@ -542,7 +542,7 @@ export const telegramSend = (s: Settings, id: string, to: string[]) =>
 
 /** The disagreements with the model sent for review: the companion writes them into a folder of their own and opens Claude there. */
 export const reviewFeedback = (s: Settings, items: Feedback[]) =>
-  request<{ how: string; folder: string }>(s, '/feedback/review', { ...folders(s), provider: s.provider, items, target: s.continueTarget });
+  request<{ how: string; folder: string }>(s, '/feedback/review', { ...folders(s), items, target: s.continueTarget });
 
 /** A form the phone asked the laptop to fill in (companion/src/phone.ts `LaptopFill`). */
 export interface LaptopFill {

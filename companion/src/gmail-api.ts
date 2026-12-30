@@ -3,9 +3,10 @@
 // makes the calls: nothing is ever `unasked`, nothing costs.
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { gmailUrl } from '../../shared/mail.ts';
+import { gmailUrl, offerUrl } from '../../shared/mail.ts';
 import { tr } from '../../shared/i18n.ts';
 import { messageOf } from '../../shared/problems.ts';
+import { escapeXml } from './docx-xml.ts';
 import type { Gmail, GmailTool, Input, Returned } from './gmail.ts';
 import { accessToken, mailboxAddress } from './gmail-auth.ts';
 import { timed } from './perf.ts';
@@ -26,7 +27,7 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /** `once`: a draft, a letter or a new label, never repeated unless Gmail refused it (each makes one more). */
 async function call(where: string, body?: object, once = false): Promise<any> {
   for (let n = 0, renewed = false; ; n++) {
-    const token = await accessToken(renewed && n === 1);
+    const token = await accessToken();
     let r: Response;
     let text: string;
     try {
@@ -44,7 +45,7 @@ async function call(where: string, body?: object, once = false): Promise<any> {
       throw new Error(tr(`Gmail не отвечает: ${why}`, `Gmail does not answer: ${why}`));
     }
     if (r.ok) return text ? JSON.parse(text) : {};
-    if (r.status === 401 && !renewed) { renewed = true; n = 0; continue; }
+    if (r.status === 401 && !renewed) { renewed = true; n = 0; await accessToken(true); continue; }
     const limited = r.status === 429 || (r.status === 403 && /rateLimitExceeded|RATE_LIMIT_EXCEEDED/i.test(text));
     if (limited ? n < LIMIT_RETRIES : n < RETRIES && r.status >= 500 && !once) { await pause(Math.min(1000 * 2 ** n, 30_000)); continue; }
     let message = '';
@@ -93,8 +94,8 @@ export const htmlText = (html: string): string =>
     .replace(/<[^>]+>/g, ' ')
     .replace(/&(?:#(\d+)|#x([\da-f]+)|(\w+));/gi, (e, d, x, name) => {
       if (name) {
-        const [, base, mark] = name.match(/^([a-z])(grave|acute|circ|tilde|uml|ring|caron|cedil)$/i) ?? [];
-        return base ? (base + MARKS[mark.toLowerCase()]).normalize('NFC') : (ENTITIES[name.toLowerCase()] ?? e);
+        const mark = MARKS[name.slice(1).toLowerCase()];
+        return mark ? (name[0] + mark).normalize('NFC') : (ENTITIES[name.toLowerCase()] ?? e);
       }
       const code = d ? Number(d) : parseInt(x, 16);
       return code <= 0x10ffff ? String.fromCodePoint(code) : e;
@@ -126,13 +127,14 @@ export const addresses = (value: string): string[] =>
 /** As the connector names an attachment; an invitation in the letter itself, without a file, only when no file has it. */
 function attachmentsOf(m: Message): { id: string; filename: string; mimeType: string }[] {
   const all = parts(m.payload);
-  const files = all.filter((p) => p.filename).map((p) => ({ id: p.body?.attachmentId ?? `part:${p.partId}`, filename: p.filename!, mimeType: p.mimeType ?? '' }));
+  const named = (p: Part) => ({ id: p.body?.attachmentId ?? `part:${p.partId}`, filename: p.filename || 'invite.ics', mimeType: p.mimeType ?? '' });
+  const files = all.filter((p) => p.filename).map(named);
   if (files.some((f) => /^text\/calendar/i.test(f.mimeType) || /\.ics$/i.test(f.filename))) return files;
   const inline = all.find((p) => !p.filename && p.mimeType === 'text/calendar');
-  return inline ? [...files, { id: inline.body?.attachmentId ?? `part:${inline.partId}`, filename: 'invite.ics', mimeType: 'text/calendar' }] : files;
+  return inline ? [...files, named(inline)] : files;
 }
 
-const linkTo = (id: string) => gmailUrl(mailboxAddress(), `all/${id}`);
+const linkTo = (id: string) => offerUrl(mailboxAddress(), id);
 
 /** A letter as the connector gives it (`whole`: its text and attachments too, else its beginning). */
 const letterOf = (m: Message, whole: boolean) => ({
@@ -175,7 +177,6 @@ export const encoded = (s: string): string => {
   if (/^[\x20-\x7e]*$/.test(t)) return t;
   return (t.match(/.{1,10}/gu) ?? []).map((x) => `=?UTF-8?B?${Buffer.from(x).toString('base64')}?=`).join('\r\n ');
 };
-const escape = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /** The file a call's reference names (mail-draft.ts), as it was when the reference was made. */
 function fileOf(reference: string): Buffer {
@@ -188,7 +189,7 @@ function fileOf(reference: string): Buffer {
 /** The letter as Gmail takes it (RFC 822): the text, plain and HTML, the user's signature, the letter answered quoted under it, the files. */
 export function mimeOf(input: Input, { from = '', signature = '', answered }: { from?: string; signature?: string; answered?: Message } = {}): string {
   let plain = String(input.body ?? '');
-  let html = String(input.htmlBody ?? escape(plain).replace(/\n/g, '<br>'));
+  let html = String(input.htmlBody);
   if (signature) {
     plain += `\n\n-- \n${htmlText(signature)}`;
     html += `<br><br><div class="gmail_signature">${signature}</div>`;
@@ -200,7 +201,7 @@ export function mimeOf(input: Input, { from = '', signature = '', answered }: { 
     const on = `On ${d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} at ${d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} ${line(header(answered.payload, 'From'))} wrote:`;
     const text = bodyOf(answered);
     plain += `\n\n${on}\n${text.split('\n').map((l) => `> ${l}`).join('\n')}`;
-    html += `<br><br><div class="gmail_quote"><div>${escape(on)}</div><blockquote style="margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex">${escape(text).replace(/\n/g, '<br>')}</blockquote></div>`;
+    html += `<br><br><div class="gmail_quote"><div>${escapeXml(on)}</div><blockquote style="margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex">${escapeXml(text).replace(/\n/g, '<br>')}</blockquote></div>`;
     const id = line(header(answered.payload, 'Message-ID'));
     if (id) refs.push(`In-Reply-To: ${id}`, `References: ${line(`${header(answered.payload, 'References')} ${id}`).split(/\s+/).join('\r\n ')}`);
   }

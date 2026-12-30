@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { type GmailStatus, gmailPlace } from '../../shared/gmail.ts';
 import { type Lang, getLang, tr } from '../../shared/i18n.ts';
+import { addressKey } from '../../shared/mail-address.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { PORT } from './config.ts';
 import { changeState, readState } from './mail-state.ts';
@@ -47,9 +48,6 @@ const notConnected = () =>
   new Error(tr(`Gmail не подключён. С ключом API нужен свой вход в Google: ${gmailPlace()}.`, `Gmail is not connected. With an API key it needs its own Google login: ${gmailPlace()}.`));
 
 // ---- The login
-
-/** One mailbox however it is written: Gmail does not count the dots. */
-const sameBox = (address: string) => address.toLowerCase().replace(/\.(?=.*@)/g, '');
 
 let login: { client: Kept; state: string; verifier: string; lang: Lang; at: number } | null = null;
 
@@ -101,7 +99,7 @@ export async function finishLogin(query: { state?: string; code?: string; error?
   const email = String(((await r.json()) as { emailAddress?: string }).emailAddress ?? '');
   // Another account: the mail state (its label's id, the letters seen, the last check) is of the mailbox the checks read until now.
   const known = readState().mailbox;
-  if (known && sameBox(known) !== sameBox(email)) throw new Error(tr(`Вы вошли как ${email}, а письма вакансий — из ящика ${known}: подключите ещё раз и выберите его.`, `You signed in as ${email}, but the vacancies’ letters are of the mailbox ${known}: connect again and pick it.`));
+  if (known && addressKey(known) !== addressKey(email)) throw new Error(tr(`Вы вошли как ${email}, а письма вакансий — из ящика ${known}: подключите ещё раз и выберите его.`, `You signed in as ${email}, but the vacancies’ letters are of the mailbox ${known}: connect again and pick it.`));
   keep({ clientId: k.clientId, clientSecret: k.clientSecret, refreshToken: body.refresh_token, email });
   // No check has named the mailbox yet (it does from the letters linked before it): this one is read from the start.
   if (!known) changeState((s) => { delete s.until; delete s.workLabel; });

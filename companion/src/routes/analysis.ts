@@ -28,7 +28,7 @@ import { offerUserConfig, useUserConfig, writeUserConfig } from '../user-config.
 import { markShown, saveSession, saveTimings, sessionDir, sessionInstructions, shownAt } from '../sessions.ts';
 import { promptPrint } from '../prompt-print.ts';
 import { VERSION } from '../version.ts';
-import { type Folders, type Settings, providerOf, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, shownFolder, savedAnswer, sessionIdOf, takeForms, jsonOr400, withWindowsFolder, bodyOf } from './common.ts';
+import { type Folders, type Settings, claudeTarget, minKeywordsOf, rootDirOf, masterCvDirOf, sessionsDirOf, noSessions, shownFolder, savedAnswer, sessionIdOf, takeForms, jsonOr400, withWindowsFolder, bodyOf } from './common.ts';
 import { metaOf } from '../session-docs.ts';
 import { setChatCost } from '../cost.ts';
 
@@ -422,7 +422,7 @@ export function analysisRoutes(app: Hono) {
   app.post('/sessions/:id/continue', jsonOr400(async (c) => {
     const s = await bodyOf<Folders & { target?: ContinueTarget }>(c);
     const dir = sessionDir(sessionsDirOf(s), c.req.param('id')!);
-    const how = await openClaude(dir, providerOf(s) === 'api' ? 'api' : (s.target ?? 'desktop'), sessionInstructions(dir));
+    const how = await openClaude(dir, claudeTarget(s), sessionInstructions(dir));
     return { ok: true, how, sessionPath: toWindowsPath(dir) };
   }));
 
@@ -438,7 +438,7 @@ export function analysisRoutes(app: Hono) {
       }
     };
     const dir = writeReview(sessionsDir, Array.isArray(s.items) ? s.items : [], folderOf);
-    const how = await openClaude(dir, providerOf(s) === 'api' ? 'api' : (s.target ?? 'desktop'), reviewInstructions(dir));
+    const how = await openClaude(dir, claudeTarget(s), reviewInstructions(dir));
     return { ok: true, how, folder: toWindowsPath(dir) };
   }));
 }
