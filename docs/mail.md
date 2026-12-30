@@ -100,7 +100,7 @@ connectors up to 30 s (`MCP_CONNECTION_NONBLOCKING=0`, `MCP_CONNECT_TIMEOUT_MS`;
 (`RES_OPTIONS=no-aaaa`, `runClaude`): with both, a slow network left it no time to connect and it started without connectors (measured 2026-12-28). A run that starts
 without the connector all the same is tried once more; a draft or a letter only when that run came to its end without a single call of the tool (`idle`), so there is never a second one. A call made without Gmail's answer (the run cut off, also by our 5 minutes) is journaled as that, to be checked in Gmail, never as not made.
 With the provider `api` none of that: `gmailOf` (gmail.ts) gives `companion/src/gmail-api.ts`, Gmail's own API with the user's Google login
-(the user's decision, 2026-12-30: with `api` nothing goes by the subscription, so an unconnected Gmail is an error, never a quiet fall back to it). Same calls, same answers, so
+(the user's decision, 2026-12-30: with `api` nothing goes by the subscription, so an unconnected Gmail is an error, never a quiet fall back to it; wherever it shows, `MailError` of GmailHint.tsx puts the button «Подключить Gmail» beside it, known by `needsGmail`). Same calls, same answers, so
 the check, the audit and mail-draft.ts are the same; the ids are the same too. No model makes the calls: nothing is `unasked`, nothing costs. Reads, labels and the trash are
 tried again after a network error, a limit or a 5xx; a draft or a letter only when Gmail refused it (401, limit), and one without an answer is `lost`. It does itself what the connector did: up to 5 letters
 a thread in a search, no trash, the signature, the letter answered quoted. Login (`gmail-auth.ts`, `/gmail/*`, `GmailSettings.tsx`): a Google client of the

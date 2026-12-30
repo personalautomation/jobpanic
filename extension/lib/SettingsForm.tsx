@@ -173,7 +173,7 @@ export function SettingsForm({ standalone = false }: { standalone?: boolean }) {
   const [c, setC] = useState<UserConfig | null>(null);
   // The configuration as loaded or last saved: saved again only when edited (a new object: every edit makes one).
   const [saved, setSaved] = useState<UserConfig | null>(null);
-  const [tab, setTab] = useState<Tab>('start');
+  const [tab, setTab] = useState<Tab>(() => (standalone && TABS.find((t) => location.hash === `#${t}`)) || 'start'); // options.html#access: lib/GmailHint.tsx
   const [status, setStatus] = useState('');
   const [problems, setProblems] = useState<string[]>([]);
   const [health, setHealth] = useState<Health>({ state: 'checking' });

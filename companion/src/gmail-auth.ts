@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import type { GmailStatus } from '../../shared/gmail.ts';
+import { type GmailStatus, gmailPlace } from '../../shared/gmail.ts';
 import { type Lang, getLang, tr } from '../../shared/i18n.ts';
 import { PORT } from './config.ts';
 
@@ -42,7 +42,7 @@ export function gmailStatus(): GmailStatus {
 export const mailboxAddress = (): string => kept()?.email ?? '';
 
 const notConnected = () =>
-  new Error(tr('Gmail не подключён. С ключом API нужен свой вход в Google: Настройки → Доступ → Gmail.', 'Gmail is not connected. With an API key it needs its own Google login: Settings → Access → Gmail.'));
+  new Error(tr(`Gmail не подключён. С ключом API нужен свой вход в Google: ${gmailPlace()}.`, `Gmail is not connected. With an API key it needs its own Google login: ${gmailPlace()}.`));
 
 // ---- The login
 
@@ -118,7 +118,7 @@ export async function accessToken(anew = false): Promise<string> {
   const { status, body } = await token({ client_id: k.clientId, client_secret: k.clientSecret, refresh_token: k.refreshToken, grant_type: 'refresh_token' });
   if (body.error === 'invalid_grant') {
     keep({ clientId: k.clientId, clientSecret: k.clientSecret });
-    throw new Error(tr('Доступ к Gmail истёк или отозван: подключите снова (Настройки → Доступ → Gmail). Если это повторяется каждые 7 дней, опубликуйте приложение в Google Cloud (Audience → Publish app).', 'Access to Gmail expired or was revoked: connect again (Settings → Access → Gmail). If it happens every 7 days, publish the app in Google Cloud (Audience → Publish app).'));
+    throw new Error(tr(`Доступ к Gmail истёк или отозван: подключите снова (${gmailPlace()}). Если это повторяется каждые 7 дней, опубликуйте приложение в Google Cloud (Audience → Publish app).`, `Access to Gmail expired or was revoked: connect again (${gmailPlace()}). If it happens every 7 days, publish the app in Google Cloud (Audience → Publish app).`));
   }
   if (!body.access_token) throw new Error(tr('Google не обновил доступ к Gmail', 'Google did not renew the access to Gmail') + `: ${status} ${String(body.error ?? '')}`);
   access = { token: body.access_token, until: Date.now() + (Number(body.expires_in ?? 3600) - 120) * 1000 };

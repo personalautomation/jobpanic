@@ -4,6 +4,7 @@ import type { FoundThread, MailAnswer, MailSearch } from '../../../shared/mail.t
 import { ApplicationLink, GmailLink, fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { useAction } from '../../lib/action.ts';
 import { type Application, changeLink, searchMail } from '../../lib/companion.ts';
+import { MailError } from '../../lib/GmailHint.tsx';
 import { Progress } from '../../lib/Progress.tsx';
 import { logProblem } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
@@ -39,8 +40,8 @@ export function LinkLetters({ id, ids, company, onLinked }: { id: string; ids: s
         )}
       </div>
       {busy && <div className="loading small"><Progress text={tr('Ищу в Gmail, обычно около 10 секунд…', 'Searching Gmail, usually about 10 seconds…')} startedAt={startedAt} /></div>}
-      {error && <div className="error-text small">{error}</div>}
-      {found?.problem && <div className="banner warn small">{tr('Поиск в Gmail не удался, показаны только сохранённые письма', 'The search in Gmail failed, only saved letters are shown')}: {found.problem}</div>}
+      {error && <div className="error-text small"><MailError text={error} /></div>}
+      {found?.problem && <div className="banner warn small">{tr('Поиск в Gmail не удался, показаны только сохранённые письма', 'The search in Gmail failed, only saved letters are shown')}: <MailError text={found.problem} /></div>}
       {found && !found.threads.length && <div className="muted">{tr('Ничего не найдено.', 'Nothing was found.')}</div>}
       {found?.threads.map((t) => (
         <Thread
@@ -70,7 +71,7 @@ function Thread({ id, t, here, onLinked }: { id: string; t: FoundThread; here: b
         {t.linked && !here && (
           <div className="small">{tr('Сейчас привязано к', 'Now linked to')}: <ApplicationLink id={t.linked.application}>{t.linked.company} · {t.linked.title}</ApplicationLink></div>
         )}
-        {error && <div className="error-text small">{error}</div>}
+        {error && <div className="error-text small"><MailError text={error} /></div>}
       </div>
       {here ? (
         <span className="muted small">✓ {tr('уже здесь', 'already here')}</span>

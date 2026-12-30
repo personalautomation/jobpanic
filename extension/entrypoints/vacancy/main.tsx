@@ -9,6 +9,7 @@ import { type Mark, refusedNow } from '../../../shared/marks.ts';
 import type { OpenTarget } from '../../../shared/open.ts';
 import { CopyPath, GmailLink, Letters, ResumeChanges, UNSURE_HINT, fmtDate, statusLabel } from '../../lib/ApplicationInfo.tsx';
 import { type Application, CompanionOffline, analysisIds, type SavedAnalysis, type SavedVacancy, markNow, setLetterFacts, setOutcomeIn, openFolder, openThing, saveNote, downloadCv, savedVacancy } from '../../lib/companion.ts';
+import { MailError } from '../../lib/GmailHint.tsx';
 import { ChatButton, ContinueButton } from '../../lib/ContinueButtons.tsx';
 import { useCompanionBack } from '../../lib/companion-back.ts';
 import { ErrorBanner } from '../../lib/CopyForClaude.tsx';
@@ -275,7 +276,7 @@ function Vacancy() {
       )}
       {DECIDE && hold.free && <div className="banner small">{tr('Ответ есть: эту вкладку можно закрыть.', 'Answered: this tab can be closed.')}</div>}
       {error && (!offline || off) && <ErrorBanner message={error} />}
-      {problems.map((p) => <div key={p} className="banner warn small">{p}</div>)}
+      {problems.map((p) => <div key={p} className="banner warn small"><MailError text={p} /></div>)}
       {editable && a?.mail?.some((m) => m.meeting?.unsure) && (
         <div className="banner warn small">⚠ {tr('Не всё, что письма говорят о собесах, понятно: проверьте строки с ⚠ в хронологии, поправьте ✎ или ✕ или нажмите «✓ проверено».', 'Not all the letters say of interviews is clear: check the rows with ⚠ in the timeline, correct them with ✎ or ✕, or press “✓ checked”.')}</div>
       )}

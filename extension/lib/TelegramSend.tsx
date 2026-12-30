@@ -9,6 +9,7 @@ import { useAction } from './action.ts';
 import { fmtDate } from './ApplicationInfo.tsx';
 import { type Application, addAddress, emailDraft, emailSend, emailWith, telegramContacts, telegramSend } from './companion.ts';
 import { storeApplication } from './engine-client.ts';
+import { MailError } from './GmailHint.tsx';
 import { logProblem } from './problems.ts';
 import { loadSettings } from './settings.ts';
 import { useTelegramThreads } from './TelegramThreads.tsx';
@@ -80,7 +81,7 @@ function Letters({ sessionId }: { sessionId: string }) {
     });
     return () => void (live = false);
   }, [sessionId]);
-  if (error) return <div className="muted small">{tr('Переписка не прочитана', 'The correspondence was not read')}: {error}</div>;
+  if (error) return <div className="muted small">{tr('Переписка не прочитана', 'The correspondence was not read')}: <MailError text={error} /></div>;
   if (!threads) return <div className="muted small">{tr('Ищу прошлую переписку в Gmail…', 'Looking for earlier letters in Gmail…')}</div>;
   if (!threads.length) return <div className="muted small">{tr('Раньше с этим адресом не переписывались.', 'No earlier letters with this address.')}</div>;
   const answered = threads.find((t) => t.answeredAt);
@@ -273,7 +274,7 @@ export function TelegramSend({ sessionId, onChange }: { sessionId: string; onCha
       {letters}
       <pre className="caption small">{letter}</pre>
       <Letters sessionId={sessionId} />
-      {mail.error && <div className="no small">⚠ {mail.error}</div>}
+      {mail.error && <div className="no small">⚠ <MailError text={mail.error} /></div>}
     </div>
   );
   if (!contacts?.length) return <>{linkPart}{emailPart}</>;

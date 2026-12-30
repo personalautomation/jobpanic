@@ -12,7 +12,7 @@ import { TelegramError, telegramChats, telegramLogin, telegramThreads, telegramL
 import { autoTelegram, caption, linkedUsernames, sendApplication, telegramContacts, vacancyFileText, vacancyLink } from '../telegram-send.ts';
 import { correspondence, letterOf, makeDraft, vacancyEmails } from '../mail-draft.ts';
 import { gmailOf } from '../gmail.ts';
-import { finishLogin, gmailStatus, loginLang, logoutGmail, startLogin } from '../gmail-auth.ts';
+import { accessToken, finishLogin, gmailStatus, loginLang, logoutGmail, startLogin } from '../gmail-auth.ts';
 import { inLang } from '../lang.ts';
 import { applicationOf } from '../cv.ts';
 import { saveAndCloseDocument } from '../word.ts';
@@ -93,6 +93,7 @@ export function sendRoutes(app: Hono) {
   for (const send of [false, true]) {
     app.post(`/sessions/:id/email/${send ? 'send' : 'draft'}`, jsonOr400(async (c) => {
       const { s, to, ref, processed, offer } = await sending(c, tr('Не выбран ни один адрес.', 'No address is ticked.'));
+      if (providerOf(s) === 'api') await accessToken(); // not connected: said before Word saves and closes the resume
       const draft = await inFolderOrder(ref.folder, () => makeDraft(ref, processed, to, gmailOf(providerOf(s)), { send, before: () => saveAndClose(ref), offer }));
       return send ? { draft, application: markSent(ref, draft.at) } : { draft };
     }));

@@ -2,6 +2,7 @@ import { BuildBadge } from './BuildBadge.tsx';
 import { useState } from 'react';
 import { tr } from '../../shared/i18n.ts';
 import { problemLine } from '../../shared/problems.ts';
+import { MailError } from './GmailHint.tsx';
 import { health } from './companion.ts';
 import { backgroundBuild } from './engine-client.ts';
 import { listProblems } from './problems.ts';
@@ -29,7 +30,7 @@ async function report(): Promise<string> {
 export function ErrorBanner({ message, reload, small }: { message: string; reload?: boolean; small?: boolean }) {
   return (
     <div className={small ? 'banner error small' : 'banner error'}>
-      {message}
+      <MailError text={message} />
       <div className="sub row">
         {reload && <BuildBadge always />}
         <CopyForClaude />

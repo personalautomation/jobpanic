@@ -1,6 +1,6 @@
 import { MS_HEADER } from '../../shared/perf.ts';
 import { timed } from './perf.ts';
-import type { GmailStatus } from '../../shared/gmail.ts';
+import { type GmailStatus, needsGmail } from '../../shared/gmail.ts';
 import type { FormReply } from '../../shared/form-prep.ts';
 import { keepConfig, storedConfig } from './user-config.ts';
 import type { SavedTurn } from '../../shared/chat.ts';
@@ -152,7 +152,7 @@ function routeOf(path: string): { route: string; sessionId?: string } {
 /** The companion answered with an error. Its text can quote the model: the log gets the route and the session only. */
 export function companionError(path: string, status: number, data: { error?: string; sessionId?: string } | null): Error {
   const { route, sessionId } = routeOf(path);
-  return withDetails(withLog(new Error(data?.error ?? `${tr('Ошибка', 'Error')} ${status}`), `the companion's error: ${route}`), { status, sessionId: data?.sessionId ?? sessionId });
+  return withDetails(withLog(new Error(data?.error ?? `${tr('Ошибка', 'Error')} ${status}`), `the companion's error: ${route}`), { status, sessionId: data?.sessionId ?? sessionId, ...(needsGmail(data?.error ?? '') && { expected: true }) });
 }
 
 /**

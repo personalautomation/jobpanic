@@ -6,6 +6,7 @@ import { type MailAnswer, type MailCheck, type MailProgress, type MailQuestion, 
 import { usd } from '../../shared/price.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { type Application, answerMail, checkMail, mailProgress } from './companion.ts';
+import { MailError } from './GmailHint.tsx';
 import { hirifyApplications } from './hirify.ts';
 import { ApplicationLink, Letters, fmtDate } from './ApplicationInfo.tsx';
 import { CopyForClaude, ErrorBanner } from './CopyForClaude.tsx';
@@ -126,7 +127,7 @@ function Report({ title, r }: { title: string; r: MailReport }) {
       <h3>{title} · {fmtDate(r.at)}</h3>
       {r.problems.length > 0 && (
         <div className="banner warn small">
-          {r.problems.map((p, i) => <div key={i}>{p}</div>)}
+          {r.problems.map((p, i) => <div key={i}><MailError text={p} /></div>)}
           <CopyForClaude />
         </div>
       )}
@@ -227,7 +228,7 @@ export function Question({ q, onAnswer }: { q: MailQuestion; onAnswer: (r: MailA
         </button>
         <button disabled={busy} onClick={() => answer(false)}>{tr('Нет', 'No')}</button>
         {busy && <span className="spinner-inline" role="status" />}
-        {error && <span className="muted small">{error}</span>}
+        {error && <span className="muted small"><MailError text={error} /></span>}
       </div>
     </div>
   );
