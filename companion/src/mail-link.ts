@@ -1,5 +1,6 @@
 // Linking letters to a vacancy by hand, on its page: a conversation is found in Gmail (or among the saved ones), linked,
 // moved from another vacancy, or taken away. The user's choice is certain; only what each letter means is judged as in a check.
+import { namesGiven } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
 import { type FoundThread, gmailUrl, type LinkedLetter, type MailAnswer, type MailRef, type MailSearch, addLinked, inTelegram, trashWanted } from '../../shared/mail.ts';
 import { applyMark } from '../../shared/marks.ts';
@@ -56,7 +57,7 @@ export async function searchMail(rootDir: string, given: string, d: Pick<MailDep
     threads.set(t.id, { threadId: t.id, url: gmailUrl(mailbox, `all/${t.id}`), date: dateOf(t.id), from: first.sender ?? '', subject: first.subject ?? '', letters: t.messageCount ?? t.messages.length, linked: linkOf(t.id) });
   }
   const words = query.toLowerCase().split(' ');
-  const saved = [...apps.flatMap(({ app }) => (app.mail ?? []).map((m) => ({ m, about: `${app.company} ${app.title}` }))), ...(readState().unlinked ?? []).map((m) => ({ m, about: '' }))];
+  const saved = [...apps.flatMap(({ app }) => (app.mail ?? []).map((m) => ({ m, about: `${namesGiven(app).join(' ')} ${app.title}` }))), ...(readState().unlinked ?? []).map((m) => ({ m, about: '' }))];
   for (const { m, about } of saved) {
     if (threads.has(m.threadId) || !words.every((w) => `${m.from} ${m.subject} ${about}`.toLowerCase().includes(w))) continue;
     const letters = saved.filter((x) => x.m.threadId === m.threadId).length;

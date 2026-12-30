@@ -404,6 +404,8 @@ export interface MainUrl {
   url: string;
   /** user: picked on the vacancy's page, kept while it is among the addresses. */
   why: 'original' | 'applied' | 'first' | 'user';
+  /** Of the user's pick: the confirmed original known then ('' = none); a later one is listed among the addresses. */
+  original?: string;
 }
 
 export const isLink = (url?: string): url is string => !!url && /^https?:\/\//i.test(url);

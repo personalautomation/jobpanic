@@ -28,13 +28,15 @@ it('of two folders of one vacancy, the page\'s becomes a duplicate: what is trac
   const letter = { id: 'm1', threadId: 't1', url: '', date: '2026-12-06T10:00:00Z', from: 'hr@acme.com', subject: 'Hi', kind: 'received', file: 'mail/m1.md' };
   writeApplication(main, { company: 'Acme', title: 'PM', status: 'prepared', urls: ['https://acme.com/1'], sessionIds: ['s1'], mail: [] } as unknown as Application);
   writeApplication(dup, {
-    company: 'Acme', title: 'PM', status: 'applied', appliedAt: '2026-12-05', appliedChangedAt: '2026-12-05', urls: ['https://www.linkedin.com/jobs/view/2'],
+    company: 'Globex', companies: ['globex.com'], location: 'Berlin', mainUrl: { url: 'https://www.linkedin.com/jobs/view/2', why: 'user' }, title: 'PM', status: 'applied', appliedAt: '2026-12-05', appliedChangedAt: '2026-12-05', urls: ['https://www.linkedin.com/jobs/view/2'],
     sessionIds: ['s2'], mail: [letter], emails: [{ address: 'hr@acme.com', source: 'letter' }], notes: [{ id: 'n1', at: 'x', text: 'call' }],
   } as unknown as Application);
   fs.mkdirSync(main);
   store().prepare('INSERT INTO letter_text (message_id, text) VALUES (?, ?)').run('m1', '# Hi\n\nFrom: hr@acme.com\nTo: me\n\nHello');
   const app = joinFolders({ folder: main, app: readApplication(main)! }, { folder: dup, app: readApplication(dup)! }, path.join(root, 'sessions'));
   expect(app).toMatchObject({ sessionIds: ['s1', 's2'], status: 'applied', appliedAt: '2026-12-05', mail: [{ id: 'm1' }], notes: [{ id: 'n1' }], emails: [{ address: 'hr@acme.com' }] });
+  // What was set by hand comes along, and its company as another name.
+  expect(app).toMatchObject({ company: 'Acme', companies: ['globex.com', 'Globex'], location: 'Berlin', mainUrl: { url: 'https://www.linkedin.com/jobs/view/2', why: 'user' } });
   expect(app.urls).toHaveLength(2);
   expect(readLetter(app.mail![0]!)!.text).toBe('Hello'); // kept by its id: nothing copied
   expect(readApplication(dup)!.duplicateOf).toBe(path.basename(main));

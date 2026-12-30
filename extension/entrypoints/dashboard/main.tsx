@@ -2,7 +2,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import { useWaited } from '../../lib/use-waited.ts';
 import { tr } from '../../../shared/i18n.ts';
 import type { MailQuestions } from '../../../shared/mail.ts';
-import { type Companies, shareCompany } from '../../../shared/company.ts';
+import { type Companies, namesGiven, shareCompany } from '../../../shared/company.ts';
 import { fmtDate } from '../../lib/ApplicationInfo.tsx';
 import { messageOf } from '../../../shared/problems.ts';
 import { BuildBadge } from '../../lib/BuildBadge.tsx';
@@ -163,7 +163,7 @@ function DashboardPage() {
     return all.filter((v) => matches(v, filter) && foundBy(query, v, v.location, v.site, v.note?.text, ...v.links)).sort(ORDER[sort]);
   }, [all, filter, query, sort, company]);
   const byCompany = useCallback((of: Companies) => {
-    setCompany((c) => (!of.company || c?.company === of.company ? null : of));
+    setCompany((c) => (!of.company || (c && namesGiven(c).join('\n') === namesGiven(of).join('\n')) ? null : of));
     list.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, []);
 
@@ -313,7 +313,7 @@ function DashboardPage() {
         </div>
         {company && (
           <div className="banner small">
-            {tr('Все вакансии компании', 'All vacancies of the company')} <b>{[company.company, ...(company.companies ?? [])].join(', ')}</b>, {tr('по дате отклика', 'by application date')}.{' '}
+            {tr('Все вакансии компании', 'All vacancies of the company')} <b>{namesGiven(company).join(', ')}</b>, {tr('по дате отклика', 'by application date')}.{' '}
             <button className="linklike" onClick={() => setCompany(null)}>✕ {tr('Показать все', 'Show all')}</button>
           </div>
         )}

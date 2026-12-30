@@ -32,7 +32,7 @@ export function EditVacancy({ id, v, app, onSaved }: { id: string; v: SavedVacan
       <Fields v={v} app={app} save={save} busy={action.busy} />
       <List
         label={tr('Другие названия компании', 'Other names of the company')}
-        hint={tr('Например, работодатель, если вакансия пришла через агентство или платформу: название или сайт. По ним находятся письма, другие отклики в эту компанию и сама вакансия в поиске.', 'The employer, say, when the vacancy came through an agency or a platform: a name or a site. Letters, other applications to the company and the vacancy itself in the search are found by them.')}
+        hint={tr('Например, работодатель, если вакансия пришла через агентство или платформу: название или сайт. По ним проверка почты узнаёт новые письма (уже пропущенные привязываются через «✉ Письмо»; название в тексте письма ищется, только если вписать его, а не один сайт), находятся другие отклики в эту компанию и сама вакансия в поиске.', 'The employer, say, when the vacancy came through an agency or a platform: a name or a site. The mail check knows new letters by them (those passed over already are linked with “✉ Letter”; a name in a letter’s text counts only when it is given, not the site alone), and other applications to the company and the vacancy itself in the search are found.')}
         placeholder="alteos.com"
         items={(app.companies ?? []).map((c) => ({ key: c, text: c }))}
         onChange={(companies) => save({ companies })}

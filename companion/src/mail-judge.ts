@@ -1,5 +1,5 @@
 import { config } from '../../shared/config.ts';
-import { mentions, companiesOf, mentionsCompany, shareCompany } from '../../shared/company.ts';
+import { mentions, mentionsAnyName, namesGiven, shareCompany } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
 import { type MailRef, MAIL_KINDS, inTelegram, letterFacts } from '../../shared/mail.ts';
 import { addressKey, addressesIn, ownAddresses, asksOf } from '../../shared/mail-address.ts';
@@ -111,7 +111,7 @@ export const linkedTo = (apps: ApplicationRef[], threadId: string) => apps.find(
 
 /** `given`: the vacancy the user chose for these threads, here and in `decide`. */
 function judgePrompt(threads: Letter[][], apps: ApplicationRef[], known: Known, given?: ApplicationRef): string {
-  const list = apps.map(({ app }, i) => `${i + 1}. ${[app.company, ...(app.companies ?? [])].join(' / ')} | ${app.title}${clickedAt(app) ? ` | sent ${clickedAt(app)}` : ''}`);
+  const list = apps.map(({ app }, i) => `${i + 1}. ${namesGiven(app).join(' / ')} | ${app.title}${clickedAt(app) ? ` | sent ${clickedAt(app)}` : ''}`);
   const texts = threads.map((letters, t) => {
     const linked = linkedTo(apps, letters[0]!.threadId) ?? given;
     const address = byAddress(letters, apps, known);
@@ -129,7 +129,7 @@ function judgePrompt(threads: Letter[][], apps: ApplicationRef[], known: Known, 
 
 const textOf = (letters: Letter[]) => letters.map((l) => [l.subject, l.text, ...[l.from, ...l.to].map((a) => a.replace(/[@.]/g, ' '))].join('\n')).join('\n');
 const namesPosition = (text: string, { app }: ApplicationRef) => [app.title, app.position].some((t) => !!t && mentions(text, t));
-const namesCompany = (text: string, ref: ApplicationRef, words: Known['words']) => companiesOf(ref.app).some((c) => mentionsCompany(text, c)) || mentions(text, words.get(ref) ?? '');
+const namesCompany = (text: string, ref: ApplicationRef, words: Known['words']) => mentionsAnyName(text, ref.app) || mentions(text, words.get(ref) ?? '');
 const rivalsOf = (ref: ApplicationRef, apps: ApplicationRef[], sameAddress: ApplicationRef[]) =>
   apps.filter((a) => a !== ref && (sameAddress.includes(a) || shareCompany(a.app, ref.app)));
 
@@ -265,7 +265,7 @@ export async function readOldFacts(apps: ApplicationRef[], d: MailDeps): Promise
     const texts = mail.map(readLetter);
     try {
       const lines = mail.map((m, n) => [`--- LETTER ${n + 1}${writerIsMe(m) ? ' FROM ME' : ''}${m.asks ? ' ASKS (known: asks is true, say its step)' : ''}`, `Date: ${m.date}`, `From: ${m.from}`, `Subject: ${m.subject}`, '', (texts[n]?.text ?? '').slice(0, TEXT_FOR_MODEL)].join('\n'));
-      const { result, costUsd } = await d.ask<{ letters: ({ letter: number } & Facts)[] }>(FACTS_SYSTEM(), `APPLICATION: ${ref.app.company}: ${ref.app.title}\n\n${lines.join('\n\n')}`, FACTS_SCHEMA);
+      const { result, costUsd } = await d.ask<{ letters: ({ letter: number } & Facts)[] }>(FACTS_SYSTEM(), `APPLICATION: ${namesGiven(ref.app).join(' / ')}: ${ref.app.title}\n\n${lines.join('\n\n')}`, FACTS_SCHEMA);
       out.costs.push(costUsd);
       ref.app = updateApplication(ref.folder, (a) => {
         for (const m of a.mail ?? []) {

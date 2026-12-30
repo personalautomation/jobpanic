@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { companiesOf, isNamed, sameCompany, sentTo, shareCompany } from './company.ts';
+import { companiesOf, isNamed, mentionsAnyName, sameCompany, sentTo, shareCompany, siteOf } from './company.ts';
 
 describe('sameCompany', () => {
   it.each([
@@ -37,7 +37,11 @@ describe('sameCompany', () => {
 it('a vacancy is of a company by any of its names, a site among those by hand too', () => {
   const v = { company: 'WhyBrilliant', companies: ['alteos.com'] };
   expect(companiesOf(v)).toEqual(['WhyBrilliant', 'alteos.com', 'alteos']);
-  expect(companiesOf({ company: 'X', companies: ['www.acme.co.uk', 'Acme Inc.', 'jobs.acme.com'] }).slice(4)).toEqual(['acme']);
+  expect(companiesOf({ company: 'X', companies: ['acme.co.uk', 'Acme Inc.', 'x.ai', 'E.ON'] }).slice(5)).toEqual(['acme']);
+  expect(['https://www.alteos.com/en', 'careers.alteos.com', 'Alteos', 'Alteos Inc.', 'www.acme.co.uk/jobs'].map(siteOf)).toEqual(['alteos.com', 'alteos.com', '', '', 'acme.co.uk']);
+  // In a letter a site counts whole only.
+  expect(mentionsAnyName('From: anna alteos com', v)).toBe(true);
+  expect(mentionsAnyName('Confirm booking your interview by e-mail', { company: 'X', companies: ['booking.com', 'E.ON'] })).toBe(false);
   expect(shareCompany(v, { company: 'Alteos GmbH' })).toBe(true);
   expect(shareCompany({ company: 'whybrilliant' }, v)).toBe(true);
   expect(shareCompany(v, { company: 'Alteos Energy' })).toBe(false);

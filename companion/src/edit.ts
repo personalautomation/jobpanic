@@ -2,7 +2,7 @@
 // position, location, links (the main one too) and text, and what it is linked to: e-mail addresses (as certain as one in its text: letters from them are its letters),
 // Telegram contacts (offered for the application as those of the analysis) and Telegram chats (its correspondence).
 // Only its application and its text. The folder's name and the resume stay as they are.
-import { isNamed } from '../../shared/company.ts';
+import { isNamed, siteOf } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
 import { addressKey } from '../../shared/mail-address.ts';
 import type { VacancyEdit } from '../../shared/manual.ts';
@@ -32,9 +32,11 @@ export function editVacancy(ref: ApplicationRef, sessionsDir: string, e: Vacancy
   const bad = urls?.find((u) => !/^https?:\/\/\S+$/.test(u));
   if (bad) throw new Error(tr(`Это не адрес страницы: ${bad}`, `This is not a page address: ${bad}`));
   // A name that may be no name ("our client") matches nothing: said, not kept in vain.
-  const companies = e.companies && [...new Set(e.companies.map(line).filter(Boolean))];
+  const companies = e.companies && [...new Set(e.companies.map(line).filter(Boolean).map((c) => (siteOf(c) === c.toLowerCase() ? c : siteOf(c) || c)))]; // of a page's address its site
   const noName = companies?.find((c) => !isNamed(c));
   if (noName) throw new Error(tr(`Не похоже на название компании: ${noName}`, `This does not look like a company's name: ${noName}`));
+  const service = companies?.find((c) => siteOf(c) && !isContact(`x@${siteOf(c)}`, []));
+  if (service) throw new Error(tr(`${service} — общий сервис (ATS или сайт с вакансиями), а не компания: впишите её название.`, `${service} is a shared service (an ATS or a job site), not the company: give its name.`));
   if (e.mainUrl && !(urls ?? ref.app.urls).includes(e.mainUrl)) throw new Error(tr('Главной может быть только одна из ссылок вакансии.', 'Only one of the vacancy’s links can be the main one.'));
   const emails = e.emails?.map((a) => a.trim().replace(/^mailto:/i, '').toLowerCase()).filter(Boolean);
   // Only those added now: one saved from a letter may look odd and must still be unlinkable.

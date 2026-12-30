@@ -106,9 +106,18 @@ export interface Companies {
   companies?: string[];
 }
 
-/** Every name it is known by. A site's address among the user's is the company's name too: "alteos" of alteos.com. */
-export const companiesOf = ({ company, companies = [] }: Companies): string[] =>
-  [company ?? '', ...companies, ...companies.flatMap((c) => /^(?:https?:\/\/)?(?:www\.)?([\p{L}\p{N}-]+)\.(?:(?:com?|org|net)\.)?\p{L}{2,}\/?$/iu.exec(c.trim())?.[1] ?? [])].filter(Boolean);
+/** As given. */
+export const namesGiven = ({ company, companies = [] }: Companies): string[] => [company ?? '', ...companies].filter(Boolean);
+
+/** The site's own domain of a name that is a site's address, whatever its page or subdomain: "alteos.com" of https://jobs.alteos.com/en; else ''. */
+export function siteOf(name: string): string {
+  const parts = /^(?:https?:\/\/)?((?:[\p{L}\p{N}-]+\.)+\p{L}{2,})(?:[/?#:]\S*)?$/iu.exec(name.trim())?.[1]!.toLowerCase().split('.') ?? [];
+  return parts.slice(/^(?:com?|org|net)$/.test(parts.at(-2) ?? '') && parts.length > 2 ? -3 : -2).join('.');
+}
+
+/** Every name to compare with another company's whole name: a site among the user's is "alteos" too (not a short one: "x" of x.ai). */
+export const companiesOf = (of: Companies): string[] =>
+  [...namesGiven(of), ...(of.companies ?? []).map((c) => siteOf(c).split('.')[0]!).filter((x) => x.length >= 4)];
 
 /** Whether two vacancies are of one company, by any of their names. */
 export const shareCompany = (a: Companies, b: Companies): boolean => {
@@ -135,6 +144,13 @@ export function mentionsCompany(text: string, company: string): boolean {
   const { main, short } = namesOf(company);
   return mentions(text, main) || (!!short && mentions(text, short));
 }
+
+/**
+ * Whether the text names the vacancy's company by any name given. A site only whole ("alteos com": the addresses in a letter are
+ * read with spaces), never by its first word: "booking" of booking.com is in letters of every company.
+ */
+export const mentionsAnyName = (text: string, of: Companies): boolean =>
+  namesGiven(of).some((c) => mentionsCompany(text, c)) || (of.companies ?? []).some((c) => mentions(text, siteOf(c).replaceAll('.', ' ')));
 
 /**
  * The applications sent to this company, the newest first; also those of these analyses (of the same vacancy in

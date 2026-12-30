@@ -4,7 +4,7 @@
 // checked here. An automatic "we got your application" goes to the trash in Gmail once it is saved (the user's
 // decision), no other letter does. In the mail state (mail-state.ts, the database): what was seen, and the questions with their letters.
 import { isDeepStrictEqual } from 'node:util';
-import { mentions, sameCompany, shareCompany } from '../../shared/company.ts';
+import { mentions, namesGiven, sameCompany, shareCompany } from '../../shared/company.ts';
 import { tr } from '../../shared/i18n.ts';
 import { addressesIn } from '../../shared/mail-address.ts';
 import { type LinkedLetter, type MailAnswer, type MailBrief, type ReportedApplication, type MailCheck, type MailProgress, type MailQuestions, type MailRef, type MailReport, addLinked, addReported, chatThreadId, inTelegram, TELEGRAM_CHAT } from '../../shared/mail.ts';
@@ -196,7 +196,7 @@ async function check(rootDir: string, d: MailDeps): Promise<MailCheck<Applicatio
   const asked = [...threads].filter(([id, t]) => !DIGESTS.test(t.from) && !readAnyway(id));
   const toRead = [...threads.keys()].filter(readAnyway);
   if (asked.length) {
-    const companies = [...new Set(apps.flatMap((a) => [a.app.company, ...(a.app.companies ?? [])]))].join('; ');
+    const companies = [...new Set(apps.flatMap((a) => namesGiven(a.app)))].join('; ');
     const lines = asked.map(([, t], i) => `${i + 1}. ${t.from} | ${t.subject}`);
     const { result, costUsd } = await d.ask<{ threads: number[] }>(TRIAGE_SYSTEM, `COMPANIES: ${companies}\n\nTHREADS\n${lines.join('\n')}`, TRIAGE_SCHEMA);
     costs.push(costUsd);

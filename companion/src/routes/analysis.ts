@@ -8,7 +8,7 @@ import { type Application, type ApplicationRef, hasAddress, listApplications, sh
 import { findMatches, findSession, savedSessions, vacancyGroup } from '../vacancy-match.ts';
 import { once } from '../../../shared/once.ts';
 import { type UrlRule, canonicalUrl, withRole } from '../../../shared/urls.ts';
-import { type SentBefore, isNamed, sentTo } from '../../../shared/company.ts';
+import { namesGiven, type SentBefore, isNamed, sentTo } from '../../../shared/company.ts';
 import { type ChatContext, type SavedTurn, isSavedTurn, mergeTurns, savedTurn } from '../../../shared/chat.ts';
 import { type Handoff, isHandoff, type MemoryEntry, processRaw } from '../../../shared/handoff.ts';
 import { type Match, type SeenMatch, matchAnalysed, ownLinks, repeatByOf, tooShort } from '../../../shared/match.ts';
@@ -52,7 +52,7 @@ async function previousInfo(id: string, all: Match[], settings: Folders, page: P
   const others = apps.filter((a) => a.folder !== ref?.folder).map((other) => ({ ...other.app, other }));
   const sent = await Promise.all(
     // This analysis may not name the company its folder has (an aggregator, see ensureApplication).
-    sentTo(others, { company: isNamed(company) ? company : ref?.app.company, companies: ref?.app.companies }, ids).map(async ({ other, company, title, appliedAt, interviewAt, rejectedAt }): Promise<SentBefore> => ({
+    sentTo(others, { company: isNamed(company) ? company : ref?.app.company, companies: ref ? namesGiven(ref.app) : [] }, ids).map(async ({ other, company, title, appliedAt, interviewAt, rejectedAt }): Promise<SentBefore> => ({
       id: shownSession(other.app),
       folder: other.app.noFolder ? '' : toWindowsPath(other.folder), company, title, appliedAt, interviewAt, rejectedAt, resume: await sentCvDiff(other, masterCvDirOf(settings)),
     })),

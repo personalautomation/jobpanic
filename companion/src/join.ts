@@ -4,6 +4,7 @@
 // user's decision, 2026-12-16) the one of the page joined becomes a duplicate of the other (`duplicateOf`, in no list):
 // what is tracked goes to the other (analyses, addresses and letters move; notes, Telegram, marks the other has not; its
 // resume and cover letter copied when the other has none); its forms and files stay with it. Removing the vacancy moves its duplicates' folders along (remove.ts).
+import { isNamed, namesGiven, sameCompany } from '../../shared/company.ts';
 import { matchAddress } from '../../shared/match.ts';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,6 +26,11 @@ export function listingFolder(apps: ApplicationRef[], sessionsDir: string, id: s
   return listing(apps, id) ?? apps.find((a) => hasAddress(a, url));
 }
 
+/** The company of the vacancy joined is another name of this one's (the user's decision, 2026-12-30): an employer behind a platform. */
+function addName(app: Application, company = '') {
+  if (isNamed(company) && !namesGiven(app).some((x) => sameCompany(x, company))) app.companies = [...(app.companies ?? []), company];
+}
+
 /** `loose`: the analysis (any of its group) without a folder; `ref`: the folder of the other vacancy; `apps`: all of them. */
 export function joinVacancy(ref: ApplicationRef, loose: string, sessionsDir: string, apps: ApplicationRef[]): Application {
   const elsewhere = (id: string, url: string) => apps.some((a) => a.folder !== ref.folder && (a.app.sessionIds.includes(id) || hasAddress(a, canonicalUrl(url))));
@@ -33,6 +39,7 @@ export function joinVacancy(ref: ApplicationRef, loose: string, sessionsDir: str
   onDisk(ref.folder);
   return updateApplication(ref.folder, (app) => {
     for (const s of sessions) {
+      addName(app, s.company);
       if (!app.sessionIds.includes(s.id)) app.sessionIds.push(s.id);
       // Not the address of one kept apart (a collision of ids): another vacancy's too; it may be the main link only.
       const url = matchAddress(s);
@@ -86,7 +93,10 @@ export function joinFolders(main: ApplicationRef, dup: ApplicationRef, sessionsD
       a.manual ??= d.manual;
       if (a.manual === undefined) delete a.manual;
       a.sessionIds = joined(a.sessionIds, d.sessionIds)!;
+      if (a.location === undefined && d.location !== undefined) a.location = d.location;
+      if (d.mainUrl?.why === 'user' && a.mainUrl?.why !== 'user') a.mainUrl = d.mainUrl;
       a.companies = joined(a.companies, d.companies);
+      addName(a, d.company);
       a.urls = joined(a.urls, d.urls, (u) => canonicalUrl(u) || u)!;
       a.mail = joined(a.mail, d.mail, (m) => m.id)?.sort((x, y) => x.date.localeCompare(y.date));
       a.emails = joined(a.emails, d.emails, (e) => e.address.toLowerCase());

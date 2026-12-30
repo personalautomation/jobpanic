@@ -5,7 +5,7 @@ function, over the engine's `dashboard`: the copies of the applications with the
 the start and when the user comes back, and `/mail/questions` (no check, nothing paid).
 - Every vacancy is one row of a table, two lines at most (the user's decision: neither tall rows nor one column per fact, and never a horizontal
   scroll: the least important columns are hidden on narrower screens, under 720px the rows are blocks), which opens its page. A click on the company
-  lists all its vacancies (`sameCompany`), "+N откликов" = the other ones sent to it. Columns include its cost (`costOf`: every analysis its application lists, else its own analyses, by `costs` in the browser's
+  lists all its vacancies (`shareCompany`), "+N откликов" = the other ones sent to it. Columns include its cost (`costOf`: every analysis its application lists, else its own analyses, by `costs` in the browser's
   copy of `/history`, which has all of them, not only History's newest 50; `?` when any is unknown) and its actions, icons in one column (the three marks, 📂 the folder, 📄 the resume for one
   without an application, or with only its row, not sent (`noFolder`: docs/vacancies.md); the last two need the companion). Under the list: what the rows shown cost together. The first 100 rows are drawn, the next ones as the end of them comes near
   (`ROWS` in Table.tsx: a thousand at once held the page for a second at each change); the search, the filters and the sums are over all. An analysis belongs to the application that lists it, else has its address; the
@@ -107,8 +107,8 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   the browser forgets them by the next sync. Gmail and Telegram are not touched.
   ✎ next to the position (rows with an application, `noFolder` too): the application's `title` by hand (`/sessions/:id/title`); the folder's name stays.
 - The vacancy's page edits it by hand (the user's decision, 2026-12-02; `companion/src/edit.ts`, `/sessions/:id/edit`, `EditVacancy.tsx`), only
-  with an application (`noFolder` too): company, its other names (`companies`: the employer behind a platform or an agency, a name or a site, "alteos.com" is "alteos" too; the user's request, 2026-12-30; `companiesOf` and `shareCompany` in shared/company.ts:
-  used by the letters, the earlier applications, "Same as…", the search and the company's filter; a joined folder brings its own), title, position, location (over the analysis's), `urls` (the main link is made again, unless the user picked it: `why: 'user'`) and the description of the vacancy's text (`vacancy_text`,
+  with an application (`noFolder` too): company, its other names (`companies`: the employer behind a platform or an agency, a name or a site: of a page's address its domain is kept, an ATS or a job site is refused; "alteos.com" is the company "alteos" too, but in a letter only the site itself counts, never the word; the user's request, 2026-12-30; `companiesOf` and `shareCompany` in shared/company.ts:
+  used by the letters, the earlier applications, "Same as…", the search and the company's filter; new letters only: those passed over are linked by hand; a vacancy joined brings its own and its company), title, position, location (over the analysis's), `urls` (the main link is made again, unless the user picked it: `why: 'user'`) and the description of the vacancy's text (`vacancy_text`,
   the head kept; the page shows the text under «Вакансия» and this one form edits it: there is no file to open); and what it is linked to, each list whole: `emails` (`source: 'user'`, as certain as one in the text, offered for
   the draft; no-reply and service addresses refused; any can be unlinked, and is then kept in `emailsRemoved`, never added again from
   the text or letters until linked by hand: the user's decision), `telegram.contacts` (offered for the application in Telegram), `telegram.chats` (picked from the newest 100, `/telegram/chats`,

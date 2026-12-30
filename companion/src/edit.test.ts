@@ -38,6 +38,8 @@ it('keeps the other names of the company, the location and the main link picked 
   expect(editVacancy(ref(), sessions, { mainUrl: '' }).mainUrl).toEqual({ url: 'https://acme.com/jobs/1', why: 'first' });
   expect(() => editVacancy(ref(), sessions, { mainUrl: 'https://nowhere.com/' })).toThrow();
   expect(() => editVacancy(ref(), sessions, { companies: ['Our client'] })).toThrow(/Our client/);
+  expect(() => editVacancy(ref(), sessions, { companies: ['https://boards.greenhouse.io/acme'] })).toThrow(/greenhouse/);
+  expect(editVacancy(ref(), sessions, { companies: ['https://jobs.alteos.com/en', 'Booking.com'] }).companies).toEqual(['alteos.com', 'Booking.com']);
   expect(editVacancy(ref(), sessions, { companies: [] }).companies).toBeUndefined();
 });
 
