@@ -424,11 +424,11 @@ const RESULT_SCHEMA_BASE = {
     direct_message: { type: 'string', description: 'Step F: the message to the author of a LinkedIn post that names no way to apply, under 280 characters; else empty' },
     highlights: {
       type: 'array',
-      description: 'Step G: the phrases of the resume to make bold, the most important for this vacancy first, 12 at most',
+      description: 'Step G: the phrases of the resume to make bold: only what sets this vacancy apart from others of the same role, the most important first, mostly 3 to 6, 10 at most',
       items: {
         type: 'object',
         properties: {
-          quality: { type: 'string', description: 'In the output language, 2 to 5 words: what the vacancy asks for that the phrase shows' },
+          quality: { type: 'string', description: 'In the output language, 2 to 5 words: what this vacancy asks for, and most of the same role do not, that the phrase shows' },
           phrase: { type: 'string', description: 'Copied from the resume character for character' },
         },
         required: ['quality', 'phrase'],

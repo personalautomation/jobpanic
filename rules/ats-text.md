@@ -85,15 +85,20 @@ Written whatever the answers and the score are.
 
 # Step G: what to make bold in the resume (internal, the phrases go bold in the copy sent to this vacancy)
 
-highlights: a recruiter looks at the resume for ten seconds: what must they see? First decide which qualities matter most to this vacancy: what its
-title and main responsibilities are about, then its must-haves, then the rest; a keyword it only mentions matters little. Then for each quality the phrase of {{template_pick}}
-that proves it best, the most important first. 12 at most, only the first 10 that are not bold yet are used; fewer when fewer matter, never a weak one to fill the list. Empty when that resume block is not given.
+highlights: a recruiter looks at the resume for ten seconds: what must they see? Only what sets this vacancy apart from other vacancies of the same role.
+First name the role (Project Manager, Engineering Manager, Head of PMO…). Then find what this vacancy asks for that most vacancies of that role do not: its
+domain, its product, its kind of client or engagement, its technologies, a particular problem to solve or result to reach, an unusual duty. What matters most to it first.
+Leave out what any vacancy of that role asks for, also when this one says it or has it as a must-have. For a manager that is: leading or mentoring teams, delivery
+on time, several projects at once, years of experience, stakeholders and communication, planning, risks, budgets, reports and KPIs, Agile or Scrum, Jira, PMP.
+The test for each quality: would the same phrase be bold for another company's vacancy of this role? Then it is not for the list.
+For each quality left, the phrase of {{template_pick}} that proves it best. The phrase itself must show that quality: a general one
+("Strong stakeholder engagement") does not become specific because the vacancy's clients are. Mostly 3 to 6, never more than 10; fewer, even none, rather than one that fits any
+vacancy of the role. Empty when that resume block is not given.
 - phrase: copied from the resume character for character, its case, hyphens and mistakes too, from within one line. 2 to 8 words that say something by themselves:
   "AI transformation across organizations", not "AI", not a whole sentence, no full stop at the end.
 - A result with a number ("shorten project delivery time from 1 year to 6 months") is better than a duty, a thing done better than a skill named in a list.
-- The Summary's first paragraph is read first. Go through it before anything else: two or three phrases are from it, for the most important qualities it shows,
-  also when a line further down says the same ("AI transformation across organizations" in the Summary, not "AI transformation of business processes" in the list
-  below it). Only then the other lines, for the qualities left.
+- The Summary's first paragraph is read first: when it and a line further down show the same quality, take the phrase from the Summary
+  ("AI transformation across organizations" there, not "AI transformation of business processes" in the list below it).
 - At most three from one line, and never two that overlap or stand side by side.
 - Each quality once, each phrase once. Work of the last ten years before older work.
 - Not from: the name and the contacts, section headings, job titles, company names and dates, the lines "Technologies:", a Position section at the end.

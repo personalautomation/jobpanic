@@ -40,11 +40,11 @@ first words "Director, Head of PMO, Project Director and Senior Project Manager 
 the 2nd title changes: to "Senior Delivery Manager" when the position is about delivery or professional services.
 Suffix first, then the rename, so the
 two insertions never nest.
-In bold (the user's request, 2027-01-01): what matters most to this vacancy, so that it is seen at a glance: 10 phrases at most (`MAX_BOLD`), the most important
-first. The model chooses in the analysis itself (`highlights`, step G in rules/ats-text.md): the qualities the vacancy asks for by importance, and for each the
+In bold (the user's request, 2027-01-01): what sets this vacancy apart from others of the same role (the user, 2027-01-01: not what the role asks for anywhere: teams, stakeholders, several projects, PMP), so that it is seen at a glance: mostly 3 to 6 phrases, 10 at most (`MAX_BOLD`), the most important
+first. The model chooses in the analysis itself (`highlights`, step G in rules/ats-text.md): the qualities only such a vacancy asks for, by importance, and for each the
 phrase of the q8 master that proves it, copied from it. For an older analysis, or the other template taken by hand, `boldThemes` in `rules/cv-tailoring.json`:
 14 themes, each with a regex for the vacancy's keywords and position, the strengths that count, and the phrases of each template; `boldFor` in cv.ts weighs them
-(a keyword 1, the position 2, a strength 2), from 2 up. A tracked change of formatting alone (`boldPhrases`, `w:rPrChange`), made after the other edits;
+(a keyword 1, the position 2, a strength 2), from 2 up, without those of any manager's vacancy (`anyRole`). A tracked change of formatting alone (`boldPhrases`, `w:rPrChange`), made after the other edits;
 Word shows the bold but marks no change there (`ShowFormatChanges` off in `open-review.ps1`; the user's request, 2027-01-01), and "Принять все правки" accepts these too;
 it goes to the first place where the phrase is not bold yet; one bold everywhere does not count, one not found is named in changes.md, where each has its quality beside it.
 Tracked changes must stay minimal: only the changed characters/words.

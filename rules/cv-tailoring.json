@@ -37,19 +37,19 @@
       "phrases": {
         "pmo": ["lead engineering and project teams", "Hands-on technical leadership"],
         "standard": ["technical knowledge (can code myself)", "business solution architect"] } },
-    { "name": { "ru": "построение команд", "en": "building teams" }, "when": "hiring|recruit|mentor|coach|people (?:management|leadership)|team (?:building|structure|leadership|management|development)|(?:build|develop|lead|manage)\\w* (?:\\w+ ){0,3}teams?\\b|performance management",
+    { "name": { "ru": "построение команд", "en": "building teams" }, "anyRole": true, "when": "hiring|recruit|mentor|coach|people (?:management|leadership)|team (?:building|structure|leadership|management|development)|(?:build|develop|lead|manage)\\w* (?:\\w+ ){0,3}teams?\\b|performance management",
       "phrases": {
         "pmo": ["Building, managing and mentoring delivery teams", "managing teams of 5+ Project Managers"],
         "standard": ["raise team maturity levels", "managing teams of 5+ Project Managers"] } },
-    { "name": { "ru": "delivery и SDLC", "en": "delivery and SDLC" }, "when": "\\bsdlc\\b|ci/cd|\\bagile\\b|scrum|sprint|kanban|\\breleases?\\b|devops|\\bdora\\b|software delivery|delivery (?:manage|lead)|(?:head|director|vp) of delivery|go-live|cutover|dependenc",
+    { "name": { "ru": "delivery и SDLC", "en": "delivery and SDLC" }, "anyRole": true, "when": "\\bsdlc\\b|ci/cd|\\bagile\\b|scrum|sprint|kanban|\\breleases?\\b|devops|\\bdora\\b|software delivery|delivery (?:manage|lead)|(?:head|director|vp) of delivery|go-live|cutover|dependenc",
       "phrases": {
         "pmo": ["build SDLC, CI/CD and delivery processes", "Cross-team coordination, dependency and release management"],
         "standard": ["Cross-team coordination, dependency and release management", "50+ projects"] } },
-    { "name": { "ru": "PMO и управление проектами", "en": "PMO and project management" }, "when": "\\bpmo\\b|portfolio|program(?:me)? (?:management|governance)|project (?:management|governance)|governance|\\bpmp\\b|prince2|pmbok|capacity planning|risk management|budget",
+    { "name": { "ru": "PMO и управление проектами", "en": "PMO and project management" }, "anyRole": true, "when": "\\bpmo\\b|portfolio|program(?:me)? (?:management|governance)|project (?:management|governance)|governance|\\bpmp\\b|prince2|pmbok|capacity planning|risk management|budget",
       "phrases": {
         "pmo": ["15 years in software delivery (PMP certified)", "More than 50 projects finished as a Project Director"],
         "standard": ["Certified Project Management Professional (PMP)", "four years as a PMO Director"] } },
-    { "name": { "ru": "KPI и отчётность", "en": "KPI and reporting" }, "when": "\\bkpis?\\b|metrics|dashboards?|reporting|\\bokrs?\\b|\\broi\\b",
+    { "name": { "ru": "KPI и отчётность", "en": "KPI and reporting" }, "anyRole": true, "when": "\\bkpis?\\b|metrics|dashboards?|reporting|\\bokrs?\\b|\\broi\\b",
       "phrases": {
         "pmo": ["KPI and DORA metrics automation", "more than 30 metrics and more than 20 reports"],
         "standard": ["KPI automation", "more than 30 metrics and more than 20 reports"] } },
@@ -57,7 +57,7 @@
       "phrases": {
         "pmo": ["Business Analytics, AI, Big Data and Data Warehouse", "ETL and CRF data warehouse projects"],
         "standard": ["Business Analytics, Big Data, Data, Data Warehouse", "ETL and CRF data warehouse projects"] } },
-    { "name": { "ru": "стейкхолдеры и C-level", "en": "stakeholders and C-level" }, "when": "stakeholder|c-level|c-suite|executive|steering|client (?:relationship|management|communication|escalation)|customer success",
+    { "name": { "ru": "стейкхолдеры и C-level", "en": "stakeholders and C-level" }, "anyRole": true, "when": "stakeholder|c-level|c-suite|executive|steering|client (?:relationship|management|communication|escalation)|customer success",
       "phrases": {
         "pmo": ["Single point of contact for C-level executives and company owners"],
         "standard": ["stakeholders, incl. C-level"] } },
@@ -65,7 +65,7 @@
       "phrases": {
         "pmo": ["pre-sale and Sales Manager", "Pre-sales and solution architecture with C-level clients"],
         "standard": ["pre-sales", "about 15 converted into contracts"] } },
-    { "name": { "ru": "инструменты", "en": "tools" }, "when": "\\bjira\\b|confluence|ms project|microsoft project|smartsheet|youtrack|servicenow|clickup|asana|monday\\.com",
+    { "name": { "ru": "инструменты", "en": "tools" }, "anyRole": true, "when": "\\bjira\\b|confluence|ms project|microsoft project|smartsheet|youtrack|servicenow|clickup|asana|monday\\.com",
       "phrases": {
         "pmo": ["Jira, MS Project, Spira, Smartsheet and YouTrack"],
         "standard": ["Jira, ServiceNow, MS Project, RACI matrices, Spira, Smartsheet and YouTrack"] } },

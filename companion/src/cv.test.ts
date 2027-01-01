@@ -44,7 +44,7 @@ describe('summaryIndustry (lines 7 to 9: q6, q7_crypto, q7_banking; confidence >
 
 describe('boldFor (the phrases in bold, the most important first)', () => {
   const theme = (name: string, when: string, strengths?: string[]) => ({ name: { ru: name, en: name }, when, strengths, phrases: { pmo: [`${name} phrase`, 'shared'] } });
-  const rules = { summaryAnchors: {}, summaryClauses: {}, boldThemes: [theme('data', 'data'), theme('pharma', 'pharma', ['q6']), theme('AI', '\\bAI\\b'), theme('tools', 'jira')] };
+  const rules = { summaryAnchors: {}, summaryClauses: {}, boldThemes: [theme('data', 'data'), theme('pharma', 'pharma', ['q6']), theme('AI', '\\bAI\\b'), theme('tools', 'jira'), { ...theme('teams', 'mentoring'), anyRole: true }] };
   const of = (r: object, template = 'pmo', position = '') => boldFor({ answers: { q6: no, q8: no }, keywords: [], ...r } as unknown as AnalysisResult, template, position, rules);
   const highlights = [{ quality: 'AI', phrase: ' led an AI lab ' }, { quality: 'none', phrase: '' }];
   it("the model's choice, for the resume it was made for (q8 no = pmo)", () => {
@@ -57,6 +57,7 @@ describe('boldFor (the phrases in bold, the most important first)', () => {
     expect(of({ ...r, highlights, answers: { q8: ans('yes', 90) } }).byModel).toBe(false);
     expect(of({ answers: { q6: ans('yes', 80), q8: no } }).items[0]!.quality).toBe('pharma');
     expect(of({}, 'pmo', 'Head of AI').items[0]!.quality).toBe('AI');
+    expect(of({ keywords: ['mentoring', 'mentoring teams'] }).items).toEqual([]); // any manager's
     expect(of(r, 'standard').items).toEqual([]);
   });
 });

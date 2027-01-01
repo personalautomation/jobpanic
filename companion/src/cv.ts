@@ -400,8 +400,8 @@ interface CvTailoringRules {
   aiTitleSuffixes?: Record<CvTemplate, string[]>;
   aiTitleSuffixFormat?: RunFormat;
   renameTitles?: Record<CvTemplate, number>;
-  /** What a vacancy may be about: `when` (a regex) is looked for in its keywords and position, `strengths` are ids whose "yes" counts too; the phrases of each template's master to make bold, as written there. */
-  boldThemes?: { name: Text; when: string; strengths?: string[]; phrases: Record<CvTemplate, string[]> }[];
+  /** What a vacancy may be about: `when` (a regex; `anyRole`: most vacancies of a manager ask for it, so it is never bold, docs/resume.md) is looked for in its keywords and position, `strengths` are ids whose "yes" counts too; the phrases of each template's master to make bold, as written there. */
+  boldThemes?: { name: Text; when: string; anyRole?: boolean; strengths?: string[]; phrases: Record<CvTemplate, string[]> }[];
   /** For these templates: the index-th job title (from 1) becomes `title` when the position matches `when` (a regex). */
   deliveryTitle?: Record<CvTemplate, { index: number; title: string; when: string }>;
   /** For these templates: the first job titles become `titles` (an empty one stays) when the position matches `when`; when deliveryTitle matches too, its title becomes `delivery`; the summary that starts with `from` starts with `to`. */
@@ -451,6 +451,7 @@ export function summaryIndustry(r: AnalysisResult, rules = cvRules()): { industr
 export function boldFor(r: AnalysisResult, template: CvTemplate, position: string, rules = cvRules()): { byModel: boolean; items: Highlight[] } {
   if (r.highlights && template === cvTemplate(r)) return { byModel: true, items: r.highlights.filter((h) => h.phrase.trim()).map((h) => ({ ...h, phrase: h.phrase.trim() })) };
   const top = (rules?.boldThemes ?? [])
+    .filter((t) => !t.anyRole)
     .map((t) => {
       const when = new RegExp(t.when, 'i');
       const yes = t.strengths?.some((id) => { const a = answerOf(r, id); return a?.answer === 'yes' && a.confidence >= INDUSTRY_MIN_CONFIDENCE; });
