@@ -323,10 +323,10 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .funnel li.part { display: block; }
 .funnel li.part:hover { background: none; }
 .funnel .bar { display: flex; gap: 2px; min-width: 4px; height: 18px; }
-.funnel .bar > .pick { flex-basis: 0; min-width: 4px; border-radius: 3px; }
+.funnel .bar > .pick { flex-basis: 0; min-height: 0; height: 100%; min-width: 4px; border-radius: 3px; }
 .funnel .got, .swatch.got { background: var(--maybe); }
 .funnel .silent, .swatch.silent { background: repeating-linear-gradient(135deg, var(--no) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--no); }
-.funnel .wait, .swatch.wait { background: var(--accent); opacity: .35; }
+.funnel .wait, .swatch.wait { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 .funnel .on, .days .on, .swatch.on { background: var(--accent); }
 .funnel .no, .swatch.no { background: var(--no); }
 .funnel .yes, .swatch.yes { background: var(--yes); }
@@ -340,12 +340,12 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .days .done, .days .came { position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); width: 100%; max-width: 24px; border-radius: 4px 4px 0 0; box-sizing: border-box; }
 .days .done { display: flex; flex-direction: column; overflow: hidden; }
 .days .done > .pick { flex-basis: 0; min-height: 0; border-radius: 0; }
-.days .done > .pick.picked { outline-offset: -2px; }
+.days .done > .pick:is(.picked, :focus-visible) { outline-offset: -2px; }
 .days .came { border: 2px solid var(--fg); border-bottom: 0; background: transparent; z-index: 1; pointer-events: none; }
 .swatch.came { border: 2px solid var(--fg); box-sizing: border-box; background: transparent; }
 .days li:hover { background: var(--card); }
 .days .tip { position: absolute; z-index: 2; bottom: 100%; left: 50%; transform: translateX(-50%); padding: 2px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font-size: 14px; white-space: nowrap; visibility: hidden; }
-.days li:hover .tip, .days li:focus-within:has(:focus-visible) .tip { visibility: visible; }
+.days li:hover .tip, .days li:is(:focus-visible, :has(:focus-visible)) .tip { visibility: visible; }
 .days li:first-child .tip { left: 0; transform: none; }
 .days li:last-child .tip { left: auto; right: 0; transform: none; }
 .axis { margin-top: 4px; }

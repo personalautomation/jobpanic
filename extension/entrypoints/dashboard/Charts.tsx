@@ -17,11 +17,12 @@ const endColor = (r: Resolution) => (r === 'rejected' ? 'no' : r === 'silent' ? 
 /** The charts are filters of the table: the key of the part in effect, and a click on a part. */
 interface Picking { picked?: string; onPick: (f: ChartFilter) => void }
 
-/** A part of a chart to click on. */
-function Pick({ f, picked, onPick, title, className = '', grow, children }: Picking & { f: ChartFilter; title?: string; className?: string; grow?: number; children?: ReactNode }) {
+/** A part of a chart to click on. `tipped`: the page shows its text on hover by itself, so the browser's tooltip is the hint alone. */
+function Pick({ f, picked, onPick, title, tipped, className = '', grow, children }: Picking & { f: ChartFilter; title?: string; tipped?: boolean; className?: string; grow?: number; children?: ReactNode }) {
   const on = picked === f.key;
-  const text = `${title ?? f.label}. ${on ? tr('Нажмите, чтобы снять фильтр', 'Click to take the filter off') : tr('Нажмите, чтобы показать эти вакансии в таблице', 'Click to show these vacancies in the table')}`;
-  return <button className={`pick ${className} ${on ? 'picked' : ''}`} aria-pressed={on} title={text} aria-label={text} style={grow ? { flexGrow: grow } : undefined} onClick={() => onPick(f)}>{children}</button>;
+  const hint = on ? tr('Нажмите, чтобы снять фильтр', 'Click to take the filter off') : tr('Нажмите, чтобы показать эти вакансии в таблице', 'Click to show these vacancies in the table');
+  const text = `${title ?? f.label}. ${hint}`;
+  return <button className={`pick ${className} ${on ? 'picked' : ''}`} aria-pressed={on} title={tipped ? hint : text} aria-label={text} style={grow ? { flexGrow: grow } : undefined} onClick={() => onPick(f)}>{children}</button>;
 }
 
 /** A part of a row's bar: its colour, which vacancies, how many and what they are. */
@@ -117,7 +118,7 @@ export function Funnel({ list, ...picking }: { list: Vacancy[] } & Picking) {
             <li key={r.key} className={r.round ? 'round' : undefined}>
               <Pick {...picking} f={{ key: `funnel ${r.key}`, label: r.label, test: r.test }} title={text} className="label">{r.label} <b>{r.count}</b>{r.share && <span className="muted"> · {r.share}</span>}</Pick>
               {out > 0 ? (
-                <Pick {...picking} f={{ key: `funnel ${r.key} out`, label: `${r.label}: ${tr('отпали на этом шаге', 'stopped at this step')}`, test: (v) => r.left.some((p) => p.test(v)) }} className="out muted small">−{out}</Pick>
+                <Pick {...picking} f={{ key: `funnel ${r.key} out`, label: `${r.label}: ${tr('отпали на этом шаге', 'stopped at this step')}`, test: (v) => r.left.some((p) => p.test(v)) }} title={`${r.label}: ${tr('отпали на этом шаге', 'stopped at this step')}: ${out}`} className="out muted small">−{out}</Pick>
               ) : <span />}
               {side(r, r.left, 'left', most)}
               {side(r, r.right, 'right', most)}
@@ -182,13 +183,13 @@ export function Days({ list, outcomes, arrivals, ...picking }: { list: Vacancy[]
             },
           });
           return (
-            <li key={i}>
+            <li key={i} {...(!done(d) && { tabIndex: 0, 'aria-label': text })}>
               <span className="tip">{text}</span>
-              {done(d) > 0 && <Pick {...picking} f={pick()} title={text} className="day" />}
+              {done(d) > 0 && <Pick {...picking} f={pick()} title={text} tipped className="day" />}
               {arrivals && d.came > 0 && <span className="came" style={{ height: pct(d.came) }} />}
               <span className="done" style={{ height: pct(done(d)) }}>
-                {d.other > 0 && <Pick {...picking} f={pick('other')} title={`${pick('other').label}: ${d.other}`} className="other" grow={d.other} />}
-                {d.sent > 0 && <Pick {...picking} f={pick('sent')} title={`${pick('sent').label}: ${d.sent}`} className="on" grow={d.sent} />}
+                {d.other > 0 && <Pick {...picking} f={pick('other')} title={`${pick('other').label}: ${d.other}`} tipped className="other" grow={d.other} />}
+                {d.sent > 0 && <Pick {...picking} f={pick('sent')} title={`${pick('sent').label}: ${d.sent}`} tipped className="on" grow={d.sent} />}
               </span>
             </li>
           );

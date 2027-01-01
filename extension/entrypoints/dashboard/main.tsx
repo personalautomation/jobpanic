@@ -51,10 +51,10 @@ function DashboardPage() {
   const [busy, setBusy] = useState(false);
   useWaited('vacancies', !data && !error && 'load', { opened: true, failed: !!error });
   useWaited('refresh', busy && 'load', { failed: !!error });
-  const [filter, setFilter] = useState<Filter | ChartFilter>('all');
+  const [chosen, setChosen] = useState<Filter | ChartFilter>('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('recent');
-  /** A click on a company: all its vacancies, whatever the other filters. */
+  /** A click on a company: all its vacancies, whatever the other filters; closed, the filter chosen before is back. */
   const [company, setCompany] = useState<Companies | null>(null);
   const [adding, setAdding] = useState(false);
   // The audit and the settings have their own addresses (#audit, #settings), to come back to them.
@@ -160,8 +160,8 @@ function DashboardPage() {
   const all = useMemo(() => (data ? vacanciesOf(data, marks) : []), [data, marks]);
   const shown = useMemo(() => {
     if (company) return all.filter((v) => shareCompany(v, company)).sort(ORDER.applied);
-    return all.filter((v) => matches(v, filter) && foundBy(query, v, v.location, v.site, v.note?.text, ...v.links)).sort(ORDER[sort]);
-  }, [all, filter, query, sort, company]);
+    return all.filter((v) => matches(v, chosen) && foundBy(query, v, v.location, v.site, v.note?.text, ...v.links)).sort(ORDER[sort]);
+  }, [all, chosen, query, sort, company]);
   const byCompany = useCallback((of: Companies) => {
     setCompany((c) => (!of.company || (c && namesGiven(c).join('\n') === namesGiven(of).join('\n')) ? null : of));
     list.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -195,13 +195,15 @@ function DashboardPage() {
   if (!data) return <main className="dashboard">{header}{failed || <p className="muted">{tr('Загружаю…', 'Loading…')}</p>}</main>;
 
   const count = (f: Filter) => all.filter((v) => matches(v, f)).length;
+  /** The filter in effect: none is while a company's vacancies are shown, and choosing one closes them. */
+  const filter = company ? undefined : chosen;
+  const setFilter = (f: Filter | ChartFilter) => (setCompany(null), setChosen(f));
   const choose = (f: Filter | ChartFilter) => {
     setFilter(f);
     list.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   const picked = typeof filter === 'object' ? filter : undefined;
-  // The company's list would hide what the click chose.
-  const pick = (f: ChartFilter) => (picked?.key === f.key ? setFilter('all') : (setCompany(null), choose(f)));
+  const pick = (f: ChartFilter) => (picked?.key === f.key ? setFilter('all') : choose(f));
   const tile = (f: Filter, label: string, note = '', hint = '') => (
     <button key={f} className={`tile ${filter === f ? 'active' : ''}`} aria-pressed={filter === f} title={hint} onClick={() => choose(filter === f ? 'all' : f)}>
       <span className="value">{count(f)}</span>
@@ -320,14 +322,14 @@ function DashboardPage() {
             <button className="linklike" onClick={() => setCompany(null)}>✕ {tr('Показать все', 'Show all')}</button>
           </div>
         )}
-        {!company && picked && (
+        {picked && (
           <div className="banner small">
             {tr('Из графика', 'From the chart')}: <b>{picked.label}</b>.{picked.note && ` ${picked.note}.`}{' '}
             <button className="linklike" onClick={() => setFilter('all')}>✕ {tr('Показать все', 'Show all')}</button>
           </div>
         )}
         <div className="muted small" role="status">
-          {!company && typeof filter === 'string' && filter.startsWith('todo:') && `${todoText(filter.slice(5) as Todo).label}: ${todoText(filter.slice(5) as Todo).hint}. `}
+          {typeof filter === 'string' && filter.startsWith('todo:') && `${todoText(filter.slice(5) as Todo).label}: ${todoText(filter.slice(5) as Todo).hint}. `}
           {tr('Показано', 'Shown')}: {shown.length} {tr('из', 'of')} {all.length}
         </div>
         {shown.length > 0 && <Table list={shown} online={data.link === 'ok'} waiting={data.waiting > 0} onChanged={changed} onCompany={byCompany} />}
