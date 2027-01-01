@@ -132,6 +132,14 @@ describe('boldPhrases (what the vacancy is about)', () => {
     expect(texts(over.xml)).toEqual(texts(d));
     expect(over.xml).toMatch(/<w:t xml:space="preserve"> lake<\/w:t>/);
   });
+  it('two spaces read as one; text inserted by another edit gives way to the next paragraph', () => {
+    const d = doc(header + `<w:p>${run('In software  delivery (PMP).', plain)}</w:p>`);
+    const titled = setHeaderTitle(d, 'Head of Software Delivery').xml;
+    const { xml, done } = boldPhrases(titled, ['software delivery (PMP)', 'software delivery']);
+    expect(done).toEqual(['software delivery (PMP)']);
+    expect(texts(xml)).toEqual(texts(titled));
+    expect(boldPhrases(titled, ['software delivery'])).toMatchObject({ done: ['software delivery'], missing: [] });
+  });
   it('a run without properties of its own', () => {
     expect(boldPhrases(doc('<w:p><w:r><w:t>AI lab</w:t></w:r></w:p>'), ['AI']).xml).toMatch(/<w:rPr><w:b\/><w:bCs\/><w:rPrChange [^>]*><w:rPr\/><\/w:rPrChange><\/w:rPr>/);
   });

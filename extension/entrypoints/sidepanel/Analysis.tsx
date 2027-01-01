@@ -352,7 +352,6 @@ function Ring({ value, failed }: { value: number; failed: boolean }) {
   );
 }
 
-
 /**
  * The score on the vacancy's page (the user's request, 2026-12-17): the ring and its breakdown always open, in the page,
  * not a card that pops up; disputable as there.

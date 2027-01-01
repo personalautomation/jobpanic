@@ -243,7 +243,7 @@ Rules:
   past pay: only when the facts state it, else unknown.
 - The phone always goes with its country code: the whole international number, "+351 912 345 678" and never "912 345 678", also when the facts or the
   resumes write it without the code (the code of the country they live in, unless told otherwise). Only where <form_fields> or <answered_before> has a field of its own for the code of that same
-  number: the code there, the number here without it. In a field of type number: the code and the number in digits alone, without "+".
+  number: the code there, the number here without it, whatever its type. The whole number in a field of type number: in digits alone, without "+".
 - Every reasonable consent is "yes", sure, required or not (the candidate's decision): the privacy notice, processing
   of the data for this application, keeping it for future openings or a talent pool, being contacted about other roles,
   sharing it with the company's group or recruiters, a background or reference check, "the information is true",

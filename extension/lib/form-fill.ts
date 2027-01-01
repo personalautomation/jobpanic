@@ -1,7 +1,7 @@
 // Fills a form in with the answers prepared ahead (shared/form-prep.ts), in the page, while the panel is open: only
 // required fields and those always filled in (`always` in form-recorder.ts) that are empty (another optional one on its button: form-offer.ts), each once, and marks each one: green sure, yellow unsure, red not known (the user's decision,
 // 2026-12-15). Presses no button of the form but the cover letter's "Enter manually" (form-letter.ts): sending is the user's. Runs inside the recorder (form-recorder.ts).
-import type { FormAnswer } from '../../shared/forms.ts';
+import { type FormAnswer, sameAnswer } from '../../shared/forms.ts';
 import { type Confidence, type PreparedField, pickOption } from '../../shared/form-prep.ts';
 import { closeList, openList } from './form-lists.ts';
 import { type Found, type Picked, optionText, ownOptions, squeeze } from './form-scan.ts';
@@ -69,13 +69,24 @@ export function keepEmail({ els }: Found, answer: FormAnswer | null): boolean {
 
 const DECLINES = /declin|prefer not|rather not|undisclosed|(?:not|n['’]t) (?:wish|want|say|specified|disclosed?|to (?:say|answer|disclose|specify|(?:self[- ]?)?identify))|prefiro não|не (?:хочу|желаю|указан)/i;
 
+const digits = (x: unknown) => String(x ?? '').replace(/\D/g, '');
+
 /**
- * A list of the gender, race and the like that stands on the option the site itself chose ("Decline to answer",
- * applytojob.com): nobody answered it. Another option the page came with may be the user's own, saved or sent before.
+ * What stands in the field is no answer of the user's, ours goes over it:
+ * - a list of the gender, race and the like on the option the site itself chose ("Decline to answer", applytojob.com):
+ *   another option the page came with may be the user's own, saved or sent before;
+ * - the code of the phone the site chose (+1, or by the visitor's country), unless the user picked it here;
+ * - a phone without its country code (Chrome's autofill), or only a code the site began it with (the user's request, 2027-01-01).
  */
-export function onSiteDefault({ field, els }: Found, about: PreparedField['about'], picked: Picked): boolean {
+export function notAnswered({ field, els }: Found, { about, answer }: Pick<PreparedField, 'about' | 'answer'>, picked: Picked): boolean {
   const el = els[0] as HTMLSelectElement;
-  return about === 'demographic' && field.type === 'select' && !el.multiple && !picked.has(el) && !!el.selectedOptions[0]?.defaultSelected && DECLINES.test(el.selectedOptions[0].text);
+  if (answer === null || picked.has(el)) return false;
+  if (about === 'phone_code') return !sameAnswer(field.answer, answer);
+  if (about === 'phone') {
+    const has = digits(field.answer);
+    return has.length <= 4 || (has !== digits(answer) && digits(answer).endsWith(has));
+  }
+  return about === 'demographic' && field.type === 'select' && !el.multiple && !!el.selectedOptions[0]?.defaultSelected && DECLINES.test(el.selectedOptions[0].text);
 }
 
 /** Puts the answer into the field; false when the page did not take it. */

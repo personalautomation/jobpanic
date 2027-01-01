@@ -301,20 +301,32 @@ export function setSummaryStart(xml: string, from: string, to: string, rv = new 
 const IS_BOLD = /<w:b(?:\s+w:val="(?:1|true|on)")?\s*\/>/;
 
 /**
- * Makes each phrase bold where it first stands in the resume, as a tracked change of formatting: no letter changes, and
+ * Makes each phrase bold where it first stands plain in the resume, as a tracked change of formatting: no letter changes, and
  * rejecting it gives the master's look back. `done`: made bold; `missing`: not in the resume as written, or in markup not
  * touched (a tab inside, text inserted by another edit). One already bold is neither. In the order given, until `max` are made bold.
- * A phrase copied by the model may have another hyphen, quote, space or case than the resume's.
+ * A phrase copied by the model may have another hyphen, quote, space (two read as one) or case than the resume's.
  */
 export function boldPhrases(xml: string, phrases: string[], rv = new Revisions(), max = Infinity): { xml: string; done: string[]; missing: string[] } {
   const done: string[] = [];
   const missing: string[] = [];
   for (const phrase of phrases) {
     if (done.length >= max) break;
-    const p = paragraphs(xml).find((x) => plainChars(x.text).includes(plainChars(phrase)));
-    const edited = p && boldIn(p, phrase, rv);
-    if (!edited) missing.push(phrase);
-    else if (edited !== p.xml) (done.push(phrase), (xml = splice(xml, p.start, p.end, edited)));
+    const like = new RegExp(plainChars(phrase).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ +/g, ' +'));
+    // The first place where it can be made bold: the header, bold itself, or text inserted by another edit may hold it too.
+    let isBold = false;
+    let made = false;
+    for (const p of paragraphs(xml)) {
+      const m = like.exec(plainChars(p.text));
+      const edited = m && boldIn(p, m.index, m.index + m[0].length, rv);
+      if (edited === p.xml) isBold = true;
+      else if (edited) {
+        xml = splice(xml, p.start, p.end, edited);
+        made = true;
+        break;
+      }
+    }
+    if (made) done.push(phrase);
+    else if (!isBold) missing.push(phrase);
   }
   return { xml, done, missing };
 }
@@ -323,10 +335,8 @@ export function boldPhrases(xml: string, phrases: string[], rv = new Revisions()
 const plainChars = (s: string) =>
   s.replace(/[\u2010-\u2015]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s/g, ' ').replace(/[A-Z]/g, (c) => c.toLowerCase());
 
-/** The paragraph with the phrase bold; itself when it is so already; null when a run of it cannot be split. */
-function boldIn(p: Para, phrase: string, rv: Revisions): string | null {
-  const at = plainChars(p.text).indexOf(plainChars(phrase));
-  const end = at + phrase.length;
+/** The paragraph with the text from `at` to `end` bold; itself when it is so already; null when a run of it cannot be split. */
+function boldIn(p: Para, at: number, end: number, rv: Revisions): string | null {
   const inserted = [...p.xml.matchAll(/<w:ins\b[^>]*[^/]>[\s\S]*?<\/w:ins>/g)].map((m) => [m.index, m.index + m[0].length] as const);
   const edits: { index: number; length: number; xml: string }[] = [];
   let pos = 0;
