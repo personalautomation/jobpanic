@@ -13,8 +13,8 @@ export const PREP_MIN_SCORE = 50;
 const PREP_MAX_FIELDS = 80;
 
 export type Confidence = 'sure' | 'unsure' | 'unknown';
-/** Filled in always, required or not (the user's decisions, 2026-12-27): the pay; the gender, orientation, race and veteran status; the phone's country code (SmartRecruiters does not mark it required); the education, but not the name of the school. Told by the model (`about`). */
-const FILLED_ALWAYS = ['pay', 'demographic', 'phone_code', 'education'] as const;
+/** Filled in always, required or not (the user's decisions, 2026-12-27): the pay; the gender, orientation, race and veteran status; the phone's country code (SmartRecruiters does not mark it required); the education, but not the name of the school; the address and the earliest start (the user's request, 2027-01-01). Told by the model (`about`). */
+const FILLED_ALWAYS = ['pay', 'demographic', 'phone_code', 'education', 'address', 'start_date'] as const;
 const ABOUT = [...FILLED_ALWAYS, 'cover_letter', 'other'] as const;
 
 /** A field of the form as the model is asked about it. */
@@ -210,6 +210,9 @@ For every field, one left unknown too, give:
   - phone_code: the country code of the candidate's phone in a field of its own, beside the number's ("Country code", "Select country dial code"). Not the number, not the country they live in.
   - education: the candidate's own education: its level, the degree, having one, the field of study, the years or dates of study, also when only the section says so ("Year" under "Education"). Not which school or university it was
     (its name, its place; a field that asks for it together with the degree is other), not certificates or courses, not a consent to a check of the education.
+  - address: where the candidate lives now: the whole address or a part in a field of its own (street, city, state or region, postal code, country of residence), also "Location" or "Current location".
+    Not an e-mail address or a link, not where they were born or are a citizen, not where they want or agree to work, not another person's or an employer's address.
+  - start_date: when the candidate can start: the earliest start date, the availability to start, the notice period. Not the dates of a job or of studies, not hours or days of work.
   - cover_letter: a text field to put the cover letter or motivation letter itself in, also a question the form itself labels so ("Why this job? (Cover letter)"). Not a question to answer in its place or beside it, even when the
     answer reads like a letter ("In lieu of a cover letter, tell us why…", "Instead of a letter…", "Anything not in your cover letter?"), nor a general message.
   - other: everything else, and every consent or statement to agree to, whatever it is about.

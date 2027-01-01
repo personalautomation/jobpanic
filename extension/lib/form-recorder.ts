@@ -6,7 +6,7 @@ import { GMAIL } from '../../shared/mail.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { DIALOG, NO_ANSWER, type Found, pickedHere, byId, closest, isInside, optionText, pageMarkup, scan, squeeze } from './form-scan.ts';
 import { type Confidence, type PreparedField, type LetterText, type ResumeFile, filledAlways, letterWhy, preparedFor, withLetter } from '../../shared/form-prep.ts';
-import { attachFile, fillField, hasAnswer, keepEmail, markField, markedEl, onUserChange, sleep, unmark, unmarkAll } from './form-fill.ts';
+import { attachFile, fillField, hasAnswer, keepEmail, markField, onSiteDefault, markedEl, onUserChange, sleep, unmark, unmarkAll } from './form-fill.ts';
 import { asTextButton, askLetter, closeLetter, letterFile } from './form-letter.ts';
 import { showOffers } from './form-offer.ts';
 
@@ -235,7 +235,7 @@ export function recordForms(): void {
           tried.add(f.field.key);
           did = true;
           const ours = isLetter(p.key) && filled.has(p.key) && sameAnswer(f.field.answer, filled.get(p.key)!); // the form's answer, before the letter came
-          if (hasAnswer(f.field.answer) && !ours && !keepEmail(f, p.answer)) continue; // the site's own, a parsed resume, or the user's
+          if (hasAnswer(f.field.answer) && !ours && !onSiteDefault(f, p.about, picked) && !keepEmail(f, p.answer)) continue; // the site's own, a parsed resume, or the user's
           if (f.field.type === 'file' && isLetter(p.key)) {
             ask = f;
             continue;

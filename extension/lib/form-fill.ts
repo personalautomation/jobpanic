@@ -2,7 +2,7 @@
 // required fields and those always filled in (`always` in form-recorder.ts) that are empty (another optional one on its button: form-offer.ts), each once, and marks each one: green sure, yellow unsure, red not known (the user's decision,
 // 2026-12-15). Presses no button of the form but the cover letter's "Enter manually" (form-letter.ts): sending is the user's. Runs inside the recorder (form-recorder.ts).
 import type { FormAnswer } from '../../shared/forms.ts';
-import { type Confidence, pickOption } from '../../shared/form-prep.ts';
+import { type Confidence, type PreparedField, pickOption } from '../../shared/form-prep.ts';
 import { closeList, openList } from './form-lists.ts';
 import { type Found, type Picked, optionText, ownOptions, squeeze } from './form-scan.ts';
 
@@ -65,6 +65,15 @@ export function keepEmail({ els }: Found, answer: FormAnswer | null): boolean {
   if (el.value === answer || !el.value.includes('@') || !el.matches(':autofill')) return false;
   setValue(el, answer);
   return true;
+}
+
+/**
+ * A list of the gender, race and the like that stands on the option the site itself chose ("Decline to answer",
+ * applytojob.com): nobody answered it. One the user chose in is in `picked` or stands on another option.
+ */
+export function onSiteDefault({ field, els }: Found, about: PreparedField['about'], picked: Picked): boolean {
+  const el = els[0] as HTMLSelectElement;
+  return about === 'demographic' && field.type === 'select' && !el.multiple && !picked.has(el) && !!el.selectedOptions[0]?.defaultSelected;
 }
 
 /** Puts the answer into the field; false when the page did not take it. */
