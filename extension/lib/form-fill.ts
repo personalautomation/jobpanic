@@ -74,12 +74,12 @@ const digits = (x: unknown) => String(x ?? '').replace(/\D/g, '');
 export function phoneFor(el: Element, text: string): string | null {
   const { maxLength: max, type } = el as HTMLInputElement;
   const fits = (x: string) => !(max > 0 && x.length > max) && !(type === 'number' && /\D/.test(x));
-  return [text, text.replace(/[^\d+]/g, ''), digits(text)].find(fits) ?? null;
+  return [text, text.replace(/[^\d+]/g, ''), digits(text)].find((x) => x && fits(x)) ?? null;
 }
 /** A phone without its country code, or only a code: ✍ asks about it also when the site or Chrome has put it in. */
 export const isPhone = (f: { type: string; answer: FormAnswer }): boolean => {
   const has = String(f.answer);
-  return /^[^\d+]*\+\d{1,4}\)?[^\d]*$/.test(has) || (/^(?:tel|text)$/.test(f.type) && /^[\d\s().-]+$/.test(has) && digits(has).length >= 9);
+  return /^[^\d+]*\+\d{1,4}\)?[^\d]*$/.test(has) || (/^(?:tel|text|number)$/.test(f.type) && /^[\d\s().-]+$/.test(has) && digits(has).length >= 9);
 };
 
 /**

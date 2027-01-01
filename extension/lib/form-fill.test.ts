@@ -39,7 +39,7 @@ it('a phone in a field with a limit: a local number that fits stays', () => {
 
 it('a phone is known by its type or by the code it stands on', () => {
   const is = (type: string, answer: string) => isPhone({ type, answer });
-  expect([is('tel', '912345678'), is('text', '912 345 678'), is('select', 'United States +1'), is('combobox', '(+351) Portugal'), is('text', '+1')]).toEqual([true, true, true, true, true]);
+  expect([is('tel', '912345678'), is('text', '912 345 678'), is('number', '912345678'), is('select', 'United States +1'), is('combobox', '(+351) Portugal'), is('text', '+1')]).toEqual([true, true, true, true, true, true]);
   expect([is('text', 'C++'), is('text', '+351 912 345 678'), is('tel', '+351 912 345 678'), is('select', 'Portugal'), is('text', '2027-01-01')]).toEqual([false, false, false, false, false]);
 });
 
