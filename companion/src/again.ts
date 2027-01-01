@@ -1,29 +1,27 @@
 // «Новый отклик» (the user's decision, 2027-01-01): a vacancy applied to before, posted again (or analysed again to apply once
 // more), gets a folder of its own. The analyses made after the sending go there with their addresses and forms; the application
 // sent keeps its resume, date, letters and notes as they were. Only by the button: an analysis by itself never makes one.
-import fs from 'node:fs';
 import path from 'node:path';
-import type { PostProcessed } from '../../shared/analysis.ts';
 import { matchAddress } from '../../shared/match.ts';
 import { analysedAfterSent } from '../../shared/marks.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
-import { type Application, type ApplicationRef, applicationFolderName, listing, makeFolder, setVacancyText, updateApplication, vacancyId, writeApplication } from './applications.ts';
+import { type Application, applicationFolderName, listApplications, listing, makeFolder, setVacancyText, updateApplication, vacancyId, writeApplication } from './applications.ts';
 import { refreshMainUrl } from './main-url.ts';
-import { positionOf } from './cv.ts';
+import { positionOf, readSession } from './cv.ts';
 import { metaOf, sessionText } from './session-docs.ts';
 import { store, write } from './store.ts';
 import { savedSessions } from './vacancy-match.ts';
 
 /** The new application's folder is made with its resume (`noFolder`, prepareCv). Returns the folder of the one sent; null when there is nothing to start anew (a second click). */
-export function applyAgain(o: { sessionDir: string; rootDir: string; apps: ApplicationRef[] }): string | null {
+export function applyAgain(o: { sessionDir: string; rootDir: string }): string | null {
   const id = path.basename(o.sessionDir);
   const sessionsDir = path.dirname(o.sessionDir);
-  const old = listing(o.apps, id);
+  const old = listing(listApplications(o.rootDir), id);
   const ids = old ? analysedAfterSent(old.app) : [];
   if (!old || !ids.includes(id)) return null;
   const title = metaOf(o.sessionDir).title || old.app.title;
   // As the analysis has it (prepareCv tells it from one the user typed).
-  const position = positionOf((JSON.parse(fs.readFileSync(path.join(o.sessionDir, 'result.json'), 'utf8')) as PostProcessed).result);
+  const position = positionOf(readSession(o.sessionDir).processed.result);
   const addresses = (of: string[]) => savedSessions(sessionsDir).filter((s) => of.includes(s.id)).map(matchAddress).filter((u): u is string => !!u);
   const urls = [...new Map(addresses(ids).map((u) => [canonicalUrl(u) || u, u])).values()];
   // The same address may be of both: the new one is found first (listApplications). The one sent never stays without a link, nor without the one the user picked.

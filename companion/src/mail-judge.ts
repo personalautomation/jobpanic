@@ -5,10 +5,10 @@ import { type MailRef, MAIL_KINDS, inTelegram, letterFacts } from '../../shared/
 import { addressKey, addressesIn, emailsIn, ownAddresses, asksOf } from '../../shared/mail-address.ts';
 import { isClosed } from '../../shared/marks.ts';
 import { errorText } from '../../shared/problems.ts';
-import { type Application, type ApplicationRef, updateApplication } from './applications.ts';
+import { type Application, type ApplicationRef, hasAddress, updateApplication } from './applications.ts';
 import { type Contacts, withAddress } from './mail-contacts.ts';
 import { type HirifyApplication, hirifyApplicationIds } from '../../shared/telegram.ts';
-import { canonicalUrl, vacancyKey } from '../../shared/urls.ts';
+import { vacancyKey } from '../../shared/urls.ts';
 import type { Facts, JudgedLetter, Judgement, Letter, MailDeps } from './mail-state.ts';
 import { isHirify } from './mail-read.ts';
 import { readLetter } from './mail-save.ts';
@@ -109,7 +109,7 @@ export function hirifyOf(letters: Letter[], list: HirifyApplication[] = []): { i
 export function sentThere(apps: ApplicationRef[], h: HirifyApplication): ApplicationRef | undefined {
   const url = vacancyKey(h.url); // a list's address finds no folder
   const then = apps.filter((a) => !a.app.again || Date.parse(a.app.createdAt) <= Date.parse(h.appliedAt));
-  return then.find((a) => a.app.sessionIds.some((id) => h.sessionIds?.includes(id))) ?? then.find((a) => !!url && a.app.urls?.some((u) => canonicalUrl(u) === url));
+  return then.find((a) => a.app.sessionIds.some((id) => h.sessionIds?.includes(id))) ?? then.find((a) => hasAddress(a, url));
 }
 
 const isNew = (l: Letter, app?: Application) => !app?.mail?.some((m) => m.id === l.id);

@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { CvTemplate } from '../../shared/analysis.ts';
 import type { MailRef, ReportedApplication, VacancyEmail } from '../../shared/mail.ts';
 import type { Note } from '../../shared/notes.ts';
-import { type Mark, type Markable, applyClick, applyMark, sentByProof } from '../../shared/marks.ts';
+import { type Mark, type Markable, applyClick, applyMark, begunAnewFirst, sentByProof } from '../../shared/marks.ts';
 import { SAME_SIMILARITY, shortOfHirify } from '../../shared/match.ts';
 import { shingleSimilarity, shingles } from '../../shared/similarity.ts';
 import type { EmailDraft, TelegramChatLink, TelegramSent } from '../../shared/telegram.ts';
@@ -105,9 +105,7 @@ export const readApplication = (folder: string): Application | null => load('v.f
  * to a vacancy applied to before (`again`) first, the newest first: a search by address or text finds them before the one sent.
  */
 export function listApplications(rootDir: string): ApplicationRef[] {
-  const all = load('v.duplicate_of IS NULL AND v.removed_at IS NULL').map(({ name, app }) => ({ folder: path.join(rootDir, name), app }));
-  const again = all.filter((a) => a.app.again).sort((a, b) => b.app.createdAt.localeCompare(a.app.createdAt));
-  return again.length ? [...again, ...all.filter((a) => !a.app.again)] : all;
+  return load('v.duplicate_of IS NULL AND v.removed_at IS NULL').map(({ name, app }) => ({ folder: path.join(rootDir, name), app })).sort((a, b) => begunAnewFirst(a.app, b.app));
 }
 
 /** Refuses a folder renamed or deleted by hand (the user's decision, 2026-12-16): what is put there would be nowhere. One not made yet is neither. */

@@ -79,7 +79,7 @@ interface SessionInfo {
   apart?: boolean;
 }
 
-function readSession(sessionDir: string): SessionInfo {
+export function readSession(sessionDir: string): SessionInfo {
   const processed = JSON.parse(fs.readFileSync(path.join(sessionDir, 'result.json'), 'utf8')) as PostProcessed;
   const meta = metaOf(sessionDir);
   const description = savedDescription(sessionText(sessionDir));

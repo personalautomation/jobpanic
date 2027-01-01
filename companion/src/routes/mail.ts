@@ -23,7 +23,7 @@ import { messageOf } from '../../../shared/problems.ts';
  * Hirify; the user's decision, 2026-12-03: others are not added). As waiting marks: a later change wins; one set already,
  * or older than the mark's last change (a click, a letter, an earlier one of Hirify), is not sent (nothing to change).
  */
-export function hirifyMarks(list: HirifyApplication[], settings: Folders): Mark[] {
+function hirifyMarks(list: HirifyApplication[], settings: Folders): Mark[] {
   const apps = listApplications(rootDirOf(settings));
   return list.flatMap((h) => {
     const ids = h.sessionIds ?? [];

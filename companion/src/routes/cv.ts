@@ -72,9 +72,8 @@ export function cvRoutes(app: Hono) {
     const dir = sessionDir(sessionsDirOf(s), c.req.param('id')!);
     const opts = { sessionDir: dir, rootDir: rootDirOf(s), masterCvDir: masterCvDirOf(s), positionMinKeywords: minKeywordsOf(s), template: s.template };
     // In the folder's queue with accept and the closes: two quick clicks must not build one copy twice.
-    let apps = listApplications(opts.rootDir);
-    const sent = s.again ? applyAgain({ ...opts, apps }) : null;
-    if (sent) apps = listApplications(opts.rootDir);
+    const sent = s.again ? applyAgain(opts) : null;
+    const apps = listApplications(opts.rootDir);
     const folder = ensureApplication({ ...opts, apps }).folder;
     takeForms(s, apps);
     const r = await inFolderOrder(folder, () => prepareCv(opts));

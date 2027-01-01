@@ -427,7 +427,7 @@ describe('switching the resume template', () => {
     const shown = await prepare(reposted);
     expect([shown.folder, shown.created]).toEqual([sent, false]);
     expect(shown.note).toContain('Отклик отправлен');
-    const again = () => applyAgain({ sessionDir: reposted, rootDir, apps: listApplications(rootDir) });
+    const again = () => applyAgain({ sessionDir: reposted, rootDir });
     expect(again()).toBe(sent);
     expect(again()).toBeNull(); // a second click
     const { folder, created, app } = await prepare(reposted);
@@ -446,7 +446,7 @@ describe('switching the resume template', () => {
     const first = save('2026-11-27_151256_Acme_PM');
     const sent = (await prepare(first)).folder;
     setMark(sent, { kind: 'applied', value: true, at: '2026-11-27T15:14:29.976Z' });
-    const start = (sessionDir: string) => applyAgain({ sessionDir, rootDir, apps: listApplications(rootDir) });
+    const start = (sessionDir: string) => applyAgain({ sessionDir, rootDir });
     expect(start(first)).toBeNull();
     const next = save('2027-01-01_221514_Acme_PM');
     await prepare(next);
@@ -470,7 +470,7 @@ describe('switching the resume template', () => {
     const next = at('2027-01-01_221514_Acme_PM', 'https://www.linkedin.com/jobs/view/2');
     setSessionDoc(next, 'source.json', { status: 'found', url: original, checkedAt: '' });
     updateApplication(sent, (a) => void a.sessionIds.push(path.basename(next))); // as its text joins it
-    applyAgain({ sessionDir: next, rootDir, apps: listApplications(rootDir) });
+    applyAgain({ sessionDir: next, rootDir });
     const { folder } = await prepare(next);
     expect(folder).not.toBe(sent);
     const [anew, old] = listApplications(rootDir);
@@ -487,7 +487,7 @@ describe('switching the resume template', () => {
       status: 'applied', appliedAt: '2026-11-27T15:14:29.976Z', manual: 'by-hand', sessionIds: ['by-hand', path.basename(next)], cvSessionId: path.basename(next),
       chosenTemplate: 'pmo', emailsRemoved: ['a@b.c'], telegram: { removed: ['x'], contacts: ['y'] },
     }));
-    expect(applyAgain({ sessionDir: next, rootDir, apps: listApplications(rootDir) })).toBe(sent);
+    expect(applyAgain({ sessionDir: next, rootDir })).toBe(sent);
     expect(readApplication(sent)).toMatchObject({ urls: ['https://jobs.lever.co/acme/1'], sessionIds: ['by-hand'] });
     expect(readApplication(sent)!.cvSessionId).toBeUndefined();
     const { folder, app } = await prepare(next);

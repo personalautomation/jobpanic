@@ -2,6 +2,7 @@
 // letters (companion/src/mail-save.ts setMark: a letter's date is its time, so a later click wins). Clicks can be made without the companion:
 // the extension keeps them and sends them later. For those the later change wins, by the same rule on both sides.
 // "Application sent" is also set by what proves it (sentByProof: letters, a refusal, an interview), until the user clicks it either way.
+import { stamp } from './stamp.ts';
 import type { MailRef } from './mail.ts';
 import { writerOf } from './mail-address.ts';
 
@@ -237,14 +238,18 @@ export const inOrder = (marks: Mark[]): Mark[] =>
 export const isMark = (v: any): v is Mark =>
   typeof v?.id === 'string' && ['applied', 'interview', 'rejected'].includes(v.kind) && typeof v.value === 'boolean' && typeof v.at === 'string' && !Number.isNaN(Date.parse(v.at));
 
+/** Sorts the applications begun anew (`again`) first, the newest first, the others in their order: a search by address finds them before the one sent. */
+export const begunAnewFirst = (a: { again?: true; createdAt: string }, b: { again?: true; createdAt: string }): number =>
+  (b.again ? b.createdAt : '').localeCompare(a.again ? a.createdAt : '');
+
 /**
- * The analyses made after the application was sent (an analysis's id starts with its local time): the vacancy posted again, or
+ * The analyses made after the application was sent (an analysis's id starts with its local time, a manual one has none): the vacancy posted again, or
  * analysed again to apply once more. None when nothing would stay with the application sent. «Новый отклик» takes them (companion/src/again.ts).
  */
-export function analysedAfterSent(app: { status: ApplicationStatus; appliedAt?: string; appliedChangedAt?: string; sessionIds: string[]; manual?: string }): string[] {
+export function analysedAfterSent(app: { status: ApplicationStatus; appliedAt?: string; appliedChangedAt?: string; sessionIds: string[] }): string[] {
   const sent = [app.appliedAt ?? '', app.appliedChangedAt ?? ''].sort().at(-1);
   if (app.status !== 'applied' || !sent) return [];
-  const at = new Date(sent).toLocaleString('sv').replace(' ', '_').replace(/:/g, '');
-  const later = app.sessionIds.filter((id) => id !== app.manual && /^\d{4}-\d\d-\d\d_/.test(id) && id.slice(0, 17) > at);
+  const at = stamp(new Date(sent));
+  const later = app.sessionIds.filter((id) => /^\d{4}-\d\d-\d\d_/.test(id) && id.slice(0, 17) > at);
   return later.length < app.sessionIds.length ? later : [];
 }

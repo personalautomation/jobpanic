@@ -1,3 +1,4 @@
+import { stamp } from '../../shared/stamp.ts';
 import { addStep } from './perf.ts';
 import { type UserConfig, config } from '../../shared/config.ts';
 import { configFile } from './user-config.ts';
@@ -82,11 +83,6 @@ function slug(s: string, max = 40): string {
       .slice(0, max)
       .replace(/-+$/, '') || 'na'
   );
-}
-
-export function stamp(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
 }
 
 /**

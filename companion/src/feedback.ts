@@ -10,7 +10,7 @@ import path from 'node:path';
 import type { Feedback } from '../../shared/feedback.ts';
 import { tr } from '../../shared/i18n.ts';
 import { RULES_DIR, toWindowsPath } from './config.ts';
-import { stamp } from './sessions.ts';
+import { stamp } from '../../shared/stamp.ts';
 
 const isFeedback = (f: unknown): f is Feedback =>
   !!f && typeof f === 'object' &&
