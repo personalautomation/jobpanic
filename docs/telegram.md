@@ -39,7 +39,7 @@ recipients it really used (to, cc, bcc), any other as unasked; when none made it
 letter the user sends from it is found by the mail check.
 The link in the caption and the letter (`vacancyLink`) is the vacancy's in the company's own system (its site or ATS, `onCompanySite`; the user's rule,
 2026-12-26: always), whichever link is the main one; without one the panel warns above the buttons, says what goes instead (Hirify's, LinkedIn's; nothing for a letter offering the job, or for LinkedIn's feed or another list of it, `isNoPosting`)
-and takes a link, kept among the vacancy's addresses (refused when another vacancy has it). The link goes without what is the user's own
+and takes a link, kept among the vacancy's addresses (refused when another vacancy has it, but for the one sent before a new application: `addressElsewhere`). The link goes without what is the user's own
 (`shareable`: the Google account, `utm_…`, all of LinkedIn's but the job); a draft keeps the link it was made with (`link`), and one with another is said.
 Under the letter the panel shows the letters there are already with the vacancy's addresses, whatever vacancy they were about (the user's
 request, 2026-12-26; `correspondence` in mail-draft.ts, `/sessions/:id/email/with`: a search only, nothing saved), and warns when the user has answered

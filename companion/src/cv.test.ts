@@ -475,6 +475,8 @@ describe('switching the resume template', () => {
     expect(folder).not.toBe(sent);
     const [anew, old] = listApplications(rootDir);
     expect([addressElsewhere(anew!, original, [anew!, old!]), addressElsewhere(old!, original, [anew!, old!])]).toEqual([undefined, anew]); // by hand too
+    const other = { ...old!, app: { ...old!.app, company: 'Beta' } };
+    expect(addressElsewhere(anew!, original, [anew!, other])).toBe(other); // another company's vacancy
     expect(applicationOf(at('2027-01-01_222000_Acme_PM', original, { sourceOf: path.basename(next) }), rootDir)?.folder).toBe(folder);
   });
 

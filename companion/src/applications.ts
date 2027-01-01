@@ -1,4 +1,4 @@
-import type { Companies } from '../../shared/company.ts';
+import { type Companies, shareCompany } from '../../shared/company.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { CvTemplate } from '../../shared/analysis.ts';
@@ -69,9 +69,9 @@ export const listing = (apps: ApplicationRef[], id: string) => apps.find((a) => 
 /** The folder has this key among its addresses; a list's key (namesOneJob) finds none: it would join every vacancy shown there. */
 export const hasAddress = ({ app }: ApplicationRef, key: string) => !!key && namesOneJob(key) && app.urls.some((u) => canonicalUrl(u) === key);
 
-/** Another vacancy that has this address, so that this one does not get it too; for a new application (`again`) not the one it was begun after, sent before. */
+/** Another vacancy that has this address, so that this one does not get it too; for a new application (`again`) not one sent before it to the same company. */
 export const addressElsewhere = ({ folder, app }: ApplicationRef, key: string, apps: ApplicationRef[]) =>
-  apps.find((a) => a.folder !== folder && hasAddress(a, key) && !(app.again && a.app.createdAt < app.createdAt));
+  apps.find((a) => a.folder !== folder && hasAddress(a, key) && !(app.again && a.app.status === 'applied' && a.app.createdAt < app.createdAt && shareCompany(a.app, app)));
 
 /** The analysis its page is opened by: the one the resume was made from, else the first. */
 export const shownSession = (app: Application) => app.cvSessionId ?? app.sessionIds[0] ?? '';
