@@ -82,9 +82,9 @@ const keep = (name: string, url: string, html = '') => void loadSettings().then(
 
 async function readPublic(card: ListCard): Promise<PageCapture> {
   const r = await fetch(jobUrl(card.id), { credentials: 'omit', signal: AbortSignal.timeout(20_000) });
-  if (r.status === 404 || r.status === 410) throw new Error(tr('Вакансии на LinkedIn уже нет.', 'The vacancy is no longer on LinkedIn.'));
   const html = await r.text();
   keep(`${card.id} public ${r.status}`, r.url, html);
+  if (r.status === 404 || r.status === 410) throw new Error(tr('Вакансии на LinkedIn уже нет.', 'The vacancy is no longer on LinkedIn.'));
   // A closed one: LinkedIn leads to a search or another vacancy instead. This one only, the others go on.
   if (r.ok && canonicalUrl(r.url) !== canonicalUrl(jobUrl(card.id)) && /^\/jobs\//.test(new URL(r.url).pathname)) throw new Error(tr('Вакансии на LinkedIn уже нет.', 'The vacancy is no longer on LinkedIn.'));
   const page = r.ok ? publicVacancy(new DOMParser().parseFromString(html, 'text/html'), card) : null;
@@ -105,6 +105,7 @@ const readInTab = (card: ListCard, halted: () => boolean): Promise<PageCapture |
     const close = () => void browser.tabs.remove(tab.id!).catch(() => {}); // closed by the user meanwhile
     addEventListener('pagehide', close);
     let html: string | undefined;
+    let at = jobUrl(card.id);
     try {
       for (let t = 0; t < 20; t++) {
         await new Promise((r) => setTimeout(r, 1000));
@@ -112,12 +113,13 @@ const readInTab = (card: ListCard, halted: () => boolean): Promise<PageCapture |
         if (now.status !== 'complete') continue;
         const page = (await browser.scripting.executeScript({ target: { tabId: tab.id! }, func: capturePage, args: [true] }))[0]?.result;
         html = page?.html;
+        at = now.url ?? at;
         if (!page || page.source !== 'linkedin' || tooShort(page)) continue;
         return { ...page, html: undefined, url: jobUrl(card.id), title: page.title || card.lines[0] || '', company: page.company || card.lines[1] || '', header: [...new Set([...card.lines, ...page.header.split('\n')])].filter(Boolean).join('\n') };
       }
       throw new Error(tr('Не нашёл описание на странице вакансии.', 'No description found on the vacancy’s page.'));
     } finally {
-      keep(`${card.id} tab`, jobUrl(card.id), html);
+      keep(`${card.id} tab`, at, html);
       removeEventListener('pagehide', close);
       close();
     }

@@ -34,7 +34,7 @@ On your own computer only:
 - on your phone, only when you use JobPanic there (docs/mobile.md): the app's browser storage (IndexedDB), the same
   copies as the extension's, your settings and keys among them (taken from the companion on this computer).
 
-You can delete any of it at any time: remove the extension, the folder, `~/.local/state/jobpanic` and `Documents\JobPanic`.
+You can delete any of it at any time: remove the extension, the folder, `~/.local/state/jobpanic`, `~/.cache/jobpanic` and `Documents\JobPanic`.
 
 ## What leaves your computer
 
@@ -80,7 +80,7 @@ By itself, nothing to set up:
 - **LinkedIn**, only while the panel is open on its job search: the public page of each vacancy listed is read, without your
   login, to analyse it ahead (its text goes to Claude as any vacancy you analyse). When LinkedIn refuses those and you press
   "Open the vacancies in tabs", they are opened one by one in background tabs with your login, as if you had opened them.
-  The newest 200 of these pages are kept on your computer (`~/.cache/jobpanic/linkedin`), to correct the reading when LinkedIn changes them.
+  The newest 200 of these pages, and of the job search itself as you see it, are kept on your computer (`~/.cache/jobpanic/linkedin`), to correct the reading when LinkedIn changes them.
 
 On by default, to find a vacancy's original posting (the setting "Look for the original posting" turns it off):
 

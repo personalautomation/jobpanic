@@ -6,7 +6,7 @@ import { GMAIL } from '../../shared/mail.ts';
 import { canonicalUrl } from '../../shared/urls.ts';
 import { DIALOG, NO_ANSWER, type Found, pickedHere, byId, closest, isInside, optionText, pageMarkup, scan, squeeze } from './form-scan.ts';
 import { type Confidence, type PreparedField, type LetterText, type ResumeFile, filledAlways, letterWhy, preparedFor, withLetter } from '../../shared/form-prep.ts';
-import { attachFile, fillField, hasAnswer, keepEmail, markField, notAnswered, markedEl, onUserChange, sleep, unmark, unmarkAll } from './form-fill.ts';
+import { attachFile, fillField, hasAnswer, keepEmail, markField, notAnswered, phoneFor, markedEl, onUserChange, sleep, unmark, unmarkAll } from './form-fill.ts';
 import { asTextButton, askLetter, closeLetter, letterFile } from './form-letter.ts';
 import { showOffers } from './form-offer.ts';
 
@@ -248,11 +248,13 @@ export function recordForms(): void {
             mark(f, 'unknown', p.why);
             continue;
           }
-          const ok = await fillField(f, p.answer, picked);
+          const phone = (p.about === 'phone' || p.about === 'phone_code') && !f.field.options?.length;
+          const answer = phone ? phoneFor(f.els[0]!, String(p.answer)) : p.answer;
+          const ok = answer !== null && (await fillField(f, answer, picked));
           // A slider: the value it has now ("60 000 €" is 60000 there), also one rounded to its step.
           const el = f.els[0] as HTMLInputElement;
           const slid = f.field.type === 'range' && picked.has(el) ? el.value : undefined;
-          if (ok || slid) filled.set(f.field.key, slid ?? p.answer);
+          if (ok || slid) filled.set(f.field.key, slid ?? answer!);
           if (ok && isLetter(p.key)) letterTyped = f;
           // Known but not taken by the page (some lists open only for a real key or click, a file): yellow, with the answer to choose.
           const c = ok ? p.confidence : 'unsure';

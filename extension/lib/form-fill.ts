@@ -70,15 +70,17 @@ export function keepEmail({ els }: Found, answer: FormAnswer | null): boolean {
 const DECLINES = /declin|prefer not|rather not|undisclosed|(?:not|n['’]t) (?:wish|want|say|specified|disclosed?|to (?:say|answer|disclose|specify|(?:self[- ]?)?identify))|prefiro não|не (?:хочу|желаю|указан)/i;
 
 const digits = (x: unknown) => String(x ?? '').replace(/\D/g, '');
-/** A phone in a field with a limit: without its spaces when they do not fit; null: too long without them too (a field for a local number). */
-const phoneFor = (el: Element, text: string): string | null => {
-  const max = (el as HTMLInputElement).maxLength;
-  if (!(max > 0 && text.length > max)) return text;
-  const bare = text.replace(/[^\d+]/g, '');
-  return bare.length <= max ? bare : null;
+/** The phone or its code as the field takes it: as it is, without spaces, or in digits alone (type number, a limit of characters); null: it does not fit (a field for a local number). */
+export function phoneFor(el: Element, text: string): string | null {
+  const { maxLength: max, type } = el as HTMLInputElement;
+  const fits = (x: string) => !(max > 0 && x.length > max) && !(type === 'number' && /\D/.test(x));
+  return [text, text.replace(/[^\d+]/g, ''), digits(text)].find(fits) ?? null;
+}
+/** A phone without its country code, or only a code: ✍ asks about it also when the site or Chrome has put it in. */
+export const isPhone = (f: { type: string; answer: FormAnswer }): boolean => {
+  const has = String(f.answer);
+  return /^[^\d+]*\+\d{1,4}\)?[^\d]*$/.test(has) || (/^(?:tel|text)$/.test(f.type) && /^[\d\s().-]+$/.test(has) && digits(has).length >= 9);
 };
-/** A phone's field, or one standing on a country code: asked about by ✍ also when the site or Chrome has filled it in. */
-export const isPhone = (f: { type: string; answer: FormAnswer }): boolean => f.type === 'tel' || /^[^\d+]*\+\d{1,4}\)?[^\d]*$/.test(String(f.answer));
 
 /**
  * What stands in the field is no answer of the user's, ours goes over it:
@@ -160,9 +162,7 @@ export async function fillField({ field, els }: Found, answer: FormAnswer, picke
       return true;
     default:
       if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return false;
-      const value = /^\+[\d\s().-]+$/.test(text) ? phoneFor(el, text) : text;
-      if (value === null) return false;
-      setValue(el, value);
+      setValue(el, text);
       return el.value.trim() !== ''; // a site may format it ("+351 931 …")
   }
 }

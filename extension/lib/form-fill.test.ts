@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { isPhone, notAnswered } from './form-fill.ts';
+import { isPhone, notAnswered, phoneFor } from './form-fill.ts';
 import type { Found, Picked } from './form-scan.ts';
 
 it('takes the option the site chose for the gender or the race as no answer, never the user\'s', () => {
@@ -39,6 +39,12 @@ it('a phone in a field with a limit: a local number that fits stays', () => {
 
 it('a phone is known by its type or by the code it stands on', () => {
   const is = (type: string, answer: string) => isPhone({ type, answer });
-  expect([is('tel', '912345678'), is('select', 'United States +1'), is('combobox', '(+351) Portugal'), is('text', '+1')]).toEqual([true, true, true, true]);
-  expect([is('text', 'C++'), is('text', '+351 912 345 678'), is('select', 'Portugal'), is('text', '5')]).toEqual([false, false, false, false]);
+  expect([is('tel', '912345678'), is('text', '912 345 678'), is('select', 'United States +1'), is('combobox', '(+351) Portugal'), is('text', '+1')]).toEqual([true, true, true, true, true]);
+  expect([is('text', 'C++'), is('text', '+351 912 345 678'), is('tel', '+351 912 345 678'), is('select', 'Portugal'), is('text', '2027-01-01')]).toEqual([false, false, false, false, false]);
+});
+
+it('the phone is written as the field takes it', () => {
+  const to = (text: string, maxLength = -1, type = 'text') => phoneFor({ maxLength, type } as unknown as Element, text);
+  expect([to('+351 912 345 678'), to('+351 912 345 678', 13), to('+351 912 345 678', 12), to('+351 912 345 678', 9)]).toEqual(['+351 912 345 678', '+351912345678', '351912345678', null]);
+  expect([to('912 345 678', 9), to('912 345 678', -1, 'number'), to('+351', 3), to('+351', -1, 'number')]).toEqual(['912345678', '912345678', '351', '351']);
 });
