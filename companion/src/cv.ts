@@ -456,8 +456,7 @@ export function boldFor(r: AnalysisResult, template: CvTemplate, position: strin
     })
     .filter((x) => x.weight >= 2)
     .sort((a, b) => b.weight - a.weight);
-  const items = top.flatMap(({ t }) => (t.phrases[template] ?? []).map((phrase) => ({ quality: say(t.name), phrase })));
-  return { byModel: false, items: items.filter((x, i) => items.findIndex((y) => y.phrase === x.phrase) === i) };
+  return { byModel: false, items: top.flatMap(({ t }) => (t.phrases[template] ?? []).map((phrase) => ({ quality: say(t.name), phrase }))) };
 }
 
 /** Where and what to insert in the summary for this strength; null = leave the summary as it is. */

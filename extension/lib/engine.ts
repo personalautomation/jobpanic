@@ -143,6 +143,7 @@ async function analyze(s: Settings, page: PageCapture, sourceOf?: string, ahead?
     await logProblem('analysis failed', e, { site: hostOf(page.url), sessionId: item.clientId });
     item.at = new Date().toISOString();
     item.error = error;
+    item.ahead = undefined; // a failed one stays in History
     // Queued for the log only: page.html shows what was wrong with the page.
     await store.addAnalysis(item).catch((e) => logProblem('failed analysis not queued', e));
     void flush().catch(() => {});
@@ -213,11 +214,8 @@ async function shown<T extends { clientId?: string; sessionId: string } | null |
 
 /** The scores of the vacancies at these addresses analysed before, by address; the newest analysis of each. */
 async function scores(urls: string[]): Promise<Record<string, CardScore>> {
-  const newest = new Map<string, Analysed>();
-  for (const r of await store.listVacancies()) {
-    const key = matchAddress(r) && canonicalUrl(matchAddress(r));
-    if (key && !(newest.get(key)?.createdAt! > r.createdAt)) newest.set(key, r);
-  }
+  const rows = (await store.listVacancies()).filter(matchAddress).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const newest = new Map(rows.map((r) => [canonicalUrl(matchAddress(r)), r])); // the last one wins
   const out: Record<string, CardScore> = {};
   for (const url of urls) {
     const row = newest.get(canonicalUrl(url));
@@ -591,7 +589,7 @@ async function readHistory(s: Settings, refresh: boolean): Promise<History> {
   const [saved, outbox, marks, searches] = await Promise.all([store.getHistory(), store.listOutbox(), store.listMarks(), store.listSearches()]);
   const webOf = new Map(searches.map((x) => [x.id, x.parts.web]));
   const known = new Set((saved?.rows ?? []).map((r) => r.clientId));
-  const rows = [...(saved?.rows ?? []).map((r) => ({ ...r })), ...outbox.filter((i) => !known.has(i.clientId) && !(i.ahead && !i.error)).map((i) => queuedRow(i, webOf.get(i.clientId)))].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const rows = [...(saved?.rows ?? []).map((r) => ({ ...r })), ...outbox.filter((i) => !known.has(i.clientId) && !i.ahead).map((i) => queuedRow(i, webOf.get(i.clientId)))].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   for (const row of rows) {
     // Always: the applications can be newer than the rows (putApplications).
     const app = vacancyState(saved, rows, marks, row.id);

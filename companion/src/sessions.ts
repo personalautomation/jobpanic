@@ -121,7 +121,7 @@ export function saveSession(i: SessionInput): { id: string; dir: string } {
     sourceOf: i.sourceOf,
     costUsd: i.costUsd ?? rawCost(i.raw) ?? undefined, // a failed call too, when its answer came
     clientId: i.clientId,
-    ...(i.ahead && { ahead: true }),
+    ...(i.ahead && !i.error && { ahead: true }), // a failed one stays in History, its folder there to see why (no window marks it shown)
     ...(i.apart && { apart: true }),
     prompt: i.prompt,
     commit: i.commit,

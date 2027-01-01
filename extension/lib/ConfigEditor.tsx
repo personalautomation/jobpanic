@@ -3,6 +3,7 @@
 import { type ReactNode, useState } from 'react';
 import { type Filter, type Question, type ResumeTemplate, type Text, type UserConfig, freeId, say } from '../../shared/config.ts';
 import { tr } from '../../shared/i18n.ts';
+import { filledFields } from '../../shared/form-prep.ts';
 
 type SetConfig = (c: UserConfig) => void;
 
@@ -176,8 +177,8 @@ export function ProfileEditor({ c, set, saved, part = 'all' }: { c: UserConfig; 
       <Field
         label={tr('Ответы для форм заявок', 'Answers for application forms')}
         help={tr(
-          'Ваши ответы на обычные вопросы форм: имя, телефон, адрес, право на работу, нужна ли виза, текущая зарплата и ожидания (в какой валюте и за какой период), когда можете выйти, откуда узнали, анкеты о поле и т. п. Для вакансий с баллом выше 50 и тех, на которые вы откликаетесь, форма готовится заранее: по этим ответам, профилю и резюме; когда вы открываете её с панелью, обязательные поля, зарплата, адрес, дата начала работы, телефон с кодом страны, образование, пол, ориентация, раса и статус ветерана заполняются, у остальных есть кнопка «✍ Вставить». Пишите по строке на факт.',
-          'Your answers to the usual questions of forms: name, phone, address, the right to work, whether you need a visa, your current pay and the pay you expect (currency and period), when you can start, how you heard of the job, demographics and the like. For vacancies scoring above 50, and those you apply to, the form is prepared ahead from these answers, the profile and the resumes; when you open it with the panel, the required fields, the pay, the address, the start date, the phone with its country code, education, gender, orientation, race and veteran status are filled in and the others get a button “✍ Insert”. One fact a line.',
+          `Ваши ответы на обычные вопросы форм: имя, телефон, адрес, право на работу, нужна ли виза, текущая зарплата и ожидания (в какой валюте и за какой период), когда можете выйти, откуда узнали, анкеты о поле и т. п. Для вакансий с баллом выше 50 и тех, на которые вы откликаетесь, форма готовится заранее: по этим ответам, профилю и резюме; когда вы открываете её с панелью, заполняются ${filledFields()}, у остальных есть кнопка «✍ Вставить». Пишите по строке на факт.`,
+          `Your answers to the usual questions of forms: name, phone, address, the right to work, whether you need a visa, your current pay and the pay you expect (currency and period), when you can start, how you heard of the job, demographics and the like. For vacancies scoring above 50, and those you apply to, the form is prepared ahead from these answers, the profile and the resumes; when you open it with the panel, these are filled in: ${filledFields()}; the others get a button “✍ Insert”. One fact a line.`,
         )}
       >
         <Rule rows={10} value={c.applicationFacts ?? ''} onChange={(applicationFacts) => set({ ...c, applicationFacts })} />

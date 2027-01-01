@@ -17,7 +17,7 @@ import {
 import { tr } from '../../shared/i18n.ts';
 
 /** Phrases made bold in one copy at most (the user's decision, 2027-01-01). */
-export const MAX_BOLD = 10;
+const MAX_BOLD = 10;
 
 export interface TailorResult {
   header: HeaderChange | null;

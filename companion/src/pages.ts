@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export const PAGES_DIR = path.join(os.homedir(), '.cache', 'jobpanic', 'linkedin');
+const PAGES_DIR = path.join(os.homedir(), '.cache', 'jobpanic', 'linkedin');
 /** The newest are kept. */
 const KEEP = 200;
 

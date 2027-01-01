@@ -31,8 +31,8 @@ export function ListAhead({ tabId, own }: { tabId: number; own: RefObject<string
             </button>
           </div>
         )}
-        {stopped || (!left && failed > 0)
-          ? (left > 0 || failed > 0) && <button className="linklike" onClick={() => run.current?.resume()}>{tr('Продолжить', 'Go on')}</button>
+        {(left ? stopped : failed > 0)
+          ? <button className="linklike" onClick={() => run.current?.resume()}>{tr('Продолжить', 'Go on')}</button>
           : left > working && <button className="linklike" onClick={() => run.current?.stop()}>{tr('Остановить', 'Stop')}</button>}
       </div>
     </>

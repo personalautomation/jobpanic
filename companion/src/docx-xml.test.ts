@@ -107,7 +107,7 @@ describe('boldPhrases (what the vacancy is about)', () => {
   /** The formatting rejected: each changed run gets its old properties back. */
   const unbold = (xml: string) => xml.replace(/<w:rPr>(?:(?!<\/w:rPr>)[\s\S])*<w:rPrChange [^>]*>([\s\S]*?)<\/w:rPrChange><\/w:rPr>/g, '$1');
   it('is a tracked change of formatting over the runs it spans; the text stays, rejecting gives the look back', () => {
-    const { xml, done, missing } = boldPhrases(doc(line), ['AI transformation across teams', 'not there']);
+    const { xml, done, missing } = boldPhrases(doc(line), ['AI transformation across teams', 'not there', 'AI transformation across teams']);
     expect([done, missing]).toEqual([['AI transformation across teams'], ['not there']]);
     expect(texts(xml)).toEqual(texts(doc(line)));
     const bold = [...xml.matchAll(/<w:r>(<w:rPr>(?:(?!<w:t\b)[\s\S])*<\/w:rPrChange><\/w:rPr>)<w:t[^>]*>([^<]*)/g)];

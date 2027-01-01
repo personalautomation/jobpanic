@@ -242,7 +242,6 @@ async function analyzeOrRepeat(page: PageCapture, settings: Settings, { force, s
         return { status: 200, body: { sessionId: saved.id, sessionPath: toWindowsPath(saved.dir), model: out.model, cvFile, ...processed, report, cached: false, previous, source: null, ...(old && { apart: answeredPage.url }) } };
       } catch (e) {
         const error = messageOf(e);
-        // Never `ahead`: a failed one stays in History, its folder there to see why (no window marks it shown).
         const saved = saveSession({
           sessionsDir, page, system, user, rules, provider: settings.provider, model: settings.model, effort: settings.effort,
           durationMs: Date.now() - started, error, raw: (e as { raw?: unknown })?.raw,
@@ -353,7 +352,7 @@ export function analysisRoutes(app: Hono) {
         report: processed && renderReport(processed),
         // With the collision call's cost; an unknown cost stays unknown.
         costUsd: item.apart?.costUsd && cost != null ? cost + item.apart.costUsd : cost, apart,
-        ahead: item.ahead && !error, // a failed one stays in History, as of /analyze
+        ahead: item.ahead,
         at: new Date(Math.min(Date.parse(item.at), started)),
       });
       id = saved.id;

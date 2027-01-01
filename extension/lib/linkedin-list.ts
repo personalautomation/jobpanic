@@ -11,7 +11,7 @@ import { messageOf } from '../../shared/problems.ts';
 import { canonicalUrl, isLinkedIn } from '../../shared/urls.ts';
 import { onDataChanged } from './changes.ts';
 import { analyze, insteadOfBrowser, keepPage } from './companion.ts';
-import { type CardScore, analyzeAhead, scoresOf, syncMemory } from './engine-client.ts';
+import { analyzeAhead, scoresOf, syncMemory } from './engine-client.ts';
 import { type PageCapture, capturePage } from './extract.ts';
 import { logProblem, withDetails } from './problems.ts';
 import { loadSettings } from './settings.ts';
@@ -84,9 +84,9 @@ async function readPublic(card: ListCard): Promise<PageCapture> {
   const r = await fetch(jobUrl(card.id), { credentials: 'omit', signal: AbortSignal.timeout(20_000) });
   const html = await r.text();
   keep(`${card.id} public ${r.status}`, r.url, html);
-  if (r.status === 404 || r.status === 410) throw new Error(tr('Вакансии на LinkedIn уже нет.', 'The vacancy is no longer on LinkedIn.'));
-  // A closed one: LinkedIn leads to a search or another vacancy instead. This one only, the others go on.
-  if (r.ok && canonicalUrl(r.url) !== canonicalUrl(jobUrl(card.id)) && /^\/jobs\//.test(new URL(r.url).pathname)) throw new Error(tr('Вакансии на LinkedIn уже нет.', 'The vacancy is no longer on LinkedIn.'));
+  // A closed one may also lead to a search or another vacancy instead. This one only, the others go on.
+  const elsewhere = r.ok && canonicalUrl(r.url) !== canonicalUrl(jobUrl(card.id)) && /^\/jobs\//.test(new URL(r.url).pathname);
+  if (r.status === 404 || r.status === 410 || elsewhere) throw new Error(tr('Вакансии на LinkedIn уже нет.', 'The vacancy is no longer on LinkedIn.'));
   const page = r.ok ? publicVacancy(new DOMParser().parseFromString(html, 'text/html'), card) : null;
   if (!page) throw new Refused(tr('LinkedIn не отдал страницу вакансии.', 'LinkedIn did not give the vacancy’s page.'));
   const short = tooShort(page);
@@ -131,9 +131,9 @@ export interface ListState { total: number; done: number; failed: number; applie
 export interface ListRun { stop: () => void; resume: () => void; /** From now on in background tabs, with the user's login: only on their click. */ useTabs: () => void; close: () => void }
 
 /** Follows the tab while it is on the search (its next pages too), until closed. `own`: the address the panel itself analyses. */
-export function followList(tabId: number, own: () => string, tell: (s: ListState | null) => void): ListRun {
+export function followList(tabId: number, own: () => string, tell: (s: ListState) => void): ListRun {
   const jobs = new Map<string, Job>();
-  let shown: string[] = []; // the cards on the page now
+  let shown: Job[] = []; // the cards on the page now
   let closed = false;
   let stopped = false;
   let inTabs = false;
@@ -146,21 +146,20 @@ export function followList(tabId: number, own: () => string, tell: (s: ListState
 
   const say = () => {
     if (closed) return;
-    const list = shown.map((id) => jobs.get(id)!);
-    const count = (s: Job['status']) => list.filter((j) => j.status === s).length;
-    tell({ total: list.length, done: count('done'), failed: count('failed'), applied: count('applied'), working: count('working'), stopped, resting: Date.now() < restUntil, inTabs, error });
+    const count = (s: Job['status']) => shown.filter((j) => j.status === s).length;
+    tell({ total: shown.length, done: count('done'), failed: count('failed'), applied: count('applied'), working: count('working'), stopped, resting: Date.now() < restUntil, inTabs, error });
   };
 
   const halted = () => stopped || closed;
 
   /** Analysed before, or by the panel meanwhile (again, too: the newer score). */
   const known = async () => {
-    const open = shown.filter((id) => jobs.get(id)!.status !== 'working');
+    const open = shown.filter((j) => j.status !== 'working');
     if (!open.length) return;
-    const found = await scoresOf(open.map(jobUrl));
-    for (const id of open) {
-      const a = found[jobUrl(id)];
-      if (a) Object.assign(jobs.get(id)!, { status: 'done', score: a.score });
+    const found = await scoresOf(open.map((j) => jobUrl(j.card.id)));
+    for (const j of open) {
+      const a = found[jobUrl(j.card.id)];
+      if (a) Object.assign(j, { status: 'done', score: a.score });
     }
   };
 
@@ -184,15 +183,14 @@ export function followList(tabId: number, own: () => string, tell: (s: ListState
     // Stopped while it was read: not paid for.
     if (!page || halted()) return void (job.status = 'waiting');
     try {
-      const made = await analyzeAhead(page);
-      if ('error' in made) throw withDetails(new Error(made.error), { logged: true });
-      let answer: CardScore;
+      let made = await analyzeAhead(page);
       if ('useCompanion' in made) {
         const r = await insteadOfBrowser(made.useCompanion || undefined, analyze(await loadSettings(), page, false, undefined, undefined, true));
-        answer = { score: r.result.score?.value };
+        made = { score: r.result.score?.value };
         void syncMemory(); // into the browser's memory: the panel then shows it at once
-      } else answer = made;
-      Object.assign(job, { status: 'done', score: answer.score });
+      }
+      if ('error' in made) throw withDetails(new Error(made.error), { logged: true });
+      Object.assign(job, { status: 'done', score: made.score });
     } catch (e) {
       // The key, the limit, the companion: the next ones would fail as well.
       job.status = 'failed';
@@ -209,7 +207,7 @@ export function followList(tabId: number, own: () => string, tell: (s: ListState
       const url = (await browser.tabs.get(tabId)).url;
       if (!isJobList(url)) {
         shown = [];
-        return void (closed || tell(null));
+        return say();
       }
       const marks = Object.fromEntries([...jobs].flatMap(([id, j]): [string, CardMark][] =>
         j.status === 'done' ? (j.score === undefined ? [] : [[id, { text: String(Math.round(j.score)), tone: scoreTone(j.score) }]])
@@ -222,7 +220,7 @@ export function followList(tabId: number, own: () => string, tell: (s: ListState
         if (j.status === 'waiting' && card.lines.includes('Applied')) j.status = 'applied';
         jobs.set(card.id, j);
       }
-      shown = cards.map((c) => c.id);
+      shown = cards.map((c) => jobs.get(c.id)!);
       // The search itself, once for each: with its cards, or when none were found for a while (its markup changed?).
       const u = new URL(url!);
       u.searchParams.delete('currentJobId');
@@ -237,11 +235,11 @@ export function followList(tabId: number, own: () => string, tell: (s: ListState
       const s = await loadSettings();
       if (!stopped && !closed && Date.now() >= restUntil && working < (s.provider === 'api' && s.apiKey ? AT_ONCE : 1)) {
         const mine = canonicalUrl(own() || url!); // the panel just opened: it is about to analyse the open one
-        const waiting = shown.filter((id) => jobs.get(id)!.status === 'waiting' && canonicalUrl(jobUrl(id)) !== mine);
+        const key = (j: Job) => canonicalUrl(jobUrl(j.card.id));
         // The one open on the page first (the user reads it now), those refused before last.
-        const open = (id: string) => Number(canonicalUrl(jobUrl(id)) === canonicalUrl(url!));
-        const next = waiting.sort((a, b) => jobs.get(a)!.tries - jobs.get(b)!.tries || open(b) - open(a))[0];
-        if (next) void work(jobs.get(next)!).finally(say);
+        const open = (j: Job) => Number(key(j) === canonicalUrl(url!));
+        const next = shown.filter((j) => j.status === 'waiting' && key(j) !== mine).sort((a, b) => a.tries - b.tries || open(b) - open(a))[0];
+        if (next) void work(next).finally(say);
       }
       say();
     } catch (e) {

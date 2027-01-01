@@ -40,13 +40,14 @@ export interface Match {
 }
 
 /**
- * The shingles of a saved analysis, kept with it: the companion keeps its sessions between calls and compares every
+ * The shingles of a saved analysis, kept by its id (the browser reads its rows anew after each change): the companion keeps its sessions between calls and compares every
  * one on each analysis (several times). Built again when its text is not the one they were made of.
  */
-const shinglesOf = new WeakMap<Analysed, { text: string; set: Set<string> }>();
+const shinglesOf = new Map<string, { text: string; set: Set<string> }>();
 function savedShingles(s: Analysed): Set<string> {
-  let got = shinglesOf.get(s);
-  if (got?.text !== s.description) shinglesOf.set(s, (got = { text: s.description, set: shingles(s.description) }));
+  const id = s.clientId ?? s.id;
+  let got = shinglesOf.get(id);
+  if (got?.text !== s.description) shinglesOf.set(id, (got = { text: s.description, set: shingles(s.description) }));
   return got.set;
 }
 

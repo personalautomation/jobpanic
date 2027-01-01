@@ -15,6 +15,8 @@ const PREP_MAX_FIELDS = 80;
 export type Confidence = 'sure' | 'unsure' | 'unknown';
 /** Filled in always, required or not (the user's decisions, 2026-12-27): the pay; the gender, orientation, race and veteran status; the phone's country code (SmartRecruiters does not mark it required) and the phone itself, always with that code (2027-01-01); the education, but not the name of the school; the address and the earliest start (the user's request, 2027-01-01). Told by the model (`about`). */
 const FILLED_ALWAYS = ['pay', 'demographic', 'phone', 'phone_code', 'education', 'address', 'start_date'] as const;
+/** FILLED_ALWAYS and the required ones, in the user's words. */
+export const filledFields = () => tr('обязательные поля, зарплата, адрес, дата начала работы, телефон с кодом страны, образование, пол, ориентация, раса, статус ветерана', 'the required fields, the pay, the address, the start date, the phone with its country code, education, gender, orientation, race, veteran status');
 const ABOUT = [...FILLED_ALWAYS, 'cover_letter', 'other'] as const;
 
 /** A field of the form as the model is asked about it. */

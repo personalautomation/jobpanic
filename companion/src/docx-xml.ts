@@ -309,7 +309,7 @@ const IS_BOLD = /<w:b(?:\s+w:val="(?:1|true|on)")?\s*\/>/;
 export function boldPhrases(xml: string, phrases: string[], rv = new Revisions(), max = Infinity): { xml: string; done: string[]; missing: string[] } {
   const done: string[] = [];
   const missing: string[] = [];
-  for (const phrase of phrases) {
+  for (const phrase of new Set(phrases)) {
     if (done.length >= max) break;
     const like = new RegExp(plainChars(phrase).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ +/g, ' +'), 'g');
     // The first place where it can be made bold: the header, bold itself, or text inserted by another edit may hold it too.
