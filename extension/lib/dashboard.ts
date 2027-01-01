@@ -12,7 +12,7 @@ import { type Note, mergeNotes } from '../../shared/notes.ts';
 import { matchAddress } from '../../shared/match.ts';
 import { hostOf, vacancyKey, vacancyLinks } from '../../shared/urls.ts';
 import type { Application, CostRow } from './companion.ts';
-import { type Outcome, type UserOutcome, lastInvite, lastOf, outcomeNow, refusedNow } from '../../shared/marks.ts';
+import { type Outcome, type UserOutcome, lastInvite, outcomeNow, refusedNow } from '../../shared/marks.ts';
 import { type UserMarks, outcomeOf, roundsOf } from './marks-of.ts';
 
 /**
@@ -287,8 +287,8 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const meetings = meetingsOf(mail, app?.meetings);
   const phase: Phase = interviewAt || byHand || meetings.length ? 'interview' : talked ? 'talk' : sent ? 'sent' : app && !app.noFolder ? 'draft' : failed.length ? 'unfit' : 'fits';
   const userOutcome = newest([browserOutcome, app?.outcome].filter((o) => !!o));
-  const outcome = outcomeNow(app ?? {}, userOutcome, sent ? (appliedAt ?? mail[0]?.date) : undefined);
-  const endedAt = outcome && (outcome === 'rejected' ? lastOf(app!, 'rejected') : userOutcome!.at);
+  const ended = outcomeNow(app ?? {}, userOutcome, sent ? (appliedAt ?? mail[0]?.date) : undefined);
+  const outcome = ended?.kind;
   const events: Vacancy['last'][] = [
     ...mail.map((m) => ({ at: m.date, what: m.kind, mine: writerOf(m) === 'me' })),
     // After the letters: of the same moment the mark's letter is named, with who wrote it.
@@ -344,7 +344,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     resolution,
     outcome,
     // One set for a time is a round already (the user's decision, 2027-01-01: invited to the next = the one before is passed), unless it all ended before it; a last day is none.
-    rounds: phase === 'interview' ? Math.max(1, byHand, meetings.filter((m) => m.held || (!m.by && (!endedAt || Date.parse(m.at) < Date.parse(endedAt)))).length) : 0,
+    rounds: phase === 'interview' ? Math.max(1, byHand, meetings.filter((m) => m.held || (!m.by && (!ended?.at || Date.parse(m.at) < Date.parse(ended.at)))).length) : 0,
     ...(turn && { turn }),
     ...(reply && { reply }),
     ...(reply && lastLetter.step && { step: lastLetter.step }),

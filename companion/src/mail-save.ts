@@ -1,4 +1,4 @@
-import { type LinkedLetter, type MailBrief, type MailKind, type MailRef, type SavedLetter, attachedFiles, trashable } from '../../shared/mail.ts';
+import { type LinkedLetter, type MailBrief, type MailKind, type MailRef, type SavedLetter, trashable } from '../../shared/mail.ts';
 import { addressesIn } from '../../shared/mail-address.ts';
 import { applyClick, applyMark, isClosed } from '../../shared/marks.ts';
 import { type Application, type ApplicationRef, shownSession, updateApplication } from './applications.ts';
@@ -81,6 +81,14 @@ export function keepUnlinked(letters: JudgedLetter[]): MailBrief[] {
   return letters.map((l) => briefly({ ...l, kind: 'other' }));
 }
 
+/**
+ * The files of a letter worth showing, from the line of names it was saved with (the user's request, 2027-01-01): not invitations (the
+ * timeline has their interviews), signatures, nor pictures, which are nearly always a signature's logos; each name once.
+ */
+const attachedFiles = (names: string): string[] =>
+  // A name with a comma is shown in two parts: where one ends cannot be told.
+  [...new Set(names.split(', '))].filter((n) => n && !/\.(ics|p7[sm]|asc|png|jpe?g|gif|svg|webp|bmp)$/i.test(n) && !/^image[\w-]*$/i.test(n));
+
 /** A letter as writeLetter saved it; null when it has no text. */
 export function readLetter(m: Pick<MailRef, 'id'>): SavedLetter | null {
   const md = letterText(m.id)?.replace(/\r\n/g, '\n');
@@ -94,7 +102,7 @@ export function readLetter(m: Pick<MailRef, 'id'>): SavedLetter | null {
 /** A saved letter's sender, recipients and text, for the addresses in them. */
 export const savedText = (m: MailRef) => {
   const saved = readLetter(m);
-  return [m.from, ...(saved ? [saved.to, saved.text] : [])].join('\n');
+  return [m.from, saved?.to, saved?.text].join('\n');
 };
 
 /** The letters as they are in the application now (moved to the trash since). */
