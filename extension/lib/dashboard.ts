@@ -80,7 +80,7 @@ export interface Vacancy extends Companies {
   resolution?: Resolution;
   /** The same, but only what somebody decided: never `silent`, which is still a sent application. */
   outcome?: Decided;
-  /** Interview rounds: those that took place in its timeline (lib/meetings.ts), at least one when invited, at least those set by hand before. */
+  /** Interview rounds: those of its timeline that took place or are set for a time (lib/meetings.ts), at least one when invited, at least those set by hand before. */
   rounds: number;
   /** Whose move it is; none when it ended or was only analysed. */
   turn?: Turn;
@@ -342,7 +342,8 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     phase,
     resolution,
     outcome,
-    rounds: phase === 'interview' ? Math.max(1, byHand, meetings.filter((m) => tookPlace(m, now)).length) : 0,
+    // One set for a time is a round already (the user's decision, 2027-01-01: invited to the next = the one before is passed), unless it all ended before it.
+    rounds: phase === 'interview' ? Math.max(1, byHand, meetings.filter((m) => tookPlace(m, now) || (!outcome && !m.by)).length) : 0,
     ...(turn && { turn }),
     ...(reply && { reply }),
     ...(reply && lastLetter.step && { step: lastLetter.step }),
@@ -469,7 +470,7 @@ export interface FunnelStep {
   count: number;
 }
 
-/** How far the applications got, each step a part of the one before; a refusal is no step but an end, at the step it came at; an interview counts once held, whatever came after; then each round. */
+/** How far the applications got, each step a part of the one before; a refusal is no step but an end, at the step it came at; an interview counts once invited, whatever came after; then each round, once set for a time. */
 export function funnel(list: Vacancy[]): FunnelStep[] {
   const rounds = Math.max(1, ...list.filter((v) => v.sent).map((v) => v.rounds));
   const steps: Pick<FunnelStep, 'step' | 'round' | 'reached'>[] = [

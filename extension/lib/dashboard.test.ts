@@ -282,9 +282,13 @@ it('finds the interview ahead: the time named last, unless it passed or one took
   expect(ahead(m(15, { at: '2026-11-20', by: true }))).toBe('2026-11-20');
 });
 
-it('counts the rounds that took place, and keeps the move the user gave until something comes after it', () => {
+it('counts the rounds that took place or are set for a time, and keeps the move the user gave until something comes after it', () => {
   const m = (day: number, meeting: MailRef['meeting']) => ({ ...letter('interview', day), meeting });
-  expect(one({ interviewAt: at(10), mail: [m(10, { at: at(12) }), m(13, { at: at(15) }), m(16, { at: at(24) })] }).rounds).toBe(2);
+  expect(one({ interviewAt: at(10), mail: [m(10, { at: at(12) }), m(13, { at: at(15) }), m(16, { at: at(24) })] }).rounds).toBe(3);
+  // Not a last day, nor one ahead that a refusal or a cancellation took away.
+  expect(one({ interviewAt: at(10), mail: [m(10, { at: at(12) }), m(16, { at: at(24), by: true })] }).rounds).toBe(1);
+  expect(one({ interviewAt: at(10), rejectedAt: at(17), mail: [m(10, { at: at(12) }), m(16, { at: at(24) })] }).rounds).toBe(1);
+  expect(one({ interviewAt: at(10), mail: [m(10, { at: at(12) }), m(16, { at: at(24) }), m(17, { at: at(24), cancelled: true })] }).rounds).toBe(1);
   expect(one({ meetings: [{ id: 'a', at: at(11) }, { id: 'b', at: at(14) }] })).toMatchObject({ phase: 'interview', rounds: 2 });
   // Set before the rounds were counted: at least so many.
   expect(one({ interviewAt: at(10), interviewRounds: 3 }).rounds).toBe(3);

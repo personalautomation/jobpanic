@@ -55,7 +55,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
 - A vacancy has a `Phase` (how far it got: fits/unfit, draft, sent, talk, interview with its `rounds`) and at most one `Resolution`
   (how it ended; none = in progress; the user's decision, 2026-12-05): rejected (the company: letter or mark), and the user's own,
   with their time, one per vacancy (a new one replaces the old): notMine, duplicate, gone, broken, offer, withdrawn (the last two once sent,
-  on the vacancy's page); and `silent` («без ответа», 2026-12-27): only sent, nothing from the company for over `SILENT_DAYS` (30), worked out each time and never kept, so a letter, a mark or "Ждём их" by hand reopens it. Interview rounds are counted (the user, 2026-12-07): the interviews of its timeline that took place (`lib/meetings.ts`: a letter says so,
+  on the vacancy's page); and `silent` («без ответа», 2026-12-27): only sent, nothing from the company for over `SILENT_DAYS` (30), worked out each time and never kept, so a letter, a mark or "Ждём их" by hand reopens it. Interview rounds are counted (the user, 2026-12-07): the interviews of its timeline that took place or, unless it ended, are set for a time ahead (the user's decision, 2027-01-01: an invitation to the next round means the one before is passed; `lib/meetings.ts`: a letter says so,
   or its time passed; a last day does not count), at least one with the mark, at least the `interviewRounds` set by hand before. Both are kept in the folder's
   application (`outcome`, `interviewRounds`; `/sessions/:id/outcome`) when there is a folder and the companion answers
   (`lib/outcome.ts`), else in the browser by the vacancy's keys (`outcomes`, `interviewRounds` in `storage.local`, `lib/duplicates.ts`),
@@ -66,7 +66,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   and 2026-12-27) is drawn around a zero line, on the left what stopped at each step, by how (an offer is no stop: on the right, green), on the right what went
   on to the next step, those still at it lighter; in two parts with scales of their own: the user's choice (every vacancy on the dashboard: on the left those decided without applying
   (`isDecided`), on the right the applications and, lighter, those going on unsent (a draft, a letter, an interview: a `turn`); those not decided yet are not drawn there),
-  and what the companies did: sent → a live contact (`inContact`: a person wrote, not to refuse, or invited) → interview, counted once invited, then a step for each round held.
+  and what the companies did: sent → a live contact (`inContact`: a person wrote, not to refuse, or invited) → interview, counted once invited, then a step for each round, held or set for a time.
   A refusal is no step but an end, at the step it came at (before 2026-12-27 it was "answered", 44 of 62), and one a person signed is no conversation (the phase `talk`), unless the user took its mark back. Under it the shares of those
   sent 14 days ago or more (`SETTLED_DAYS`: nearly every answer comes within them), as the fresh ones lower the others. In the applications' row (the user's decisions, 2026-12-08) those ended by silence (`silent`) are on the left, red, hatched, and of those still waiting the ones with a "received" are amber;
   the lighter part says per row what it waits for (an answer, "in touch", the next round; of the last round "in process"). The applications' share is of the vacancies looked at, the other steps' of the applications. The table's
