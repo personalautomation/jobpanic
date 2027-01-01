@@ -13,8 +13,8 @@ export const PREP_MIN_SCORE = 50;
 const PREP_MAX_FIELDS = 80;
 
 export type Confidence = 'sure' | 'unsure' | 'unknown';
-/** Filled in always, required or not (the user's decisions, 2026-12-27): the pay; the gender, orientation, race and veteran status; the phone's country code (SmartRecruiters does not mark it required); the education, but not the name of the school; the address and the earliest start (the user's request, 2027-01-01). Told by the model (`about`). */
-const FILLED_ALWAYS = ['pay', 'demographic', 'phone_code', 'education', 'address', 'start_date'] as const;
+/** Filled in always, required or not (the user's decisions, 2026-12-27): the pay; the gender, orientation, race and veteran status; the phone's country code (SmartRecruiters does not mark it required) and the phone itself, always with that code (2027-01-01); the education, but not the name of the school; the address and the earliest start (the user's request, 2027-01-01). Told by the model (`about`). */
+const FILLED_ALWAYS = ['pay', 'demographic', 'phone', 'phone_code', 'education', 'address', 'start_date'] as const;
 const ABOUT = [...FILLED_ALWAYS, 'cover_letter', 'other'] as const;
 
 /** A field of the form as the model is asked about it. */
@@ -207,6 +207,7 @@ For every field, one left unknown too, give:
   - pay: the pay the candidate wants or has: its amount, its currency, its period, also when only the section says so. Not a question about their work with pay systems.
   - demographic: the candidate's gender, sex, being transgender, sexual orientation, race, ethnicity or veteran status. Not a disability, not pronouns,
     not a question about their work with such groups.
+  - phone: the candidate's own phone number, whole or without the code that has a field of its own. Not an extension, not the kind of phone, not another person's number.
   - phone_code: the country code of the candidate's phone in a field of its own, beside the number's ("Country code", "Select country dial code"). Not the number, not the country they live in.
   - education: the candidate's own education: its level, the degree, having one, the field of study, the years or dates of study, also when only the section says so ("Year" under "Education"). Not which school or university it was
     (its name, its place; a field that asks for it together with the degree is other), not certificates or courses, not a consent to a check of the education.
@@ -240,6 +241,9 @@ Rules:
   when that is far higher (the candidate's decision); the vacancy's range may be named in why. A plain figure, never called a minimum or
   "from". Among options of pay: the one that holds the expectation, else the nearest to it, unsure. The current or
   past pay: only when the facts state it, else unknown.
+- The phone always goes with its country code: the whole international number, "+351 912 345 678" and never "912 345 678", also when the facts or the
+  resumes write it without the code (the code of the country they live in, unless told otherwise). Only where <form_fields> or <answered_before> has a field of its own for the code of that same
+  number: the code there, the number here without it. In a field of type number: the code and the number in digits alone, without "+".
 - Every reasonable consent is "yes", sure, required or not (the candidate's decision): the privacy notice, processing
   of the data for this application, keeping it for future openings or a talent pool, being contacted about other roles,
   sharing it with the company's group or recruiters, a background or reference check, "the information is true",
