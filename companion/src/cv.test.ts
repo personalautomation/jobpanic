@@ -477,6 +477,8 @@ describe('switching the resume template', () => {
     expect([addressElsewhere(anew!, original, [anew!, old!]), addressElsewhere(old!, original, [anew!, old!])]).toEqual([undefined, anew]); // by hand too
     const other = { ...old!, app: { ...old!.app, company: 'Beta' } };
     expect(addressElsewhere(anew!, original, [anew!, other])).toBe(other); // another company's vacancy
+    const hidden = [anew!, old!].map((a) => ({ ...a, app: { ...a.app, company: 'Не указана' } }));
+    expect(addressElsewhere(hidden[0]!, original, hidden)).toBeUndefined();
     expect(applicationOf(at('2027-01-01_222000_Acme_PM', original, { sourceOf: path.basename(next) }), rootDir)?.folder).toBe(folder);
   });
 
