@@ -17,12 +17,12 @@ const endColor = (r: Resolution) => (r === 'rejected' ? 'no' : r === 'silent' ? 
 /** The charts are filters of the table: the key of the part in effect, and a click on a part. */
 interface Picking { picked?: string; onPick: (f: ChartFilter) => void }
 
-/** A part of a chart to click on. `tipped`: the page shows its text on hover by itself, so the browser's tooltip is the hint alone. */
-function Pick({ f, picked, onPick, title, tipped, className = '', grow, children }: Picking & { f: ChartFilter; title?: string; tipped?: boolean; className?: string; grow?: number; children?: ReactNode }) {
+/** A part of a chart to click on. `n`: how many it is (in a bar also its size); `tipped`: the page shows its text on hover by itself, so the browser's tooltip is the hint alone. */
+function Pick({ f, picked, onPick, title, tipped, className = '', n, children }: Picking & { f: ChartFilter; title?: string; tipped?: boolean; className?: string; n?: number; children?: ReactNode }) {
   const on = picked === f.key;
   const hint = on ? tr('Нажмите, чтобы снять фильтр', 'Click to take the filter off') : tr('Нажмите, чтобы показать эти вакансии в таблице', 'Click to show these vacancies in the table');
-  const text = `${title ?? f.label}. ${hint}`;
-  return <button className={`pick ${className} ${on ? 'picked' : ''}`} aria-pressed={on} title={tipped ? hint : text} aria-label={text} style={grow ? { flexGrow: grow } : undefined} onClick={() => onPick(f)}>{children}</button>;
+  const text = `${title ?? (n === undefined ? f.label : `${f.label}: ${n}`)}. ${hint}`;
+  return <button className={`pick ${className} ${on ? 'picked' : ''}`} aria-pressed={on} title={tipped ? hint : text} aria-label={text} style={n ? { flexGrow: n } : undefined} onClick={() => onPick(f)}>{children}</button>;
 }
 
 /** A part of a row's bar: its colour, which vacancies, how many and what they are. */
@@ -59,16 +59,15 @@ export function Funnel({ list, ...picking }: { list: Vacancy[] } & Picking) {
   const name = { sent: tr('Отклики', 'Applications'), contact: tr('Живой контакт', 'Live contact'), interview: tr('Собеседования', 'Interviews') };
   const going = tr('дальше', 'went on');
   // Of the applications (the user's request, 2026-12-08): no answer for over `SILENT_DAYS` is an end too (`silent`), and of those still waiting, the ones with a "received" are told apart.
-  const receivedOnly = (v: Vacancy) => v.sent && !v.answered && !v.resolution && v.received;
+  const receivedOnly = (v: Vacancy) => !v.answered && !v.resolution && v.received;
   const choice: Row = {
       key: 'in', label: tr('Просмотрено', 'Looked at'), count: input, share: '', test: () => true,
       left: [refused],
       // Not sent but going on (a draft, a letter or an interview: `turn`); the rest, not decided, are the table's filter.
       right: [part('on', tr('откликнулся', 'applied'), (v) => v.sent), part('wait', tr('в работе без отклика', 'going on, not sent'), (v) => !isDecided(v) && !!v.turn)],
   };
-  const rows: Row[] = steps.map(({ step, round, count, reached }, i): Row => {
+  const rows: Row[] = steps.map(({ step, round, count, reached, stopped }, i): Row => {
       const next = (v: Vacancy) => !!steps[i + 1]?.reached(v);
-      const here = (v: Vacancy) => reached(v) && !next(v);
       const last = i === steps.length - 1;
       const received = (v: Vacancy) => step === 'sent' && receivedOnly(v);
       const stillWhat = step === 'sent' ? tr('ждут ответа', 'waiting for an answer') : step === 'contact' ? tr('в переписке', 'in touch') : last ? tr('идёт процесс', 'in process') : tr('ждут следующего раунда', 'waiting for the next round');
@@ -79,16 +78,16 @@ export function Funnel({ list, ...picking }: { list: Vacancy[] } & Picking) {
         share: step === 'sent' ? percent(count, input) : percent(count, sent),
         round: !!round && round > 1,
         test: reached,
-        left: RESOLUTIONS.filter((r) => r !== 'offer').map((r) => part(endColor(r), resolutionLabel(r), (v) => here(v) && v.resolution === r)),
+        left: RESOLUTIONS.filter((r) => r !== 'offer').map((r) => part(endColor(r), resolutionLabel(r), (v) => stopped(v) && v.resolution === r)),
         right: [
           part('on', going, next),
-          part('yes', resolutionLabel('offer'), (v) => here(v) && v.resolution === 'offer'),
-          part('got', tr('автоответ «получено»', 'automatic “received”'), (v) => here(v) && received(v)),
-          part('wait', stillWhat, (v) => here(v) && !v.resolution && !received(v)),
+          part('yes', resolutionLabel('offer'), (v) => stopped(v) && v.resolution === 'offer'),
+          part('got', tr('автоответ «получено»', 'automatic “received”'), (v) => stopped(v) && received(v)),
+          part('wait', stillWhat, (v) => stopped(v) && !v.resolution && !received(v)),
         ],
       };
     });
-  const present = RESOLUTIONS.filter((r) => r !== 'offer' && steps.some((s) => s.ended[r]));
+  const present = RESOLUTIONS.filter((r) => r !== 'offer' && list.some((v) => v.sent && v.resolution === r));
   const drawn = new Set([choice, ...rows].flatMap((r) => [...r.left, ...r.right]).filter((p) => p.n > 0).map((p) => p.cls));
   const settled = list.filter((v) => v.sent && Date.now() - Date.parse(v.appliedAt ?? v.last.at) >= SETTLED_DAYS * DAY);
   const settledShare = (f: (v: Vacancy) => boolean) => percent(settled.filter(f).length, settled.length) || '0%';
@@ -98,7 +97,7 @@ export function Funnel({ list, ...picking }: { list: Vacancy[] } & Picking) {
     return (
       <span className={`side ${cls}`}>
         {sum > 0 && <span className="bar" style={{ width: `${(100 * sum) / max}%` }}>{shown.map((p) => (
-          <Pick key={p.what} {...picking} f={{ key: `funnel ${r.key} ${p.what}`, label: `${r.label}: ${p.what}`, test: p.test }} title={`${r.label}: ${p.what}: ${p.n}`} className={p.cls} grow={p.n} />
+          <Pick key={p.what} {...picking} f={{ key: `funnel ${r.key} ${p.what}`, label: `${r.label}: ${p.what}`, test: p.test }} n={p.n} className={p.cls} />
         ))}</span>}
       </span>
     );
@@ -118,7 +117,7 @@ export function Funnel({ list, ...picking }: { list: Vacancy[] } & Picking) {
             <li key={r.key} title={text} className={r.round ? 'round' : undefined}>
               <Pick {...picking} f={{ key: `funnel ${r.key}`, label: r.label, test: r.test }} title={text} className="label">{r.label} <b>{r.count}</b>{r.share && <span className="muted"> · {r.share}</span>}</Pick>
               {out > 0 ? (
-                <Pick {...picking} f={{ key: `funnel ${r.key} out`, label: `${r.label}: ${tr('отпали на этом шаге', 'stopped at this step')}`, test: (v) => r.left.some((p) => p.test(v)) }} title={`${r.label}: ${tr('отпали на этом шаге', 'stopped at this step')}: ${out}`} className="out muted small">−{out}</Pick>
+                <Pick {...picking} f={{ key: `funnel ${r.key} out`, label: `${r.label}: ${tr('отпали на этом шаге', 'stopped at this step')}`, test: (v) => r.left.some((p) => p.test(v)) }} n={out} className="out muted small">−{out}</Pick>
               ) : <span />}
               {side(r, r.left, 'left', most)}
               {side(r, r.right, 'right', most)}
@@ -139,7 +138,7 @@ export function Funnel({ list, ...picking }: { list: Vacancy[] } & Picking) {
         {drawn.has('got') && <span><span className="swatch got" /> {tr('автоответ «получено»', 'automatic “received”')}</span>}
         {refused.n > 0 && <span><span className="swatch other" /> {tr('не стал откликаться', 'decided not to apply')}</span>}
         {present.map((r) => <span key={r}><span className={`swatch ${endColor(r)}`} /> {resolutionLabel(r)}{r === 'silent' && ` ${SILENT_DAYS}+ ${tr('дней', 'days')}`}</span>)}
-        {steps.some((s) => s.ended.offer) && <span><span className="swatch yes" /> {resolutionLabel('offer')}</span>}
+        {drawn.has('yes') && <span><span className="swatch yes" /> {resolutionLabel('offer')}</span>}
       </div>
       <div className="muted small">{tr('Слева от нуля — что отпало на этом шаге и как, справа — что пошло дальше. Живой контакт: написал человек (не с отказом) или позвали на собеседование, даже если потом отказали. «Отклики» — доля от просмотренных, остальное — от откликов. У двух частей свой масштаб. Нажатие на шаг или часть полосы показывает эти вакансии в таблице. На свежие отклики ответить ещё не успели, поэтому судить лучше по отправленным давно.', 'Left of zero: what stopped at this step, and how; right: what went on. A live contact: a person wrote (not to refuse) or invited to an interview, even if a refusal came later. “Applications” is a share of those looked at, the rest of the applications. The two parts have their own scales. A click on a step or a part of a bar shows those vacancies in the table. The fresh applications had no time to be answered: judge by those sent long ago.')}</div>
     </div>
@@ -188,8 +187,8 @@ export function Days({ list, outcomes, arrivals, ...picking }: { list: Vacancy[]
               {done(d) > 0 && <Pick {...picking} f={pick()} tipped className="day" />}
               {arrivals && d.came > 0 && <span className="came" style={{ height: pct(d.came) }} />}
               <span className="done" style={{ height: pct(done(d)) }}>
-                {d.other > 0 && <Pick {...picking} f={pick('other')} title={`${pick('other').label}: ${d.other}`} tipped className="other" grow={d.other} />}
-                {d.sent > 0 && <Pick {...picking} f={pick('sent')} title={`${pick('sent').label}: ${d.sent}`} tipped className="on" grow={d.sent} />}
+                {d.other > 0 && <Pick {...picking} f={pick('other')} n={d.other} tipped className="other" />}
+                {d.sent > 0 && <Pick {...picking} f={pick('sent')} n={d.sent} tipped className="on" />}
               </span>
             </li>
           );

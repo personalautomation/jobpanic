@@ -50,6 +50,8 @@ button.active { border-color: var(--accent); color: var(--accent); }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
 section { margin-bottom: 10px; }
 h3 { font-size: 14px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 8px 0 2px; }
+/* A part of a chart on the dashboard: a button, a filter of the table. Before the text's classes, which win. */
+.pick { padding: 0; border: 0; border-radius: 3px; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
 .muted { color: var(--muted); }
 .small { font-size: 14px; }
 .banner { padding: 6px 10px; border-radius: 8px; margin-bottom: 8px; font-weight: 600; }
@@ -307,10 +309,6 @@ textarea { width: 100%; resize: vertical; font: inherit; padding: 8px 10px; bord
 .card { padding: 14px 16px; margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; }
 .charts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 0 12px; align-items: start; }
 @media (max-width: 900px) { .charts { grid-template-columns: minmax(0, 1fr); } }
-/* A part of a chart is a button, a filter of the table. */
-.charts .pick { padding: 0; border: 0; border-radius: 3px; background: none; color: inherit; font: inherit; text-align: inherit; cursor: pointer; }
-.charts .pick.muted { color: var(--muted); }
-.charts .pick.small { font-size: 14px; }
 .charts .pick:hover { text-decoration: underline; filter: brightness(1.15); }
 .charts .pick.picked { outline: 2px solid var(--fg); outline-offset: 1px; }
 .funnel { margin: 8px 0; padding: 0; list-style: none; display: grid; grid-template-columns: auto 2.5em 1fr 1fr; gap: 6px; }

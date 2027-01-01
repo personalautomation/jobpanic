@@ -444,7 +444,7 @@ export const SHARE_COUNTS = {
   rejected: (v: Vacancy) => v.sent && v.resolution === 'rejected',
 };
 export type ShareCount = keyof typeof SHARE_COUNTS;
-export type Share = { key: string } & Record<ShareCount, number>;
+type Share = { key: string } & Record<ShareCount, number>;
 
 /** The sent applications by what `keysOf` says of them, the most numerous first. */
 export function shares(list: Vacancy[], keysOf: (v: Vacancy) => string[]): Share[] {
@@ -464,9 +464,9 @@ export interface FunnelStep {
   round?: number;
   /** It got this far. */
   reached: (v: Vacancy) => boolean;
+  /** It got this far and no further. */
+  stopped: (v: Vacancy) => boolean;
   count: number;
-  /** Those that ended at this step, by how: they got this far and no further. */
-  ended: Partial<Record<Resolution, number>>;
 }
 
 /** How far the applications got, each step a part of the one before; a refusal is no step but an end, at the step it came at; an interview counts once held, whatever came after; then each round. */
@@ -477,12 +477,7 @@ export function funnel(list: Vacancy[]): FunnelStep[] {
     { step: 'contact', reached: inContact },
     ...Array.from({ length: rounds }, (_, i) => ({ step: 'interview' as const, round: i + 1, reached: (v: Vacancy) => v.sent && v.rounds > i })),
   ];
-  return steps.map((s, i) => {
-    const at = list.filter(s.reached);
-    const ended: FunnelStep['ended'] = {};
-    for (const v of at) if (v.resolution && !steps[i + 1]?.reached(v)) ended[v.resolution] = (ended[v.resolution] ?? 0) + 1;
-    return { ...s, count: at.length, ended };
-  });
+  return steps.map((s, i) => ({ ...s, stopped: (v) => s.reached(v) && !steps[i + 1]?.reached(v), count: list.filter(s.reached).length }));
 }
 
 /** The search by words over vacancies, by e-mail addresses too: with the dots before the @ or without (`addressKey`; Gmail's list leaves them out). */

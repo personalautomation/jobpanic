@@ -204,6 +204,7 @@ function DashboardPage() {
   };
   const picked = typeof filter === 'object' ? filter : undefined;
   const pick = (f: ChartFilter) => (picked?.key === f.key ? setFilter('all') : choose(f));
+  const picking = { picked: picked?.key, onPick: pick };
   const tile = (f: Filter, label: string, note = '', hint = '') => (
     <button key={f} className={`tile ${filter === f ? 'active' : ''}`} aria-pressed={filter === f} title={hint} onClick={() => choose(filter === f ? 'all' : f)}>
       <span className="value">{count(f)}</span>
@@ -281,10 +282,10 @@ function DashboardPage() {
         {/* The wide charts on the left, the funnel over the one by day; the tall table on the right (the user's request, 2026-12-08). */}
         <div className="charts">
           <div className="wide">
-            <Funnel list={all} picked={picked?.key} onPick={pick} />
-            <Days list={all} outcomes={marks.outcomes} arrivals={arrivals} picked={picked?.key} onPick={pick} />
+            <Funnel list={all} {...picking} />
+            <Days list={all} outcomes={marks.outcomes} arrivals={arrivals} {...picking} />
           </div>
-          <Breakdown list={all} picked={picked?.key} onPick={pick} />
+          <Breakdown list={all} {...picking} />
         </div>
       </section>
 

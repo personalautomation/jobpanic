@@ -110,6 +110,13 @@ it('counts the other applications to the company, the days and the shares', () =
   expect(other.map((d) => d.loose)).toEqual([1, 0, 0]); // no vacancies: a click on the day cannot show them
 });
 
+/** How many stopped at each step of the funnel, by how. */
+const stops = (list: ReturnType<typeof vacancies>) => funnel(list).map((s) => {
+  const out: Record<string, number> = {};
+  for (const v of list.filter(s.stopped)) if (v.resolution) out[v.resolution] = (out[v.resolution] ?? 0) + 1;
+  return [s.count, out];
+});
+
 it('draws the funnel: a refusal counts at the step it stopped at, an interview once held', () => {
   const list = vacancies({
     applications: [
@@ -122,7 +129,7 @@ it('draws the funnel: a refusal counts at the step it stopped at, an interview o
     ],
     analyses: [], notes: {},
   }, now);
-  expect(funnel(list).map(({ count, ended }) => [count, ended])).toEqual([[5, { rejected: 1 }], [3, {}], [3, { rejected: 1 }]]);
+  expect(stops(list)).toEqual([[5, { rejected: 1 }], [3, {}], [3, { rejected: 1 }]]);
   // A refusal a person signed is an answer, not a conversation; a word of theirs before it is one.
   const letter = (id: string, kind: string, day: number) => ({ id, threadId: id, kind, from: 'Ann Lee <ann@acme.com>', url: '', date: at(day), subject: '' });
   const refused = (...mail: object[]) => vacancies({ applications: [app({ rejectedAt: at(6), mail: mail as never })], analyses: [], notes: {} }, now)[0]!;
@@ -130,7 +137,7 @@ it('draws the funnel: a refusal counts at the step it stopped at, an interview o
   expect(refused(letter('m1', 'other', 5), letter('m2', 'rejected', 6))).toMatchObject({ phase: 'talk', answered: true });
   // Each round a step of its own.
   const more = vacancies({ applications: [app({ interviewAt: at(5) }), app({ folder: 'b', sessionIds: ['s2'], interviewAt: at(5), rejectedAt: at(9) })], analyses: [], notes: {}, rounds: { s2: 3 } }, now);
-  expect(funnel(more).slice(2).map(({ round, count, ended }) => [round, count, ended])).toEqual([[1, 2, {}], [2, 1, {}], [3, 1, { rejected: 1 }]]);
+  expect(stops(more).slice(2)).toEqual([[2, {}], [1, {}], [1, { rejected: 1 }]]);
   // What a click on a step shows is what it counts.
   for (const s of funnel(more)) expect(more.filter(s.reached)).toHaveLength(s.count);
 });
@@ -171,7 +178,7 @@ it('ends one that is only sent after a month of silence, until something comes; 
   expect(one({ telegram: { removed: ['anna_hr'] } }, named).todo).toBeUndefined();
   // A refusal misread and its mark taken back: a person wrote.
   expect(later({ mail: [{ ...letter('rejected', 5), asks: false }] }, 50)).toMatchObject({ phase: 'talk', resolution: undefined, todo: 'quiet' });
-  expect(funnel([later({}, 40)])[0]).toMatchObject({ count: 1, ended: { silent: 1 } });
+  expect(stops([later({}, 40)])[0]).toEqual([1, { silent: 1 }]);
 });
 
 const mark = (kind: string, at = '', ...keys: string[]) => ({ outcomes: Object.fromEntries((keys.length ? keys : ['s1']).map((k) => [k, { kind, at }])) });
