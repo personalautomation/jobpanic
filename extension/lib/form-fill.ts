@@ -67,7 +67,7 @@ export function keepEmail({ els }: Found, answer: FormAnswer | null): boolean {
   return true;
 }
 
-const DECLINES = /declin|prefer not|(?:not|n['’]t) (?:wish|want|to (?:say|answer|disclose|identify))/i;
+const DECLINES = /declin|prefer not|rather not|undisclosed|(?:not|n['’]t) (?:wish|want|say|specified|disclosed?|to (?:say|answer|disclose|specify|(?:self[- ]?)?identify))|prefiro não|не (?:хочу|желаю|указан)/i;
 
 /**
  * A list of the gender, race and the like that stands on the option the site itself chose ("Decline to answer",

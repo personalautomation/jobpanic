@@ -59,7 +59,7 @@ export function readCards(marks: Record<string, CardMark>): ListCard[] {
   return out;
 }
 
-/** The vacancy on LinkedIn's public page; null when it is not there. Its page is not laid out, so the lines are broken here. */
+/** The vacancy on LinkedIn's public page; null when it is not there (a login asked for instead). Its page is not laid out, so the lines are broken here. */
 export function publicVacancy(doc: Document, card: ListCard): PageCapture | null {
   const text = (sel: string) => doc.querySelector(sel)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const box = doc.querySelector('.show-more-less-html__markup');
@@ -80,10 +80,10 @@ class Refused extends Error {}
 async function readPublic(card: ListCard): Promise<PageCapture> {
   const r = await fetch(jobUrl(card.id), { credentials: 'omit', signal: AbortSignal.timeout(20_000) });
   if (r.status === 404 || r.status === 410) throw new Error(tr('Вакансии на LinkedIn уже нет.', 'The vacancy is no longer on LinkedIn.'));
-  if (!r.ok || /\/(?:authwall|login|checkpoint|uas)\b/.test(new URL(r.url).pathname)) throw new Refused(tr('LinkedIn не отдал страницу вакансии.', 'LinkedIn did not give the vacancy’s page.'));
-  const page = publicVacancy(new DOMParser().parseFromString(await r.text(), 'text/html'), card);
-  // This one only (closed: LinkedIn leads to a search instead): the others go on.
-  if (!page) throw new Error(tr('Не нашёл описание на странице вакансии.', 'No description found on the vacancy’s page.'));
+  // A closed one: LinkedIn leads to a search or another vacancy instead. This one only, the others go on.
+  if (r.ok && canonicalUrl(r.url) !== canonicalUrl(jobUrl(card.id)) && /^\/jobs\//.test(new URL(r.url).pathname)) throw new Error(tr('Вакансии на LinkedIn уже нет.', 'The vacancy is no longer on LinkedIn.'));
+  const page = r.ok ? publicVacancy(new DOMParser().parseFromString(await r.text(), 'text/html'), card) : null;
+  if (!page) throw new Refused(tr('LinkedIn не отдал страницу вакансии.', 'LinkedIn did not give the vacancy’s page.'));
   const short = tooShort(page);
   if (short) throw new Error(short);
   return page;
@@ -161,6 +161,7 @@ export function followList(tabId: number, own: () => string, tell: (s: ListState
       // Not the vacancy's fault: it waits for the next try, or for the user's button.
       if (e instanceof Refused) {
         if (!inTabs) restUntil = Date.now() + REST_MS;
+        job.tries++; // the others first: it may be this one's page after all
         job.status = 'waiting';
         return;
       }
@@ -216,8 +217,9 @@ export function followList(tabId: number, own: () => string, tell: (s: ListState
       if (!stopped && !closed && Date.now() >= restUntil && working < (s.provider === 'api' && s.apiKey ? AT_ONCE : 1)) {
         const mine = canonicalUrl(own() || url!); // the panel just opened: it is about to analyse the open one
         const waiting = shown.filter((id) => jobs.get(id)!.status === 'waiting' && canonicalUrl(jobUrl(id)) !== mine);
-        // The one open on the page first: the user reads it now.
-        const next = waiting.find((id) => canonicalUrl(jobUrl(id)) === canonicalUrl(url!)) ?? waiting[0];
+        // The one open on the page first (the user reads it now), those refused before last.
+        const open = (id: string) => Number(canonicalUrl(jobUrl(id)) === canonicalUrl(url!));
+        const next = waiting.sort((a, b) => jobs.get(a)!.tries - jobs.get(b)!.tries || open(b) - open(a))[0];
         if (next) void work(jobs.get(next)!).finally(say);
       }
       say();
