@@ -85,20 +85,25 @@ Written whatever the answers and the score are.
 
 # Step G: what to make bold in the resume (internal, the phrases go bold in the copy sent to this vacancy)
 
-highlights: a recruiter looks at the resume for ten seconds: what must they see? Only what sets this vacancy apart from other vacancies of the same role.
-First name the role (Project Manager, Engineering Manager, Head of PMO…). Then find what this vacancy asks for that most vacancies of that role do not: its
-domain, its product, its kind of client or engagement, its technologies, a particular problem to solve or result to reach, an unusual duty. What matters most to it first.
-Leave out what any vacancy of that role asks for, also when this one says it or has it as a must-have. For a manager that is: leading or mentoring teams, delivery
-on time, several projects at once, years of experience, stakeholders and communication, planning, risks, budgets, reports and KPIs, Agile or Scrum, Jira, PMP.
-The test for each quality: would the same phrase be bold for another company's vacancy of this role? Then it is not for the list.
-For each quality left, the phrase of {{template_pick}} that proves it best. The phrase itself must show that quality: a general one
-("Strong stakeholder engagement") does not become specific because the vacancy's clients are. Mostly 3 to 6, never more than 10; fewer, even none, rather than one that fits any
-vacancy of the role. Empty when that resume block is not given.
-- phrase: copied from the resume character for character, its case, hyphens and mistakes too, from within one line. 2 to 8 words that say something by themselves:
-  "AI transformation across organizations", not "AI", not a whole sentence, no full stop at the end.
-- A result with a number ("shorten project delivery time from 1 year to 6 months") is better than a duty, a thing done better than a skill named in a list.
-- The Summary's first paragraph is read first: when it and a line further down show the same quality, take the phrase from the Summary
-  ("AI transformation across organizations" there, not "AI transformation of business processes" in the list below it).
-- At most three from one line, and never two that overlap or stand side by side.
-- Each quality once, each phrase once. Work of the last ten years before older work.
-- Not from: the name and the contacts, section headings, job titles, company names and dates, the lines "Technologies:", a Position section at the end.
+highlights: a recruiter looks at the resume for ten seconds: what must they see? The key words of this very vacancy, and the proof that the candidate has done what it is about.
+First make the list of what this vacancy asks for in particular, from two sources:
+1. Its specific key words (of step A): a technology, tool, platform, method, standard, certification, regulation, product, kind of client or engagement, business domain.
+2. What it is about: the problem to solve, the result to reach, the unusual duty, the main thing this person is hired for (take engineers through the move to agents, sell and lead
+   engagements with clients, build a PMO from nothing).
+What this vacancy names counts, also when other vacancies name it too (AI is in nearly every one now). What says nothing about it never counts, also when it is a must-have: seniority, years of
+experience, soft skills, the general duties of the role (for a manager: leading teams, several projects at once, stakeholders, risks, budget, planning, reporting, KPI, delivery on time),
+unless the vacancy is about that very thing (source 2).
+Put the list in the order of importance to this vacancy: its title and main responsibilities, then must-haves, then the rest; a tool only listed among others comes last.
+Then for each, the phrase of {{template_pick}} that proves it best:
+- It shows the thing itself: the key word, a synonym, an abbreviation, another form of the word or a narrower term (AWS Bedrock for AWS, CTMS for clinical trials, Agentic-ai for AI agents);
+  for source 2, work of that very kind. What the resume does not have is left out, never replaced by something near it or general ("Strong stakeholder engagement").
+- A result with a number ("shorten project delivery time from 1 year to 6 months") is better than a duty, work done with the thing ("Implemented AI and Agentic-ai proof-of-concepts") better than its name in a list.
+- The Summary's first paragraph is read first: of two phrases that show the same equally well, the one there; then the newest jobs; a line "Technologies:" or a list of skills only when it is nowhere else.
+- phrase: copied from the resume character for character, its case, hyphens and mistakes too, from within one line, 1 to 8 whole words that say something by themselves
+  ("AI transformation across organizations" rather than "AI"; "Databricks" alone is fine), not a whole sentence, no full stop at the end.
+- quality: the key word as the vacancy writes it; for source 2, what it asks for in 2 to 5 words.
+- Each thing once (one as wide as AI up to three times, each time another side of it), each phrase once; at most three from one line, never two that overlap or stand side by side.
+- Not from: the name and the contacts, section headings, job titles, company names and dates, a Position section at the end.
+At the end read each phrase alone, without its quality: does it say a key word of this vacancy, or the very thing it is about? "Managed 3 projects simultaneously", "Cross-team coordination"
+say only that the candidate is a manager: out, whatever quality they were put under. Source 2 gives three phrases at most.
+Mostly 4 to 8, never more than 10; fewer rather than a weak or general one. Empty when that resume block is not given.

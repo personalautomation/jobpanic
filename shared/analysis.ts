@@ -73,7 +73,7 @@ export interface AnalysisResult {
   highlights?: Highlight[];
 }
 
-/** A phrase of the resume, copied from it, and the quality the vacancy asks for that it shows. */
+/** A phrase of the resume, copied from it, and the key word of the vacancy it has or what the vacancy is about. */
 export interface Highlight {
   quality: string;
   phrase: string;
@@ -424,11 +424,11 @@ const RESULT_SCHEMA_BASE = {
     direct_message: { type: 'string', description: 'Step F: the message to the author of a LinkedIn post that names no way to apply, under 280 characters; else empty' },
     highlights: {
       type: 'array',
-      description: 'Step G: the phrases of the resume to make bold: only what sets this vacancy apart from others of the same role, the most important first, mostly 3 to 6, 10 at most',
+      description: 'Step G: the phrases of the resume to make bold: the specific key words of this vacancy and the proof of what it is about, the most important first, 10 at most',
       items: {
         type: 'object',
         properties: {
-          quality: { type: 'string', description: 'In the output language, 2 to 5 words: what this vacancy asks for, and most of the same role do not, that the phrase shows' },
+          quality: { type: 'string', description: 'The specific key word as the vacancy writes it, or in 2 to 5 words what it is about' },
           phrase: { type: 'string', description: 'Copied from the resume character for character' },
         },
         required: ['quality', 'phrase'],

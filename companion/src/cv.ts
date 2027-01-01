@@ -457,7 +457,7 @@ export function boldFor(r: AnalysisResult, template: CvTemplate, position: strin
       const yes = t.strengths?.some((id) => { const a = answerOf(r, id); return a?.answer === 'yes' && a.confidence >= INDUSTRY_MIN_CONFIDENCE; });
       return { t, weight: r.keywords.filter((k) => when.test(k)).length + (when.test(position) ? 2 : 0) + (yes ? 2 : 0) };
     })
-    .filter((x) => x.weight >= 2)
+    .filter((x) => x.weight > 0)
     .sort((a, b) => b.weight - a.weight);
   return { byModel: false, items: top.flatMap(({ t }) => (t.phrases[template] ?? []).map((phrase) => ({ quality: say(t.name), phrase }))) };
 }

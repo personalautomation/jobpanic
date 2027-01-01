@@ -51,9 +51,9 @@ describe('boldFor (the phrases in bold, the most important first)', () => {
     expect(of({ highlights, keywords: ['Jira', 'jira'] })).toEqual({ byModel: true, items: [{ quality: 'AI', phrase: 'led an AI lab' }] });
     expect(of({ highlights: [] })).toEqual({ byModel: true, items: [] });
   });
-  it('the other resume, or an older analysis: the themes by weight; a passing mention is none', () => {
+  it('the other resume, or an older analysis: the themes by weight, named once is enough; a general duty of the role is none', () => {
     const r = { keywords: ['AI agents', 'AI lab', 'AI tools', 'big data', 'data lake', 'Jira'] };
-    expect(of(r).items.map((x) => x.phrase)).toEqual(['AI phrase', 'shared', 'data phrase', 'shared']);
+    expect(of(r).items.map((x) => x.phrase)).toEqual(['AI phrase', 'shared', 'data phrase', 'shared', 'tools phrase', 'shared']);
     expect(of({ ...r, highlights, answers: { q8: ans('yes', 90) } }).byModel).toBe(false);
     expect(of({ answers: { q6: ans('yes', 80), q8: no } }).items[0]!.quality).toBe('pharma');
     expect(of({}, 'pmo', 'Head of AI').items[0]!.quality).toBe('AI');

@@ -311,7 +311,9 @@ export function boldPhrases(xml: string, phrases: string[], rv = new Revisions()
   const missing: string[] = [];
   for (const phrase of new Set(phrases)) {
     if (done.length >= max) break;
-    const like = new RegExp(plainChars(phrase).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ +/g, ' +'), 'g');
+    // Whole words only: "ML" is not in "HTML".
+    const word = plainChars(phrase).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ +/g, ' +');
+    const like = new RegExp(`${/^[\p{L}\p{N}]/u.test(phrase) ? '(?<![\\p{L}\\p{N}])' : ''}${word}${/[\p{L}\p{N}]$/u.test(phrase) ? '(?![\\p{L}\\p{N}])' : ''}`, 'gu');
     // The first place where it can be made bold: the header, bold itself, or text inserted by another edit may hold it too.
     let isBold = false;
     let made = false;

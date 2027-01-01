@@ -65,7 +65,7 @@
       "phrases": {
         "pmo": ["pre-sale and Sales Manager", "Pre-sales and solution architecture with C-level clients"],
         "standard": ["pre-sales", "about 15 converted into contracts"] } },
-    { "name": { "ru": "инструменты", "en": "tools" }, "anyRole": true, "when": "\\bjira\\b|confluence|ms project|microsoft project|smartsheet|youtrack|servicenow|clickup|asana|monday\\.com",
+    { "name": { "ru": "инструменты", "en": "tools" }, "when": "\\bjira\\b|confluence|ms project|microsoft project|smartsheet|youtrack|servicenow|clickup|asana|monday\\.com",
       "phrases": {
         "pmo": ["Jira, MS Project, Spira, Smartsheet and YouTrack"],
         "standard": ["Jira, ServiceNow, MS Project, RACI matrices, Spira, Smartsheet and YouTrack"] } },

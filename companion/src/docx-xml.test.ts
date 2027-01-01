@@ -127,6 +127,7 @@ describe('boldPhrases (what the vacancy is about)', () => {
   it('stops at the limit, in the order given; one that overlaps an earlier one adds its rest; another hyphen or case is found', () => {
     const d = doc(`<w:p>${run('Led AI\u2011powered chat and data lake work.', plain)}</w:p>`);
     expect(boldPhrases(d, ['data lake', 'nowhere', 'ai-powered chat', 'work'], undefined, 2)).toMatchObject({ done: ['data lake', 'ai-powered chat'], missing: ['nowhere'] });
+    expect(boldPhrases(d, ['ata lake', 'data la']).missing).toEqual(['ata lake', 'data la']); // whole words only
     const over = boldPhrases(d, ['chat and data', 'data lake']);
     expect(over.done).toEqual(['chat and data', 'data lake']);
     expect(texts(over.xml)).toEqual(texts(d));
