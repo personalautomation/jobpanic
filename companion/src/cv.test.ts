@@ -4,7 +4,7 @@ import path from 'node:path';
 import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnalysisResult } from '../../shared/analysis.ts';
-import { listApplications, readApplication, setMark, setReady, updateApplication, vacancyText } from './applications.ts';
+import { addressElsewhere, listApplications, readApplication, setMark, setReady, updateApplication, vacancyText } from './applications.ts';
 import { applyAgain } from './again.ts';
 import { applicationOf, boldFor, ensureApplication, masterPath, prepareCv, summaryIndustry, titleEditsFor } from './cv.ts';
 import { templateOfFile } from '../../shared/analysis.ts';
@@ -473,6 +473,8 @@ describe('switching the resume template', () => {
     applyAgain({ sessionDir: next, rootDir, apps: listApplications(rootDir) });
     const { folder } = await prepare(next);
     expect(folder).not.toBe(sent);
+    const [anew, old] = listApplications(rootDir);
+    expect([addressElsewhere(anew!, original, [anew!, old!]), addressElsewhere(old!, original, [anew!, old!])]).toEqual([undefined, anew]); // by hand too
     expect(applicationOf(at('2027-01-01_222000_Acme_PM', original, { sourceOf: path.basename(next) }), rootDir)?.folder).toBe(folder);
   });
 

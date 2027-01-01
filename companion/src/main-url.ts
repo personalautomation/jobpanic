@@ -4,7 +4,7 @@ import path from 'node:path';
 import type { SourceResult } from '../../shared/source.ts';
 import { type MainUrl, canonicalUrl, isAtsHost, isLink, namesOneJob, sameLink } from '../../shared/urls.ts';
 import { errorText } from '../../shared/problems.ts';
-import { type Application, type ApplicationRef, hasAddress, listApplications, readApplication, writeApplication } from './applications.ts';
+import { type Application, type ApplicationRef, addressElsewhere, hasAddress, listApplications, readApplication, writeApplication } from './applications.ts';
 import { formsOf } from './forms.ts';
 import { readSource } from './source.ts';
 import { savedSessions } from './vacancy-match.ts';
@@ -55,7 +55,7 @@ export function chooseMainUrl(app: Pick<Application, 'urls'>, pages: Page[], for
  */
 export function listOriginal(folder: string, app: Application, url: string, apps?: ApplicationRef[]): void {
   const key = canonicalUrl(url);
-  if (!key || hasAddress({ folder, app }, key) || (apps ?? listApplications(path.dirname(folder))).some((a) => a.folder !== folder && hasAddress(a, key) && !(app.again && !a.app.again))) return;
+  if (!key || hasAddress({ folder, app }, key) || addressElsewhere({ folder, app }, key, apps ?? listApplications(path.dirname(folder)))) return;
   app.urls.push(url);
 }
 

@@ -43,7 +43,7 @@
   when it is one of `urls` (`applied`; a form's frame or step address is not), else the first of `urls` (`first`); for these two an address that names the job before a list's (a closed job's link that led to a board), a list's only when there is no other. Never an unconfirmed candidate. A confirmed original is also one of `urls`
   (`listOriginal`: when it becomes the main link; the folders made before were listed once, by hand, 2026-12-16): that page, opened in any way (not from the panel)
   and analysed again under another company name or with a text under 85% alike, joins this folder instead of making a second one. Not when another
-  folder has that address (two folders of one vacancy: the user joins them or marks one Дубль), and a link the user took out by hand stays out. Its inputs are too many files
+  folder has that address (two folders of one vacancy: the user joins them or marks one Дубль; a new application, `again`, gets it though the one sent has it: `addressElsewhere`, also for a link added by hand), and a link the user took out by hand stays out. Its inputs are too many files
   for every list, so it is made again for one folder where they change: `ensureApplication`, a `/sessions/:id/source` result (written only when
   the link changes), a form that comes into the folder (`placed` of `moveForms` / `saveForm`); at the start for the folders without it. The extension
   orders the links by `vacancyLinks` (`shared/urls.ts`): a copy without `mainUrl` starts with the first of `urls`.

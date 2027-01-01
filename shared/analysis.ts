@@ -267,7 +267,6 @@ export function cvTemplate(r: AnalysisResult): CvTemplate {
   return templateOfAnswer(answerOf(r, TEMPLATE_ID()));
 }
 
-
 export const templateLabel = (t: Template): string =>
   t === 'not_mine' ? tr('не моя', 'not mine') : (config().templates.find((x) => x.id === t)?.label ?? t);
 

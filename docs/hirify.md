@@ -96,7 +96,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   The companion first sets their marks (sent, interview, refused, by Hirify's dates, as waiting marks, never over a mark set already: its time
   links letters) only for vacancies analysed here, by the Hirify page (`hirifyMarks`); the others are not added. A letter of no-reply@hirify.me
   names `hirify.me/applications/<id>`: it is linked with certainty to the folder that lists an analysis of that page or has it (`hirifyOf` in
-  mail-judge.ts); the marks and the letters never to an application begun anew after that sending («＋ Новый отклик»; `sentThere`; letters of one thread naming two ids: the usual way); a refusal of an application never analysed here, to a company no application or analysis here is of, its name certain and in Latin letters (Hirify's stage refused,
+  mail-judge.ts; letters of one thread naming two ids: the usual way), and as the marks never to an application begun anew after that sending («＋ Новый отклик», `sentThere`); a refusal of an application never analysed here, to a company no application or analysis here is of, its name certain and in Latin letters (Hirify's stage refused,
   and the model calls it a refusal with its quote in the letter; one saved before is not moved again) is saved (its text kept,
   as any letter's) and moved to the trash (`trashLoose` in the mail state, audited without a vacancy; kept there once trashed, so one taken back from the trash is never trashed again). Hirify's letters are read once more
   when the list came (`revisited` "<thread> hirify").
