@@ -54,7 +54,7 @@ function DashboardPage() {
   const [chosen, setChosen] = useState<Filter | ChartFilter>('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('recent');
-  /** A click on a company: all its vacancies, whatever the other filters; closed, the filter chosen before is back. */
+  /** A click on a company: all its vacancies, whatever the other filters; closed (also by the search or the order), the filter chosen before is back. */
   const [company, setCompany] = useState<Companies | null>(null);
   const [adding, setAdding] = useState(false);
   // The audit and the settings have their own addresses (#audit, #settings), to come back to them.
@@ -291,8 +291,8 @@ function DashboardPage() {
       <section ref={list}>
         <h2>{tr('Вакансии', 'Vacancies')}</h2>
         <div className="row filters">
-          <input type="search" value={query} placeholder={tr('Компания, позиция, e-mail, ссылка, заметка…', 'Company, position, e-mail, link, note…')} aria-label={tr('Поиск', 'Search')} onChange={(e) => setQuery(e.target.value)} />
-          <select value={sort} aria-label={tr('Порядок', 'Order')} onChange={(e) => setSort(e.target.value as Sort)}>
+          <input type="search" value={query} placeholder={tr('Компания, позиция, e-mail, ссылка, заметка…', 'Company, position, e-mail, link, note…')} aria-label={tr('Поиск', 'Search')} onChange={(e) => (setCompany(null), setQuery(e.target.value))} />
+          <select value={sort} aria-label={tr('Порядок', 'Order')} onChange={(e) => (setCompany(null), setSort(e.target.value as Sort))}>
             <option value="recent">{tr('Сначала свежие события', 'Latest events first')}</option>
             <option value="waiting">{tr('Дольше всех без ответа', 'Longest without an answer')}</option>
             <option value="applied">{tr('По дате отклика', 'By application date')}</option>
@@ -319,7 +319,7 @@ function DashboardPage() {
         {company && (
           <div className="banner small">
             {tr('Все вакансии компании', 'All vacancies of the company')} <b>{namesGiven(company).join(', ')}</b>, {tr('по дате отклика', 'by application date')}.{' '}
-            <button className="linklike" onClick={() => setCompany(null)}>✕ {tr('Показать все', 'Show all')}</button>
+            <button className="linklike" onClick={() => setCompany(null)}>✕ {tr('Закрыть', 'Close')}</button>
           </div>
         )}
         {picked && (

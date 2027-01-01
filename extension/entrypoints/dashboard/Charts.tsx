@@ -115,7 +115,7 @@ export function Funnel({ list, ...picking }: { list: Vacancy[] } & Picking) {
           const text = [`${r.label}: ${r.count}${r.share ? ` (${r.share})` : ''}`, ...[...r.left, ...r.right].filter((p) => p.n > 0).map((p) => `${p.what}: ${p.n}`)].join(', ');
           const out = total(r.left);
           return (
-            <li key={r.key} className={r.round ? 'round' : undefined}>
+            <li key={r.key} title={text} className={r.round ? 'round' : undefined}>
               <Pick {...picking} f={{ key: `funnel ${r.key}`, label: r.label, test: r.test }} title={text} className="label">{r.label} <b>{r.count}</b>{r.share && <span className="muted"> · {r.share}</span>}</Pick>
               {out > 0 ? (
                 <Pick {...picking} f={{ key: `funnel ${r.key} out`, label: `${r.label}: ${tr('отпали на этом шаге', 'stopped at this step')}`, test: (v) => r.left.some((p) => p.test(v)) }} title={`${r.label}: ${tr('отпали на этом шаге', 'stopped at this step')}: ${out}`} className="out muted small">−{out}</Pick>
@@ -175,7 +175,7 @@ export function Days({ list, outcomes, arrivals, ...picking }: { list: Vacancy[]
           // The bot's arrivals are only times, so the outline is no filter.
           const pick = (kind?: 'sent' | 'other'): ChartFilter => ({
             key: `day ${d.day.toDateString()} ${kind ?? ''}`,
-            label: `${dayText(d.day)}: ${kind === 'sent' ? tr('отклики', 'applications') : kind === 'other' ? tr('решено без отклика', 'decided without applying') : tr('решено', 'decided')}`,
+            label: kind ? `${dayText(d.day)}: ${kind === 'sent' ? tr('отклики', 'applications') : tr('решено без отклика', 'decided without applying')}` : text,
             ...(d.loose > 0 && kind !== 'sent' && { note: tr(`Ещё ${d.loose} решено на страницах без анализа: в таблице их нет`, `${d.loose} more decided on pages never analysed: they are not in the table`) }),
             test: (v) => {
               const w = workOf(v);
@@ -185,7 +185,7 @@ export function Days({ list, outcomes, arrivals, ...picking }: { list: Vacancy[]
           return (
             <li key={i} {...(!done(d) && { tabIndex: 0, 'aria-label': text })}>
               <span className="tip">{text}</span>
-              {done(d) > 0 && <Pick {...picking} f={pick()} title={text} tipped className="day" />}
+              {done(d) > 0 && <Pick {...picking} f={pick()} tipped className="day" />}
               {arrivals && d.came > 0 && <span className="came" style={{ height: pct(d.came) }} />}
               <span className="done" style={{ height: pct(done(d)) }}>
                 {d.other > 0 && <Pick {...picking} f={pick('other')} title={`${pick('other').label}: ${d.other}`} tipped className="other" grow={d.other} />}
