@@ -48,7 +48,19 @@ export const lastLabel = ({ what, mine }: Vacancy['last']): string => {
 /** What the numbers count, and the list shows after a click on one. */
 export type Filter = 'all' | 'mine' | 'undecided' | 'sent' | 'received' | 'answered' | 'interviewed' | 'refused' | 'offer' | `phase:${Phase}` | `turn:${Turn}` | `res:${Resolution}` | `todo:${Todo}`;
 
-export function matches(v: Vacancy, f: Filter): boolean {
+/** A click on a part of a chart: the vacancies it counts (the user's request, 2027-01-01). */
+export interface ChartFilter {
+  /** Which part: a click on the same one again takes the filter off. */
+  key: string;
+  /** Over the table: what is shown. */
+  label: string;
+  /** What the chart counts and the table cannot show. */
+  note?: string;
+  test: (v: Vacancy) => boolean;
+}
+
+export function matches(v: Vacancy, f: Filter | ChartFilter): boolean {
+  if (typeof f === 'object') return f.test(v);
   if (f.startsWith('phase:')) return !v.resolution && !v.turn && v.phase === f.slice(6);
   if (f.startsWith('turn:')) return !v.resolution && v.turn === f.slice(5);
   if (f.startsWith('res:')) return v.resolution === f.slice(4);

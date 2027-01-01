@@ -107,6 +107,7 @@ it('counts the other applications to the company, the days and the shares', () =
   const other = workByDay([no, { ...no, failed: [], analysedAt: at(4), userOutcome: { kind: 'notMine' as const, at: at(4) }, keys: ['k2'] }, { ...no, userOutcome: { kind: 'offer' as const, at: at(4) }, keys: ['k3'] }],
     { k2: { kind: 'notMine', at: at(4) }, 'hirify.me/jobs/1': { kind: 'notMine', at: at(4) }, x: { kind: 'notMine', at: at(2) }, y: { kind: 'notMine', at: at(2) } }, [], 3, new Date(at(4)));
   expect(other.map((d) => d.other)).toEqual([1, 2, 1]);
+  expect(other.map((d) => d.loose)).toEqual([1, 0, 0]); // no vacancies: a click on the day cannot show them
 });
 
 it('draws the funnel: a refusal counts at the step it stopped at, an interview once held', () => {
@@ -130,6 +131,8 @@ it('draws the funnel: a refusal counts at the step it stopped at, an interview o
   // Each round a step of its own.
   const more = vacancies({ applications: [app({ interviewAt: at(5) }), app({ folder: 'b', sessionIds: ['s2'], interviewAt: at(5), rejectedAt: at(9) })], analyses: [], notes: {}, rounds: { s2: 3 } }, now);
   expect(funnel(more).slice(2).map(({ round, count, ended }) => [round, count, ended])).toEqual([[1, 2, {}], [2, 1, {}], [3, 1, { rejected: 1 }]]);
+  // What a click on a step shows is what it counts.
+  for (const s of funnel(more)) expect(more.filter(s.reached)).toHaveLength(s.count);
 });
 
 it('knows an empty tab, but not one on its way to a page', () => {

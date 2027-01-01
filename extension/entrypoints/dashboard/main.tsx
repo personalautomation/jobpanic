@@ -24,7 +24,7 @@ import { moveToFolders } from '../../lib/outcome.ts';
 import { phaseLabel, resolutionLabel, turnLabel } from '../../lib/stage.ts';
 import { Audit } from './Audit.tsx';
 import { Breakdown, DAYS, Days, Funnel } from './Charts.tsx';
-import { type Filter, ORDER, PHASES, RESOLUTIONS, type Sort, TODOS, TURNS, matches, percent, todoText } from './common.ts';
+import { type ChartFilter, type Filter, ORDER, PHASES, RESOLUTIONS, type Sort, TODOS, TURNS, matches, percent, todoText } from './common.ts';
 import { ManualForm } from './ManualForm.tsx';
 import { FeedbackButton } from './FeedbackButton.tsx';
 import { Spent, Table } from './Table.tsx';
@@ -51,7 +51,7 @@ function DashboardPage() {
   const [busy, setBusy] = useState(false);
   useWaited('vacancies', !data && !error && 'load', { opened: true, failed: !!error });
   useWaited('refresh', busy && 'load', { failed: !!error });
-  const [filter, setFilter] = useState<Filter>('all');
+  const [filter, setFilter] = useState<Filter | ChartFilter>('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState<Sort>('recent');
   /** A click on a company: all its vacancies, whatever the other filters. */
@@ -195,10 +195,13 @@ function DashboardPage() {
   if (!data) return <main className="dashboard">{header}{failed || <p className="muted">{tr('Загружаю…', 'Loading…')}</p>}</main>;
 
   const count = (f: Filter) => all.filter((v) => matches(v, f)).length;
-  const choose = (f: Filter) => {
+  const choose = (f: Filter | ChartFilter) => {
     setFilter(f);
     list.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+  const picked = typeof filter === 'object' ? filter : undefined;
+  // The company's list would hide what the click chose.
+  const pick = (f: ChartFilter) => (picked?.key === f.key ? setFilter('all') : (setCompany(null), choose(f)));
   const tile = (f: Filter, label: string, note = '', hint = '') => (
     <button key={f} className={`tile ${filter === f ? 'active' : ''}`} aria-pressed={filter === f} title={hint} onClick={() => choose(filter === f ? 'all' : f)}>
       <span className="value">{count(f)}</span>
@@ -276,10 +279,10 @@ function DashboardPage() {
         {/* The wide charts on the left, the funnel over the one by day; the tall table on the right (the user's request, 2026-12-08). */}
         <div className="charts">
           <div className="wide">
-            <Funnel list={all} />
-            <Days list={all} outcomes={marks.outcomes} arrivals={arrivals} />
+            <Funnel list={all} picked={picked?.key} onPick={pick} />
+            <Days list={all} outcomes={marks.outcomes} arrivals={arrivals} picked={picked?.key} onPick={pick} />
           </div>
-          <Breakdown list={all} />
+          <Breakdown list={all} picked={picked?.key} onPick={pick} />
         </div>
       </section>
 
@@ -317,8 +320,14 @@ function DashboardPage() {
             <button className="linklike" onClick={() => setCompany(null)}>✕ {tr('Показать все', 'Show all')}</button>
           </div>
         )}
+        {!company && picked && (
+          <div className="banner small">
+            {tr('Из графика', 'From the chart')}: <b>{picked.label}</b>.{picked.note && ` ${picked.note}.`}{' '}
+            <button className="linklike" onClick={() => setFilter('all')}>✕ {tr('Показать все', 'Show all')}</button>
+          </div>
+        )}
         <div className="muted small" role="status">
-          {!company && filter.startsWith('todo:') && `${todoText(filter.slice(5) as Todo).label}: ${todoText(filter.slice(5) as Todo).hint}. `}
+          {!company && typeof filter === 'string' && filter.startsWith('todo:') && `${todoText(filter.slice(5) as Todo).label}: ${todoText(filter.slice(5) as Todo).hint}. `}
           {tr('Показано', 'Shown')}: {shown.length} {tr('из', 'of')} {all.length}
         </div>
         {shown.length > 0 && <Table list={shown} online={data.link === 'ok'} waiting={data.waiting > 0} onChanged={changed} onCompany={byCompany} />}

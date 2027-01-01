@@ -382,13 +382,23 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
 }
 
 /** A day of the chart "Applications by day": sent that day, decided otherwise (not to apply), and the Hirify bot's vacancies that came. */
-interface WorkDay { day: Date; sent: number; other: number; came: number }
+interface WorkDay {
+  day: Date;
+  sent: number;
+  other: number;
+  /** Of `other`, those of pages never analysed: they are no vacancies, so no list can show them. */
+  loose: number;
+  came: number;
+}
 
 type WorkFields = Pick<Vacancy, 'appliedAt' | 'sent' | 'userOutcome' | 'phase' | 'failed' | 'analysedAt' | 'keys'>;
 /** An outcome of the user's that is a decision (an offer is not). */
 const decisionAt = (o: Outcome | undefined) => (o && o.at && o.kind !== 'offer' ? o.at : undefined);
 /** When a vacancy not sent was decided: an outcome of the user's or the model's "not mine at all", whichever came first. */
 const refusedAt = (v: WorkFields) => [decisionAt(v.userOutcome), v.phase === 'unfit' && v.failed.includes(notMineId() ?? '') ? v.analysedAt : undefined].filter((x): x is string => !!x).sort()[0];
+
+/** The user's decision on a vacancy: to apply or not, and when. */
+export const workOf = (v: WorkFields): { kind: 'sent' | 'other'; at?: string } => (v.sent ? { kind: 'sent', at: v.appliedAt } : { kind: 'other', at: refusedAt(v) });
 
 /**
  * The user's work on each of the last days, the oldest first (the user's decision, 2026-12-08: every decision counts):
@@ -398,7 +408,7 @@ const refusedAt = (v: WorkFields) => [decisionAt(v.userOutcome), v.phase === 'un
  * Hirify bot's vacancies came.
  */
 export function workByDay(list: WorkFields[], outcomes: Record<string, Outcome>, arrivals: string[], days: number, now = new Date()): WorkDay[] {
-  const out = Array.from({ length: days }, (_, i) => ({ day: new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1 - i)), sent: 0, other: 0, came: 0 }));
+  const out = Array.from({ length: days }, (_, i) => ({ day: new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1 - i)), sent: 0, other: 0, loose: 0, came: 0 }));
   const byDay = new Map(out.map((d) => [d.day.toDateString(), d]));
   const dayOf = (at: string | undefined) => (at ? byDay.get(new Date(at).toDateString()) : undefined);
   for (const at of arrivals) {
@@ -406,13 +416,9 @@ export function workByDay(list: WorkFields[], outcomes: Record<string, Outcome>,
     if (d) d.came++;
   }
   for (const v of list) {
-    if (v.sent) {
-      const d = dayOf(v.appliedAt);
-      if (d) d.sent++;
-      continue;
-    }
-    const d = dayOf(refusedAt(v));
-    if (d) d.other++;
+    const { kind, at } = workOf(v);
+    const d = dayOf(at);
+    if (d) d[kind]++;
   }
   // One click keeps its outcome under every key it was given (a page, the analysis): counted once, and not again when
   // one of them is a vacancy's.
@@ -422,7 +428,7 @@ export function workByDay(list: WorkFields[], outcomes: Record<string, Outcome>,
   const loose = new Set(entries.filter(([k]) => !known.has(k)).map(([, o]) => decisionAt(o)).filter((x): x is string => !!x && !counted.has(x)));
   for (const at of loose) {
     const d = dayOf(at);
-    if (d) d.other++;
+    if (d) (d.other++, d.loose++);
   }
   return out;
 }
@@ -430,13 +436,15 @@ export function workByDay(list: WorkFields[], outcomes: Record<string, Outcome>,
 /** The company is interested: a person wrote (not to refuse) or invited, whatever came after. Of the sent ones. */
 export const inContact = (v: Pick<Vacancy, 'sent' | 'phase'>): boolean => v.sent && (v.phase === 'talk' || v.phase === 'interview');
 
-export interface Share {
-  key: string;
-  sent: number;
-  contact: number;
-  interview: number;
-  rejected: number;
-}
+/** What a share counts, of the sent ones. */
+export const SHARE_COUNTS = {
+  sent: (v: Vacancy) => v.sent,
+  contact: inContact,
+  interview: (v: Vacancy) => v.sent && v.phase === 'interview',
+  rejected: (v: Vacancy) => v.sent && v.resolution === 'rejected',
+};
+export type ShareCount = keyof typeof SHARE_COUNTS;
+export type Share = { key: string } & Record<ShareCount, number>;
 
 /** The sent applications by what `keysOf` says of them, the most numerous first. */
 export function shares(list: Vacancy[], keysOf: (v: Vacancy) => string[]): Share[] {
@@ -444,10 +452,7 @@ export function shares(list: Vacancy[], keysOf: (v: Vacancy) => string[]): Share
   for (const v of list.filter((x) => x.sent))
     for (const key of keysOf(v)) {
       const s = all.get(key) ?? { key, sent: 0, contact: 0, interview: 0, rejected: 0 };
-      s.sent++;
-      s.contact += Number(inContact(v));
-      s.interview += Number(v.phase === 'interview');
-      s.rejected += Number(v.resolution === 'rejected');
+      for (const c of Object.keys(SHARE_COUNTS) as ShareCount[]) s[c] += Number(SHARE_COUNTS[c](v));
       all.set(key, s);
     }
   return [...all.values()].sort((a, b) => b.sent - a.sent || a.key.localeCompare(b.key));
@@ -457,6 +462,8 @@ export interface FunnelStep {
   step: 'sent' | 'contact' | 'interview';
   /** Of an interview: the round, from 1 (the user's decision, 2026-12-05: a step for each). */
   round?: number;
+  /** It got this far. */
+  reached: (v: Vacancy) => boolean;
   count: number;
   /** Those that ended at this step, by how: they got this far and no further. */
   ended: Partial<Record<Resolution, number>>;
@@ -464,20 +471,18 @@ export interface FunnelStep {
 
 /** How far the applications got, each step a part of the one before; a refusal is no step but an end, at the step it came at; an interview counts once held, whatever came after; then each round. */
 export function funnel(list: Vacancy[]): FunnelStep[] {
-  const sent = list.filter((v) => v.sent);
-  const contact = sent.filter(inContact);
-  const rounds = Math.max(0, ...sent.map((v) => v.rounds));
-  const reached = (n: number) => sent.filter((v) => v.rounds >= n);
-  const ended = (at: Vacancy[], next: Vacancy[]) => {
-    const out: FunnelStep['ended'] = {};
-    for (const v of at) if (v.resolution && !next.includes(v)) out[v.resolution] = (out[v.resolution] ?? 0) + 1;
-    return out;
-  };
-  return [
-    { step: 'sent', count: sent.length, ended: ended(sent, contact) },
-    { step: 'contact', count: contact.length, ended: ended(contact, reached(1)) },
-    ...Array.from({ length: Math.max(1, rounds) }, (_, i) => ({ step: 'interview' as const, round: i + 1, count: reached(i + 1).length, ended: ended(reached(i + 1), reached(i + 2)) })),
+  const rounds = Math.max(1, ...list.filter((v) => v.sent).map((v) => v.rounds));
+  const steps: Pick<FunnelStep, 'step' | 'round' | 'reached'>[] = [
+    { step: 'sent', reached: (v) => v.sent },
+    { step: 'contact', reached: inContact },
+    ...Array.from({ length: rounds }, (_, i) => ({ step: 'interview' as const, round: i + 1, reached: (v: Vacancy) => v.sent && v.rounds > i })),
   ];
+  return steps.map((s, i) => {
+    const at = list.filter(s.reached);
+    const ended: FunnelStep['ended'] = {};
+    for (const v of at) if (v.resolution && !steps[i + 1]?.reached(v)) ended[v.resolution] = (ended[v.resolution] ?? 0) + 1;
+    return { ...s, count: at.length, ended };
+  });
 }
 
 /** The search by words over vacancies, by e-mail addresses too: with the dots before the @ or without (`addressKey`; Gmail's list leaves them out). */
