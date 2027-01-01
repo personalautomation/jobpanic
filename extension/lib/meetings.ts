@@ -27,8 +27,8 @@ export interface Meeting {
 export const isDay = (at: string): boolean => /^\d{4}-\d\d-\d\d$/.test(at);
 /** A time as a moment: a day alone lasts till its end, in the user's time. */
 export const meetingEnd = (at: string): number => Date.parse(isDay(at) ? `${at}T23:59:59` : at);
-/** The day of a time, in the user's time. */
-const dayOf = (time: string) => (isDay(time) ? time : new Date(time).toLocaleDateString('sv-SE'));
+/** The day of a moment, in the user's time. */
+const dayOf = (at: string) => new Date(at).toDateString();
 /** One moment written two ways ('…Z', '+00:00') is one interview. */
 const keyOf = (time: string) => (isDay(time) ? time : String(Date.parse(time)));
 
@@ -71,7 +71,7 @@ export function meetingsOf(mail: MailRef[], hand: HandMeeting[] = []): Meeting[]
   }
   // The letters never move, cancel or mark as held one added by hand: only the user changes it (the user's decision, 2027-01-01, after three
   // review rounds of rules to join the two). Of the same day as a letter's it is that one, and the letter's is shown.
-  const days = new Set([...byTime.values()].filter((x) => x.time && !x.by).map((x) => dayOf(x.time)));
+  const days = new Set([...byTime.values()].filter((x) => !x.by).map((x) => dayOf(x.at)));
   return [...byTime.values(), ...hand.filter((h) => !days.has(dayOf(h.at))).map((h) => ({ at: h.at, time: h.at, letterIds: [], hand: h.id, named: h.addedAt ?? h.at }))];
 }
 

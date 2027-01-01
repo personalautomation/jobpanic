@@ -340,6 +340,7 @@ it('keeps one interview per moment: a held letter, a moved time, a cancellation 
   expect(byHand(at(12), m('a', 10, { at: at(12) }))).toEqual([at(12)]);
   expect(byHand(at(12), m('a', 10, { at: '2026-11-12' }))).toEqual(['2026-11-12']);
   expect(byHand(at(12), m('a', 10, { at: at(12) }), m('b', 11, { at: at(14) }))).toEqual([at(14), at(12)]);
+  expect(byHand(at(12), m('a', 12, { at: '', held: true }))).toEqual([' held']);
   expect(byHand(at(15), m('a', 5, { at: at(8) }), m('b', 9, { at: '', held: true }))).toEqual([`${at(8)} held`, at(15)]);
   // A cancellation with a time unknown removes nothing.
   expect(times(m('a', 10, { at: at(12) }), m('b', 13, { at: at(25) }), m('c', 14, { at: at(11), cancelled: true }))).toEqual([at(12), at(25)]);
