@@ -216,6 +216,7 @@ export function followList(tabId: number, own: () => string, tell: (s: ListState
       const fresh = cards.filter((c) => !jobs.has(c.id));
       for (const card of cards) {
         const j = jobs.get(card.id) ?? { card, status: 'waiting', tries: 0 };
+        if (j.status === 'waiting' && card.lines.length) j.card = card; // it may have been seen before its text was drawn
         // "Applied" on the card, also since it was first seen: decided already, not paid for (in English only: another language's is analysed).
         if (j.status === 'waiting' && card.lines.includes('Applied')) j.status = 'applied';
         jobs.set(card.id, j);
