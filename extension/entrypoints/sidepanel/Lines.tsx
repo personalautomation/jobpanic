@@ -90,7 +90,7 @@ export function Line({ id, a, extra, aside, chosen, below, far }: {
  * opens it in Word for review. Then "accept all" finalizes it: no tracked changes left, tracking off, saved.
  * The small red ⇄ before the answer does the same from the other template (`other`; none once the application is sent).
  */
-export function CvLine({ a, below, sessionId, file, made: madeBefore, wordLink, other, chosen, onReady, likely }: {
+export function CvLine({ a, below, sessionId, file, made: madeBefore, wordLink, other, again, chosen, onReady, likely }: {
   a: Answer;
   /** Applying is the likely next step (lib/likely.ts): the link pulses. */
   likely?: boolean;
@@ -102,6 +102,8 @@ export function CvLine({ a, below, sessionId, file, made: madeBefore, wordLink, 
   /** The copy is in OneDrive: Word on the phone edits it there (docs/mobile.md). */
   wordLink?: string;
   other?: CvTemplate;
+  /** Analysed after its application was sent: «Новый отклик» starts another one. */
+  again?: boolean;
   /** The resume's template when the user took another than the model's. */
   chosen?: CvTemplate;
   onReady: (a: Application) => void;
@@ -122,7 +124,7 @@ export function CvLine({ a, below, sessionId, file, made: madeBefore, wordLink, 
       setMsg(messageOf(err));
     }
   };
-  const prepare = async (e: React.MouseEvent, template?: CvTemplate) => {
+  const prepare = async (e: React.MouseEvent, template?: CvTemplate, anew?: boolean) => {
     // Both are in the line's <summary>: a click must not open it.
     e.preventDefault();
     e.stopPropagation();
@@ -130,7 +132,7 @@ export function CvLine({ a, below, sessionId, file, made: madeBefore, wordLink, 
     setBusy(true);
     setMsg('…');
     try {
-      const r = await prepareCv(await loadSettings(), sessionId, template);
+      const r = await prepareCv(await loadSettings(), sessionId, template, anew);
       // Only what the user must know: e.g. the job titles were left as they are (unusual position).
       setMsg(r.note ?? '');
       setMade(true);
@@ -186,7 +188,21 @@ export function CvLine({ a, below, sessionId, file, made: madeBefore, wordLink, 
       ⇄{templateLabel(other)}
     </button>
   );
-  return <Line id={config().templateQuestion.id} a={a} extra={link} aside={switchButton} chosen={chosen && templateLabel(chosen)} below={below} />;
+  const againButton = again && (
+    <div className="accept-row">
+      <button
+        disabled={busy}
+        title={tr(
+          'Откликнуться ещё раз: новая папка со свежим резюме по этому анализу. Отправленный отклик останется как есть',
+          'Apply once more: a new folder with a fresh resume from this analysis. The application sent stays as it is',
+        )}
+        onClick={(e) => prepare(e, undefined, true)}
+      >
+        ＋ {tr('Новый отклик', 'New application')}
+      </button>
+    </div>
+  );
+  return <Line id={config().templateQuestion.id} a={a} extra={link} aside={switchButton} chosen={chosen && templateLabel(chosen)} below={<>{againButton}{below}</>} />;
 }
 
 /** Accept All Changes and Stop Tracking + save; pale green with a check once accepted (done, no call to act) (readyAt is set only then). */

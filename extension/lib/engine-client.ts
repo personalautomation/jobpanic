@@ -202,6 +202,7 @@ export const storeApplication = (application: Application): Promise<void> =>
  */
 export async function prepareCv(...args: Parameters<typeof companion.prepareCv>) {
   const r = await companion.prepareCv(...args);
+  if (r.sent) await storeApplication(r.sent); // first: the new one is then found before it
   await storeApplication(r.application);
   // Opening the resume = the user applies: the form is prepared while they read the changes in Word, whatever the score
   // (docs/forms.md). After the application is stored: it names the vacancy's other analyses, one of which may have the form.

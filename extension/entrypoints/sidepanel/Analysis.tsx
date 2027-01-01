@@ -28,6 +28,7 @@ import {
   scoreTone,
 } from '../../../shared/analysis.ts';
 import { config, notMineId } from '../../../shared/config.ts';
+import { analysedAfterSent } from '../../../shared/marks.ts';
 import { tr } from '../../../shared/i18n.ts';
 import { isLinkedIn } from '../../../shared/urls.ts';
 import { type AnalyzeResponse, type Application } from '../../lib/companion.ts';
@@ -163,6 +164,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
           wordLink={app?.cvWordLink}
           likely={!app?.cvFile && likelyAction(d, v, app, state.at, archived) === 'apply'}
           other={app?.status === 'applied' ? undefined : otherTemplate}
+          again={!!app && analysedAfterSent(app).includes(d.sessionId)}
           chosen={app?.chosenTemplate === cvTemplate(r) ? undefined : app?.chosenTemplate}
           onReady={setApp}
         />

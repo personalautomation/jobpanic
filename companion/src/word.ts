@@ -42,6 +42,8 @@ $win.View.ShowRevisionsAndComments = $true
 $win.View.RevisionsView = 0
 $win.View.RevisionsFilter.Markup = 2
 $win.View.RevisionsFilter.View = 0
+# Changes of formatting alone (the phrases in bold) are not marked: the bold is seen in the text. Accept all takes them too.
+try { $win.View.ShowFormatChanges = $false } catch {}
 if ($fresh) { try { $w.CommandBars.ExecuteMso('ReviewReviewingPaneVertical') } catch {} }
 $win.WindowState = 1
 $win.Activate()

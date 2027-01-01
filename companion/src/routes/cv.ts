@@ -9,6 +9,7 @@ import { messageOf } from '../../../shared/problems.ts';
 import { type CvTemplate, appTemplate } from '../../../shared/analysis.ts';
 import { listApplications, readApplication, setReady, updateApplication } from '../applications.ts';
 import { toWindowsPath } from '../config.ts';
+import { applyAgain } from '../again.ts';
 import { applicationOf, ensureApplication, locateCv, prepareCv, replaceCv } from '../cv.ts';
 import { acceptAll, openForReview, openInExplorer, showInFolder } from '../word.ts';
 import { sessionDir } from '../sessions.ts';
@@ -65,13 +66,15 @@ export function cvRoutes(app: Hono) {
   }));
 
   app.post('/sessions/:id/cv', jsonOr400(async (c) => {
-    const s = await bodyOf<Folders & { template?: CvTemplate }>(c);
+    const s = await bodyOf<Folders & { template?: CvTemplate; again?: boolean }>(c);
     // A template of the configuration only: its folder is a path in masterCV.
     if (s.template !== undefined && !config().templates.some((t) => t.id === s.template)) throw new Error(tr('Неизвестный шаблон резюме.', 'Unknown resume template.'));
     const dir = sessionDir(sessionsDirOf(s), c.req.param('id')!);
     const opts = { sessionDir: dir, rootDir: rootDirOf(s), masterCvDir: masterCvDirOf(s), positionMinKeywords: minKeywordsOf(s), template: s.template };
     // In the folder's queue with accept and the closes: two quick clicks must not build one copy twice.
-    const apps = listApplications(opts.rootDir);
+    let apps = listApplications(opts.rootDir);
+    const sent = s.again ? applyAgain({ ...opts, apps }) : null;
+    if (sent) apps = listApplications(opts.rootDir);
     const folder = ensureApplication({ ...opts, apps }).folder;
     takeForms(s, apps);
     const r = await inFolderOrder(folder, () => prepareCv(opts));
@@ -79,7 +82,7 @@ export function cvRoutes(app: Hono) {
     // and a close queued later by "Отклик отправлен" still comes after the open.
     // From the phone (docs/mobile.md) nothing opens on the laptop's screen: the changes are read on the vacancy's page.
     if (r.open && !fromPhone(c)) void inFolderOrder(folder, () => openForReview(r.file));
-    return { ok: true, created: r.created, file: toWindowsPath(r.file), note: r.note, application: withWindowsFolder(r.folder, r.app) };
+    return { ok: true, created: r.created, file: toWindowsPath(r.file), note: r.note, application: withWindowsFolder(r.folder, r.app), ...(sent && { sent: withWindowsFolder(sent, readApplication(sent)!) }) };
   }));
 
   /** The copy edited in Word on the phone, back in its place (docs/mobile.md): the one it replaces goes to old\. */

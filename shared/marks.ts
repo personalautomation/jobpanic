@@ -236,3 +236,15 @@ export const inOrder = (marks: Mark[]): Mark[] =>
 
 export const isMark = (v: any): v is Mark =>
   typeof v?.id === 'string' && ['applied', 'interview', 'rejected'].includes(v.kind) && typeof v.value === 'boolean' && typeof v.at === 'string' && !Number.isNaN(Date.parse(v.at));
+
+/**
+ * The analyses made after the application was sent (an analysis's id starts with its local time): the vacancy posted again, or
+ * analysed again to apply once more. None when nothing would stay with the application sent. «Новый отклик» takes them (companion/src/again.ts).
+ */
+export function analysedAfterSent(app: { status: ApplicationStatus; appliedAt?: string; appliedChangedAt?: string; sessionIds: string[]; manual?: string }): string[] {
+  const sent = [app.appliedAt ?? '', app.appliedChangedAt ?? ''].sort().at(-1);
+  if (app.status !== 'applied' || !sent) return [];
+  const at = new Date(sent).toLocaleString('sv').replace(' ', '_').replace(/:/g, '');
+  const later = app.sessionIds.filter((id) => id !== app.manual && /^\d{4}-\d\d-\d\d_/.test(id) && id.slice(0, 17) > at);
+  return later.length < app.sessionIds.length ? later : [];
+}

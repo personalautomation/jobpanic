@@ -1357,3 +1357,14 @@ it('asks about an unsure second invitation only when it would reopen the vacancy
   says.t3 = says.t2;
   expect((await checkMail(root, deps)).questions).toHaveLength(2);
 });
+
+it('two applications to one vacancy (posted again): a letter that fits both is asked about, one naming only the new position is its own', async () => {
+  const { choose } = await import('./mail-judge.ts');
+  const ref = (title: string, appliedAt: string) => ({ folder: title, app: { company: 'Northwind Labs', title, position: title, urls: [], sessionIds: [title], cvFile: '', createdAt: '', status: 'applied', appliedAt } }) as never;
+  const old = ref('AI Engagement/Consultant Lead', '2026-11-27T15:14:29.976Z');
+  const again = ref('AI Engagement Lead', '2027-01-01T20:30:00.000Z');
+  const known = { contacts: new Map(), words: new Map(), own: [], refused: () => false } as never;
+  const letter = (text: string) => [{ id: 'l', threadId: 't', url: '', date: '2027-01-04T10:00:00.000Z', from: 'Jobs <jobs@northwindlabs.com>', to: [], subject: 'Your application', text, attachments: [], sent: false }] as never;
+  for (const chosen of [old, again]) expect(choose(letter('Thank you for applying to Northwind Labs.'), chosen, true, [again, old], known)).toMatchObject({ ref: chosen, certain: false });
+  expect(choose(letter('Northwind Labs: your application for AI Engagement Lead.'), again, true, [again, old], known)).toMatchObject({ ref: again, certain: true });
+});

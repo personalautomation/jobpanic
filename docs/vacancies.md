@@ -31,6 +31,8 @@
   docs/storage.md). A folder renamed or deleted by hand keeps its row under the old name (the user's decision,
   2026-12-16): the companion says so at its start (the problem log, the names in its journal) and never makes a folder under that name
   again (a letter of it is listed without its text); rename folders only through the vacancy's page, or not at all. `npm run export` (companion) prints them all to read. Found as `applicationOf` says (below).
+- Two applications to one vacancy (`again`, «＋ Новый отклик», docs/resume.md): `listApplications` has the new one first, so an address or a text of both finds it; an analysis listed stays with its own.
+  A letter that fits both is asked about (docs/mail.md, several applications to the company).
 - `noFolder` in the application (the user's decision, 2026-12-24): a vacancy that has only its row, made when a letter was linked to an analysis (docs/mail.md). Its folder
   is made on the disk with the resume (`prepareCv`; the analysis it is made from decides the template, and the position unless the user edited it); till then no path, 📂 or "folder created" is shown, 📄 Резюме is offered until it is sent, and the dashboard has it as an analysed one
   (not a draft), unless its letters say more. "Sent" does not make the folder.

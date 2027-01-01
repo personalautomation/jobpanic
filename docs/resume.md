@@ -45,6 +45,7 @@ first. The model chooses in the analysis itself (`highlights`, step G in rules/a
 phrase of the q8 master that proves it, copied from it. For an older analysis, or the other template taken by hand, `boldThemes` in `rules/cv-tailoring.json`:
 14 themes, each with a regex for the vacancy's keywords and position, the strengths that count, and the phrases of each template; `boldFor` in cv.ts weighs them
 (a keyword 1, the position 2, a strength 2), from 2 up. A tracked change of formatting alone (`boldPhrases`, `w:rPrChange`), made after the other edits;
+Word shows the bold but marks no change there (`ShowFormatChanges` off in `open-review.ps1`; the user's request, 2027-01-01), and "Принять все правки" accepts these too;
 it goes to the first place where the phrase is not bold yet; one bold everywhere does not count, one not found is named in changes.md, where each has its quality beside it.
 Tracked changes must stay minimal: only the changed characters/words.
 `changes.md` in the vacancy folder says what changed and why. An existing copy is not touched again, except one built from an older analysis and not yet accepted or
@@ -52,6 +53,10 @@ sent (`cvSessionId` in the application): a re-analysis rebuilds it on the next q
 the old copy and its changes.md move to `old\` (with the vacancy's text it was built for, written there as `vacancy <tag>.md`:
 it may have been edited by hand), position and master are decided again from
 the new analysis, the vacancy's text (`vacancy_text`, in the database) is replaced by the new analysis's. Rejecting all changes must give back the master exactly.
+A copy of an application sent is never built again: the q8 click opens it and says when it was sent. To apply once more (the vacancy posted again, or analysed again after the
+sending) there is «＋ Новый отклик» under line 10 (q8) (the user's decision, 2027-01-01; `companion/src/again.ts`, `analysedAfterSent` in shared/marks.ts): the analyses made after the sending go, with their
+addresses, text and forms, into an application of its own (`again`), with a fresh resume, not sent; the one sent keeps its folder, resume, date, letters and notes.
+Only by the button: an analysis by itself joins the application sent, as before.
 The small red "⇄Dir" / "⇄PM" right before the answer in line 10 (q8), always on its line (`template` in `/sessions/:id/cv`; not shown once the application is sent, and refused then)
 does what the q8 link does, from the other template. The choice is `chosenTemplate` in the application: it wins over q8, also
 of a newer analysis, until switched again; line 10 (q8) then shows the user's ("Dir ✓ выбрано", the model's answer in its tooltip; the user's request, 2026-12-24), the copied report the model's. An existing copy, accepted too, moves to `old\` with its

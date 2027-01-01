@@ -328,7 +328,9 @@ export async function prepareCv(opts: {
       }),
     );
   }
-  return { folder, file, created, app: result, note: titles.skipped, open: true };
+  const sentOn = !created && app.status === 'applied' ? new Date(app.appliedAt ?? '').toLocaleDateString(locale()) : '';
+  const note = sentOn ? tr(`Отклик отправлен ${sentOn}: это та копия, она не меняется.`, `The application was sent on ${sentOn}: this is that copy, it does not change.`) : titles.skipped;
+  return { folder, file, created, app: result, note, open: true };
 }
 
 /**

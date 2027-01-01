@@ -321,8 +321,9 @@ export const continueSession = (s: Settings, id: string) =>
 export const resumePdf = (s: Settings, id: string) => inSession<{ file: { name: string; data: string } | null }>(s, id, 'cv/pdf', {}, 30_000);
 
 /** `template`: the user's choice instead of the answer to question 8. */
-export const prepareCv = (s: Settings, id: string, template?: CvTemplate) =>
-  inSession<{ created: boolean; file: string; note?: string; application: Application }>(s, id, 'cv', { template });
+export const prepareCv = (s: Settings, id: string, template?: CvTemplate, again?: boolean) =>
+  /** `sent`: the earlier application, which «Новый отклик» (`again`) took this analysis from. */
+  inSession<{ created: boolean; file: string; note?: string; application: Application; sent?: Application }>(s, id, 'cv', { template, again });
 
 export interface Health {
   /** The code the companion runs. */

@@ -53,6 +53,8 @@ export interface Application extends Markable, Companies {
   telegram?: { sent?: TelegramSent[]; contacts?: string[]; removed?: string[]; chats?: TelegramChatLink[] };
   /** Gmail drafts of the application (mail-draft.ts); the user sends them. */
   emailDrafts?: EmailDraft[];
+  /** A new application to a vacancy applied to before, which keeps its own folder (again.ts). */
+  again?: true;
   /** The folder (its name) of the same vacancy this one was joined to (join.ts): then this one is in no list. */
   duplicateOf?: string;
 }
@@ -94,9 +96,15 @@ function load(where: string, ...args: string[]): { name: string; app: Applicatio
 /** Of a removed vacancy too (its name is taken: makeFolder). */
 export const readApplication = (folder: string): Application | null => load('v.folder = ?', nameOf(folder))[0]?.app ?? null;
 
-/** Every application (not those that are a duplicate of another: join.ts, nor a removed one), by folder name. */
-export const listApplications = (rootDir: string): ApplicationRef[] =>
-  load('v.duplicate_of IS NULL AND v.removed_at IS NULL').map(({ name, app }) => ({ folder: path.join(rootDir, name), app }));
+/**
+ * Every application (not those that are a duplicate of another: join.ts, nor a removed one), by folder name; the new applications
+ * to a vacancy applied to before (`again`) first, the newest first: a search by address or text finds them before the one sent.
+ */
+export function listApplications(rootDir: string): ApplicationRef[] {
+  const all = load('v.duplicate_of IS NULL AND v.removed_at IS NULL').map(({ name, app }) => ({ folder: path.join(rootDir, name), app }));
+  const again = all.filter((a) => a.app.again).sort((a, b) => b.app.createdAt.localeCompare(a.app.createdAt));
+  return again.length ? [...again, ...all.filter((a) => !a.app.again)] : all;
+}
 
 /** Refuses a folder renamed or deleted by hand (the user's decision, 2026-12-16): what is put there would be nowhere. One not made yet is neither. */
 export function onDisk(folder: string): void {

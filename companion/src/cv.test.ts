@@ -5,6 +5,7 @@ import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnalysisResult } from '../../shared/analysis.ts';
 import { listApplications, readApplication, setMark, setReady, updateApplication, vacancyText } from './applications.ts';
+import { applyAgain } from './again.ts';
 import { applicationOf, boldFor, ensureApplication, masterPath, prepareCv, summaryIndustry, titleEditsFor } from './cv.ts';
 import { templateOfFile } from '../../shared/analysis.ts';
 import { putText } from './test-texts.ts';
@@ -403,5 +404,53 @@ describe('switching the resume template', () => {
     await expect(prepare(dir, 'pmo')).rejects.toThrow('отправлен');
     expect(readApplication(folder)).toMatchObject({ cvFile: 'CV_X.docx', masterFile: 'PM/CV_X.docx' });
     expect(fs.existsSync(path.join(folder, 'CV_X.docx'))).toBe(true);
+  });
+
+  it('a new application to a vacancy sent before: a folder of its own, the one sent stays as it was', async () => {
+    const at = (id: string, url: string) => {
+      const dir = save(id);
+      setSessionDoc(dir, 'meta.json', { status: 'ok', createdAt: id, url, company: 'Acme', title: 'PM' });
+      return dir;
+    };
+    const text = Array.from({ length: 80 }, (_, i) => `word${i}`).join(' ');
+    const first = at('2026-11-27_151256_Acme_PM', 'https://jobs.lever.co/acme/1');
+    putText(first, `## Описание\n\n${text}`);
+    const sent = (await prepare(first)).folder;
+    setReady(sent, true);
+    setMark(sent, { kind: 'applied', value: true, at: '2026-11-27T15:14:29.976Z' });
+    const before = fs.readFileSync(path.join(sent, 'CV_X.docx'));
+    // Posted again: the same text at another address joins the application sent, whose copy is only shown.
+    const reposted = at('2027-01-01_221514_Acme_PM', 'https://jobs.lever.co/acme/2');
+    putText(reposted, `## Описание\n\n${text}`);
+    const shown = await prepare(reposted);
+    expect([shown.folder, shown.created]).toEqual([sent, false]);
+    expect(shown.note).toContain('Отклик отправлен');
+    const again = () => applyAgain({ sessionDir: reposted, rootDir, apps: listApplications(rootDir) });
+    expect(again()).toBe(sent);
+    expect(again()).toBeNull(); // a second click
+    const { folder, created, app } = await prepare(reposted);
+    expect([folder === sent, created, app.status, app.readyAt, app.sessionIds, app.urls]).toEqual([false, true, 'prepared', undefined, ['2027-01-01_221514_Acme_PM'], ['https://jobs.lever.co/acme/2']]);
+    expect(readApplication(sent)).toMatchObject({ status: 'applied', appliedAt: '2026-11-27T15:14:29.976Z', sessionIds: ['2026-11-27_151256_Acme_PM'], urls: ['https://jobs.lever.co/acme/1'] });
+    expect(fs.readFileSync(path.join(sent, 'CV_X.docx')).equals(before)).toBe(true);
+    expect(fs.existsSync(path.join(sent, 'old'))).toBe(false);
+    // Posted a third time, or the first address analysed again: the text finds the new one, the address its own.
+    const third = at('2027-01-05_100000_Acme_PM', 'https://jobs.lever.co/acme/3');
+    putText(third, `## Описание\n\n${text}`);
+    expect(applicationOf(third, rootDir)?.folder).toBe(folder);
+    expect(applicationOf(first, rootDir)?.folder).toBe(sent);
+  });
+
+  it('a new application at the same address: a later analysis of it goes there; none when nothing would stay with the one sent', async () => {
+    const first = save('2026-11-27_151256_Acme_PM');
+    const sent = (await prepare(first)).folder;
+    setMark(sent, { kind: 'applied', value: true, at: '2026-11-27T15:14:29.976Z' });
+    const start = (sessionDir: string) => applyAgain({ sessionDir, rootDir, apps: listApplications(rootDir) });
+    expect(start(first)).toBeNull();
+    const next = save('2027-01-01_221514_Acme_PM');
+    await prepare(next);
+    expect(start(next)).toBe(sent);
+    const { folder } = await prepare(next);
+    expect(applicationOf(save('2027-01-02_100000_Acme_PM'), rootDir)?.folder).toBe(folder);
+    expect(readApplication(sent)!.urls).toHaveLength(1);
   });
 });
