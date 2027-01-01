@@ -1,4 +1,4 @@
-import { type LinkedLetter, type MailBrief, type MailKind, type MailRef, type SavedLetter, trashable } from '../../shared/mail.ts';
+import { type LinkedLetter, type MailBrief, type MailKind, type MailRef, type SavedLetter, attachedFiles, trashable } from '../../shared/mail.ts';
 import { addressesIn } from '../../shared/mail-address.ts';
 import { applyClick, applyMark, isClosed } from '../../shared/marks.ts';
 import { type Application, type ApplicationRef, shownSession, updateApplication } from './applications.ts';
@@ -87,11 +87,15 @@ export function readLetter(m: Pick<MailRef, 'id'>): SavedLetter | null {
   if (md == null) return null;
   // "# subject", an empty line, the head, an empty line, the text (which can look like a head itself).
   const [, , head = '', ...text] = md.match(/^(.*)\n\n([^]*?)\n\n([^]*)$/) ?? [];
-  return { to: head.match(/^To: (.*)$/m)?.[1] ?? '', text: (text[0] ?? md).trim() };
+  const files = attachedFiles(head.match(/^Attachments: (.*)$/m)?.[1] ?? '');
+  return { to: head.match(/^To: (.*)$/m)?.[1] ?? '', text: (text[0] ?? md).trim(), ...(files.length && { files }) };
 }
 
 /** A saved letter's sender, recipients and text, for the addresses in them. */
-export const savedText = (m: MailRef) => [m.from, ...Object.values(readLetter(m) ?? {})].join('\n');
+export const savedText = (m: MailRef) => {
+  const saved = readLetter(m);
+  return [m.from, ...(saved ? [saved.to, saved.text] : [])].join('\n');
+};
 
 /** The letters as they are in the application now (moved to the trash since). */
 export const refreshed = (list: LinkedLetter[], apps: ApplicationRef[]): LinkedLetter[] => {

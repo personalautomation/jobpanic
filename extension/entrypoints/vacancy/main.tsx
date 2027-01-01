@@ -156,6 +156,8 @@ function Vacancy() {
     await load();
   };
   const newest = events.find((e) => e.kind === 'letter');
+  /** The files the others sent, the newest first. */
+  const received = [...(a?.mail ?? [])].reverse().filter((m) => writerOf(m) !== 'me').flatMap((m) => (v.letters?.[m.id]?.files ?? []).map((f) => ({ m, f })));
   // Corrections of the timeline (the user's decision, 2026-12-07): with the companion and the folder, where they are kept.
   const editable = here && !!a?.folder;
   /** What the companion answered: stored as the browser's copy. */
@@ -297,6 +299,15 @@ function Vacancy() {
       {tools.filter((t) => t === open || (t.key === 'note' && noteKept)).map((t) => <div key={t.key} className="vp-tool" hidden={t !== open}>{t.body()}</div>)}
       {!save && <div className="muted small">{tr('Добавлять заметки и привязывать письма можно, когда работает companion.', 'Notes and letters can be added when the companion is running.')}</div>}
       <TelegramState {...telegram} />
+      {/* A detailed job description comes attached now and then, to be found at once (the user's request, 2027-01-01). */}
+      {received.length > 0 && (
+        <div className="small">
+          📎 {tr('Прислали', 'Files received')}:{' '}
+          {received.map(({ m, f }, i) => (
+            <span key={`${m.id} ${f}`} title={`${fmtDate(m.date, 'numeric')}, ${m.from}: ${tr('открыть письмо в Gmail', 'open the letter in Gmail')}`}>{i > 0 && ', '}<GmailLink m={m}>{f}</GmailLink></span>
+          ))}
+        </div>
+      )}
       <ol className="timeline">
         {events.map((e) => (
           <li key={`${e.kind} ${'letter' in e ? e.letter.id : 'note' in e ? e.note.id : 'turn' in e ? `${e.analysis.id} ${e.turn.at}` : 'analysis' in e ? e.analysis.id : 'message' in e ? `${e.thread.chatId} ${e.message.id}` : 'meeting' in e ? (e.meeting.hand ?? e.meeting.letterIds.join(' ')) : ''}`} className={e.kind}>
@@ -746,6 +757,8 @@ function Letter({ letter, saved, open, here, children }: { letter: MailRef; save
           {/* A click on the link opens Gmail, one beside it opens or closes the letter here. */}
           <span className="source">{fromHirifyBot(letter.id) ? '✈ Telegram · Hirify' : inTelegram(letter.id) ? '✈ Telegram' : '✉ Gmail'}</span> · <b>{mailKindLabel(letter.kind)}</b> · <GmailLink m={letter}>{letter.subject || letter.from}</GmailLink>
           <span className="muted small who">{letter.from}{saved.to && ` → ${saved.to}`}</span>
+          {/* The companion has only their names: the files are in Gmail. */}
+          {saved.files?.map((f) => <span key={f} className="small who" title={tr('Открыть письмо с вложением в Gmail', 'Open the letter with the attachment in Gmail')}>📎 <GmailLink m={letter}>{f}</GmailLink></span>)}
         </span>
       </summary>
       {here && <div className="row small">{children}</div>}
