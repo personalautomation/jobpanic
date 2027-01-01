@@ -23,7 +23,7 @@
   },
   "deliveryTitle": { "pmo": { "index": 2, "title": "Senior Delivery Manager", "when": "\\b(?:delivery|professional services)\\b" } },
   "renameTitles": { "standard": 2 },
-  "_comment_bold": "boldThemes: what a vacancy may be about, and the phrases of each master resume made bold for it (a tracked change of formatting). when: a case-insensitive regex looked for in the vacancy's keywords and position; strengths: ids whose yes counts too. The 3 themes the vacancy is most about are taken (boldFor in companion/src/cv.ts). A phrase is copied exactly from the master, upper and lower case too; one the master no longer has is named in changes.md. Few and short: with too much in bold nothing stands out.",
+  "_comment_bold": "boldThemes: used only when the analysis has no choice of the model for this resume (step G in ats-text.md): an older analysis, or the other template taken by hand. What a vacancy may be about, and the phrases of each master resume made bold for it (a tracked change of formatting). when: a case-insensitive regex looked for in the vacancy's keywords and position; strengths: ids whose yes counts too. The themes the vacancy is most about go first, 10 phrases at most in all (boldFor in companion/src/cv.ts). A phrase is copied exactly from the master, upper and lower case too; one the master no longer has is named in changes.md. Few and short: with too much in bold nothing stands out.",
   "boldThemes": [
     { "name": "AI", "strengths": ["q4"], "when": "\\b(?:AI|agentic|gen-?ai|llms?|rag|machine learning|ml|mcp|claude|chatgpt|copilot)\\b",
       "phrases": {

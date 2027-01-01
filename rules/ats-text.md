@@ -82,3 +82,18 @@ Written whatever the answers and the score are.
   The word PMO is not in it unless the vacancy itself names a PMO.
 - Plain words, as a person types it in a minute: no "excited", "passionate", "perfect fit", no praise, no long dashes, no emoji, no markdown.
   When the post asks to begin with a word or to answer a question in the message, do it.
+
+# Step G: what to make bold in the resume (internal, the phrases go bold in the copy sent to this vacancy)
+
+highlights: a recruiter looks at the resume for ten seconds: what must they see? First decide which qualities matter most to this vacancy: what its
+title and main responsibilities are about, then its must-haves, then the rest; a keyword it only mentions matters little. Then for each quality the phrase of {{template_pick}}
+that proves it best, the most important first. 12 at most, only the first 10 that are not bold yet are used; fewer when fewer matter, never a weak one to fill the list. Empty when that resume block is not given.
+- phrase: copied from the resume character for character, its case, hyphens and mistakes too, from within one line. 2 to 8 words that say something by themselves:
+  "AI transformation across organizations", not "AI", not a whole sentence, no full stop at the end.
+- A result with a number ("shorten project delivery time from 1 year to 6 months") is better than a duty, a thing done better than a skill named in a list.
+- The Summary's first paragraph is read first. Go through it before anything else: two or three phrases are from it, for the most important qualities it shows,
+  also when a line further down says the same ("AI transformation across organizations" in the Summary, not "AI transformation of business processes" in the list
+  below it). Only then the other lines, for the qualities left.
+- At most three from one line, and never two that overlap or stand side by side.
+- Each quality once, each phrase once. Work of the last ten years before older work.
+- Not from: the name and the contacts, section headings, job titles, company names and dates, the lines "Technologies:", a Position section at the end.

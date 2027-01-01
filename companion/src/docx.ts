@@ -16,6 +16,9 @@ import {
 } from './docx-xml.ts';
 import { tr } from '../../shared/i18n.ts';
 
+/** Phrases made bold in one copy at most (the user's decision, 2027-01-01). */
+export const MAX_BOLD = 10;
+
 export interface TailorResult {
   header: HeaderChange | null;
   position: PositionChange;
@@ -65,7 +68,7 @@ export async function tailorDocx(
   const t = opts.titles ? appendToTitles(xml, opts.titles, rv) : null;
   if (t) xml = t.xml;
   // Last: the text inserted beside a phrase takes the look of the run it continues, which must not be bold yet.
-  const b = boldPhrases(xml, opts.bold ?? [], rv);
+  const b = boldPhrases(xml, opts.bold ?? [], rv, MAX_BOLD);
   xml = b.xml;
 
   zip.file('word/document.xml', xml);

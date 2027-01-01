@@ -1,7 +1,7 @@
 import { matchAddress } from '../../shared/match.ts';
 import fs from 'node:fs';
 import path from 'node:path';
-import { type AnalysisResult, type CvTemplate, cvTemplate, type PostProcessed, answerOf, appTemplate, lineNumber, masterFolder, templateLabel, templateOfFile, templateLine, shortLabel } from '../../shared/analysis.ts';
+import { type AnalysisResult, type CvTemplate, type Highlight, cvTemplate, type PostProcessed, answerOf, appTemplate, lineNumber, masterFolder, templateLabel, templateOfFile, templateLine, shortLabel } from '../../shared/analysis.ts';
 import { locale, q, tr } from '../../shared/i18n.ts';
 import { ruleFile, toWindowsPath } from './config.ts';
 import { tailorDocx, type TailorResult } from './docx.ts';
@@ -288,7 +288,7 @@ export async function prepareCv(opts: {
         summaryClause: summaryClauseFor(template, summaryIndustry(r).industry),
         summaryStart: titles.summaryStart,
         titles: titles.edits,
-        bold: bold.phrases,
+        bold: bold.items.map((x) => x.phrase),
       });
       if (rebuild) {
         // Sent while the new copy was being built ("Отклик отправлен" is not queued with this; accept is):
@@ -323,7 +323,7 @@ export async function prepareCv(opts: {
       changesReport({
         master, template, position: heading, keywords: r.keywords.length,
         min: opts.positionMinKeywords, missing: lacking(r), notNeeded: !withPosition && r.keywords.length >= opts.positionMinKeywords ? r.position_section?.why || '—' : undefined, tailored, lookingFor: r.looking_for, industry: summaryIndustry(r),
-        titlesWhy: titles.why, titlesReason: titles.reason, chosen: template === chosen, suffixLine: suffixId ? `${lineNumber(suffixId)}` : '', boldThemes: bold.themes,
+        titlesWhy: titles.why, titlesReason: titles.reason, chosen: template === chosen, suffixLine: suffixId ? `${lineNumber(suffixId)}` : '', bold,
       }),
     );
   }
@@ -439,24 +439,24 @@ export function summaryIndustry(r: AnalysisResult, rules = cvRules()): { industr
   return { industry: null, reason: tr(`пункты ${ids.map(line).join(', ')} без «Да» с уверенностью от ${INDUSTRY_MIN_CONFIDENCE}%`, `lines ${ids.map(line).join(', ')} have no “Yes” with confidence from ${INDUSTRY_MIN_CONFIDENCE}%`) };
 }
 
-/** Themes whose phrases go bold at most: with more, nothing stands out. */
-const BOLD_THEMES = 3;
-
 /**
- * The phrases to make bold (the user's request, 2027-01-01): of the themes the vacancy is most about, the first BOLD_THEMES. A theme
- * weighs a point for each keyword that names it, 2 when the position does, 2 for a "yes" of its strength; one point is a passing mention.
+ * The phrases to make bold, the most important first (the user's request, 2027-01-01): the model's choice for this vacancy (step G in
+ * rules/ats-text.md), made for the resume of q8. For the other resume (taken by hand), or an older analysis, boldThemes: a theme weighs a
+ * point for each keyword that names it, 2 when the position does, 2 for a "yes" of its strength; one point is a passing mention.
+ * `tailorDocx` stops at MAX_BOLD.
  */
-export function boldFor(r: AnalysisResult, template: CvTemplate, position: string, rules = cvRules()): { themes: string[]; phrases: string[] } {
+export function boldFor(r: AnalysisResult, template: CvTemplate, position: string, rules = cvRules()): { byModel: boolean; items: Highlight[] } {
+  if (r.highlights && template === cvTemplate(r)) return { byModel: true, items: r.highlights.filter((h) => h.phrase.trim()).map((h) => ({ ...h, phrase: h.phrase.trim() })) };
   const top = (rules?.boldThemes ?? [])
     .map((t) => {
       const when = new RegExp(t.when, 'i');
       const yes = t.strengths?.some((id) => { const a = answerOf(r, id); return a?.answer === 'yes' && a.confidence >= INDUSTRY_MIN_CONFIDENCE; });
       return { t, weight: r.keywords.filter((k) => when.test(k)).length + (when.test(position) ? 2 : 0) + (yes ? 2 : 0) };
     })
-    .filter((x) => x.weight >= 2 && x.t.phrases[template]?.length)
-    .sort((a, b) => b.weight - a.weight)
-    .slice(0, BOLD_THEMES);
-  return { themes: top.map((x) => x.t.name), phrases: [...new Set(top.flatMap((x) => x.t.phrases[template]!))] };
+    .filter((x) => x.weight >= 2)
+    .sort((a, b) => b.weight - a.weight);
+  const items = top.flatMap(({ t }) => (t.phrases[template] ?? []).map((phrase) => ({ quality: t.name, phrase })));
+  return { byModel: false, items: items.filter((x, i) => items.findIndex((y) => y.phrase === x.phrase) === i) };
 }
 
 /** Where and what to insert in the summary for this strength; null = leave the summary as it is. */
@@ -634,8 +634,7 @@ function changesReport(c: {
   titlesReason?: string;
   /** The line of the strength that asked for the title suffixes. */
   suffixLine: string;
-  /** What the vacancy is most about (boldFor). */
-  boldThemes: string[];
+  bold: ReturnType<typeof boldFor>;
   /** The template is the user's choice. */
   chosen: boolean;
 }): string {
@@ -702,11 +701,16 @@ function changesReport(c: {
     lines.push(tr('Без изменений.', 'Unchanged.'));
   const { done, missing } = c.tailored.bold;
   lines.push('', tr('## Жирным', '## In bold'), '');
-  lines.push(
-    !c.boldThemes.length ? tr('Ничего: вакансия не про темы из boldThemes.', 'Nothing: the vacancy is about none of boldThemes.')
-      : tr(`Главные темы вакансии: ${c.boldThemes.join(', ')}. ${done.length ? `Выделено: ${done.map(q).join(', ')}.` : 'Новых выделений нет.'}`,
-        `What the vacancy is most about: ${c.boldThemes.join(', ')}. ${done.length ? `In bold: ${done.map(q).join(', ')}.` : 'Nothing new in bold.'}`),
-  );
-  if (missing.length) lines.push(tr(`Не выделено, в резюме нет такого текста: ${missing.map(q).join(', ')}. Поправьте boldThemes в rules/cv-tailoring.json.`, `Not in bold, the resume has no such text: ${missing.map(q).join(', ')}. Correct boldThemes in rules/cv-tailoring.json.`));
+  const quality = (phrase: string) => c.bold.items.find((x) => x.phrase === phrase)?.quality;
+  if (done.length) {
+    lines.push(
+      c.bold.byModel
+        ? tr('Что для этой вакансии важнее всего, по оценке модели, от главного:', 'What matters most to this vacancy, as the model judged, the main first:')
+        : tr('По темам вакансии из boldThemes, от главной (оценки модели для этого резюме нет: анализ старый или шаблон выбран вручную):', "By the vacancy's themes of boldThemes, the main first (no judgement of the model for this resume: an older analysis, or the template was chosen by hand):"),
+      '',
+      ...done.map((p, i) => `${i + 1}. ${q(p)}: ${quality(p)}`),
+    );
+  } else lines.push(tr('Ничего не выделено.', 'Nothing made bold.'));
+  if (missing.length) lines.push('', tr(`Не выделено, такого текста в резюме нет или его нельзя тронуть: ${missing.map(q).join(', ')}.`, `Not in bold, the resume has no such text or it cannot be touched: ${missing.map(q).join(', ')}.`));
   return lines.join('\n') + '\n';
 }

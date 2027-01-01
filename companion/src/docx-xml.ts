@@ -303,13 +303,15 @@ const IS_BOLD = /<w:b(?:\s+w:val="(?:1|true|on)")?\s*\/>/;
 /**
  * Makes each phrase bold where it first stands in the resume, as a tracked change of formatting: no letter changes, and
  * rejecting it gives the master's look back. `done`: made bold; `missing`: not in the resume as written, or in markup not
- * touched (a tab inside, text inserted by another edit). One already bold is neither.
+ * touched (a tab inside, text inserted by another edit). One already bold is neither. In the order given, until `max` are made bold.
+ * A phrase copied by the model may have another hyphen, quote, space or case than the resume's.
  */
-export function boldPhrases(xml: string, phrases: string[], rv = new Revisions()): { xml: string; done: string[]; missing: string[] } {
+export function boldPhrases(xml: string, phrases: string[], rv = new Revisions(), max = Infinity): { xml: string; done: string[]; missing: string[] } {
   const done: string[] = [];
   const missing: string[] = [];
   for (const phrase of phrases) {
-    const p = paragraphs(xml).find((x) => x.text.includes(phrase));
+    if (done.length >= max) break;
+    const p = paragraphs(xml).find((x) => plainChars(x.text).includes(plainChars(phrase)));
     const edited = p && boldIn(p, phrase, rv);
     if (!edited) missing.push(phrase);
     else if (edited !== p.xml) (done.push(phrase), (xml = splice(xml, p.start, p.end, edited)));
@@ -317,9 +319,13 @@ export function boldPhrases(xml: string, phrases: string[], rv = new Revisions()
   return { xml, done, missing };
 }
 
+/** Character for character, so that a place in it is the same place in the text. */
+const plainChars = (s: string) =>
+  s.replace(/[\u2010-\u2015]/g, '-').replace(/[\u2018\u2019]/g, "'").replace(/[\u201c\u201d]/g, '"').replace(/\s/g, ' ').replace(/[A-Z]/g, (c) => c.toLowerCase());
+
 /** The paragraph with the phrase bold; itself when it is so already; null when a run of it cannot be split. */
 function boldIn(p: Para, phrase: string, rv: Revisions): string | null {
-  const at = p.text.indexOf(phrase);
+  const at = plainChars(p.text).indexOf(plainChars(phrase));
   const end = at + phrase.length;
   const inserted = [...p.xml.matchAll(/<w:ins\b[^>]*[^/]>[\s\S]*?<\/w:ins>/g)].map((m) => [m.index, m.index + m[0].length] as const);
   const edits: { index: number; length: number; xml: string }[] = [];
@@ -333,9 +339,10 @@ function boldIn(p: Para, phrase: string, rv: Revisions): string | null {
       continue;
     }
     const s = m[0].match(SIMPLE_RUN);
+    // Bold by an earlier phrase it overlaps, too.
+    if (s && IS_BOLD.test((s[2] ?? '').replace(/<w:rPrChange\b[\s\S]*?<\/w:rPrChange>/g, ''))) continue;
     if (!s || s[2]?.includes('<w:rPrChange') || inserted.some(([a, b]) => m.index >= a && m.index < b)) return null;
     const [, open, rPr = ''] = s;
-    if (IS_BOLD.test(rPr)) continue;
     const piece = (pr: string, t: string) => (t ? `${open}${pr}<w:t xml:space="preserve">${escapeXml(t)}</w:t></w:r>` : '');
     const a = Math.max(0, at - from);
     const b = Math.min(text.length, end - from);

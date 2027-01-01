@@ -66,6 +66,17 @@ export interface AnalysisResult {
    * within DIRECT_MESSAGE_MAX (the user's request, 2026-12-29). Empty otherwise; older sessions have none.
    */
   direct_message?: string;
+  /**
+   * Step G: the phrases of the master resume of q8 to make bold in the copy, the most important for this vacancy first (the user's
+   * request, 2027-01-01). Not shown; older sessions have none.
+   */
+  highlights?: Highlight[];
+}
+
+/** A phrase of the resume, copied from it, and the quality the vacancy asks for that it shows. */
+export interface Highlight {
+  quality: string;
+  phrase: string;
 }
 
 /** LinkedIn's limit for the note of a request to connect (with Premium, as the user has; other accounts may get less). */
@@ -411,8 +422,21 @@ const RESULT_SCHEMA_BASE = {
     },
     reply: { type: 'string', description: 'Step D: short answers to the questions a letter asks the candidate, one per line; empty when none' },
     direct_message: { type: 'string', description: 'Step F: the message to the author of a LinkedIn post that names no way to apply, under 280 characters; else empty' },
+    highlights: {
+      type: 'array',
+      description: 'Step G: the phrases of the resume to make bold, the most important for this vacancy first, 12 at most',
+      items: {
+        type: 'object',
+        properties: {
+          quality: { type: 'string', description: 'In the output language, 2 to 5 words: what the vacancy asks for that the phrase shows' },
+          phrase: { type: 'string', description: 'Copied from the resume character for character' },
+        },
+        required: ['quality', 'phrase'],
+        additionalProperties: false,
+      },
+    },
   },
-  required: ['vacancy', 'answers', 'contacts', 'keywords', 'looking_for', 'position_section', 'score', 'reply', 'direct_message'],
+  required: ['vacancy', 'answers', 'contacts', 'keywords', 'looking_for', 'position_section', 'score', 'reply', 'direct_message', 'highlights'],
   additionalProperties: false,
 };
 

@@ -124,6 +124,14 @@ describe('boldPhrases (what the vacancy is about)', () => {
     expect(boldPhrases(added, ['Data, including']).missing).toEqual(['Data, including']);
     expect(boldPhrases(added, ['Big Data']).done).toEqual(['Big Data']);
   });
+  it('stops at the limit, in the order given; one that overlaps an earlier one adds its rest; another hyphen or case is found', () => {
+    const d = doc(`<w:p>${run('Led AI\u2011powered chat and data lake work.', plain)}</w:p>`);
+    expect(boldPhrases(d, ['data lake', 'nowhere', 'ai-powered chat', 'work'], undefined, 2)).toMatchObject({ done: ['data lake', 'ai-powered chat'], missing: ['nowhere'] });
+    const over = boldPhrases(d, ['chat and data', 'data lake']);
+    expect(over.done).toEqual(['chat and data', 'data lake']);
+    expect(texts(over.xml)).toEqual(texts(d));
+    expect(over.xml).toMatch(/<w:t xml:space="preserve"> lake<\/w:t>/);
+  });
   it('a run without properties of its own', () => {
     expect(boldPhrases(doc('<w:p><w:r><w:t>AI lab</w:t></w:r></w:p>'), ['AI']).xml).toMatch(/<w:rPr><w:b\/><w:bCs\/><w:rPrChange [^>]*><w:rPr\/><\/w:rPrChange><\/w:rPr>/);
   });

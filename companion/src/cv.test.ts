@@ -41,19 +41,22 @@ describe('summaryIndustry (lines 7 to 9: q6, q7_crypto, q7_banking; confidence >
   });
 });
 
-describe('boldFor (the phrases in bold, by what the vacancy is most about)', () => {
+describe('boldFor (the phrases in bold, the most important first)', () => {
   const theme = (name: string, when: string, strengths?: string[]) => ({ name, when, strengths, phrases: { pmo: [`${name} phrase`, 'shared'] } });
-  const rules = { summaryAnchors: {}, summaryClauses: {}, boldThemes: [theme('data', 'data'), theme('pharma', 'pharma', ['q6']), theme('AI', '\\bAI\\b'), theme('agile', 'agile|scrum'), theme('tools', 'jira')] };
-  const of = (keywords: string[], position = '', q6 = no) => boldFor({ answers: { q6 }, keywords } as unknown as AnalysisResult, 'pmo', position, rules);
-  it('the three heaviest themes, each phrase once; a passing mention is none', () => {
-    expect(of(['AI agents', 'AI lab', 'AI tools', 'Scrum', 'agile', 'big data', 'data lake', 'Jira'], 'Head of AI', ans('yes', 80)).themes).toEqual(['AI', 'data', 'pharma']);
-    expect(of(['AI', 'AI tools', 'Jira'])).toEqual({ themes: ['AI'], phrases: ['AI phrase', 'shared'] });
-    expect(of(['Jira', 'budget'])).toEqual({ themes: [], phrases: [] });
+  const rules = { summaryAnchors: {}, summaryClauses: {}, boldThemes: [theme('data', 'data'), theme('pharma', 'pharma', ['q6']), theme('AI', '\\bAI\\b'), theme('tools', 'jira')] };
+  const of = (r: object, template = 'pmo', position = '') => boldFor({ answers: { q6: no, q8: no }, keywords: [], ...r } as unknown as AnalysisResult, template, position, rules);
+  const highlights = [{ quality: 'AI', phrase: ' led an AI lab ' }, { quality: 'none', phrase: '' }];
+  it("the model's choice, for the resume it was made for (q8 no = pmo)", () => {
+    expect(of({ highlights, keywords: ['Jira', 'jira'] })).toEqual({ byModel: true, items: [{ quality: 'AI', phrase: 'led an AI lab' }] });
+    expect(of({ highlights: [] })).toEqual({ byModel: true, items: [] });
   });
-  it('the position or a strength is enough; a template without phrases gets none', () => {
-    expect(of([], 'Head of AI').themes).toEqual(['AI']);
-    expect(of([], '', ans('yes', 40)).themes).toEqual([]);
-    expect(boldFor({ answers: {}, keywords: [] } as unknown as AnalysisResult, 'standard', 'Head of AI', rules).themes).toEqual([]);
+  it('the other resume, or an older analysis: the themes by weight, each phrase once; a passing mention is none', () => {
+    const r = { keywords: ['AI agents', 'AI lab', 'AI tools', 'big data', 'data lake', 'Jira'] };
+    expect(of(r).items.map((x) => x.phrase)).toEqual(['AI phrase', 'shared', 'data phrase']);
+    expect(of({ ...r, highlights, answers: { q8: ans('yes', 90) } }).byModel).toBe(false);
+    expect(of({ answers: { q6: ans('yes', 80), q8: no } }).items[0]!.quality).toBe('pharma');
+    expect(of({}, 'pmo', 'Head of AI').items[0]!.quality).toBe('AI');
+    expect(of(r, 'standard').items).toEqual([]);
   });
 });
 
