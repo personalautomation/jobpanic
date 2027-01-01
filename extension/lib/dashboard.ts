@@ -344,7 +344,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     resolution,
     outcome,
     // One set for a time is a round already (the user's decision, 2027-01-01: invited to the next = the one before is passed), unless it all ended before it; a last day is none.
-    rounds: phase === 'interview' ? Math.max(1, byHand, meetings.filter((m) => m.held || (!m.by && (!endedAt || meetingEnd(m.time) < Date.parse(endedAt)))).length) : 0,
+    rounds: phase === 'interview' ? Math.max(1, byHand, meetings.filter((m) => m.held || (!m.by && (!endedAt || Date.parse(m.at) < Date.parse(endedAt)))).length) : 0,
     ...(turn && { turn }),
     ...(reply && { reply }),
     ...(reply && lastLetter.step && { step: lastLetter.step }),

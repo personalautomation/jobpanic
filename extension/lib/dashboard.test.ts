@@ -335,6 +335,15 @@ it('keeps one interview per moment: a held letter, a moved time, a cancellation 
   expect(times(m('a', 10, { at: '2026-11-12T10:00:00Z' }), m('b', 11, { at: '2026-11-12T10:00:00+00:00' }))).toEqual(['2026-11-12T10:00:00+00:00']);
   // A round that took place stays when the next is set.
   expect(times(m('a', 10, { at: at(12) }), m('b', 13, { at: at(25) }))).toEqual([at(12), at(25)]);
+  // Those added by hand, in their turn: one a letter names too is moved and cancelled with it, and is the one a letter says was held.
+  const byHand = (add: string, ...mail: MailRef[]) => meetingsOf(mail, [{ id: 'h', at: add, addedAt: at(9) }]).map((x) => `${x.time}${x.held ? ' held' : ''}`);
+  expect(byHand(at(12), m('a', 10, { at: at(12) }), m('b', 11, { at: at(14) }))).toEqual([at(14)]);
+  expect(byHand(at(12), m('a', 10, { at: at(12) }), m('b', 11, { at: at(12), cancelled: true }))).toEqual([]);
+  expect(byHand(at(12), m('b', 13, { at: '', held: true }))).toEqual([`${at(12)} held`]);
+  // A letter names its day only, before it was added or after: its hour is the one by hand. Another time in a letter may be another round.
+  expect(byHand(at(12), m('a', 8, { at: '2026-11-12' }))).toEqual([at(12)]);
+  expect(byHand(at(12), m('a', 10, { at: '2026-11-12' }))).toEqual([at(12)]);
+  expect(byHand(at(12), m('a', 10, { at: at(14) }))).toEqual([at(12), at(14)]);
   // A cancellation with a time unknown removes nothing.
   expect(times(m('a', 10, { at: at(12) }), m('b', 13, { at: at(25) }), m('c', 14, { at: at(11), cancelled: true }))).toEqual([at(12), at(25)]);
 });
