@@ -270,6 +270,7 @@ export async function prepareCv(opts: {
   let result = app;
   if (created) {
     const withPosition = positionWanted(r, opts.positionMinKeywords, template);
+    const bold = boldFor(r, template, position);
     const name = copyName(path.basename(master), withPosition);
     // The flag goes with the write below that names the file: a failure before it leaves the vacancy as it was.
     if (app.noFolder) fs.mkdirSync(folder, { recursive: true });
@@ -287,6 +288,7 @@ export async function prepareCv(opts: {
         summaryClause: summaryClauseFor(template, summaryIndustry(r).industry),
         summaryStart: titles.summaryStart,
         titles: titles.edits,
+        bold: bold.phrases,
       });
       if (rebuild) {
         // Sent while the new copy was being built ("Отклик отправлен" is not queued with this; accept is):
@@ -321,7 +323,7 @@ export async function prepareCv(opts: {
       changesReport({
         master, template, position: heading, keywords: r.keywords.length,
         min: opts.positionMinKeywords, missing: lacking(r), notNeeded: !withPosition && r.keywords.length >= opts.positionMinKeywords ? r.position_section?.why || '—' : undefined, tailored, lookingFor: r.looking_for, industry: summaryIndustry(r),
-        titlesWhy: titles.why, titlesReason: titles.reason, chosen: template === chosen, suffixLine: suffixId ? `${lineNumber(suffixId)}` : '',
+        titlesWhy: titles.why, titlesReason: titles.reason, chosen: template === chosen, suffixLine: suffixId ? `${lineNumber(suffixId)}` : '', boldThemes: bold.themes,
       }),
     );
   }
@@ -395,6 +397,8 @@ interface CvTailoringRules {
   aiTitleSuffixes?: Record<CvTemplate, string[]>;
   aiTitleSuffixFormat?: RunFormat;
   renameTitles?: Record<CvTemplate, number>;
+  /** What a vacancy may be about: `when` (a regex) is looked for in its keywords and position, `strengths` are ids whose "yes" counts too; the phrases of each template's master to make bold, as written there. */
+  boldThemes?: { name: string; when: string; strengths?: string[]; phrases: Record<CvTemplate, string[]> }[];
   /** For these templates: the index-th job title (from 1) becomes `title` when the position matches `when` (a regex). */
   deliveryTitle?: Record<CvTemplate, { index: number; title: string; when: string }>;
   /** For these templates: the first job titles become `titles` (an empty one stays) when the position matches `when`; when deliveryTitle matches too, its title becomes `delivery`; the summary that starts with `from` starts with `to`. */
@@ -433,6 +437,26 @@ export function summaryIndustry(r: AnalysisResult, rules = cvRules()): { industr
   const line = (id: string) => `${lineNumber(id) || id}`;
   if (best) return { industry: best.id, reason: tr(`пункт ${line(best.id)}: Да, ${best.a.confidence}%`, `line ${line(best.id)}: Yes, ${best.a.confidence}%`) };
   return { industry: null, reason: tr(`пункты ${ids.map(line).join(', ')} без «Да» с уверенностью от ${INDUSTRY_MIN_CONFIDENCE}%`, `lines ${ids.map(line).join(', ')} have no “Yes” with confidence from ${INDUSTRY_MIN_CONFIDENCE}%`) };
+}
+
+/** Themes whose phrases go bold at most: with more, nothing stands out. */
+const BOLD_THEMES = 3;
+
+/**
+ * The phrases to make bold (the user's request, 2027-01-01): of the themes the vacancy is most about, the first BOLD_THEMES. A theme
+ * weighs a point for each keyword that names it, 2 when the position does, 2 for a "yes" of its strength; one point is a passing mention.
+ */
+export function boldFor(r: AnalysisResult, template: CvTemplate, position: string, rules = cvRules()): { themes: string[]; phrases: string[] } {
+  const top = (rules?.boldThemes ?? [])
+    .map((t) => {
+      const when = new RegExp(t.when, 'i');
+      const yes = t.strengths?.some((id) => { const a = answerOf(r, id); return a?.answer === 'yes' && a.confidence >= INDUSTRY_MIN_CONFIDENCE; });
+      return { t, weight: r.keywords.filter((k) => when.test(k)).length + (when.test(position) ? 2 : 0) + (yes ? 2 : 0) };
+    })
+    .filter((x) => x.weight >= 2 && x.t.phrases[template]?.length)
+    .sort((a, b) => b.weight - a.weight)
+    .slice(0, BOLD_THEMES);
+  return { themes: top.map((x) => x.t.name), phrases: [...new Set(top.flatMap((x) => x.t.phrases[template]!))] };
 }
 
 /** Where and what to insert in the summary for this strength; null = leave the summary as it is. */
@@ -610,6 +634,8 @@ function changesReport(c: {
   titlesReason?: string;
   /** The line of the strength that asked for the title suffixes. */
   suffixLine: string;
+  /** What the vacancy is most about (boldFor). */
+  boldThemes: string[];
   /** The template is the user's choice. */
   chosen: boolean;
 }): string {
@@ -674,5 +700,13 @@ function changesReport(c: {
     lines.push(tr(`Не всё получилось: ${c.tailored.titlesProblem}. Проверьте резюме и rules/cv-tailoring.json.`, `Not everything worked: ${c.tailored.titlesProblem}. Check the resume and rules/cv-tailoring.json.`));
   if (!c.tailored.titles.length && !c.tailored.titlesProblem)
     lines.push(tr('Без изменений.', 'Unchanged.'));
+  const { done, missing } = c.tailored.bold;
+  lines.push('', tr('## Жирным', '## In bold'), '');
+  lines.push(
+    !c.boldThemes.length ? tr('Ничего: вакансия не про темы из boldThemes.', 'Nothing: the vacancy is about none of boldThemes.')
+      : tr(`Главные темы вакансии: ${c.boldThemes.join(', ')}. ${done.length ? `Выделено: ${done.map(q).join(', ')}.` : 'Новых выделений нет.'}`,
+        `What the vacancy is most about: ${c.boldThemes.join(', ')}. ${done.length ? `In bold: ${done.map(q).join(', ')}.` : 'Nothing new in bold.'}`),
+  );
+  if (missing.length) lines.push(tr(`Не выделено, в резюме нет такого текста: ${missing.map(q).join(', ')}. Поправьте boldThemes в rules/cv-tailoring.json.`, `Not in bold, the resume has no such text: ${missing.map(q).join(', ')}. Correct boldThemes in rules/cv-tailoring.json.`));
   return lines.join('\n') + '\n';
 }

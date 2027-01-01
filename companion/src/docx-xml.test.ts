@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { appendToTitles, withFormat, cleanPositionTitle, plainTitle, standardTitle, paragraphText, setClauseAfter, setHeaderTitle, setPositionSection, setSummaryStart } from './docx-xml.ts';
+import { appendToTitles, boldPhrases, withFormat, cleanPositionTitle, plainTitle, standardTitle, paragraphText, setClauseAfter, setHeaderTitle, setPositionSection, setSummaryStart } from './docx-xml.ts';
 
 const run = (t: string, rPr = '<w:rPr><w:b/><w:sz w:val="26"/></w:rPr>') => `<w:r>${rPr}<w:t xml:space="preserve">${t}</w:t></w:r>`;
 const doc = (paras: string) =>
@@ -98,6 +98,34 @@ describe('setSummaryStart (a technical role)', () => {
   it('other words at the start are a problem, nothing changed', () => {
     const d = doc(header + summary);
     expect(setSummaryStart(d, 'Director', 'Manager')).toMatchObject({ xml: d, change: null, problem: expect.stringContaining('Director') });
+  });
+});
+
+describe('boldPhrases (what the vacancy is about)', () => {
+  const plain = '<w:rPr><w:rFonts w:ascii="Arial"/><w:sz w:val="20"/></w:rPr>';
+  const line = `<w:p>${run('I lead AI trans', plain)}${run('formation across teams &amp; more.', plain)}</w:p>`;
+  /** The formatting rejected: each changed run gets its old properties back. */
+  const unbold = (xml: string) => xml.replace(/<w:rPr>(?:(?!<\/w:rPr>)[\s\S])*<w:rPrChange [^>]*>([\s\S]*?)<\/w:rPrChange><\/w:rPr>/g, '$1');
+  it('is a tracked change of formatting over the runs it spans; the text stays, rejecting gives the look back', () => {
+    const { xml, done, missing } = boldPhrases(doc(line), ['AI transformation across teams', 'not there']);
+    expect([done, missing]).toEqual([['AI transformation across teams'], ['not there']]);
+    expect(texts(xml)).toEqual(texts(doc(line)));
+    const bold = [...xml.matchAll(/<w:r>(<w:rPr>(?:(?!<w:t\b)[\s\S])*<\/w:rPrChange><\/w:rPr>)<w:t[^>]*>([^<]*)/g)];
+    expect(bold.map((m) => m[2])).toEqual(['AI trans', 'formation across teams']);
+    expect(bold[0]![1]).toMatch(/^<w:rPr><w:rFonts w:ascii="Arial"\/><w:b\/><w:bCs\/><w:sz w:val="20"\/><w:rPrChange [^>]*w:author="JobPanic"[^>]*><w:rPr>/);
+    expect(unbold(xml)).toBe(doc(`<w:p>${run('I lead ', plain)}${run('AI trans', plain)}${run('formation across teams', plain)}${run(' &amp; more.', plain)}</w:p>`));
+  });
+  it('leaves what is bold already; never touches a tab inside or an inserted text', () => {
+    const d = doc(header);
+    expect(boldPhrases(d, ['Head of PMO'])).toEqual({ xml: d, done: [], missing: [] });
+    const tab = doc('<w:p><w:r><w:t>one</w:t></w:r><w:r><w:tab/></w:r><w:r><w:t>two</w:t></w:r></w:p>');
+    expect(boldPhrases(tab, ['onetwo'])).toEqual({ xml: tab, done: [], missing: ['onetwo'] });
+    const added = setClauseAfter(doc(`<w:p>${run('expert in Big Data.', plain)}</w:p>`), 'Big Data', ', including crypto').xml;
+    expect(boldPhrases(added, ['Data, including']).missing).toEqual(['Data, including']);
+    expect(boldPhrases(added, ['Big Data']).done).toEqual(['Big Data']);
+  });
+  it('a run without properties of its own', () => {
+    expect(boldPhrases(doc('<w:p><w:r><w:t>AI lab</w:t></w:r></w:p>'), ['AI']).xml).toMatch(/<w:rPr><w:b\/><w:bCs\/><w:rPrChange [^>]*><w:rPr\/><\/w:rPrChange><\/w:rPr>/);
   });
 });
 

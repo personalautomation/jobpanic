@@ -298,6 +298,53 @@ export function setSummaryStart(xml: string, from: string, to: string, rv = new 
   return { xml: splice(xml, p.start, p.end, edited), change: { before: from, after: to } };
 }
 
+const IS_BOLD = /<w:b(?:\s+w:val="(?:1|true|on)")?\s*\/>/;
+
+/**
+ * Makes each phrase bold where it first stands in the resume, as a tracked change of formatting: no letter changes, and
+ * rejecting it gives the master's look back. `done`: made bold; `missing`: not in the resume as written, or in markup not
+ * touched (a tab inside, text inserted by another edit). One already bold is neither.
+ */
+export function boldPhrases(xml: string, phrases: string[], rv = new Revisions()): { xml: string; done: string[]; missing: string[] } {
+  const done: string[] = [];
+  const missing: string[] = [];
+  for (const phrase of phrases) {
+    const p = paragraphs(xml).find((x) => x.text.includes(phrase));
+    const edited = p && boldIn(p, phrase, rv);
+    if (!edited) missing.push(phrase);
+    else if (edited !== p.xml) (done.push(phrase), (xml = splice(xml, p.start, p.end, edited)));
+  }
+  return { xml, done, missing };
+}
+
+/** The paragraph with the phrase bold; itself when it is so already; null when a run of it cannot be split. */
+function boldIn(p: Para, phrase: string, rv: Revisions): string | null {
+  const at = p.text.indexOf(phrase);
+  const end = at + phrase.length;
+  const inserted = [...p.xml.matchAll(/<w:ins\b[^>]*[^/]>[\s\S]*?<\/w:ins>/g)].map((m) => [m.index, m.index + m[0].length] as const);
+  const edits: { index: number; length: number; xml: string }[] = [];
+  let pos = 0;
+  for (const m of p.xml.matchAll(RUN_RE)) {
+    const text = paragraphText(m[0]);
+    const from = pos;
+    pos += text.length;
+    if (pos <= at || from >= end || !text) {
+      if (!text && from > at && from < end && SPECIAL_IN_RUN.test(m[0])) return null;
+      continue;
+    }
+    const s = m[0].match(SIMPLE_RUN);
+    if (!s || s[2]?.includes('<w:rPrChange') || inserted.some(([a, b]) => m.index >= a && m.index < b)) return null;
+    const [, open, rPr = ''] = s;
+    if (IS_BOLD.test(rPr)) continue;
+    const piece = (pr: string, t: string) => (t ? `${open}${pr}<w:t xml:space="preserve">${escapeXml(t)}</w:t></w:r>` : '');
+    const a = Math.max(0, at - from);
+    const b = Math.min(text.length, end - from);
+    const bold = withFormat(rPr, { bold: true }).replace(/<\/w:rPr>$/, `<w:rPrChange ${rv.attrs()}>${rPr || '<w:rPr/>'}</w:rPrChange></w:rPr>`);
+    edits.push({ index: m.index, length: m[0].length, xml: piece(rPr, text.slice(0, a)) + piece(bold, text.slice(a, b)) + piece(rPr, text.slice(b)) });
+  }
+  return edits.reverse().reduce((out, e) => splice(out, e.index, e.index + e.length, e.xml), p.xml);
+}
+
 export interface TitleChange {
   index: number;
   /** The title before the edit. */

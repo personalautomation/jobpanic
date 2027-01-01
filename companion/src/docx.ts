@@ -8,6 +8,7 @@ import {
   Revisions,
   type RunFormat,
   appendToTitles,
+  boldPhrases,
   setClauseAfter,
   setHeaderTitle,
   setPositionSection,
@@ -28,11 +29,13 @@ export interface TailorResult {
   /** Why a needed header / summary edit could not be made (P-1: complex markup, or anchor missing). */
   headerProblem?: string;
   summaryProblem?: string;
+  /** The phrases made bold, and those the resume does not have as written. */
+  bold: { done: string[]; missing: string[] };
 }
 
 /**
  * Edits a .docx in place as tracked changes: the title line, the Position section, the industry clause in
- * the summary, its first words for a technical role, and the job titles (renamed to the vacancy's position, AI suffixes). Other parts stay as they are.
+ * the summary, its first words for a technical role, the job titles (renamed to the vacancy's position, AI suffixes), and the phrases the vacancy is about in bold. Other parts stay as they are.
  */
 export async function tailorDocx(
   file: string,
@@ -42,6 +45,7 @@ export async function tailorDocx(
     summaryClause?: { anchor: string; clause: string } | null;
     summaryStart?: { from: string; to: string };
     titles?: { heading: string; style: string; suffixes: string[]; rename?: string[]; format?: RunFormat } | null;
+    bold?: string[];
   },
 ): Promise<TailorResult> {
   const zip = await JSZip.loadAsync(fs.readFileSync(file));
@@ -60,6 +64,9 @@ export async function tailorDocx(
   if (s) xml = s.xml;
   const t = opts.titles ? appendToTitles(xml, opts.titles, rv) : null;
   if (t) xml = t.xml;
+  // Last: the text inserted beside a phrase takes the look of the run it continues, which must not be bold yet.
+  const b = boldPhrases(xml, opts.bold ?? [], rv);
+  xml = b.xml;
 
   zip.file('word/document.xml', xml);
   const out = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
@@ -74,5 +81,6 @@ export async function tailorDocx(
     titlesProblem: t?.problem,
     headerProblem: h.problem,
     summaryProblem: c?.problem,
+    bold: { done: b.done, missing: b.missing },
   };
 }

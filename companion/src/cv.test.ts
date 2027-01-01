@@ -5,7 +5,7 @@ import JSZip from 'jszip';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnalysisResult } from '../../shared/analysis.ts';
 import { listApplications, readApplication, setMark, setReady, updateApplication, vacancyText } from './applications.ts';
-import { applicationOf, ensureApplication, masterPath, prepareCv, summaryIndustry, titleEditsFor } from './cv.ts';
+import { applicationOf, boldFor, ensureApplication, masterPath, prepareCv, summaryIndustry, titleEditsFor } from './cv.ts';
 import { templateOfFile } from '../../shared/analysis.ts';
 import { putText } from './test-texts.ts';
 import { setSessionDoc } from './session-docs.ts';
@@ -38,6 +38,22 @@ describe('summaryIndustry (lines 7 to 9: q6, q7_crypto, q7_banking; confidence >
     expect(summaryIndustry(res(no, ans('yes', 60), ans('yes', 95)), clauses).industry).toBe('q7_crypto');
     expect(summaryIndustry(res(ans('yes', 70), no, ans('yes', 80)), clauses).industry).toBe('q7_banking');
     expect(summaryIndustry(res(ans('yes', 90), no, ans('yes', 80)), clauses).industry).toBe('q6');
+  });
+});
+
+describe('boldFor (the phrases in bold, by what the vacancy is most about)', () => {
+  const theme = (name: string, when: string, strengths?: string[]) => ({ name, when, strengths, phrases: { pmo: [`${name} phrase`, 'shared'] } });
+  const rules = { summaryAnchors: {}, summaryClauses: {}, boldThemes: [theme('data', 'data'), theme('pharma', 'pharma', ['q6']), theme('AI', '\\bAI\\b'), theme('agile', 'agile|scrum'), theme('tools', 'jira')] };
+  const of = (keywords: string[], position = '', q6 = no) => boldFor({ answers: { q6 }, keywords } as unknown as AnalysisResult, 'pmo', position, rules);
+  it('the three heaviest themes, each phrase once; a passing mention is none', () => {
+    expect(of(['AI agents', 'AI lab', 'AI tools', 'Scrum', 'agile', 'big data', 'data lake', 'Jira'], 'Head of AI', ans('yes', 80)).themes).toEqual(['AI', 'data', 'pharma']);
+    expect(of(['AI', 'AI tools', 'Jira'])).toEqual({ themes: ['AI'], phrases: ['AI phrase', 'shared'] });
+    expect(of(['Jira', 'budget'])).toEqual({ themes: [], phrases: [] });
+  });
+  it('the position or a strength is enough; a template without phrases gets none', () => {
+    expect(of([], 'Head of AI').themes).toEqual(['AI']);
+    expect(of([], '', ans('yes', 40)).themes).toEqual([]);
+    expect(boldFor({ answers: {}, keywords: [] } as unknown as AnalysisResult, 'standard', 'Head of AI', rules).themes).toEqual([]);
   });
 });
 
