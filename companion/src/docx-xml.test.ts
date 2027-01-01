@@ -138,6 +138,8 @@ describe('boldPhrases (what the vacancy is about)', () => {
     const { xml, done } = boldPhrases(titled, ['software delivery (PMP)', 'software delivery']);
     expect(done).toEqual(['software delivery (PMP)']);
     expect(texts(xml)).toEqual(texts(titled));
+    const twice = setHeaderTitle(doc(`<w:p>${run('Alex | PMO', plain)}${run(' (software delivery)', plain)}</w:p>`), 'Software Delivery lead (software delivery)').xml;
+    expect(boldPhrases(twice, ['software delivery']).done).toEqual(['software delivery']); // further on in the same paragraph
     expect(boldPhrases(titled, ['software delivery'])).toMatchObject({ done: ['software delivery'], missing: [] });
   });
   it('a run without properties of its own', () => {

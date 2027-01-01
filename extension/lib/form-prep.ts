@@ -12,7 +12,7 @@ import { messageOf } from '../../shared/problems.ts';
 import { RESUMES_FILE } from '../../shared/prompt.ts';
 import { hostOf, isLinkedIn } from '../../shared/urls.ts';
 import { isForm, type PrepScan } from './form-apply.ts';
-import { hasAnswer } from './form-fill.ts';
+import { hasAnswer, isPhone } from './form-fill.ts';
 import { autoRevealedKey, keepPassed, keptReveals } from './hirify-queue.ts';
 import { hirifySlug, revealHirify } from './hirify.ts';
 import { CompanionOffline, companionUp, hirifyPrepared } from './companion.ts';
@@ -210,7 +210,7 @@ export async function prepareInTab(tabId: number, start: string, id: string, dep
 
 /**
  * ✍ in the panel (the user's requests, 2026-12-24): the fields on the user's tab as it is, however few; nothing on the page is
- * pressed or followed (their decision: an "Apply" may send). The empty ones without an answer are answered and kept: added
+ * pressed or followed (their decision: an "Apply" may send). The empty ones (and the phone's: `notAnswered`) without an answer are answered and kept: added
  * to the form prepared for this page (of `id` or of `others`, whose form is this page's as well), else as a form of `id`
  * (fewer than three fields: not kept).
  * Returns the form to fill in, null when the tab was left.
@@ -226,7 +226,7 @@ export async function answerHere(tabId: number, url: string, id: string, others:
     const frames = await scanAwake(tabId);
     if (postingKey((await browser.tabs.get(tabId)).url ?? '') !== postingKey(url)) return null; // left while it waited for its turn
     const all = frames.flatMap((f) => f.fields);
-    const fields = all.filter((f) => !hasAnswer(f.answer) && !isKnown(f));
+    const fields = all.filter((f) => (!hasAnswer(f.answer) || isPhone(f)) && !isKnown(f));
     if (!fields.length) {
       if (known && all.some(isKnown)) return known; // maybe prepared while this waited
       throw none();

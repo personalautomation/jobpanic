@@ -70,6 +70,15 @@ export function keepEmail({ els }: Found, answer: FormAnswer | null): boolean {
 const DECLINES = /declin|prefer not|rather not|undisclosed|(?:not|n['’]t) (?:wish|want|say|specified|disclosed?|to (?:say|answer|disclose|specify|(?:self[- ]?)?identify))|prefiro não|не (?:хочу|желаю|указан)/i;
 
 const digits = (x: unknown) => String(x ?? '').replace(/\D/g, '');
+/** A phone in a field with a limit: without its spaces when they do not fit; null: too long without them too (a field for a local number). */
+const phoneFor = (el: Element, text: string): string | null => {
+  const max = (el as HTMLInputElement).maxLength;
+  if (!(max > 0 && text.length > max)) return text;
+  const bare = text.replace(/[^\d+]/g, '');
+  return bare.length <= max ? bare : null;
+};
+/** A phone's field, or one standing on a country code: asked about by ✍ also when the site or Chrome has filled it in. */
+export const isPhone = (f: { type: string; answer: FormAnswer }): boolean => f.type === 'tel' || /^[^\d+]*\+\d{1,4}\)?[^\d]*$/.test(String(f.answer));
 
 /**
  * What stands in the field is no answer of the user's, ours goes over it:
@@ -80,13 +89,13 @@ const digits = (x: unknown) => String(x ?? '').replace(/\D/g, '');
  */
 export function notAnswered({ field, els }: Found, { about, answer }: Pick<PreparedField, 'about' | 'answer'>, picked: Picked): boolean {
   const el = els[0] as HTMLSelectElement;
-  if (answer === null || picked.has(el)) return false;
-  if (about === 'phone_code') return !sameAnswer(field.answer, answer);
-  if (about === 'phone') {
-    const has = digits(field.answer);
-    return has.length <= 4 || (has !== digits(answer) && digits(answer).endsWith(has));
-  }
-  return about === 'demographic' && field.type === 'select' && !el.multiple && !!el.selectedOptions[0]?.defaultSelected && DECLINES.test(el.selectedOptions[0].text);
+  if (picked.has(el)) return false;
+  if (about === 'demographic') return field.type === 'select' && !el.multiple && !!el.selectedOptions[0]?.defaultSelected && DECLINES.test(el.selectedOptions[0].text);
+  if (answer === null) return false;
+  // By the digits: "+351" is "Portugal +351".
+  if (about === 'phone_code') return digits(field.answer) && digits(answer) ? digits(field.answer) !== digits(answer) : !sameAnswer(field.answer, answer);
+  const has = digits(field.answer);
+  return about === 'phone' && phoneFor(el, String(answer)) !== null && (has.length <= 4 || (has !== digits(answer) && digits(answer).endsWith(has)));
 }
 
 /** Puts the answer into the field; false when the page did not take it. */
@@ -151,7 +160,9 @@ export async function fillField({ field, els }: Found, answer: FormAnswer, picke
       return true;
     default:
       if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return false;
-      setValue(el, text);
+      const value = /^\+[\d\s().-]+$/.test(text) ? phoneFor(el, text) : text;
+      if (value === null) return false;
+      setValue(el, value);
       return el.value.trim() !== ''; // a site may format it ("+351 931 …")
   }
 }

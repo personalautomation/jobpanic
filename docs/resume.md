@@ -45,7 +45,7 @@ first. The model chooses in the analysis itself (`highlights`, step G in rules/a
 phrase of the q8 master that proves it, copied from it. For an older analysis, or the other template taken by hand, `boldThemes` in `rules/cv-tailoring.json`:
 14 themes, each with a regex for the vacancy's keywords and position, the strengths that count, and the phrases of each template; `boldFor` in cv.ts weighs them
 (a keyword 1, the position 2, a strength 2), from 2 up. A tracked change of formatting alone (`boldPhrases`, `w:rPrChange`), made after the other edits;
-one bold already does not count, one not found is named in changes.md, where each has its quality beside it.
+it goes to the first place where the phrase is not bold yet; one bold everywhere does not count, one not found is named in changes.md, where each has its quality beside it.
 Tracked changes must stay minimal: only the changed characters/words.
 `changes.md` in the vacancy folder says what changed and why. An existing copy is not touched again, except one built from an older analysis and not yet accepted or
 sent (`cvSessionId` in the application): a re-analysis rebuilds it on the next q8 click (not the source tab's own analysis, `sourceOf`):

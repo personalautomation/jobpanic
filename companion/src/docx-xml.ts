@@ -311,13 +311,12 @@ export function boldPhrases(xml: string, phrases: string[], rv = new Revisions()
   const missing: string[] = [];
   for (const phrase of phrases) {
     if (done.length >= max) break;
-    const like = new RegExp(plainChars(phrase).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ +/g, ' +'));
+    const like = new RegExp(plainChars(phrase).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ +/g, ' +'), 'g');
     // The first place where it can be made bold: the header, bold itself, or text inserted by another edit may hold it too.
     let isBold = false;
     let made = false;
-    for (const p of paragraphs(xml)) {
-      const m = like.exec(plainChars(p.text));
-      const edited = m && boldIn(p, m.index, m.index + m[0].length, rv);
+    for (const { p, m } of paragraphs(xml).flatMap((p) => [...plainChars(p.text).matchAll(like)].map((m) => ({ p, m })))) {
+      const edited = boldIn(p, m.index, m.index + m[0].length, rv);
       if (edited === p.xml) isBold = true;
       else if (edited) {
         xml = splice(xml, p.start, p.end, edited);

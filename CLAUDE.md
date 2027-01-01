@@ -173,7 +173,7 @@ Through Tailscale (the phone, docs/mobile.md) only the pinned login (`~/.config/
 (instructions for the follow-up chat). The vacancy's text is `prompt-user.md` (as sent to the model) and, as captured, in the
 companion's database (`session_text`: `cd companion && npm run export -- text <session id>`).
 The analysis's state is in the database too (`session_doc`, `npm run export`'s `sessions`): its meta (with `effort`; `durationMs` is the model call only;
-`prompt` its fingerprint, `ahead` made for the Hirify queue), `shown.json` (when one made ahead was shown to the user), the original posting found
+`prompt` its fingerprint, `ahead` made for the Hirify queue or a card of LinkedIn's job search), `shown.json` (when one made ahead was shown to the user), the original posting found
 (`source.json`, `source-web.json`), Hirify's reveal (`hirify.json`). Follow-up chats run, with the provider `api`, in Claude Code in the terminal with the user's key (`launch.ts`), else in Claude for Windows (the `claude://code/new?folder=C:\...` link; it ignores
 `\\wsl.localhost` folders; no `q=` prompt, since a prompt makes Desktop ask "Trust this workspace?" every time:
 the folder's `CLAUDE.md`, rewritten from the template on each click, says what to read first and where earlier chats are;
