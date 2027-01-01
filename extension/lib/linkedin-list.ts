@@ -10,7 +10,7 @@ import { oneByOne } from '../../shared/once.ts';
 import { messageOf } from '../../shared/problems.ts';
 import { canonicalUrl, isLinkedIn } from '../../shared/urls.ts';
 import { onDataChanged } from './changes.ts';
-import { analyze, insteadOfBrowser } from './companion.ts';
+import { analyze, insteadOfBrowser, keepPage } from './companion.ts';
 import { type CardScore, analyzeAhead, scoresOf, syncMemory } from './engine-client.ts';
 import { type PageCapture, capturePage } from './extract.ts';
 import { logProblem, withDetails } from './problems.ts';
@@ -77,12 +77,17 @@ export function publicVacancy(doc: Document, card: ListCard): PageCapture | null
 /** LinkedIn lets nobody read for now (429, its own 999, or a login page instead of the vacancy). */
 class Refused extends Error {}
 
+/** The page as it came, to tune the reading by. Never in its way. */
+const keep = (name: string, url: string, html = '') => void loadSettings().then((s) => html && keepPage(s, name, url, html));
+
 async function readPublic(card: ListCard): Promise<PageCapture> {
   const r = await fetch(jobUrl(card.id), { credentials: 'omit', signal: AbortSignal.timeout(20_000) });
   if (r.status === 404 || r.status === 410) throw new Error(tr('Вакансии на LinkedIn уже нет.', 'The vacancy is no longer on LinkedIn.'));
+  const html = await r.text();
+  keep(`${card.id} public ${r.status}`, r.url, html);
   // A closed one: LinkedIn leads to a search or another vacancy instead. This one only, the others go on.
   if (r.ok && canonicalUrl(r.url) !== canonicalUrl(jobUrl(card.id)) && /^\/jobs\//.test(new URL(r.url).pathname)) throw new Error(tr('Вакансии на LinkedIn уже нет.', 'The vacancy is no longer on LinkedIn.'));
-  const page = r.ok ? publicVacancy(new DOMParser().parseFromString(await r.text(), 'text/html'), card) : null;
+  const page = r.ok ? publicVacancy(new DOMParser().parseFromString(html, 'text/html'), card) : null;
   if (!page) throw new Refused(tr('LinkedIn не отдал страницу вакансии.', 'LinkedIn did not give the vacancy’s page.'));
   const short = tooShort(page);
   if (short) throw new Error(short);
@@ -99,17 +104,20 @@ const readInTab = (card: ListCard, halted: () => boolean): Promise<PageCapture |
     const tab = await browser.tabs.create({ url: jobUrl(card.id), active: false });
     const close = () => void browser.tabs.remove(tab.id!).catch(() => {}); // closed by the user meanwhile
     addEventListener('pagehide', close);
+    let html: string | undefined;
     try {
       for (let t = 0; t < 20; t++) {
         await new Promise((r) => setTimeout(r, 1000));
         const now = await browser.tabs.get(tab.id!);
         if (now.status !== 'complete') continue;
-        const page = (await browser.scripting.executeScript({ target: { tabId: tab.id! }, func: capturePage }))[0]?.result;
+        const page = (await browser.scripting.executeScript({ target: { tabId: tab.id! }, func: capturePage, args: [true] }))[0]?.result;
+        html = page?.html;
         if (!page || page.source !== 'linkedin' || tooShort(page)) continue;
-        return { ...page, url: jobUrl(card.id), title: page.title || card.lines[0] || '', company: page.company || card.lines[1] || '', header: [...new Set([...card.lines, ...page.header.split('\n')])].filter(Boolean).join('\n') };
+        return { ...page, html: undefined, url: jobUrl(card.id), title: page.title || card.lines[0] || '', company: page.company || card.lines[1] || '', header: [...new Set([...card.lines, ...page.header.split('\n')])].filter(Boolean).join('\n') };
       }
       throw new Error(tr('Не нашёл описание на странице вакансии.', 'No description found on the vacancy’s page.'));
     } finally {
+      keep(`${card.id} tab`, jobUrl(card.id), html);
       removeEventListener('pagehide', close);
       close();
     }
@@ -131,6 +139,8 @@ export function followList(tabId: number, own: () => string, tell: (s: ListState
   let restUntil = 0;
   let stepping = false;
   let logged = false;
+  let kept = ''; // the search whose page was kept last, `empty`: how many times no card was found on it
+  let empty = 0;
 
   const say = () => {
     if (closed) return;
@@ -211,6 +221,15 @@ export function followList(tabId: number, own: () => string, tell: (s: ListState
         jobs.set(card.id, j);
       }
       shown = cards.map((c) => c.id);
+      // The search itself, once for each: with its cards, or when none were found for a while (its markup changed?).
+      const u = new URL(url!);
+      u.searchParams.delete('currentJobId');
+      empty = cards.length ? 0 : empty + 1;
+      if (kept !== u.href && (cards.length || empty === 5)) {
+        kept = u.href;
+        const page = (await browser.scripting.executeScript({ target: { tabId }, func: capturePage, args: [true] }))[0]?.result;
+        keep(`search ${cards.length} cards`, url!, page?.html);
+      }
       if (fresh.length) await known();
       const working = [...jobs.values()].filter((j) => j.status === 'working').length;
       const s = await loadSettings();

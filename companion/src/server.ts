@@ -33,6 +33,7 @@ import { hirifyRoutes } from './routes/hirify.ts';
 import { formsRoutes } from './routes/forms.ts';
 import { extensionUpdateRoutes } from './extension-update.ts';
 import { transferRoutes } from './transfer.ts';
+import { savePage } from './pages.ts';
 import { watchCrashes } from './crash.ts';
 import { perfMiddleware, savePerf, startPerf, timed } from './perf.ts';
 import { MS_HEADER, isTiming } from '../../shared/perf.ts';
@@ -125,6 +126,14 @@ app.post('/perf', async (c) => {
   const { timings, settings } = await c.req.json<{ timings: unknown[]; settings: Folders }>();
   if (!Array.isArray(timings) || !timings.every(isTiming)) return c.json({ error: 'bad timings' }, 400);
   await savePerf(rootPathOf(settings), timings);
+  return c.json({ ok: true });
+});
+
+/** A page of LinkedIn as the extension got it, kept to tune its reading (src/pages.ts). */
+app.post('/pages', async (c) => {
+  const { name, html } = await c.req.json<{ name: unknown; html: unknown }>();
+  if (typeof name !== 'string' || typeof html !== 'string') return c.json({ error: 'bad page' }, 400);
+  savePage(name, html);
   return c.json({ ok: true });
 });
 

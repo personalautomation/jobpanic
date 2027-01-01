@@ -13,6 +13,10 @@
   vacancies in tabs": one background tab at a time, with the user's login, closed once read. Only on that click, for this
   panel: LinkedIn sees those views as the user's and may limit an account for automation.
 - A closed vacancy (LinkedIn leads to a search instead) fails that one only; one refused goes after the others. "Stop" lets go also of those being read: only those already with the model are finished.
+- The pages as they came are kept for a while, to tune the reading by when LinkedIn changes its markup (the user's request, 2027-01-01): the newest 200 in
+  `~/.cache/jobpanic/linkedin` (companion/src/pages.ts; `/pages`): each public page with its HTTP status (refusals too), each read in a tab, and the search itself
+  once an address, also when no card was found on it. The first line is the address it ended on. Look there first when a description, a card or a score is wrong; the page of
+  a vacancy analysed in the panel is in its session (`page.html`). Without the companion nothing is kept.
 - An error of the model (the key, a limit, the companion off) stops the list; "Go on" tries again.
 - Such an analysis is `ahead` (as the Hirify queue's, docs/hirify.md): in the handoff, the meta and the browser's row, off the
   dashboard and History until the panel shows it (`shownNow`: pressing ↻ on the opened vacancy, a repeat that costs nothing).

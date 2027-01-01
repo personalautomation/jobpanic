@@ -300,6 +300,9 @@ export const analyze = (s: Settings, page: PageCapture, force = false, sourceOf?
   request<AnalyzeResponse>(s, '/analyze', { page, settings: s, force, sourceOf, since, ahead });
 
 /** Step 3 of the search for the original posting, by the companion (it saves the search to the session). */
+/** A page of LinkedIn kept to tune its reading by (companion/src/pages.ts); without the companion it is not kept. */
+export const keepPage = (s: Settings, name: string, url: string, html: string) =>
+  request(s, '/pages', { name, html: `<!-- ${url} -->\n${html.slice(0, 3_000_000)}` }, undefined, undefined, false).catch(() => {}); // logged there
 export const searchWebThere = (s: Settings, sessionId: string, vacancy: WebVacancy) =>
   request<Pick<WebSearch, 'candidates' | 'companyWebsite'>>(s, '/source/candidates', { settings: s, sessionId, vacancy });
 

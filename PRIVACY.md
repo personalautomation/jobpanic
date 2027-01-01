@@ -80,6 +80,7 @@ By itself, nothing to set up:
 - **LinkedIn**, only while the panel is open on its job search: the public page of each vacancy listed is read, without your
   login, to analyse it ahead (its text goes to Claude as any vacancy you analyse). When LinkedIn refuses those and you press
   "Open the vacancies in tabs", they are opened one by one in background tabs with your login, as if you had opened them.
+  The newest 200 of these pages are kept on your computer (`~/.cache/jobpanic/linkedin`), to correct the reading when LinkedIn changes them.
 
 On by default, to find a vacancy's original posting (the setting "Look for the original posting" turns it off):
 
