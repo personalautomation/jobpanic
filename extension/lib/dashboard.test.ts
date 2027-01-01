@@ -138,6 +138,7 @@ it('draws the funnel: a refusal counts at the step it stopped at, an interview o
   // Each round a step of its own.
   const more = vacancies({ applications: [app({ interviewAt: at(5) }), app({ folder: 'b', sessionIds: ['s2'], interviewAt: at(5), rejectedAt: at(9) })], analyses: [], notes: {}, rounds: { s2: 3 } }, now);
   expect(stops(more).slice(2)).toEqual([[2, {}], [1, {}], [1, { rejected: 1 }]]);
+  expect(funnel(more).slice(2).map((s) => s.round)).toEqual([1, 2, 3]);
   // What a click on a step shows is what it counts.
   for (const s of funnel(more)) expect(more.filter(s.reached)).toHaveLength(s.count);
 });
