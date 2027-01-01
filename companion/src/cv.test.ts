@@ -58,6 +58,7 @@ describe('boldFor (the phrases in bold, the most important first)', () => {
     expect(of({ answers: { q6: ans('yes', 80), q8: no } }).items[0]!.quality).toBe('pharma');
     expect(of({}, 'pmo', 'Head of AI').items[0]!.quality).toBe('AI');
     expect(of({ keywords: ['mentoring', 'mentoring teams'] }).items).toEqual([]); // any manager's
+    expect(of({}, 'pmo', 'Mentoring Lead').items[0]!.quality).toBe('teams'); // the position is about it
     expect(of(r, 'standard').items).toEqual([]);
   });
 });
@@ -453,5 +454,23 @@ describe('switching the resume template', () => {
     const { folder } = await prepare(next);
     expect(applicationOf(save('2027-01-02_100000_Acme_PM'), rootDir)?.folder).toBe(folder);
     expect(readApplication(sent)!.urls).toHaveLength(1);
+  });
+
+  it('a new application: the clean position in the header, what the user chose of the vacancy; the one sent keeps a link and no analysis of the new one', async () => {
+    const first = save('2026-11-27_151256_Acme_PM');
+    const sent = (await prepare(first)).folder;
+    const next = save('2027-01-01_221514_Acme_PM', 'Engineering Manager, Error Tracking');
+    setSessionDoc(next, 'meta.json', { status: 'ok', createdAt: '2', url: 'https://jobs.lever.co/acme/1', company: 'Acme', title: 'Engineering Manager, Error Tracking (Remote) - Lisbon' });
+    updateApplication(sent, (a) => void Object.assign(a, {
+      status: 'applied', appliedAt: '2026-11-27T15:14:29.976Z', manual: 'by-hand', sessionIds: ['by-hand', path.basename(next)], cvSessionId: path.basename(next),
+      chosenTemplate: 'pmo', emailsRemoved: ['a@b.c'], telegram: { removed: ['x'], contacts: ['y'] },
+    }));
+    expect(applyAgain({ sessionDir: next, rootDir, apps: listApplications(rootDir) })).toBe(sent);
+    expect(readApplication(sent)).toMatchObject({ urls: ['https://jobs.lever.co/acme/1'], sessionIds: ['by-hand'] });
+    expect(readApplication(sent)!.cvSessionId).toBeUndefined();
+    const { folder, app } = await prepare(next);
+    expect(app).toMatchObject({ position: 'Engineering Manager, Error Tracking', masterFile: 'Director/CV_X.docx', emailsRemoved: ['a@b.c'], telegram: { removed: ['x'] } });
+    expect(read(folder, 'changes.md')).toContain('Engineering Manager');
+    expect(read(folder, 'changes.md')).not.toContain('Lisbon');
   });
 });

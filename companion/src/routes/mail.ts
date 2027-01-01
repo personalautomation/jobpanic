@@ -3,7 +3,8 @@ import { matchAddress } from '../../../shared/match.ts';
 import { resumeAddresses } from '../prompt.ts';
 import type { Hono } from 'hono';
 import { tr } from '../../../shared/i18n.ts';
-import { listApplications } from '../applications.ts';
+import { sentThere } from '../mail-judge.ts';
+import { listApplications, listing } from '../applications.ts';
 import { savedSessions } from '../vacancy-match.ts';
 import { canonicalUrl, vacancyKey } from '../../../shared/urls.ts';
 import { sameCompany } from '../../../shared/company.ts';
@@ -22,14 +23,15 @@ import { messageOf } from '../../../shared/problems.ts';
  * Hirify; the user's decision, 2026-12-03: others are not added). As waiting marks: a later change wins; one set already,
  * or older than the mark's last change (a click, a letter, an earlier one of Hirify), is not sent (nothing to change).
  */
-function hirifyMarks(list: HirifyApplication[], settings: Folders): Mark[] {
+export function hirifyMarks(list: HirifyApplication[], settings: Folders): Mark[] {
   const apps = listApplications(rootDirOf(settings));
   return list.flatMap((h) => {
     const ids = h.sessionIds ?? [];
-    const id = ids.at(-1);
-    if (!id) return [];
+    const app = sentThere(apps, h)?.app;
+    // An analysis of that application: the newest one may be of another, begun anew after this sending (then none is marked).
+    const id = app ? (ids.findLast((x) => app.sessionIds.includes(x)) ?? app.sessionIds[0]) : ids.findLast((x) => !listing(apps, x));
+    if (!ids.length || !id) return [];
     // A mark set already stays as it is: its time links the letters ("sent"), and the first date stays.
-    const app = (apps.find((a) => ids.some((x) => a.app.sessionIds.includes(x))) ?? (vacancyKey(h.url) ? apps.find((a) => a.app.urls?.some((u) => canonicalUrl(u) === vacancyKey(h.url))) : undefined))?.app;
     const set = (k: Mark['kind'], at: string) => (app?.[`${k}ChangedAt`] ?? '') >= at || (k === 'applied' ? app?.status === 'applied' : !!app?.[`${k}At`]);
     const at = (t?: string) => (t && !Number.isNaN(Date.parse(t)) ? t : '');
     return [

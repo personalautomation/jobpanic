@@ -105,7 +105,7 @@ function folderFor(s: SessionInfo, group: Group, sessionsDir: string, rootDir: s
 }
 
 /** The position for the resume. Plain first, then the fallback: a position made only of symbols becomes "" and must not win. */
-const positionOf = (r: AnalysisResult) => plainTitle(r.vacancy.position ?? '') || plainTitle(cleanPositionTitle(r.vacancy.title));
+export const positionOf = (r: AnalysisResult) => plainTitle(r.vacancy.position ?? '') || plainTitle(cleanPositionTitle(r.vacancy.title));
 
 /**
  * The vacancy folder of this analysis, if one exists: the one that lists it, else has its address, else lists another
@@ -400,7 +400,7 @@ interface CvTailoringRules {
   aiTitleSuffixes?: Record<CvTemplate, string[]>;
   aiTitleSuffixFormat?: RunFormat;
   renameTitles?: Record<CvTemplate, number>;
-  /** What a vacancy may be about: `when` (a regex; `anyRole`: most vacancies of a manager ask for it, so it is never bold, docs/resume.md) is looked for in its keywords and position, `strengths` are ids whose "yes" counts too; the phrases of each template's master to make bold, as written there. */
+  /** What a vacancy may be about: `when` (a regex; `anyRole`: most vacancies of a manager ask for it: only when the position names it, docs/resume.md) is looked for in its keywords and position, `strengths` are ids whose "yes" counts too; the phrases of each template's master to make bold, as written there. */
   boldThemes?: { name: Text; when: string; anyRole?: boolean; strengths?: string[]; phrases: Record<CvTemplate, string[]> }[];
   /** For these templates: the index-th job title (from 1) becomes `title` when the position matches `when` (a regex). */
   deliveryTitle?: Record<CvTemplate, { index: number; title: string; when: string }>;
@@ -445,15 +445,15 @@ export function summaryIndustry(r: AnalysisResult, rules = cvRules()): { industr
 /**
  * The phrases to make bold, the most important first (the user's request, 2027-01-01): the model's choice for this vacancy (step G in
  * rules/ats-text.md), made for the resume of q8. For the other resume (taken by hand), or an older analysis, boldThemes: a theme weighs a
- * point for each keyword that names it, 2 when the position does, 2 for a "yes" of its strength; one point is a passing mention.
+ * point for each keyword that names it, 2 when the position does, 2 for a "yes" of its strength; the general duties of a manager (`anyRole`) only when the position is about them.
  * `tailorDocx` stops at MAX_BOLD.
  */
 export function boldFor(r: AnalysisResult, template: CvTemplate, position: string, rules = cvRules()): { byModel: boolean; items: Highlight[] } {
   if (r.highlights && template === cvTemplate(r)) return { byModel: true, items: r.highlights.filter((h) => h.phrase.trim()).map((h) => ({ ...h, phrase: h.phrase.trim() })) };
   const top = (rules?.boldThemes ?? [])
-    .filter((t) => !t.anyRole)
     .map((t) => {
       const when = new RegExp(t.when, 'i');
+      if (t.anyRole && !when.test(position)) return { t, weight: 0 };
       const yes = t.strengths?.some((id) => { const a = answerOf(r, id); return a?.answer === 'yes' && a.confidence >= INDUSTRY_MIN_CONFIDENCE; });
       return { t, weight: r.keywords.filter((k) => when.test(k)).length + (when.test(position) ? 2 : 0) + (yes ? 2 : 0) };
     })

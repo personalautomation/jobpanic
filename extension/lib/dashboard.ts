@@ -229,9 +229,11 @@ export function vacancies({ applications, analyses, notes, costs = [], outcomes 
     loose.splice(loose.indexOf(g), 1);
   }
   const notesOf = (list: Analysis[], app?: Application) => mergeNotes(...[...list.map((x) => x.id), ...(app?.sessionIds ?? [])].map((id) => (Object.hasOwn(notes, id) ? notes[id] : [])), app?.notes);
+  // An address of two applications, one begun anew («Новый отклик»), is the new one's: what the browser keeps by it is not said of the one sent.
+  const others = (app: Application) => (key: string) => !!byUrl.get(key)?.again && byUrl.get(key) !== app;
   const costById = new Map(costs.map((r) => [r.id, r]));
   const all = [
-    ...[...groups].map(([app, list]) => ({ ...vacancy(list, notesOf(list, app), now, marks, app), ...costOf(costById, list, app) })),
+    ...[...groups].map(([app, list]) => ({ ...vacancy(list, notesOf(list, app), now, marks, app, others(app)), ...costOf(costById, list, app) })),
     ...loose.map((list) => ({ ...vacancy(list, notesOf(list), now, marks), ...costOf(costById, list) })),
   ];
   const sent = all.filter((x) => x.sent);
@@ -261,7 +263,7 @@ function costOf(known: Map<string, CostRow>, analyses: Analysis[], app?: Applica
   return { costUsd: sumCosts(ids.map((id) => known.get(id)?.costUsd ?? null)), costApprox: ids.some((id) => !!known.get(id)?.approx) };
 }
 
-function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMarks, app?: Application): Omit<Vacancy, 'costUsd' | 'costApprox'> {
+function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMarks, app?: Application, notIts: (key: string) => boolean = () => false): Omit<Vacancy, 'costUsd' | 'costApprox'> {
   const main = analyses.find((x) => x.id === app?.cvSessionId) ?? analyses[0];
   const about = main?.result.vacancy;
   const mail = [...(app?.mail ?? [])].sort((a, b) => a.date.localeCompare(b.date));
@@ -280,7 +282,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   // the user took back was no refusal: a person's letter as any.
   const talked = mail.some((m) => fromPerson(m) && !(m.kind === 'rejected' && rejectedAt));
   /** What the user's marks in the browser are kept by. */
-  const keys = [...analyses.flatMap((x) => [matchAddress(x) && vacancyKey(matchAddress(x)), x.id, x.clientId]), ...(app?.urls ?? []).map(vacancyKey), ...(app?.sessionIds ?? [])];
+  const keys = [...analyses.flatMap((x) => [matchAddress(x) && vacancyKey(matchAddress(x)), x.id, x.clientId]), ...(app?.urls ?? []).map(vacancyKey), ...(app?.sessionIds ?? [])].filter((k) => !k || !notIts(k));
   const browserOutcome = outcomeOf(marks, keys);
   const browserRounds = roundsOf(marks, keys);
   const byHand = browserRounds || (app?.interviewRounds ?? 0);

@@ -82,6 +82,8 @@ export interface Application extends Markable, Companies {
   notes?: Note[];
   /** Added by hand: its own id, which is no analysis's. */
   manual?: string;
+  /** A new application to a vacancy applied to before (companion/src/again.ts). */
+  again?: true;
   /** The application sent in Telegram. */
   telegram?: { sent?: TelegramSent[]; contacts?: string[]; removed?: string[]; chats?: TelegramChatLink[] };
 }

@@ -45,7 +45,7 @@ important first. Technologies, tools, methods, certifications, kinds of client, 
 stakeholders, several projects). The model chooses in the analysis itself (`highlights`, step G in rules/ats-text.md, from the step A keywords): the key word or the matter, and the phrase of the q8 master that
 proves it best, copied from it. For an older analysis, or the other template taken by hand, `boldThemes` in `rules/cv-tailoring.json`:
 14 themes, each with a regex for the vacancy's keywords and position, the strengths that count, and the phrases of each template; `boldFor` in cv.ts weighs them
-(a keyword 1, the position 2, a strength 2), without the general duties of a manager (`anyRole`). A tracked change of formatting alone (`boldPhrases`, `w:rPrChange`), made after the other edits;
+(a keyword 1, the position 2, a strength 2), the general duties of a manager (`anyRole`) only when the position itself names them. A tracked change of formatting alone (`boldPhrases`, `w:rPrChange`), made after the other edits;
 Word shows the bold but marks no change there (`ShowFormatChanges` off in `open-review.ps1`; the user's request, 2027-01-01), and "Принять все правки" accepts these too;
 it goes to the first place where the phrase is not bold yet; one bold everywhere does not count, one not found is named in changes.md, where each has its quality beside it.
 Tracked changes must stay minimal: only the changed characters/words.

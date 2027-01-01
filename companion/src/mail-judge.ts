@@ -102,8 +102,14 @@ export function hirifyOf(letters: Letter[], list: HirifyApplication[] = []): { i
   const ids = new Set(letters.filter((l) => !l.sent && isHirify(l)).flatMap((l) => hirifyApplicationIds(l.text)));
   const item = ids.size === 1 ? list.find((a) => a.applicationId === Number([...ids][0])) : undefined;
   if (!item) return undefined;
-  const url = vacancyKey(item.url); // a list's address finds no folder
-  return { item, ref: (apps) => apps.find((a) => a.app.sessionIds.some((id) => item.sessionIds?.includes(id)) || (!!url && a.app.urls?.some((u) => canonicalUrl(u) === url))) };
+  return { item, ref: (apps) => sentThere(apps, item) };
+}
+
+/** The application sent on Hirify: the one that lists an analysis of its page, or has its page; never one begun anew («Новый отклик») after that sending. */
+export function sentThere(apps: ApplicationRef[], h: HirifyApplication): ApplicationRef | undefined {
+  const url = vacancyKey(h.url); // a list's address finds no folder
+  const then = apps.filter((a) => !a.app.again || Date.parse(a.app.createdAt) <= Date.parse(h.appliedAt));
+  return then.find((a) => a.app.sessionIds.some((id) => h.sessionIds?.includes(id))) ?? then.find((a) => !!url && a.app.urls?.some((u) => canonicalUrl(u) === url));
 }
 
 const isNew = (l: Letter, app?: Application) => !app?.mail?.some((m) => m.id === l.id);

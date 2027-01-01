@@ -428,7 +428,7 @@ const RESULT_SCHEMA_BASE = {
       items: {
         type: 'object',
         properties: {
-          quality: { type: 'string', description: 'The specific key word as the vacancy writes it, or in 2 to 5 words what it is about' },
+          quality: { type: 'string', description: 'The specific key word as the vacancy writes it, or in 2 to 5 words of the output language what it is about' },
           phrase: { type: 'string', description: 'Copied from the resume character for character' },
         },
         required: ['quality', 'phrase'],

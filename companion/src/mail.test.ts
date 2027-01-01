@@ -1368,3 +1368,14 @@ it('two applications to one vacancy (posted again): a letter that fits both is a
   for (const chosen of [old, again]) expect(choose(letter('Thank you for applying to Northwind Labs.'), chosen, true, [again, old], known)).toMatchObject({ ref: chosen, certain: false });
   expect(choose(letter('Northwind Labs: your application for AI Engagement Lead.'), again, true, [again, old], known)).toMatchObject({ ref: again, certain: true });
 });
+
+it('Hirify: what it says of a sending before the new application was begun is of the one sent', async () => {
+  const { sentThere } = await import('./mail-judge.ts');
+  const url = 'https://hirify.me/jobs/7-pm';
+  const ref = (id: string, createdAt: string, again?: true) => ({ folder: id, app: { company: 'Acme', title: 'PM', position: 'PM', urls: [url], sessionIds: [id], cvFile: '', createdAt, status: 'applied', again } }) as never;
+  const [sent, anew] = [ref('S1', '2026-11-27T10:00:00.000Z'), ref('S2', '2027-01-01T10:00:00.000Z', true)];
+  const of = (appliedAt: string, apps = [anew, sent]) => sentThere(apps, { applicationId: 1, url, company: 'Acme', stage: '', appliedAt, sessionIds: ['S1', 'S2'] });
+  expect(of('2026-11-27T11:00:00+02:00')).toBe(sent);
+  expect(of('2027-01-01T12:00:00.000Z')).toBe(anew);
+  expect(of('2026-11-27T11:00:00.000Z', [anew])).toBeUndefined();
+});

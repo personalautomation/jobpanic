@@ -101,7 +101,7 @@ Then for each, the phrase of {{template_pick}} that proves it best:
 - The Summary's first paragraph is read first: of two phrases that show the same equally well, the one there; then the newest jobs; a line "Technologies:" or a list of skills only when it is nowhere else.
 - phrase: copied from the resume character for character, its case, hyphens and mistakes too, from within one line, 1 to 8 whole words that say something by themselves
   ("AI transformation across organizations" rather than "AI"; "Databricks" alone is fine), not a whole sentence, no full stop at the end.
-- quality: the key word as the vacancy writes it; for source 2, what it asks for in 2 to 5 words.
+- quality: the key word as the vacancy writes it; for source 2, what it asks for in 2 to 5 words in the output language.
 - Each thing once (one as wide as AI up to three times, each time another side of it), each phrase once; at most three from one line, never two that overlap or stand side by side.
 - Not from: the name and the contacts, section headings, job titles, company names and dates, a Position section at the end.
 At the end read each phrase alone, without its quality: does it say a key word of this vacancy, or the very thing it is about? "Managed 3 projects simultaneously", "Cross-team coordination"
