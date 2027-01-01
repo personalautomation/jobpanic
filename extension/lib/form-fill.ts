@@ -67,13 +67,15 @@ export function keepEmail({ els }: Found, answer: FormAnswer | null): boolean {
   return true;
 }
 
+const DECLINES = /declin|prefer not|(?:not|n['’]t) (?:wish|want|to (?:say|answer|disclose|identify))/i;
+
 /**
  * A list of the gender, race and the like that stands on the option the site itself chose ("Decline to answer",
- * applytojob.com): nobody answered it. One the user chose in is in `picked` or stands on another option.
+ * applytojob.com): nobody answered it. Another option the page came with may be the user's own, saved or sent before.
  */
 export function onSiteDefault({ field, els }: Found, about: PreparedField['about'], picked: Picked): boolean {
   const el = els[0] as HTMLSelectElement;
-  return about === 'demographic' && field.type === 'select' && !el.multiple && !picked.has(el) && !!el.selectedOptions[0]?.defaultSelected;
+  return about === 'demographic' && field.type === 'select' && !el.multiple && !picked.has(el) && !!el.selectedOptions[0]?.defaultSelected && DECLINES.test(el.selectedOptions[0].text);
 }
 
 /** Puts the answer into the field; false when the page did not take it. */

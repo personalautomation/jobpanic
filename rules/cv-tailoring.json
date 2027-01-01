@@ -25,59 +25,59 @@
   "renameTitles": { "standard": 2 },
   "_comment_bold": "boldThemes: used only when the analysis has no choice of the model for this resume (step G in ats-text.md): an older analysis, or the other template taken by hand. What a vacancy may be about, and the phrases of each master resume made bold for it (a tracked change of formatting). when: a case-insensitive regex looked for in the vacancy's keywords and position; strengths: ids whose yes counts too. The themes the vacancy is most about go first, 10 phrases at most in all (boldFor in companion/src/cv.ts). A phrase is copied exactly from the master, upper and lower case too; one the master no longer has is named in changes.md. Few and short: with too much in bold nothing stands out.",
   "boldThemes": [
-    { "name": "AI", "strengths": ["q4"], "when": "\\b(?:AI|agentic|gen-?ai|llms?|rag|machine learning|ml|mcp|claude|chatgpt|copilot)\\b",
+    { "name": { "ru": "AI", "en": "AI" }, "strengths": ["q4"], "when": "\\b(?:AI|agentic|gen-?ai|llms?|rag|machine learning|ml|mcp|claude|chatgpt|copilot)\\b",
       "phrases": {
         "pmo": ["AI transformation across organizations", "AI transformation of business processes and engineering", "AI-powered orchestrator"],
         "standard": ["AI-readiness across organizations", "ai transformation initiatives in several companies", "AI-powered orchestrator"] } },
-    { "name": "automation and processes", "when": "automat|workflow|process (?:improvement|optimi[sz]ation|efficiency|design|engineering|mapping)|continuous improvement|operational excellence|lean\\b|six sigma",
+    { "name": { "ru": "автоматизация и процессы", "en": "automation and processes" }, "when": "automat|workflow|process (?:improvement|optimi[sz]ation|efficiency|design|engineering|mapping)|continuous improvement|operational excellence|\\blean\\b|six sigma",
       "phrases": {
         "pmo": ["drive process efficiency", "Automated SDLC workflows"],
         "standard": ["driving process efficiency", "Automated SDLC workflows"] } },
-    { "name": "technical leadership", "when": "software (?:engineering|development|architecture)|architect|technical (?:leadership|standards|delivery)|engineering (?:manage|lead|team)|\\bCTO\\b|tech(?:nical)? lead|distributed systems|system design",
+    { "name": { "ru": "техническое лидерство", "en": "technical leadership" }, "when": "software (?:engineering|development|architecture)|architect|technical (?:leadership|standards|delivery)|engineering (?:manage|lead|team)|\\bCTO\\b|tech(?:nical)? lead|distributed systems|system design",
       "phrases": {
         "pmo": ["lead engineering and project teams", "Hands-on technical leadership"],
         "standard": ["technical knowledge (can code myself)", "business solution architect"] } },
-    { "name": "building teams", "when": "hiring|recruit|mentor|coach|people (?:management|leadership)|team (?:building|structure|leadership|management|development)|(?:build|develop|lead|manage)\\w* (?:\\w+ ){0,3}teams?\\b|performance management",
+    { "name": { "ru": "построение команд", "en": "building teams" }, "when": "hiring|recruit|mentor|coach|people (?:management|leadership)|team (?:building|structure|leadership|management|development)|(?:build|develop|lead|manage)\\w* (?:\\w+ ){0,3}teams?\\b|performance management",
       "phrases": {
         "pmo": ["Building, managing and mentoring delivery teams", "managing teams of 5+ Project Managers"],
         "standard": ["raise team maturity levels", "managing teams of 5+ Project Managers"] } },
-    { "name": "delivery and SDLC", "when": "\\bsdlc\\b|ci/cd|\\bagile\\b|scrum|sprint|kanban|\\breleases?\\b|devops|\\bdora\\b|software delivery|delivery (?:manage|lead)|(?:head|director|vp) of delivery|go-live|cutover|dependenc",
+    { "name": { "ru": "delivery и SDLC", "en": "delivery and SDLC" }, "when": "\\bsdlc\\b|ci/cd|\\bagile\\b|scrum|sprint|kanban|\\breleases?\\b|devops|\\bdora\\b|software delivery|delivery (?:manage|lead)|(?:head|director|vp) of delivery|go-live|cutover|dependenc",
       "phrases": {
         "pmo": ["build SDLC, CI/CD and delivery processes", "Cross-team coordination, dependency and release management"],
         "standard": ["Cross-team coordination, dependency and release management", "50+ projects"] } },
-    { "name": "PMO and project management", "when": "\\bpmo\\b|portfolio|program(?:me)? (?:management|governance)|project (?:management|governance)|governance|\\bpmp\\b|prince2|pmbok|capacity planning|risk management|budget",
+    { "name": { "ru": "PMO и управление проектами", "en": "PMO and project management" }, "when": "\\bpmo\\b|portfolio|program(?:me)? (?:management|governance)|project (?:management|governance)|governance|\\bpmp\\b|prince2|pmbok|capacity planning|risk management|budget",
       "phrases": {
         "pmo": ["15 years in software delivery (PMP certified)", "More than 50 projects finished as a Project Director"],
         "standard": ["Certified Project Management Professional (PMP)", "four years as a PMO Director"] } },
-    { "name": "KPI and reporting", "when": "\\bkpis?\\b|metrics|dashboards?|reporting|\\bokrs?\\b|\\broi\\b",
+    { "name": { "ru": "KPI и отчётность", "en": "KPI and reporting" }, "when": "\\bkpis?\\b|metrics|dashboards?|reporting|\\bokrs?\\b|\\broi\\b",
       "phrases": {
         "pmo": ["KPI and DORA metrics automation", "more than 30 metrics and more than 20 reports"],
         "standard": ["KPI automation", "more than 30 metrics and more than 20 reports"] } },
-    { "name": "data and BI", "when": "data (?:warehouse|platform|engineering|analytics|science|migration|lake|governance|quality|pipelines?)|big data|\\bBI\\b|business intelligence|\\betl\\b|databricks|snowflake|analytics",
+    { "name": { "ru": "данные и BI", "en": "data and BI" }, "when": "data (?:warehouse|platform|engineering|analytics|science|migration|lake|governance|quality|pipelines?)|big data|\\bBI\\b|business intelligence|\\betl\\b|databricks|snowflake|analytics",
       "phrases": {
         "pmo": ["Business Analytics, AI, Big Data and Data Warehouse", "ETL and CRF data warehouse projects"],
         "standard": ["Business Analytics, Big Data, Data, Data Warehouse", "ETL and CRF data warehouse projects"] } },
-    { "name": "stakeholders and C-level", "when": "stakeholder|c-level|c-suite|executive|steering|client (?:relationship|management|communication|escalation)|customer success",
+    { "name": { "ru": "стейкхолдеры и C-level", "en": "stakeholders and C-level" }, "when": "stakeholder|c-level|c-suite|executive|steering|client (?:relationship|management|communication|escalation)|customer success",
       "phrases": {
         "pmo": ["Single point of contact for C-level executives and company owners"],
         "standard": ["stakeholders, incl. C-level"] } },
-    { "name": "pre-sales", "when": "pre-?sales|\\brf[pi]s?\\b|proposals?|\\bbids?\\b|business development|solution(?:s)? (?:architecture|consult|engineer)",
+    { "name": { "ru": "pre-sales", "en": "pre-sales" }, "when": "pre-?sales|\\brf[pi]s?\\b|proposals?|\\bbids?\\b|business development|solution(?:s)? (?:architecture|consult|engineer)",
       "phrases": {
         "pmo": ["pre-sale and Sales Manager", "Pre-sales and solution architecture with C-level clients"],
         "standard": ["pre-sales", "about 15 converted into contracts"] } },
-    { "name": "tools", "when": "\\bjira\\b|confluence|ms project|microsoft project|smartsheet|youtrack|servicenow|clickup|asana|monday\\.com",
+    { "name": { "ru": "инструменты", "en": "tools" }, "when": "\\bjira\\b|confluence|ms project|microsoft project|smartsheet|youtrack|servicenow|clickup|asana|monday\\.com",
       "phrases": {
         "pmo": ["Jira, MS Project, Spira, Smartsheet and YouTrack"],
         "standard": ["Jira, ServiceNow, MS Project, RACI matrices, Spira, Smartsheet and YouTrack"] } },
-    { "name": "pharma and healthcare", "strengths": ["q6"], "when": "pharma|clinical|health ?care|life sciences?|biotech|\\bgxp\\b|hipaa|\\bfda\\b|\\bctms\\b|medical",
+    { "name": { "ru": "фарма и здравоохранение", "en": "pharma and healthcare" }, "strengths": ["q6"], "when": "pharma|clinical|health ?care|life sciences?|biotech|\\bgxp\\b|hipaa|\\bfda\\b|\\bctms\\b|medical",
       "phrases": {
         "pmo": ["healthcare SaaS product CTMS (Clinical Trial Management System)", "Automated compliance (FDA, EMA, HIPAA, GxP, GDPR, 21 CFR Part 11)"],
         "standard": ["healthcare SaaS product CTMS (Clinical Trial Management System)", "Automated compliance (FDA, EMA, HIPAA, GxP, GDPR, 21 CFR Part 11)"] } },
-    { "name": "compliance", "when": "complian|\\bgdpr\\b|regulat|\\baudits?\\b|iso ?27001|soc ?2|eu ai act",
+    { "name": { "ru": "compliance", "en": "compliance" }, "when": "complian|\\bgdpr\\b|regulat|\\baudits?\\b|iso ?27001|soc ?2|eu ai act",
       "phrases": {
         "pmo": ["Automated compliance (FDA, EMA, HIPAA, GxP, GDPR, 21 CFR Part 11)"],
         "standard": ["Automated compliance (FDA, EMA, HIPAA, GxP, GDPR, 21 CFR Part 11)"] } },
-    { "name": "crypto, fintech and banking", "strengths": ["q7_crypto", "q7_banking"], "when": "crypto|blockchain|web3|\\bdefi\\b|fintech|banking|payments?\\b|financial services|trading",
+    { "name": { "ru": "крипто, финтех и банки", "en": "crypto, fintech and banking" }, "strengths": ["q7_crypto", "q7_banking"], "when": "crypto|blockchain|web3|\\bdefi\\b|fintech|banking|payments?\\b|financial services|trading",
       "phrases": {
         "pmo": ["Blockchain-based banking, crypto currency DeFi exchange", "Financial Services (including fiat, blockchain and DeFi), Banking"],
         "standard": ["Blockchain-based banking, crypto currency DeFi exchange", "Financial Services (including fiat, blockchain and DeFi), Banking"] } }

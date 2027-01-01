@@ -75,6 +75,8 @@ To services you set up yourself:
   of your devices connect, not what they send. The pages a vacancy's link leads to, the Hirify API and the job lists are
   then fetched by the companion on this computer for the phone, as the extension fetches them.
 
+By itself, nothing to set up:
+
 - **LinkedIn**, only while the panel is open on its job search: the public page of each vacancy listed is read, without your
   login, to analyse it ahead (its text goes to Claude as any vacancy you analyse). When LinkedIn refuses those and you press
   "Open the vacancies in tabs", they are opened one by one in background tabs with your login, as if you had opened them.

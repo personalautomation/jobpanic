@@ -59,7 +59,7 @@ export function readCards(marks: Record<string, CardMark>): ListCard[] {
   return out;
 }
 
-/** The vacancy on LinkedIn's public page; null when it is not there (a login asked for instead). Its page is not laid out, so the lines are broken here. */
+/** The vacancy on LinkedIn's public page; null when it is not there. Its page is not laid out, so the lines are broken here. */
 export function publicVacancy(doc: Document, card: ListCard): PageCapture | null {
   const text = (sel: string) => doc.querySelector(sel)?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const box = doc.querySelector('.show-more-less-html__markup');
@@ -80,8 +80,10 @@ class Refused extends Error {}
 async function readPublic(card: ListCard): Promise<PageCapture> {
   const r = await fetch(jobUrl(card.id), { credentials: 'omit', signal: AbortSignal.timeout(20_000) });
   if (r.status === 404 || r.status === 410) throw new Error(tr('Вакансии на LinkedIn уже нет.', 'The vacancy is no longer on LinkedIn.'));
-  const page = r.ok ? publicVacancy(new DOMParser().parseFromString(await r.text(), 'text/html'), card) : null;
-  if (!page) throw new Refused(tr('LinkedIn не отдал страницу вакансии.', 'LinkedIn did not give the vacancy’s page.'));
+  if (!r.ok || /\/(?:authwall|login|checkpoint|uas)\b/.test(new URL(r.url).pathname)) throw new Refused(tr('LinkedIn не отдал страницу вакансии.', 'LinkedIn did not give the vacancy’s page.'));
+  const page = publicVacancy(new DOMParser().parseFromString(await r.text(), 'text/html'), card);
+  // This one only (closed: LinkedIn leads to a search instead): the others go on.
+  if (!page) throw new Error(tr('Не нашёл описание на странице вакансии.', 'No description found on the vacancy’s page.'));
   const short = tooShort(page);
   if (short) throw new Error(short);
   return page;
@@ -90,10 +92,13 @@ async function readPublic(card: ListCard): Promise<PageCapture> {
 /** One tab at a time. */
 const oneTab = oneByOne();
 
-/** The vacancy's page opened in a background tab, as the user would, and closed once read. */
-const readInTab = (card: ListCard): Promise<PageCapture> =>
+/** The vacancy's page opened in a background tab, as the user would, and closed once read (or with the panel); null: `halted` before its turn came. */
+const readInTab = (card: ListCard, halted: () => boolean): Promise<PageCapture | null> =>
   oneTab(async () => {
+    if (halted()) return null;
     const tab = await browser.tabs.create({ url: jobUrl(card.id), active: false });
+    const close = () => void browser.tabs.remove(tab.id!).catch(() => {}); // closed by the user meanwhile
+    addEventListener('pagehide', close);
     try {
       for (let t = 0; t < 20; t++) {
         await new Promise((r) => setTimeout(r, 1000));
@@ -105,7 +110,8 @@ const readInTab = (card: ListCard): Promise<PageCapture> =>
       }
       throw new Error(tr('Не нашёл описание на странице вакансии.', 'No description found on the vacancy’s page.'));
     } finally {
-      browser.tabs.remove(tab.id!).catch(() => {}); // closed by the user meanwhile
+      removeEventListener('pagehide', close);
+      close();
     }
   });
 
@@ -133,9 +139,11 @@ export function followList(tabId: number, own: () => string, tell: (s: ListState
     tell({ total: list.length, done: count('done'), failed: count('failed'), applied: count('applied'), working: count('working'), stopped, resting: Date.now() < restUntil, inTabs, error });
   };
 
-  /** Analysed before, or by the panel meanwhile. */
+  const halted = () => stopped || closed;
+
+  /** Analysed before, or by the panel meanwhile (again, too: the newer score). */
   const known = async () => {
-    const open = shown.filter((id) => !['done', 'working'].includes(jobs.get(id)!.status));
+    const open = shown.filter((id) => jobs.get(id)!.status !== 'working');
     if (!open.length) return;
     const found = await scoresOf(open.map(jobUrl));
     for (const id of open) {
@@ -146,9 +154,9 @@ export function followList(tabId: number, own: () => string, tell: (s: ListState
 
   const work = async (job: Job) => {
     job.status = 'working';
-    let page: PageCapture;
+    let page: PageCapture | null;
     try {
-      page = await (inTabs ? readInTab : readPublic)(job.card);
+      page = await (inTabs ? readInTab(job.card, halted) : readPublic(job.card));
     } catch (e) {
       // Not the vacancy's fault: it waits for the next try, or for the user's button.
       if (e instanceof Refused) {
@@ -160,6 +168,8 @@ export function followList(tabId: number, own: () => string, tell: (s: ListState
       if (job.status === 'failed') void logProblem('list vacancy not read', withDetails(new Error('no text on its page'), { expected: true }), { site: 'linkedin.com' });
       return;
     }
+    // Stopped while it was read: not paid for.
+    if (!page || halted()) return void (job.status = 'waiting');
     try {
       const made = await analyzeAhead(page);
       if ('error' in made) throw withDetails(new Error(made.error), { logged: true });
@@ -193,8 +203,12 @@ export function followList(tabId: number, own: () => string, tell: (s: ListState
           : j.status === 'working' ? [[id, { text: '…', tone: '' }]] : j.status === 'failed' ? [[id, { text: '?', tone: '' }]] : []));
       const cards = (await browser.scripting.executeScript({ target: { tabId }, func: readCards, args: [marks] }))[0]?.result ?? [];
       const fresh = cards.filter((c) => !jobs.has(c.id));
-      // "Applied" on the card: decided already, not paid for (in English only: another language's is analysed).
-      for (const card of fresh) jobs.set(card.id, { card, status: card.lines.includes('Applied') ? 'applied' : 'waiting', tries: 0 });
+      for (const card of cards) {
+        const j = jobs.get(card.id) ?? { card, status: 'waiting', tries: 0 };
+        // "Applied" on the card, also since it was first seen: decided already, not paid for (in English only: another language's is analysed).
+        if (j.status === 'waiting' && card.lines.includes('Applied')) j.status = 'applied';
+        jobs.set(card.id, j);
+      }
       shown = cards.map((c) => c.id);
       if (fresh.length) await known();
       const working = [...jobs.values()].filter((j) => j.status === 'working').length;

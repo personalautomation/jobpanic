@@ -6,6 +6,7 @@ import { locale, q, tr } from '../../shared/i18n.ts';
 import { ruleFile, toWindowsPath } from './config.ts';
 import { tailorDocx, type TailorResult } from './docx.ts';
 import { type RunFormat, cleanPositionTitle, plainTitle, standardTitle } from './docx-xml.ts';
+import { type Text, say } from '../../shared/config.ts';
 import { isNamed } from '../../shared/company.ts';
 import { readCvLines } from './cv-diff.ts';
 import { closeDocument } from './word.ts';
@@ -398,7 +399,7 @@ interface CvTailoringRules {
   aiTitleSuffixFormat?: RunFormat;
   renameTitles?: Record<CvTemplate, number>;
   /** What a vacancy may be about: `when` (a regex) is looked for in its keywords and position, `strengths` are ids whose "yes" counts too; the phrases of each template's master to make bold, as written there. */
-  boldThemes?: { name: string; when: string; strengths?: string[]; phrases: Record<CvTemplate, string[]> }[];
+  boldThemes?: { name: Text; when: string; strengths?: string[]; phrases: Record<CvTemplate, string[]> }[];
   /** For these templates: the index-th job title (from 1) becomes `title` when the position matches `when` (a regex). */
   deliveryTitle?: Record<CvTemplate, { index: number; title: string; when: string }>;
   /** For these templates: the first job titles become `titles` (an empty one stays) when the position matches `when`; when deliveryTitle matches too, its title becomes `delivery`; the summary that starts with `from` starts with `to`. */
@@ -455,7 +456,7 @@ export function boldFor(r: AnalysisResult, template: CvTemplate, position: strin
     })
     .filter((x) => x.weight >= 2)
     .sort((a, b) => b.weight - a.weight);
-  const items = top.flatMap(({ t }) => (t.phrases[template] ?? []).map((phrase) => ({ quality: t.name, phrase })));
+  const items = top.flatMap(({ t }) => (t.phrases[template] ?? []).map((phrase) => ({ quality: say(t.name), phrase })));
   return { byModel: false, items: items.filter((x, i) => items.findIndex((y) => y.phrase === x.phrase) === i) };
 }
 

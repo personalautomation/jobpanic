@@ -45,7 +45,7 @@
   the link changes), a form that comes into the folder (`placed` of `moveForms` / `saveForm`); at the start for the folders without it. The extension
   orders the links by `vacancyLinks` (`shared/urls.ts`): a copy without `mainUrl` starts with the first of `urls`.
 - Status: prepared (CV copy made), ready ("Принять все правки"), applied (user's "📨 Отклик отправлен"; it also closes every Explorer window showing the vacancy folder, matched by path, and saves and closes the copy if it is open in Word).
-- History list (☰ in the panel): an analysis made ahead for the Hirify queue and not shown yet is not listed (docs/hirify.md). Each row shows the cost of the application, i.e. all analyses of the vacancy
+- History list (☰ in the panel): an analysis made ahead (the Hirify queue, docs/hirify.md; LinkedIn's job search, docs/linkedin-list.md) and not shown yet is not listed. Each row shows the cost of the application, i.e. all analyses of the vacancy
   (every session in its application; a new analysis of a vacancy that has a folder joins it at once) plus their web searches for the original posting and chats in the browser (`companion/src/cost.ts`, prices in `shared/price.ts`:
   the API price from the response usage, list prices in the file; `≈` = claude -p's own API-equivalent estimate;
   saved as `costUsd` in the analysis's meta and web search (docs/storage.md), of those saved before 2026-12-27 the call without a price and the chats were read once from response.json and chat.json, `cost.json`; no cost shown when any part is unknown). Button

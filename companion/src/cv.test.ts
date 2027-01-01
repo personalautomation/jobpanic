@@ -42,7 +42,7 @@ describe('summaryIndustry (lines 7 to 9: q6, q7_crypto, q7_banking; confidence >
 });
 
 describe('boldFor (the phrases in bold, the most important first)', () => {
-  const theme = (name: string, when: string, strengths?: string[]) => ({ name, when, strengths, phrases: { pmo: [`${name} phrase`, 'shared'] } });
+  const theme = (name: string, when: string, strengths?: string[]) => ({ name: { ru: name, en: name }, when, strengths, phrases: { pmo: [`${name} phrase`, 'shared'] } });
   const rules = { summaryAnchors: {}, summaryClauses: {}, boldThemes: [theme('data', 'data'), theme('pharma', 'pharma', ['q6']), theme('AI', '\\bAI\\b'), theme('tools', 'jira')] };
   const of = (r: object, template = 'pmo', position = '') => boldFor({ answers: { q6: no, q8: no }, keywords: [], ...r } as unknown as AnalysisResult, template, position, rules);
   const highlights = [{ quality: 'AI', phrase: ' led an AI lab ' }, { quality: 'none', phrase: '' }];

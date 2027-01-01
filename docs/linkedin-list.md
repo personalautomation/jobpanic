@@ -12,6 +12,7 @@
   After a dozen or so LinkedIn answers 429 for a long while: tried again every 5 minutes, and the line offers "Open the
   vacancies in tabs": one background tab at a time, with the user's login, closed once read. Only on that click, for this
   panel: LinkedIn sees those views as the user's and may limit an account for automation.
+- A page without a description (a closed vacancy) fails that one only. "Stop" lets go also of those being read: only those already with the model are finished.
 - An error of the model (the key, a limit, the companion off) stops the list; "Go on" tries again.
 - Such an analysis is `ahead` (as the Hirify queue's, docs/hirify.md): in the handoff, the meta and the browser's row, off the
   dashboard and History until the panel shows it (`shownNow`: pressing ↻ on the opened vacancy, a repeat that costs nothing).

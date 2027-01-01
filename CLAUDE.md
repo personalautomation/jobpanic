@@ -6,7 +6,7 @@ will build the tailored resume and track applications. The plan with all decisio
 
 ## Privacy (published: PRIVACY.md, README, the options page, the manifest's description)
 JobPanic collects nothing and has no servers: data stays on the user's computer, and leaves it only for services the user set up
-(Claude, public ATS job lists, Hirify, the employers' pages, Gmail through Claude or, with an API key, the user's own Google login, Telegram through our own bridge). Whoever adds a new outside service or permission updates PRIVACY.md.
+(Claude, public ATS job lists, LinkedIn's public job pages, Hirify, the employers' pages, Gmail through Claude or, with an API key, the user's own Google login, Telegram through our own bridge). Whoever adds a new outside service or permission updates PRIVACY.md.
 
 ## What matters, and what does not (the user's rule, 2026-12-02; for writing and for reviews)
 A helper for one person, not a product: keep it simple, do not cover every corner case, least of all layered ones

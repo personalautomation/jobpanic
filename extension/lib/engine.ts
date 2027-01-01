@@ -21,7 +21,7 @@ import { once, oneByOne } from '../../shared/once.ts';
 import { rawCost, sumCosts } from '../../shared/price.ts';
 import { type Handoff, type MemoryEntry, processRaw } from '../../shared/handoff.ts';
 import { type Lang, getLang, setLang, tr } from '../../shared/i18n.ts';
-import { type Analysed, apartAddress, matchAddress, matchAnalysed, repeatByOf, tooShort } from '../../shared/match.ts';
+import { type Analysed, apartAddress, matchAddress, matchAnalysed, repeatByOf, pageKey, tooShort } from '../../shared/match.ts';
 import { addressOnly, findRepeat, collides, collisionRule, listRule, withCollision } from '../../shared/collision.ts';
 import { RULE_FILES, type Rules, buildPromptFrom, isRules } from '../../shared/prompt.ts';
 import { WEB_SCHEMA, WEB_SYSTEM, type WebAnswer, type WebSearch, type WebVacancy, webPrompt, webSearch } from '../../shared/source.ts';
@@ -201,7 +201,7 @@ async function analyze(s: Settings, page: PageCapture, sourceOf?: string, ahead?
 
 /** The panel may be reopened while the answer is on its way. */
 const analyzeOnce = (s: Settings, page: PageCapture, sourceOf?: string, ahead?: boolean) =>
-  once(['analyze', page.url, page.description, sourceOf, s.model, s.effort, getLang()], () => analyze(s, page, sourceOf, ahead));
+  once(['analyze', ...pageKey(page), sourceOf, s.model, s.effort, getLang()], () => analyze(s, page, sourceOf, ahead));
 
 /** An analysis the user sees now: one made ahead comes to the dashboard. Never in the way of showing it. */
 async function shown<T extends { clientId?: string; sessionId: string } | null | undefined>(a: T): Promise<T> {

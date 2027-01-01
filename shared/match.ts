@@ -57,6 +57,12 @@ export const apartAddress = (s: Pick<Analysed, 'url' | 'address' | 'apart'>) => 
 /** The links a vacancy's marks are kept and found by: without the address kept apart (another vacancy's too). */
 export const ownLinks = (urls: string[], apart?: string) => (apart ? urls.filter((u) => !sameLink(u, apart)) : urls);
 
+/** What makes two analyses on their way one paid call (`once`): a LinkedIn job by its id (its card's public page and the page open in the browser differ in text), another page by its address and text. */
+export const pageKey = (page: { url: string; description: string; source?: string }): string[] => {
+  const key = canonicalUrl(page.url);
+  return key.startsWith('linkedin:') && page.source !== 'selection' ? [key] : [page.url, page.description];
+};
+
 /** Analyses of this vacancy or similar ones, best first. */
 export function matchAnalysed(list: Iterable<Analysed>, page: { url: string; description: string; apart?: boolean }): Match[] {
   // A list's address never makes two vacancies one, nor does an analysis kept apart: only the text may.

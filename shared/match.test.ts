@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { matchAnalysed, tooShort } from './match.ts';
+import { matchAnalysed, pageKey, tooShort } from './match.ts';
 import { leavingLinkedIn } from './urls.ts';
 describe('tooShort: LinkedIn page before an external link', () => {
   it('names the Telegram link of lnkd.in instead of asking for a selection', () => {
@@ -26,4 +26,11 @@ describe('a short text of Hirify', () => {
     expect(matchAnalysed([saved], { url: 'https://hirify.me/jobs/1-a', description: text.repeat(4) })).toEqual([]);
     expect(matchAnalysed([{ ...saved, url: 'https://acme.com/jobs/1' }], { url: 'https://acme.com/jobs/1', description: text })).toEqual([]);
   });
+});
+
+it('pageKey: a LinkedIn job is one by its id, whatever page shows it; selected text and other pages by address and text', () => {
+  const list = { url: 'https://www.linkedin.com/jobs/search-results/?currentJobId=4012345678', description: 'a', source: 'linkedin' };
+  expect(pageKey(list)).toEqual(pageKey({ url: 'https://www.linkedin.com/jobs/view/4012345678', description: 'b', source: 'linkedin' }));
+  expect(pageKey({ ...list, source: 'selection' })).toEqual([list.url, 'a']);
+  expect(pageKey({ url: 'https://a.com/jobs', description: 'x' })).not.toEqual(pageKey({ url: 'https://a.com/jobs', description: 'y' }));
 });

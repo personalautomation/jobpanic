@@ -11,7 +11,7 @@ import { type UrlRule, canonicalUrl, withRole } from '../../../shared/urls.ts';
 import { namesGiven, type SentBefore, sentTo } from '../../../shared/company.ts';
 import { type ChatContext, type SavedTurn, isSavedTurn, mergeTurns, savedTurn } from '../../../shared/chat.ts';
 import { type Handoff, isHandoff, type MemoryEntry, processRaw } from '../../../shared/handoff.ts';
-import { type Match, type SeenMatch, matchAnalysed, ownLinks, repeatByOf, tooShort } from '../../../shared/match.ts';
+import { type Match, type SeenMatch, matchAnalysed, ownLinks, pageKey, repeatByOf, tooShort } from '../../../shared/match.ts';
 import { rawCost } from '../../../shared/price.ts';
 import { type PageCapture, buildPromptFrom } from '../../../shared/prompt.ts';
 import { errorText, messageOf } from '../../../shared/problems.ts';
@@ -215,7 +215,7 @@ async function analyzeOrRepeat(page: PageCapture, settings: Settings, { force, s
 
     // The panel may be closed and opened again while the answer is on its way.
     const { provider, model, effort } = settings;
-    return once(['analyze', page.url, page.description, sourceOf, provider, model, effort, getLang(), sessionsDir], async (): Promise<Analysed> => {
+    return once(['analyze', ...pageKey(page), sourceOf, provider, model, effort, getLang(), sessionsDir], async (): Promise<Analysed> => {
       const rules = await readRules(masterCvDirOf(settings));
       const { system, user } = buildPromptFrom(rules, page, getLang());
       const started = Date.now();

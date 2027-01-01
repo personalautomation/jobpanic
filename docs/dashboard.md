@@ -115,7 +115,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   reading only). The folder's name and the resume stay.
   When chats or contacts are linked, their latest 40 messages each go into the timeline by date, marked ✈ Telegram and the chat, as letters are ✉ Gmail (`lib/TelegramThreads.tsx`, `/sessions/:id/telegram/messages`,
   `telegramThreads`: getChatHistory, never a "read" mark; a contact's private chat by searchPublicChat), read on opening; one the mail check saved as a letter (docs/mail.md) is shown only as that letter.
-- A Hirify vacancy analysed ahead in the background and not shown in the Hirify window yet is not on the dashboard: its row says it was made ahead (`ahead`) and not shown (`shownAt`; `readDashboard` in engine.ts, docs/hirify.md).
+- A Hirify vacancy analysed ahead in the background and not shown in the Hirify window yet, or one of LinkedIn's job search not shown in the panel yet (docs/linkedin-list.md), is not on the dashboard: its row says it was made ahead (`ahead`) and not shown (`shownAt`; `readDashboard` in engine.ts, docs/hirify.md).
 - "💬 Разобрать фидбек (N)" right of "✉ Проверить почту" (the user's decisions, 2026-12-10), while disagreements with the model wait: in
   the panel or on the vacancy's page (the score's card, a question's justification, the q1 banner, "What they look for"; CLAUDE.md, "Rules for the report") the user
   selects text and right-clicks it (in the score's card on the job page too: the form then opens in the panel, `onScoreDisputed` in lib/score-on-page.ts); a form under it offers the part's three ready answers and a comment. Saved (`shared/feedback.ts`:
