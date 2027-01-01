@@ -4,7 +4,7 @@ import { ON_PHONE } from './platform.ts';
 import { logProblem } from './problems.ts';
 
 export const UNFINISHED = 'unfinished';
-const LONG = ['analyze', 'web', 'prepIn', 'answerIn', 'urlId', 'chat answer', 'forms'];
+const LONG = ['analyze', 'ahead', 'web', 'prepIn', 'answerIn', 'urlId', 'chat answer', 'forms'];
 const running = new Set<{ op: string; since: string }>();
 
 const save = async (): Promise<void> => {

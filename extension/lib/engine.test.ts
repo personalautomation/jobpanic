@@ -259,6 +259,40 @@ it('says when a paid answer could not be stored', async () => {
   expect(await analyze(page('https://a.com/1'))).toMatchObject({ data: { result: { vacancy: { title: 'PM' } } }, unsaved: true });
 });
 
+describe("a card of LinkedIn's job search, analysed ahead", () => {
+  const url = 'https://www.linkedin.com/jobs/view/4490035415';
+  const ahead = (p: PageCapture) => engine.handle({ op: 'ahead', page: p }) as Promise<any>;
+  const listed = async () => ((await engine.handle({ op: 'dashboard', refresh: false })) as any).analyses.length;
+  const inHistory = async () => ((await engine.handle({ op: 'history', refresh: false })) as any).rows.length;
+
+  it('is paid for once, gives its score by address, and is listed only once the user opens it', async () => {
+    apiReply = () => sse(JSON.stringify({ ...ANSWER, score: { value: 72, points: [], calculation: [] } }));
+    expect(await ahead(page(url))).toEqual({ score: 72 });
+    expect(await ahead(page(url))).toEqual({ score: 72 });
+    expect(apiCalls).toHaveLength(1);
+    expect(await engine.handle({ op: 'scores', urls: [url, `${url}6`] })).toEqual({ [url]: { score: 72 } });
+    expect([await listed(), await inHistory()]).toEqual([0, 0]);
+    expect((await recall(page('https://www.linkedin.com/jobs/search-results/?currentJobId=4490035415', words('beta')))).cached).toBe(true);
+    expect([await listed(), await inHistory()]).toEqual([1, 1]);
+    up = true;
+    await flushed();
+    expect(handoffs.map((h) => h.ahead)).toEqual([undefined]); // seen before it was sent: as any other
+  });
+
+  it('goes to the companion as made ahead while not opened', async () => {
+    up = true;
+    await ahead(page(url));
+    await flushed();
+    expect(handoffs.map((h) => h.ahead)).toEqual([true]);
+    expect(await listed()).toBe(0);
+  });
+
+  it('is left to the companion without an API key', async () => {
+    stored.settings = { ...stored.settings, provider: 'claude-cli' };
+    expect(await ahead(page(url))).toEqual({ useCompanion: '' });
+  });
+});
+
 describe('when the companion is back', () => {
   it('gets each queued analysis once; the repeat then has its session id, and still its clientId', async () => {
     const { data } = await analyze(page('https://a.com/1'));

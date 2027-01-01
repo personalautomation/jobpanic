@@ -21,7 +21,7 @@ import { once, oneByOne } from '../../shared/once.ts';
 import { rawCost, sumCosts } from '../../shared/price.ts';
 import { type Handoff, type MemoryEntry, processRaw } from '../../shared/handoff.ts';
 import { type Lang, getLang, setLang, tr } from '../../shared/i18n.ts';
-import { type Analysed, apartAddress, matchAnalysed, repeatByOf, tooShort } from '../../shared/match.ts';
+import { type Analysed, apartAddress, matchAddress, matchAnalysed, repeatByOf, tooShort } from '../../shared/match.ts';
 import { addressOnly, findRepeat, collides, collisionRule, listRule, withCollision } from '../../shared/collision.ts';
 import { RULE_FILES, type Rules, buildPromptFrom, isRules } from '../../shared/prompt.ts';
 import { WEB_SCHEMA, WEB_SYSTEM, type WebAnswer, type WebSearch, type WebVacancy, webPrompt, webSearch } from '../../shared/source.ts';
@@ -29,7 +29,7 @@ import { messageOf, withLog } from '../../shared/problems.ts';
 import { type UrlRule, canonicalUrl, hostOf, withRole } from '../../shared/urls.ts';
 import { URL_ID_SCHEMA, type UrlIdAnswer, type UrlIdReply, urlIdPrompt } from '../../shared/url-id.ts';
 import { analysisIds, type AnalyzeResponse, type Application, CompanionOffline, type HistoryData, type SavedVacancy, type SessionMeta, answerFormThere, askUrlIdThere, folders, pushSettings, request } from './companion.ts';
-import type { Analyzed, ChatQuestion, ChatReply, ChatState, Dashboard, DashboardReply, Checked, EngineRequest, History, KnownStatus, LocalAnswer, Refused, Saved } from './engine-client.ts';
+import type { AheadReply, Analyzed, CardScore, ChatQuestion, ChatReply, ChatState, Dashboard, DashboardReply, Checked, EngineRequest, History, KnownStatus, LocalAnswer, Refused, Saved } from './engine-client.ts';
 import type { PageCapture } from './extract.ts';
 import { logProblem, sendProblems, withDetails } from './problems.ts';
 import { type Settings, loadSettings } from './settings.ts';
@@ -102,8 +102,8 @@ async function settleCollision(s: Settings, old: { url: string; text: string }, 
 }
 
 /** Another role on a saved analysis's address (`apart`): its address is kept, but finds and joins nothing (matchAddress). */
-const entryOf = (item: Pick<Handoff, 'page' | 'at' | 'clientId' | 'apart'>, data: MemoryEntry['data']): MemoryEntry => ({
-  id: data.sessionId, clientId: item.clientId, url: canonicalUrl(item.page.url), address: item.page.url, ...(item.apart && { apart: true }), createdAt: item.at, description: item.page.description.trim(), data,
+const entryOf = (item: Pick<Handoff, 'page' | 'at' | 'clientId' | 'apart' | 'ahead'>, data: MemoryEntry['data']): MemoryEntry => ({
+  id: data.sessionId, clientId: item.clientId, url: canonicalUrl(item.page.url), address: item.page.url, ...(item.apart && { apart: true }), ...(item.ahead && { ahead: true }), createdAt: item.at, description: item.page.description.trim(), data,
 });
 
 /** Analyses whose collision is being settled: not sent before the rule and its cost are in (flush skips them). */
@@ -134,10 +134,10 @@ function sender(s: Settings, onText: (t: string) => void = () => {}) {
  */
 const refusal = (e: unknown) => (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError ? e.message : undefined);
 
-async function analyze(s: Settings, page: PageCapture, sourceOf?: string): Promise<Analyzed> {
+async function analyze(s: Settings, page: PageCapture, sourceOf?: string, ahead?: boolean): Promise<Analyzed> {
   const item: Handoff = {
     clientId: crypto.randomUUID(), at: '', lang: getLang(), page, system: '', user: '',
-    model: s.model, effort: s.effort, durationMs: 0, sourceOf,
+    model: s.model, effort: s.effort, durationMs: 0, sourceOf, ...(ahead && { ahead }),
   };
   const failed = async (error: string, e: unknown): Promise<Analyzed> => {
     await logProblem('analysis failed', e, { site: hostOf(page.url), sessionId: item.clientId });
@@ -200,8 +200,43 @@ async function analyze(s: Settings, page: PageCapture, sourceOf?: string): Promi
 }
 
 /** The panel may be reopened while the answer is on its way. */
-const analyzeOnce = (s: Settings, page: PageCapture, sourceOf?: string) =>
-  once(['analyze', page.url, page.description, sourceOf, s.model, s.effort, getLang()], () => analyze(s, page, sourceOf));
+const analyzeOnce = (s: Settings, page: PageCapture, sourceOf?: string, ahead?: boolean) =>
+  once(['analyze', page.url, page.description, sourceOf, s.model, s.effort, getLang()], () => analyze(s, page, sourceOf, ahead));
+
+/** An analysis the user sees now: one made ahead comes to the dashboard. Never in the way of showing it. */
+async function shown<T extends { clientId?: string; sessionId: string } | null | undefined>(a: T): Promise<T> {
+  if (a) await store.shownNow(a.sessionId).catch((e) => logProblem('analysis not marked shown', e, { sessionId: a.sessionId }));
+  return a;
+}
+
+// ---- A LinkedIn job search analysed ahead (lib/linkedin-list.ts)
+
+/** The scores of the vacancies at these addresses analysed before, by address; the newest analysis of each. */
+async function scores(urls: string[]): Promise<Record<string, CardScore>> {
+  const newest = new Map<string, Analysed>();
+  for (const r of await store.listVacancies()) {
+    const key = matchAddress(r) && canonicalUrl(matchAddress(r));
+    if (key && !(newest.get(key)?.createdAt! > r.createdAt)) newest.set(key, r);
+  }
+  const out: Record<string, CardScore> = {};
+  for (const url of urls) {
+    const row = newest.get(canonicalUrl(url));
+    const a = row && (await store.getAnswer(row.id));
+    if (a) out[url] = { score: a.result.score?.value };
+  }
+  return out;
+}
+
+/** One card's vacancy: known by its address or text, else analysed without being shown. */
+async function analyzeAhead(s: Settings, page: PageCapture): Promise<AheadReply> {
+  const known = await recall(page);
+  if (known) return { score: known.result.score?.value };
+  if (s.provider !== 'api' || !s.apiKey) return { useCompanion: '' };
+  const r = await analyzeOnce(s, page, undefined, true);
+  if (!('data' in r)) return r;
+  flushLater();
+  return { score: r.data.result.score?.value };
+}
 
 /** By the stable id: the analysis may get its session id while the search is on its way. */
 async function searchWebOnce(s: Settings, id: string, v: WebVacancy): Promise<WebSearch | Refused> {
@@ -356,7 +391,7 @@ async function check(s: Settings, page: PageCapture, since = ''): Promise<Checke
   await flush();
   const r = await companion<{ missing?: boolean; answer?: AnalyzeResponse }>(s, '/repeat', { page, settings: folders(s), since });
   if (!r) return { offline: true };
-  if (r.answer) return { answer: await withSource(r.answer) };
+  if (r.answer) return { answer: await withSource(await shown(r.answer)) };
   // Deleted from the log. An analysis still in the queue was never there: it is kept.
   // Never one found by its address alone (the companion does not answer it as a repeat): it is not deleted.
   const rows = await notQueued(store.listVacancies());
@@ -552,11 +587,11 @@ async function readHistory(s: Settings, refresh: boolean): Promise<History> {
     await flush();
     link = (await oneAtATime(() => fetchHistory(s))) ? 'ok' : 'offline';
   }
-  // Without the analyses made ahead for the Hirify queue and not shown yet: the companion's /history leaves them out (listSessions).
+  // Without the analyses made ahead and not shown yet (below the queued ones too): the companion's /history leaves them out (listSessions).
   const [saved, outbox, marks, searches] = await Promise.all([store.getHistory(), store.listOutbox(), store.listMarks(), store.listSearches()]);
   const webOf = new Map(searches.map((x) => [x.id, x.parts.web]));
   const known = new Set((saved?.rows ?? []).map((r) => r.clientId));
-  const rows = [...(saved?.rows ?? []).map((r) => ({ ...r })), ...outbox.filter((i) => !known.has(i.clientId)).map((i) => queuedRow(i, webOf.get(i.clientId)))].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const rows = [...(saved?.rows ?? []).map((r) => ({ ...r })), ...outbox.filter((i) => !known.has(i.clientId) && !(i.ahead && !i.error)).map((i) => queuedRow(i, webOf.get(i.clientId)))].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   for (const row of rows) {
     // Always: the applications can be newer than the rows (putApplications).
     const app = vacancyState(saved, rows, marks, row.id);
@@ -858,8 +893,11 @@ async function work(m: EngineRequest): Promise<unknown> {
   setLang(s.uiLanguage);
   return keepAwake<unknown>(() => {
     switch (m.op) {
-      case 'recall': return recall(m.page, m.since);
-      case 'analyze': return analyzeOnce(s, m.page, m.sourceOf);
+      case 'recall': return recall(m.page, m.since).then(shown);
+      // Joined to one on its way for its card: shown now.
+      case 'analyze': return analyzeOnce(s, m.page, m.sourceOf).then(async (r) => ('data' in r && (await shown(r.data)), r));
+      case 'ahead': return analyzeAhead(s, m.page);
+      case 'scores': return scores(m.urls);
       case 'save': return save(m.clientId);
       case 'check': return check(s, m.page, m.since);
       case 'problems': return oneAtATime(() => postProblems(s));

@@ -135,7 +135,7 @@ export type Analysed = { status: 200 | 400 | 500; body: { error?: string; sessio
 /**
  * The analysis of a page: a repeat from the log (no tokens) unless `force`, else the model's, saved as a session. Also the
  * Hirify queue prepared ahead (hirify-prepare.ts). */
-export async function analyzeVacancy(page: PageCapture, settings: Settings, opts: { force?: boolean; sourceOf?: string; since?: string; /** Made for the Hirify queue (meta.json). */ ahead?: boolean } = {}): Promise<Analysed> {
+export async function analyzeVacancy(page: PageCapture, settings: Settings, opts: { force?: boolean; sourceOf?: string; since?: string; /** Made for the Hirify queue or LinkedIn's job search (meta.json). */ ahead?: boolean } = {}): Promise<Analysed> {
   const r = await analyzeOrRepeat(page, settings, opts);
   // Asked by the user (a panel): one made ahead for the Hirify queue is shown now, wherever (a repeat, a call joined).
   if (!opts.ahead && r.body.sessionId) shownNow(sessionsDirOf(settings), r.body.sessionId);
@@ -254,7 +254,7 @@ async function analyzeOrRepeat(page: PageCapture, settings: Settings, { force, s
 
 export function analysisRoutes(app: Hono) {
   app.post('/analyze', async (c) => {
-    const { page, settings, force, sourceOf, since } = await c.req.json<{
+    const { page, settings, force, sourceOf, since, ahead } = await c.req.json<{
       page: PageCapture;
       settings: Settings;
       force?: boolean;
@@ -262,10 +262,12 @@ export function analysisRoutes(app: Hono) {
       sourceOf?: string;
       /** When that page's tab was opened: an analysis made before it is no repeat. */
       since?: string;
+      /** For a card of LinkedIn's job search, not shown to the user yet. */
+      ahead?: boolean;
     }>();
     if (!page) return c.json({ error: tr('Нет данных страницы.', 'No page data.') }, 400);
     if (!settings?.provider) return c.json({ error: tr('Нет настроек (settings.provider).', 'No settings (settings.provider).') }, 400);
-    const { body, status } = await analyzeVacancy(page, settings, { force, sourceOf, since });
+    const { body, status } = await analyzeVacancy(page, settings, { force, sourceOf, since, ahead });
     return c.json(body, status);
   });
 
@@ -351,6 +353,7 @@ export function analysisRoutes(app: Hono) {
         report: processed && renderReport(processed),
         // With the collision call's cost; an unknown cost stays unknown.
         costUsd: item.apart?.costUsd && cost != null ? cost + item.apart.costUsd : cost, apart,
+        ahead: item.ahead && !error, // a failed one stays in History, as of /analyze
         at: new Date(Math.min(Date.parse(item.at), started)),
       });
       id = saved.id;

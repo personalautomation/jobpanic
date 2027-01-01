@@ -34,7 +34,7 @@ export interface SessionMeta {
   costUsd?: number;
   /** The extension made this analysis itself; its id there, so that sending it twice saves it once. */
   clientId?: string;
-  /** Made ahead for the Hirify queue (hirify-prepare.ts): off the dashboard until shown (shown.json). */
+  /** Made ahead for the Hirify queue (hirify-prepare.ts) or LinkedIn's job search (the extension's linkedin-list.ts): off the dashboard until shown (shown.json). */
   ahead?: boolean;
   /** Another role on a saved analysis's address (a collision of ids, shared/collision.ts): its address joins nothing. */
   apart?: boolean;

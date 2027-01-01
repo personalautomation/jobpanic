@@ -28,6 +28,7 @@ import { Analysis, type LoadingStep, type Link, type State, type StateOf, appOf 
 import { FormsLine, PreparedLine, useForms } from './FormsLine.tsx';
 import { AttachCv } from './Lines.tsx';
 import { History } from './History.tsx';
+import { ListAhead } from './ListAhead.tsx';
 import { searchedSources, unfinishedSources } from './SourceBar.tsx';
 import { TAB_ID, panelTab, waitTabComplete } from './tab.ts';
 import { prepForUrl } from '../../../shared/form-prep.ts';
@@ -325,7 +326,7 @@ export default function App() {
         <BuildBadge />
         <nav>
           {TAB_ID && !ON_PHONE && state.kind === 'done' && (
-            <button title={tr('Заполнить форму на этой вкладке ответами для этой вакансии. Для полей, на которые ответов ещё нет, подготовлю их (один запрос к модели). Заполняются только пустые обязательные поля, зарплата, код страны телефона, образование, пол, ориентация, раса, статус ветерана и cover letter, у остальных появится кнопка «✍ Вставить»; сама форма не отправляется.', 'Fill in the form on this tab with the answers for this vacancy. For the fields without an answer yet, they are prepared first (one request to the model). Only the empty required fields, the pay, the phone’s country code, education, gender, orientation, race, veteran status and the cover letter are filled in, the others get a button “✍ Insert”; the form is never sent by itself.')} disabled={filling} onClick={() => void fillNow()}>
+            <button title={tr('Заполнить форму на этой вкладке ответами для этой вакансии. Для полей, на которые ответов ещё нет, подготовлю их (один запрос к модели). Заполняются только пустые обязательные поля, зарплата, адрес, дата начала работы, код страны телефона, образование, пол, ориентация, раса, статус ветерана и cover letter, у остальных появится кнопка «✍ Вставить»; сама форма не отправляется.', 'Fill in the form on this tab with the answers for this vacancy. For the fields without an answer yet, they are prepared first (one request to the model). Only the empty required fields, the pay, the address, the start date, the phone’s country code, education, gender, orientation, race, veteran status and the cover letter are filled in, the others get a button “✍ Insert”; the form is never sent by itself.')} disabled={filling} onClick={() => void fillNow()}>
               {/* U+FE0E: the plain sign, as the other buttons'; the emoji is wider. */}
               {filling ? '…' : '✍\uFE0E'}
             </button>
@@ -376,6 +377,7 @@ export default function App() {
         attach={state.kind === 'done' && state.link === 'ok' ? (why) => <AttachCv text={why} sessionId={state.data.sessionId} app={shownApp} onChange={(a) => setLive(state.data.sessionId, a)} /> : undefined}
       />
       <FormsLine forms={forms} error={formsError} />
+      {TAB_ID && !ON_PHONE && <ListAhead tabId={TAB_ID} own={analyzedUrl} />}
       {view === 'history' ? <History onApplied={onApplication} /> : view === 'mail' ? <Mail key={mailCheck} onChanged={onApplication} /> : (
         <>
           {revealed && <RevealedInfo o={revealed} linkShown={state.kind === 'done' && !!state.from?.byLink} />}

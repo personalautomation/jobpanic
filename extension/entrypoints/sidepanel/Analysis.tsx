@@ -25,6 +25,7 @@ import {
   strengthIds,
   visibleQuestions,
   warningOf,
+  scoreTone,
 } from '../../../shared/analysis.ts';
 import { config, notMineId } from '../../../shared/config.ts';
 import { tr } from '../../../shared/i18n.ts';
@@ -351,7 +352,6 @@ function Ring({ value, failed }: { value: number; failed: boolean }) {
   );
 }
 
-const toneOf = (value: number) => (value >= 60 ? 'yes' : value >= 40 ? 'maybe' : 'no');
 
 /**
  * The score on the vacancy's page (the user's request, 2026-12-17): the ring and its breakdown always open, in the page,
@@ -361,7 +361,7 @@ export function ScoreSummary({ score, failed }: { score: Score; failed: boolean 
   const value = clampPct(score.value);
   const points = pointsOf(score);
   const ring = (
-    <div className={`score-ring bare ${toneOf(value)}`}>
+    <div className={`score-ring bare ${scoreTone(value)}`}>
       <Ring value={value} failed={failed} />
       <span>{value}</span>
     </div>
@@ -401,7 +401,7 @@ type ShownPoint = Pick<ScorePoint, 'text'> & Partial<ScorePoint>;
 function ScoreRing({ url, score, failed, slot, decided }: { url: string; score: Score; failed: QuestionId[]; slot?: HTMLElement | null; decided?: boolean }) {
   const { id } = useContext(FeedbackAbout)!;
   const value = clampPct(score.value);
-  const tone = toneOf(value);
+  const tone = scoreTone(value);
   // In the side panel the card opened by itself goes onto the job page, beside the panel (lib/score-on-page.ts): here it
   // would cover the banners under the title. The Hirify window has its own place for it (`slot`).
   const onPage = !slot && !!TAB_ID && !decided && !ON_PHONE;

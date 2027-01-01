@@ -31,11 +31,13 @@ export interface Handoff {
   /** Another role on a saved analysis's address (a collision of ids, shared/collision.ts): kept apart, its address joining
    * nothing; with what the call about the existing record's id cost (the browser settled its rule). */
   apart?: { costUsd: number | null };
+  /** Made ahead for a card of LinkedIn's job search (extension/lib/linkedin-list.ts) and not shown to the user yet. */
+  ahead?: boolean;
 }
 
 /** A saved analysis as the extension keeps it: enough to find the repeat and show it. */
 export interface MemoryEntry extends Analysed {
-  /** Made ahead for the Hirify queue: off the dashboard until shown to the user (`shownAt`). */
+  /** Made ahead (the Hirify queue, LinkedIn's job search): off the dashboard until shown to the user (`shownAt`). */
   ahead?: boolean;
   shownAt?: string;
   data: PostProcessed & {
@@ -57,7 +59,7 @@ export function isHandoff(v: any): v is Handoff {
     typeof v?.clientId === 'string' && /^[\w-]{8,64}$/.test(v.clientId) && typeof v.at === 'string' && !Number.isNaN(Date.parse(v.at)) &&
     typeof v.page?.url === 'string' && typeof v.page.description === 'string' && typeof v.model === 'string' &&
     typeof v.system === 'string' && typeof v.user === 'string' && (v.raw !== undefined || typeof v.error === 'string') &&
-    (v.sourceOf === undefined || typeof v.sourceOf === 'string') &&
+    (v.sourceOf === undefined || typeof v.sourceOf === 'string') && (v.ahead === undefined || typeof v.ahead === 'boolean') &&
     (v.apart === undefined || (!!v.apart && typeof v.apart === 'object' && (v.apart.costUsd === null || typeof v.apart.costUsd === 'number'))) && (v.config === undefined || isConfig(v.config)) &&
     (v.rules === undefined || (typeof v.rules === 'object' && Object.entries(v.rules).every(([f, t]) => KNOWN_RULE_FILES.includes(f) && typeof t === 'string')))
   );

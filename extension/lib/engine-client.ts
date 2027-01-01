@@ -29,6 +29,9 @@ export type LocalAnswer = MemoryEntry['data'] & { clientId?: string; cached: boo
 export type Refused = { useCompanion: string };
 /** unsaved: the browser could not store it, so it is only in the panel and never reaches the companion. */
 export type Analyzed = { data: LocalAnswer; unsaved?: boolean } | { error: string } | Refused;
+/** A card of LinkedIn's job search: its vacancy's overall score (an older analysis has none). */
+export type CardScore = { score?: number };
+export type AheadReply = CardScore | { error: string } | Refused;
 /** sent: saved by the companion, but its answer went to another request. */
 export type Saved = { answer: AnalyzeResponse } | { offline: true } | { sent: true };
 /** missing: the analysis was deleted from the log, and now from the memory. */
@@ -81,6 +84,9 @@ export type EngineRequest =
   /** since: an analysis made before that is no repeat, here and in 'check'. */
   | { op: 'recall'; page: PageCapture; since?: string }
   | { op: 'analyze'; page: PageCapture; sourceOf?: string }
+  /** A card of LinkedIn's job search (lib/linkedin-list.ts): analysed unless known, not shown yet. */
+  | { op: 'ahead'; page: PageCapture }
+  | { op: 'scores'; urls: string[] }
   | { op: 'save'; clientId: string }
   | { op: 'check'; page: PageCapture; since?: string }
   | { op: 'sync' }
@@ -148,6 +154,8 @@ export const backgroundIsOld = () => ask<void>({ op: 'ping' }).then(() => false,
 // A broken memory must never stop an analysis: then it is simply not a repeat.
 export const recall = (page: PageCapture, since?: string) => ask<LocalAnswer | null>({ op: 'recall', page, since }).catch(() => null);
 export const analyzeDirect = (page: PageCapture, sourceOf?: string) => ask<Analyzed>({ op: 'analyze', page, sourceOf });
+export const analyzeAhead = (page: PageCapture) => ask<AheadReply>({ op: 'ahead', page });
+export const scoresOf = (urls: string[]) => ask<Record<string, CardScore>>({ op: 'scores', urls });
 export const saveDirect = (clientId: string) => ask<Saved>({ op: 'save', clientId });
 export const checkRepeat = (page: PageCapture, since?: string) => ask<Checked>({ op: 'check', page, since });
 export const searchBoards = (company: string, title: string) => ask<Candidate[]>({ op: 'boards', company, title });

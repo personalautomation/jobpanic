@@ -296,8 +296,8 @@ export const insteadOfBrowser = <T>(reason: string | undefined, call: Promise<T>
   });
 
 /** `since`: an analysis made before that is no repeat. */
-export const analyze = (s: Settings, page: PageCapture, force = false, sourceOf?: string, since?: string) =>
-  request<AnalyzeResponse>(s, '/analyze', { page, settings: s, force, sourceOf, since });
+export const analyze = (s: Settings, page: PageCapture, force = false, sourceOf?: string, since?: string, ahead?: boolean) =>
+  request<AnalyzeResponse>(s, '/analyze', { page, settings: s, force, sourceOf, since, ahead });
 
 /** Step 3 of the search for the original posting, by the companion (it saves the search to the session). */
 export const searchWebThere = (s: Settings, sessionId: string, vacancy: WebVacancy) =>

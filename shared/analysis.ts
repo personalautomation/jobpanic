@@ -209,6 +209,9 @@ export const LOW_CONFIDENCE = 70;
 export type Template = string;
 export type CvTemplate = string;
 
+/** The overall score's colour: the ring in the panel, the mark on a card of LinkedIn's search. */
+export const scoreTone = (value: number) => (value >= 60 ? 'yes' : value >= 40 ? 'maybe' : 'no');
+
 /** The filter whose "no" means the job is not mine at all (q1) said no. */
 export const notMineAtAll = (r: AnalysisResult): boolean => {
   const id = notMineId();

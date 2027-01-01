@@ -255,6 +255,18 @@ export const putShown = (shown: Record<string, string>) =>
     }),
   );
 
+/**
+ * One made ahead is shown to the user now (by session id or clientId): on the dashboard from here on. Still in the queue, it
+ * goes to the companion as any other analysis.
+ */
+export async function shownNow(id: string): Promise<void> {
+  const row = (await findRow(id)) as MemoryEntry | undefined;
+  if (!row?.ahead || row.shownAt) return;
+  await putShown({ [row.id]: new Date().toISOString() });
+  const { clientId } = row;
+  if (clientId) await tx('readwrite', (s) => then(s.outbox.get(clientId), (item?: Handoff) => item?.ahead && s.outbox.put({ ...item, ahead: undefined })));
+}
+
 /** Analyses deleted from the log. Their chats stay: they were paid for, and some may not be saved yet. */
 export async function forget(ids: string[]): Promise<void> {
   if (!ids.length) return;
