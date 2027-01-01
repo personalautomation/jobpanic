@@ -192,12 +192,12 @@ const newest = <T extends { at: string }>(list: T[]): T | undefined => [...list]
 /** An analysis belongs to the application that lists it, else has its address. The rest with one address and company are one vacancy. */
 export function vacancies({ applications, analyses, notes, costs = [], outcomes = {}, rounds = {} }: Source, now = Date.now()): Vacancy[] {
   const marks = { outcomes, rounds };
-  // The first application that lists the id, or has the address (as a search in their order would find).
+  // The first application that lists the id, or has the address (as a search in their order would find); one begun anew (`again`) before the one sent, whichever changed last.
   const byId = new Map<string, number>(); // the index of the first application that lists the id
   const byUrl = new Map<string, Application>();
   applications.forEach((a, i) => {
     for (const id of a.sessionIds) if (!byId.has(id)) byId.set(id, i);
-    for (const key of (a.urls ?? []).map(vacancyKey)) if (key && !byUrl.has(key)) byUrl.set(key, a); // a list's address has no key: it joins nothing
+    for (const key of (a.urls ?? []).map(vacancyKey)) if (key && (!byUrl.has(key) || (a.again && !byUrl.get(key)!.again))) byUrl.set(key, a); // a list's address has no key: it joins nothing
   });
   const listing = (id?: string) => (id ? byId.get(id) : undefined) ?? Infinity;
   const groups = new Map<Application, Analysis[]>(applications.map((a) => [a, []]));

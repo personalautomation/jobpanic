@@ -456,6 +456,26 @@ describe('switching the resume template', () => {
     expect(readApplication(sent)!.urls).toHaveLength(1);
   });
 
+  it('a new application: the original posting found for both ads, opened from it, is its own', async () => {
+    const at = (id: string, url: string, more: object = {}) => {
+      const dir = save(id);
+      setSessionDoc(dir, 'meta.json', { status: 'ok', createdAt: id, url, company: 'Acme', title: 'PM', ...more });
+      return dir;
+    };
+    const original = 'https://jobs.lever.co/acme/1';
+    const first = at('2026-11-27_151256_Acme_PM', 'https://www.linkedin.com/jobs/view/1');
+    setSessionDoc(first, 'source.json', { status: 'found', url: original, checkedAt: '' });
+    const sent = (await prepare(first)).folder;
+    setMark(sent, { kind: 'applied', value: true, at: '2026-11-27T15:14:29.976Z' });
+    const next = at('2027-01-01_221514_Acme_PM', 'https://www.linkedin.com/jobs/view/2');
+    setSessionDoc(next, 'source.json', { status: 'found', url: original, checkedAt: '' });
+    updateApplication(sent, (a) => void a.sessionIds.push(path.basename(next))); // as its text joins it
+    applyAgain({ sessionDir: next, rootDir, apps: listApplications(rootDir) });
+    const { folder } = await prepare(next);
+    expect(folder).not.toBe(sent);
+    expect(applicationOf(at('2027-01-01_222000_Acme_PM', original, { sourceOf: path.basename(next) }), rootDir)?.folder).toBe(folder);
+  });
+
   it('a new application: the clean position in the header, what the user chose of the vacancy; the one sent keeps a link and no analysis of the new one', async () => {
     const first = save('2026-11-27_151256_Acme_PM');
     const sent = (await prepare(first)).folder;

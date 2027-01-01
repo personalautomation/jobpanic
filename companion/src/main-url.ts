@@ -50,11 +50,12 @@ export function chooseMainUrl(app: Pick<Application, 'urls'>, pages: Page[], for
  * Lists the folder's original among its addresses, as a folder is found by them (applicationOf): that page, opened in
  * any way and analysed again, then joins this folder. A confirmed original's text was this vacancy's, so its address
  * is this one vacancy's (as a `sameText` repeat; `namesOneJob` guards only a link whose text differs). Not one another
- * folder has (two folders of one vacancy: the user joins them).
+ * folder has (two folders of one vacancy: the user joins them), but for the one sent before a new application (`again`):
+ * the original opened from the new one is the new one's.
  */
 export function listOriginal(folder: string, app: Application, url: string, apps?: ApplicationRef[]): void {
   const key = canonicalUrl(url);
-  if (!key || hasAddress({ folder, app }, key) || (apps ?? listApplications(path.dirname(folder))).some((a) => a.folder !== folder && hasAddress(a, key))) return;
+  if (!key || hasAddress({ folder, app }, key) || (apps ?? listApplications(path.dirname(folder))).some((a) => a.folder !== folder && hasAddress(a, key) && !(app.again && !a.app.again))) return;
   app.urls.push(url);
 }
 

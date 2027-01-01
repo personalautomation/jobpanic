@@ -382,10 +382,11 @@ it('a vacancy whose letters only are kept (no folder yet) is still to be decided
 
 it('an outcome kept by the address of two applications is of the one begun anew, not of the one sent', () => {
   const url = 'https://jobs.com/x';
+  // The one sent first: it was changed last (putApplications).
   const list = vacancies({
-    applications: [app({ folder: 'new', again: true, status: 'prepared', appliedAt: undefined, sessionIds: ['s2'], urls: [url] }), app({ urls: [url] })],
+    applications: [app({ urls: [url] }), app({ folder: 'new', again: true, status: 'prepared', appliedAt: undefined, sessionIds: ['s2'], urls: [url] })],
     analyses: [analysis('s1', 'Acme', { url }), analysis('s2', 'Acme', { url, createdAt: at(5) })],
     notes: {}, ...(mark('notMine', at(6), 's2', url) as object),
   }, now);
-  expect(list.map((v) => [v.ids, v.outcome])).toEqual([[['s2'], 'notMine'], [['s1'], undefined]]);
+  expect(list.map((v) => [v.ids, v.outcome])).toEqual([[['s1'], undefined], [['s2'], 'notMine']]);
 });
