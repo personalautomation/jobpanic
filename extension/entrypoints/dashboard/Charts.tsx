@@ -70,7 +70,7 @@ export function Funnel({ list, ...picking }: { list: Vacancy[] } & Picking) {
       const next = (v: Vacancy) => !!steps[i + 1]?.reached(v);
       const last = i === steps.length - 1;
       const received = (v: Vacancy) => step === 'sent' && receivedOnly(v);
-      const stillWhat = step === 'sent' ? tr('ждут ответа', 'waiting for an answer') : step === 'contact' ? tr('в переписке', 'in touch') : last ? tr('идёт процесс', 'in process') : tr('ждут следующего раунда', 'waiting for the next round');
+      const stillWhat = step === 'sent' ? tr('ждут ответа', 'waiting for an answer') : step === 'contact' ? tr('в переписке', 'in touch') : last ? tr('идёт процесс', 'in process') : tr('ждут этого или следующего раунда', 'waiting for this round or the next');
       return {
         key: `${step}${round ?? ''}`,
         label: round && round > 1 ? tr(`${round}-й раунд`, `Round ${round}`) : name[step],

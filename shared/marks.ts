@@ -145,7 +145,7 @@ type Marked = Pick<Markable, 'outcome' | 'rejectedAt' | 'appliedAt' | 'interview
  * When the company last refused or invited: a mark keeps its first letter's date, but the last letter decides between the two (invited,
  * refused, invited again: the user's decision, 2026-12-28), so it is read from the letters. '' without the mark (none, or taken back).
  */
-function lastOf(a: Marked, kind: 'rejected' | 'interview'): string {
+export function lastOf(a: Marked, kind: 'rejected' | 'interview'): string {
   const first = a[`${kind}At`];
   return first ? [first, ...(a.mail ?? []).filter((m) => m.kind === kind).map((m) => m.date)].sort().at(-1)! : '';
 }

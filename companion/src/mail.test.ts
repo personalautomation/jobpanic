@@ -740,8 +740,8 @@ it('reads a saved letter back, also when its text looks like its head', async ()
   expect(readLetter(ref!)).toEqual({ to: 'me@gmail.com', text });
   expect(readLetter({ id: 'none' })).toBeNull();
   // The files attached, without invitations, signatures and their pictures.
-  store().prepare('INSERT INTO letter_text (message_id, text) VALUES (?, ?)').run('files', '# PM\n\nFrom: a@b.c\nTo: me@gmail.com\nAttachments: invite.ics, image001.png, Offer, draft.pdf, CV.docx, CV.docx, smime.p7s, image_1_0da6\n\nHello\n');
-  expect(readLetter({ id: 'files' })).toEqual({ to: 'me@gmail.com', text: 'Hello', files: ['Offer, draft.pdf', 'CV.docx'] });
+  store().prepare('INSERT INTO letter_text (message_id, text) VALUES (?, ?)').run('files', '# PM\n\nFrom: a@b.c\nTo: me@gmail.com\nAttachments: invite.ics, Job Description, image001.png, CV.docx, CV.docx, smime.p7s, signature.asc, image_1_0da6\n\nHello\n');
+  expect(readLetter({ id: 'files' })).toEqual({ to: 'me@gmail.com', text: 'Hello', files: ['Job Description', 'CV.docx'] });
 });
 
 // ---- By hand (mail-link.ts)

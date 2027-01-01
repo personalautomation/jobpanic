@@ -4,7 +4,7 @@ import { type QuestionId, type Template, type Verdicts, appTemplate, failedFilte
 import { type UserConfig, config, notMineId } from '../../shared/config.ts';
 import { type Companies, namesGiven, sameCompany, shareCompany } from '../../shared/company.ts';
 import { type MailKind, type MailRef, TELEGRAM_CHAT } from '../../shared/mail.ts';
-import { meetingEnd, meetingsOf, nextMeeting, tookPlace } from './meetings.ts';
+import { meetingEnd, meetingsOf, nextMeeting } from './meetings.ts';
 import { sumCosts } from '../../shared/price.ts';
 import { hasWords } from '../../shared/similarity.ts';
 import { asksOf, writerOf, addressKey, emailsIn } from '../../shared/mail-address.ts';
@@ -12,7 +12,7 @@ import { type Note, mergeNotes } from '../../shared/notes.ts';
 import { matchAddress } from '../../shared/match.ts';
 import { hostOf, vacancyKey, vacancyLinks } from '../../shared/urls.ts';
 import type { Application, CostRow } from './companion.ts';
-import { type Outcome, type UserOutcome, lastInvite, outcomeNow, refusedNow } from '../../shared/marks.ts';
+import { type Outcome, type UserOutcome, lastInvite, lastOf, outcomeNow, refusedNow } from '../../shared/marks.ts';
 import { type UserMarks, outcomeOf, roundsOf } from './marks-of.ts';
 
 /**
@@ -288,6 +288,7 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
   const phase: Phase = interviewAt || byHand || meetings.length ? 'interview' : talked ? 'talk' : sent ? 'sent' : app && !app.noFolder ? 'draft' : failed.length ? 'unfit' : 'fits';
   const userOutcome = newest([browserOutcome, app?.outcome].filter((o) => !!o));
   const outcome = outcomeNow(app ?? {}, userOutcome, sent ? (appliedAt ?? mail[0]?.date) : undefined);
+  const endedAt = outcome && (outcome === 'rejected' ? lastOf(app!, 'rejected') : userOutcome!.at);
   const events: Vacancy['last'][] = [
     ...mail.map((m) => ({ at: m.date, what: m.kind, mine: writerOf(m) === 'me' })),
     // After the letters: of the same moment the mark's letter is named, with who wrote it.
@@ -342,8 +343,8 @@ function vacancy(analyses: Analysis[], notes: Note[], now: number, marks: UserMa
     phase,
     resolution,
     outcome,
-    // One set for a time is a round already (the user's decision, 2027-01-01: invited to the next = the one before is passed), unless it all ended before it.
-    rounds: phase === 'interview' ? Math.max(1, byHand, meetings.filter((m) => tookPlace(m, now) || (!outcome && !m.by)).length) : 0,
+    // One set for a time is a round already (the user's decision, 2027-01-01: invited to the next = the one before is passed), unless it all ended before it; a last day is none.
+    rounds: phase === 'interview' ? Math.max(1, byHand, meetings.filter((m) => m.held || (!m.by && (!endedAt || meetingEnd(m.time) < Date.parse(endedAt)))).length) : 0,
     ...(turn && { turn }),
     ...(reply && { reply }),
     ...(reply && lastLetter.step && { step: lastLetter.step }),

@@ -67,11 +67,9 @@ export function meetingsOf(mail: MailRef[], hand: HandMeeting[] = []): Meeting[]
       named: m.date,
     });
   }
-  return [...byTime.values(), ...hand.map((h) => ({ at: h.at, time: h.at, letterIds: [], hand: h.id, named: h.addedAt ?? h.at }))];
+  // One added by hand that a letter names too is one.
+  return [...byTime.values(), ...hand.filter((h) => !byTime.has(keyOf(h.at))).map((h) => ({ at: h.at, time: h.at, letterIds: [], hand: h.id, named: h.addedAt ?? h.at }))];
 }
-
-/** It took place: a letter says so, or its time (not a last day) has passed. */
-export const tookPlace = (m: Meeting, now: number): boolean => !!m.held || (!m.by && meetingEnd(m.time) < now);
 
 /** The interview ahead: of those not past nor held, the soonest. */
 export const nextMeeting = (list: Meeting[], now: number): Meeting | undefined =>

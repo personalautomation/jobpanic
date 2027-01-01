@@ -288,6 +288,10 @@ it('counts the rounds that took place or are set for a time, and keeps the move 
   // Not a last day, nor one ahead that a refusal or a cancellation took away.
   expect(one({ interviewAt: at(10), mail: [m(10, { at: at(12) }), m(16, { at: at(24), by: true })] }).rounds).toBe(1);
   expect(one({ interviewAt: at(10), rejectedAt: at(17), mail: [m(10, { at: at(12) }), m(16, { at: at(24) })] }).rounds).toBe(1);
+  // Nor once its time has passed.
+  expect(one({ interviewAt: at(10), rejectedAt: at(14), mail: [m(10, { at: at(12) }), m(13, { at: at(16) })] }).rounds).toBe(1);
+  // Added by hand and named by a letter: one.
+  expect(one({ mail: [m(16, { at: at(24) })], meetings: [{ id: 'a', at: at(24) }] }).rounds).toBe(1);
   expect(one({ interviewAt: at(10), mail: [m(10, { at: at(12) }), m(16, { at: at(24) }), m(17, { at: at(24), cancelled: true })] }).rounds).toBe(1);
   expect(one({ meetings: [{ id: 'a', at: at(11) }, { id: 'b', at: at(14) }] })).toMatchObject({ phase: 'interview', rounds: 2 });
   // Set before the rounds were counted: at least so many.

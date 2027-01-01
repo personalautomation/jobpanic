@@ -166,8 +166,8 @@ export interface SavedLetter {
  * timeline has their interviews), signatures, nor pictures, which are nearly always a signature's logos; each name once.
  */
 export const attachedFiles = (names: string): string[] =>
-  // A name may have a comma itself: the next one starts after an extension.
-  [...new Set(names.split(/(?<=\.\w{1,5}), /))].filter((n) => n && !/\.(ics|p7[sm]|png|jpe?g|gif|svg|webp|bmp)$/i.test(n) && !/^image[\w-]*$/i.test(n));
+  // A name with a comma is shown in two parts: where one ends cannot be told.
+  [...new Set(names.split(', '))].filter((n) => n && !/\.(ics|p7[sm]|asc|png|jpe?g|gif|svg|webp|bmp)$/i.test(n) && !/^image[\w-]*$/i.test(n));
 
 /** A letter whose vacancy or meaning is not certain: the user answers yes or no. */
 export interface MailQuestion {
