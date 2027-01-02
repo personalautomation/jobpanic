@@ -403,8 +403,6 @@ export function HirifyWindow() {
     const page = pageOf(item);
     // The vacancy's keys, as its outcome is kept by them.
     const keys = [page, ...(st?.kind === 'done' ? analysisIds(st.data) : [])];
-    // Put off before: "Later" counts over "read".
-    if (ofSent) void setLaterMark(keys, { title: item.title, url: page }, false).then(setLaterState).catch((e) => logProblem('Hirify later not saved', e));
     if (kind === 'duplicate' && st?.kind === 'done' && linkedByDuplicate(st.data, page)) {
       // A repeat from another page: that vacancy is the duplicate (unless sent), and Hirify's page becomes one of its addresses.
       const id = st.data.sessionId;
@@ -414,9 +412,9 @@ export function HirifyWindow() {
     } else if (!ofSent && (kind === 'duplicate' || kind === 'no' || kind === 'gone')) {
       void setOutcome(keys, kind === 'no' ? 'notMine' : kind, true).catch((e) => logProblem('Hirify outcome not saved', e));
     }
-    if (kind === 'later') {
-      // An attribute of the vacancy, by its keys, as its outcome.
-      void setLaterMark(keys, { title: item.title, url: page, ...(st?.kind === 'done' && { id: st.data.clientId ?? st.data.sessionId }) }, true)
+    // "Later": an attribute of the vacancy, by its keys, as its outcome; any other decision takes it off.
+    if (kind !== 'revealed') {
+      void setLaterMark(keys, { title: item.title, url: page, ...(st?.kind === 'done' && { id: st.data.clientId ?? st.data.sessionId }) }, kind === 'later')
         .then(setLaterState)
         .catch((e) => logProblem('Hirify later not saved', e));
     }
