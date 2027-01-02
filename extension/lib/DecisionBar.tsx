@@ -84,9 +84,17 @@ export function useHold({ ids, urls = [], reopen, tabId, site, active, known, ch
   return { held, free, later: () => setLater(true), recheck: useCallback(() => setTick((t) => t + 1), []) };
 }
 
+/** The page shown becomes one of the addresses of the vacancy analysed before; its application (null: no folder), stored in the browser's copy too. */
+export async function linkRepeat(id: string, url: string): Promise<Application | null> {
+  const { application } = await addAddress(await loadSettings(), id, url);
+  if (application) await storeApplication(application);
+  return application;
+}
+
 /**
  * "Дубль" of a repeat found by its text on another page (lib/likely.ts linkedByDuplicate; the user's decision, 2026-12-07):
- * the vacancy analysed before gets the outcome, and the page shown becomes one of its folder's addresses. Returns its
+ * the vacancy analysed before gets the outcome, and the page shown becomes one of its folder's addresses. Not for one sent
+ * already: the outcome would close its application (`linkRepeat` alone; the user's decision, 2027-01-02). Returns its
  * application, stored in the browser's copy too; null: not linked (no folder, no companion, or it failed).
  */
 export async function duplicateOfRepeat(keys: string[], id: string, url: string, online: boolean): Promise<Application | null> {
@@ -94,12 +102,7 @@ export async function duplicateOfRepeat(keys: string[], id: string, url: string,
   // Needs the companion: without it only the outcome is kept (not queued, P-5).
   if (!online) return null;
   // The outcome is set: a failed link is its own problem, not a failed "Дубль".
-  const a = await addAddress(await loadSettings(), id, url).then(
-    (r) => r.application,
-    (e) => (void logProblem('repeat address not linked', e), null),
-  );
-  if (a) await storeApplication(a);
-  return a;
+  return linkRepeat(id, url).catch((e) => (void logProblem('repeat address not linked', e), null));
 }
 
 /** The outcomes, while it is held. `urls`: the vacancy's pages, by which the browser's marks are kept too. */

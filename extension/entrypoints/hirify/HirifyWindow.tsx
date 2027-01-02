@@ -31,7 +31,7 @@ import { sentOf, useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { laterMarks, setLater as setLaterMark, setOutcome, userMarks } from '../../lib/duplicates.ts';
 import { highlight, quotesOf } from '../../lib/highlight.ts';
 import { useLang } from '../../lib/lang.ts';
-import { duplicateOfRepeat, useHold } from '../../lib/DecisionBar.tsx';
+import { duplicateOfRepeat, linkRepeat, useHold } from '../../lib/DecisionBar.tsx';
 import { logProblem, withDetails } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { Analysis, type State, appOf } from '../sidepanel/Analysis.tsx';
@@ -394,14 +394,23 @@ export function HirifyWindow() {
 
   const decide = (kind: Decision) => {
     if (!item || !items) return;
-    const next = record([item], kind);
+    const st = entries[itemKey(item)]?.state;
+    // "Дубль" of a vacancy sent already: no outcome, it would close the application sent (the user's decision, 2027-01-02); the item is only read.
+    const ofSent = kind === 'duplicate' && (!!shownVacancy?.sent || (st?.kind === 'done' && appOf(st, live)?.status === 'applied'));
+    const next = record([item], ofSent ? 'seen' : kind);
     if (kind === 'revealed') setApplyingTo(itemKey(item));
     // Shown on the dashboard and the vacancy's page too (stage "Duplicate", or "unfit").
-    const st = entries[itemKey(item)]?.state;
     const page = pageOf(item);
     // The vacancy's keys, as its outcome is kept by them.
     const keys = [page, ...(st?.kind === 'done' ? analysisIds(st.data) : [])];
-    if (kind === 'duplicate' && st?.kind === 'done' && linkedByDuplicate(st.data, page)) {
+    if (ofSent) {
+      if (st?.kind === 'done' && st.link === 'ok' && linkedByDuplicate(st.data, page)) {
+        const id = st.data.sessionId;
+        void linkRepeat(id, page)
+          .then((a) => a && setLiveMap((m) => ({ ...m, [id]: a })))
+          .catch((e) => logProblem('repeat address not linked', e));
+      }
+    } else if (kind === 'duplicate' && st?.kind === 'done' && linkedByDuplicate(st.data, page)) {
       // A repeat from another page: that vacancy is the duplicate, and Hirify's page becomes one of its addresses.
       const id = st.data.sessionId;
       void duplicateOfRepeat(keys, id, page, st.link === 'ok')

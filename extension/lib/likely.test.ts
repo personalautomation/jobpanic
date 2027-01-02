@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { AnalyzeResponse, Application } from './companion.ts';
 import type { Vacancy } from './dashboard.ts';
-import { likelyAction } from './likely.ts';
+import { canLinkToSent, likelyAction } from './likely.ts';
 
 const yes = { answer: 'yes', confidence: 90, justification: '' };
 const answers = (no?: string) => Object.fromEntries(['q1', 'q2', 'q3'].map((q) => [q, q === no ? { ...yes, answer: 'no' } : yes]));
@@ -50,4 +50,16 @@ it('suggests the outcome it has, then Дубль when sent or analysed before, �
   expect(likelyAction(d(), v({ outcome: 'offer' }), null, '', true)).toBeNull();
   expect(likelyAction(d(), v({ sent: true, appliedAt: '2026-12-08T10:05:00.000Z' }), null, '2026-12-08T10:00:00.000Z', true)).toBe('next');
   expect(likelyAction(d({ cached: true, sameUrl: true }), v({}), { status: 'prepared' } as Application, '', true)).toBe('gone');
+});
+
+it('offers «Дубль» of a vacancy sent only on another page of it, until that page is one of its addresses', () => {
+  const page = 'https://www.linkedin.com/jobs/view/4506141839/?trackingId=x';
+  const app = (o: Partial<Application> = {}) => ({ status: 'applied', urls: ['https://ats.rippling.com/acme/jobs/1'], ...o }) as Application;
+  const repeat = d({ cached: true, sameUrl: false });
+  expect(canLinkToSent(repeat, app(), page)).toBe(true);
+  expect(canLinkToSent(repeat, app({ urls: ['https://www.linkedin.com/jobs/view/4506141839/'] }), page)).toBe(false);
+  expect(canLinkToSent(repeat, app({ status: 'prepared' }), page)).toBe(false);
+  expect(canLinkToSent(repeat, null, page)).toBe(false);
+  expect(canLinkToSent(d({ cached: true, sameUrl: true }), app(), page)).toBe(false);
+  expect(canLinkToSent(d(), app(), page)).toBe(false);
 });

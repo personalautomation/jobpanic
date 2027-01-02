@@ -31,7 +31,7 @@ hold contacts. The contract (`api.hirify.me/api/agent/openapi.json`) leaves the 
   retelling, shown folded, and the text only when there is no original), shown and analysed, so the original posting found later is
   usually a repeat; above it Hirify's facts, skills and the salary against its market; on the right the side panel's `Analysis` (sidepanel/Analysis.tsx; a little wider; its score's card goes over the vacancy's top right corner, `scoreSlot`, the user's decision 2026-12-10), prepared by the companion ahead (below), with
   ← → through the queue. The user: the yellow "Hirify ↗" (`HirifySite`: its page on hirify.me, no reveal), "↗ Откликнуться" (= "Открыть оригинал", short to keep the row on one line) in the row of actions (`HirifyOriginal.tsx`; the reveal in the new tab, `original-job.ts`), "Дубль" (applied to already; also
-  kept as a duplicate, below),
+  kept as a duplicate, below; of a vacancy sent already only its address is linked and the item is read, docs/vacancies.md),
   "Не моё" or "Позже" ("Later": an attribute of the vacancy by its keys, as its outcome, `later` in lib/duplicates.ts and in the companion's database (`user-marks.ts`); the list «Отложенные» is made of them, each named by its analysis, without one by the title kept with the mark: the first line of the bot's message, a letter's subject). A vacancy the API does not know is read from its page by the companion (the bot's link, no cookies; `fromSite`): taken
   down only on Hirify's own word (410 "Job no longer available" for that id, or the page's banner «Подозрительная вакансия… сняли её с
   публикации»), the status `gone`, decided by itself and not shown (any other failure may be Hirify broken); a live page is analysed from its

@@ -6,6 +6,10 @@ import type { SentBefore } from '../../../shared/company.ts';
 import { tr } from '../../../shared/i18n.ts';
 import { type AnalyzeResponse, type Application } from '../../lib/companion.ts';
 import { ApplicationLink, CopyPath, ResumeChanges, answerLabel, fmtDate, statusLabel } from '../../lib/ApplicationInfo.tsx';
+import { useAction } from '../../lib/action.ts';
+import { linkRepeat } from '../../lib/DecisionBar.tsx';
+import { canLinkToSent } from '../../lib/likely.ts';
+import { OUTCOME } from '../../lib/stage.ts';
 import { logProblem } from '../../lib/problems.ts';
 import { type KnownStatus, knownStatus } from '../../lib/engine-client.ts';
 import { AppliedButton } from './Lines.tsx';
@@ -36,8 +40,32 @@ export function RepeatInfo({ d, v }: { d: AnalyzeResponse; /** That vacancy's ro
   );
 }
 
+/** "Дубль" of a vacancy sent already: the page shown becomes one of its addresses, its application goes on (lib/likely.ts canLinkToSent). */
+function LinkToSent({ id, url, onApp }: { id: string; url: string; onApp: (a: Application | null) => void }) {
+  const { busy, error, run } = useAction(id);
+  return (
+    <div className="sub">
+      <button
+        disabled={busy}
+        title={tr('Та же вакансия: привязать к ней эту страницу. Отклик не меняется', 'The same vacancy: link this page to it. The application does not change')}
+        onClick={() => void run('repeat address not linked', async () => { const a = await linkRepeat(id, url); if (a) onApp(a); })}
+      >
+        {OUTCOME.duplicate.icon} {OUTCOME.duplicate.label()}
+      </button>
+      {error && <div className="small">{error}</div>}
+    </div>
+  );
+}
+
 /** What we know from before: same vacancy analysed earlier, its folder and application status. */
-export function PreviousBanner({ d, app, v }: { d: AnalyzeResponse; app: Application | null; v: Vacancy | null | undefined }) {
+export function PreviousBanner({ d, app, v, url, onApp }: {
+  d: AnalyzeResponse;
+  app: Application | null;
+  v: Vacancy | null | undefined;
+  /** The page shown, in the side panel only: the Hirify window has its own "Дубль". */
+  url?: string;
+  onApp: (a: Application | null) => void;
+}) {
   const p = d.previous;
   const similar = p.matches.filter((m) => !m.same);
   const otherSource = d.cached && d.cachedBy?.sameUrl === false;
@@ -57,6 +85,7 @@ export function PreviousBanner({ d, app, v }: { d: AnalyzeResponse; app: Applica
         </div>
       )}
       <RepeatInfo d={d} v={v} />
+      {url && canLinkToSent(d, app, url) && <LinkToSent key={`${d.sessionId} ${url}`} id={d.sessionId} url={url} onApp={onApp} />}
       {similar.length > 0 && (
         <div className="sub">
           {tr('Похожие вакансии (считаются другими: анализы и папки откликов у них отдельные)', 'Similar vacancies (they count as different: their analyses and application folders are separate)')}:

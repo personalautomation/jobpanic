@@ -199,7 +199,7 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
       </section>
       {/* Only for a vacancy already in work when analysed; its status line follows the buttons below. */}
       {linked ? (
-        <PreviousBanner d={d} app={d.previous?.application ? app : null} v={v} />
+        <PreviousBanner d={d} app={d.previous?.application ? app : null} v={v} url={TAB_ID ? state.page.url : undefined} onApp={setApp} />
       ) : (
         // No status from the browser's memory: it may be old. It and the actions come with the companion.
         <div className={`banner small ${contacting ? 'info' : 'warn'}`}>

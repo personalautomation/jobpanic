@@ -2,7 +2,7 @@
 // in the panel's outcomes, its q8 resume link, and the Hirify window's row of actions.
 import { failedFilters } from '../../shared/analysis.ts';
 import { ownLinks } from '../../shared/match.ts';
-import { namesOneJob } from '../../shared/urls.ts';
+import { canonicalUrl, namesOneJob } from '../../shared/urls.ts';
 import type { AnalyzeResponse, Application } from './companion.ts';
 import type { Vacancy } from './dashboard.ts';
 
@@ -13,6 +13,13 @@ export type Likely = 'duplicate' | 'notMine' | 'gone' | 'broken' | 'apply' | 'ne
 // Not when the page is an address kept apart (another vacancy's too).
 export const linkedByDuplicate = (d: AnalyzeResponse, url: string): boolean =>
   !!d.cached && d.cachedBy?.sameUrl === false && namesOneJob(url) && ownLinks([url], d.apart).length > 0;
+
+/**
+ * "Дубль" in the panel's banner: the page shown is another page of a vacancy sent already, not among its addresses yet. It only
+ * links the address (the user's decision, 2027-01-02): the outcome would close the application sent.
+ */
+export const canLinkToSent = (d: AnalyzeResponse, app: Application | null, url: string): boolean =>
+  app?.status === 'applied' && linkedByDuplicate(d, url) && !app.urls?.some((u) => canonicalUrl(u) === canonicalUrl(url));
 
 /**
  * `v`: the vacancy's row in the browser, `app`: its application, `shownAt`: when this panel or window showed the analysis. The user's
