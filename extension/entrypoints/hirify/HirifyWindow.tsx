@@ -272,8 +272,8 @@ export function HirifyWindow() {
     }
   };
 
-  /** The decision on vacancies of the queue, kept until their message is marked read. */
-  const record = (list: QueueItem[], kind: Decision) => {
+  /** The decision on vacancies of the queue, kept until their message is marked read. `asRead`: kept as read, whatever the window shows ("Дубль" of a vacancy sent: no outcome of its own). */
+  const record = (list: QueueItem[], kind: Decision, asRead = kind === 'seen') => {
     // The reveal does not take the place of a decision made before it.
     const fresh = list.filter((i) => !(kind === 'revealed' && now.current.decided[itemKey(i)]));
     if (!fresh.length) return now.current.decided;
@@ -282,7 +282,7 @@ export function HirifyWindow() {
     now.current = { ...now.current, decided: next };
     setDecided(next);
     // "Read" is the only decision of the window's own (the others are the vacancy's attributes, set by `decide`).
-    if (kind === 'seen') {
+    if (asRead) {
       void loadSettings().then((s) => addHirifySeen(s, fresh.map(itemKey))).catch((e) => logProblem('Hirify queue: read not kept', e));
       void keepPassed(fresh.map((i) => i.slug)).catch((e) => logProblem('Hirify queue: passed not kept', e));
     }
@@ -395,15 +395,17 @@ export function HirifyWindow() {
   const decide = (kind: Decision) => {
     if (!item || !items) return;
     const st = entries[itemKey(item)]?.state;
-    // "Дубль" of a vacancy sent already: no outcome, it would close the application sent (the user's decision, 2027-01-02); the item is only read.
+    // "Дубль" of a vacancy sent already: no outcome, it would close the application sent (the user's decision, 2027-01-02); the item is kept as read.
     const ofSent = kind === 'duplicate' && (!!shownVacancy?.sent || (st?.kind === 'done' && appOf(st, live)?.status === 'applied'));
-    const next = record([item], ofSent ? 'seen' : kind);
+    const next = record([item], kind, ofSent || kind === 'seen');
     if (kind === 'revealed') setApplyingTo(itemKey(item));
     // Shown on the dashboard and the vacancy's page too (stage "Duplicate", or "unfit").
     const page = pageOf(item);
     // The vacancy's keys, as its outcome is kept by them.
     const keys = [page, ...(st?.kind === 'done' ? analysisIds(st.data) : [])];
     if (ofSent) {
+      // Put off before: "Later" counts over "read".
+      void setLaterMark(keys, { title: item.title, url: page }, false).then(setLaterState).catch((e) => logProblem('Hirify later not saved', e));
       if (st?.kind === 'done' && st.link === 'ok' && linkedByDuplicate(st.data, page)) {
         const id = st.data.sessionId;
         void linkRepeat(id, page)

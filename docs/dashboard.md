@@ -14,7 +14,7 @@ the start and when the user comes back, and `/mail/questions` (no check, nothing
   The site under the position is the main link's (`links`, the main first; the search looks in them too, and in e-mail addresses (`foundBy`: the vacancy's, those in its analyses' texts, those that wrote its letters; also in «Дубликат»)); the "Site" share keeps where it was found (`site`).
 - "Дубль" (the user's decision, 2026-12-02: it fits, but an application was sent before, so nothing to do): set in the Hirify window or
   on the vacancy's page (a toggle until it is sent), an outcome kept as the others are (below: the folder, else the browser by the vacancy's canonical addresses and analysis ids; a repeat found by its text has another address); the row is grey with
-  the outcome `duplicate`, no todo and no buttons to apply in its row, unless the vacancy was sent after it (the vacancy's page keeps them: below).
+  the outcome `duplicate`, no todo and no buttons to apply in its row, unless the vacancy was sent after it (the vacancy's page keeps them: below). Of a repeat of a vacancy sent already it is no outcome: only the page's address is linked (docs/vacancies.md).
 - The vacancy's page (its layout, the user's decision, 2026-12-17): a header with the title and, to its right, the state; under it the
   main link, the folder's path and the addresses; one row of actions in three groups — the next step (📄 Резюме filled, ↗ Откликнуться,
   📨 Откликнулся, the two switches below), what opens elsewhere as quiet links (📂 Папка, Hirify ↗, Продолжить в Claude, 💬 Чат), and

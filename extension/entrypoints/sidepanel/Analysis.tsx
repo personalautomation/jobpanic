@@ -1,7 +1,7 @@
 import { TelegramSend } from '../../lib/TelegramSend.tsx';
 import { VacancyId } from '../../lib/VacancyId.tsx';
 import { useVacancyStates } from '../../lib/vacancy-state.tsx';
-import { likelyAction } from '../../lib/likely.ts';
+import { canLinkToSent, likelyAction } from '../../lib/likely.ts';
 import { Fragment, type ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -41,7 +41,7 @@ import { type OpenedFrom } from '../../lib/source.ts';
 import { HirifyOriginal } from '../../lib/HirifyOriginal.tsx';
 import { CopyPath } from '../../lib/ApplicationInfo.tsx';
 import { AppliedButton, AcceptButton, CopyButton, CopyCvPathButton, CvLine, Line } from './Lines.tsx';
-import { OfflineStatus, PreviousBanner, RepeatInfo, SentToCompany } from './Banners.tsx';
+import { LinkToSent, OfflineStatus, PreviousBanner, RepeatInfo, SentToCompany } from './Banners.tsx';
 import { SourceBar } from './SourceBar.tsx';
 import { TAB_ID } from './tab.ts';
 import { onScoreDisputed, scoreOnPage } from '../../lib/score-on-page.ts';
@@ -199,7 +199,11 @@ export function Analysis({ state, onForce, live, setLive, stateOf, noOriginal, a
       </section>
       {/* Only for a vacancy already in work when analysed; its status line follows the buttons below. */}
       {linked ? (
-        <PreviousBanner d={d} app={d.previous?.application ? app : null} v={v} url={TAB_ID ? state.page.url : undefined} onApp={setApp} />
+        <PreviousBanner d={d} app={d.previous?.application ? app : null} v={v}
+          // In the side panel only: the Hirify window has its own "Дубль". By the application as it is now: it may be sent from this panel.
+          link={TAB_ID && canLinkToSent(d, app, state.page.url)
+            ? <LinkToSent key={`${d.sessionId} ${state.page.url}`} id={d.sessionId} url={state.page.url} likely={likelyAction(d, v, app, state.at, archived) === 'duplicate'} onApp={setApp} />
+            : null} />
       ) : (
         // No status from the browser's memory: it may be old. It and the actions come with the companion.
         <div className={`banner small ${contacting ? 'info' : 'warn'}`}>
