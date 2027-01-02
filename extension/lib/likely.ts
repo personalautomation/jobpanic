@@ -2,7 +2,7 @@
 // in the panel's outcomes, its q8 resume link, and the Hirify window's row of actions.
 import { failedFilters } from '../../shared/analysis.ts';
 import { ownLinks } from '../../shared/match.ts';
-import { canonicalUrl, namesOneJob } from '../../shared/urls.ts';
+import { namesOneJob, sameLink } from '../../shared/urls.ts';
 import type { AnalyzeResponse, Application } from './companion.ts';
 import type { Vacancy } from './dashboard.ts';
 
@@ -19,7 +19,7 @@ export const linkedByDuplicate = (d: AnalyzeResponse, url: string): boolean =>
  * links the address (the user's decision, 2027-01-02): the outcome would close the application sent.
  */
 export const canLinkToSent = (d: AnalyzeResponse, app: Application | null, url: string): boolean =>
-  app?.status === 'applied' && linkedByDuplicate(d, url) && !app.urls?.some((u) => canonicalUrl(u) === canonicalUrl(url));
+  app?.status === 'applied' && linkedByDuplicate(d, url) && !app.urls?.some((u) => sameLink(u, url));
 
 /**
  * `v`: the vacancy's row in the browser, `app`: its application, `shownAt`: when this panel or window showed the analysis. The user's

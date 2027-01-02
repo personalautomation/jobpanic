@@ -84,8 +84,8 @@ export function useHold({ ids, urls = [], reopen, tabId, site, active, known, ch
   return { held, free, later: () => setLater(true), recheck: useCallback(() => setTick((t) => t + 1), []) };
 }
 
-/** The page shown becomes one of the addresses of the vacancy analysed before; its application (null: no folder), stored in the browser's copy too. */
-export async function linkRepeat(id: string, url: string): Promise<Application | null> {
+/** `url` becomes one of the vacancy's addresses; its application (null: no folder), stored in the browser's copy too. */
+export async function linkAddress(id: string, url: string): Promise<Application | null> {
   const { application } = await addAddress(await loadSettings(), id, url);
   if (application) await storeApplication(application);
   return application;
@@ -93,16 +93,16 @@ export async function linkRepeat(id: string, url: string): Promise<Application |
 
 /**
  * "Дубль" of a repeat found by its text on another page (lib/likely.ts linkedByDuplicate; the user's decision, 2026-12-07):
- * the vacancy analysed before gets the outcome, and the page shown becomes one of its folder's addresses. Not for one sent
- * already: the outcome would close its application (`linkRepeat` alone; the user's decision, 2027-01-02). Returns its
+ * the vacancy analysed before gets the outcome, and the page shown becomes one of its folder's addresses. `sent`: one sent
+ * already is only linked: the outcome would close its application (the user's decision, 2027-01-02). Returns its
  * application, stored in the browser's copy too; null: not linked (no folder, no companion, or it failed).
  */
-export async function duplicateOfRepeat(keys: string[], id: string, url: string, online: boolean): Promise<Application | null> {
-  await setOutcome(keys, 'duplicate', true);
+export async function duplicateOfRepeat(keys: string[], id: string, url: string, online: boolean, sent = false): Promise<Application | null> {
+  if (!sent) await setOutcome(keys, 'duplicate', true);
   // Needs the companion: without it only the outcome is kept (not queued, P-5).
   if (!online) return null;
   // The outcome is set: a failed link is its own problem, not a failed "Дубль".
-  return linkRepeat(id, url).catch((e) => (void logProblem('repeat address not linked', e), null));
+  return linkAddress(id, url).catch((e) => (void logProblem('repeat address not linked', e), null));
 }
 
 /** The outcomes, while it is held. `urls`: the vacancy's pages, by which the browser's marks are kept too. */

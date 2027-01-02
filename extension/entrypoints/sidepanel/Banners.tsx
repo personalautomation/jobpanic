@@ -7,7 +7,7 @@ import { tr } from '../../../shared/i18n.ts';
 import { type AnalyzeResponse, type Application } from '../../lib/companion.ts';
 import { ApplicationLink, CopyPath, ResumeChanges, answerLabel, fmtDate, statusLabel } from '../../lib/ApplicationInfo.tsx';
 import { useAction } from '../../lib/action.ts';
-import { linkRepeat } from '../../lib/DecisionBar.tsx';
+import { linkAddress } from '../../lib/DecisionBar.tsx';
 import { OUTCOME } from '../../lib/stage.ts';
 import { logProblem } from '../../lib/problems.ts';
 import { type KnownStatus, knownStatus } from '../../lib/engine-client.ts';
@@ -48,7 +48,7 @@ export function LinkToSent({ id, url, likely, onApp }: { id: string; url: string
         className={likely ? 'pulse' : undefined}
         disabled={busy}
         title={tr('Та же вакансия: привязать к ней эту страницу. Отклик не меняется', 'The same vacancy: link this page to it. The application does not change')}
-        onClick={() => void run('repeat address not linked', async () => { const a = await linkRepeat(id, url); if (a) onApp(a); })}
+        onClick={() => void run('repeat address not linked', async () => { const a = await linkAddress(id, url); if (a) onApp(a); })}
       >
         {OUTCOME.duplicate.icon} {OUTCOME.duplicate.label()}
       </button>

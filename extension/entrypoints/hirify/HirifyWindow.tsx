@@ -31,7 +31,7 @@ import { sentOf, useVacancyStates } from '../../lib/vacancy-state.tsx';
 import { laterMarks, setLater as setLaterMark, setOutcome, userMarks } from '../../lib/duplicates.ts';
 import { highlight, quotesOf } from '../../lib/highlight.ts';
 import { useLang } from '../../lib/lang.ts';
-import { duplicateOfRepeat, linkRepeat, useHold } from '../../lib/DecisionBar.tsx';
+import { duplicateOfRepeat, useHold } from '../../lib/DecisionBar.tsx';
 import { logProblem, withDetails } from '../../lib/problems.ts';
 import { loadSettings } from '../../lib/settings.ts';
 import { Analysis, type State, appOf } from '../sidepanel/Analysis.tsx';
@@ -273,7 +273,7 @@ export function HirifyWindow() {
   };
 
   /** The decision on vacancies of the queue, kept until their message is marked read. `asRead`: kept as read, whatever the window shows ("Дубль" of a vacancy sent: no outcome of its own). */
-  const record = (list: QueueItem[], kind: Decision, asRead = kind === 'seen') => {
+  const record = (list: QueueItem[], kind: Decision, asRead = false) => {
     // The reveal does not take the place of a decision made before it.
     const fresh = list.filter((i) => !(kind === 'revealed' && now.current.decided[itemKey(i)]));
     if (!fresh.length) return now.current.decided;
@@ -282,7 +282,7 @@ export function HirifyWindow() {
     now.current = { ...now.current, decided: next };
     setDecided(next);
     // "Read" is the only decision of the window's own (the others are the vacancy's attributes, set by `decide`).
-    if (asRead) {
+    if (asRead || kind === 'seen') {
       void loadSettings().then((s) => addHirifySeen(s, fresh.map(itemKey))).catch((e) => logProblem('Hirify queue: read not kept', e));
       void keepPassed(fresh.map((i) => i.slug)).catch((e) => logProblem('Hirify queue: passed not kept', e));
     }
@@ -394,31 +394,24 @@ export function HirifyWindow() {
 
   const decide = (kind: Decision) => {
     if (!item || !items) return;
-    const st = entries[itemKey(item)]?.state;
+    const st = shownState;
     // "Дубль" of a vacancy sent already: no outcome, it would close the application sent (the user's decision, 2027-01-02); the item is kept as read.
-    const ofSent = kind === 'duplicate' && (!!shownVacancy?.sent || (st?.kind === 'done' && appOf(st, live)?.status === 'applied'));
-    const next = record([item], kind, ofSent || kind === 'seen');
+    const ofSent = kind === 'duplicate' && (shownVacancy?.sent || shownApp?.status === 'applied');
+    const next = record([item], kind, ofSent);
     if (kind === 'revealed') setApplyingTo(itemKey(item));
     // Shown on the dashboard and the vacancy's page too (stage "Duplicate", or "unfit").
     const page = pageOf(item);
     // The vacancy's keys, as its outcome is kept by them.
     const keys = [page, ...(st?.kind === 'done' ? analysisIds(st.data) : [])];
-    if (ofSent) {
-      // Put off before: "Later" counts over "read".
-      void setLaterMark(keys, { title: item.title, url: page }, false).then(setLaterState).catch((e) => logProblem('Hirify later not saved', e));
-      if (st?.kind === 'done' && st.link === 'ok' && linkedByDuplicate(st.data, page)) {
-        const id = st.data.sessionId;
-        void linkRepeat(id, page)
-          .then((a) => a && setLiveMap((m) => ({ ...m, [id]: a })))
-          .catch((e) => logProblem('repeat address not linked', e));
-      }
-    } else if (kind === 'duplicate' && st?.kind === 'done' && linkedByDuplicate(st.data, page)) {
-      // A repeat from another page: that vacancy is the duplicate, and Hirify's page becomes one of its addresses.
+    // Put off before: "Later" counts over "read".
+    if (ofSent) void setLaterMark(keys, { title: item.title, url: page }, false).then(setLaterState).catch((e) => logProblem('Hirify later not saved', e));
+    if (kind === 'duplicate' && st?.kind === 'done' && linkedByDuplicate(st.data, page)) {
+      // A repeat from another page: that vacancy is the duplicate (unless sent), and Hirify's page becomes one of its addresses.
       const id = st.data.sessionId;
-      void duplicateOfRepeat(keys, id, page, st.link === 'ok')
+      void duplicateOfRepeat(keys, id, page, st.link === 'ok', ofSent)
         .then((a) => a && setLiveMap((m) => ({ ...m, [id]: a })))
         .catch((e) => logProblem('repeat not marked a duplicate', e));
-    } else if (kind === 'duplicate' || kind === 'no' || kind === 'gone') {
+    } else if (!ofSent && (kind === 'duplicate' || kind === 'no' || kind === 'gone')) {
       void setOutcome(keys, kind === 'no' ? 'notMine' : kind, true).catch((e) => logProblem('Hirify outcome not saved', e));
     }
     if (kind === 'later') {

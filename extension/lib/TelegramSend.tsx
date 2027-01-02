@@ -7,7 +7,8 @@ import { hostOf, onCompanySite } from '../../shared/urls.ts';
 import { backAfterSent } from './hirify-back.ts';
 import { useAction } from './action.ts';
 import { fmtDate } from './ApplicationInfo.tsx';
-import { type Application, addAddress, emailDraft, emailSend, emailWith, telegramContacts, telegramSend } from './companion.ts';
+import { type Application, emailDraft, emailSend, emailWith, telegramContacts, telegramSend } from './companion.ts';
+import { linkAddress } from './DecisionBar.tsx';
 import { storeApplication } from './engine-client.ts';
 import { MailError } from './GmailHint.tsx';
 import { logProblem } from './problems.ts';
@@ -49,8 +50,7 @@ function CompanyLink({ sessionId, link, onAdded }: { sessionId: string; link: st
   const add = () => run('company link not added', async () => {
     const given = url.trim();
     if (!onCompanySite(given)) throw new Error(tr('Это не похоже на страницу одной вакансии на сайте компании.', 'This does not look like the page of one vacancy on the company’s site.'));
-    const { application } = await addAddress(await loadSettings(), sessionId, given);
-    if (application) await storeApplication(application);
+    await linkAddress(sessionId, given);
     await onAdded();
   });
   return (
